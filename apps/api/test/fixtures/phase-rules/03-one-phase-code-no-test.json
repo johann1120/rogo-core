@@ -1,0 +1,34 @@
+{
+  "name": "03-one-phase-code-no-test",
+  "plan": {
+    "summary": ["The change."],
+    "phases": [
+      {
+        "id": "P1",
+        "title": "Deliver P1",
+        "delivers": ["What P1 ships."],
+        "files": [
+          {
+            "path": "src/a.ts",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P1",
+            "does": ["Write P1 and its test."],
+            "files": ["src/a.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ]
+      }
+    ],
+    "documentConformance": []
+  },
+  "expected": ["phase_without_test"]
+}

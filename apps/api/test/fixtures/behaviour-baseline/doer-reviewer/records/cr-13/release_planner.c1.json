@@ -1,0 +1,2401 @@
+{
+  "id": "922bab8d-2763-4de7-96fe-3f86a34270b6",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "release_planner",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-6--release_planner/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "detailedDesign": true
+    },
+    "activityType": "release_planner",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "shape": "structured",
+    "phases": [
+      {
+        "name": "P1 — Gate creation on waiting Assist suggestions",
+        "description": "New-item creation stays blocked until every counted suggestion is accepted or dismissed, with a clickable singular/plural count leading to the first waiting Accept.; Folded text and kind-specific choices expose their waiting decisions, and shared Accept is primary while retaining conflict-tool behavior.; Unit coverage proves every submit path and settlement transition, with browser smoke coverage for form-only scrolling and focus at wide and narrow widths."
+      }
+    ],
+    "payload": {
+      "phases": [
+        {
+          "id": "P1",
+          "after": [],
+          "files": [
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+              "status": "new"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts",
+              "status": "new"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/shared/components/form-assist/AssistedField.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts",
+              "status": "new"
+            }
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "does": [
+                "Make shared Accept primary and mark its field for navigation.",
+                "Retain ghost Dismiss and Show current, changed-since confirmation and the existing acceptance handler."
+              ],
+              "after": [],
+              "files": [
+                "apps/web/src/shared/components/form-assist/AssistedField.tsx",
+                "apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+                "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx"
+              ],
+              "title": "Mark and emphasize suggestion acceptance",
+              "doneMeans": [
+                "The form-assist unit specs prove primary Accept and Replace yours, data-assist-accept, ghost secondary actions and the two-stage changed-since confirmation.",
+                "ConflictPane.spec.tsx passes with Accept handing over text without approving or applying the conflict."
+              ]
+            },
+            {
+              "id": "S2",
+              "does": [
+                "Implement descriptor-filtered waitingFields, singular/plural waitingNote and form-rooted jumpToFirstWaiting.",
+                "Find connected Accept controls in DOM order, scroll only the supplied root with clamping and focus with preventScroll without clicking."
+              ],
+              "after": ["S1"],
+              "files": [
+                "apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+                "apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts"
+              ],
+              "title": "Define waiting and navigation helpers",
+              "doneMeans": [
+                "paneWaiting.spec.ts passes for every kind's descriptor, unknown fields, zero/one/many wording, reversed proposal order and vanished targets.",
+                "Unit tests prove root.scrollTo, focus, no scrollIntoView, no click and no movement when no target remains."
+              ]
+            },
+            {
+              "id": "S3",
+              "does": [
+                "Make every descriptor field's waiting suggestion reachable and decidable.",
+                "Reveal folded text using pending state and retain opened fields for the editor visit with an equality-guarded state update.",
+                "Wrap requestType, severity and category controls in AssistedField using the existing paneApply binding."
+              ],
+              "after": ["S1"],
+              "files": [
+                "apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx"
+              ],
+              "title": "Expose every waiting suggestion",
+              "doneMeans": [
+                "Parameterised PaneAssistPanel unit tests pass for every descriptor field of every kind with reachable Accept and Dismiss.",
+                "Tests prove folded fields remain after acceptance or dismissal and reset for a fresh draft, and all three choice suggestions apply through the existing binding."
+              ]
+            },
+            {
+              "id": "S4",
+              "does": [
+                "Use one new-item waiting list to block every creation entry point and show its actionable count.",
+                "Move usePaneAssist before the unsaved guard and route Create, Mod+Enter, Mod+S and leave-save through submitNew returning false while waiting.",
+                "Disable the leave dialog's Create without autofocus and explain why, and add the footer's link-style count before Discard."
+              ],
+              "after": ["S2", "S3"],
+              "files": [
+                "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+                "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx"
+              ],
+              "title": "Gate creation and explain waiting",
+              "doneMeans": [
+                "Unit tests pass with no create request from the button, either shortcut or leave-save while waiting, including a suggestion arriving during the leave dialog.",
+                "PaneFooter.spec.tsx proves the absent note at zero, exact singular/plural text, disabled Create and mouse/keyboard jump callback.",
+                "Integration tests prove 2 → 1 → 0 after settled accept/dismiss, held or failed decisions retaining the count and creation with the accepted title after settlement.",
+                "WorkItemPane.spec.tsx proves false guard-save retains the draft, empty-title validation focuses title with no suggestions and stored-item saves still work while suggestions wait."
+              ]
+            },
+            {
+              "id": "S5",
+              "does": [
+                "Connect the footer jump to the pane form's scroll region and coordinate narrow-dialog focus restoration.",
+                "Add formRef and data-slot pane-form and expose useAssistModal from the existing media-query hook.",
+                "Close the narrow Assist dialog before a requestAnimationFrame jump, re-read the latest waiting list and cancel the frame on unmount."
+              ],
+              "after": ["S4"],
+              "files": [
+                "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+                "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx"
+              ],
+              "title": "Wire scrolling and modal focus",
+              "doneMeans": [
+                "PaneAssistPanel unit tests prove rendered form order wins over proposal arrival order and other mounted AssistedField consumers are excluded.",
+                "Tests prove the narrow dialog closes before Accept receives focus after toggle restoration, a settled target is skipped and an unmounted pane performs no queued jump."
+              ]
+            },
+            {
+              "id": "S6",
+              "does": [
+                "Write a non-flow smoke spec proving real form scrolling, Accept focus and the create lifecycle at 1280px and 700px.",
+                "Reuse the existing scripted target-chat helpers with automated fixture data and clean up each test's scripts, pins and created items."
+              ],
+              "after": ["S5"],
+              "files": ["apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"],
+              "title": "Add browser scroll and focus coverage",
+              "doneMeans": [
+                "The spec asserts form scrollTop changes while page and Assist scroll positions do not, and the topmost waiting Accept has focus.",
+                "The spec asserts Create is disabled while suggestions wait and creates after settlement at both widths.",
+                "The spec includes cleanup on failure, uses the automated test customer and creates no Docker objects.",
+                "The browser spec typechecks and its non-flow filename is included by the existing smoke selection."
+              ],
+              "verifiedBy": {
+                "specs": ["apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"]
+              }
+            },
+            {
+              "id": "S7",
+              "does": [
+                "Run pnpm check and inspect the completed diff against the presentation-only scope."
+              ],
+              "after": ["S6"],
+              "files": [],
+              "title": "Verify presentation scope and checks",
+              "doneMeans": [
+                "pnpm check passes with the new and amended unit specs, and its actual results are recorded in the developer delivery.",
+                "No log line or console call is added or changed, so no new logging level, fields or correlation handling is needed.",
+                "No structured event, logSessionEvent name or canonical wide-event field changes, and existing create and decision requests retain their correlation-based request logging.",
+                "No new span or attributes are added, and create and decision calls remain under their existing HTTP spans.",
+                "No new metric is added because existing Tempo RED metrics already cover create-route rate and errors.",
+                "No audit fact, subject id, fixture or audit-events package version changes.",
+                "No new operator panel or alert is required because existing create and decision request errors retain their existing error-log coverage.",
+                "The smoke spec assist-waiting.spec.ts is the regression signal for the presentation-only gate, scroll and focus behavior.",
+                "Expected added volume is zero log lines and zero spans, with no Loki label changes and unchanged 30-day production and 72-hour nonproduction log and trace retention.",
+                "No API, persistent shape, event contract, workflow, readiness or Dispatcher logic changes, and rollback consists of reverting the web files together."
+              ]
+            }
+          ],
+          "title": "Gate creation on waiting Assist suggestions",
+          "delivers": [
+            "New-item creation stays blocked until every counted suggestion is accepted or dismissed, with a clickable singular/plural count leading to the first waiting Accept.",
+            "Folded text and kind-specific choices expose their waiting decisions, and shared Accept is primary while retaining conflict-tool behavior.",
+            "Unit coverage proves every submit path and settlement transition, with browser smoke coverage for form-only scrolling and focus at wide and narrow widths."
+          ],
+          "satisfies": ["R1", "R2", "R3", "R4", "R5", "D1", "D2", "D3", "D4", "D5", "D6"],
+          "beyondCode": [],
+          "riskiestPart": "Coordinating narrow-dialog focus restoration with a queued jump that re-reads waiting fields and scrolls only the pane form.",
+          "revisitsRisks": ["RS1", "RS2", "RS3", "RS4", "RS5", "RS6"],
+          "addressesConditions": [],
+          "createsFunctionalAreas": []
+        }
+      ],
+      "summary": [
+        "Deliver one tested web phase that blocks new-item creation while Assist suggestions wait and provides a count that focuses the first waiting Accept.",
+        "Keep all fourteen design files together so the gate, reachable suggestions, shared Accept style and browser proof land as one complete change."
+      ],
+      "decisions": [
+        {
+          "choice": "Keep the entire web change in one phase.",
+          "reason": "These fourteen files fit one developer run, no stricter review boundary is declared, and the gate needs reachable decisions and navigation to be complete.",
+          "rejected": ["Separate shared styling, form gating and browser proof into phases."]
+        }
+      ],
+      "deviations": [],
+      "weakestPoints": [
+        {
+          "text": "Review narrow-dialog focus restoration and requestAnimationFrame ordering against the actual Dialog lifecycle."
+        },
+        {
+          "text": "Review the browser assertions for true scroll containment at both widths, since jsdom cannot prove layout."
+        }
+      ],
+      "documentConformance": [
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No order links or stores change in this browser-only form gate.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 2,
+              "reason": "The waiting list is a local suggestion precondition, and no chain readiness is read or derived.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "No linked change request start path changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "reason": "No start claim or admission changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "reason": "No carried requirements or start writes change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 6,
+              "reason": "No API route or caller authentication changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "reason": "No system access, route allowance or socket access changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "reason": "No basis, landed-commit or design-currency logic changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 9,
+              "reason": "No overlap hold or implementing-work logic changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 10,
+              "reason": "No merge detection or release logic changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 11,
+              "reason": "No Dispatcher findings, storage or caching changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 12,
+              "reason": "No Dispatcher judgement or redo advice changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 13,
+              "reason": "No unattended Dispatcher action is added or changed.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 14,
+              "reason": "No Dispatcher dependency or published port changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 15,
+              "reason": "No redo entry point or branch preparation changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 16,
+              "reason": "Only a conflict UI regression spec changes, and no server conflict detection or apply operation changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 17,
+              "reason": "No Epic rework or plan approval changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 18,
+              "reason": "No capability membership or targeting changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 19,
+              "reason": "No Dispatcher evaluation or customer lock changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 20,
+              "reason": "No start or release admission changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 21,
+              "reason": "No stop-point setting, workflow history or release claim changes.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.work-chains-and-dispatcher"
+        },
+        {
+          "reason": "All changes are under apps/web, outside the checklist's API infrastructure and persistence scope, and the gate adds no durable write or network operation.",
+          "status": "not_applicable",
+          "documentId": "check.side-effects"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            },
+            {
+              "n": 2,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+              "judgeReply": "This phase adds only browser presentation state, so it has no server-side start, outcome or failure events to name: refusing Create sends no request, and counting and jumping remain local. S7 explicitly preserves all structured-event names and fields and the existing correlated create/decision request logging; requiring new event names for those unchanged operations would expand this presentation-only change beyond the design."
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+              "judgeReply": "The new gate and jump execute entirely in the browser and create no server span, so they have no occasion to call the API's OTel helpers. S7 explicitly states that no span or attributes are added and that the unchanged create and decision calls retain their existing HTTP spans; no new helper integration is required."
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            },
+            {
+              "n": 5,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            },
+            {
+              "n": 6,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+              "judgeReply": "The obligation asks what the operator needs and whether existing panels or alerts cover that need; it does not require a panel or alert for every unchanged request error. S7 says this presentation-only change requires no new operator panel or alert and preserves existing request-error visibility, while S6 supplies the browser regression signal; it makes no claim that an existing panel or alert specifically detects the UI regression."
+            },
+            {
+              "n": 7,
+              "reason": "Presentation-only: no API, persisted shape or event contract moves, and apps/web/test/e2e/work-tracking/assist-waiting.spec.ts in the web smoke set fails on the regression.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.observability-design"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No log line, audit line, logger or console call is added or changed.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 2,
+              "reason": "No audit fact is emitted or changed.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "No audit contract or fixture changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            },
+            {
+              "n": 5,
+              "reason": "No Grafana database access changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 6,
+              "reason": "No trace export configuration, span or attributes change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "reason": "No Grafana datasource, dashboard, alert or UI configuration changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.observability-framework"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 2,
+              "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "reason": "The change adds no Docker-creating script or compose file.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "std.docker-objects-in-a-change-request"
+        }
+      ]
+    },
+    "summary": "Plan: 1 phase(s), 14 file(s) — all requirements covered",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml"
+    ],
+    "contractId": "release_plan@1",
+    "validation": {
+      "judge": {
+        "calls": 1,
+        "rounds": 1,
+        "answers": [
+          {
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No log line or console call is added or changed, so no new logging\n            level, fields or correlation handling is needed.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt explicitly identifies zero added or changed log lines, so there are no affected lines requiring levels, fields or logger checks.",
+            "documentId": "check.observability-design",
+            "workDigest": "6b5d3b931a1b82a6",
+            "obligationId": "check.observability-design#1"
+          },
+          {
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No structured event, logSessionEvent name or canonical wide-event\n            field changes, and existing create and decision requests retain\n            their correlation-based request logging.",
+            "reply": "This phase adds only browser presentation state, so it has no server-side start, outcome or failure events to name: refusing Create sends no request, and counting and jumping remain local. S7 explicitly preserves all structured-event names and fields and the existing correlated create/decision request logging; requiring new event names for those unchanged operations would expand this presentation-only change beyond the design.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt would need to name the existing start, outcome and failure events and their canonical fields, and identify how their story is read with pnpm logs corr <id>.",
+            "documentId": "check.observability-design",
+            "workDigest": "065e972b2721f5fc",
+            "obligationId": "check.observability-design#2"
+          },
+          {
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new span or attributes are added, and create and decision calls\n            remain under their existing HTTP spans.",
+            "reply": "The new gate and jump execute entirely in the browser and create no server span, so they have no occasion to call the API's OTel helpers. S7 explicitly states that no span or attributes are added and that the unchanged create and decision calls retain their existing HTTP spans; no new helper integration is required.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt identifies existing HTTP spans and no added attributes, but would also need to establish use of the helpers in apps/api/src/platform/infrastructure/otel.",
+            "documentId": "check.observability-design",
+            "workDigest": "c32d89f7551b54c5",
+            "obligationId": "check.observability-design#3"
+          },
+          {
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new metric is added because existing Tempo RED metrics already\n            cover create-route rate and errors.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt names rate and errors as the relevant measurements and existing Tempo RED metrics as their source.",
+            "documentId": "check.observability-design",
+            "workDigest": "789c7f75ae0fa318",
+            "obligationId": "check.observability-design#4"
+          },
+          {
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No audit fact, subject id, fixture or audit-events package version\n            changes.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt explicitly states that audit facts and subject ids remain unchanged, with no fixture or package version changes required.",
+            "documentId": "check.observability-design",
+            "workDigest": "3d08b9a31ec70535",
+            "obligationId": "check.observability-design#5"
+          },
+          {
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new operator panel or alert is required because existing create\n            and decision request errors retain their existing error-log\n            coverage.",
+            "reply": "The obligation asks what the operator needs and whether existing panels or alerts cover that need; it does not require a panel or alert for every unchanged request error. S7 says this presentation-only change requires no new operator panel or alert and preserves existing request-error visibility, while S6 supplies the browser regression signal; it makes no claim that an existing panel or alert specifically detects the UI regression.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt would need to say whether an existing panel or alert covers the relevant request errors, since error-log coverage alone does not establish either.",
+            "documentId": "check.observability-design",
+            "workDigest": "bda31ea37d7c9505",
+            "obligationId": "check.observability-design#6"
+          },
+          {
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "Expected added volume is zero log lines and zero spans, with no Loki\n            label changes and unchanged 30-day production and 72-hour\n            nonproduction log and trace retention.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt states zero added log and span volume, no label changes, and the required production and nonproduction retention.",
+            "documentId": "check.observability-design",
+            "workDigest": "c36a34e74417dd32",
+            "obligationId": "check.observability-design#8"
+          }
+        ]
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-03T03:05:08.338Z",
+          "questions": [
+            {
+              "ref": "arch.work-chains-and-dispatcher#1",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#1"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#2",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#2"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#3",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#3"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#4",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#4"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#5",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#5"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#6",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#6"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#7",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#7"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#8",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#8"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#9",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#9"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#10",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#10"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#11",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#11"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#12",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#12"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#13",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#13"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#14",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#14"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#15",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#15"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#16",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#16"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#17",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#17"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#18",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#18"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#19",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#19"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#20",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#20"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#21",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#21"
+            },
+            {
+              "ref": "check.side-effects",
+              "level": "must"
+            },
+            {
+              "ref": "check.observability-design#1",
+              "level": "must",
+              "obligationId": "check.observability-design#1"
+            },
+            {
+              "ref": "check.observability-design#2",
+              "level": "must",
+              "obligationId": "check.observability-design#2"
+            },
+            {
+              "ref": "check.observability-design#3",
+              "level": "must",
+              "obligationId": "check.observability-design#3"
+            },
+            {
+              "ref": "check.observability-design#4",
+              "level": "must",
+              "obligationId": "check.observability-design#4"
+            },
+            {
+              "ref": "check.observability-design#5",
+              "level": "must",
+              "obligationId": "check.observability-design#5"
+            },
+            {
+              "ref": "check.observability-design#6",
+              "level": "must",
+              "obligationId": "check.observability-design#6"
+            },
+            {
+              "ref": "check.observability-design#7",
+              "level": "must",
+              "obligationId": "check.observability-design#7"
+            },
+            {
+              "ref": "check.observability-design#8",
+              "level": "must",
+              "obligationId": "check.observability-design#8"
+            },
+            {
+              "ref": "arch.observability-framework#1",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#1"
+            },
+            {
+              "ref": "arch.observability-framework#2",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#2"
+            },
+            {
+              "ref": "arch.observability-framework#3",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#3"
+            },
+            {
+              "ref": "arch.observability-framework#4",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#4"
+            },
+            {
+              "ref": "arch.observability-framework#5",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#5"
+            },
+            {
+              "ref": "arch.observability-framework#6",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#6"
+            },
+            {
+              "ref": "arch.observability-framework#7",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#7"
+            },
+            {
+              "ref": "arch.observability-framework#8",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#8"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#1",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#1"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#2",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#2"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#3",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#3"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#4",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#4"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#5",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "toldParameters": {
+      "detailedDesign": true
+    },
+    "obligationLedger": {
+      "digest": "4a47645a613a6e1c",
+      "obligations": [
+        {
+          "n": 1,
+          "id": "arch.work-chains-and-dispatcher#1",
+          "text": "**The order lives in one table per kind.** Only a draft gains or loses a link, and no link closes a cycle.\n  - What a change request comes after is `change_request_order`, what a work item comes after `work_item_order`; a link's `after` is read back from the rows.\n  - A row names two ends of the same customer.\n  - Only a draft (`status = 'draft'`, `started_by` null) gains or loses one.\n  - No row closes a cycle over the customer's graph, where a work item is two nodes (its start and its done).\n  - The store takes the customer's lock (its `counters` row) for every order write.",
+          "level": "must",
+          "title": "The order lives in one table per kind",
+          "digest": "18bf8b53",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 2,
+          "id": "arch.work-chains-and-dispatcher#2",
+          "text": "**Readiness is decided once.** Whether a draft's turn has come is decided in one place, from its chain alone, and no screen decides it again.\n  - Where: `work-tracking/core/work-items/readiness.ts`, over `ChainFacts`.\n  - The chain: a draft's own predecessors, and, in its work item's first wave, the change requests of the work items its work item comes after (a work item with none counts itself).\n  - Ended outranks waits.\n  - A failed predecessor ends its successors until a person cancels it or starts each anyway.\n  - The pane and the Dashboard read it from the api; no screen derives it again.\n  - The overlap hold is a fact of its own beside it and never feeds it.",
+          "level": "must",
+          "title": "Readiness is decided once",
+          "digest": "2fae6254",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 3,
+          "id": "arch.work-chains-and-dispatcher#3",
+          "text": "**Every linked start goes through one path.** The change starts a draft with a work item only through that one path, whoever starts it.\n  - The path is `startLinked`.\n  - Its callers: the pane's Start and Start anyway, the Dashboard's, the old start route (which delegates), change request intake's approval of a single change request, and the Dispatcher.\n  - Approving an Epic's plan starts none of its change requests; approving a single change request starts it (through admission).\n  - It refuses `NOT_READY` and, without `anyway`, `PREDECESSOR_ENDED`.\n  - It builds what the start carries and records the Epic's plan version it starts under.",
+          "level": "must",
+          "title": "Every linked start goes through one path",
+          "digest": "fdef5839",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 4,
+          "id": "arch.work-chains-and-dispatcher#4",
+          "text": "**A start is claimed once, by the admission.** The admission decides the hold and claims the start under one lock before the branch is cut, so a second start is refused.\n  - `startChangeRequest` asks the start admission (`StartAdmission`), which decides the overlap hold and sets `started_by` under one per-customer lock before the branch is cut.\n  - A second start is refused `ALREADY_STARTED`.\n  - The claim is given back when the workflow was never asked for, a `SystemDownError` before Temporal is asked included.\n  - `base_sha` is the cut branch's head.",
+          "level": "must",
+          "title": "A start is claimed once, by the admission",
+          "digest": "c713212e",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 5,
+          "id": "arch.work-chains-and-dispatcher#5",
+          "text": "**A start writes down what it carries.** It is written on every attempt and committed only when it changed.\n  - It goes into `requirements.md` under \"Before you begin: what this comes after\".\n  - No step changes: every design step already reads `requirements.md`.",
+          "level": "must",
+          "title": "A start writes down what it carries",
+          "digest": "daf0a4a5",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 6,
+          "id": "arch.work-chains-and-dispatcher#6",
+          "text": "**Who is calling is read once.** One middleware reads the caller, and no route the change adds or edits reads the raw authentication.\n  - It is read into `req.actor` by `platform/features/middleware/actor.ts`.\n  - Routes read `actorOf(req)` and never `req.auth`.",
+          "level": "must",
+          "title": "Who is calling is read once",
+          "digest": "785d9a7e",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 7,
+          "id": "arch.work-chains-and-dispatcher#7",
+          "text": "**Systems are denied by default.** A machine caller must be a registered system, and it reaches only the routes that allow systems, for its own customer only.\n  - An Auth0 machine token (`<client id>@clients`) is the active system registered for that client, or refused `UNKNOWN_SYSTEM`.\n  - A system reaches only the routes that declare `allowsSystems()`: creating a Request, a Bug or Tech debt, reading the work items it created, the choices and functional areas its form needs.\n  - It reaches them for its own customer only, and no socket.\n  - The rule: `rule.systems-default-deny`.",
+          "level": "must",
+          "title": "Systems are denied by default",
+          "digest": "10fd6661",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 8,
+          "id": "arch.work-chains-and-dispatcher#8",
+          "text": "**Out of date has one meaning.** Something landed after the change request's basis in a functional area it touches; a basis that cannot be found is never guessed.\n  - Landed means on the default branch after its basis (`base_sha`, else `brief_sha`, else its creation time).\n  - Touches means a functional area it declared or changed: the same, under it or above it.\n  - Commits of what it comes after are left out.\n  - A basis no longer on the branch is said to be unknown, never guessed.\n  - `plan_moved` is raised only by a rework's `affected`.",
+          "level": "must",
+          "title": "Out of date has one meaning",
+          "digest": "f3cf1e94",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 9,
+          "id": "arch.work-chains-and-dispatcher#9",
+          "text": "**Overlapping work waits.** A change request is held while its functional areas meet those of implementing work, unless a person lets the pair run together. The hold is decided in one place and derived on read, never stored.\n  - Where: `dispatch/core/overlap/hold.ts`, decided there and nowhere else.\n  - Held while a functional area it declares, or its detailed design lands in, meets a functional area of implementing work, with no live permission for the pair.\n  - Implementing work: running, parked, paused, a draft its start has claimed, or completed with its merge not yet seen.\n  - With a stop point, only once released (`overlap/work.ts`: one designing toward its stop holds nothing and is held by nothing).\n  - Meet is the same, under or above, at any depth; siblings never; across repositories only through a capability.\n  - Cross-cutting functional areas and everything under one, and a change reached only through the central list's hub files, are reported and never hold.\n  - One work item is no exemption.\n  - Every blocker is listed.\n  - A permission carries the earlier, the later, both one's declared functional areas resolved and sorted, and where the two met.\n  - A permission lapses when either one's scope changes or they come to meet anywhere they did not meet at the grant (a hierarchy change, or further work).\n  - A repository whose code map cannot be trusted holds every start of its own (`code_map_invalid`).",
+          "level": "must",
+          "title": "Overlapping work waits",
+          "digest": "8b53f061",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 10,
+          "id": "arch.work-chains-and-dispatcher#10",
+          "text": "**A merge is seen in one of two ways.** The closer recorded it, or a landed commit names the change request; either releases what waits for it.\n  - The closer recorded `merged`.\n  - Or a landed commit names the change request (`BaseMoves`): by the closer's `mergeSha`, by the pull request its subject names, or by the branch its second parent heads.\n  - The Dispatcher's evaluation records each one it sees.\n  - A PR closed unmerged keeps holding until a person releases it (`POST /api/dispatch/released`, recorded as its merge seen) or a permission lets the waiting one run beside it.",
+          "level": "must",
+          "title": "A merge is seen in one of two ways",
+          "digest": "6419b976",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 11,
+          "id": "arch.work-chains-and-dispatcher#11",
+          "text": "**Findings are derived on read and kept nowhere.** The Dispatcher stores only its own records, never a finding.\n  - It stores its switch, its judgements (one per change request, basis and landed head), the dismissals (hidden until the key naming their facts changes), its log, the permissions to run together, the merges it has seen and the pauses it made.\n  - The report is cached one second and dropped on every signal for the customer.",
+          "level": "must",
+          "title": "Findings are derived on read and kept nowhere",
+          "digest": "f57ea41a",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 12,
+          "id": "arch.work-chains-and-dispatcher#12",
+          "text": "**The judgement only advises.** It is asked within limits, and nothing blocks on it but the Dispatcher's own resume of a change request it paused.\n  - It is asked for a started change request or a draft whose turn has come, once per key, within `DISPATCH_JUDGE_MAX_PER_DAY` per customer.\n  - A failed one is asked once more after `DISPATCH_JUDGE_RETRY_MS`.\n  - `no_model` costs nothing and is asked again once a model is set.\n  - A change request the Dispatcher paused that is out of date and not judged `unaffected` waits for a person's redo, which takes main in and so moves its basis.\n  - A draft's start never waits on it: it starts fresh, its branch cut at start.\n  - A started one is suggested the redo of the step the judgement names, design when it names none — its detailed design, or its high-level design on a change request frozen before the design split.\n  - For one waiting at its stop point the judgement decides the Dispatcher's own redo (`design-currency/currency.ts`).\n  - There it counts for the current arrival only (its key carries the arrival), and with no usable judgement taking main in is the default.",
+          "level": "must",
+          "title": "The judgement only advises",
+          "digest": "afb7bbea",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 13,
+          "id": "arch.work-chains-and-dispatcher#13",
+          "text": "**What the Dispatcher does alone is one list.** It does a short, fixed list of things without a person, and nothing else. Any other unattended action is added to that list and to this document first.\n  - The list is `dispatch/core/act.ts`.\n  - (1) Start a draft whose turn has come: `ready` only, every declared functional area still in the code map, not held (being out of date holds no draft).\n  - (1) A start made earlier in the same pass counts as started work, so a pass logs no refusal.\n  - (1) Only while the customer's switch is on, new work may start (nothing refuses it and no holding check fails), and fewer than `DISPATCH_MAX_STARTS_PER_HOUR` starts were made in the last hour.\n  - (2) Pause the later-started of two running change requests that came to overlap with no permission, through `DispatcherControl` (never a park), and record that it paused it.\n  - (2) Resume only what it paused, once nothing it waits for is started work or a permission lets the pair run together, and what landed meanwhile is judged `unaffected` or redone.\n  - (2) For one with a stop point the later-released is the one paused.\n  - (3) Resume a change request parked because its step was interrupted — the worker under it shut down or died, `cause: 'interrupted'` on the park (_plans/mvp-rework/01-session-resume.md, Decision 8).\n  - (3) It goes through the park's own Resume (`ParkResumer`, the control route's checks and signal, as `system:dispatcher`), which resumes the step's session.\n  - (3) Only while the switch is on and new work may start, only the change request's current park, read through `ParkFacts`, and fewer than `DISPATCH_MAX_INTERRUPT_RESUMES` (default\n  2) resumes recorded for that step of that change request, counted with no window.\n  - (3) Recorded `resume_interrupted`, `pending`, before it is sent (one per park); the park re-read right before the signal; the record settled with what came of it.\n  - (3) The Resume's checks refuse a workflow a person paused, so it never releases a person's pause.\n  - (3) Past the bound the park waits for a person, and a park whose step FAILED is still a person's to resume.\n  - (3) `resume_interrupted` is not (2)'s `resume` of a run it paused itself.\n  - (3) Park triage leaves an interrupted park to it (one owner acts).\n  - (4) Release a change request waiting at its stop point into implementation through `DispatcherControl.release`: its design current, not held against implementing work, its code map trusted, its repository under `maxImplementing` (releases of the same pass counted, checked again under the admission lock).\n  - (4) Longest waiting first; a claimed one's release sent again once an hour.\n  - (5) Redo the high-level or the detailed design of a change request waiting at its stop point through `DispatcherControl.redoDesign` when the design currency names the step.\n  - (5) Never twice for one landed head and at most `maxRedosPerChangeRequest` times; never of one implementing, which stays a suggestion.\n  - (3), (4) and (5) stop only for `switched_off` and `no_new_work`, never for the hour's starts.\n  - (6) Nothing else.\n  - Every attempt is logged (`dispatch.actions` kinds `resume_interrupted`, `release` and `redo`, a redo's reason keyed `redo:<step>:<head>`).\n  - Switched off, the report suggests the pause, the permission and the release instead.\n  - It acts on no change request a person stepped into (`stepped_in`, _plans/mvp-rework/04-join-any-session.md): that wait ends only on the person's own Carry on (the `carryOn` signal, which no System sends).\n  - `DispatcherControl.parked()` reads the live `steppedIn`, so the pause rule neither pauses nor resumes it.\n  - A stepped-in run publishes `cr.stepped_in`, never `cr.blocked`, so (3) and park triage never see a park.\n  - A stepped-in change request still counts as started work.",
+          "level": "must",
+          "title": "What the Dispatcher does alone is one list",
+          "digest": "49666334",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 14,
+          "id": "arch.work-chains-and-dispatcher#14",
+          "text": "**The Dispatcher reads only published ports.** Its dependency rule names everything it may read, and the facts of work in flight never read the Dispatcher.\n  - The rule is its depcruise rule.\n  - The ports: `WorkInFlight`, `BaseMoves`, `ChangeRequestGateway`, `WorkItemChangeRequests`, `WorkItemsInFlight`, `CapabilityMap`, `WorkSignal`, `OrgDirectory`, `ProducedDocumentRepository`.\n  - `DispatcherControl`: its pause and resume, the release of a change request waiting at its stop point and the redo of its design.\n  - `ParkFacts`, `ParkResumer` and `RedoRequests`, with park triage's re-read of a park (`park-staleness.ts`; its resume of an interrupted park).\n  - Ask, the functional area store and the system status.\n  - The merges it has seen reach `WorkInFlight` as ids it hands in; the pipeline's facts never read the Dispatcher's store.\n  - In-flight never reads the Dispatcher.\n  - It never wakes itself: its consumer skips the `dispatch` work signal it sends.",
+          "level": "must",
+          "title": "The Dispatcher reads only published ports",
+          "digest": "41f583fd",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 15,
+          "id": "arch.work-chains-and-dispatcher#15",
+          "text": "**A redo is a request and the one redo.** A redo is written down as a request and made by `CrRecovery.redoFrom`, which prepares the branch once and marks the request applied.\n  - Every entry point (`POST /redo`, Restart, the tools, the Dispatcher) calls `redoFrom`; no redo is signalled to a running workflow.\n  - `redoFrom` terminates the open run, waits for its running attempt, files the `redo_requests` row and calls `prepareRedo` once, then starts the next generation's run at the step, every step before it kept.\n  - It resets the branch to the head the target step's latest run started from (`head_at_start`, written by the executor), and keeps the old head under its ref.\n  - It cleans, updates from main when asked, supersedes phases and marks the request applied.\n  - The request's instructions reach the redone step's first cycle only (for `implementation`, each phase's first step a model runs).\n  - A conflict blocks the change request's next activity with the files named.",
+          "level": "must",
+          "title": "A redo is a request and the one redo",
+          "digest": "83d490de",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 16,
+          "id": "arch.work-chains-and-dispatcher#16",
+          "text": "**A merge conflict is found by the server.** The server finds it, never a reviewer, and stores what it found. A model proposes each fix, a person decides every one, and the merge is written once.\n  - Who checks: the final review (an activity that declares `needsMergeableBase`) and the closer, before it integrates an approved close.\n  - How: fetch origin and trial-merge the CR's target branch into its head (`change-requests/core/pipeline/base-conflict`, `IGitService.mergeConflicts`, no checkout touched).\n  - A redo whose update from the target conflicted raises the same one for every activity.\n  - Stored: a `base_conflicts` row with the target sha, the CR head, the target's commits and the files, and a `base_conflict_items` row per conflict (a text region, or a whole file for a deletion, binary, rename or anything over the limits).\n  - The step is refused \"Merge conflict with <target> in <files>\", which parks the CR on the existing failed-step path.\n  - A check that cannot be made (the fetch failed or took too long, no target ref) stores nothing, clears nothing and refuses with why.\n  - A clean check, a newer one or a filed redo supersedes a stored one.\n  - Claude proposes a fix per conflict and a person decides every one; the model only proposes.\n  - The merge is written once, by the base-conflict feature's own apply after a person's Merge and resume — never by the proposer, the chat or a check.\n  - No workflow code changes for any of it.",
+          "level": "must",
+          "title": "A merge conflict is found by the server",
+          "digest": "b2d651f8",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 17,
+          "id": "arch.work-chains-and-dispatcher#17",
+          "text": "**A rework proposes the whole next plan.** A rework of an Epic's plan proposes every change request that goes on, and never restates or drops a started one.\n  - A rework is an intake with `purpose: 'rework'`.\n  - Every change request that goes on is an entry with `existing` (`keep`, or `restate` for a draft); new ones sit beside them.\n  - `rework.drop` names the drafts it drops; `rework.affected` says what changes for a running one.\n  - Approving records the plan version with `affected`, restates drafts through `ChangeRequestGateway.restateDraft` (their links moved to the new version), cancels drops, and starts what is ready through `startLinked`.",
+          "level": "must",
+          "title": "A rework proposes the whole next plan",
+          "digest": "4a0d7ac0",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 18,
+          "id": "arch.work-chains-and-dispatcher#18",
+          "text": "**A capability groups functional areas across repositories.** Its members count as one, but a work item never targets a capability.\n  - A capability groups functional areas of one customer's repositories; a member counts with everything under it.\n  - No branch of a code map is in two capabilities.\n  - Overlaps, `landed` (another repository read from the change request's start, or its creation) and the functional area question treat a capability's members as one.\n  - A work item still targets functional areas, never a capability.",
+          "level": "must",
+          "title": "A capability groups functional areas across repositories",
+          "digest": "83a10a5c",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 19,
+          "id": "arch.work-chains-and-dispatcher#19",
+          "text": "**Acting holds a per-customer lock.** A second evaluation skips; the lock only saves wasted work, and the claim is what stops a double start.\n  - The lock is a per-customer Postgres advisory lock, in its own transaction with a 30 s timeout.",
+          "level": "must",
+          "title": "Acting holds a per-customer lock",
+          "digest": "25ecf34d",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 20,
+          "id": "arch.work-chains-and-dispatcher#20",
+          "text": "**Every start passes the start admission.** It reads the started work under its own lock and claims inside it, so of two overlapping starts the second sees the first. A held start is refused; with the switch off a person may start it anyway.\n  - The port is `StartAdmission`; its decision is `dispatch/core/admission.ts` over `hold.ts`, its adapter `dispatch/infrastructure/data/prisma/PrismaStartAdmission.ts`.\n  - `startChangeRequest` asks it in place of the bare claim.\n  - It waits on a per-customer advisory lock of its own (`admission:<customer>`), never the acting lock's key, so a pass holding that one is not deadlocked.\n  - It reads the started work, the permissions and the switch on its transaction, never git; a merge counts as seen once the Dispatcher recorded it.\n  - It claims inside the lock, so of two overlapping starts at once the second reads the first's claim.\n  - Held, a start is refused `OVERLAP_HELD` with the switch on (a permission is the way on) and `OVERLAP_WARNING` with it off, which a person's Start anyway (`anyway`) starts.\n  - A code map that cannot be trusted, with no blocker, only warns whatever the switch.\n  - The Dispatcher and intake's approval never acknowledge.\n  - The dev start routes (cr:test's among them) and dev-seeds are exempt; what they start is started work for every other start.\n  - A start with a stop point asks no hold and claims its stop with it.\n  - The hold is asked at the release instead (`admitRelease`, the same lock): over implementing work, the candidate's declared and designed areas, the same codes and switch rule.\n  - The release adds `NOT_AT_STOP_POINT`, `ALREADY_RELEASED` and — asked by the Dispatcher only — `IMPLEMENTATION_CAP`; its claim is `released_by` / `released_at`.",
+          "level": "must",
+          "title": "Every start passes the start admission",
+          "digest": "d1b948d3",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 21,
+          "id": "arch.work-chains-and-dispatcher#21",
+          "text": "**A run can stop after its detailed design.** With a stop point set, a change request waits there until it is released into implementation. A waiting change request is not a paused one: no Resume, no Stuck.\n  - The setting: `dispatcher.stopAfter` (`none` | `detailed_design`), global, customer or repository.\n  - The start admission reads it at the claim and keeps it on the row (`stop_after`); the start hands it to the workflow (`CrWorkflowInput.stopAfter`).\n  - Under `wf.patched('dispatch-stop-point')` the run waits in front of the step after the last row whose activity or gate producer is the stop (`stop-point.ts`, `index >= stopIndex`, so a forward redo past an unreleased stop waits at its target).\n  - It waits `paused` with the stop's reason.\n  - Each arrival bumps `stopEpoch` and records `stopped_at` (any earlier release cleared, `recordStopPoint`).\n  - `releaseStop { epoch }` is refused on the record unless it names the current arrival.\n  - A redo to a step before the stop goes through it again.\n  - A run with no stop to wait at records the pass (`released_by: system:no-stop`).\n  - A release is claimed under the admission lock and given back only when its signal was never sent.\n  - `recover_cr` carries the row's stop while no release has passed and keeps the claim after one.",
+          "level": "must",
+          "title": "A run can stop after its detailed design",
+          "digest": "98ba0cc9",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 1,
+          "id": "check.side-effects#1",
+          "text": "**What does it write, and who reads it?** Name the operation, where its effect lands and who reads it afterwards.\n  - Where it lands: a table, file, branch, queue or external system.",
+          "level": "must",
+          "title": "What does it write, and who reads it?",
+          "digest": "6ed1c9bc",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 2,
+          "id": "check.side-effects#2",
+          "text": "**What makes a retry the same write?** Name the key that makes a second attempt the same write, not a second one. Or say the operation is not retryable, and why that is safe.\n  - The key is the idempotency key, the unique constraint or the upsert it relies on.\n  - A Temporal activity is retried by default; say what a retry does here.",
+          "level": "must",
+          "title": "What makes a retry the same write?",
+          "digest": "d609ee9b",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 3,
+          "id": "check.side-effects#3",
+          "text": "**Every crash point has a recovery.** Name each point where a crash leaves the work half done, and what recovers each one.\n  - Such a point: between recording an intent and sending it, between two writes, between a write and its event.\n  - The recovery says who notices, what re-runs and what it finds.",
+          "level": "must",
+          "title": "Every crash point has a recovery",
+          "digest": "f74238c4",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 4,
+          "id": "check.side-effects#4",
+          "text": "**What is its deadline, and what happens late?** Name the operation's timeout. Say what happens when the work completes after the caller gave up on it.\n  - Is the late result applied, ignored or reconciled, and by what?",
+          "level": "must",
+          "title": "What is its deadline, and what happens late?",
+          "digest": "83cec572",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 5,
+          "id": "check.side-effects#5",
+          "text": "**It rolls back safely while two versions run.** Name the order a rollback undoes this change in. Say what holds while old and new code run side by side.\n  - A case: a row written by the new code, read by the old.\n  - A case: a workflow history replayed on the other version.\n  - A case: a column one of them does not know.",
+          "level": "must",
+          "title": "It rolls back safely while two versions run",
+          "digest": "e6fbb134",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 6,
+          "id": "check.side-effects#6",
+          "text": "**Half-done work is cleaned up, within a bound.** Name what removes what a failed or abandoned attempt left behind, and what triggers it. Name the bound that stops it growing.\n  - What is left behind: rows, files, branches, worktrees, leases.\n  - The bound is an age, a count or a size.",
+          "level": "must",
+          "title": "Half-done work is cleaned up, within a bound",
+          "digest": "a6329bd3",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 1,
+          "id": "check.observability-design#1",
+          "text": "**Which log lines does it add or change?** Name the lines the change adds or changes, each with its level and its fields. Every line carries the correlation id, and none carries a secret, a token or personal data.\n  - Every line goes through `getLogger()`, which is how it carries the correlation id.",
+          "level": "must",
+          "title": "Which log lines does it add or change?",
+          "digest": "35ff9652",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 2,
+          "id": "check.observability-design#2",
+          "text": "**Which events mark its key moments?** Name the structured events that mark the change's start, outcome and failure, so its logs tell the story without reading code.\n  - The events are `logSessionEvent` names and the canonical wide event's fields.\n  - The story is read with `pnpm logs corr <id>`.",
+          "level": "must",
+          "title": "Which events mark its key moments?",
+          "digest": "d885476b",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 3,
+          "id": "check.observability-design#3",
+          "text": "**Which span does the new work run under?** Say whether the new work runs under an existing span or needs its own, and which attributes it sets.\n  - The existing spans: HTTP request, Temporal activity, agent turn.\n  - It uses the helpers in `apps/api/src/platform/infrastructure/otel`.",
+          "level": "must",
+          "title": "Which span does the new work run under?",
+          "digest": "292a6d48",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 4,
+          "id": "check.observability-design#4",
+          "text": "**What about it is worth counting or timing?** Say what about the change is worth counting or timing, and where that number comes from.\n  - What to count or time: rate, errors, latency, tokens, cost, queue depth.\n  - Where it comes from: Tempo's RED metrics, an exporter Prometheus scrapes, or an app metric.",
+          "level": "must",
+          "title": "What about it is worth counting or timing?",
+          "digest": "2a86396f",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 5,
+          "id": "check.observability-design#5",
+          "text": "**Does it change an audit fact?** Say whether the change adds, removes or changes a fact, a field or a subject id in the audit events. If so, name the fixture line added and the version bump.\n  - The audit events are `@rogo/audit-events`.\n  - A question about a finished run is a run audit check instead (`arch.run-audit`): a new check module in a new set version.",
+          "level": "must",
+          "title": "Does it change an audit fact?",
+          "digest": "6c5db7f3",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 6,
+          "id": "check.observability-design#6",
+          "text": "**What does an operator see or get woken by?** Say what an operator needs to see or be woken by, and whether an existing panel or alert already covers it.\n  - A new panel or alert is a provisioned file under `docker/grafana/provisioning/`.",
+          "level": "must",
+          "title": "What does an operator see or get woken by?",
+          "digest": "c1fe0a24",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 7,
+          "id": "check.observability-design#7",
+          "text": "**A failure of this change can be seen.** Name the log line, finding or alert that would show this change failing in production. \"No logs for a failure\" is itself a defect.\n  - A presentation-only change is one where no api, persisted shape or event contract moves.\n  - For such a change, the signal is the e2e smoke spec that fails naming the regression, and no production check is required.\n  - Such a change answers `not_applicable`, naming that spec in the reason.",
+          "level": "must",
+          "title": "A failure of this change can be seen",
+          "digest": "1fe34db7",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 8,
+          "id": "check.observability-design#8",
+          "text": "**Its logs and spans stay affordable.** Add no new high-cardinality Loki label, and say the expected line and span volume. Nothing outlives Loki's and Tempo's retention except a fact in the record.\n  - Retention is 30 days on prod, and 72 h on local, develop and e2e.",
+          "level": "must",
+          "title": "Its logs and spans stay affordable",
+          "digest": "22bc75a6",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 1,
+          "id": "arch.observability-framework#1",
+          "text": "**Every log line uses the shared loggers.** Each ordinary and audit log line the change adds goes through its own getter. The change adds no logger of its own and no `console` call.\n  - Log lines: `getLogger()`.\n  - Audit lines: `getAuditLogger()`, reached through `getAuditEmitter()`.\n  - That no other api runtime code logs past them is `pnpm lint`'s check (`eslint.config.js`).",
+          "level": "explain",
+          "title": "Every log line uses the shared loggers",
+          "digest": "4779359f",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 2,
+          "id": "arch.observability-framework#2",
+          "text": "**Audit facts go through the one emitter.** They are emitted only with a type the package declares. An emitter failure is logged and never fails the step.\n  - The emitter is `getAuditEmitter()`.",
+          "level": "explain",
+          "title": "Audit facts go through the one emitter",
+          "digest": "dfedec94",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 3,
+          "id": "arch.observability-framework#3",
+          "text": "**The audit contract only grows.** A change to an event adds a fixture line beside the existing ones and bumps the package version. Facts leave the pipeline only as log lines on stdout.\n  - The contract is `packages/audit-events`.\n  - Fixtures are never edited or deleted.",
+          "level": "explain",
+          "title": "The audit contract only grows",
+          "digest": "cbccf327",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 4,
+          "id": "arch.observability-framework#4",
+          "text": "**Log labels are a fixed, low-cardinality set.** Alloy keeps a fixed set of labels. No new high-cardinality label is added without a decision.\n  - The labels: `stack`, `service`, `container`, `project`, `level`, `correlationId` and `kind`.\n  - `changeRequestId` is not a label.",
+          "level": "explain",
+          "title": "Log labels are a fixed, low-cardinality set",
+          "digest": "68b14ccf",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 5,
+          "id": "arch.observability-framework#5",
+          "text": "**Grafana reads only the run audit's views.** It reads Rogo's database only as its own role, through those views.\n  - The role is `grafana_rogo_ro`.\n  - The views are the run audit's views in `run_insights`.\n  - Rule: `rule.grafana-reads-run-audit-only`.",
+          "level": "explain",
+          "title": "Grafana reads only the run audit's views",
+          "digest": "ffaf7fdb",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 6,
+          "id": "arch.observability-framework#6",
+          "text": "**The app exports its own traces.** Traces are exported directly by the app over OTLP/HTTP; there is no trace collector to configure. New spans use the shared helpers.\n  - The helpers are in `apps/api/src/platform/infrastructure/otel`.",
+          "level": "explain",
+          "title": "The app exports its own traces",
+          "digest": "d85790d6",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 7,
+          "id": "arch.observability-framework#7",
+          "text": "**Grafana is configured from files, never the UI.** Datasources, dashboards and alert rules are provisioned and not editable. Nothing is changed in the UI.\n  - They are provisioned from `docker/grafana/provisioning/`.\n  - Each is provisioned with `editable: false`.",
+          "level": "explain",
+          "title": "Grafana is configured from files, never the UI",
+          "digest": "22e981bf",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 8,
+          "id": "arch.observability-framework#8",
+          "text": "**Retention is set per stack.** Logs and traces are kept equally long in Loki and Tempo, always. The run record is kept, and purged only through its own function.\n  - 30 days on prod.\n  - 72 h on local, develop and e2e.",
+          "level": "explain",
+          "title": "Retention is set per stack",
+          "digest": "f42cb873",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 1,
+          "id": "std.docker-objects-in-a-change-request#1",
+          "text": "**Name it for its change request.** Every Docker object you create carries the CR number and its purpose in its name.\n  - The form is `rogo-cr<N>-<purpose>`, where `<N>` is the CR number: `rogo-cr12-web-check`, `rogo-cr12-gate`.\n  - Never a bare `web`, `test`, or `cr12-…`.",
+          "level": "explain",
+          "title": "Name it for its change request",
+          "digest": "3293c410",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 2,
+          "id": "std.docker-objects-in-a-change-request#2",
+          "text": "**Label it with its stack and change request.** Every way of creating an object carries the labels, in a command and in a compose file alike.\n  - Where: on `docker run`, `docker build` / `docker buildx build`, `docker volume create`, `docker network create`, and under `labels:` (services, `build:`, volumes and networks) in any compose file.\n  - `rogo.stack` is **required** and is always `$ROGO_STACK` from your environment — never typed out, never another stack's.\n  - `rogo.cr` is the CR number.\n  - `rogo.cr-id` and `rogo.repo-id` are the CR's and the repository's ids. Set them when they are in front of you (in your environment or the ticket); leave them off when they are not.\n  - Never guess or copy one from another CR — a wrong id makes the object someone else's.",
+          "level": "explain",
+          "title": "Label it with its stack and change request",
+          "digest": "65c176dd",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 3,
+          "id": "std.docker-objects-in-a-change-request#3",
+          "text": "**Remove what you started before you submit.** You remove it yourself, and you remove only what you started.\n  - With `docker rm -f`, `docker rmi`, `docker volume rm`, `docker network rm`, or `docker compose -p <project> down --volumes --rmi local`.\n  - Never remove an object by a name pattern.\n  - Never touch an object without this stack's `rogo.stack` label.",
+          "level": "explain",
+          "title": "Remove what you started before you submit",
+          "digest": "411164fd",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 4,
+          "id": "std.docker-objects-in-a-change-request#4",
+          "text": "**Scripts a change adds label the same way.** A script or compose file a change adds that creates Docker objects labels them the same way, reading the values from the environment Rogo gives it.\n  - The worked examples: `apps/api/scripts/preview/deploy-local.sh` and `stop-local.sh`.",
+          "level": "explain",
+          "title": "Scripts a change adds label the same way",
+          "digest": "0b28a1b4",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 5,
+          "id": "std.docker-objects-in-a-change-request#5",
+          "text": "**The one exception: an image shared across CRs.** An image tagged by its content serves every CR built from the same inputs, so it carries no labels.\n  - Tagged by its content means a hash over its build's inputs.\n  - It carries no `rogo.*` labels: a per-CR label would make the CR that built it treat it as its leftover while another CR still runs it.\n  - The script's own `stop` removes such an image once no container uses it.\n  - The containers, volumes and networks that use it are labelled as above.",
+          "level": "explain",
+          "title": "The one exception: an image shared across CRs",
+          "digest": "84b0ad5d",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        }
+      ]
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [
+          {
+            "asked": [
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "6b5d3b931a1b82a6",
+                "obligationId": "check.observability-design#1",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "065e972b2721f5fc",
+                "obligationId": "check.observability-design#2",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "c32d89f7551b54c5",
+                "obligationId": "check.observability-design#3",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "789c7f75ae0fa318",
+                "obligationId": "check.observability-design#4",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "3d08b9a31ec70535",
+                "obligationId": "check.observability-design#5",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "bda31ea37d7c9505",
+                "obligationId": "check.observability-design#6",
+                "excerptDigest": "a1172a46be435c1b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+                "documentId": "check.observability-design",
+                "workDigest": "c36a34e74417dd32",
+                "obligationId": "check.observability-design#8",
+                "excerptDigest": "a1172a46be435c1b"
+              }
+            ],
+            "calls": 1,
+            "round": 1,
+            "exchange": "sent",
+            "startedAt": "2026-11-03T03:06:12.399Z",
+            "finishedAt": "2026-11-03T03:06:40.554Z"
+          }
+        ],
+        "replies": [
+          {
+            "at": "2026-11-03T03:07:00.986Z",
+            "reply": "This phase adds only browser presentation state, so it has no server-side start, outcome or failure events to name: refusing Create sends no request, and counting and jumping remain local. S7 explicitly preserves all structured-event names and fields and the existing correlated create/decision request logging; requiring new event names for those unchanged operations would expand this presentation-only change beyond the design.",
+            "round": 1,
+            "workDigest": "065e972b2721f5fc",
+            "obligationId": "check.observability-design#2"
+          },
+          {
+            "at": "2026-11-03T03:07:00.986Z",
+            "reply": "The new gate and jump execute entirely in the browser and create no server span, so they have no occasion to call the API's OTel helpers. S7 explicitly states that no span or attributes are added and that the unchanged create and decision calls retain their existing HTTP spans; no new helper integration is required.",
+            "round": 1,
+            "workDigest": "c32d89f7551b54c5",
+            "obligationId": "check.observability-design#3"
+          },
+          {
+            "at": "2026-11-03T03:07:00.986Z",
+            "reply": "The obligation asks what the operator needs and whether existing panels or alerts cover that need; it does not require a panel or alert for every unchanged request error. S7 says this presentation-only change requires no new operator panel or alert and preserves existing request-error visibility, while S6 supplies the browser regression signal; it makes no claim that an existing panel or alert specifically detects the UI regression.",
+            "round": 1,
+            "workDigest": "bda31ea37d7c9505",
+            "obligationId": "check.observability-design#6"
+          }
+        ],
+        "results": [
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No log line or console call is added or changed, so no new logging\n            level, fields or correlation handling is needed.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt explicitly identifies zero added or changed log lines, so there are no affected lines requiring levels, fields or logger checks.",
+            "documentId": "check.observability-design",
+            "workDigest": "6b5d3b931a1b82a6",
+            "obligationId": "check.observability-design#1",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No structured event, logSessionEvent name or canonical wide-event\n            field changes, and existing create and decision requests retain\n            their correlation-based request logging.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt would need to name the existing start, outcome and failure events and their canonical fields, and identify how their story is read with pnpm logs corr <id>.",
+            "documentId": "check.observability-design",
+            "workDigest": "065e972b2721f5fc",
+            "obligationId": "check.observability-design#2",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new span or attributes are added, and create and decision calls\n            remain under their existing HTTP spans.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt identifies existing HTTP spans and no added attributes, but would also need to establish use of the helpers in apps/api/src/platform/infrastructure/otel.",
+            "documentId": "check.observability-design",
+            "workDigest": "c32d89f7551b54c5",
+            "obligationId": "check.observability-design#3",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new metric is added because existing Tempo RED metrics already\n            cover create-route rate and errors.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt names rate and errors as the relevant measurements and existing Tempo RED metrics as their source.",
+            "documentId": "check.observability-design",
+            "workDigest": "789c7f75ae0fa318",
+            "obligationId": "check.observability-design#4",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No audit fact, subject id, fixture or audit-events package version\n            changes.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt explicitly states that audit facts and subject ids remain unchanged, with no fixture or package version changes required.",
+            "documentId": "check.observability-design",
+            "workDigest": "3d08b9a31ec70535",
+            "obligationId": "check.observability-design#5",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "No new operator panel or alert is required because existing create\n            and decision request errors retain their existing error-log\n            coverage.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt would need to say whether an existing panel or alert covers the relevant request errors, since error-log coverage alone does not establish either.",
+            "documentId": "check.observability-design",
+            "workDigest": "bda31ea37d7c9505",
+            "obligationId": "check.observability-design#6",
+            "excerptDigest": "a1172a46be435c1b"
+          },
+          {
+            "at": "2026-11-03T03:06:40.554Z",
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "Expected added volume is zero log lines and zero spans, with no Loki\n            label changes and unchanged 30-day production and 72-hour\n            nonproduction log and trace retention.",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "sentence": "The excerpt states zero added log and span volume, no label changes, and the required production and nonproduction retention.",
+            "documentId": "check.observability-design",
+            "workDigest": "c36a34e74417dd32",
+            "obligationId": "check.observability-design#8",
+            "excerptDigest": "a1172a46be435c1b"
+          }
+        ]
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-03T03:05:08.338Z",
+          "questions": [
+            {
+              "ref": "arch.work-chains-and-dispatcher#1",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#1"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#2",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#2"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#3",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#3"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#4",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#4"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#5",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#5"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#6",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#6"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#7",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#7"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#8",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#8"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#9",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#9"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#10",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#10"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#11",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#11"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#12",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#12"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#13",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#13"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#14",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#14"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#15",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#15"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#16",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#16"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#17",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#17"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#18",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#18"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#19",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#19"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#20",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#20"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#21",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#21"
+            },
+            {
+              "ref": "check.side-effects",
+              "level": "must"
+            },
+            {
+              "ref": "check.observability-design#1",
+              "level": "must",
+              "obligationId": "check.observability-design#1"
+            },
+            {
+              "ref": "check.observability-design#2",
+              "level": "must",
+              "obligationId": "check.observability-design#2"
+            },
+            {
+              "ref": "check.observability-design#3",
+              "level": "must",
+              "obligationId": "check.observability-design#3"
+            },
+            {
+              "ref": "check.observability-design#4",
+              "level": "must",
+              "obligationId": "check.observability-design#4"
+            },
+            {
+              "ref": "check.observability-design#5",
+              "level": "must",
+              "obligationId": "check.observability-design#5"
+            },
+            {
+              "ref": "check.observability-design#6",
+              "level": "must",
+              "obligationId": "check.observability-design#6"
+            },
+            {
+              "ref": "check.observability-design#7",
+              "level": "must",
+              "obligationId": "check.observability-design#7"
+            },
+            {
+              "ref": "check.observability-design#8",
+              "level": "must",
+              "obligationId": "check.observability-design#8"
+            },
+            {
+              "ref": "arch.observability-framework#1",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#1"
+            },
+            {
+              "ref": "arch.observability-framework#2",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#2"
+            },
+            {
+              "ref": "arch.observability-framework#3",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#3"
+            },
+            {
+              "ref": "arch.observability-framework#4",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#4"
+            },
+            {
+              "ref": "arch.observability-framework#5",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#5"
+            },
+            {
+              "ref": "arch.observability-framework#6",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#6"
+            },
+            {
+              "ref": "arch.observability-framework#7",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#7"
+            },
+            {
+              "ref": "arch.observability-framework#8",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#8"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#1",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#1"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#2",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#2"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#3",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#3"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#4",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#4"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#5",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            }
+          ]
+        }
+      ],
+      "activityRecordId": "922bab8d-2763-4de7-96fe-3f86a34270b6",
+      "droppedFollowUps": []
+    },
+    "documentConformance": [
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No order links or stores change in this browser-only form gate.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 2,
+            "reason": "The waiting list is a local suggestion precondition, and no chain readiness is read or derived.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "No linked change request start path changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "reason": "No start claim or admission changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "reason": "No carried requirements or start writes change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 6,
+            "reason": "No API route or caller authentication changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "reason": "No system access, route allowance or socket access changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "reason": "No basis, landed-commit or design-currency logic changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 9,
+            "reason": "No overlap hold or implementing-work logic changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 10,
+            "reason": "No merge detection or release logic changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 11,
+            "reason": "No Dispatcher findings, storage or caching changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 12,
+            "reason": "No Dispatcher judgement or redo advice changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 13,
+            "reason": "No unattended Dispatcher action is added or changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 14,
+            "reason": "No Dispatcher dependency or published port changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 15,
+            "reason": "No redo entry point or branch preparation changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 16,
+            "reason": "Only a conflict UI regression spec changes, and no server conflict detection or apply operation changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 17,
+            "reason": "No Epic rework or plan approval changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 18,
+            "reason": "No capability membership or targeting changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 19,
+            "reason": "No Dispatcher evaluation or customer lock changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 20,
+            "reason": "No start or release admission changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 21,
+            "reason": "No stop-point setting, workflow history or release claim changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "process", "dependencies"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "arch.work-chains-and-dispatcher"
+      },
+      {
+        "reason": "All changes are under apps/web, outside the checklist's API infrastructure and persistence scope, and the gate adds no durable write or network operation.",
+        "scoped": true,
+        "status": "not_applicable",
+        "concerns": ["reliability", "persistence", "resilience"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "check.side-effects"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked",
+            "judgeReply": "This phase adds only browser presentation state, so it has no server-side start, outcome or failure events to name: refusing Create sends no request, and counting and jumping remain local. S7 explicitly preserves all structured-event names and fields and the existing correlated create/decision request logging; requiring new event names for those unchanged operations would expand this presentation-only change beyond the design."
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked",
+            "judgeReply": "The new gate and jump execute entirely in the browser and create no server span, so they have no occasion to call the API's OTel helpers. S7 explicitly states that no span or attributes are added and that the unchanged create and decision calls retain their existing HTTP spans; no new helper integration is required."
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          },
+          {
+            "n": 6,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked",
+            "judgeReply": "The obligation asks what the operator needs and whether existing panels or alerts cover that need; it does not require a panel or alert for every unchanged request error. S7 says this presentation-only change requires no new operator panel or alert and preserves existing request-error visibility, while S6 supplies the browser regression signal; it makes no claim that an existing panel or alert specifically detects the UI regression."
+          },
+          {
+            "n": 7,
+            "reason": "Presentation-only: no API, persisted shape or event contract moves, and apps/web/test/e2e/work-tracking/assist-waiting.spec.ts in the web smoke set fails on the regression.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["observability", "logging", "audit"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No log line, audit line, logger or console call is added or changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 2,
+            "reason": "No audit fact is emitted or changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "No audit contract or fixture changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "reason": "No Grafana database access changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 6,
+            "reason": "No trace export configuration, span or attributes change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "reason": "No Grafana datasource, dashboard, alert or UI configuration changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+            "verified": "checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["observability", "logging", "audit", "architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "advisory",
+        "verified": "checked",
+        "documentId": "arch.observability-framework"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 2,
+            "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "reason": "The change adds no Docker-creating script or compose file.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "reason": "The planner and developer create no Docker objects, and browser verification runs through the existing managed lease.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["conventions", "naming", "reliability", "process"],
+        "evidence": "cite_file",
+        "severity": "advisory",
+        "verified": "not_checked",
+        "documentId": "std.docker-objects-in-a-change-request"
+      }
+    ],
+    "uncoveredRequirementIds": []
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "d8a9db6c47d3047120b389b3e1be7c149c7ebd5c",
+  "startedAt": "2026-11-03T03:03:21.255Z",
+  "completedAt": "2026-11-03T03:07:02.038Z",
+  "createdAt": "2026-11-03T03:03:21.258Z",
+  "submitAttempts": 3,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "c09d1c16a1d569b8e6468f06f0b4c3604a6b5637",
+  "timing": {
+    "contextMs": 698,
+    "deliverMs": 1529,
+    "agentLoopMs": 220070
+  },
+  "caps": {
+    "budget": {
+      "tokens": 12,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-6--release_planner",
+    "stepKey": "default-cr-6--release_planner/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/capabilities",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/CapabilityMap.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatcherControl.port.ts",
+          "apps/api/src/dispatch/core/ports/WorkInFlight.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts",
+          "apps/api/src/change-requests/core/pipeline/start-change-request.ts",
+          "apps/api/src/change-requests/core/pipeline/release-change-request.ts",
+          "apps/api/src/change-requests/infrastructure/temporal/workflows/stop-point.ts",
+          "apps/api/src/change-requests/core/pipeline/carried-section.ts",
+          "apps/api/src/change-requests/core/pipeline/base-conflict",
+          "apps/api/src/change-requests/core/ports/BaseConflicts.port.ts",
+          "apps/api/src/change-requests/core/ports/BaseMoves.port.ts",
+          "apps/api/src/change-requests/core/cr-intake/gate/rework.ts",
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/platform/features/middleware/systems.ts",
+          "apps/api/src/organization/core/identity",
+          "packages/api-schemas/src/work-tracking/work-items/order.ts",
+          "packages/api-schemas/src/dispatch/report.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "work-tracking",
+          "dispatch",
+          "overlap",
+          "design-currency",
+          "base-conflicts",
+          "organization",
+          "middleware",
+          "pipeline-view",
+          "cr-intake"
+        ]
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "digest": "046841d6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "d4edf913",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "00c1c871",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T03:07:03.566Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "5b66a0e3-c8bd-498d-8ec5-c91584e8bdf3",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

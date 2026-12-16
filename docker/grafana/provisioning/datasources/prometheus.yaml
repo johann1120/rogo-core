@@ -1,0 +1,18 @@
+# I3 — Prometheus datasource holding Tempo's RED span-metrics + service graph.
+# exemplarTraceIdDestinations wires the exemplar's trace_id label to a one-click
+# jump into the Tempo trace, so a metric spike → representative trace.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    uid: prometheus
+    url: http://prometheus:9090
+    editable: false
+    jsonData:
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+          urlDisplayLabel: 'View trace'

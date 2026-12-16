@@ -1,0 +1,31 @@
+# I1 — Tempo datasource so Grafana boots ready to query traces, with a
+# trace → logs link back to Loki on the shared correlationId span attribute.
+
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    access: proxy
+    uid: tempo
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # trace → logs: from any span, jump to that request's Loki lines by the
+      # correlationId attribute we stamp on the HTTP / agent spans.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: '-1h'
+        spanEndTimeShift: '1h'
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: '{stack="rogo"} | json | correlationId=`$${__span.tags.correlationId}`'
+      nodeGraph:
+        enabled: true
+      # I3 — the Service Graph + span RED metrics live in Prometheus (Tempo's
+      # metrics-generator writes them there with exemplars).
+      serviceMap:
+        datasourceUid: prometheus
+      tracesToMetrics:
+        datasourceUid: prometheus

@@ -1,0 +1,58 @@
+# Temporal dynamic config — the limits every Rogo stack's Temporal server runs with.
+# See https://docs.temporal.io/references/dynamic-configuration
+#
+# Mounted into the `temporal` service by docker-compose.yml; no override file changes the
+# mount, so local, prod and every e2e shard read this one file. Develop has no Temporal of
+# its own: it runs on local's, so it gets whatever copy of this file the editing clone
+# mounted, not the one at develop's deployed SHA (_docs/environments.md, "Temporal limits").
+#
+# The server polls the file, but it is a single-file bind mount: a write that replaces the
+# file (git checkout, an atomic save) leaves the container on the old inode until
+# `temporal` is recreated. Check with
+#   docker compose exec temporal cat /etc/temporal/config/dynamicconfig/docker.yaml
+#
+# The warn levels are logged by the temporal service (`pnpm logs temporal`). The numbers,
+# their 1.31 defaults and why each is set where it is: _plans/raise-temporal-limits.md.
+# test/unit/shared/temporal-dynamic-config.spec.ts holds each key at its value.
+
+system.forceSearchAttributesCacheRefreshOnRead:
+  - value: true
+limit.maxIDLength:
+  - value: 255
+
+# One event's payload (an activity's result, a workflow's input). The frontend accepts at
+# most 4 MiB per gRPC message and no config raises that, so the error level stays below it
+# with room for the request's envelope. Default 2 MiB / 512 KiB.
+limit.blobSize.error:
+  - value: 3670016 # 3.5 MiB
+limit.blobSize.warn:
+  - value: 2097152 # 2 MiB
+
+# A workflow's memo. Default 2 MiB / 2 KiB.
+limit.memoSize.error:
+  - value: 3670016 # 3.5 MiB
+limit.memoSize.warn:
+  - value: 65536 # 64 KiB
+
+# The largest write to persistence. Default 4 MiB, which a 3.5 MiB result plus the
+# transaction's other events would reach.
+system.transactionSizeLimit:
+  - value: 8388608 # 8 MiB
+
+# Where the server suggests continue-as-new; the CR workflow continues at the suggestion.
+# Kept at the defaults: a new run carries step outputs only as a projection, so a run stays
+# small, and a higher threshold would only lengthen replays.
+limit.historySize.suggestContinueAsNew:
+  - value: 4194304 # 4 MiB
+limit.historyCount.suggestContinueAsNew:
+  - value: 4096
+
+# A run's whole history. Kept at the defaults: a run continues as new at a tenth of them.
+limit.historySize.error:
+  - value: 52428800 # 50 MiB
+limit.historySize.warn:
+  - value: 10485760 # 10 MiB
+limit.historyCount.error:
+  - value: 51200
+limit.historyCount.warn:
+  - value: 10240

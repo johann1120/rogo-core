@@ -1,0 +1,669 @@
+{
+  "verdict": "approve",
+  "findings": [
+    {
+      "id": "f1",
+      "file": "_docs/conversations.md",
+      "line": 215,
+      "quote": "Only I1 is implemented in this phase's current tree.",
+      "finding": [
+        "Phase 3 ships only a folder adapter that nothing calls yet, plus documentation, so none of its three Delivers holds and the phase must not close as completed.",
+        "I2–I6 have no code or test: owner cleanup, conversation:release, the intake probe, intake shared tools and folder, every-status message recording with deferral, and the base intake pane.",
+        "plan.yaml marks phase 1 (target-conversation) completed while its S2–S10 are blocked. As a result, ConversationTurns.ts, ConversationTurnStore.port.ts and Conversation.tsx do not exist.",
+        "The doer disclosed the blockage and cannot fix it within this phase's files, so the finding is out of scope and goes to a person to re-plan."
+      ],
+      "category": "design_fit",
+      "severity": "major",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The turn service that I2–I6 build on does not exist in the worktree.",
+        "A Glob for apps/api/src/agent-execution/core/conversation-turns/** returns no files.",
+        "plan.yaml marks target-conversation as completed while S2–S10 are blocked, and marks I2–I6 of intake-conversation as blocked.",
+        "A grep finds FsConversationFolders imported only by its spec; nothing in apps/ wires it."
+      ],
+      "toHold": "A person reopens phase 1's S2–S10 (turn store, ConversationTurns, Conversation.tsx) and re-plans phase 3's I2–I6 on top of them. Until then, phase 3 is recorded as blocked, not completed.",
+      "confidence": "high",
+      "outOfScope": true
+    },
+    {
+      "id": "f2",
+      "file": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "line": 84,
+      "quote": "if (published) await rm(destination, { force: true });",
+      "finding": [
+        "An abort that lands after the rename deletes the destination even when that name already held a published copy, so the folder ends up with no copy where one existed before the call.",
+        "The rename at line 79 silently replaces an existing file of the same name, and this catch then removes the destination outright.",
+        "Names are `<id8>-<safe name>` and fixed per attachment, so the same name is rewritten when a folder is rebuilt from recorded turns or a copy is retried.",
+        "Only the working copy is lost, until the next open; the original attachment is untouched."
+      ],
+      "category": "correctness",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The window is between published = true at line 80 and deadline.throwIfAborted() at line 81, which throws into this catch.",
+        "The spec 'removes a published file if cancellation arrives during rename' covers only an empty folder, never a destination that already existed."
+      ],
+      "toHold": "Skip the rewrite when the destination already exists, or after an abort remove the destination only if it did not exist before the call. Add a spec case with an existing destination.",
+      "confidence": "medium"
+    },
+    {
+      "id": "f3",
+      "file": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "line": 73,
+      "quote": "const temporary = path.join(folder, `${name}.part`);",
+      "finding": [
+        "A later write of a file's base name overwrites a published file whose name ends in .part, then renames it away.",
+        "FILE_NAME (line 13) accepts `abc12345-notes.txt.part`. Writing that file and then `abc12345-notes.txt` makes the first file the second write's temporary path, so it disappears.",
+        "With the intended callers, the two names need the same id8 prefix, so this is unlikely in practice; but the adapter's contract allows it."
+      ],
+      "category": "correctness",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The temporary path is built in the same namespace that FILE_NAME admits for published names.",
+        "m2 reported an inline tsx run against the real adapter: readdir went from [abc12345-notes.txt.part] to [abc12345-notes.txt], and reading the first file failed with ENOENT. That run was not repeated here."
+      ],
+      "toHold": "Reject names ending in .part in write(), keeping the design's `<name>.part` scheme. Add a spec that writes both names and keeps both files.",
+      "confidence": "high"
+    },
+    {
+      "id": "f4",
+      "file": "apps/api/src/agent-execution/core/ports/ConversationFolders.port.ts",
+      "line": 4,
+      "quote": "kind: AttachmentOwnerKind;",
+      "finding": [
+        "The port accepts every attachment owner kind, including target_chat and work_item, although design.md:166 says target chat keeps its own folder.",
+        "A caller could create a second target-chat or work-item tree under conversation-files that no planned cleanup owns. A type narrowed to cr_intake, session_ticket and run_conversation would rule that out."
+      ],
+      "category": "design_fit",
+      "severity": "nit",
+      "verification": "static_confirmed",
+      "confidence": "medium"
+    }
+  ],
+  "suppressedNitCount": 0,
+  "summary": [
+    "Approve the I1 folder adapter and its documentation: the code is correct and tested, and nothing is wired to it yet. Phase 3 delivers only I1 and I7, so a person must re-plan phase 1's blocked S2–S10 before phase 3 can close as completed (f1, out of scope).",
+    "Criteria 3, 4, 6 and 7 pass. Invalid ids, kinds and names reject, ENOENT on discovery deliberately returns an empty list, and every other filesystem error rejects to the caller. All four files are in the phase's scope, and reverting I1 removes three unused files and leaves no state.",
+    "Criterion 5 passes: the UUID and FILE_NAME regexes copy FsChatFolders, and the design keeps that adapter separate for target chat.",
+    "Criteria 1–2 fail for I2–I6 (intake message recording and deferral, owner cleanup, the release script, intake shared tools and the base intake pane). None of them has code or a test, because phase 1's turn store and Conversation view are absent; the doer disclosed this.",
+    "write() has two minor publication edge cases. An abort after the rename deletes a copy that was already there (f2), and a published name ending in .part shares the temporary namespace (f3).",
+    "All 73 attested obligations are confirmed and none is disputed, so the verdict approves."
+  ],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the new identifiers (ConversationFolders, ConversationFolderOwner, kindRoot, ownerIds) name owners and files, and none says 'area'."
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The adapter validates attachment owner kinds only, and compares, switches on or enumerates no harness id.",
+      "locator": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts"
+    },
+    {
+      "documentId": "rule.run-record-read-only-by-analysis",
+      "obligationId": "rule.run-record-read-only-by-analysis#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the adapter imports only node fs/path, @rogo/api-schemas and its own port, and no run-record reader, catalog or CaptureLedger."
+    },
+    {
+      "documentId": "rule.audit-emit-never-fails-step",
+      "obligationId": "rule.audit-emit-never-fails-step#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: neither the port nor the adapter adds or changes an audit emitter or emission site."
+    },
+    {
+      "documentId": "rule.log-through-getlogger",
+      "obligationId": "rule.log-through-getlogger#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the port and adapter contain no log call, pino instance or console use."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states that the adapter, which nothing calls yet, adds no log lines and names conversation.cleanup through getLogger for I2. The adapter source has no log call.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states that no structured events are added and that failures reject to the caller, which matches the adapter.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section says folder operations will run under existing HTTP/session spans and add no attributes; the adapter creates no span.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states no metrics; the adapter has no metric code.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states no audit fact, schema or fixture change, and no packages/audit-events file is in the diff.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section keeps the existing request and session panels and adds no dashboard or alert; no docker/grafana file changed.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: only the spec imports the adapter, so it has no production failure path. The design puts conversation.files.copy_failed on its future caller."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states no Loki label, no added line or span volume, and unchanged retention; the adapter writes no telemetry.",
+      "locator": "_docs/conversations.md#Phase 3 observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no logger or logging call site changes in the four files."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit fact or emitter is touched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: packages/audit-events is not in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Alloy configuration or label changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Grafana database access changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the adapter creates no span and changes no trace export."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no provisioning file changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no retention setting changed."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: none of the four files creates a Docker object, and the spec uses a mkdtemp folder only."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no compose file or Docker-creating command was added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object was started, so there was nothing to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker-creating script was added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no preview image is built or changed."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the adapter adds no log line."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no session, request or workflow event emission changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no telemetry is added, and the adapter's error messages do not echo owner ids or file names."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no span or span attribute is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no metric or scrape configuration changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit fact or schema changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no telemetry label changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no dashboard or alert provisioning changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the change adds no terminal log access path."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no listener or port configuration changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The Observability section names only structured getLogger lines and no other logger.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the Observability section adds no audit fact."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: with no new audit fact, packages/audit-events stays untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The Observability section states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design adds no dashboard and does not touch Grafana's database access."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design states no new span."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design adds no dashboard or alert."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no component touches retention."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design names dotted getLogger events (conversation.turn.*, conversation.files.*, conversation.cleanup) with structured content only.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the new lines are turn-service lines, and session lifecycle events keep their logSessionEvent names."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design states that its new lines carry no file names or message text.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design states no new span."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design states no new metric."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design states no new audit fact."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The Observability section states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design states no new dashboard."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design changes no terminal access path."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: Harness impact item 7 adds nothing to the box, compose or deploy, so no port is added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design creates no Docker object to label."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design creates no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: neither the release script nor the hosted read check creates a Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no preview image is involved."
+    },
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The cited line names functional_areas in full, and the phase files introduce no bare 'area' identifier.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:184"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The cited line lists only structured getLogger lines.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the plan emits no audit fact, only getLogger lines."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit-events package file is in any phase's files."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The cited line states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Grafana or docker/ path is in any phase's files."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no tracing file is in any phase, and the plan adds no span."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no provisioning file is in any phase."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no retention setting is in any phase."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Dockerfile, compose file or docker run is in any phase's files."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase creates a Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase creates a Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the planned conversation-release.ts creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no image build file is in any phase."
+    }
+  ],
+  "coverage": {
+    "checked": [
+      "Read the port, the adapter and all 10 spec cases",
+      "Read the phase 3 sections of _docs/conversations.md, lines 213–314",
+      "Traced every error path in write(): pre-aborted, queued abort, abort during write, abort after rename, disk failure, deadline",
+      "Confirmed the UUID and FILE_NAME regexes match FsChatFolders, and that design.md:166 keeps target chat separate",
+      "Grep: only the spec imports FsConversationFolders, and nothing in apps/ wires it",
+      "Glob: conversation-turns/ is absent; plan.yaml marks phase 1 completed while S2–S10 are blocked",
+      "Checked the phase rollback against the diff: reverting I1 removes three unused files",
+      "Opened each producer locator: the docs heading, the adapter, and design.md lines 184 and 215 (Observability)"
+    ],
+    "notChecked": [
+      "Did not re-run m2's tsx reproduction of the .part collision; f3 rests on reading the code",
+      "Did not re-run lint, typecheck or tests; local_verification already passed",
+      "Did not check umask or file-mode behaviour on the production container filesystem",
+      "I2–I6 have no code to review"
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "Confirmed: ConversationTurns, its store port and Conversation.tsx are absent, so I2–I6 cannot land within this phase's files. That makes the phase incomplete, not the delivered code wrong. f1 is filed out of scope for a person to re-plan."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "f1",
+      "outcome": "confirmed",
+      "proof": "_docs/conversations.md:215 — Only I1 is implemented in this phase's current tree. The finding is out of scope and names no obligation, so it never blocks, as intended. This is round 1, so the doer has no reply yet, and its disclosure does not settle plan.yaml marking phase 1 completed with S2–S10 blocked."
+    },
+    {
+      "ref": "f2",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts:84 — if (published) await rm(destination, { force: true }); This is new code in this change. It names no obligation, so it is minor and never blocking. No reply or rejected alternative answers it."
+    },
+    {
+      "ref": "f3",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts:73 — const temporary = path.join(folder, `${name}.part`); This is new code in this change, and FILE_NAME at line 13 admits names ending in .part. It is minor, names no obligation and never blocks; no reply answers it."
+    },
+    {
+      "ref": "f4",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/core/ports/ConversationFolders.port.ts:4 — kind: AttachmentOwnerKind; This is a new port in this change, and design.md:166 says target chat keeps its own folder. It is a nit, names no obligation and never blocks; no reply answers it."
+    }
+  ]
+}

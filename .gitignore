@@ -1,0 +1,104 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Next.js
+.next/
+.turbo/
+next-env.d.ts
+
+# Test / coverage
+coverage/
+.vitest/
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+.playwright-mcp/
+
+# Env
+.env
+.env.*
+!.env.checks.example
+!.env.prod.example
+.claude/settings.local.json
+.env.local
+.env.*.local
+!.env.example
+# The develop environment's hand-rolled env file (docker-compose.develop.yml,
+# Phase 1 of _plans/local-and-dev-stack-split.md) — a complete env with
+# secrets, never committed. None of the patterns above match it.
+.env.develop
+
+# Logs
+logs/
+# …but not the `logs` skill (Claude Code's source and Codex's copy).
+!.claude/skills/logs/
+!.agents/skills/logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Secrets
+secrets/
+*.pem
+*.key
+
+# Caches
+.cache/
+.eslintcache
+.biomecache
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker / runtime
+docker-compose.override.yml
+docker-compose.copy-local.yml
+
+# local-only
+_wip/
+_backup/
+_plans/
+
+# Deploy state and verification artifacts — the box's `current`/`previous`
+# records, the generated compose env, and a browser profile holding a real
+# Auth0 session with its screenshots. None of this is ever committed. The smoke
+# user's credentials live in the environment's `_<env>/.env` on the box, which
+# is outside any checkout and so needs no rule here. The deployer writes
+# `.deploy/` INTO the deploy checkout, and its preflight refuses a dirty one —
+# without this rule a product's very first deploy fails on the folder the
+# deployer itself just created.
+.deploy/
+
+# VS Code / Claude Code scratch worktrees — a full repo copy, never linted or committed
+.claude/worktrees/
+
+# check:all verdict for the release bot (scripts/check-all.sh)
+.check-all/
+
+# review:bench reports (apps/api/scripts/review-bench.ts) — measurements, read into the plan's Scoreboard
+.review-bench/
+# design:bench reports (apps/api/scripts/design-bench.ts) — measurements, read into the plan's Notes
+.design-bench/
+
+# Rewritten by test/sim/gate-independent-budgets.sim.spec.ts on every run
+apps/api/test/fixtures/histories/budget-*.json
+
+# prices:refresh stages the snapshot beside itself and renames it over the target
+# (apps/api/src/models/core/domain/rates-refresh.ts); a crashed run can leave one behind
+apps/api/src/models/infrastructure/providers/rates-snapshot.json.*.tmp

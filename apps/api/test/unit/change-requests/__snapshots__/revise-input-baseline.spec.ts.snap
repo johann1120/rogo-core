@@ -1,0 +1,2010 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`(i) an agent reviewer disputes an obligation and sends back > design gate at L2: design_review_l2 disputes check.design-review#1 in cycle 1, approves in cycle 2 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "solution_architect",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "failedList": [
+        {
+          "anchor": "design/design.md#rollback",
+          "deliveryRecordId": null,
+          "findingId": "c1",
+          "ledgerDigest": "6ef6acfbcc2f6480",
+          "obligationId": "check.design-review#1",
+          "producer": "solution_architect",
+          "reason": "The Rollback section lists the steps but not their order.",
+          "reviewer": "design_review_l2",
+          "source": "reviewer",
+          "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+        },
+      ],
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][design_review_l2] Revision requested (revision 1) — 1 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.",
+      ],
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+  ],
+  "events": [
+    {
+      "data": {
+        "accumulated": [
+          "[cycle 1][design_review_l2] Revision requested (revision 1) — 1 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.",
+        ],
+        "cycle": 1,
+        "decisions": [
+          "rejected",
+        ],
+        "failedList": [
+          {
+            "anchor": "design/design.md#rollback",
+            "deliveryRecordId": null,
+            "findingId": "c1",
+            "ledgerDigest": "6ef6acfbcc2f6480",
+            "obligationId": "check.design-review#1",
+            "producer": "solution_architect",
+            "reason": "The Rollback section lists the steps but not their order.",
+            "reviewer": "design_review_l2",
+            "source": "reviewer",
+            "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+          },
+        ],
+      },
+      "type": "cr.gate.cycle.iterated",
+    },
+  ],
+  "owed": [
+    {
+      "cycle": 1,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 1: bound the payment retry",
+      },
+      "refusedIfUnattested": {
+        "owed": [
+          "solution_architect check.design-review#1",
+          "solution_architect check.design-review#2",
+          "solution_architect rule.logger#1",
+          "solution_architect std.naming#1",
+          "solution_architect std.naming#2",
+        ],
+        "rows": [],
+      },
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+    {
+      "cycle": 2,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 2: bound the payment retry",
+      },
+      "refusedIfUnattested": {
+        "owed": [
+          "solution_architect check.design-review#1",
+          "solution_architect check.design-review#2",
+          "solution_architect rule.logger#1",
+          "solution_architect std.naming#1",
+          "solution_architect std.naming#2",
+        ],
+        "rows": [],
+      },
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "design_review_l2-1",
+      "solution_architect-1",
+      "design_review_l2-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+  "revise": [
+    {
+      "cycle": 2,
+      "executor": {
+        "gathered": [
+          {
+            "activityRecordId": "a0000000-0000-4000-8000-0000000000b2",
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "correlationId": "corr_revise-input-baseline",
+            "failedList": [
+              {
+                "anchor": "design/design.md#rollback",
+                "deliveryRecordId": null,
+                "findingId": "c1",
+                "ledgerDigest": "6ef6acfbcc2f6480",
+                "obligationId": "check.design-review#1",
+                "producer": "solution_architect",
+                "reason": "The Rollback section lists the steps but not their order.",
+                "reviewer": "design_review_l2",
+                "source": "reviewer",
+                "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "priorComments": [
+              "[cycle 1][design_review_l2] Revision requested (revision 1) — 1 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.",
+            ],
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+            "workflowId": "cr-<crId>",
+          },
+        ],
+        "opened": {
+          "activityType": "solution_architect",
+          "agentId": "00000000-0000-4000-8000-000000000048",
+          "attemptNumber": 1,
+          "changeRequestId": "<crId>",
+          "correlationId": "corr_revise-input-baseline",
+          "deploySha": "<deploySha>",
+          "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+          "id": "a0000000-0000-4000-8000-0000000000b2",
+          "inputData": {
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "execution": {
+              "agentId": "00000000-0000-4000-8000-000000000048",
+              "effort": "medium",
+              "family": "anthropic",
+              "harness": "claude_code",
+              "link": 0,
+              "mode": "headless",
+              "model": "claude-opus-5-5",
+            },
+            "failedList": [
+              {
+                "anchor": "design/design.md#rollback",
+                "deliveryRecordId": null,
+                "findingId": "c1",
+                "ledgerDigest": "6ef6acfbcc2f6480",
+                "obligationId": "check.design-review#1",
+                "producer": "solution_architect",
+                "reason": "The Rollback section lists the steps but not their order.",
+                "reviewer": "design_review_l2",
+                "source": "reviewer",
+                "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "phaseId": null,
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+          },
+          "phaseId": null,
+          "startedAt": "<date>",
+          "status": "in_progress",
+          "taskQueue": "<taskQueue>",
+        },
+        "outcome": "ran",
+      },
+      "priorOutputs": {
+        "design_triage": {
+          "assuranceLevel": 2,
+          "depth": "minimal",
+          "payload": {
+            "decisions": [],
+            "requiredAnalyses": [],
+            "rigor": {
+              "judgedWithoutDeclaredClass": true,
+              "readings": [
+                {
+                  "area": "reporting",
+                  "rigor": null,
+                },
+              ],
+            },
+            "risks": [],
+          },
+        },
+      },
+      "prompt": [
+        {
+          "name": "history",
+          "text": "## CR history
+
+This run is a revise. What it is given of the rounds before is the checkpoint the last round judged — your previous work, under "Your previous work" — and the findings that round sent back on it, under "Failed list". The earlier rounds are settled: they are not shown, and they are not the ask.",
+        },
+        {
+          "name": "prior_output",
+          "text": "## Prior activity outputs (binding — these are inputs, not suggestions)
+
+### design_triage
+
+\`\`\`json
+{"depth":"minimal","assuranceLevel":2,"payload":{"rigor":{"readings":[{"area":"reporting","rigor":null}],"judgedWithoutDeclaredClass":true},"requiredAnalyses":[],"risks":[],"decisions":[]}}
+\`\`\`",
+        },
+        {
+          "name": "cycle_brief",
+          "text": "## Cycle brief
+
+What the rounds before this one settled and what is still open, read from every delivery and verdict of this gate. This run is fresh: this brief is your memory of those rounds.
+
+### The list
+
+You answered 6 obligations in the round-1 delivery (5 owed an answer, 1 guideline): 4 holds, 1 not_followed.
+Round-1 attestations (design_review_l2): 4 confirmed, 1 disputed, 0 not attested.
+
+Not settled:
+
+- \`check.design-review#1\` [must] holds — disputed by design_review_l2
+
+### Your decisions (round-1 delivery)
+
+Keep each unless what failed moves you; a decision you change, say why.
+
+- The Invoice record gains an optional payments array of { id, amount, paidAt, note? }; balance stays off the record and is computed on every read by invoiceBala… — rejected: Leave manual Mark paid alone; Payments as a top-level collection in the db; Store the balance on the invoice — because Leave manual Mark paid alone: R1 to R3 ask for a payment list, a derived balance and a form; nothing here delivers them. The absence of a payment record is the defect, not a cost this design was tryi…
+- invoiceBalance() lives beside invoiceTotal() in server/amounts/: Add server/amounts/balance.ts exporting paymentTotal(inv) and invoiceBalance(inv) = Math.round… — because Triage question qd1: four readers need one number — the detail read, the payment endpoint's guard and 201 body, the dashboard's outstanding sum (server/dashboard/routes.ts:16 sums invoiceTotal today)…",
+        },
+        {
+          "name": "failed_list",
+          "text": "## Failed list (fix every entry)
+
+The last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.
+
+1. \`reviewer:solution_architect:check.design-review#1\` — \`check.design-review#1\` (solution_architect), disputed by design_review_l2: The Rollback section lists the steps but not their order.
+   Target: none named — the finding was bound to no one part
+   To hold: The Rollback section lists its steps in order: drain, flip, verify.
+   Where: design/design.md#rollback",
+        },
+        {
+          "name": "revise_brief",
+          "text": "## Your previous work (fix on top of it)
+
+This run revises your previous delivery — record \`solution_architect-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.
+
+Failed entry ids, in the list's order: \`reviewer:solution_architect:check.design-review#1\`.
+
+Submit the revise as \`submit_design\` with:
+- \`base\`: \`{"recordId":"solution_architect-before","digest":"937be7842049b080"}\` — exactly this; a stale base is refused.
+- \`edits\`: each part you change, by its name below — \`replace\` (its whole new value), \`insert\` (a new part, \`after\` an existing one), \`delete\`, or \`order\` (a list’s parts in their new order). A value has the shape that part has in the full payload schema.
+- \`fixes\`: one row for EVERY part you change, in bounds or not — \`{ part, entries: [<failed entry ids>], reason }\`: the failed entries that change fixes and why. A change with no row naming a failed entry is refused.
+- your answers: only the rows you change; every other answer carries over from your previous work.
+Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
+
+Parts of your previous work: \`context\`, \`goals\`, \`nonGoals\`, \`approach\`, \`mapProposal\`, \`droppedFunctionalAreas\`, \`risks\`, \`assumptions\`, \`openQuestions\`, \`notAddressed\`, \`mustCoverEcho\`, \`depth\`, \`narrative _lead\`, \`component Invoice.payments on the stored record\`, \`component Payment type in the web mirror\`, \`component invoiceBalance() in server/amounts/\`, \`component addPayment() store mutation\`, \`component POST /api/invoices/:id/payments\`, \`component Single-invoice read gains payments and balance\`, \`component conflict() 409 helper\`, \`component Dashboard outstanding sums balances\`, \`component recordPayment() web API call\`, \`component RecordPaymentForm component\`, \`component InvoiceDetailPage payments and balance\`, \`component getting-paid API test cases\`, \`decision dm-3-balance-helper-in-amounts\`, \`alternative alt-do-nothing\`, \`alternative alt-sibling-collection\`, \`alternative alt-stored-balance\`.",
+        },
+      ],
+    },
+  ],
+  "verdicts": [
+    {
+      "activityType": "design_review_l2",
+      "by": "agent",
+      "cycle": 1,
+      "outputData": {
+        "attestedLedgers": {
+          "solution_architect": "6ef6acfbcc2f6480",
+        },
+        "claimsNotDelivered": [],
+        "comments": "Revision requested (revision 1) — 1 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.",
+        "contractId": "design_review@1",
+        "decision": "rejected",
+        "documentConformance": [],
+        "documents": [],
+        "failedList": [
+          {
+            "anchor": "design/design.md#rollback",
+            "deliveryRecordId": null,
+            "findingId": "c1",
+            "ledgerDigest": "6ef6acfbcc2f6480",
+            "obligationId": "check.design-review#1",
+            "producer": "solution_architect",
+            "reason": "The Rollback section lists the steps but not their order.",
+            "reviewer": "design_review_l1",
+            "source": "reviewer",
+            "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+          },
+        ],
+        "payload": {
+          "comments": [
+            {
+              "comment": [
+                "The rollback order is not stated.",
+              ],
+              "doc": "design/design.md",
+              "id": "c1",
+              "kind": "must_fix",
+              "obligationId": "check.design-review#1",
+              "sectionId": "design/design.md#rollback",
+              "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+            },
+          ],
+          "conditions": [],
+          "documentConformance": [],
+          "mustAnswer": [],
+          "revisionId": 1,
+          "upstreamConformance": [
+            {
+              "activityType": "solution_architect",
+              "assessment": "disputed",
+              "documentId": "check.design-review",
+              "obligationId": "check.design-review#1",
+              "reason": "The Rollback section lists the steps but not their order.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "check.design-review",
+              "locator": "design/design.md#retry-bound",
+              "obligationId": "check.design-review#2",
+              "reason": "The Retry bound section names three attempts.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "rule.logger",
+              "locator": "src/logger.ts",
+              "obligationId": "rule.logger#1",
+              "reason": "The retry logs through the shared logger.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "std.naming",
+              "obligationId": "std.naming#1",
+              "reason": "The new file is kebab-case.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "std.naming",
+              "obligationId": "std.naming#2",
+              "reason": "Keeping the stored name is the accepted reason.",
+            },
+          ],
+          "verdict": "revise",
+        },
+        "shape": "structured",
+        "structuredVerdict": {
+          "comments": [
+            {
+              "comment": [
+                "The rollback order is not stated.",
+              ],
+              "doc": "design/design.md",
+              "id": "c1",
+              "kind": "must_fix",
+              "obligationId": "check.design-review#1",
+              "sectionId": "design/design.md#rollback",
+              "toHold": "The Rollback section lists its steps in order: drain, flip, verify.",
+            },
+          ],
+          "conditions": [],
+          "documentConformance": [],
+          "mustAnswer": [],
+          "revisionId": 1,
+          "upstreamConformance": [
+            {
+              "activityType": "solution_architect",
+              "assessment": "disputed",
+              "documentId": "check.design-review",
+              "obligationId": "check.design-review#1",
+              "reason": "The Rollback section lists the steps but not their order.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "check.design-review",
+              "locator": "design/design.md#retry-bound",
+              "obligationId": "check.design-review#2",
+              "reason": "The Retry bound section names three attempts.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "rule.logger",
+              "locator": "src/logger.ts",
+              "obligationId": "rule.logger#1",
+              "reason": "The retry logs through the shared logger.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "std.naming",
+              "obligationId": "std.naming#1",
+              "reason": "The new file is kebab-case.",
+            },
+            {
+              "activityType": "solution_architect",
+              "assessment": "confirmed",
+              "documentId": "std.naming",
+              "obligationId": "std.naming#2",
+              "reason": "Keeping the stored name is the accepted reason.",
+            },
+          ],
+          "verdict": "revise",
+        },
+        "summary": "Revision requested (revision 1) — 1 comment(s).",
+        "upstreamConformance": [
+          {
+            "activityType": "solution_architect",
+            "assessment": "disputed",
+            "documentId": "check.design-review",
+            "obligationId": "check.design-review#1",
+            "reason": "The Rollback section lists the steps but not their order.",
+          },
+          {
+            "activityType": "solution_architect",
+            "assessment": "confirmed",
+            "documentId": "check.design-review",
+            "locator": "design/design.md#retry-bound",
+            "obligationId": "check.design-review#2",
+            "reason": "The Retry bound section names three attempts.",
+            "verified": "not_checked",
+          },
+          {
+            "activityType": "solution_architect",
+            "assessment": "confirmed",
+            "documentId": "rule.logger",
+            "locator": "src/logger.ts",
+            "obligationId": "rule.logger#1",
+            "reason": "The retry logs through the shared logger.",
+            "verified": "not_checked",
+          },
+          {
+            "activityType": "solution_architect",
+            "assessment": "confirmed",
+            "documentId": "std.naming",
+            "obligationId": "std.naming#1",
+            "reason": "The new file is kebab-case.",
+          },
+          {
+            "activityType": "solution_architect",
+            "assessment": "confirmed",
+            "documentId": "std.naming",
+            "obligationId": "std.naming#2",
+            "reason": "Keeping the stored name is the accepted reason.",
+          },
+        ],
+      },
+      "status": "success",
+    },
+    {
+      "activityType": "design_review_l2",
+      "by": "agent",
+      "cycle": 2,
+      "outputData": {
+        "decision": "approved",
+        "payload": {
+          "verdict": "approve",
+        },
+      },
+      "status": "success",
+    },
+  ],
+}
+`;
+
+exports[`(ii) the verification fails > code gate at L2 in a phase: local_verification fails cycle 1 (the reviewer is skipped), passes cycle 2 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "local_verification",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 0,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "<phaseId>",
+      "stepId": "default-phase-2",
+    },
+    {
+      "activityType": "developer",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "failedList": [
+        {
+          "files": [
+            "test/retry.spec.ts",
+          ],
+          "output": "$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+          "recordId": "local_verification-1",
+          "reviewer": "local_verification",
+          "source": "verifier",
+        },
+      ],
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 1,
+          "physicalCycle": 2,
+          "reviewRounds": 0,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "<phaseId>",
+      "priorComments": [
+        "[cycle 1][local_verification] $ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+      ],
+      "stepId": "default-phase-2",
+    },
+    {
+      "activityType": "local_verification",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 1,
+          "physicalCycle": 2,
+          "reviewRounds": 0,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "<phaseId>",
+      "stepId": "default-phase-2",
+    },
+    {
+      "activityType": "code_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 1,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "<phaseId>",
+      "stepId": "default-phase-2",
+    },
+  ],
+  "events": [
+    {
+      "data": {
+        "accumulated": [
+          "[cycle 1][local_verification] $ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+        ],
+        "cycle": 1,
+        "decisions": [
+          "rejected",
+        ],
+        "failedList": [
+          {
+            "files": [
+              "test/retry.spec.ts",
+            ],
+            "output": "$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+            "recordId": "local_verification-1",
+            "reviewer": "local_verification",
+            "source": "verifier",
+          },
+        ],
+        "skipped": [
+          "code_review_l2",
+        ],
+        "validators": [
+          "local_verification",
+        ],
+      },
+      "type": "cr.gate.cycle.iterated",
+    },
+  ],
+  "owed": [
+    {
+      "cycle": 2,
+      "reads": {
+        "developer": "Delivery 2: bound the payment retry",
+        "solution_architect": "Design revision 2: bound the payment retry",
+      },
+      "refusedIfUnattested": {
+        "owed": [
+          "developer rule.logger#1",
+          "developer check.tests#1",
+          "developer check.tests#2",
+          "solution_architect rule.logger#1",
+          "solution_architect std.naming#1",
+          "solution_architect std.naming#2",
+        ],
+        "rows": [],
+      },
+      "shown": [
+        {
+          "activityType": "developer",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "developer",
+          "documentId": "check.tests",
+          "id": "check.tests#1",
+          "level": "must",
+          "text": "A test covers the retry bound.",
+        },
+        {
+          "activityType": "developer",
+          "documentId": "check.tests",
+          "id": "check.tests#2",
+          "level": "must",
+          "text": "The test names the bound it checks.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "local_verification-1",
+      "developer-1",
+      "code_review_l2-1",
+      "local_verification-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+  "revise": [
+    {
+      "cycle": 2,
+      "executor": {
+        "gathered": [
+          {
+            "activityRecordId": "a0000000-0000-4000-8000-0000000000b2",
+            "activityType": "developer",
+            "changeRequestId": "<crId>",
+            "correlationId": "corr_revise-input-baseline",
+            "failedList": [
+              {
+                "files": [
+                  "test/retry.spec.ts",
+                ],
+                "output": "$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+                "recordId": "local_verification-1",
+                "reviewer": "local_verification",
+                "source": "verifier",
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 1,
+                "physicalCycle": 2,
+                "reviewRounds": 0,
+                "roundAllowance": 5,
+              },
+            },
+            "phaseId": "<phaseId>",
+            "priorComments": [
+              "[cycle 1][local_verification] $ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+            ],
+            "stepKey": "phase-1--default-phase-2--developer/cycle-2",
+            "workflowId": "cr-<crId>",
+          },
+        ],
+        "opened": {
+          "activityType": "developer",
+          "agentId": "00000000-0000-4000-8000-000000000048",
+          "attemptNumber": 1,
+          "changeRequestId": "<crId>",
+          "correlationId": "corr_revise-input-baseline",
+          "deploySha": "<deploySha>",
+          "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+          "id": "a0000000-0000-4000-8000-0000000000b2",
+          "inputData": {
+            "activityType": "developer",
+            "changeRequestId": "<crId>",
+            "execution": {
+              "agentId": "00000000-0000-4000-8000-000000000048",
+              "effort": "medium",
+              "family": "anthropic",
+              "harness": "claude_code",
+              "link": 0,
+              "mode": "headless",
+              "model": "claude-opus-5-5",
+            },
+            "failedList": [
+              {
+                "files": [
+                  "test/retry.spec.ts",
+                ],
+                "output": "$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+                "recordId": "local_verification-1",
+                "reviewer": "local_verification",
+                "source": "verifier",
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 1,
+                "physicalCycle": 2,
+                "reviewRounds": 0,
+                "roundAllowance": 5,
+              },
+            },
+            "phaseId": "<phaseId>",
+            "stepKey": "phase-1--default-phase-2--developer/cycle-2",
+          },
+          "phaseId": "<phaseId>",
+          "startedAt": "<date>",
+          "status": "in_progress",
+          "taskQueue": "<taskQueue>",
+        },
+        "outcome": "ran",
+      },
+      "priorOutputs": {},
+      "prompt": [
+        {
+          "name": "history",
+          "text": "## CR history
+
+This run is a revise. What it is given of the rounds before is the checkpoint the last round judged — your previous work, under "Your previous work" — and the findings that round sent back on it, under "Failed list". The earlier rounds are settled: they are not shown, and they are not the ask.",
+        },
+        {
+          "name": "phase",
+          "text": "## Phase Information
+
+Phase 1 of 1
+the phase
+
+Read the in-scope files yourself from the worktree before changing them.",
+        },
+        {
+          "name": "cycle_brief",
+          "text": "## Cycle brief
+
+What the rounds before this one settled and what is still open, read from every delivery and verdict of this gate. This run is fresh: this brief is your memory of those rounds.
+
+### The list
+
+You answered 3 obligations in the round-1 delivery (3 owed an answer, 0 guidelines): 3 holds.
+
+Every obligation is answered and none is disputed.",
+        },
+        {
+          "name": "failed_list",
+          "text": "## Failed list (fix every entry)
+
+The last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.
+
+1. local_verification failed:
+
+\`\`\`
+$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4
+\`\`\`
+
+   Files named: test/retry.spec.ts",
+        },
+        {
+          "name": "revise_brief",
+          "text": "## Your previous work (fix on top of it)
+
+This run revises your previous delivery — record \`developer-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.
+
+Failed entry ids, in the list's order: \`verifier:local_verification:1\`.
+
+Submit the revise as \`submit_file_changes\` with:
+- \`base\`: \`{"recordId":"developer-before","digest":"eea619e7936f38a5"}\` — exactly this; a stale base is refused.
+- \`edits\`: each part you change, by its name below — \`replace\` (its whole new value), \`insert\` (a new part, \`after\` an existing one), \`delete\`, or \`order\` (a list’s parts in their new order). A value has the shape that part has in the full payload schema.
+- \`fixes\`: one row for EVERY part you change, in bounds or not — \`{ part, entries: [<failed entry ids>], reason }\`: the failed entries that change fixes and why. A change with no row naming a failed entry is refused.
+- your answers: only the rows you change; every other answer carries over from your previous work.
+Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
+
+Parts the failed entries name (in bounds): \`test/retry.spec.ts\`. A part outside them changes only when a fix needs it, and its \`fixes\` row says why — it is then marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.
+
+Parts of your previous work: \`src/retry.ts\`, \`test/retry.spec.ts\`.
+
+### The parts in bounds, as they are now
+
+\`test/retry.spec.ts\`:
+
+\`\`\`\`json
+{
+  "filePath": "test/retry.spec.ts",
+  "operation": "create",
+  "isTest": true,
+  "summary": [
+    "A test holds the retry to its bound."
+  ]
+}
+\`\`\`\`
+",
+        },
+        {
+          "name": "review_comments",
+          "text": "## Review Comments (address every one)
+
+[cycle 1][local_verification] $ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+        },
+      ],
+    },
+  ],
+  "verdicts": [
+    {
+      "activityType": "local_verification",
+      "by": "agent",
+      "cycle": 1,
+      "outputData": {
+        "checks": [
+          {
+            "command": "pnpm typecheck",
+            "exitCode": 0,
+            "name": "typecheck",
+            "ok": true,
+            "outputTail": "",
+          },
+          {
+            "command": "pnpm test",
+            "exitCode": 1,
+            "name": "test",
+            "ok": false,
+            "outputTail": "FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+          },
+        ],
+        "comments": "$ pnpm test (exit 1)
+FAIL test/retry.spec.ts > stops after the bound
+expected 3, got 4",
+        "decision": "rejected",
+        "packageManager": "pnpm",
+        "shape": "system_result",
+        "summary": "verification failed",
+      },
+      "status": "success",
+    },
+    {
+      "activityType": "local_verification",
+      "by": "agent",
+      "cycle": 2,
+      "outputData": {
+        "checks": [
+          {
+            "command": "pnpm typecheck",
+            "exitCode": 0,
+            "name": "typecheck",
+            "ok": true,
+            "outputTail": "",
+          },
+          {
+            "command": "pnpm test",
+            "exitCode": 0,
+            "name": "test",
+            "ok": true,
+            "outputTail": "",
+          },
+        ],
+        "comments": "$ pnpm typecheck (exit 0)
+$ pnpm test (exit 0)",
+        "decision": "approved",
+        "packageManager": "pnpm",
+        "shape": "system_result",
+        "summary": "verification passed",
+      },
+      "status": "success",
+    },
+    {
+      "activityType": "code_review_l2",
+      "by": "agent",
+      "cycle": 2,
+      "outputData": {
+        "decision": "approved",
+        "payload": {
+          "verdict": "approve",
+        },
+      },
+      "status": "success",
+    },
+  ],
+}
+`;
+
+exports[`(iii) a person sends the work back > design gate at L2, the reviewer a person: a one-click send-back with a comment, then an approval 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "solution_architect",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "failedList": [
+        {
+          "anchor": null,
+          "comment": "State the rollback order.
+Name who is paged when the bound is hit.",
+          "recordId": "design_review_l2-1",
+          "reviewer": "design_review_l2",
+          "source": "person",
+          "toHold": null,
+        },
+      ],
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][design_review_l2] State the rollback order.
+Name who is paged when the bound is hit.",
+      ],
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+  ],
+  "events": [
+    {
+      "data": {
+        "accumulated": [
+          "[cycle 1][design_review_l2] State the rollback order.
+Name who is paged when the bound is hit.",
+        ],
+        "cycle": 1,
+        "decisions": [
+          "rejected",
+        ],
+        "failedList": [
+          {
+            "anchor": null,
+            "comment": "State the rollback order.
+Name who is paged when the bound is hit.",
+            "recordId": "design_review_l2-1",
+            "reviewer": "design_review_l2",
+            "source": "person",
+            "toHold": null,
+          },
+        ],
+      },
+      "type": "cr.gate.cycle.iterated",
+    },
+  ],
+  "owed": [
+    {
+      "cycle": 1,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 1: bound the payment retry",
+      },
+      "refusedIfUnattested": null,
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+    {
+      "cycle": 2,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 2: bound the payment retry",
+      },
+      "refusedIfUnattested": null,
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "design_review_l2-1",
+      "solution_architect-1",
+      "design_review_l2-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+  "revise": [
+    {
+      "cycle": 2,
+      "executor": {
+        "gathered": [
+          {
+            "activityRecordId": "a0000000-0000-4000-8000-0000000000b2",
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "correlationId": "corr_revise-input-baseline",
+            "failedList": [
+              {
+                "anchor": null,
+                "comment": "State the rollback order.
+Name who is paged when the bound is hit.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": null,
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "priorComments": [
+              "[cycle 1][design_review_l2] State the rollback order.
+Name who is paged when the bound is hit.",
+            ],
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+            "workflowId": "cr-<crId>",
+          },
+        ],
+        "opened": {
+          "activityType": "solution_architect",
+          "agentId": "00000000-0000-4000-8000-000000000048",
+          "attemptNumber": 1,
+          "changeRequestId": "<crId>",
+          "correlationId": "corr_revise-input-baseline",
+          "deploySha": "<deploySha>",
+          "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+          "id": "a0000000-0000-4000-8000-0000000000b2",
+          "inputData": {
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "execution": {
+              "agentId": "00000000-0000-4000-8000-000000000048",
+              "effort": "medium",
+              "family": "anthropic",
+              "harness": "claude_code",
+              "link": 0,
+              "mode": "headless",
+              "model": "claude-opus-5-5",
+            },
+            "failedList": [
+              {
+                "anchor": null,
+                "comment": "State the rollback order.
+Name who is paged when the bound is hit.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": null,
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "phaseId": null,
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+          },
+          "phaseId": null,
+          "startedAt": "<date>",
+          "status": "in_progress",
+          "taskQueue": "<taskQueue>",
+        },
+        "outcome": "ran",
+      },
+      "priorOutputs": {
+        "design_triage": {
+          "assuranceLevel": 2,
+          "depth": "minimal",
+          "payload": {
+            "decisions": [],
+            "requiredAnalyses": [],
+            "rigor": {
+              "judgedWithoutDeclaredClass": true,
+              "readings": [
+                {
+                  "area": "reporting",
+                  "rigor": null,
+                },
+              ],
+            },
+            "risks": [],
+          },
+        },
+      },
+      "prompt": [
+        {
+          "name": "history",
+          "text": "## CR history
+
+This run is a revise. What it is given of the rounds before is the checkpoint the last round judged — your previous work, under "Your previous work" — and the findings that round sent back on it, under "Failed list". The earlier rounds are settled: they are not shown, and they are not the ask.",
+        },
+        {
+          "name": "prior_output",
+          "text": "## Prior activity outputs (binding — these are inputs, not suggestions)
+
+### design_triage
+
+\`\`\`json
+{"depth":"minimal","assuranceLevel":2,"payload":{"rigor":{"readings":[{"area":"reporting","rigor":null}],"judgedWithoutDeclaredClass":true},"requiredAnalyses":[],"risks":[],"decisions":[]}}
+\`\`\`",
+        },
+        {
+          "name": "cycle_brief",
+          "text": "## Cycle brief
+
+What the rounds before this one settled and what is still open, read from every delivery and verdict of this gate. This run is fresh: this brief is your memory of those rounds.
+
+### The list
+
+You answered 6 obligations in the round-1 delivery (5 owed an answer, 1 guideline): 4 holds, 1 not_followed.
+
+Every obligation is answered and none is disputed.
+
+### Your decisions (round-1 delivery)
+
+Keep each unless what failed moves you; a decision you change, say why.
+
+- The Invoice record gains an optional payments array of { id, amount, paidAt, note? }; balance stays off the record and is computed on every read by invoiceBala… — rejected: Leave manual Mark paid alone; Payments as a top-level collection in the db; Store the balance on the invoice — because Leave manual Mark paid alone: R1 to R3 ask for a payment list, a derived balance and a form; nothing here delivers them. The absence of a payment record is the defect, not a cost this design was tryi…
+- invoiceBalance() lives beside invoiceTotal() in server/amounts/: Add server/amounts/balance.ts exporting paymentTotal(inv) and invoiceBalance(inv) = Math.round… — because Triage question qd1: four readers need one number — the detail read, the payment endpoint's guard and 201 body, the dashboard's outstanding sum (server/dashboard/routes.ts:16 sums invoiceTotal today)…",
+        },
+        {
+          "name": "failed_list",
+          "text": "## Failed list (fix every entry)
+
+The last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.
+
+1. A person (design_review_l2): State the rollback order.
+Name who is paged when the bound is hit.",
+        },
+        {
+          "name": "revise_brief",
+          "text": "## Your previous work (fix on top of it)
+
+This run revises your previous delivery — record \`solution_architect-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.
+
+Failed entry ids, in the list's order: \`person:design_review_l2:1\`.
+
+Submit the revise as \`submit_design\` with:
+- \`base\`: \`{"recordId":"solution_architect-before","digest":"937be7842049b080"}\` — exactly this; a stale base is refused.
+- \`edits\`: each part you change, by its name below — \`replace\` (its whole new value), \`insert\` (a new part, \`after\` an existing one), \`delete\`, or \`order\` (a list’s parts in their new order). A value has the shape that part has in the full payload schema.
+- \`fixes\`: one row for EVERY part you change, in bounds or not — \`{ part, entries: [<failed entry ids>], reason }\`: the failed entries that change fixes and why. A change with no row naming a failed entry is refused.
+- your answers: only the rows you change; every other answer carries over from your previous work.
+Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
+
+Parts of your previous work: \`context\`, \`goals\`, \`nonGoals\`, \`approach\`, \`mapProposal\`, \`droppedFunctionalAreas\`, \`risks\`, \`assumptions\`, \`openQuestions\`, \`notAddressed\`, \`mustCoverEcho\`, \`depth\`, \`narrative _lead\`, \`component Invoice.payments on the stored record\`, \`component Payment type in the web mirror\`, \`component invoiceBalance() in server/amounts/\`, \`component addPayment() store mutation\`, \`component POST /api/invoices/:id/payments\`, \`component Single-invoice read gains payments and balance\`, \`component conflict() 409 helper\`, \`component Dashboard outstanding sums balances\`, \`component recordPayment() web API call\`, \`component RecordPaymentForm component\`, \`component InvoiceDetailPage payments and balance\`, \`component getting-paid API test cases\`, \`decision dm-3-balance-helper-in-amounts\`, \`alternative alt-do-nothing\`, \`alternative alt-sibling-collection\`, \`alternative alt-stored-balance\`.",
+        },
+        {
+          "name": "review_comments",
+          "text": "## Review Comments (address every one)
+
+[cycle 1][design_review_l2] State the rollback order.
+Name who is paged when the bound is hit.",
+        },
+      ],
+    },
+  ],
+  "verdicts": [
+    {
+      "activityType": "design_review_l2",
+      "by": "person",
+      "outputData": {
+        "comments": "State the rollback order.
+Name who is paged when the bound is hit.",
+        "decision": "rejected",
+      },
+      "status": "success",
+    },
+    {
+      "activityType": "design_review_l2",
+      "by": "person",
+      "outputData": {
+        "decision": "approved",
+      },
+      "status": "success",
+    },
+  ],
+}
+`;
+
+exports[`(iii) a person sends the work back > design gate at L2, the reviewer a person: a structured verdict from the review surface, then an approval 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "solution_architect",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "failedList": [
+        {
+          "anchor": "design/design.md#rollback",
+          "comment": "The rollback order is not stated.",
+          "recordId": "design_review_l2-1",
+          "reviewer": "design_review_l2",
+          "source": "person",
+          "toHold": "The Rollback section lists its steps in order.",
+        },
+        {
+          "anchor": "design/design.md#alerting",
+          "comment": "Nobody is paged when the bound is hit.",
+          "recordId": "design_review_l2-1",
+          "reviewer": "design_review_l2",
+          "source": "person",
+          "toHold": null,
+        },
+      ],
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][design_review_l2] Revision requested (revision 1) — 2 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.
+[design/design.md#alerting] must_fix: Nobody is paged when the bound is hit.",
+      ],
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "correlationId": "corr_revise-input-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+  ],
+  "events": [
+    {
+      "data": {
+        "accumulated": [
+          "[cycle 1][design_review_l2] Revision requested (revision 1) — 2 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.
+[design/design.md#alerting] must_fix: Nobody is paged when the bound is hit.",
+        ],
+        "cycle": 1,
+        "decisions": [
+          "rejected",
+        ],
+        "failedList": [
+          {
+            "anchor": "design/design.md#rollback",
+            "comment": "The rollback order is not stated.",
+            "recordId": "design_review_l2-1",
+            "reviewer": "design_review_l2",
+            "source": "person",
+            "toHold": "The Rollback section lists its steps in order.",
+          },
+          {
+            "anchor": "design/design.md#alerting",
+            "comment": "Nobody is paged when the bound is hit.",
+            "recordId": "design_review_l2-1",
+            "reviewer": "design_review_l2",
+            "source": "person",
+            "toHold": null,
+          },
+        ],
+      },
+      "type": "cr.gate.cycle.iterated",
+    },
+  ],
+  "owed": [
+    {
+      "cycle": 1,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 1: bound the payment retry",
+      },
+      "refusedIfUnattested": null,
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+    {
+      "cycle": 2,
+      "reads": {
+        "design_triage": null,
+        "solution_architect": "Design revision 2: bound the payment retry",
+      },
+      "refusedIfUnattested": null,
+      "shown": [
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#1",
+          "level": "must",
+          "text": "The rollback order is stated.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "check.design-review",
+          "id": "check.design-review#2",
+          "level": "must",
+          "text": "The retry bound is named.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "rule.logger",
+          "id": "rule.logger#1",
+          "level": "must",
+          "text": "Runtime output goes through the logger.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#1",
+          "level": "explain",
+          "text": "Kebab files.",
+        },
+        {
+          "activityType": "solution_architect",
+          "documentId": "std.naming",
+          "id": "std.naming#2",
+          "level": "explain",
+          "text": "Verb functions.",
+        },
+      ],
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "design_review_l2-1",
+      "solution_architect-1",
+      "design_review_l2-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+  "revise": [
+    {
+      "cycle": 2,
+      "executor": {
+        "gathered": [
+          {
+            "activityRecordId": "a0000000-0000-4000-8000-0000000000b2",
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "correlationId": "corr_revise-input-baseline",
+            "failedList": [
+              {
+                "anchor": "design/design.md#rollback",
+                "comment": "The rollback order is not stated.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": "The Rollback section lists its steps in order.",
+              },
+              {
+                "anchor": "design/design.md#alerting",
+                "comment": "Nobody is paged when the bound is hit.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": null,
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "priorComments": [
+              "[cycle 1][design_review_l2] Revision requested (revision 1) — 2 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.
+[design/design.md#alerting] must_fix: Nobody is paged when the bound is hit.",
+            ],
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+            "workflowId": "cr-<crId>",
+          },
+        ],
+        "opened": {
+          "activityType": "solution_architect",
+          "agentId": "00000000-0000-4000-8000-000000000048",
+          "attemptNumber": 1,
+          "changeRequestId": "<crId>",
+          "correlationId": "corr_revise-input-baseline",
+          "deploySha": "<deploySha>",
+          "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+          "id": "a0000000-0000-4000-8000-0000000000b2",
+          "inputData": {
+            "activityType": "solution_architect",
+            "changeRequestId": "<crId>",
+            "execution": {
+              "agentId": "00000000-0000-4000-8000-000000000048",
+              "effort": "medium",
+              "family": "anthropic",
+              "harness": "claude_code",
+              "link": 0,
+              "mode": "headless",
+              "model": "claude-opus-5-5",
+            },
+            "failedList": [
+              {
+                "anchor": "design/design.md#rollback",
+                "comment": "The rollback order is not stated.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": "The Rollback section lists its steps in order.",
+              },
+              {
+                "anchor": "design/design.md#alerting",
+                "comment": "Nobody is paged when the bound is hit.",
+                "recordId": "design_review_l2-1",
+                "reviewer": "design_review_l2",
+                "source": "person",
+                "toHold": null,
+              },
+            ],
+            "parameters": {
+              "cycle": 2,
+              "gateBudget": {
+                "baseRoundAllowance": 5,
+                "checkAllowance": 5,
+                "checkFailures": 0,
+                "physicalCycle": 2,
+                "reviewRounds": 1,
+                "roundAllowance": 5,
+              },
+            },
+            "phaseId": null,
+            "stepKey": "default-cr-3--solution_architect/cycle-2",
+          },
+          "phaseId": null,
+          "startedAt": "<date>",
+          "status": "in_progress",
+          "taskQueue": "<taskQueue>",
+        },
+        "outcome": "ran",
+      },
+      "priorOutputs": {
+        "design_triage": {
+          "assuranceLevel": 2,
+          "depth": "minimal",
+          "payload": {
+            "decisions": [],
+            "requiredAnalyses": [],
+            "rigor": {
+              "judgedWithoutDeclaredClass": true,
+              "readings": [
+                {
+                  "area": "reporting",
+                  "rigor": null,
+                },
+              ],
+            },
+            "risks": [],
+          },
+        },
+      },
+      "prompt": [
+        {
+          "name": "history",
+          "text": "## CR history
+
+This run is a revise. What it is given of the rounds before is the checkpoint the last round judged — your previous work, under "Your previous work" — and the findings that round sent back on it, under "Failed list". The earlier rounds are settled: they are not shown, and they are not the ask.",
+        },
+        {
+          "name": "prior_output",
+          "text": "## Prior activity outputs (binding — these are inputs, not suggestions)
+
+### design_triage
+
+\`\`\`json
+{"depth":"minimal","assuranceLevel":2,"payload":{"rigor":{"readings":[{"area":"reporting","rigor":null}],"judgedWithoutDeclaredClass":true},"requiredAnalyses":[],"risks":[],"decisions":[]}}
+\`\`\`",
+        },
+        {
+          "name": "cycle_brief",
+          "text": "## Cycle brief
+
+What the rounds before this one settled and what is still open, read from every delivery and verdict of this gate. This run is fresh: this brief is your memory of those rounds.
+
+### The list
+
+You answered 6 obligations in the round-1 delivery (5 owed an answer, 1 guideline): 4 holds, 1 not_followed.
+Round-1 attestations (design_review_l2): 0 confirmed, 0 disputed, 5 not attested.
+
+Not settled:
+
+- \`check.design-review#1\` [must] holds — not attested
+- \`check.design-review#2\` [must] holds — not attested
+- \`rule.logger#1\` [must] holds — not attested
+- \`std.naming#1\` [explain] holds — not attested
+- \`std.naming#2\` [explain] not_followed — not attested
+
+### Your decisions (round-1 delivery)
+
+Keep each unless what failed moves you; a decision you change, say why.
+
+- The Invoice record gains an optional payments array of { id, amount, paidAt, note? }; balance stays off the record and is computed on every read by invoiceBala… — rejected: Leave manual Mark paid alone; Payments as a top-level collection in the db; Store the balance on the invoice — because Leave manual Mark paid alone: R1 to R3 ask for a payment list, a derived balance and a form; nothing here delivers them. The absence of a payment record is the defect, not a cost this design was tryi…
+- invoiceBalance() lives beside invoiceTotal() in server/amounts/: Add server/amounts/balance.ts exporting paymentTotal(inv) and invoiceBalance(inv) = Math.round… — because Triage question qd1: four readers need one number — the detail read, the payment endpoint's guard and 201 body, the dashboard's outstanding sum (server/dashboard/routes.ts:16 sums invoiceTotal today)…",
+        },
+        {
+          "name": "failed_list",
+          "text": "## Failed list (fix every entry)
+
+The last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.
+
+1. A person (design_review_l2): The rollback order is not stated.
+   To hold: The Rollback section lists its steps in order.
+   Where: design/design.md#rollback
+2. A person (design_review_l2): Nobody is paged when the bound is hit.
+   Where: design/design.md#alerting",
+        },
+        {
+          "name": "revise_brief",
+          "text": "## Your previous work (fix on top of it)
+
+This run revises your previous delivery — record \`solution_architect-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.
+
+Failed entry ids, in the list's order: \`person:design_review_l2:1\`, \`person:design_review_l2:2\`.
+
+Submit the revise as \`submit_design\` with:
+- \`base\`: \`{"recordId":"solution_architect-before","digest":"937be7842049b080"}\` — exactly this; a stale base is refused.
+- \`edits\`: each part you change, by its name below — \`replace\` (its whole new value), \`insert\` (a new part, \`after\` an existing one), \`delete\`, or \`order\` (a list’s parts in their new order). A value has the shape that part has in the full payload schema.
+- \`fixes\`: one row for EVERY part you change, in bounds or not — \`{ part, entries: [<failed entry ids>], reason }\`: the failed entries that change fixes and why. A change with no row naming a failed entry is refused.
+- your answers: only the rows you change; every other answer carries over from your previous work.
+Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
+
+Parts of your previous work: \`context\`, \`goals\`, \`nonGoals\`, \`approach\`, \`mapProposal\`, \`droppedFunctionalAreas\`, \`risks\`, \`assumptions\`, \`openQuestions\`, \`notAddressed\`, \`mustCoverEcho\`, \`depth\`, \`narrative _lead\`, \`component Invoice.payments on the stored record\`, \`component Payment type in the web mirror\`, \`component invoiceBalance() in server/amounts/\`, \`component addPayment() store mutation\`, \`component POST /api/invoices/:id/payments\`, \`component Single-invoice read gains payments and balance\`, \`component conflict() 409 helper\`, \`component Dashboard outstanding sums balances\`, \`component recordPayment() web API call\`, \`component RecordPaymentForm component\`, \`component InvoiceDetailPage payments and balance\`, \`component getting-paid API test cases\`, \`decision dm-3-balance-helper-in-amounts\`, \`alternative alt-do-nothing\`, \`alternative alt-sibling-collection\`, \`alternative alt-stored-balance\`.",
+        },
+      ],
+    },
+  ],
+  "verdicts": [
+    {
+      "activityType": "design_review_l2",
+      "by": "person",
+      "outputData": {
+        "attestedLedgers": {
+          "solution_architect": "6ef6acfbcc2f6480",
+        },
+        "claimsNotDelivered": [],
+        "comments": "Revision requested (revision 1) — 2 comment(s).
+[design/design.md#rollback] must_fix: The rollback order is not stated.
+[design/design.md#alerting] must_fix: Nobody is paged when the bound is hit.",
+        "decision": "rejected",
+        "documentConformance": [],
+        "structuredVerdict": {
+          "comments": [
+            {
+              "comment": [
+                "The rollback order is not stated.",
+              ],
+              "doc": "design/design.md",
+              "id": "c1",
+              "kind": "must_fix",
+              "obligationId": "check.design-review#1",
+              "sectionId": "design/design.md#rollback",
+              "toHold": "The Rollback section lists its steps in order.",
+            },
+            {
+              "comment": [
+                "Nobody is paged when the bound is hit.",
+              ],
+              "doc": "design/design.md",
+              "id": "c2",
+              "kind": "must_fix",
+              "sectionId": "design/design.md#alerting",
+            },
+          ],
+          "conditions": [],
+          "documentConformance": [],
+          "mustAnswer": [],
+          "revisionId": 1,
+          "upstreamConformance": [],
+          "verdict": "revise",
+        },
+        "upstreamConformance": [],
+      },
+      "status": "success",
+    },
+    {
+      "activityType": "design_review_l2",
+      "by": "person",
+      "outputData": {
+        "decision": "approved",
+      },
+      "status": "success",
+    },
+  ],
+}
+`;

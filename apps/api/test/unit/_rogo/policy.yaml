@@ -1,0 +1,7 @@
+# The unit suites. The loose specs here exercise several domains at once; each domain's
+# specs sit in its own subfolder, which names its own functional areas.
+functionalAreas: [cross-domain-specs]
+files:
+  consumer-groups.baseline.spec.ts: { functionalAreas: [events-plumbing] }
+  fake-git-look-only-copy.spec.ts: { functionalAreas: [git-plumbing] }
+  socket-jwt-verifier.spec.ts: { functionalAreas: [events-plumbing] }

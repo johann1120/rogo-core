@@ -1,0 +1,24 @@
+# The pinned runtime of every harness that ships one.
+#
+# ── Why the labels are what they are ──────────────────────────────────────
+#
+# `rigor: full`, `risk: high`: the folder is a version pin, and a bump
+# changes what every unattended step in the system actually runs. The pin is
+# exact and no root pnpm policy reaches across the workspace boundary, so
+# this folder is the only review point a bump has. dsh is pinned pre-1.0 on a
+# pre-1.0 protocol (ACP), where the rule is that a bump breaking the boundary
+# is its own spike, not something to patch around
+# (`_docs/code-harness-architecture.md`, "Limits, stated").
+#
+# Installed, never imported: nothing outside
+# `apps/api/src/agent-execution/infrastructure/agents/harnesses/` reaches in here, so a
+# change breaks no consumer.
+functionalAreas: [harnesses]
+rigor: full
+risk: high
+contractSurface: false
+maturity: greenfield
+files:
+  codex/: { functionalAreas: [codex] }
+  dsh/: { functionalAreas: [dsh] }
+  grok/: { functionalAreas: [grok] }

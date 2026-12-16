@@ -1,0 +1,11 @@
+# The socket and Redis event adapters.
+functionalAreas:
+  - events-plumbing
+  # Temporary: DecisionsConsumer.ts (deciding-with-a-model), DispatchWakeConsumer.ts
+  # (dispatching-the-work), RedisWorkSignal.ts (watching-the-work), until refactor 7 moves them
+  # to events/<functional area>/
+files:
+  DecisionsConsumer.ts: { functionalAreas: [decide] }
+  DispatchWakeConsumer.ts: { functionalAreas: [dispatcher] }
+  EventLogArchiverConsumer.ts: { functionalAreas: [audit] }
+  RedisWorkSignal.ts: { functionalAreas: [in-flight] }

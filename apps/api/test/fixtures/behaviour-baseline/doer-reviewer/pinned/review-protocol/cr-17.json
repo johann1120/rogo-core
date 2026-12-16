@@ -1,0 +1,5144 @@
+{
+  "detailed_design.c1-consolidator": {
+    "contractId": "detailed_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [],
+    "parts": [
+      "summary",
+      "diagrams",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "interfaceChanges",
+      "dataModelChanges",
+      "verification",
+      "openQuestions",
+      "depth",
+      "analyses",
+      "narrative choices-between-the-panel-members",
+      "narrative session-attribution",
+      "narrative tokens-and-cached-usage",
+      "narrative session-columns-and-write-paths",
+      "narrative snapshot-carriage-and-partial-rollups",
+      "narrative run-numbers-2-and-audit-10",
+      "narrative run-costs",
+      "narrative baselines-and-comparisons",
+      "narrative usage-formatting",
+      "narrative access-and-ownership",
+      "narrative run-service-boundaries",
+      "narrative functional-area-list",
+      "narrative side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative failure-modes",
+      "narrative regression-evidence",
+      "narrative release-and-rollout",
+      "file apps/api/src/models/core/domain/session-cost.ts",
+      "file apps/api/test/unit/models/session-cost.spec.ts",
+      "file apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+      "file apps/api/src/change-requests/core/domain/snapshot.ts",
+      "file apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+      "file apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+      "file apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+      "file apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+      "file apps/api/prisma/schema.prisma",
+      "file apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql",
+      "file apps/api/src/change-requests/core/domain/inputs/execution.ts",
+      "file apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+      "file apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+      "file apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+      "file apps/api/test/port-contracts/SessionTracker.contract.ts",
+      "file apps/api/test/port-contracts/SessionTracker.fake.spec.ts",
+      "file apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "file apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts",
+      "file packages/api-schemas/src/agent-execution/session-event.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts",
+      "file apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "file apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts",
+      "file apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts",
+      "file apps/api/src/change-requests/core/run-history/baselines.ts",
+      "file apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+      "file packages/api-schemas/src/change-requests/run-baselines.ts",
+      "file apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+      "file apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+      "file apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts",
+      "file apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+      "file apps/api/src/run-insights/core/run-audit/checks/index.ts",
+      "file apps/api/src/run-insights/core/run-audit/check-sets.ts",
+      "file apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+      "file apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+      "file apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+      "file apps/api/test/unit/cost-baseline.spec.ts",
+      "file apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+      "file apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+      "file apps/api/test/integration/ops-tools.int.spec.ts",
+      "file apps/web/src/shared/lib/formatUsage.ts",
+      "file apps/web/src/shared/lib/formatUsage.spec.ts",
+      "file apps/web/src/shared/lib/__fixtures__/runTree.ts",
+      "file apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+      "file apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "file apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+      "file apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+      "file apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+      "file apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+      "file apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+      "file apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+      "file apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx",
+      "file apps/web/src/change-requests/lib/runTree.runs.spec.ts",
+      "file apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+      "file apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+      "artifact other:audit@10 re-audit of existing final records"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "detailed_design_review_l3.c1": {
+    "contractId": "detailed_design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "detailed-design#narrative",
+        "text": "Handle pending audit@10 claims before rollback to code that knows only audit@9. PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67). Twenty unsupported pending claims can consume the entire sweep budget on every pass.",
+        "blocking": true,
+        "kind": "must_fix",
+        "obligationId": "check.side-effects#5",
+        "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+        "confidence": "high"
+      },
+      {
+        "id": "c2",
+        "anchor": "detailed-design#narrative",
+        "text": "Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted. RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110). The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154). Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery.",
+        "blocking": true,
+        "kind": "must_fix",
+        "obligationId": "check.side-effects#3",
+        "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+        "confidence": "high"
+      },
+      {
+        "id": "c3",
+        "anchor": "detailed-design#narrative",
+        "text": "State actual deadlines and late-result handling for hosted-session writes and audit publication. The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68). FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67). The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late.",
+        "blocking": true,
+        "kind": "must_fix",
+        "obligationId": "check.side-effects#4",
+        "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+        "confidence": "high"
+      }
+    ],
+    "attestations": [
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-hooks-signed-and-scoped#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.readiness-decided-once#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "detailed-design#narrative",
+          "text": "Handle pending audit@10 claims before rollback to code that knows only audit@9. PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67). Twenty unsupported pending claims can consume the entire sweep budget on every pass.",
+          "blocking": true,
+          "kind": "must_fix",
+          "obligationId": "check.side-effects#5",
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "confidence": "high"
+        },
+        {
+          "id": "c2",
+          "anchor": "detailed-design#narrative",
+          "text": "Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted. RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110). The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154). Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery.",
+          "blocking": true,
+          "kind": "must_fix",
+          "obligationId": "check.side-effects#3",
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "confidence": "high"
+        },
+        {
+          "id": "c3",
+          "anchor": "detailed-design#narrative",
+          "text": "State actual deadlines and late-result handling for hosted-session writes and audit publication. The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68). FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67). The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late.",
+          "blocking": true,
+          "kind": "must_fix",
+          "obligationId": "check.side-effects#4",
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "confidence": "high"
+        }
+      ],
+      "verdict": "revise"
+    }
+  },
+  "release_planner.c1": {
+    "contractId": "release_plan@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Use one phase with ordered implementation steps and a single regression gate.",
+        "rejected": [
+          "Split persistence, audits and web consumers into separate phases.",
+          "Add a separate proof or rollout phase."
+        ],
+        "reason": "The files form one coordinated accounting change, and no independent risk proof or developer-run limit requires a phase boundary."
+      },
+      {
+        "choice": "Include the existing fake and Postgres RunAuditStore contract runners in scope.",
+        "rejected": ["Change only the shared contract while leaving its runners untouched."],
+        "reason": "Both runners must supply the detailed design's timestamp-stamping seam so its microsecond paging evidence runs against both implementations.",
+        "obligationIds": ["std.solid-in-run-services#3"]
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "P1",
+      "P1.S1",
+      "P1.S2",
+      "P1.S3",
+      "P1.S4",
+      "P1.S5",
+      "P1.S6",
+      "P1.S7",
+      "P1.S8",
+      "P1.S9",
+      "P1.S10",
+      "P1.S11",
+      "P1.S12",
+      "P1.S13",
+      "P1.S14",
+      "P1.S15",
+      "P1.S16",
+      "summary"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "plan_review_l3.c1": {
+    "contractId": "plan_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "developer.p1-c3": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "OwnerLine's cost flag compares the priced charged amount (usd − estimatedUsd) with avgChargedUsd.",
+        "rejected": ["The charged floor including unpriced records' known charged part"],
+        "reason": "The baseline averages priced records only (existing comment), so the priced charged amount is the like-for-like value; facts.ts keeps its existing floor rule."
+      },
+      {
+        "choice": "Added RunAuditStore.staleUnknownSets for the run_audit.sweep.unknown_sets warning.",
+        "rejected": [
+          "An unfiltered stalePending, which spends budget on unknown sets",
+          "Silently skipping unknown claims with no signal"
+        ],
+        "reason": "The design wants unknown-set claims never taken yet visible; a separate grouped read keeps stalePending's budget for supported sets."
+      },
+      {
+        "choice": "A session's out-of-range cached count is unknown, not replaced by its requests' sum.",
+        "rejected": ["Falling back to the requests' sum"],
+        "reason": "The session's own report is the authority; a broken report should read unknown, not be silently swapped."
+      },
+      {
+        "choice": "run_costs puts a legacy group's tokens_cached only into tokens_cached_legacy.",
+        "rejected": ["Also summing it into tokens_cached"],
+        "reason": "The design keeps legacy cache as legacy evidence, so tokens_cached holds only one-source counts from split audits."
+      },
+      {
+        "choice": "setAnnouncedThrough is read-compare-write through ISweepCursors.",
+        "rejected": ["A raw conditional upsert on shared.sweep_cursors bypassing the cursor port"],
+        "reason": "Keeps the shared cursor port and its legacy-table sync; the lease keeps passes apart and the compare blocks a late pass from moving it back."
+      },
+      {
+        "choice": "Updated three specs that pinned audit@9 as current, keeping workflow_improvement pinned to audit@9.",
+        "rejected": ["Moving the retrospective type to audit@10"],
+        "reason": "The design says retrospective types stay pinned to their own sets; the specs had to follow CURRENT_AUDIT_SET."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/api/src/models/core/domain/session-cost.ts",
+      "apps/api/test/unit/models/session-cost.spec.ts",
+      "apps/api/src/change-requests/core/domain/inputs/execution.ts",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql",
+      "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+      "apps/api/test/port-contracts/SessionTracker.contract.ts",
+      "apps/api/test/port-contracts/SessionTracker.fake.spec.ts",
+      "apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts",
+      "packages/api-schemas/src/agent-execution/session-event.ts",
+      "apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts",
+      "apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts",
+      "apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts",
+      "apps/api/test/unit/agent-execution/agent-session.spec.ts",
+      "apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+      "apps/api/src/change-requests/core/domain/snapshot.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+      "apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+      "apps/web/src/shared/lib/__fixtures__/runTree.ts",
+      "apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+      "apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+      "apps/api/src/change-requests/core/run-history/baselines.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+      "packages/api-schemas/src/change-requests/run-baselines.ts",
+      "apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+      "apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/RunAuditStore.port.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/__fakes__/InMemoryRunAuditStore.ts",
+      "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+      "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+      "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts",
+      "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/index.ts",
+      "apps/api/src/run-insights/core/run-audit/check-sets.ts",
+      "apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+      "apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditService.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts",
+      "apps/api/src/run-insights/infrastructure/events/run-audit/sweep-loop.ts",
+      "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-review-threads-rebuild.spec.ts",
+      "apps/api/test/unit/run-insights/run-retrospective-types.spec.ts",
+      "apps/api/test/integration/run-audit.int.spec.ts",
+      "apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+      "apps/api/test/integration/ops-tools.int.spec.ts",
+      "apps/web/src/shared/lib/formatUsage.ts",
+      "apps/web/src/shared/lib/formatUsage.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+      "apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx",
+      "apps/web/src/change-requests/lib/runTree.runs.spec.ts",
+      "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+      "apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+      "apps/api/test/unit/cost-baseline.spec.ts"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "code_review_l3.p1-c3": {
+    "contractId": "code_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "cursor-late-writer",
+        "anchor": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477",
+        "text": "A sweep that outlives its lease can overwrite a newer announcement checkpoint because comparison and persistence are separate operations. The older writer can read first, pause before its unconditional cursors.set commits, and resume after another pass has stored a newer tuple. Subsequent passes then replay completed pages, violating the designed forward-only cursor and recovery bound.",
+        "blocking": true,
+        "obligationId": "check.side-effects#4",
+        "activityType": "developer",
+        "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+        "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+        "confidence": "high"
+      },
+      {
+        "id": "cursor-contract-1",
+        "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+        "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+        "blocking": true,
+        "obligationId": "std.solid-in-run-services#3",
+        "activityType": "developer",
+        "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+        "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+        "confidence": "high"
+      },
+      {
+        "id": "cursor-contract-2",
+        "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+        "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+        "blocking": true,
+        "obligationId": "std.solid-in-run-services#3",
+        "activityType": "detailed_design",
+        "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+        "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+        "confidence": "high"
+      },
+      {
+        "id": "cursor-contract-3",
+        "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+        "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+        "blocking": true,
+        "obligationId": "std.solid-in-run-services#3",
+        "activityType": "release_planner",
+        "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+        "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+        "confidence": "high"
+      }
+    ],
+    "attestations": [
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#4",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.log-through-getlogger#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": [
+      {
+        "findingId": "cursor-late-writer",
+        "blocking": true,
+        "claim": null,
+        "owed": false
+      },
+      {
+        "findingId": "cursor-contract-1",
+        "blocking": true,
+        "claim": null,
+        "owed": false
+      },
+      {
+        "findingId": "cursor-contract-2",
+        "blocking": true,
+        "claim": null,
+        "owed": false
+      },
+      {
+        "findingId": "cursor-contract-3",
+        "blocking": true,
+        "claim": null,
+        "owed": false
+      }
+    ],
+    "ledger": {
+      "findings": [
+        {
+          "id": "cursor-late-writer",
+          "anchor": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477",
+          "text": "A sweep that outlives its lease can overwrite a newer announcement checkpoint because comparison and persistence are separate operations. The older writer can read first, pause before its unconditional cursors.set commits, and resume after another pass has stored a newer tuple. Subsequent passes then replay completed pages, violating the designed forward-only cursor and recovery bound.",
+          "blocking": true,
+          "obligationId": "check.side-effects#4",
+          "activityType": "developer",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "confidence": "high"
+        },
+        {
+          "id": "cursor-contract-1",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "blocking": true,
+          "obligationId": "std.solid-in-run-services#3",
+          "activityType": "developer",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "confidence": "high"
+        },
+        {
+          "id": "cursor-contract-2",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "blocking": true,
+          "obligationId": "std.solid-in-run-services#3",
+          "activityType": "detailed_design",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "confidence": "high"
+        },
+        {
+          "id": "cursor-contract-3",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "text": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "blocking": true,
+          "obligationId": "std.solid-in-run-services#3",
+          "activityType": "release_planner",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "confidence": "high"
+        }
+      ],
+      "verdict": "revise"
+    }
+  },
+  "developer.p1-c4": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Make the cursor compare-and-write atomic with pg_advisory_xact_lock on the cursor key plus PrismaSweepCursors' getIn/setIn in the same transaction.",
+        "rejected": [
+          "A raw conditional upsert on shared.sweep_cursors, which skips the cursor port's legacy-table sync",
+          "Fencing the write on lease ownership, which needs a lease read in the same transaction and a port change",
+          "Widening the shared ISweepCursors port with a compare-and-set, outside this round's bounds"
+        ],
+        "reason": "It keeps the write inside the cursor abstraction and its legacy sync. It serializes writers to one key only. It follows the repo's existing advisory-lock pattern (PrismaDispatchStore, PrismaConversationStore)."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/api/src/models/core/domain/session-cost.ts",
+      "apps/api/test/unit/models/session-cost.spec.ts",
+      "apps/api/src/change-requests/core/domain/inputs/execution.ts",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql",
+      "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+      "apps/api/test/port-contracts/SessionTracker.contract.ts",
+      "apps/api/test/port-contracts/SessionTracker.fake.spec.ts",
+      "apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts",
+      "packages/api-schemas/src/agent-execution/session-event.ts",
+      "apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts",
+      "apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts",
+      "apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts",
+      "apps/api/test/unit/agent-execution/agent-session.spec.ts",
+      "apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+      "apps/api/src/change-requests/core/domain/snapshot.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+      "apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+      "apps/web/src/shared/lib/__fixtures__/runTree.ts",
+      "apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+      "apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+      "apps/api/src/change-requests/core/run-history/baselines.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+      "packages/api-schemas/src/change-requests/run-baselines.ts",
+      "apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+      "apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/RunAuditStore.port.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/__fakes__/InMemoryRunAuditStore.ts",
+      "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+      "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+      "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts",
+      "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/index.ts",
+      "apps/api/src/run-insights/core/run-audit/check-sets.ts",
+      "apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+      "apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditService.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts",
+      "apps/api/src/run-insights/infrastructure/events/run-audit/sweep-loop.ts",
+      "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-review-threads-rebuild.spec.ts",
+      "apps/api/test/unit/run-insights/run-retrospective-types.spec.ts",
+      "apps/api/test/integration/run-audit.int.spec.ts",
+      "apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+      "apps/api/test/integration/ops-tools.int.spec.ts",
+      "apps/web/src/shared/lib/formatUsage.ts",
+      "apps/web/src/shared/lib/formatUsage.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+      "apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx",
+      "apps/web/src/change-requests/lib/runTree.runs.spec.ts",
+      "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+      "apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+      "apps/api/test/unit/cost-baseline.spec.ts"
+    ],
+    "whatChangedSinceBefore": [
+      "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+      "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+      "step S6",
+      "step S8",
+      "step S14",
+      "step S16"
+    ]
+  },
+  "code_review_l3.p1-c4": {
+    "contractId": "code_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "rule.log-through-getlogger#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [
+      {
+        "id": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+        "status": "closed",
+        "evidence": [
+          "apps/api/test/port-contracts/RunAuditStore.contract.ts:901",
+          "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts:5",
+          "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts:21"
+        ],
+        "note": "Both runners use the new maximum-position case, and the supplied managed verification passed."
+      },
+      {
+        "id": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts",
+        "status": "closed",
+        "evidence": [
+          "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:484",
+          "apps/api/src/shared/infrastructure/data/prisma/PrismaSweepCursors.ts:13",
+          "apps/api/src/shared/infrastructure/data/prisma/PrismaSweepCursors.ts:24"
+        ],
+        "note": "The advisory lock precedes the transactional cursor read and remains held through the comparison, legacy-synchronized write and commit."
+      },
+      {
+        "id": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+        "status": "closed",
+        "evidence": [
+          "apps/api/test/port-contracts/RunAuditStore.contract.ts:901",
+          "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts:5",
+          "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts:21"
+        ]
+      },
+      {
+        "id": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+        "status": "closed",
+        "evidence": [
+          "apps/api/test/port-contracts/RunAuditStore.contract.ts:901",
+          "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts:5",
+          "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts:21"
+        ]
+      }
+    ],
+    "findingClaims": [],
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "cr_reviewer.c1": {
+    "contractId": "cr_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "i1",
+        "anchor": null,
+        "text": "The rollback SQL deletes pending audit@10 claims although this release now writes audit@12. Pending @12 claims survive the prescribed cleanup and repeatedly consume the previous release's sweeper budget because it cannot run audit@12.",
+        "blocking": true,
+        "obligationId": "check.side-effects#5",
+        "activityType": "detailed_design",
+        "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.",
+        "confidence": "high"
+      },
+      {
+        "id": "i2",
+        "anchor": null,
+        "text": "S15 still requires cleanup of pending audit@10 claims rather than the audit@12 claims introduced by the merged implementation. Its rollback acceptance criteria therefore leave this release's unsupported pending claims behind.",
+        "blocking": true,
+        "obligationId": "check.side-effects#5",
+        "activityType": "release_planner",
+        "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.",
+        "confidence": "high"
+      },
+      {
+        "id": "i3",
+        "anchor": null,
+        "text": "The cited rollback safeguard test now treats the supported audit@11 set as unknown and fails instead of proving the unknown-set guarantee. The same spec has two stale audit@10 default-set assertions, producing three failures out of 25 after the audit@12 merge.",
+        "blocking": true,
+        "obligationId": "check.side-effects#5",
+        "activityType": "developer@phase-1",
+        "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
+        "confidence": "high"
+      },
+      {
+        "id": "i4",
+        "anchor": null,
+        "text": "The functional-area list retains run-record without the explicit unused reason required by the reported functional_area_listed_unused check. The capture test is classified under run-insights and no run-record code or folder policy changes.",
+        "blocking": false,
+        "toHold": "Remove run-record from the delivered functional-area list or supply its explicit unusedReason explaining why the unchanged capture area is retained.",
+        "confidence": "high"
+      }
+    ],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#5",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#5",
+        "assessment": "disputed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.log-through-getlogger#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": null,
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "i1",
+          "blocking": true,
+          "obligationId": "check.side-effects#5",
+          "activityType": "detailed_design",
+          "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.",
+          "files": [
+            "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153"
+          ]
+        },
+        {
+          "id": "i2",
+          "blocking": true,
+          "obligationId": "check.side-effects#5",
+          "activityType": "release_planner",
+          "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.",
+          "files": [
+            "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618"
+          ]
+        },
+        {
+          "id": "i3",
+          "blocking": true,
+          "obligationId": "check.side-effects#5",
+          "activityType": "developer@phase-1",
+          "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
+          "files": ["apps/api/test/unit/run-insights/run-audit-service.spec.ts:607"]
+        },
+        {
+          "id": "i4",
+          "blocking": false,
+          "toHold": "Remove run-record from the delivered functional-area list or supply its explicit unusedReason explaining why the unchanged capture area is retained.",
+          "files": [
+            "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/assessment/areas.md:29"
+          ]
+        }
+      ],
+      "verdict": "rejected"
+    }
+  },
+  "developer.c2": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Make the cursor compare-and-write atomic with pg_advisory_xact_lock on the cursor key plus PrismaSweepCursors' getIn/setIn in the same transaction.",
+        "rejected": [
+          "A raw conditional upsert on shared.sweep_cursors, which skips the cursor port's legacy-table sync",
+          "Fencing the write on lease ownership, which needs a lease read in the same transaction and a port change",
+          "Widening the shared ISweepCursors port with a compare-and-set, outside this round's bounds"
+        ],
+        "reason": "It keeps the write inside the cursor abstraction and its legacy sync. It serializes writers to one key only. It follows the repo's existing advisory-lock pattern (PrismaDispatchStore, PrismaConversationStore)."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/api/src/models/core/domain/session-cost.ts",
+      "apps/api/test/unit/models/session-cost.spec.ts",
+      "apps/api/src/change-requests/core/domain/inputs/execution.ts",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql",
+      "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+      "apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+      "apps/api/test/port-contracts/SessionTracker.contract.ts",
+      "apps/api/test/port-contracts/SessionTracker.fake.spec.ts",
+      "apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts",
+      "packages/api-schemas/src/agent-execution/session-event.ts",
+      "apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts",
+      "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts",
+      "apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts",
+      "apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts",
+      "apps/api/test/unit/agent-execution/agent-session.spec.ts",
+      "apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+      "apps/api/src/change-requests/core/domain/snapshot.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+      "apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+      "apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+      "apps/web/src/shared/lib/__fixtures__/runTree.ts",
+      "apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+      "apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+      "apps/api/src/change-requests/core/run-history/baselines.ts",
+      "apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+      "packages/api-schemas/src/change-requests/run-baselines.ts",
+      "apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+      "apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/RunAuditStore.port.ts",
+      "apps/api/src/run-insights/core/run-audit/ports/__fakes__/InMemoryRunAuditStore.ts",
+      "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+      "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+      "apps/api/test/port-contracts/RunAuditStore.fake.spec.ts",
+      "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+      "apps/api/src/run-insights/core/run-audit/checks/index.ts",
+      "apps/api/src/run-insights/core/run-audit/check-sets.ts",
+      "apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+      "apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditService.ts",
+      "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts",
+      "apps/api/src/run-insights/infrastructure/events/run-audit/sweep-loop.ts",
+      "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
+      "apps/api/test/unit/run-insights/run-audit-review-threads-rebuild.spec.ts",
+      "apps/api/test/unit/run-insights/run-retrospective-types.spec.ts",
+      "apps/api/test/integration/run-audit.int.spec.ts",
+      "apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+      "apps/api/test/integration/ops-tools.int.spec.ts",
+      "apps/web/src/shared/lib/formatUsage.ts",
+      "apps/web/src/shared/lib/formatUsage.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+      "apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+      "apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+      "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx",
+      "apps/web/src/change-requests/lib/runTree.runs.spec.ts",
+      "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+      "apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+      "apps/api/test/unit/cost-baseline.spec.ts",
+      "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md",
+      "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml",
+      "apps/api/test/e2e/run-insights/_rogo/policy.yaml"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "cr_reviewer.c2": {
+    "contractId": "cr_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.bot-integration#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.run-audit#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.rule-checks-are-pure#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.solid-in-run-services#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "rule.log-through-getlogger#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": null,
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approved"
+    }
+  }
+}

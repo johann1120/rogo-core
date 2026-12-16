@@ -1,0 +1,21 @@
+[
+  {
+    "id": "syn-dd2-k1",
+    "kind": "doc_fact",
+    "statement": "a failed migration is re-applied on restart",
+    "subject": { "path": "_docs/deploy.md" },
+    "locators": ["detailed-design.md:4"],
+    "expected": "re-applied",
+    "label": false,
+    "findingIds": ["syn2-r2-c1"]
+  },
+  {
+    "id": "syn-dd2-k2",
+    "kind": "command",
+    "statement": "pnpm check exists",
+    "subject": { "path": "package.json", "symbol": "check" },
+    "locators": ["detailed-design.md:6"],
+    "expected": { "script": "check" },
+    "label": true
+  }
+]

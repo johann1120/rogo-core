@@ -1,0 +1,14 @@
+# The `agent-execution` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [agent-execution]
+files:
+  # The live session view.
+  components/agent-session/: { functionalAreas: [sessions] }
+  # The base conversation's view, hook and live state (02-base-conversation).
+  components/conversation/: { functionalAreas: [conversations] }
+  # The panel you answer a ticket in.
+  components/interactive-session/: { functionalAreas: [interactive-tickets] }
+  lib/: { functionalAreas: [agents] }
+  lib/agentSessionClient.ts: { functionalAreas: [sessions] }
+  lib/sessionReplay.spec.ts: { functionalAreas: [sessions] }
+  lib/sessionReplay.ts: { functionalAreas: [sessions] }

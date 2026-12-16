@@ -1,0 +1,55 @@
+// The box's own `rogo-box` project (docker-compose.box.yml — the janitor) →
+// this stack's Loki. Mounted beside base.alloy by every stack, so whichever
+// stacks a box runs, the box's lines are in each of their Lokis.
+//
+// Its own discovery block, not an entry in base.alloy's filter: Docker ANDs
+// multiple `label` filter values, so a second compose project cannot be added
+// to that list (base.alloy says so). Its own component names too — `compose`
+// is taken by base.alloy; Alloy component names are unique per instance.
+//
+// Same labels as base.alloy (`container`, `service`, `project`, `stack`):
+// `project="rogo-box"` tells the box's lines from the stack's.
+
+discovery.docker "box" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "5s"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=rogo-box"]
+	}
+}
+
+discovery.relabel "box" {
+	targets = discovery.docker.box.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "project"
+	}
+
+	rule {
+		target_label = "stack"
+		replacement  = "rogo"
+	}
+}
+
+// Read positions live under --storage.path like base.alloy's, so a restart
+// neither duplicates nor drops the box's lines.
+loki.source.docker "box" {
+	host             = "unix:///var/run/docker.sock"
+	targets          = discovery.relabel.box.output
+	forward_to       = [loki.process.pino.receiver]
+	refresh_interval = "5s"
+}

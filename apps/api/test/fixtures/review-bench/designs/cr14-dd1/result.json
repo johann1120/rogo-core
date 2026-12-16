@@ -1,0 +1,2009 @@
+{
+  "summary": [
+    "Subscription requests get estimated prices at override-or-snapshot model rates, through a new models port injected into RouteRequestPricer, after a first phase pins today's cost outputs on unchanged code.",
+    "The baseline is one fixture change request in the api test kit, plus a new api spec and new cases in the existing facts.spec.ts and base-agent-request-pricing.spec.ts. Its commit is the pinned commit.",
+    "rates-snapshot.json is an array of exact-model rows with decimal-string rates. A pure parser in models core validates it, and each process reads it once. pnpm prices:refresh rewrites it all-or-nothing, and no gate runs the refresh.",
+    "Overrides live in models.model_rate_overrides, created by one additive migration, behind a core port and a Prisma adapter. GET, PUT and DELETE /api/providers/model-rates read, set and clear them, and attribute each edit through actorOf(req).",
+    "The Providers page gains a Model rates section. Rates are entered in USD per 1M tokens and converted by an exact decimal shift, and a non-flow web smoke spec covers it.",
+    "No cost reader, harness part, launch profile, environment variable, compose file or deploy step changes."
+  ],
+  "narrative": "### Overview\n\nThis detail implements the approved high-level design's components P1–P9. It adds no component, decision, risk or derived requirement.\n\nThe two members agreed on the shape:\n- the baseline lands first;\n- a models core port supplies effective rates;\n- overrides are read once per pricing call;\n- an additive models-schema table holds the overrides;\n- the routes sit on the Providers router;\n- a new section sits on the Providers page.\n\nWhere they differed, this detail takes one way, recorded under \"Where the members differed\".\n\n### Baseline (P1)\n\n**Fixture.** `apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts` is one fixture change request with five sessions:\n- an api_key session priced by its route, with both charged and estimated requests;\n- a Claude Code subscription session with no requests and an SDK figure;\n- a Codex subscription session with no extracted requests and a null cost;\n- a resumed drive;\n- a failed attempt with one unpriced request and a whole-run harness figure.\n\nIt also exports, separately, one subscription request on `gpt-6.1-sol` with 32 699 tokens in, 7 808 cached and 175 out.\n\n**Api baseline spec.** `apps/api/test/unit/cost-baseline.spec.ts` pins these outputs as literal reviewed values on the fixture:\n- the record and run-tree cost rollups;\n- the cost totals and `costLine` wording;\n- the run-numbers rows;\n- `cost.unpriced@1`;\n- the run-history `runBaselinesOf` averages;\n- the whole-run fallback.\n\n**Resume subtraction** is pinned by the existing cases in `acp-headless-runner-resume.spec.ts`, which the spec header names and which stay unchanged:\n- \"dsh-shaped: a resumed drive records only its own requests and usage; history is never priced\";\n- \"three resumes in a row neither double nor drop\".\n\n**Web and finalizer specs.**\n- `facts.spec.ts` gains cases pinning `fmtCost` and `overviewOf` wording for unknown, lower-bound and live costs.\n- `base-agent-request-pricing.spec.ts` pins final filing.\n\n**The pin (D1, D7).**\n- The phase's own commit is the pinned commit.\n- Every later expectation edit carries `// moved by <plan step id>: <why>`.\n- The original fixture's outputs never move in CR-14. Only the separate subscription case moves, under the R4 step.\n\n### Rate snapshot (P2)\n\n**Format.** `apps/api/src/models/infrastructure/providers/rates-snapshot.json` is `{ \"version\": 1, \"unit\": \"usd_per_token\", \"rows\": [ { \"model\", \"prompt\", \"completion\", \"cacheRead\" | null, \"source\": \"litellm\" | \"openrouter\", \"sourceModel\", \"asOf\": \"YYYY-MM-DD\" } ] }`.\n- Rates are canonical decimal strings with at most 12 fractional digits, between 0 and 1000.\n- `rows` is an array, so a duplicate id is detectable and refused.\n- The flat per-request rate is 0.\n- The three rows are `gpt-6.1-sol`, `gpt-6-luna` and `grok-4.6`, with values from the refresh.\n\n**Domain logic.** `models/core/domain/model-rates.ts` is pure:\n- `parseRatesSnapshot(raw, today)` accepts the whole document or nothing.\n- `neededRateModels(profiles, isUsdMetered)` takes both inputs by injection. The composition root and the script pass `allExecutionProfiles()` and `(p) => harnessCapabilities(p.harness).usdMetered`, so no harness id is named.\n- `effectiveRates(snapshotRow, override)` returns the override, else the snapshot row, else none, together with its origin.\n\n**Matching** is exact and case-sensitive.\n\n**Loading.** `FileRatesSnapshot` implements the `RatesSnapshot` port.\n- It walks up from its own module to find the JSON, and reads it once per process.\n- An invalid file answers no rows and logs `models.rates_snapshot.invalid` once. Subscription requests then stay unpriced, never free.\n\nRates are standard base token rates (accepted R9).\n\n### Refresh (P3)\n\n`models/core/domain/rates-refresh.ts` holds `refreshRatesSnapshot(deps)`, with every dependency injected.\n\n**Sources.** It fetches LiteLLM's catalogue, then OpenRouter's model list. Each fetch has a 15 s deadline and a 32 MiB cap, and there are no retries.\n\n**Mapping.** An explicit refresh-only table maps each catalog id to its first-party LiteLLM key and its OpenRouter id. Only per-token fields are read.\n\n**Choosing a source.**\n- A valid first-party LiteLLM row wins.\n- OpenRouter is used only when LiteLLM has no first-party row.\n- A malformed matching row fails the run.\n- A missing cache-read is null.\n\n**Output.** It prints old → new values, disagreements and unsupported variants.\n\n**Failure.** It exits 1 and writes nothing if:\n- either fetch fails or does not parse;\n- an id is duplicated;\n- a needed model is priced by neither source (every such model is named).\n\n**Writing.**\n- It writes only after `parseRatesSnapshot` passes.\n- It writes to a staging file named `rates-snapshot.json.<pid>.<random>.tmp` beside the target, then atomically renames it over the target.\n- `apps/api/scripts/prices-refresh.ts` wires node `fetch` and `fs`.\n- The root `package.json` gains `prices:refresh`. No gate, entrypoint or release step calls it.\n\n### Override store (P4)\n\n**Table.** `ModelRateOverride` in `schema.prisma` maps to `models.model_rate_overrides` (`@@schema(\"models\")`):\n- `model` VARCHAR(200), primary key;\n- `prompt` and `completion` DECIMAL(16,12) NOT NULL;\n- `cache_read` DECIMAL(16,12) NULL;\n- `updated_by` VARCHAR(255) NOT NULL;\n- `updated_at` TIMESTAMPTZ.\n\nIt has no relation to `Provider` or `Subscription`. The models domain's `infrastructure/data/` adapter writes it, so it lives in the models schema.\n\n**Migration.** `20261104120000_model_rate_overrides` runs `CREATE TABLE \"models\".\"model_rate_overrides\"`, schema-qualified, with CHECK constraints keeping each rate between 0 and 1000. It is additive and has no down migration.\n\n**Port.** `IModelRateOverrides` (`models/core/ports/ModelRateOverrides.port.ts`) offers:\n- `read(models, { signal })`;\n- `all()`;\n- `set(model, rates, by)`, a complete upsert;\n- `clear(model)`, an idempotent delete;\n- `register/get/resetModelRateOverrides`.\n\n**Adapter.** `PrismaModelRateOverrides` maps Decimal values to lossless strings. A row that does not decode makes `read` throw.\n\n### Model-rates port (P5)\n\n**Port.** `IModelRates` (`models/core/ports/ModelRates.port.ts`) offers:\n- `ratesFor(models, { signal, timeoutMs })` → `{ ok: true, byModel }` or `{ ok: false, reason }`;\n- `list()`, `set()` and `clear()`;\n- `register/get/resetModelRates`.\n\n**Service.** `ModelRatesService` (`models/core/model-rates/model-rates.ts`) composes `RatesSnapshot` and `IModelRateOverrides` by injection.\n- It reads overrides once per call and answers one frozen map.\n- A failure, timeout or abort answers `{ ok: false }`, and a late answer is discarded.\n- There is no cache across calls (D5).\n- `list()` returns the union of needed, snapshot and override ids.\n\n### Routes and wire contract (P6)\n\n**Wire schemas.** `packages/api-schemas/src/models/model-rates.ts`, re-exported from the barrel, defines:\n- `modelRateIdSchema`: 1–200 characters, slashes allowed;\n- `tokenRateSchema`;\n- the strict `setModelRateOverrideBodySchema`;\n- `modelRateRowSchema`, with `unit: 'usd_per_token'`.\n\n**Routes,** on `providersRouter`, declared before the `/:id` routes:\n- `GET /api/providers/model-rates` → 200 `{ data, unit, snapshotValid }`.\n- `PUT /api/providers/model-rates` → 200 `{ data }`. A bad body gets 400 before any write.\n- `DELETE /api/providers/model-rates?model=<encoded id>` → 200 `{ data }`. Clearing is idempotent.\n\n**Errors.** 401 comes from the existing auth middleware, systems get the existing default deny, and a store failure answers 500.\n\n**Access.** The routes use the existing Providers access (adopted QR1). The editor is `by(req)`, that is `actorId(actorOf(req))`. Nothing reads `req.auth`, and the body carries no editor or time.\n\n### Providers page (P7)\n\n- `page.tsx` also fetches `/api/providers/model-rates`. `ProvidersView` takes `modelRates` and renders `ModelRatesSection` below the provider list.\n- Each row shows the effective rates and their origin, the snapshot source and date, the override with its editor and time, and the label \"API-equivalent estimate at standard base rates\".\n- Rates are entered in USD per 1M tokens, with at most 6 decimals, and `ratePerMillion.ts` converts them by an exact six-place shift.\n- A blank cache-read means null, and an entered 0 means zero.\n- Save and Clear go through `modelRatesClient.ts`. Clear states the fallback.\n- The section uses only the shared ui primitives and semantic tokens.\n\n### Request pricer (P8)\n\n`RouteRequestPricerOptions` gains an optional `modelRates`; without it, pricing is today's. For subscription calls, `price()` calls `ratesFor` once with `timeoutMs = min(requestTimeoutMs, deadline − now)` and keeps the answer on `Call`.\n\n`priceOne()` then follows this order (D6):\n1. `none` → `FREE`, before any rate is read.\n2. `subscription` is priced with `priceAtRates` when four things hold: the read answered `ok`, the request has no error, its tokens are valid and positive, and rates exist for the exact model.\n   - Cached input is priced separately.\n   - A finite, in-range result is `estimated`.\n   - Anything else logs `pricing.model_rates.out_of_range` and stays `UNPRICED`.\n3. Everything else takes the unchanged route path. That includes a failed read, which logs `pricing.model_rates.read_failed`.\n\nAn answered model never falls back to the requested one. `api_key` requests never reach step 2, and no budget is added.\n\nR4-AC1: 24 891 × 0.000002 + 7 808 × 0.0000001 + 175 × 0.00001 = 0.0523128 USD, estimated.\n\n### Wiring (P9)\n\nIn the shared api and worker path, `wiring.ts`:\n1. registers `PrismaModelRateOverrides`;\n2. builds `FileRatesSnapshot` and `ModelRatesService`, giving the service the needed set from `allExecutionProfiles()` and the `usdMetered` predicate;\n3. registers the service;\n4. passes `modelRates: getModelRates()` into `new RouteRequestPricer({...})`.\n\nNo harness id is named, and the harness registration loop is untouched.\n\n### Readers and D4\n\nNo reader code changes (D7). C4 owns the charged/estimated split, coordinated with C2 and C3 (accepted R3).\n\n### Where the members differed\n\n- **Model id on the wire.** Taken: m2's body and query, not m1's path, because ids can contain slashes.\n- **Rate values.** Taken: m2's decimal strings, not m1's numbers, because strings are lossless.\n- **Snapshot shape.** Taken: m2's array of rows, not m1's object keyed by model, so duplicates are detectable.\n- **Port structure.** Taken: m2's core service over snapshot and override ports, with m1's names and fakes.\n- **Needed-model set.** Taken: m2's injection, so models core never imports agent-execution.\n- **Refresh logic.** Taken: m1's split of the pure logic into models core.\n- **Resume baseline.** Taken: m1's reuse of the existing resume cases. m2's new resume spec is dropped.\n- **Facts wording.** Taken: m2's extension of `facts.spec.ts`.\n- **Route tests.** Taken: m1's integration spec, with m2's cases folded in.\n- **Page data.** Taken: m1's server fetch in `page.tsx`.\n- **Dropped from m2:** the migration lock timeouts, and the separate `prices:refresh` artifact.\n\n### Side effects\n\n**Set override (PUT)**\n1. What it writes and who reads it: one upserted `models.model_rate_overrides` row. `ModelRatesService.ratesFor` reads it at the next price call in the api or the worker, and `list()` reads it for the Providers page.\n2. Retry: the `model` primary key makes the upsert idempotent, so the same body twice gives one row. It is not a Temporal activity.\n3. Crash points: it is a single statement. A crash before commit leaves the old row and the client sees an error. After commit, the next GET shows the new row. No event or cache follows.\n4. Deadline: the HTTP request timeout. A late commit is applied and reconciled by the next GET.\n5. Rollback with two versions running: the code is reverted first and the table is kept. Old binaries ignore it (accepted R4).\n6. Cleanup: nothing is left half-done. The table holds at most one row per model, and Clear removes it.\n\n**Clear override (DELETE)**\n1. What it writes and who reads it: it deletes one row. The readers are as for set.\n2. Retry: deleting a missing row is a 200 no-op.\n3. Crash points: it is a single statement, so a retry clears the row.\n4. Deadline: as for set. A late commit is applied.\n5. Rollback with two versions running: as for set.\n6. Cleanup: not applicable — removal is the cleanup.\n\n**prices:refresh (snapshot file)**\n1. What it writes and who reads it: it replaces `rates-snapshot.json` in the working tree. The reviewer reads it in the diff, then `FileRatesSnapshot` at each deployed process's load.\n2. Retry: a rerun recomputes the whole document and overwrites the same path. It is run by hand only.\n3. Crash points: a crash before the rename leaves the target untouched, because the rename is atomic. The operator reruns.\n4. Deadline: 15 s per fetch. A late reply is ignored, and the run exits 1 with the file untouched.\n5. Rollback with two versions running: reverting the commit restores the previous snapshot. Both versions read `version: 1`.\n6. Cleanup:\n   - A run removes its own staging file in `finally`.\n   - Before writing, every run deletes every `rates-snapshot.json.*.tmp` beside the target that is older than one hour. That includes files abandoned by earlier crashed runs.\n   - The bound: no leftover staging file survives a run once it is more than one hour old, and the pattern is git-ignored.\n\n**Migration**\n1. What it writes and who reads it: the table `models.model_rate_overrides`, read by `PrismaModelRateOverrides`, and one `_prisma_migrations` row, read by the next `prisma migrate deploy`.\n2. Retry: the `_prisma_migrations` row keyed by the migration name makes it apply once.\n3. Crash points: the DDL is transactional. A crash rolls it back, and the next container start runs it again.\n4. Deadline: it runs in `docker-entrypoint.sh` before the api listens, bounded by the deploy's health check. If the health check gives up, the deploy is refused. A `CREATE TABLE` that completes later is applied and recorded, which is harmless.\n5. Rollback with two versions running: it is additive. Old code ignores the table, and there is no down migration.\n6. Cleanup: not applicable — a failed transactional DDL leaves nothing.\n\n**Final pricing writes (existing path, new values)**\n1. What it writes and who reads it: `agent_execution.model_requests.cost_usd` and `cost_source`, and `agent_execution.agent_sessions.api_cost_usd`. They are read by `recordCostsOf` and the run-tree rollups, `costTotalsOf` and `costLine`, `runNumbers` and `cost.unpriced@1`, `runBaselinesOf`, and the web's `fmtCost` and `overviewOf`.\n2. Retry: not retryable as the same write.\n   - Pricing is an in-memory computation (`withPricedSession` / `pricedPartial` in `base-agent.ts`) that returns new values on the result. It writes nothing itself.\n   - A Temporal retry of the step is a new attempt with its own `agent_sessions` row.\n   - That is safe: each attempt's cost is that attempt's own record, readers already treat attempts separately, and nothing is repriced (accepted R8).\n3. Crash points: this change adds none.\n   - Pricing runs inside `priceRun`, before the executor's existing recording of the session and its requests.\n   - A crash during pricing writes nothing.\n   - A crash during the existing recording behaves exactly as today: the activity fails, and Temporal retries it as a new attempt.\n4. Deadline: the existing 20 s `budgetMs`, with the override read bounded inside it. A request not priced by then stays NULL. A late read answer is discarded.\n5. Rollback with two versions running: old code reads `cost_source = 'estimated'` as it reads route estimates today. No column or workflow command changes.\n6. Cleanup: not applicable — nothing is written beyond the existing recording.\n\n### Observability\n\n1. **Log lines.** Every line goes through `getLogger()`, or through the pricer's injected logger, which comes from `getLogger()`, so each carries the correlation id. No line carries a key, a token, an actor id or a body.\n   - `pricing.model_rates.read_failed` (warn) `{ models: <count>, reasonCode, timeoutMs, durationMs }`\n   - `pricing.model_rates.out_of_range` (warn) `{ requestIndex, reasonCode }`\n   - `models.rates_snapshot.invalid` (warn, once per process) `{ issues: <count>, reasonCode }`\n   - `models.rate_override.set` and `models.rate_override.cleared` (info) `{ existed, durationMs }`\n2. **Events.** No new event name is added.\n   - Start: headless runs start with the workflow's existing `step.entered` line. Hosted runs start with the existing `logSessionEvent` event `session.http.start`.\n   - Outcome: the existing `agent.requests.priced`, with `route`, request count, the `charged`/`estimated`/`free`/`unpriced` counts, `costUsd` and `durationMs`. The attempt ends with the existing canonical `activity.completed` line, whose cost and token fields carry the new estimate.\n   - Failure: the existing `agent.requests.pricing_failed`, plus the new warn lines.\n   - Admin edits: the HTTP request's canonical line, plus `models.rate_override.*`.\n   - `pnpm logs corr <id>` reads the story.\n3. **Spans.** No new span. Pricing runs under the existing Temporal activity span and the routes under the existing HTTP request span. No attribute is set.\n4. **Counting and timing.**\n   - Cost and unpriced counts come from the existing app metrics the worker exposes and Prometheus scrapes: `rogo_activity_cost_usd_total` and `rogo_activity_unpriced_total`. The second falls as subscription estimates appear.\n   - Per-run counts and pricing latency come from the `agent.requests.priced` fields `estimated`, `unpriced` and `durationMs`.\n   - Route rate, errors and latency come from Tempo's RED metrics.\n   - No new metric is added, so no cardinality is added.\n5. **Audit:** no `@rogo/audit-events` change.\n6. **Operator.**\n   - Needs to see: whether overrides are being read, and each model's effective rate.\n   - No existing panel or alert covers `pricing.model_rates.read_failed`; a Loki query finds it.\n   - The Model rates section shows each model's origin and fallback.\n   - Rising unpriced counts show in `rogo_activity_unpriced_total` and `cost.unpriced@1`.\n   - Nothing here warrants waking anyone, so no panel or alert is added. A failure leaves costs unpriced, never wrong, and never fails a step.\n7. **Failure signals:**\n   - in production: `pricing.model_rates.read_failed`, `models.rates_snapshot.invalid`, `pricing.model_rates.out_of_range` and HTTP 5xx on the routes;\n   - for the page: the smoke spec `apps/web/test/e2e/models/admin/model-rates.spec.ts`.\n8. **Affordability.**\n   - No new Loki label.\n   - Normal pricing adds zero lines.\n   - A failed read adds at most one warning per call, plus one per rejected result.\n   - An edit adds one line.\n   - Span volume does not change.\n   - The lines live within Loki's 30-day (prod) and 72-hour (other stacks) retention. Nothing telemetry outlives it, and the overrides are configuration rows, not telemetry.\n\n### Harness impact\n\n**Session modes.** headless and auto_session runs that finalize extracted requests are priced through the same pricer. user_session is unchanged. Only the cost figure changes.\n\n**Architecture constraints** (arch.code-harness):\n- A1. A harness stays its five parts. This change adds none and edits none; its code sits in `agents/pricing/` and the composition root.\n- A2. The id set stays written once in `harnessIdSchema`, with `HarnessId` inferred from it. There is no second set, and no package imports an app.\n- A3. No harness id is compared, switched on or enumerated anywhere this change touches. `neededRateModels` receives a `usdMetered` predicate built from `harnessCapabilities` at the composition root.\n- A4. Every spawned harness keeps the shared ACP driver. No session, runner or launch profile is added.\n- A5. No harness configuration is written, tracked or mounted. The snapshot is models pricing data.\n- A6. No provider route or key is read anywhere new, and no `ROGO_PROVIDER_*` variable is added. The route path keeps `providerKeyEnv`.\n- A7. No harness keeps anything new.\n- A8. `harness-runtimes/` is not reached. The snapshot's own file walk looks up a models data file, not a runtime.\n- A9. No session tool, host, path or token is added. The admin routes are ordinary authenticated api routes.\n- A10. `awaitOwnerAnswer` and the session hosts are untouched.\n- A11. No tool handler or submit gate is edited, and no hook seam is introduced.\n- A12. Registration stays the unconditional loop over `declaredHarnessIds()`.\n- A13. Resume and its worktree binding are untouched.\n- A14. No assignment, profile or mode moves.\n\n**Checklist** (check.harness-change):\n1. **Five parts:** none touched. `harnessIdSchema`, the capability declaration, the catalog entries, `harness-runtimes/` and every adapter under `harnesses/<id>/` stay as they are. The declaration is only read, for `usdMetered`.\n2. **Id set:** unchanged. No id is enumerated anywhere new.\n3. **Shared versus own folder:** nothing goes into `harnesses/acp/` or into any harness's own folder. Rate resolution sits in models core and `agents/pricing`, which every caller shares.\n4. **Launch profile fields:** none needed. No `LaunchProfile` is added or edited.\n5. **Configuration:** no environment variable or credential is added. No harness settings file is tracked, mounted or copied into an image. Each harness's per-run document is still built in its own launch profile's `files(run)`, under `run.tmpDir`, exactly as today; this change neither moves it nor adds to it.\n6. **State:** this change makes no harness keep anything new. What each harness keeps today stays as it is, and each piece is there for resume:\n   - dsh keeps its session store under `$DATA_DIR/harness/dsh/sessions`, which its `resume` reloads.\n   - codex keeps its rollout files under `$DATA_DIR/harness/codex`, from which it reads a resumed session's history and usage.\n   - grok keeps `GROK_HOME` under `$DATA_DIR/harness/grok`, from which it reads a resumed session's usage and directory.\n   - Claude Code keeps its config dir under `$DATA_DIR/harness/claude_code`, where its SDK resumes a session.\n\n   Everything else a harness writes stays in the container. The pricer writes only to Postgres. No mount, volume or host path is added.\n7. **Box, compose, deploy:** nothing. The migration runs through the existing entrypoint. `_rogo/deploy.sh`, the compose files and the Dockerfiles are untouched.\n8. **Modes:** no declaration changes. The declared modes stay:\n   - `claude_code`: headless, auto_session and user_session;\n   - `dsh`: headless, auto_session and user_session;\n   - `codex`: headless and auto_session;\n   - `grok`: headless and auto_session;\n   - `none`: none.\n\n   This change exercises final pricing in headless runs and in auto_session runs that extract requests. For user_session, the developer is told what they are told today: open their editor over VS Code Remote-SSH on the ticket's worktree, run the harness the profile names, and deliver with the `/rogo-verdict` skill.\n9. **Cost:**\n   - A covered subscription request reports an estimated USD figure.\n   - Codex and Grok runs extract no requests today, so their `agent_sessions.api_cost_usd` stays NULL (not priced, which is not the same as zero) until C2 and C3, and `rogo_activity_unpriced_total` keeps counting them.\n   - Claude Code keeps its SDK figure.\n10. **Failed runs:**\n    - Headless: a failure still logs one `harness.run.error` (`AcpHeadlessRunner.ts`, `ClaudeAgentSdkRunner.ts`) with `harness`, `provider`, `model`, `errorClass` and `reason`. The one Grafana rule on it, `docker/grafana/provisioning/alerting/harness.yaml`, matches only `rate_limited` / `exhausted` / 429.\n    - Hosted (auto_session, user_session): no `harness.run.error` is emitted. `AcpSession.ts` logs `acp.session.boot_failed` (`{err, harness, correlationId}`) or `acp.session.prompt_failed` (`{err}` only), with no provider, model or reason, and no Grafana rule matches either line.\n    - This change's own failures land on neither. They are the warn lines `pricing.model_rates.read_failed` and `pricing.model_rates.out_of_range`, emitted at final pricing in both modes. They are not run failures, and no alert matches them.\n11. **Tests:**\n    - The cases that land are in `route-request-pricer.spec.ts` (one per step of the order, plus the R3 and R4 acceptance criteria) and `base-agent-request-pricing.spec.ts` (estimated persistence).\n    - No `AcpSession` spec case lands, because this change adds no shared session behaviour for the fake ACP agent to exercise.\n    - `pnpm harness:smoke -- --harness <id>` should show no change and does not prove rate precedence.\n    - Precedence on a real subscription run is visible only on the rig (`cr:test`), once C2 or C3 extract requests.\n12. **Gates:**\n    - The change sits under `agent-execution/infrastructure/agents/`, so `pnpm check:all` is necessary and `pnpm cr:test` is the release gate on develop, never a plan item.\n    - The headless path changes only in its pricing values.\n    - Rig seeds that assert subscription-run costs go stale once estimates appear, and are rebuilt at release.\n\n### Functional area placement\n\n**Primary**\n- `providers`: the area this change is about. It holds the snapshot and its adapter, the domain and refresh logic, the three ports, the service, the Prisma store, the routes, the page section and its callers `page.tsx` and `ProvidersView.tsx`, the client and the converter.\n\n**Touched — the shared type**\n- `models`: holds the shared wire schema `packages/api-schemas/src/models/model-rates.ts`, because the models schemas folder maps there.\n- `domain-kernel`: holds the barrel `packages/api-schemas/src/index.ts`, which publishes it.\n\n**Touched — the callers**\n- `harnesses`: `RouteRequestPricer.ts`, whose folder maps there; it gains the subscription step.\n- `shared`: `wiring.ts`, the composition root that injects the port, and the root `package.json`, which gains `prices:refresh`.\n\n**Touched — the tests**\n- `cross-domain-specs`: `cost-baseline.spec.ts`, which pins readers across change-requests, run-insights and pricing.\n- `api-test-kit`: the fixture `mixed-cost-cr.ts` and the fakes `FakeModelRateOverrides.ts` and `FakeModelRates.ts`, because the api's fixtures and port fakes live there.\n- `cr-page`: `facts.spec.ts`, which pins the change request page's cost wording.\n- `agents`: `base-agent-request-pricing.spec.ts`, which pins the finalizer.\n- `models`: the models unit and e2e specs and the web e2e spec, which sit in models test folders.\n- `suites`: `model-rates.int.spec.ts`, which sits in the integration suite beside `providers.int.spec.ts`.\n\n**Touched — other**\n- `database`: the schema.\n- `migrations`: the migration.\n- `api-scripts`: `prices-refresh.ts`.\n- `acp`: listed with an unused reason. Its existing resume cases are pinned, and no file there is edited.\n\nNo new or amended functional area, no unmapped file, and no floor set or lowered.\n\n### Rollout and rollback\n\nThe migration is additive. Overrides take effect once both the api and the worker run the new code. A rollback keeps the rows. Nothing is repriced.",
+  "diagrams": [],
+  "files": [
+    {
+      "path": "apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+      "status": "new",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "api-test-kit"
+      ],
+      "change": [
+        "Adds the mixed cost fixture change request that every baseline spec reads.",
+        "Holds an api_key route-priced session, a Claude Code SDK-priced session, an unpriced Codex session, a resumed drive and a failed attempt.",
+        "Separately exports a subscription request on gpt-6.1-sol (32 699 in, 7 808 cached, 175 out) for the R4 move."
+      ],
+      "satisfies": [
+        "R1",
+        "D1",
+        "D7"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/unit/cost-baseline.spec.ts",
+      "status": "new",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "cross-domain-specs"
+      ],
+      "change": [
+        "Pins today's literal cost outputs on the fixture, with the pricing code unchanged.",
+        "Covers the rollups, totals and their wording, run-numbers rows, cost.unpriced@1, runBaselinesOf and the whole-run fallback.",
+        "Its header records the pinned commit and names the existing resume cases.",
+        "The separate subscription case moves only under the R4 step, with a 'moved by' line."
+      ],
+      "satisfies": [
+        "R1",
+        "D1",
+        "D7"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+      "status": "existing",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Adds cases pinning the fmtCost and overviewOf wording for unknown, lower-bound and live costs.",
+        "facts.ts is not edited."
+      ],
+      "satisfies": [
+        "R1",
+        "D7"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+          "line": 622,
+          "justification": "Formats a cost rollup into the wording the spec pins.",
+          "symbol": "fmtCost"
+        },
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+          "line": 514,
+          "justification": "Builds the overview facts, including cost.",
+          "symbol": "overviewOf"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+      "status": "existing",
+      "components": [
+        "P1",
+        "P8"
+      ],
+      "areas": [
+        "agents"
+      ],
+      "change": [
+        "Pins final filing on the fixture: the request sum, the fallback, and runs with no requests.",
+        "Adds a subscription case whose estimated costs are persisted."
+      ],
+      "satisfies": [
+        "R1",
+        "R4"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "line": 34,
+          "justification": "Prices a drive's requests and derives the session total.",
+          "symbol": "priceRun"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/models/infrastructure/providers/rates-snapshot.json",
+      "status": "new",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds the reviewed version-1 snapshot: usd_per_token rows for gpt-6.1-sol, gpt-6-luna and grok-4.6.",
+        "Each row carries decimal-string rates, source, sourceModel and asOf, all filled by prices:refresh."
+      ],
+      "satisfies": [
+        "R2",
+        "D2"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/domain/model-rates.ts",
+      "status": "new",
+      "components": [
+        "P2",
+        "P4",
+        "P5"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds the pure rate domain: validation, parseRatesSnapshot and conversion to TokenRates.",
+        "Adds neededRateModels, whose inputs are injected so it names no harness id.",
+        "Adds effectiveRates: override over snapshot over none."
+      ],
+      "satisfies": [
+        "R2",
+        "R3",
+        "D2"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/ports/RatesSnapshot.port.ts",
+      "status": "new",
+      "components": [
+        "P2",
+        "P5"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds the read-only RatesSnapshot port."
+      ],
+      "satisfies": [],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/infrastructure/providers/FileRatesSnapshot.ts",
+      "status": "new",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Implements RatesSnapshot over the JSON, found by walking up from the module and read once per process.",
+        "On an invalid file it logs models.rates_snapshot.invalid once and answers no rows."
+      ],
+      "satisfies": [
+        "R2"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/unit/models/rates-snapshot.spec.ts",
+      "status": "new",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Is the gate spec: the committed snapshot parses, every row is valid, and every needed model is covered.",
+        "Checks the exclusion of metered harnesses, rejection of the whole document on one bad row, and exact matching."
+      ],
+      "satisfies": [
+        "R2",
+        "D2"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/domain/rates-refresh.ts",
+      "status": "new",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds refreshRatesSnapshot(deps), with every dependency injected.",
+        "Prefers first-party LiteLLM rows, falls back to OpenRouter, and prints the diffs and disagreements.",
+        "On any failure it exits 1, writes nothing and names every missing model.",
+        "Removes stale staging files older than one hour before it writes."
+      ],
+      "satisfies": [
+        "R2",
+        "D3"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/unit/models/rates-refresh.spec.ts",
+      "status": "new",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Covers source selection, the OpenRouter fallback and disagreement printing.",
+        "Covers R2-AC2, every failure mode leaving the file's bytes intact, and cleanup of stale staging files."
+      ],
+      "satisfies": [
+        "R2",
+        "D3"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/scripts/prices-refresh.ts",
+      "status": "new",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "api-scripts"
+      ],
+      "change": [
+        "Adds the I/O wrapper: bounded fetches and an atomic write of the snapshot.",
+        "Derives the needed set from the catalog and the usdMetered predicate."
+      ],
+      "satisfies": [
+        "R2",
+        "D3"
+      ],
+      "citations": []
+    },
+    {
+      "path": "package.json",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "shared"
+      ],
+      "change": [
+        "Adds the root script prices:refresh; no gate or lifecycle hook calls it."
+      ],
+      "satisfies": [
+        "D3"
+      ],
+      "citations": [
+        {
+          "path": "package.json",
+          "line": 44,
+          "justification": "The root scripts block, where check is defined; prices:refresh joins it but stays out of check."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/prisma/schema.prisma",
+      "status": "existing",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "database"
+      ],
+      "change": [
+        "Adds the ModelRateOverride model, mapped to models.model_rate_overrides.",
+        "It has no relation to Provider or Subscription, and no other model changes."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 306,
+          "justification": "The existing global models-schema row the new model sits beside.",
+          "symbol": "ModelUse"
+        },
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 1348,
+          "justification": "The request row whose cost columns hold the new estimates, unchanged in shape.",
+          "symbol": "ModelRequest"
+        },
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "justification": "The new Prisma model.",
+          "symbol": "ModelRateOverride",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "path": "apps/api/prisma/migrations/20261104120000_model_rate_overrides/migration.sql",
+      "status": "new",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "migrations"
+      ],
+      "change": [
+        "Creates models.model_rate_overrides, schema-qualified, with CHECK constraints keeping each rate between 0 and 1000.",
+        "It is additive and transactional, and has no down migration."
+      ],
+      "satisfies": [
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/ports/ModelRateOverrides.port.ts",
+      "status": "new",
+      "components": [
+        "P4",
+        "P5"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds IModelRateOverrides: read, all, set (an upsert) and clear (an idempotent delete)."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/infrastructure/data/prisma/PrismaModelRateOverrides.ts",
+      "status": "new",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Implements the override port with one bounded read per call and no cache.",
+        "Throws on any row it cannot decode."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts",
+      "status": "new",
+      "components": [
+        "P4",
+        "P5"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Runs the port contract against Postgres: round trips, the CHECK constraint, upsert, a repeated clear, and next-call freshness."
+      ],
+      "satisfies": [
+        "D4",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/shared/core/ports/__fakes__/FakeModelRateOverrides.ts",
+      "status": "new",
+      "components": [
+        "P4",
+        "P5"
+      ],
+      "areas": [
+        "api-test-kit"
+      ],
+      "change": [
+        "Adds an in-memory override store that can be made to fail or hang."
+      ],
+      "satisfies": [],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/ports/ModelRates.port.ts",
+      "status": "new",
+      "components": [
+        "P5",
+        "P6"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds IModelRates.ratesFor, which answers ok with a frozen map, or a failure.",
+        "Adds list, set and clear."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/core/model-rates/model-rates.ts",
+      "status": "new",
+      "components": [
+        "P5",
+        "P6"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds ModelRatesService, which composes the snapshot and override ports.",
+        "Reads overrides once per call, within a time bound, with no cache across calls.",
+        "A failed or late read is a failure, never absence."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/unit/models/model-rates.spec.ts",
+      "status": "new",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Covers precedence, the fallback after a clear, one read per call, the frozen map, next-call freshness, and failed or late reads."
+      ],
+      "satisfies": [
+        "R3",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/shared/core/ports/__fakes__/FakeModelRates.ts",
+      "status": "new",
+      "components": [
+        "P5",
+        "P8"
+      ],
+      "areas": [
+        "api-test-kit"
+      ],
+      "change": [
+        "Adds a scripted IModelRates that counts its calls."
+      ],
+      "satisfies": [],
+      "citations": []
+    },
+    {
+      "path": "packages/api-schemas/src/models/model-rates.ts",
+      "status": "new",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Adds the schemas for the model id, rate, body, query and row, with unit usd_per_token."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "packages/api-schemas/src/index.ts",
+      "status": "existing",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "domain-kernel"
+      ],
+      "change": [
+        "Re-exports ./models/model-rates.js."
+      ],
+      "satisfies": [],
+      "citations": [
+        {
+          "path": "packages/api-schemas/src/index.ts",
+          "line": 68,
+          "justification": "The block of models re-exports this line joins."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/models/model-rates-wire.spec.ts",
+      "status": "new",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Checks the wire bounds: bad rates, unknown fields and a caller-supplied editor are refused.",
+        "Zero and a null cache-read are accepted."
+      ],
+      "satisfies": [
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts",
+      "status": "existing",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds GET, PUT and DELETE /model-rates on providersRouter, declared ahead of /:id.",
+        "Validates every request before any write.",
+        "Takes the editor from by(req), which is actorId(actorOf(req)).",
+        "Logs models.rate_override.set and models.rate_override.cleared."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 107,
+          "justification": "The router that gains the routes.",
+          "symbol": "providersRouter"
+        },
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 166,
+          "justification": "by(req) returns actorId(actorOf(req)).",
+          "symbol": "actorOf"
+        },
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 447,
+          "justification": "The PATCH '/:id' route that the literal routes are declared ahead of."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/integration/model-rates.int.spec.ts",
+      "status": "new",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "suites"
+      ],
+      "change": [
+        "Drives the routes: a list with no provider row, set, a double clear, a 400 that writes nothing, slash-containing ids, a 500 on store failure, and attribution."
+      ],
+      "satisfies": [
+        "R3",
+        "D4",
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/models/lib/modelRatesClient.ts",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds set and clear calls whose replies are parsed by the shared schemas."
+      ],
+      "satisfies": [
+        "R3",
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/models/lib/modelRatesClient.spec.ts",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Checks the request shape, encoding, parsing and errors."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/models/lib/ratePerMillion.ts",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds the exact six-place decimal-string shift; a blank field gives null."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/models/lib/ratePerMillion.spec.ts",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Checks exact round trips, blank versus 0, and refusal of values with too much precision."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.tsx",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Adds the Model rates section: effective rates and origin, snapshot provenance, override metadata and the API-equivalent label.",
+        "Rates are entered per 1M tokens; Save and Clear state the fallback.",
+        "Uses the shared primitives and tokens."
+      ],
+      "satisfies": [
+        "R3",
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.spec.tsx",
+      "status": "new",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Checks a model with no provider entry, per-1M entry, a blank cache-read, the clear fallback and a failed save."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx",
+      "status": "existing",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Takes modelRates and renders ModelRatesSection."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx",
+          "line": 39,
+          "justification": "The props that gain modelRates.",
+          "symbol": "ProvidersViewProps"
+        },
+        {
+          "path": "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx",
+          "line": 343,
+          "justification": "The view that gains the section.",
+          "symbol": "ProvidersView"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.spec.tsx",
+      "status": "existing",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Passes modelRates and asserts the section heading, including with no providers."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx",
+          "line": 39,
+          "justification": "The props the spec renders with.",
+          "symbol": "ProvidersViewProps"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/app/(authed)/(admin)/(models)/providers/page.tsx",
+      "status": "existing",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "providers"
+      ],
+      "change": [
+        "Also fetches /api/providers/model-rates."
+      ],
+      "satisfies": [
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/app/(authed)/(admin)/(models)/providers/page.tsx",
+          "line": 14,
+          "justification": "The page's existing server-side fetches.",
+          "symbol": "serverFetch"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/test/e2e/models/admin/model-rates.spec.ts",
+      "status": "new",
+      "components": [
+        "P7",
+        "P6"
+      ],
+      "areas": [
+        "models"
+      ],
+      "change": [
+        "Adds a non-flow smoke spec: set a gpt-6-luna override, reload, then clear it back to the snapshot.",
+        "Restores any prior override in finally."
+      ],
+      "satisfies": [
+        "R3",
+        "D8"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+      "status": "existing",
+      "components": [
+        "P8"
+      ],
+      "areas": [
+        "harnesses"
+      ],
+      "change": [
+        "Adds the estimated subscription step between FREE and the route lookup.",
+        "Reads model rates once per subscription call, within a bounded time.",
+        "A failed read logs a warning and falls through to the route path.",
+        "An out-of-range result logs a warning and stays unpriced.",
+        "api_key and none never ask the port."
+      ],
+      "satisfies": [
+        "R4",
+        "D5",
+        "D6"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 69,
+          "justification": "The options that gain modelRates.",
+          "symbol": "RouteRequestPricerOptions"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 245,
+          "justification": "Per-request pricing, which gains the step.",
+          "symbol": "priceOne"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 105,
+          "justification": "The none result, which stays first.",
+          "symbol": "FREE"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 52,
+          "justification": "The per-call deadline.",
+          "symbol": "budgetMs"
+        },
+        {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "line": 38,
+          "justification": "The token arithmetic.",
+          "symbol": "priceAtRates"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts",
+      "status": "existing",
+      "components": [
+        "P8"
+      ],
+      "areas": [
+        "harnesses"
+      ],
+      "change": [
+        "Adds a case for each step of the order, plus the R3 and R4 acceptance criteria.",
+        "Covers answered-model preference, invalid usage, one read per call, a failed read, an out-of-range result, and api_key skipping the port."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D2",
+        "D5",
+        "D6"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 187,
+          "justification": "The class under test.",
+          "symbol": "RouteRequestPricer"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/infrastructure/wiring.ts",
+      "status": "existing",
+      "components": [
+        "P9"
+      ],
+      "areas": [
+        "shared"
+      ],
+      "change": [
+        "Registers the override store, the snapshot and the service, and injects modelRates into RouteRequestPricer in both the api and the worker.",
+        "Builds the needed set from allExecutionProfiles() and a usdMetered predicate, naming no harness id."
+      ],
+      "satisfies": [
+        "D5"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/infrastructure/wiring.ts",
+          "line": 1810,
+          "justification": "Constructs the pricer.",
+          "symbol": "RouteRequestPricer"
+        },
+        {
+          "path": "apps/api/src/infrastructure/wiring.ts",
+          "line": 1327,
+          "justification": "Where the models ports are registered.",
+          "symbol": "registerModelUses"
+        },
+        {
+          "path": "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "line": 874,
+          "justification": "The catalog the needed set comes from.",
+          "symbol": "allExecutionProfiles"
+        },
+        {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "line": 190,
+          "justification": "The capability the predicate reads.",
+          "symbol": "usdMetered"
+        }
+      ]
+    }
+  ],
+  "otherArtifacts": [
+    {
+      "kind": "migration",
+      "name": "20261104120000_model_rate_overrides",
+      "change": [
+        "Creates models.model_rate_overrides at container start and changes nothing else.",
+        "Old binaries ignore the table, and a rollback keeps its rows."
+      ],
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "migrations"
+      ]
+    }
+  ],
+  "functionalAreas": [
+    {
+      "status": "existing",
+      "functionalAreaId": "providers",
+      "role": "primary",
+      "reason": "The snapshot, domain, refresh, ports, service, store, routes, page section and its callers land here."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "harnesses",
+      "role": "touched",
+      "reason": "The caller RouteRequestPricer gains the subscription step; no harness part changes."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "database",
+      "role": "touched",
+      "reason": "schema.prisma gains ModelRateOverride."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "migrations",
+      "role": "touched",
+      "reason": "One additive migration."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "shared",
+      "role": "touched",
+      "reason": "The caller wiring.ts injects the port; the root package.json gains the script."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "models",
+      "role": "touched",
+      "reason": "The shared wire type and the models tests live here."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "domain-kernel",
+      "role": "touched",
+      "reason": "The barrel publishes the shared wire type."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "api-scripts",
+      "role": "touched",
+      "reason": "prices-refresh.ts is new."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cross-domain-specs",
+      "role": "touched",
+      "reason": "Test: cost-baseline.spec.ts pins readers across domains."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "api-test-kit",
+      "role": "touched",
+      "reason": "Test: the fixture and port fakes."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cr-page",
+      "role": "touched",
+      "reason": "Test: facts.spec.ts pins the cost wording."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "agents",
+      "role": "touched",
+      "reason": "Test: base-agent-request-pricing.spec.ts pins final filing."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "suites",
+      "role": "touched",
+      "reason": "Test: the integration spec sits beside providers.int.spec.ts."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "acp",
+      "role": "touched",
+      "reason": "Its existing resume cases are pinned.",
+      "unusedReason": "Only the existing resume cases are named; no file is edited."
+    }
+  ],
+  "droppedFunctionalAreas": [],
+  "interfaceChanges": [
+    {
+      "name": "GET /api/providers/model-rates",
+      "change": "Takes no body or query. Returns 200 {data, unit, snapshotValid} whatever provider rows exist. Errors: 401, the default deny for systems, 500.",
+      "citations": [
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 107,
+          "justification": "The router that hosts the route.",
+          "symbol": "providersRouter"
+        }
+      ]
+    },
+    {
+      "name": "PUT /api/providers/model-rates",
+      "change": "Strict body {model, prompt, completion, cacheRead|null}, applied as a complete upsert. Returns 200 {data}. Errors: 400 with nothing written, 401, 500. The editor comes from actorOf(req).",
+      "citations": [
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 166,
+          "justification": "The editor comes from the verified actor.",
+          "symbol": "actorOf"
+        }
+      ]
+    },
+    {
+      "name": "DELETE /api/providers/model-rates?model=<id>",
+      "change": "Strict query. An idempotent clear that returns 200 {data}. Errors: 400, 401, 500; never 404.",
+      "citations": [
+        {
+          "path": "apps/api/src/models/features/providers/providers.routes.ts",
+          "line": 107,
+          "justification": "The router that hosts the route.",
+          "symbol": "providersRouter"
+        }
+      ]
+    },
+    {
+      "name": "IModelRates port and RouteRequestPricerOptions.modelRates",
+      "change": "A new core port whose ratesFor answers a frozen map or a failure. The pricer options gain an optional modelRates.",
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "line": 69,
+          "justification": "The options that gain the field.",
+          "symbol": "RouteRequestPricerOptions"
+        }
+      ]
+    }
+  ],
+  "dataModelChanges": [
+    {
+      "name": "models.model_rate_overrides",
+      "change": "New table: model as primary key, rate decimals with CHECK constraints, updated_by and updated_at. The service reads it; only PUT and DELETE write it.",
+      "citations": [
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 306,
+          "justification": "The existing global models-schema pattern.",
+          "symbol": "ModelUse"
+        },
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "justification": "The new model.",
+          "symbol": "ModelRateOverride",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "name": "rates-snapshot.json",
+      "change": "New versioned file of decimal-string rows. Each process reads it once; only prices:refresh writes it.",
+      "citations": [
+        {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "line": 19,
+          "justification": "The shape each row becomes.",
+          "symbol": "TokenRates"
+        }
+      ]
+    },
+    {
+      "name": "model_requests and agent_sessions cost values",
+      "change": "No column change. Subscription estimates are stored with cost_source 'estimated', and unknown costs stay null.",
+      "citations": [
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 1241,
+          "justification": "The column whose range bounds the guard.",
+          "symbol": "apiCostUsd"
+        }
+      ]
+    }
+  ],
+  "verification": [
+    {
+      "requirementId": "R1",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "The baseline specs pass on the pinned commit, with the pricing code unchanged.",
+      "specs": [
+        "apps/api/test/unit/cost-baseline.spec.ts",
+        "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+        "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R2",
+      "method": "test",
+      "shape": "example",
+      "strategy": "The gate spec validates the rows and their coverage, and the refresh spec covers R2-AC2.",
+      "specs": [
+        "apps/api/test/unit/models/rates-snapshot.spec.ts",
+        "apps/api/test/unit/models/rates-refresh.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R3",
+      "method": "test",
+      "shape": "lifecycle",
+      "strategy": "An override applies and a clear restores the snapshot. The routes, store, page and smoke spec cover a model that has no provider row.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts",
+        "apps/api/test/unit/models/model-rates.spec.ts",
+        "apps/api/test/integration/model-rates.int.spec.ts",
+        "apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts",
+        "apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.spec.tsx",
+        "apps/web/test/e2e/models/admin/model-rates.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R4",
+      "method": "test",
+      "shape": "example",
+      "strategy": "R4-AC1 gives 0.0523128 estimated, AC2 gives null and AC3 gives 0, and the result is persisted.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts",
+        "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D1",
+      "method": "inspection",
+      "shape": "protocol",
+      "strategy": "The spec header records the pinned commit, and review checks for 'moved by' lines.",
+      "specs": [
+        "apps/api/test/unit/cost-baseline.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D2",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "The needed set comes from usdMetered, each needed model has a row, and lookup is exact.",
+      "specs": [
+        "apps/api/test/unit/models/rates-snapshot.spec.ts",
+        "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D3",
+      "method": "test",
+      "shape": "protocol",
+      "strategy": "Every failure exits 1 with the file's bytes intact, and review confirms no gate calls the script.",
+      "specs": [
+        "apps/api/test/unit/models/rates-refresh.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D4",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "The specs cover the rate bounds, idempotence, a 400 that writes nothing, and attribution.",
+      "specs": [
+        "apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts",
+        "apps/api/test/unit/models/model-rates-wire.spec.ts",
+        "apps/api/test/integration/model-rates.int.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D5",
+      "method": "test",
+      "shape": "protocol",
+      "strategy": "One read per call with a frozen result, a failed read, and freshness on the next call.",
+      "specs": [
+        "apps/api/test/unit/models/model-rates.spec.ts",
+        "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts",
+        "apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D6",
+      "method": "test",
+      "shape": "example",
+      "strategy": "One case per step of the order.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/route-request-pricer.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D7",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "The original fixture's outputs stay exactly as pinned, and no reader changes.",
+      "specs": [
+        "apps/api/test/unit/cost-baseline.spec.ts",
+        "apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D8",
+      "method": "test",
+      "shape": "lifecycle",
+      "strategy": "Edits a model with no provider entry, converts exactly and shows the fallback; the smoke spec guards it.",
+      "specs": [
+        "apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.spec.tsx",
+        "apps/web/src/models/lib/ratePerMillion.spec.ts",
+        "apps/web/src/models/lib/modelRatesClient.spec.ts",
+        "apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.spec.tsx",
+        "apps/web/test/e2e/models/admin/model-rates.spec.ts"
+      ]
+    }
+  ],
+  "openQuestions": [],
+  "documentConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "packages/api-schemas/src/agent-execution/agent.ts:43",
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:190"
+          ],
+          "judgeReply": "This obligation limits what a change does to harnesses: it must add no part beyond the five. This change adds no harness and edits none of the five parts. Its code sits in agents/pricing/ and the composition root, and neither is a harness part. A change that leaves every part as it is does not owe a fresh proof of the whole system invariant."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "packages/api-schemas/src/agent-execution/agent.ts:43",
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:59"
+          ],
+          "judgeReply": "agent.ts:43–44 shows the id set written once, with HarnessId inferred from it, and execution-profile.ts:59 states the import-time declaration assertion. This change adds no id, no second set and no package-to-app import, and it touches neither file."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:190"
+          ],
+          "judgeReply": "The design states the code to be written: no harness id appears in any touched file. The only per-harness distinction is a predicate over the declared usdMetered field (execution-profile.ts:190), built in wiring.ts. Code review and the harness-id lint hold the code to that."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts"
+          ],
+          "judgeReply": "The cited runner is the one headless runner for every ACP harness. This change adds no harness, session, runner or launch profile, and edits nothing under harnesses/."
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "The change adds no harness configuration. Each harness's per-run document stays in its own files(run) under run.tmpDir, and the snapshot is models pricing data, never written for a harness."
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "This change reads no route or key, so the one place where routes are read stays the only one. Route parsing and child environments are untouched."
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "The section names what each harness keeps for resume under $DATA_DIR/harness/<id>/: dsh sessions, codex rollouts, GROK_HOME and the Claude config dir. It states that this change adds nothing there, and that the pricer writes only to Postgres."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts"
+          ],
+          "judgeReply": "The change does not reach harness-runtimes/. It adds no workspace, lockfile, install, import or mount, and runtime discovery stays the cited marker walk."
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:173"
+          ],
+          "judgeReply": "SessionToolHttpHost.ts is not edited, and no session tool, host, path or token is added. The new admin routes are ordinary api routes."
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "awaitOwnerAnswer and every host that serves it are untouched. Pricing runs after a drive ends and never parks."
+        },
+        {
+          "n": 11,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "No tool handler or gate is edited, and no hook seam is introduced. Pricing is not a tool call."
+        },
+        {
+          "n": 12,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/infrastructure/wiring.ts:3769"
+          ]
+        },
+        {
+          "n": 13,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "Resume and its worktree binding are not edited. The baseline pins the existing resume subtraction."
+        },
+        {
+          "n": 14,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "The excerpt reports the repository as it stands: execution-profile.ts:239 already declares headless for claude_code, under the operator's reversal recorded in AGENTS.md (Claude Code runs headless on the operator's subscription only where an assignment names it). The obligation asks that this change not put headless on Claude Code. It moves no assignment, profile or mode, so it adds no such execution. The conflict between this rule and the declaration predates CR-14, and the rule's owner must resolve it."
+        }
+      ]
+    },
+    {
+      "documentId": "check.harness-change",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 11,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "The item asks for the case that lands, the smoke expectation and any rig-only behaviour, and the section names all three. The AcpSession bullet points to where shared session behaviour is tested. This change adds none, so a case there would exercise nothing it changes. Its cases land in route-request-pricer.spec.ts and base-agent-request-pricing.spec.ts."
+        },
+        {
+          "n": 12,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 12 of the same section answers both halves in the two sentences after the cited one: 'The headless path changes only in its pricing values.' and 'Rig seeds that assert subscription-run costs go stale once estimates appear, and are rebuilt at release.'"
+        }
+      ]
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "status": "holds",
+      "locator": "apps/api/src/models/features/providers/providers.routes.ts:166"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.session-tool-host-per-session-token",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.tables-live-in-their-domain-schema",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Override store (P4)"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement",
+          "judgeReply": "Under 'Touched — the tests' the section lists every test as a touched entry, each with its reason. The page callers sit in providers, the primary area. A caller inside the area the change is about is primary, not touched; the item asks that each reached area be listed, and providers is."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+        }
+      ]
+    },
+    {
+      "documentId": "check.side-effects",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects",
+          "judgeReply": "The item allows a key, or 'not retryable and why that is safe'. For final pricing the section takes the second: pricing is an in-memory computation that writes nothing itself (withPricedSession in base-agent.ts). A step retry is a new attempt with its own session row, which is safe because each attempt's cost is that attempt's own record and nothing is repriced. Every other write names its key."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects",
+          "judgeReply": "The checklist asks for each operation this change adds or alters. The executor's recording of sessions and requests is neither: this change only alters values that priceRun computes in memory before that recording runs, so it introduces no new crash point. Every operation it does add has its crash points and recoveries named in the section: the override upsert and delete, the refresh's temp file and rename, and the transactional migration."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects",
+          "judgeReply": "Each operation this change adds names what it leaves behind and its bound. The override writes are single statements that leave nothing half-done. The refresh's staging files are removed in finally, and any older than one hour are swept by the next run. A failed transactional migration leaves nothing. The existing session and request recording is not an operation this change adds or alters: pricing adds no row to it, so it leaves no new debris for which a cleanup is owed."
+        }
+      ]
+    },
+    {
+      "documentId": "check.observability-design",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability",
+          "judgeReply": "The item asks whether the new work runs under an existing span or needs its own, and which attributes it sets. The answer: pricing runs under the existing Temporal activity span and the routes under the HTTP request span, and no attributes are set. The otel helpers create spans and record turns; a change that creates no span has no helper call to make."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability",
+          "judgeReply": "The retention clause governs telemetry. This change adds only log lines, which stay within Loki's retention. The override rows are application configuration, not log or trace data."
+        }
+      ]
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "No runtime folder is touched (Harness impact A8)."
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No harness workspace is touched (A8)."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "No install script is touched (A8)."
+        },
+        {
+          "n": 4,
+          "status": "not_applicable",
+          "reason": "The harness commands are untouched; prices:refresh is a pricing script."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "harness-root.ts is untouched (A8)."
+        },
+        {
+          "n": 6,
+          "status": "not_applicable",
+          "reason": "No runtime is bumped (A8)."
+        },
+        {
+          "n": 7,
+          "status": "not_applicable",
+          "reason": "No launch profile is touched (checklist 4)."
+        },
+        {
+          "n": 8,
+          "status": "not_applicable",
+          "reason": "No command() is touched (checklist 4)."
+        },
+        {
+          "n": 9,
+          "status": "not_applicable",
+          "reason": "No child environment is touched (A6)."
+        },
+        {
+          "n": 10,
+          "status": "not_applicable",
+          "reason": "files(run) is unchanged (checklist 5)."
+        },
+        {
+          "n": 11,
+          "status": "not_applicable",
+          "reason": "No config options are touched (checklist 4)."
+        },
+        {
+          "n": 12,
+          "status": "not_applicable",
+          "reason": "No tool-name map is touched (checklist 4)."
+        },
+        {
+          "n": 13,
+          "status": "not_applicable",
+          "reason": "Resume and close are untouched (A13)."
+        },
+        {
+          "n": 14,
+          "status": "not_applicable",
+          "reason": "No state dir is touched (checklist 6)."
+        },
+        {
+          "n": 15,
+          "status": "not_applicable",
+          "reason": "No shared session behaviour changes (checklist 11)."
+        },
+        {
+          "n": 16,
+          "status": "not_applicable",
+          "reason": "No runtime folder is touched (A8)."
+        },
+        {
+          "n": 17,
+          "status": "not_applicable",
+          "reason": "No harness changes (checklist 11)."
+        }
+      ]
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No audit fact is emitted (Observability 5)."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "No audit event changes (Observability 5)."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "No Grafana query is added (Observability 6)."
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "not_applicable",
+          "reason": "No dashboard or alert is added (Observability 6)."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        }
+      ]
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "not_applicable",
+          "reason": "No audit fact is emitted."
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 8,
+          "status": "not_applicable",
+          "reason": "No dashboard or alert is added."
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 10,
+          "status": "not_applicable",
+          "reason": "No port or listener is added."
+        }
+      ]
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "No Docker object is created (checklist 7)."
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No docker command or compose file is added (checklist 7)."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "Nothing is started."
+        },
+        {
+          "n": 4,
+          "status": "not_applicable",
+          "reason": "prices-refresh.ts creates no Docker object."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "No shared image is built."
+        }
+      ]
+    }
+  ],
+  "weakestPoints": [
+    {
+      "text": "FileRatesSnapshot's walk-up assumes the src JSON ships in the image. Confirm the Dockerfile copies it.",
+      "obligationIds": [
+        "arch.code-harness#8"
+      ]
+    },
+    {
+      "text": "The model id is in the PUT body and the DELETE query (m2's choice), not the path (m1's), so slash-containing ids work."
+    },
+    {
+      "text": "The running-sum overflow guard is new pricer logic. Check that it cannot drop a price priceRun would file.",
+      "obligationIds": [
+        "check.side-effects#3"
+      ]
+    },
+    {
+      "text": "arch.code-harness#14 conflicts with claude_code's declared headless mode. This change moves no mode.",
+      "obligationIds": [
+        "arch.code-harness#14"
+      ]
+    },
+    {
+      "text": "No AcpSession case lands, because no shared session behaviour changes. The pricer and finalizer specs carry the proof.",
+      "obligationIds": [
+        "check.harness-change#11"
+      ]
+    }
+  ],
+  "depth": "full",
+  "analyses": {
+    "failureMatrix": [
+      {
+        "dependency": "Override store read during pricing",
+        "mode": "timeout",
+        "behavior": "The read is bounded by the call's deadline. On expiry it fails and a late answer is discarded. The requests take the route path, and one warning is logged.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R7"
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "line": 50,
+            "justification": "The deadline that bounds the read.",
+            "symbol": "requestTimeoutMs"
+          }
+        ]
+      },
+      {
+        "dependency": "Override store read during pricing",
+        "mode": "error",
+        "behavior": "A thrown read answers {ok:false}. A warning is logged, and no request in that call is priced by model rates.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D5"
+        }
+      },
+      {
+        "dependency": "Override store read during pricing",
+        "mode": "partial_failure",
+        "behavior": "A row that cannot be decoded fails the whole read; no partial map is used.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The adapter throws on such a row, and the service fails the whole batch. CHECK constraints keep stored rows in range."
+        }
+      },
+      {
+        "dependency": "Rate snapshot file",
+        "mode": "timeout",
+        "behavior": "A local file read once per process, with no network involved.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Read once from the image. Pricing never fetches rates over the network."
+        }
+      },
+      {
+        "dependency": "Rate snapshot file",
+        "mode": "error",
+        "behavior": "A missing or invalid file answers no rows and logs one warning. Requests stay unpriced.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The gate spec parses the committed file in pnpm check."
+        }
+      },
+      {
+        "dependency": "Rate snapshot file",
+        "mode": "partial_failure",
+        "behavior": "One bad row rejects the whole document.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D2"
+        }
+      },
+      {
+        "dependency": "LiteLLM catalogue (prices:refresh)",
+        "mode": "timeout",
+        "behavior": "After 15 s the run exits 1 and the file is untouched.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        }
+      },
+      {
+        "dependency": "LiteLLM catalogue (prices:refresh)",
+        "mode": "error",
+        "behavior": "A bad reply exits 1 and leaves the file untouched.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        }
+      },
+      {
+        "dependency": "LiteLLM catalogue (prices:refresh)",
+        "mode": "partial_failure",
+        "behavior": "A missing model falls back to OpenRouter. If neither source prices it, the run names it and exits non-zero.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R5"
+        }
+      },
+      {
+        "dependency": "OpenRouter model list (prices:refresh)",
+        "mode": "timeout",
+        "behavior": "After 15 s the run exits 1 and the file is untouched.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        }
+      },
+      {
+        "dependency": "OpenRouter model list (prices:refresh)",
+        "mode": "error",
+        "behavior": "A bad reply exits 1 and leaves the file untouched.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        }
+      },
+      {
+        "dependency": "OpenRouter model list (prices:refresh)",
+        "mode": "partial_failure",
+        "behavior": "A missing fallback model is named and nothing is written; an override covers it in the meantime.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R5"
+        }
+      },
+      {
+        "dependency": "Override store write (PUT/DELETE)",
+        "mode": "timeout",
+        "behavior": "The HTTP request times out. A late commit is still applied, and the UI re-reads.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Each write is a single statement keyed on the model, and the UI reconciles with a GET."
+        }
+      },
+      {
+        "dependency": "Override store write (PUT/DELETE)",
+        "mode": "error",
+        "behavior": "The route answers 500 and nothing is written.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D4"
+        }
+      },
+      {
+        "dependency": "Override store write (PUT/DELETE)",
+        "mode": "partial_failure",
+        "behavior": "During a mixed rollout, an old binary ignores the override.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R4"
+        }
+      }
+    ]
+  }
+}

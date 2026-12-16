@@ -1,0 +1,18 @@
+functionalAreas:
+  - health-and-status
+  # Temporary: CrContext.tsx, CrLifecycleActions.tsx, PlanPageView.tsx, flow-theme.css
+  # (change-requests); NotificationBell.tsx (frozen-surfaces); SystemStatusBanner*.tsx
+  # (system-status); ClientHealthReporter.tsx (observability), until refactor 7 moves them to
+  # their functional areas' component folders
+files:
+  ClientHealthReporter.tsx: { functionalAreas: [telemetry] }
+  CrContext.tsx: { functionalAreas: [cr-page] }
+  CrLifecycleActions.spec.tsx: { functionalAreas: [controls] }
+  CrLifecycleActions.tsx: { functionalAreas: [controls] }
+  DevToolsThemeSync.tsx: { functionalAreas: [primitives] }
+  flow-theme.css: { functionalAreas: [live-view] }
+  Logo.tsx: { functionalAreas: [primitives] }
+  NavLink.tsx: { functionalAreas: [primitives] }
+  NotificationBell.tsx: { functionalAreas: [notifications] }
+  PlanPageView.spec.tsx: { functionalAreas: [planning] }
+  PlanPageView.tsx: { functionalAreas: [planning] }

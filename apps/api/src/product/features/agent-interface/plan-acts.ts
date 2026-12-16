@@ -1,0 +1,82 @@
+// A checked native plan files its areas, product work items and dependencies as one approved act.
+// A confirmed act is pinned to its check and context; filing starts no intake.
+
+import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
+
+import { registerApprovalExecutor } from '../../../platform/core/agent-approvals/executors.js';
+import type { CatalogTool } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
+import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
+import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { getPlanFilingService } from '../../core/work/PlanFilingService.js';
+import { productReply } from '../product/http-errors.js';
+import { personOf } from './common.js';
+
+const NAME = 'plan_file';
+
+const DESCRIPTION =
+  "File a plan into Rogo as one act, by the `checkId` of a clean `plan_grid_check` (no errors, `fit.status: checked`): creates its new product areas (with their descriptions and parents through repository alignment), creates each work item with its complete product area set with its \"Done when\" lines, functional areas and the phases' steps as its proposed approach, and writes the dependencies between them. Files the payload that check stored — never a grid you send. Refused when the check has errors, or the product or code map changed since it (STALE: check again), or an earlier version of the same plan file has open work items. A repeat returns what was filed. Starts no intake: each work item's intake is the person's next step. Always asks a person first.";
+
+type Args = ReturnType<typeof inputs.plan_file.parse>;
+
+const summaryOf = (args: Args) =>
+  productReply(() => getPlanFilingService().filingSummary(args.customerId, args.checkId));
+
+function words(facts: Record<string, unknown> | undefined, args: Args): string {
+  const fact = new Map(Object.entries(facts ?? {}));
+  const title = fact.get('title');
+  if (typeof title !== 'string') return `File plan check ${args.checkId}.`;
+  const count = (key: string, one: string, many: string): string => {
+    const n = Number(fact.get(key) ?? 0);
+    return `${String(n)} ${n === 1 ? one : many}`;
+  };
+  const areas = fact.get('newFunctionalAreas');
+  const named = Array.isArray(areas) ? areas.map(String) : [];
+  const noun = named.length === 1 ? 'area' : 'areas';
+  const added =
+    named.length > 0
+      ? `, ${String(named.length)} new functional ${noun} (${named.join(', ')})`
+      : '';
+  return `File plan ${title}: ${count('workItems', 'work item', 'work items')}, ${count('newProductAreas', 'new product area', 'new product areas')}${added}, ${count('dependencies', 'dependency', 'dependencies')}.`;
+}
+
+const run = (caller: ToolCaller, args: Args) =>
+  productReply(() => getPlanFilingService().file(args.customerId, args.checkId, personOf(caller)));
+
+export function planActs(): { tool: CatalogTool; register: () => void }[] {
+  const handle = personCardAct({
+    name: NAME,
+    input: inputs.plan_file,
+    run,
+    subjectOf: async (_caller, args) => {
+      const summary = await summaryOf(args);
+      return { kind: 'project', id: summary.projectId };
+    },
+    gather: async (_caller, args) => {
+      const summary = await summaryOf(args);
+      return {
+        checkId: summary.checkId,
+        title: summary.title,
+        workItems: summary.workItems,
+        newProductAreas: summary.newProductAreas,
+        newFunctionalAreas: summary.newFunctionalAreas,
+        dependencies: summary.dependencies,
+        contextDigest: summary.contextDigest,
+      };
+    },
+    describe: (args, facts) => words(facts, args),
+  });
+  return [
+    {
+      tool: catalogTool(
+        NAME,
+        { effect: 'act', card: true, callers: 'any' },
+        { description: DESCRIPTION, run, catalog: handle.catalog },
+        inputs.plan_file,
+      ),
+      register: () => {
+        registerApprovalExecutor(NAME, handle.executor);
+      },
+    },
+  ];
+}

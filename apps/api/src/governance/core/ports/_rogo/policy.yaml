@@ -1,0 +1,9 @@
+functionalAreas: [co-change]
+# The ports: low risk and no contract surface, as the ports elsewhere — unlike the schemas
+# beside them, no target repository authors against them.
+contractSurface: false
+risk: low
+files:
+  DecisionMemory.port.ts: { functionalAreas: [design-decisions] }
+  DocumentCatalog.port.ts: { functionalAreas: [documents] }
+  GovernanceLog.port.ts: { functionalAreas: [documents] }

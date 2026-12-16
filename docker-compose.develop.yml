@@ -1,0 +1,361 @@
+# The `develop` environment — three containers on local's infrastructure
+# (_plans/local-and-dev-stack-split.md).
+#
+# A deployed build of `origin/develop` — api, worker, web — sharing the dev
+# stack's Postgres, Redis, Temporal and observability. Its own database
+# (`rogo_develop`), its own Redis logical DB (`/1`), its own Temporal namespace
+# (`develop`), its own data dir; NOT its own infrastructure. `/cr-*` runs here,
+# so a PASS is a statement about what is committed, not about a dirty tree.
+#
+# A STANDALONE file using `extends`, not an overlay on docker-compose.yml: an
+# overlay would put all nine infrastructure services into this project, and
+# the three app services have to be RENAMED (see the network note below), which
+# an overlay cannot do. `extends` carries `depends_on`, `networks`, `ports`,
+# `volumes`, `env_file` and `develop` from the base service, so each is tagged
+# explicitly below. Where develop differs from dev it follows
+# docker-compose.prod.yml (a built image at a SHA); where it is a TEST
+# environment it follows docker-compose.e2e.yml (NODE_ENV=development,
+# AUTH_BYPASS on, the /dev routes mounted).
+#
+#   DC="docker compose -p rogo-develop --env-file <env> -f docker-compose.develop.yml"
+#   $DC config >/dev/null                      # FIRST — every var below is `:?`
+#   $DC run --rm create-db                     # blocks; non-zero stops here
+#   $DC run --rm temporal-namespace
+#   $DC up -d --wait api-develop worker-develop web-develop
+#
+# The two one-shots are NOT in `depends_on` and are NOT `up -d`: they run to
+# completion and exit, `up --wait` treats an exited service as a failure, and
+# `up -d` returns when the container STARTS. `create-db` must have FINISHED
+# before the api's entrypoint runs `prisma migrate deploy` — against a database
+# that does not exist that is P1003 and a dead container. `run --rm` blocks and
+# propagates the exit code.
+#
+# Service names carry the `-develop` suffix because this project joins the dev
+# project's network: compose always publishes the service short name as a DNS
+# alias, so a second `api` on `rogo-local_rogo` would round-robin with local's and
+# local's browser would intermittently render from develop's api, both healthy.
+#
+# Every `${VAR:?}` has NO default on purpose — an unset one fails
+# `docker compose config` loudly instead of booting a stack that is silently
+# pointed at local's database, local's data dir or local's origin. The env file is a
+# COMPLETE env (the base's `.env` is cut out by `env_file: !override`), not a
+# diff: WEB_ORIGIN, APP_BASE_URL, AUTH0_*, HEALTH_TOKEN are all required by
+# apps/api/src/env.ts with no default. Phase 1 hands the file in by hand
+# (`--env-file .env.develop`, gitignored); Phase 2 the deployer writes it.
+
+# ─────────────────────────────────────────────────────────────
+# Shared by api-develop and worker-develop. Written ONCE, merged into both.
+# This is the base file's own x-api-env device, for the base file's own reason:
+# the two processes MUST agree on database, Redis DB and Temporal namespace.
+# A worker whose environment is "the same as the api's" but written separately
+# once resolved to local's database and local's namespace — polling local's task
+# queue with different code, which wedges DEV's in-flight CRs (a
+# non-determinism error on every workflow task; terminate is the only cure).
+# `docker compose config` resolved, both containers went healthy, nothing said
+# so. The anchor is what closes it; a comment asking to keep two lists in step
+# does not.
+# ─────────────────────────────────────────────────────────────
+x-develop-env: &develop-env
+  # NOT production: env.ts refuses AUTH_BYPASS under NODE_ENV=production, the
+  # /dev/seeds routes (the whole cr:test seed library) mount only outside
+  # production, and prisma/seed.ts seeds the rig repo only outside production.
+  NODE_ENV: development
+  # Required WITH the line above: logger.ts picks pino-pretty from
+  # NODE_ENV=development, and pretty lines carry no `level`/`correlationId`
+  # for Alloy — every `pnpm logs` selector goes blind. Same pair as e2e.
+  LOG_PRETTY: "false"
+  # Debug lines too (failure-logging-and-diagnosis 7.2): develop is where a failure is reproduced,
+  # so its logs keep the expected-absence and payload-size lines prod drops. More Loki volume on a
+  # managed disk (_docs/environments.md, "Disk on the box"); 72 h retention bounds it.
+  LOG_LEVEL: debug
+  # The base anchor sets --inspect and `environment` MERGES, so without this
+  # the built image boots with the debugger enabled.
+  NODE_OPTIONS: ""
+  # A test environment driven by /cr-* through the same endpoints the UI uses.
+  # Safe only because every port below is 127.0.0.1 and the origin is
+  # tailnet-only — the same posture as dev.
+  AUTH_BYPASS: "true"
+  ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+  ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+  # The six isolation axes, four of them here. The base hard-codes `/rogo` and
+  # Redis DB 0; Temporal's namespace defaults to `default`.
+  DATABASE_URL: postgresql://rogo:rogo@postgres:5432/rogo_develop
+  # A logical DB is sound because the event bus is Redis STREAMS (keys, so
+  # per-database); nothing uses PUBLISH/SUBSCRIBE, which ignore the selected DB.
+  REDIS_URL: redis://redis:6379/1
+  TEMPORAL_NAMESPACE: develop
+  # Develop's logs are local's Loki, kept 72h (box-disk-maintenance Phase 6), so
+  # a sealed run record marks lines older than that as gone, not 30 days.
+  RUN_RECORD_LOG_RETENTION_HOURS: "72"
+  # NO TEMPORAL_TASK_QUEUE. The namespace already isolates. The base sets the
+  # queue nowhere, so api and worker both take env.ts's `rogo-v<WORKFLOW_VERSION>`
+  # and cannot drift; naming it here re-introduces the drift (set on one
+  # service and every CR sits Running forever, both containers healthy) and
+  # goes stale on the next version bump.
+  API_URL_INTERNAL: http://api-develop:4500
+  # This api as reachable FROM THE BOX (the /rogo-verdict reconcile nudge). The
+  # published port is this file's, so the value is too — a copied dev env would
+  # otherwise carry local's port here.
+  ROGO_API_URL: http://127.0.0.1:19321
+  # Required and NOT inherited (the base's `.env` is cut out below). WEB_ORIGIN
+  # is the CORS origin for HTTP and Socket.io alike: copy local's and every
+  # browser call on develop is CORS-blocked while both containers report
+  # healthy. One tailnet origin (`tailscale serve --https=6443`, / to web,
+  # /api + /socket.io to api), the same shape as local's :5443 — two published
+  # ports cannot do it, because web does not proxy /api.
+  WEB_ORIGIN: "${DEVELOP_ORIGIN:?the tailnet origin tailscale serve fronts develop on - https://<box>:6443}"
+  APP_BASE_URL: "${DEVELOP_ORIGIN:?}"
+  # The commit this environment runs. The base defaults it to the literal
+  # `dev`, which is exactly the wrong thing to say here.
+  DEPLOY_SHA: "${DEPLOY_SHA:?the commit being run - git rev-parse HEAD by hand, the deployer in Phase 2}"
+  # The instance this environment is (_plans/deploy-instances.md 1.3), exported
+  # by the deployer as DEPLOY_SHA is; empty when nothing handed one over.
+  ROGO_INSTANCE_ID: "${ROGO_INSTANCE_ID:-}"
+  ROGO_INSTANCE_NAME: "${ROGO_INSTANCE_NAME:-}"
+  # The base defaults this to `dev-webhook-secret`, and the `:?` guard lives in
+  # docker-compose.prod.yml, which this project does not load. Develop takes
+  # real deliveries from a real App on a funneled path — an unsigned default
+  # is silent.
+  GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:?the rig App's webhook secret - develop receives real deliveries}"
+
+# The volume list, the same on both api-develop and worker-develop, for the
+# same reason as the env anchor — and PROD's list, never the base's: the base
+# bind-mounts source and fixtures from the PROJECT DIRECTORY, which for a
+# deployed environment is the build worktree the deployer prunes.
+#
+# Two entries, as prod has. A harness runtime is CODE installed into the image
+# (`harness-runtimes/<id>/`, its README) and what a harness writes goes under
+# `DATA_DIR/harness/<id>/` — inside the data mount below. So no harness has a
+# folder of its own on the box and there is nothing here to mount for one.
+#
+# ONE ANCHOR PER ENTRY, not one anchor for the list: YAML forbids a tag on an
+# alias node, so `volumes: !override *the-list` is a parse error ("did not find
+# expected key"), and `!override` is required to drop the base's list. A flow
+# sequence of aliases takes the tag fine.
+#
+# Host path == container path (git writes absolute paths into every worktree).
+x-vol-data:    &vol-data    "${ROGO_GIT_DATA:?develop's own data dir on the host - never local's}:${ROGO_DATA_DIR:?the same path, as the container sees it}"
+# Relative to the PROJECT DIRECTORY: the editing clone in Phase 1 (prompts
+# track the working tree until then), the build worktree from Phase 2.
+x-vol-prompts: &vol-prompts "./_docs/prompts:${ROGO_DATA_DIR:?}/prompts:ro"
+# The cr:test seed library, deliberately SHARED with local rather than
+# rebuilt here: seeds are keyed by repo and step, throwaway by construction, and
+# `pnpm cr:seed list` already reports each one fresh / soft / hard — so a stale
+# one is visible rather than silently wrong, and a private copy would cost one
+# full rebuild (tens of minutes) to gain nothing. It is the one piece of state
+# that reaches back to the editing clone's tree, which is what this environment
+# exists to be independent of, so it is named here rather than discovered.
+#
+# A NESTED mount: the store is `<DATA_DIR>/cr-test/seeds` (FsSeedStore), i.e.
+# inside the data mount above, so it must be listed AFTER it — at the longer
+# path — or it is shadowed. It goes on the worker as well as the api: capture
+# snapshots the worktree, and the worktree is the worker's. Both services take
+# this one list, which is what stops that drifting.
+x-vol-seeds:   &vol-seeds   "${ROGO_CR_SEEDS:?the cr:test seed library on the host - shared with local, <its DATA_DIR>/cr-test/seeds}:${ROGO_DATA_DIR:?}/cr-test/seeds"
+# SOURCE_ROOT's backing — clones and worktrees, the CODE axis.
+#
+# A named volume, NOT a bind of the host's source root: D9 says no container
+# ever mounts `$SOURCE_ROOT`, because that hands it every product on the box and
+# every `_<env>/` folder beside them — including their 600-mode `.env` files,
+# readable from inside since the container runs as uid 1000. The per-GOVERNED-
+# PRODUCT `_repos` binds are appended from `_develop/mounts.yml` by the recipe
+# (`compose_pin`), one line each, host path == container path.
+x-vol-source:  &vol-source  "${ROGO_SOURCE_VOLUME:-source_data}:${ROGO_SOURCE_ROOT:?the box's source root - host path == container path}"
+# `_develop/admin/`, where the admin's agent writes this instance's deployment
+# snapshot — the api's alone, read-only, and a DIRECTORY because the admin
+# replaces the file atomically (_plans/deploy-instances.md 3.2). The recipe
+# creates it and writes ROGO_ADMIN_DIR.
+x-vol-admin:   &vol-admin   "${ROGO_ADMIN_DIR:?the instance folder's admin/ - written by _rogo/deploy.sh}:/run/rogo/admin:ro"
+
+name: rogo-core-develop
+
+services:
+  # ── one-shots — `run --rm`, never `up -d`, never a dependency ──────────────
+
+  # `rogo_develop` does not create itself: POSTGRES_DB ran at the shared
+  # volume's first init long ago, and `prisma migrate deploy` does not create
+  # databases (P1003). Idempotent; same image as the shared postgres.
+  create-db:
+    image: pgvector/pgvector:pg18
+    environment:
+      PGPASSWORD: rogo          # the server is password-auth, not trust
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        # Bounded: local's postgres down must fail the deploy, not hang it.
+        n=0
+        until pg_isready -h postgres -U rogo -d rogo >/dev/null 2>&1; do
+          n=$$((n + 1))
+          [ "$$n" -lt 120 ] || { echo "create-db: local's postgres not ready after 120 s" >&2; exit 1; }
+          sleep 1
+        done
+        if psql -h postgres -U rogo -d rogo -tAc "select 1 from pg_database where datname='rogo_develop'" | grep -q 1; then
+          echo "database rogo_develop exists"
+        else
+          psql -h postgres -U rogo -d rogo -c "create database rogo_develop owner rogo"
+          echo "database rogo_develop created"
+        fi
+    networks: [shared]
+    restart: "no"
+
+  # The base's temporal-bootstrap hard-codes `-n default`. Same image, same
+  # wait, the `develop` namespace. Two workers on ONE namespace and one task
+  # queue (local's and develop's, different code) is a non-determinism error on
+  # every workflow task — the wedge CLAUDE.md's "Workflow code edits" exists to
+  # prevent, reached by a new road.
+  temporal-namespace:
+    extends:
+      file: docker-compose.yml
+      service: temporal-bootstrap
+    command:
+      - |
+        # Bounded: local's temporal down must fail the deploy, not hang it.
+        n=0
+        until temporal operator cluster health --address temporal:7233 >/dev/null 2>&1; do
+          n=$$((n + 1))
+          [ "$$n" -lt 120 ] || { echo "temporal-namespace: local's temporal not healthy after 120 s" >&2; exit 1; }
+          sleep 1
+        done
+        temporal operator namespace describe -n develop --address temporal:7233 >/dev/null 2>&1 || \
+          temporal operator namespace create -n develop --retention 24h --address temporal:7233
+        echo "namespace develop ready"
+    depends_on: !reset []              # local's temporal is not a service here
+    networks: !override [shared]
+    restart: "no"
+
+  # ── the three services ─────────────────────────────────────────────────────
+
+  api-develop:
+    extends:
+      file: docker-compose.yml
+      service: api
+    # Prod's names, not the base's `${COMPOSE_PROJECT_NAME}-api` that `extends`
+    # would carry: `rogo-core-api:<sha>` is the image `_rogo/deploy.sh` pulls the
+    # admin's checked build to, or builds, and compose never pulls or builds
+    # past it (docker-compose.prod.yml says why). The same name on prod's box
+    # and develop's is the point — one image per commit.
+    image: rogo-core-api:${DEPLOY_SHA:?the commit being run - set by the deployer / _rogo/deploy.sh}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile        # the built image, not Dockerfile.dev
+      # Not the base's SOURCE_ROOT / DATA_DIR (Dockerfile.dev's): this image takes
+      # them from the container's env at start (docker-entrypoint.sh, step 0).
+      args: !reset {}
+      labels:
+        rogo.image: rogo-core
+    restart: unless-stopped                  # prod has it; the base does not
+    depends_on: !reset {}                    # infra is local's, not ours
+    develop: !reset null                     # no watch — it runs a fixed SHA
+    networks: !override [shared]
+    # +30000 on the dev numbers; +20000 is scripts/slot.sh's block. The
+    # inspector stays unpublished. Registered in the box's ports inventory.
+    ports: !override ["127.0.0.1:19321:4500"]
+    env_file: !override
+      - "${ROGO_ENV_FILE:?the environment's complete env file - .env.develop by hand, secrets.env from the deployer}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes: !override [*vol-data, *vol-prompts, *vol-seeds, *vol-source, *vol-admin]
+    environment:
+      <<: *develop-env
+
+  worker-develop:
+    extends:
+      file: docker-compose.yml
+      service: worker
+    image: rogo-core-api:${DEPLOY_SHA:?}          # api-develop's image, by its name
+    pull_policy: never
+    build:
+      # Explicit, unlike api-develop where `extends` carries the base's: the
+      # base `worker` has NO build block (it names the api's image), so the
+      # context would default to THIS file's directory. Right by accident
+      # here; wrong the moment the file moves.
+      context: .
+      dockerfile: apps/api/Dockerfile
+      labels:
+        rogo.image: rogo-core
+    command: ["node", "apps/api/dist/src/worker.js"]   # the base runs the dev layout
+    restart: unless-stopped
+    depends_on: !reset {}
+    develop: !reset null
+    networks: !override [shared]
+    env_file: !override
+      - "${ROGO_ENV_FILE:?}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Docker-outside-of-Docker, for preview-deploy's LOCAL target: the worker
+    # and the preview container are the same machine. `deploy-local.sh` mounts
+    # the CR's worktree by its own absolute path (`-v "$PWD:$PWD"`), which the
+    # host daemon resolves because SOURCE_ROOT is host path == container path —
+    # so no host-side variable has to be handed through any more.
+    #
+    # The gid is the box's `docker` group, so it is a value, never a literal:
+    # the socket is root:docker 0660 and the container user must be in that
+    # group to open it.
+    group_add: ["${ROGO_DOCKER_GID:?the boxs docker group id - stat -c %g /var/run/docker.sock}"]
+    volumes: !override [*vol-data, *vol-prompts, *vol-seeds, *vol-source, "/var/run/docker.sock:/var/run/docker.sock"]
+    environment:
+      <<: *develop-env
+      # WORKER_PORT: 4501 is inherited from the base's own worker overlay.
+
+  web-develop:
+    extends:
+      file: docker-compose.yml
+      service: web
+    image: rogo-core-web:${DEPLOY_SHA:?}          # api-develop's reasons
+    pull_policy: never
+    build:
+      dockerfile: apps/web/Dockerfile        # the base is Dockerfile.dev
+      labels:
+        rogo.image: rogo-core
+    restart: unless-stopped
+    depends_on: !reset {}
+    develop: !reset null
+    networks: !override [shared]
+    ports: !override ["127.0.0.1:19320:3500"]
+    env_file: !override
+      - "${ROGO_ENV_FILE:?}"
+    # REQUIRED: the base's list ends in the named volume `web_next_cache`,
+    # which this project does not declare — `config` refuses the whole project
+    # without this ("refers to undefined volume"). Prod answers it the same way.
+    volumes: !override []
+    environment:
+      NODE_OPTIONS: ""
+      AUTH_BYPASS: "true"
+      API_URL_INTERNAL: http://api-develop:4500
+      # The browser-facing URLs, read at run time (apps/web/src/env.ts) — not
+      # baked into the image. Without BROWSER_API_URL the base file's literal
+      # wins and develop's browser talks to local's api — the DNS failure one
+      # layer up.
+      BROWSER_API_URL: "${DEVELOP_ORIGIN:?}"
+      # Dev's Grafana, because develop has no Grafana of its own (its logs
+      # land in local's Loki). The fallback is localhost:3505 — nothing from a
+      # laptop, PROD's Grafana on the box.
+      BROWSER_GRAFANA_URL: "${DEV_GRAFANA_URL:?local's Grafana as the browser reaches it - it holds develop's logs}"
+      # Auth0's middleware builds its redirects off this; it must be the origin
+      # the browser actually loaded.
+      APP_BASE_URL: "${DEVELOP_ORIGIN:?}"
+      WEB_ORIGIN: "${DEVELOP_ORIGIN:?}"
+      # The web's own build identity (_plans/deploy-instances.md 3.3), reported
+      # to the api so a mixed api/web pair is shown as mixed.
+      DEPLOY_SHA: "${DEPLOY_SHA:?}"
+      ROGO_INSTANCE_ID: "${ROGO_INSTANCE_ID:-}"
+      ROGO_INSTANCE_NAME: "${ROGO_INSTANCE_NAME:-}"
+
+volumes:
+  # SOURCE_ROOT's default backing, declared HERE because this file is
+  # standalone: `extends` carries a service's own keys, never the top-level
+  # `volumes:` of the file it extends, so the base's declaration does not reach
+  # us and compose refuses the project outright ("refers to undefined volume
+  # source_data"). Every other mount in this file is a host path required with
+  # `:?`, which needs no declaration — this is the only named one.
+  source_data:
+
+networks:
+  # The DEV project's network, joined as external. Never a project network of
+  # our own reaching dev over host.docker.internal: dev binds every published
+  # port to 127.0.0.1, and host-gateway is the bridge gateway, not loopback.
+  shared:
+    external: true
+    name: rogo-core-local_rogo

@@ -1,0 +1,14 @@
+functionalAreas:
+  - cr-page
+  # Temporary: base-conflict.ts, cr-areas.routes.ts, override-review.ts,
+  # park-suggestion.routes.ts, park-resumer.ts, and the sub-resource registrations in
+  # change-requests.routes.ts (on hubs.txt), until refactors 7 and 9 moves them to
+  # features/change-requests/<sub>/
+files:
+  base-conflict.ts: { functionalAreas: [base-conflicts] }
+  control.ts: { functionalAreas: [controls] }
+  dev-change-requests.routes.ts: { functionalAreas: [cr-test-rig] }
+  dispatcher-control.ts: { functionalAreas: [controls] }
+  override-review.ts: { functionalAreas: [review-and-ship] }
+  park-resumer.ts: { functionalAreas: [controls] }
+  park-suggestion.routes.ts: { functionalAreas: [controls] }

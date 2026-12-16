@@ -1,0 +1,9 @@
+# The `platform` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [platform]
+files:
+  agent-approvals/: { functionalAreas: [agent-approvals] }
+  deployment.ts: { functionalAreas: [deploy] }
+  notification.ts: { functionalAreas: [notifications] }
+  settings.ts: { functionalAreas: [overrides] }
+  system-status.ts: { functionalAreas: [health-and-status] }

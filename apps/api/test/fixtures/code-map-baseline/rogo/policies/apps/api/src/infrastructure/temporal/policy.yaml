@@ -1,0 +1,19 @@
+# The labels are repeated here and not inherited from the area: sensitivity,
+# rigor, maturity, contractSurface and risk resolve per FOLDER, from the nearest
+# ancestor folder that declares them. The workflow code is the folder the
+# evidence is actually about.
+functionalAreas: [temporal]
+sensitivity: human-required
+rigor: full
+risk: high
+files:
+  _rogo/: { functionalAreas: [temporal-plumbing] }
+  auditInterceptor.ts: { functionalAreas: [temporal-plumbing] }
+  heartbeat.ts: { functionalAreas: [temporal-plumbing] }
+  invariantMonitorSchedule.ts: { functionalAreas: [reliability] }
+  TemporalClientAdapter.ts: { functionalAreas: [temporal-plumbing] }
+  TemporalWorkerBootstrap.ts: { functionalAreas: [temporal-plumbing] }
+  TemporalWorkerQueueCheck.ts: { functionalAreas: [health-and-status] }
+  TemporalWorkflowEngine.ts: { functionalAreas: [temporal-plumbing] }
+  worker-ports.ts: { functionalAreas: [temporal-plumbing] }
+  workflows/invariant-monitor-workflow.ts: { functionalAreas: [reliability] }

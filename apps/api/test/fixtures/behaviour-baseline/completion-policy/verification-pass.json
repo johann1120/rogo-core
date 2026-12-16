@@ -1,0 +1,62 @@
+{
+  "source": {
+    "delivery": "cr-23-shaped-readme-only",
+    "plan": "P1/S1: README.md",
+    "tree": "readme-one-line",
+    "generation": 1
+  },
+  "disposition": "preserved",
+  "input": {
+    "packageManager": "pnpm",
+    "checks": [
+      {
+        "name": "check",
+        "command": "pnpm check",
+        "ok": true,
+        "exitCode": 0,
+        "outputTail": "src/unrelated.ts: diagnostic suggestion"
+      }
+    ]
+  },
+  "completion": null,
+  "managed": {
+    "status": "success",
+    "outputData": {
+      "shape": "system_result",
+      "summary": "verification passed",
+      "decision": "approved",
+      "comments": "$ pnpm check (exit 0)",
+      "packageManager": "pnpm",
+      "checks": [
+        {
+          "name": "check",
+          "command": "pnpm check",
+          "ok": true,
+          "exitCode": 0,
+          "outputTail": "src/unrelated.ts: diagnostic suggestion"
+        }
+      ]
+    },
+    "artifacts": []
+  },
+  "invocations": [
+    {
+      "consumer": "completion",
+      "options": {
+        "timeoutMs": 300000
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "limits": {
+          "installMs": 300000,
+          "lintMs": 3000000,
+          "commandMs": 300000,
+          "requiredScriptMs": 1200000
+        },
+        "changeRequestId": "cr-23-shaped"
+      }
+    }
+  ]
+}

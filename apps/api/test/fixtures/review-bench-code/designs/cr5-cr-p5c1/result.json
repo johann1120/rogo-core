@@ -1,0 +1,1620 @@
+{
+  "verdict": "approve",
+  "findings": [
+    {
+      "id": "f1",
+      "file": "apps/api/src/infrastructure/wiring.ts",
+      "line": 1921,
+      "quote": "hosted: true,",
+      "finding": [
+        "Run conversations now offer ask_person and show_sketch, but the only web screen on them (FollowUpThread) neither shows nor answers a question, so a follow-up whose turn calls ask_person waits on an answer nobody can give.",
+        "LiveAnswer keeps only agent.text items and opens its session with ticketId null, so agent.questions and agent.sketch are dropped and there is no answer control.",
+        "The parked ask has no timeout: only the 15-minute idle reclaim ends the wait, and RunConversations.parked ignores an 'idle' park, so the follow-up shows 'Answering…' at least that long.",
+        "F1 composes these tools for F4's base Conversation, which is blocked, so shipping F1 alone opens the gap."
+      ],
+      "category": "correctness",
+      "severity": "major",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The tools reach run conversations with no surface that can answer or show them.",
+        "FollowUpThread.tsx:41 — `.filter((item): item is AgentTextItem => item.kind === 'agent.text' && item.ts >= since)`; :37 — `ticketId: null,`.",
+        "In apps/web/src, runConversationSource (the run-analysis session source) is used only by FollowUpThread.tsx:32.",
+        "compose-shared-tools.ts:12-14 adds showSketch and askPerson whenever hosted is true; ask-person.ts:21 awaits ctx.awaitOwnerAnswer.",
+        "AcpSession.ts:539-549 parks the ask with no timer; env.ts:249 defaults AGENT_SESSION_IDLE_TIMEOUT_MS to 900_000; RunConversations.ts:179 — `if (why === 'idle') return;`."
+      ],
+      "toHold": "Keep ask_person and show_sketch out of run conversations until a run-conversation screen renders and answers them (F4), or have FollowUpThread render agent.questions and agent.sketch with an answer control.",
+      "confidence": "high"
+    },
+    {
+      "id": "f2",
+      "file": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "line": 99,
+      "quote": "records.every((record) => record.customerId === first.customerId)",
+      "finding": [
+        "A run conversation over more than one customer's records now stores a null customer, and openSession hands it to the session owner as '', which the uuid column agent_sessions.customer_id cannot hold, so the conversation's session, trace and cost rows are never written.",
+        "Only an operator, or a service asker without a customer, can open such a conversation; resolveScope refuses missing records, so the partly resolved branch is not reachable through the service.",
+        "Before this phase the conversation took ownerCustomerOf's customer (the asker's, else the first record's), so a cross-customer conversation was recorded under its first record's customer.",
+        "FeatureRunRecorder.begin catches the failed insert and only logs agent_session.feature_run.start_failed, so neither the person nor cost reporting sees the loss.",
+        "The design asks only that a mixed scope get no lookups or files; it does not ask the conversation to lose its owner."
+      ],
+      "category": "correctness",
+      "severity": "major",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The null customer reaches a uuid column as '', and the recorder swallows the failure.",
+        "RunConversations.ts:265 — `const customerId = conversation.customerId ?? '';` — and :268 passes it to featureOwner; run-conversations.spec.ts:676 — `expect(cross.customerId).toBeNull();`.",
+        "PrismaSessionTracker.ts:31 — `customerId: params.owner.customerId,` — into a field declared `@db.Uuid` at schema.prisma:935; HostedSessions.ts:183-198 records every feature owner.",
+        "feature-run-recorder.ts:142-147 catches the startSession error, warns and returns undefined, and finish() at :70-71 then records nothing.",
+        "RunAnalysisService.ts:78-79 refuses a cross-customer scope only for an asker with a customer, and :88 throws on a missing record.",
+        "The diff output was truncated, so the pre-change open() was not read; the earlier behaviour is inferred from ownerCustomerOf (RunAnalysisService.ts:338) and the expectation the phase edited at spec line 644."
+      ],
+      "toHold": "Keep the conversation's owner customer as before and compute only the lookup scope from the records, or give the session owner a valid customer on a mixed scope. Add a spec case where a two-customer conversation opens with a non-empty owner customer.",
+      "confidence": "medium"
+    },
+    {
+      "id": "f3",
+      "file": "apps/api/test/unit/agent-execution/run-conversations.spec.ts",
+      "line": 658,
+      "quote": "expect(tools).toHaveBeenCalledWith({ customerId: CUSTOMER, includeSimilarWork: false });",
+      "finding": [
+        "The similar_work test only asserts the value its own fixture passes, so it cannot catch wiring.ts dropping includeSimilarWork: false.",
+        "build() at lines 457-463 re-creates the wiring callback, and workLookups defaults includeSimilarWork to true, so removing the flag at wiring.ts:1922 would put similar_work back into run conversations with no test failing."
+      ],
+      "category": "tests",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "work-lookups.ts:16 reads `includeSimilarWork = true`, and no test runs the wiring.ts:1918-1923 callback itself."
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "f4",
+      "file": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "line": 254,
+      "quote": "const scopedCustomer =",
+      "finding": [
+        "The rule that every record resolves and all share one customer is written twice, in open() (lines 97-101) and openSession() (lines 253-259), and the two copies must be kept in step by hand.",
+        "One helper taking the records and the expected count would let open() and openSession() apply the same rule, and would help when f2 is fixed."
+      ],
+      "category": "complexity",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "RunConversations.ts:98-99 and :256-257 both compare the resolved count with the requested count and each customerId with the first record's."
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "f5",
+      "file": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "line": 236,
+      "quote": "config.harness === 'none'",
+      "finding": [
+        "RunConversations compares a harness id ('none') in run-insights core, which rule.harness-id-not-branched allows only in a harness's adapter folder and wiring.ts.",
+        "The comparison predates this phase, which left it alone on purpose; a capability check, such as whether the harness can hold a hosted session, would replace it."
+      ],
+      "category": "design_fit",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "_docs/conversations.md:634 records that the comparison predates the phase."
+      ],
+      "confidence": "high",
+      "outOfScope": true
+    }
+  ],
+  "suppressedNitCount": 0,
+  "summary": [
+    "Approved as a preparation subset, with two majors to fix before F4 ships: run conversations now offer ask_person and show_sketch, but no screen can answer or show them (f1), and cross-customer conversations now lose their session, trace and cost rows (f2).",
+    "Criteria 1 and 2 fail for most of the phase: F1's probe, F2's service integration, F3 and F4 are not built, as the doer states at _docs/conversations.md:519-525, so this approval does not close phase 5's follow-up requirements.",
+    "Criteria 3 and 4 pass except for f2: new tool failures use the existing isError channel, and store errors propagate to callers that did not change.",
+    "Criterion 5 is a minor miss: the single-customer rule is written twice in RunConversations (f4).",
+    "Criteria 6 and 7 pass: every changed file outside _rogo/ is on the phase's file list, and the F1/F2 revert sets at _docs/conversations.md:551-552 match the diff.",
+    "None of the 196 attested obligations is breached, so nothing is disputed, and both members' approvals stand."
+  ],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the diff touches no harness id, capability, catalog, runtime or adapter file; wiring.ts only adds a sharedTools callback."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: harnessIdSchema and execution-profile.ts are not in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the diff adds no harness-id name; the 'none' check at RunConversations.ts:236 predates it (f5, out of scope)."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no harnesses/acp file or launch profile is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no native configuration or per-run file code is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no provider route or child-environment code is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no harness state path is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no harness-runtimes folder and no harness-root.ts change is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: SessionToolHttpHost is untouched; the tools ride the session's existing run_record server."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no host's awaitOwnerAnswer changes; ask_person reuses the existing handler."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no submit gate or hook is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no harness registration is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no resume logic is in the diff."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: only hosted run conversations change; no headless path is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no run_records writer, table or trigger is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no foreign key or deletion trail is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no recorder import or step-path call is added."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no capture code is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no seal code is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no recording cutoff or sweep code is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no RunRecordReader or RunRecordCatalog import is added; RunConversations stays in core/run-analysis."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section lists only read tools in run_record, and RunConversations.ts:289 keeps READ_ONLY_DISALLOWED_TOOLS; the added tools emit UI events or read the one scoped customer's work.",
+      "locator": "_docs/conversations.md#Review evidence: read-only analysis paths"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no rule check is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no assignment or fallback changes; agentFor still resolves run_conversation."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#11",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no lease code is in the diff."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#12",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no fingerprint code is in the diff."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no retrospective type or kind registration is in the diff."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no trigger or offer logic is in the diff."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section and the store show each follow-up still kept as an ordered row linked to its analysis; the new clientId reuse has no service caller yet, so every question keeps its row.",
+      "locator": "_docs/conversations.md#Review evidence: stored follow-up lifecycle"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no proposal, decision or filing path is in the diff."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the clientId lookup reads follow-up rows only, with no record or analysis store import."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no state, synopsis, failure or cost derivation is in the diff."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no route is in the diff; the lookup is keyed by retrospectiveId."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no reconciler or lease code is in the diff."
+    },
+    {
+      "documentId": "rule.analysis-on-subscriptions-only",
+      "obligationId": "rule.analysis-on-subscriptions-only#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no seed, assignment or fallback is in the diff."
+    },
+    {
+      "documentId": "rule.bot-files-only-on-approval",
+      "obligationId": "rule.bot-files-only-on-approval#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no proposal, decision or filing path is in the diff; the added tools only read or emit UI events."
+    },
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the new identifiers (sharedTools, scopedCustomer, followUpByClientId) do not say 'area'; functional_areas is an existing tool name."
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the diff adds no harness-id comparison; the 'none' check at RunConversations.ts:236 predates it and is filed out of scope (f5)."
+    },
+    {
+      "documentId": "rule.retrospectives-never-file-work",
+      "obligationId": "rule.retrospectives-never-file-work#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no WorkItemCreator or TechDebtFiler call is in the diff."
+    },
+    {
+      "documentId": "rule.run-analysis-read-only",
+      "obligationId": "rule.run-analysis-read-only#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section shows run_record has only read tools and conversations keep READ_ONLY_DISALLOWED_TOOLS (RunConversations.ts:289); runs_find, runs_step_history and run_search are untouched.",
+      "locator": "_docs/conversations.md#Review evidence: read-only analysis paths"
+    },
+    {
+      "documentId": "rule.run-record-read-only-by-analysis",
+      "obligationId": "rule.run-record-read-only-by-analysis#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no reader or catalog import is added outside run-analysis."
+    },
+    {
+      "documentId": "rule.session-tool-host-per-session-token",
+      "obligationId": "rule.session-tool-host-per-session-token#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no SessionToolHttpHost, listener or token code is in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the diff adds no logger call."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no audit emission is in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: packages/audit-events is untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no Alloy label is in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no Grafana database access is in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no span is added."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no provisioning file is in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no retention setting is in the diff."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the diff creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: there is no Docker object to label."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: there is no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no script or compose file is added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no preview image is involved."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no log line is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no session lifecycle event is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no log, span or fact payload is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no span is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no metric is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no audit fact is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no label is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no dashboard or alert is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no terminal-access path changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no port or binding changes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact item 1 names each of the five parts and what it gains, or that it is left alone.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 2 states harnessIdSchema is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The section gates copying on the readsAdditionalDirectories declaration rather than on a harness id.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Files and folders"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Items 3-4 put every change in harnesses/acp and leave the launch-profile fields unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 5: no settings file, and files(run) is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: item 5 adds no environment variable, and no provider route is read or changed."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 6: nothing under $DATA_DIR/harness/<id>/, and no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: item 1 leaves the runtime folders alone."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 3: shared tools reach ACP through SessionToolHttpHost, one path and token per session.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 reads a missing answer as pending in ask_person, so the result is the same on every host, the recorded runner included.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "show_sketch throws each issue back from its own handler; no hook is used.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Sketches"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 1: the new declaration gates no registration.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Step sessions keep cwd and resume unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Per chat"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: item 8 leaves headless unchanged."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the design writes no run-record part or store."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the new tables carry no run-record foreign key."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no component calls the recorder."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: captures are untouched."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: sealing is untouched."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: recording scope is untouched."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new record reader is designed."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Run conversations keep READ_ONLY_DISALLOWED_TOOLS, and no shared tool writes.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Customer scope"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no rule check is designed."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The run_conversation subscription chain is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Follow-ups"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no lease is taken, and hosted sessions still take none."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no finding fingerprint is produced."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the design changes follow-ups only and adds no type."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: when retrospectives run is unchanged."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Each follow-up keeps one row on (retrospective, clientId), ending with one stored answer.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Follow-ups"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "No shared tool writes, files or proposes work.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Customer scope"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Runs are read only through the Run Analysis Service.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Follow-ups"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "A follow-up's state and answer are read from its analysis.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Follow-ups"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the follow-up route still takes its owner from the stored retrospective (run-retrospectives.routes.ts:273-276)."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: automatic retrospectives and their lease are untouched."
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 1 names the five parts and what each gains, or that it is left alone.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 2: harnessIdSchema is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 3: everything in harnesses/acp, nothing in harnesses/dsh.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 4: the launch-profile fields are unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 5: no environment variable or settings file, and files(run) is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 6: nothing under $DATA_DIR/harness/<id>/, and no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 7: nothing changes on the box, in compose or in the deploy.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 8: auto_session is exercised, and headless and user_session are unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 9: hosted dsh on a keyed route stays not priced (NULL, not zero).",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 10 names the hosted failure lines and says none is alerted.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 names the AcpSession fake-agent cases and the harness:smoke --hosted-read expectation.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 12: check:all is necessary, cr:test is the release gate, and no seed goes stale.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.analysis-on-subscriptions-only",
+      "obligationId": "rule.analysis-on-subscriptions-only#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The run_conversation subscription chain is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Follow-ups"
+    },
+    {
+      "documentId": "rule.bot-files-only-on-approval",
+      "obligationId": "rule.bot-files-only-on-approval#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "No shared tool writes, files or proposes work.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Customer scope"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Every new line is a structured getLogger line.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no audit fact is designed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: packages/audit-events is untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design adds no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: Grafana's database access is untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new span."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no dashboard or alert."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no retention change."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The new lines are named, dotted getLogger events.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the turn-service lines are not session lifecycle moments."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The new lines carry no file names or text.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new span."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new metric."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new audit fact."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design adds no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no new dashboard."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no terminal-access path changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: harness impact item 7 adds nothing on the box, so no port."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the design creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: there is no Docker object to label."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: there is no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no Docker-creating script or compose file is designed."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no preview image is involved."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The plan's only capability edit is the declaration in this existing module; no sixth harness part is added.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 2 states harnessIdSchema is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:201"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 3 puts nothing in harnesses/dsh, and nothing branches on an id.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase file is a launch profile."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase file is a harness settings file."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase file touches provider routes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 6 keeps nothing under $DATA_DIR/harness/<id>/.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:205"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase file is under harness-runtimes/."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 3: shared tools reach ACP through SessionToolHttpHost.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 11 reads a missing ask_person answer as pending on every host.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:210"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "show_sketch throws issues back from its own handler.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:188"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The new declaration gates no registration.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:200"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Step sessions keep cwd and resume unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:176"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 8 leaves headless unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:207"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase file is run-record or purge code."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the schema edits touch no run-record table or trigger."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no recorder file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no capture or turn-sweep file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no sealing file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no recording-settings or sweep file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no planned file reads RunRecordReader or RunRecordCatalog."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The run conversation keeps READ_ONLY_DISALLOWED_TOOLS; the plan's cited line 266 has moved to 289.",
+      "locator": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts:289"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no rule check file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The run_conversation subscription chain is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:180"
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no lease or slot file is planned."
+    },
+    {
+      "documentId": "arch.run-record-and-analysis",
+      "obligationId": "arch.run-record-and-analysis#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no fingerprint file is planned."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the follow-ups phase registers no type."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no trigger file is planned."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Each follow-up keeps one row and one stored answer.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:180"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no proposal or decision file is planned."
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Runs are read only through the Run Analysis Service.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:180"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "A follow-up's state and answer are read from its analysis.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:180"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "retrospectiveCustomer takes the owner from the stored retrospective, never the request.",
+      "locator": "apps/api/src/run-insights/features/run-retrospectives/run-retrospectives.routes.ts:276"
+    },
+    {
+      "documentId": "arch.run-retrospectives",
+      "obligationId": "arch.run-retrospectives#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no reconciler file is planned."
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 1 names the five parts.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:200"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 2 answers the id set.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:201"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 3 answers shared versus per-harness.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 4 answers the launch-profile fields.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:203"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 5 answers configuration.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:204"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 6 answers state.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:205"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 7 answers box, compose and deploy: nothing.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:206"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 8 answers the modes.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:207"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 9 answers cost: not priced, NULL not zero.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:208"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 10 answers failure lines and alerting.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:209"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 11 answers tests and the harness:smoke expectation.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:210"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 12 answers gates and seeds.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:211"
+    },
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "functional_areas is the existing tool name, and the plan adds no bare 'area' identifier.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:184"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The new lines are structured getLogger lines.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the plan emits no audit fact."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no audit-events file is planned."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The plan adds no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no Grafana or docker/ path is planned."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no span is planned."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no provisioning file is planned."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no retention file is planned."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no Dockerfile, compose file or docker run is planned."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase creates a Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no phase creates a Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: the only new script creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Not applicable stands: no image build file is planned."
+    }
+  ],
+  "coverage": {
+    "checked": [
+      "RunConversations.ts in full: open/openSession customer scope, sharedTools merge, allowlist and READ_ONLY_DISALLOWED_TOOLS.",
+      "wiring.ts:1913-1938 with compose-shared-tools.ts, ask-person.ts and show-sketch.ts.",
+      "FollowUpThread.tsx, and that it is the only web user of runConversationSource.",
+      "AcpSession.awaitOwnerAnswer, HostedSessions idle reclaim and park, and TurnTap turn ends.",
+      "The null-customer path: featureOwner, HostedSessions.recorderFor, FeatureRunRecorder and PrismaSessionTracker against the AgentSession schema.",
+      "RunAnalysisService.resolveScope: which askers can reach a mixed or partly resolved scope.",
+      "PrismaRunRetrospectiveStore.addFollowUp/followUpByClientId against the partial unique index in migration 20261017100000.",
+      "run-conversations.spec.ts build() fixture and the scope cases at 634-686.",
+      "_docs/conversations.md Phase 5 sections, the rollback table and BC17/BC18.",
+      "design.md Follow-ups, Customer scope, Harness impact and Observability, against every cited locator."
+    ],
+    "notChecked": [
+      "The Prisma shared contract was not run against Postgres.",
+      "pnpm e2e:smoke and pnpm check:all were not run.",
+      "The pre-change RunConversations.open was not read (the diff was truncated); the earlier customer rule is inferred.",
+      "Whether TurnTap sees an 'ended' status after an idle park, which decides if a stuck follow-up is later failed.",
+      "Prisma's exact error for '' in a uuid column was not executed; it is inferred from the @db.Uuid declaration.",
+      "Whether any non-web client (API or bot) answers owner questions on a run-analysis session."
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "Statically sound but not run: the partial unique index on (retrospective_id, client_id) turns a racing insert into P2002, and addFollowUp retries that into followUpByClientId. It stays unverified against Postgres."
+      },
+      {
+        "index": 2,
+        "text": "Confirmed: there is no turn service, cleanup registry or FOLLOW_UP_RUNNING, so this approval covers the preparation subset only. f1 is the cost of shipping F1's tools before F4's screen."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "f1",
+      "outcome": "confirmed",
+      "proof": "apps/web/src/run-insights/components/run-retrospectives/FollowUpThread.tsx:41 — .filter((item): item is AgentTextItem => item.kind === 'agent.text' && item.ts >= since). Major, not blocking, on purpose: no obligation covers it. In scope: F1's composition at wiring.ts:1921 is in this phase. The doer's note at _docs/conversations.md:525 says only that FollowUpThread is unchanged, so it does not answer this."
+    },
+    {
+      "ref": "f2",
+      "outcome": "changed",
+      "proof": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts:265 — const customerId = conversation.customerId ?? ''; and apps/api/prisma/schema.prisma:935 — customerId String? @map(\"customer_id\") @db.Uuid. Narrowed to cross-customer conversations: RunAnalysisService.ts:88 throws on a missing record, so the partly resolved branch is not reachable through the service. Major, not blocking: no obligation covers it. In scope: the open() change is this phase's. No doer reply addresses it."
+    },
+    {
+      "ref": "f3",
+      "outcome": "confirmed",
+      "proof": "apps/api/test/unit/agent-execution/run-conversations.spec.ts:658 — expect(tools).toHaveBeenCalledWith({ customerId: CUSTOMER, includeSimilarWork: false }); with the fixture at :461-462 passing the same flag. Minor, not blocking, in scope (this phase's test), unanswered."
+    },
+    {
+      "ref": "f4",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts:254 — const scopedCustomer = (repeats the rule at :98-99). Minor, not blocking, in scope (both copies are this phase's), unanswered."
+    },
+    {
+      "ref": "f5",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts:236 — if (config.model === null || config.authMode === null || config.harness === 'none') {. Out of scope and never blocking: it predates the phase, as _docs/conversations.md:634 says. That note explains why it was left alone, which is why the finding is filed as a follow-up and not this phase's fix."
+    }
+  ]
+}

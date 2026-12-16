@@ -1,0 +1,14 @@
+-- When a headless run last showed progress
+-- (_plans/initiatives-and-epics/detailed-design-stage3.md, 6a "Progress is
+-- recorded").
+--
+-- Nothing in the database moved while a headless step worked: its turns, its
+-- model requests and its session's cost are written when the run ends, and the
+-- Temporal heartbeat moves every 20 s whatever the model does. So a step that
+-- had gone quiet looked exactly like one that was busy. The model agent now
+-- moves this column on every model turn and tool call, at most every 30 s
+-- (`infrastructure/agents/execution/progress-mark.ts`).
+--
+-- Nullable, no default: NULL is "no progress recorded" — every row from before
+-- this column, and every step that runs no model.
+ALTER TABLE "activity_records" ADD COLUMN "last_progress_at" TIMESTAMPTZ;

@@ -1,0 +1,14 @@
+# The `shared` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [shared]
+files:
+  actor-id.ts: { functionalAreas: [domain-kernel] }
+  common.ts: { functionalAreas: [domain-kernel] }
+  schema-issues.ts: { functionalAreas: [domain-kernel] }
+  schema-issues.spec.ts: { functionalAreas: [domain-kernel] }
+  summary-rule.spec.ts: { functionalAreas: [domain-kernel] }
+  wire.ts: { functionalAreas: [domain-kernel] }
+  next-actions.ts: { functionalAreas: [next-actions] }
+  next-actions.spec.ts: { functionalAreas: [next-actions] }
+  usage-summary.ts: { functionalAreas: [domain-kernel] }
+  usage-summary.spec.ts: { functionalAreas: [domain-kernel] }

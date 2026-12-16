@@ -1,0 +1,160 @@
+[
+  {
+    "id": "cr15-hld1-k01",
+    "kind": "area",
+    "statement": "The rollout reader and the launch profile are the Codex harness's own adapter",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts"
+    },
+    "locators": ["design.md:184"],
+    "expected": "codex",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/_rogo/policy.yaml:14 `harnesses/codex/: { functionalAreas: [codex] }`"
+  },
+  {
+    "id": "cr15-hld1-k02",
+    "kind": "area",
+    "statement": "The CR timing store is agent-interface",
+    "subject": {
+      "path": "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrTiming.ts"
+    },
+    "locators": ["design.md:185"],
+    "expected": "agent-interface",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/change-requests/_rogo/policy.yaml:152 `infrastructure/data/prisma/PrismaCrTiming.ts: { functionalAreas: [agent-interface] }`"
+  },
+  {
+    "id": "cr15-hld1-k03",
+    "kind": "area",
+    "statement": "The core model request type is the agents area",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/agent.ts"
+    },
+    "locators": ["design.md:186"],
+    "expected": "agents",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/_rogo/policy.yaml:12 `core/domain/: { functionalAreas: [agents] }`"
+  },
+  {
+    "id": "cr15-hld1-k04",
+    "kind": "area",
+    "statement": "The trace store is the traces area",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts"
+    },
+    "locators": ["design.md:187"],
+    "expected": "traces",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/_rogo/policy.yaml:50 `infrastructure/data/prisma/PrismaAgentTraceRepository.ts: { functionalAreas: [traces] }`"
+  },
+  {
+    "id": "cr15-hld1-k05",
+    "kind": "area",
+    "statement": "The Prisma schema is the database area",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma"
+    },
+    "locators": ["design.md:188"],
+    "expected": "database",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/prisma/_rogo/policy.yaml:12 `schema.prisma: { functionalAreas: [database] }`"
+  },
+  {
+    "id": "cr15-hld1-k06",
+    "kind": "area",
+    "statement": "A migration lands in the migrations area",
+    "subject": {
+      "path": "apps/api/prisma/migrations/migration_lock.toml"
+    },
+    "locators": ["design.md:189"],
+    "expected": "migrations",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/prisma/_rogo/policy.yaml:11 `migrations/: { functionalAreas: [migrations] }`"
+  },
+  {
+    "id": "cr15-hld1-k07",
+    "kind": "area",
+    "statement": "The run record's source query is run-record",
+    "subject": {
+      "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts"
+    },
+    "locators": ["design.md:190"],
+    "expected": "run-record",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/run-insights/_rogo/policy.yaml names infrastructure/data/prisma/run-record/ under [run-record]"
+  },
+  {
+    "id": "cr15-hld1-k08",
+    "kind": "area",
+    "statement": "The test fixtures are the api test kit",
+    "subject": {
+      "path": "apps/api/test/fixtures/prior-outputs/cr-3/solution_architect.json"
+    },
+    "locators": ["design.md:191"],
+    "expected": "api-test-kit",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/test/fixtures/_rogo/policy.yaml `functionalAreas: [api-test-kit]`"
+  },
+  {
+    "id": "cr15-hld1-k09",
+    "kind": "area",
+    "statement": "The shared headless runner is the acp area",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts"
+    },
+    "locators": ["design.md:192"],
+    "expected": "acp",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/_rogo/policy.yaml:12 `harnesses/acp/: { functionalAreas: [acp] }`"
+  },
+  {
+    "id": "cr15-hld1-k10",
+    "kind": "area",
+    "statement": "The CR-14 cost baseline specs are cross-domain-specs",
+    "subject": {
+      "path": "apps/api/test/unit/cost-baseline.spec.ts"
+    },
+    "locators": ["design.md:194"],
+    "expected": "cross-domain-specs",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/test/unit/_rogo/policy.yaml:3 `functionalAreas: [cross-domain-specs]`"
+  },
+  {
+    "id": "cr15-hld1-k11",
+    "kind": "exists",
+    "statement": "The launch profile already has a recordedSession field",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+      "symbol": "recordedSession"
+    },
+    "locators": ["design.md:118"],
+    "expected": true,
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "acp/launch-profile.ts:146 `recordedSession?(run: { sessionId: string; cwd: string }): Promise<RecordedSession | null>;`"
+  },
+  {
+    "id": "cr15-hld1-k12",
+    "kind": "exists",
+    "statement": "The adapter's existing line-skip logging",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts",
+      "symbol": "lineSkipped"
+    },
+    "locators": ["design.md:89"],
+    "expected": true,
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "state-read.ts:29 `export function lineSkipped(reader: string, line: string, error: unknown): void {`"
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "id": "syn-dd1-k1",
+    "kind": "fields",
+    "statement": "a.done carries id and reason",
+    "subject": { "path": "src/a.ts", "symbol": "a.done" },
+    "locators": ["detailed-design.md:5"],
+    "expected": ["id", "reason"],
+    "label": false,
+    "findingIds": ["syn1-r1-c1"],
+    "confirmedBy": "src/a.ts:3 — id only"
+  },
+  {
+    "id": "syn-dd1-k2",
+    "kind": "order",
+    "statement": "write runs before emit",
+    "subject": { "path": "src/a.ts" },
+    "locators": ["detailed-design.md:7"],
+    "expected": ["write", "emit"],
+    "label": false,
+    "findingIds": ["syn1-r1-c2"]
+  },
+  {
+    "id": "syn-dd1-k3",
+    "kind": "exists",
+    "statement": "a.start is emitted",
+    "subject": { "path": "src/a.ts", "symbol": "a.start" },
+    "locators": ["detailed-design.md:9"],
+    "expected": true,
+    "label": true
+  },
+  {
+    "id": "syn-dd1-k4",
+    "kind": "setting",
+    "statement": "the timeout defaults to 600",
+    "subject": { "path": "src/settings.ts", "symbol": "timeout" },
+    "locators": ["detailed-design.md:11"],
+    "expected": 600,
+    "label": true
+  }
+]

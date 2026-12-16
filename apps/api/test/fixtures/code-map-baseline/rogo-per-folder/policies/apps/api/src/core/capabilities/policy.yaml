@@ -1,0 +1,16 @@
+# Defines `grouping-functional-areas`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/capabilities` sorts before
+# `apps/api/src/features/capabilities` and the web's folders.
+functionalArea: grouping-functional-areas
+name: Grouping functional areas
+purpose: >
+  Capabilities: one functional area across repositories. A person groups functional areas of a
+  customer's repositories into a capability, one or more per repository, and the same functional
+  area id in several repositories is offered. Overlaps and the functional area question treat a
+  capability's members as one; a work item still targets functional areas.
+features:
+  - "A capability per customer: its name, purpose and members, each counting with what is under it"
+  - "One capability per branch of a code map, and the customer's repositories only"
+  - "Suggestions: the same functional area id in two or more repositories"
+# Evidence: a lens over what is already recorded; it changes no work.
+risk: low

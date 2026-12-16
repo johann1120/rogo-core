@@ -1,0 +1,688 @@
+{
+  "detailed_design_review_l3.c1": {
+    "round": {
+      "entries": [
+        {
+          "anchor": "detailed-design#narrative",
+          "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.",
+          "source": "reviewer",
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "producer": "detailed_design",
+          "reviewer": "detailed_design_review_l3",
+          "findingId": "c2",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "check.side-effects#3",
+          "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+        },
+        {
+          "anchor": "detailed-design#narrative",
+          "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.",
+          "source": "reviewer",
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "producer": "detailed_design",
+          "reviewer": "detailed_design_review_l3",
+          "findingId": "c3",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "check.side-effects#4",
+          "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+        },
+        {
+          "anchor": "detailed-design#narrative",
+          "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.",
+          "source": "reviewer",
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "producer": "detailed_design",
+          "reviewer": "detailed_design_review_l3",
+          "findingId": "c1",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+        }
+      ],
+      "ids": [
+        "reviewer:detailed_design:check.side-effects#3",
+        "reviewer:detailed_design:check.side-effects#4",
+        "reviewer:detailed_design:check.side-effects#5"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. `reviewer:detailed_design:check.side-effects#3` — `check.side-effects#3` (detailed_design), disputed by detailed_design_review_l3: Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.\n   Target: none named — the finding was bound to no one part\n   To hold: Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.\n   Where: detailed-design#narrative\n2. `reviewer:detailed_design:check.side-effects#4` — `check.side-effects#4` (detailed_design), disputed by detailed_design_review_l3: Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.\n   Target: none named — the finding was bound to no one part\n   To hold: Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.\n   Where: detailed-design#narrative\n3. `reviewer:detailed_design:check.side-effects#5` — `check.side-effects#5` (detailed_design), disputed by detailed_design_review_l3: Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.\n   Target: none named — the finding was bound to no one part\n   To hold: Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.\n   Where: detailed-design#narrative"
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "detailed_design_review_l3",
+          "recordId": "a4514467-37b0-409c-a20f-fc76f2e11ef6",
+          "comment": "Handle pending audit@10 claims before rollback to code that knows only audit@9. PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67). Twenty unsupported pending claims can consume the entire sweep budget on every pass.",
+          "anchor": "detailed-design#narrative",
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits."
+        },
+        {
+          "source": "person",
+          "reviewer": "detailed_design_review_l3",
+          "recordId": "a4514467-37b0-409c-a20f-fc76f2e11ef6",
+          "comment": "Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted. RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110). The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154). Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery.",
+          "anchor": "detailed-design#narrative",
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary."
+        },
+        {
+          "source": "person",
+          "reviewer": "detailed_design_review_l3",
+          "recordId": "a4514467-37b0-409c-a20f-fc76f2e11ef6",
+          "comment": "State actual deadlines and late-result handling for hosted-session writes and audit publication. The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68). FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67). The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late.",
+          "anchor": "detailed-design#narrative",
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover."
+        }
+      ],
+      "ids": [
+        "person:detailed_design_review_l3:1",
+        "person:detailed_design_review_l3:2",
+        "person:detailed_design_review_l3:3"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (detailed_design_review_l3): Handle pending audit@10 claims before rollback to code that knows only audit@9. PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67). Twenty unsupported pending claims can consume the entire sweep budget on every pass.\n   To hold: Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.\n   Where: detailed-design#narrative\n2. A person (detailed_design_review_l3): Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted. RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110). The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154). Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery.\n   To hold: Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.\n   Where: detailed-design#narrative\n3. A person (detailed_design_review_l3): State actual deadlines and late-result handling for hosted-session writes and audit publication. The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68). FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67). The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late.\n   To hold: Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.\n   Where: detailed-design#narrative"
+    }
+  },
+  "plan_review_l3.c1": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "plan_review_l3",
+          "recordId": "5e319d5e-ac13-4514-9c05-381b31543156",
+          "comment": "sent back without comments",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": ["person:plan_review_l3:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l3): sent back without comments"
+    }
+  },
+  "developer.p1-c3": {
+    "handed": {
+      "entries": [
+        {
+          "files": [
+            "test/unit/run-insights/run-audit-service.spec.ts",
+            "scripts/verification-smoke.sh",
+            "test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png",
+            "test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md",
+            "test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip",
+            "test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+            "apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+            "apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+            "apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+            "apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts",
+            "apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+            "apps/web/test/e2e/change-requests/activities/spine.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/create.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts",
+            "apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts",
+            "apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts",
+            "apps/web/test/e2e/home/landing.spec.ts",
+            "apps/web/test/e2e/layout/long-content.spec.ts",
+            "apps/web/test/e2e/layout/page-height.spec.ts",
+            "apps/web/test/e2e/models/admin/model-rates.spec.ts",
+            "apps/web/test/e2e/models/admin/model-uses.spec.ts",
+            "apps/web/test/e2e/models/admin/subscriptions.spec.ts",
+            "apps/web/test/e2e/organization/org/tree.spec.ts",
+            "apps/web/test/e2e/organization/tenant/customer-switch.spec.ts",
+            "apps/web/test/e2e/organization/tenant/picker.spec.ts",
+            "apps/web/test/e2e/platform/admin/settings.spec.ts",
+            "apps/web/test/e2e/platform/chaos/legibility.spec.ts",
+            "apps/web/test/e2e/platform/deployment/instance.spec.ts",
+            "apps/web/test/e2e/platform/notifications/bell.spec.ts",
+            "apps/web/test/e2e/platform/telemetry/render-error.spec.ts"
+          ],
+          "output": "$ pnpm run test (exit 1)\n…[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m default \u001b[49m\u001b[39m test/unit/run-insights/run-audit-service.spec.ts\u001b[2m > \u001b[22mthe sweeper re-announces settled audits\u001b[2m > \u001b[22ma crash after publishing but before the position is saved only repeats the same event ids\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ …(2) ] to deeply equal [ …(2) ]\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[2m  [\u001b[22m\n\u001b[32m-   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m    \"run-audit:48c3762a-4217-4f37-be44-fb490d4fb8a6\",\u001b[22m\n\u001b[31m+   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/unit/run-insights/run-audit-service.spec.ts:\u001b[2m605:25\u001b[22m\u001b[39m\n    \u001b[90m603|\u001b[39m     store\u001b[33m.\u001b[39msetAnnouncedThrough \u001b[33m=\u001b[39m save\u001b[33m;\u001b[39m\n    \u001b[90m604|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m \u001b[34msweeper\u001b[39m()\u001b[33m.\u001b[39m\u001b[34mtick\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoMatchObject\u001b[39m({ reannounced\u001b[33m:\u001b[39m \u001b[34m2\u001b[39m })\u001b[33m;\u001b[39m\n    \u001b[90m605|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n\n[ELIFECYCLE] Test failed. See above for more details.\nError: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\n\n  × \"pnpm recursive run\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n  │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n  │ numbers-2-and-a-/apps/api\n\n[ELIFECYCLE] Test failed. See above for more details.\n\n\n$ bash scripts/verification-smoke.sh (exit 1)\n…fox/rogo/_repos/rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:92:64\n[e2e-1] \n[e2e-1]     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png\n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1]     Usage:\n[e2e-1] \n[e2e-1]         pnpm exec playwright show-trace test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1] \n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]   1 failed\n[e2e-1]     [chromium] › test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:87:7 › /change-requests/:id — the overview’s money, charged apart from estimated › marks every estimate ~, draws no usual tick, and styles no estimate against the usual charged \n[e2e-1]   119 did not run\n[e2e-1]   6 passed (47.5s)\n[e2e-1]   1 error was not a part of any test, see above for details\n[e2e-1] Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n[e2e-1] \n[e2e-1]   × \"pnpm recursive exec\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n[e2e-1]   │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n[e2e-1]   │ numbers-2-and-a-/apps/web\n[e2e-1] \n\n\nDeferred specs (the required script must run each one):\n- apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts: passed\n- apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts: FAILED\n\nBrowser execution evidence:\nReported executions for run \"0cd48ac8-b028-4644-866e-114a7ae5cb08\":\n- \"apps/web/test/e2e/change-requests/activities/spine.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts failed 1; unexpected 1, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/create.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts\" [\"chromium\"]: 0 executed; 10 not run; 10 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/home/landing.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/long-content.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/page-height.spec.ts\" [\"chromium\"]: 0 executed; 15 not run; 15 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-rates.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-uses.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/subscriptions.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/org/tree.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/customer-switch.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/picker.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/admin/settings.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/chaos/legibility.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/deployment/instance.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/notifications/bell.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/telemetry/render-error.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/assist-waiting.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-reads-code.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-toolsets.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/attachments.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/person-proposals.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/proposals-dialog.spec.ts\" [\"chromium\"]: 0 executed; 9 not run; 9 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/target-chat.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/work-items.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- Report error: \"Testing stopped early after 1 maximum allowed failures.\"\n- Uncertainty: One report describes its reported executions; wrapper invocations that did not write this report remain unproven.",
+          "source": "verifier",
+          "recordId": "47df645d-652f-4dc7-a737-bdacc1e9ec6a",
+          "reviewer": "local_verification"
+        }
+      ],
+      "ids": ["verifier:local_verification:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. local_verification failed:\n\n```\n$ pnpm run test (exit 1)\n…[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m default \u001b[49m\u001b[39m test/unit/run-insights/run-audit-service.spec.ts\u001b[2m > \u001b[22mthe sweeper re-announces settled audits\u001b[2m > \u001b[22ma crash after publishing but before the position is saved only repeats the same event ids\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ …(2) ] to deeply equal [ …(2) ]\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[2m  [\u001b[22m\n\u001b[32m-   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m    \"run-audit:48c3762a-4217-4f37-be44-fb490d4fb8a6\",\u001b[22m\n\u001b[31m+   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/unit/run-insights/run-audit-service.spec.ts:\u001b[2m605:25\u001b[22m\u001b[39m\n    \u001b[90m603|\u001b[39m     store\u001b[33m.\u001b[39msetAnnouncedThrough \u001b[33m=\u001b[39m save\u001b[33m;\u001b[39m\n    \u001b[90m604|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m \u001b[34msweeper\u001b[39m()\u001b[33m.\u001b[39m\u001b[34mtick\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoMatchObject\u001b[39m({ reannounced\u001b[33m:\u001b[39m \u001b[34m2\u001b[39m })\u001b[33m;\u001b[39m\n    \u001b[90m605|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n\n[ELIFECYCLE] Test failed. See above for more details.\nError: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\n\n  × \"pnpm recursive run\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n  │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n  │ numbers-2-and-a-/apps/api\n\n[ELIFECYCLE] Test failed. See above for more details.\n\n\n$ bash scripts/verification-smoke.sh (exit 1)\n…fox/rogo/_repos/rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:92:64\n[e2e-1] \n[e2e-1]     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png\n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1]     Usage:\n[e2e-1] \n[e2e-1]         pnpm exec playwright show-trace test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1] \n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]   1 failed\n[e2e-1]     [chromium] › test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:87:7 › /change-requests/:id — the overview’s money, charged apart from estimated › marks every estimate ~, draws no usual tick, and styles no estimate against the usual charged \n[e2e-1]   119 did not run\n[e2e-1]   6 passed (47.5s)\n[e2e-1]   1 error was not a part of any test, see above for details\n[e2e-1] Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n[e2e-1] \n[e2e-1]   × \"pnpm recursive exec\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n[e2e-1]   │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n[e2e-1]   │ numbers-2-and-a-/apps/web\n[e2e-1] \n\n\nDeferred specs (the required script must run each one):\n- apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts: passed\n- apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts: FAILED\n\nBrowser execution evidence:\nReported executions for run \"0cd48ac8-b028-4644-866e-114a7ae5cb08\":\n- \"apps/web/test/e2e/change-requests/activities/spine.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts failed 1; unexpected 1, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/create.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts\" [\"chromium\"]: 0 executed; 10 not run; 10 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/home/landing.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/long-content.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/page-height.spec.ts\" [\"chromium\"]: 0 executed; 15 not run; 15 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-rates.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-uses.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/subscriptions.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/org/tree.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/customer-switch.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/picker.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/admin/settings.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/chaos/legibility.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/deployment/instance.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/notifications/bell.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/telemetry/render-error.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/assist-waiting.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-reads-code.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-toolsets.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/attachments.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/person-proposals.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/proposals-dialog.spec.ts\" [\"chromium\"]: 0 executed; 9 not run; 9 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/target-chat.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/work-items.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- Report error: \"Testing stopped early after 1 maximum allowed failures.\"\n- Uncertainty: One report describes its reported executions; wrapper invocations that did not write this report remain unproven.\n```\n\n   Files named: test/unit/run-insights/run-audit-service.spec.ts, scripts/verification-smoke.sh, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip, test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts, apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts, apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts, apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts, apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts, apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts, apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts, apps/web/test/e2e/change-requests/activities/spine.spec.ts, apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts, apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts, apps/web/test/e2e/change-requests/change-requests/create.spec.ts, apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts, apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts, apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts, apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts, apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts, apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts, apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts, apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts, apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts, apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts, apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts, apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts, apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts, apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts, apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts, apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts, apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts, apps/web/test/e2e/home/landing.spec.ts, apps/web/test/e2e/layout/long-content.spec.ts, apps/web/test/e2e/layout/page-height.spec.ts, apps/web/test/e2e/models/admin/model-rates.spec.ts, apps/web/test/e2e/models/admin/model-uses.spec.ts, apps/web/test/e2e/models/admin/subscriptions.spec.ts, apps/web/test/e2e/organization/org/tree.spec.ts, apps/web/test/e2e/organization/tenant/customer-switch.spec.ts, apps/web/test/e2e/organization/tenant/picker.spec.ts, apps/web/test/e2e/platform/admin/settings.spec.ts, apps/web/test/e2e/platform/chaos/legibility.spec.ts, apps/web/test/e2e/platform/deployment/instance.spec.ts, apps/web/test/e2e/platform/notifications/bell.spec.ts, apps/web/test/e2e/platform/telemetry/render-error.spec.ts"
+    },
+    "reviseFailedList": null,
+    "fixes": [
+      {
+        "part": "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "The crash-before-cursor-save case failed intermittently: both audits share one audited_at, so the keyset walk orders them by random uuid, not creation order; the assertion now compares sorted ids."
+      },
+      {
+        "part": "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "The error context shows the page rendered the Steps view (stored view in local storage), so overview-money-bars was absent; the spec now clicks data-testid view-overview first."
+      },
+      {
+        "part": "step S2",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S3",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S4",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S5",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S6",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S7",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Step status re-reported for this revise run; no work on it changed."
+      },
+      {
+        "part": "step S8",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Its spec run-audit-service.spec.ts carried the order-dependent assertion that failed verification."
+      },
+      {
+        "part": "step S14",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "Its browser spec cr-cost-usual.spec.ts failed verification and now selects the Overview view."
+      },
+      {
+        "part": "step S16",
+        "entries": ["verifier:local_verification:1"],
+        "reason": "The note records what this revise reran."
+      }
+    ]
+  },
+  "code_review_l3.p1-c3": {
+    "round": {
+      "entries": [
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "developer",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-1",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": "ab3589ce-c919-48af-93af-97fa35e39f46"
+        },
+        {
+          "anchor": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477",
+          "reason": "The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint.",
+          "source": "reviewer",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "producer": "developer",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-late-writer",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "check.side-effects#4",
+          "deliveryRecordId": "ab3589ce-c919-48af-93af-97fa35e39f46"
+        },
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "detailed_design",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-2",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": null
+        },
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "release_planner",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-3",
+          "ledgerDigest": "637c4b8447abefa9",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": null
+        }
+      ],
+      "ids": [
+        "reviewer:developer:std.solid-in-run-services#3",
+        "reviewer:developer:check.side-effects#4",
+        "reviewer:detailed_design:std.solid-in-run-services#3",
+        "reviewer:release_planner:std.solid-in-run-services#3"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. `reviewer:developer:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (developer), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n2. `reviewer:developer:check.side-effects#4` — `check.side-effects#4` (developer), disputed by code_review_l3: The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint.\n   Target: `apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts`\n   To hold: Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.\n   Where: apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477\n3. `reviewer:detailed_design:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (detailed_design), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n4. `reviewer:release_planner:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (release_planner), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887"
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "code_review_l3",
+          "recordId": "5edcc8c5-d557-4379-98f5-1b78381aaed8",
+          "comment": "A sweep that outlives its lease can overwrite a newer announcement checkpoint because comparison and persistence are separate operations. The older writer can read first, pause before its unconditional cursors.set commits, and resume after another pass has stored a newer tuple. Subsequent passes then replay completed pages, violating the designed forward-only cursor and recovery bound.",
+          "anchor": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint."
+        },
+        {
+          "source": "person",
+          "reviewer": "code_review_l3",
+          "recordId": "5edcc8c5-d557-4379-98f5-1b78381aaed8",
+          "comment": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter."
+        },
+        {
+          "source": "person",
+          "reviewer": "code_review_l3",
+          "recordId": "5edcc8c5-d557-4379-98f5-1b78381aaed8",
+          "comment": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter."
+        },
+        {
+          "source": "person",
+          "reviewer": "code_review_l3",
+          "recordId": "5edcc8c5-d557-4379-98f5-1b78381aaed8",
+          "comment": "The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.",
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter."
+        }
+      ],
+      "ids": [
+        "person:code_review_l3:1",
+        "person:code_review_l3:2",
+        "person:code_review_l3:3",
+        "person:code_review_l3:4"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (code_review_l3): A sweep that outlives its lease can overwrite a newer announcement checkpoint because comparison and persistence are separate operations. The older writer can read first, pause before its unconditional cursors.set commits, and resume after another pass has stored a newer tuple. Subsequent passes then replay completed pages, violating the designed forward-only cursor and recovery bound.\n   To hold: Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.\n   Where: apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477\n2. A person (code_review_l3): The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n3. A person (code_review_l3): The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n4. A person (code_review_l3): The shared contract omits overlapping cursor saves, leaving the fake and Prisma adapter with different forward-only behavior. This case awaits each save serially, so it passes despite the reproduced older-writer overwrite in Prisma.\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887"
+    }
+  },
+  "developer.p1-c4": {
+    "handed": {
+      "entries": [
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "developer",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-1",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": "ab3589ce-c919-48af-93af-97fa35e39f46"
+        },
+        {
+          "anchor": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477",
+          "reason": "The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint.",
+          "source": "reviewer",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "producer": "developer",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-late-writer",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "check.side-effects#4",
+          "deliveryRecordId": "ab3589ce-c919-48af-93af-97fa35e39f46"
+        },
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "detailed_design",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-2",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": null
+        },
+        {
+          "anchor": "apps/api/test/port-contracts/RunAuditStore.contract.ts:887",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.",
+          "source": "reviewer",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "producer": "release_planner",
+          "reviewer": "code_review_l3",
+          "findingId": "cursor-contract-3",
+          "ledgerDigest": "637c4b8447abefa9",
+          "obligationId": "std.solid-in-run-services#3",
+          "deliveryRecordId": null
+        }
+      ],
+      "ids": [
+        "reviewer:developer:std.solid-in-run-services#3",
+        "reviewer:developer:check.side-effects#4",
+        "reviewer:detailed_design:std.solid-in-run-services#3",
+        "reviewer:release_planner:std.solid-in-run-services#3"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. `reviewer:developer:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (developer), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n2. `reviewer:developer:check.side-effects#4` — `check.side-effects#4` (developer), disputed by code_review_l3: The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint.\n   Target: `apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts`\n   To hold: Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.\n   Where: apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:477\n3. `reviewer:detailed_design:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (detailed_design), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887\n4. `reviewer:release_planner:std.solid-in-run-services#3` — `std.solid-in-run-services#3` (release_planner), disputed by code_review_l3: The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read.\n   Target: `apps/api/test/port-contracts/RunAuditStore.contract.ts`\n   To hold: Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.\n   Where: apps/api/test/port-contracts/RunAuditStore.contract.ts:887"
+    },
+    "reviseFailedList": null,
+    "fixes": [
+      {
+        "part": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+        "entries": ["reviewer:developer:check.side-effects#4"],
+        "reason": "The read-compare-write was two separate statements, so a stale pass could overwrite a newer cursor; it is now one locked transaction through the cursor port's tx-bound read/write, keeping the legacy sync."
+      },
+      {
+        "part": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+        "entries": [
+          "reviewer:developer:std.solid-in-run-services#3",
+          "reviewer:detailed_design:std.solid-in-run-services#3",
+          "reviewer:release_planner:std.solid-in-run-services#3"
+        ],
+        "reason": "The contract pinned only sequential cursor saves; the new overlapping delayed-writer case pins that the maximum position survives concurrent writes, for the fake and the Postgres adapter alike. Biome-formatted after the gate's format error."
+      },
+      {
+        "part": "step S6",
+        "entries": [
+          "reviewer:developer:check.side-effects#4",
+          "reviewer:developer:std.solid-in-run-services#3"
+        ],
+        "reason": "S6 owns the audit store's cursor write and contract; its note now records the atomic write and the new overlapping-writer case."
+      },
+      {
+        "part": "step S16",
+        "entries": ["reviewer:developer:std.solid-in-run-services#3"],
+        "reason": "Its note now records what this revise actually ran: the fake contract, tsc, eslint, biome and depcruise."
+      },
+      {
+        "part": "step S8",
+        "entries": ["reviewer:developer:check.side-effects#4"],
+        "reason": "Status is still done; the step was re-reported as this revise requires, and its earlier note was not carried word for word. The cursor safeguard it relies on is the fix here."
+      },
+      {
+        "part": "step S14",
+        "entries": ["reviewer:developer:std.solid-in-run-services#3"],
+        "reason": "Status is still done; the step was re-reported as this revise requires, and its earlier note was not carried word for word. Nothing in its files changed."
+      }
+    ]
+  },
+  "code_review_l3.p1-c4": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "code_review_l3",
+          "recordId": "5d9ab081-aa6b-49cc-8954-9a2847e1ed67",
+          "comment": "Approved — 0 finding(s), none blocking.\nApprove: the cursor comparison and write now share a transaction-scoped lock, and the shared contract covers overlapping writers.",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": ["person:code_review_l3:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (code_review_l3): Approved — 0 finding(s), none blocking.\nApprove: the cursor comparison and write now share a transaction-scoped lock, and the shared contract covers overlapping writers."
+    }
+  },
+  "cr_reviewer.c1": {
+    "round": {
+      "entries": [
+        {
+          "file": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "reason": "The rollback section deletes pending set_version=10 claims, but the merged implementation writes audit@12; pending @12 claims survive rollback to the old sweeper and can repeatedly consume its audit budget.",
+          "source": "reviewer",
+          "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.",
+          "producer": "detailed_design",
+          "reviewer": "cr_reviewer",
+          "findingId": "i1",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "reason": "S15 still prescribes removing only pending audit@10 claims, although the final registry introduces audit@12; its prescribed cleanup cannot remove this release's unsupported claims.",
+          "source": "reviewer",
+          "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.",
+          "producer": "release_planner",
+          "reviewer": "cr_reviewer",
+          "findingId": "i2",
+          "ledgerDigest": "637c4b8447abefa9",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "anchor": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "reason": "The claimed unknown-set rollback proof now seeds audit@11, which the merged registry knows, so it fails and no longer tests the stated guarantee; two current-set log/span assertions also still expect audit@10 instead of audit@12.",
+          "source": "reviewer",
+          "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
+          "producer": "developer@phase-1",
+          "reviewer": "cr_reviewer",
+          "findingId": "i3",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "_rogo/functional-area-list.yaml",
+          "anchor": "_rogo/functional-area-list.yaml",
+          "reason": "functional_area_listed_unused: No changed code file or folder policy lands in run-record, and the list gives no reason for keeping it.",
+          "source": "reviewer",
+          "toHold": null,
+          "producer": "developer",
+          "reviewer": "cr_reviewer",
+          "findingId": null,
+          "ledgerDigest": null,
+          "obligationId": "functional-area:functional_area_listed_unused",
+          "deliveryRecordId": null
+        }
+      ],
+      "ids": [
+        "reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+        "reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+        "reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+        "reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. `reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153` — `check.side-effects#5` (detailed_design), disputed by cr_reviewer: The rollback section deletes pending set_version=10 claims, but the merged implementation writes audit@12; pending @12 claims survive rollback to the old sweeper and can repeatedly consume its audit budget.\n   Target: none named — the finding was bound to no one part\n   To hold: Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153\n2. `reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618` — `check.side-effects#5` (release_planner), disputed by cr_reviewer: S15 still prescribes removing only pending audit@10 claims, although the final registry introduces audit@12; its prescribed cleanup cannot remove this release's unsupported claims.\n   Target: none named — the finding was bound to no one part\n   To hold: Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618\n3. `reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607` — `check.side-effects#5` (developer@phase-1), disputed by cr_reviewer: The claimed unknown-set rollback proof now seeds audit@11, which the merged registry knows, so it fails and no longer tests the stated guarantee; two current-set log/span assertions also still expect audit@10 instead of audit@12.\n   Target: none named — the finding was bound to no one part\n   To hold: In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.\n   Where: apps/api/test/unit/run-insights/run-audit-service.spec.ts:607\n4. `reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml` — `functional-area:functional_area_listed_unused` (developer), disputed by cr_reviewer: functional_area_listed_unused: No changed code file or folder policy lands in run-record, and the list gives no reason for keeping it.\n   Target: none named — the finding was bound to no one part\n   To hold: not stated by the reviewer\n   Where: _rogo/functional-area-list.yaml"
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a996919e-a65b-4131-af03-8e94183b15a3",
+          "comment": "The rollback SQL deletes pending audit@10 claims although this release now writes audit@12. Pending @12 claims survive the prescribed cleanup and repeatedly consume the previous release's sweeper budget because it cannot run audit@12.",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns."
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a996919e-a65b-4131-af03-8e94183b15a3",
+          "comment": "S15 still requires cleanup of pending audit@10 claims rather than the audit@12 claims introduced by the merged implementation. Its rollback acceptance criteria therefore leave this release's unsupported pending claims behind.",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims."
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a996919e-a65b-4131-af03-8e94183b15a3",
+          "comment": "The cited rollback safeguard test now treats the supported audit@11 set as unknown and fails instead of proving the unknown-set guarantee. The same spec has two stale audit@10 default-set assertions, producing three failures out of 25 after the audit@12 merge.",
+          "anchor": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11."
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a996919e-a65b-4131-af03-8e94183b15a3",
+          "comment": "The functional-area list retains run-record without the explicit unused reason required by the reported functional_area_listed_unused check. The capture test is classified under run-insights and no run-record code or folder policy changes.",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/assessment/areas.md:29",
+          "toHold": "Remove run-record from the delivered functional-area list or supply its explicit unusedReason explaining why the unchanged capture area is retained."
+        }
+      ],
+      "ids": [
+        "person:cr_reviewer:1",
+        "person:cr_reviewer:2",
+        "person:cr_reviewer:3",
+        "person:cr_reviewer:4"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (cr_reviewer): The rollback SQL deletes pending audit@10 claims although this release now writes audit@12. Pending @12 claims survive the prescribed cleanup and repeatedly consume the previous release's sweeper budget because it cannot run audit@12.\n   To hold: Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153\n2. A person (cr_reviewer): S15 still requires cleanup of pending audit@10 claims rather than the audit@12 claims introduced by the merged implementation. Its rollback acceptance criteria therefore leave this release's unsupported pending claims behind.\n   To hold: Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618\n3. A person (cr_reviewer): The cited rollback safeguard test now treats the supported audit@11 set as unknown and fails instead of proving the unknown-set guarantee. The same spec has two stale audit@10 default-set assertions, producing three failures out of 25 after the audit@12 merge.\n   To hold: In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.\n   Where: apps/api/test/unit/run-insights/run-audit-service.spec.ts:607\n4. A person (cr_reviewer): The functional-area list retains run-record without the explicit unused reason required by the reported functional_area_listed_unused check. The capture test is classified under run-insights and no run-record code or folder policy changes.\n   To hold: Remove run-record from the delivered functional-area list or supply its explicit unusedReason explaining why the unchanged capture area is retained.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/assessment/areas.md:29"
+    }
+  },
+  "developer.c2": {
+    "handed": {
+      "entries": [
+        {
+          "file": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "reason": "The rollback section deletes pending set_version=10 claims, but the merged implementation writes audit@12; pending @12 claims survive rollback to the old sweeper and can repeatedly consume its audit budget.",
+          "source": "reviewer",
+          "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.",
+          "producer": "detailed_design",
+          "reviewer": "cr_reviewer",
+          "findingId": "i1",
+          "ledgerDigest": "019b7be4c9f62d4b",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "anchor": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "reason": "S15 still prescribes removing only pending audit@10 claims, although the final registry introduces audit@12; its prescribed cleanup cannot remove this release's unsupported claims.",
+          "source": "reviewer",
+          "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.",
+          "producer": "release_planner",
+          "reviewer": "cr_reviewer",
+          "findingId": "i2",
+          "ledgerDigest": "637c4b8447abefa9",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "anchor": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "reason": "The claimed unknown-set rollback proof now seeds audit@11, which the merged registry knows, so it fails and no longer tests the stated guarantee; two current-set log/span assertions also still expect audit@10 instead of audit@12.",
+          "source": "reviewer",
+          "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
+          "producer": "developer@phase-1",
+          "reviewer": "cr_reviewer",
+          "findingId": "i3",
+          "ledgerDigest": "68940e309c0fb581",
+          "obligationId": "check.side-effects#5",
+          "deliveryRecordId": null
+        },
+        {
+          "file": "_rogo/functional-area-list.yaml",
+          "anchor": "_rogo/functional-area-list.yaml",
+          "reason": "functional_area_listed_unused: No changed code file or folder policy lands in run-record, and the list gives no reason for keeping it.",
+          "source": "reviewer",
+          "toHold": null,
+          "producer": "developer",
+          "reviewer": "cr_reviewer",
+          "findingId": null,
+          "ledgerDigest": null,
+          "obligationId": "functional-area:functional_area_listed_unused",
+          "deliveryRecordId": null
+        }
+      ],
+      "ids": [
+        "reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+        "reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+        "reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+        "reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. `reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153` — `check.side-effects#5` (detailed_design), disputed by cr_reviewer: The rollback section deletes pending set_version=10 claims, but the merged implementation writes audit@12; pending @12 claims survive rollback to the old sweeper and can repeatedly consume its audit budget.\n   Target: none named — the finding was bound to no one part\n   To hold: Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153\n2. `reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618` — `check.side-effects#5` (release_planner), disputed by cr_reviewer: S15 still prescribes removing only pending audit@10 claims, although the final registry introduces audit@12; its prescribed cleanup cannot remove this release's unsupported claims.\n   Target: none named — the finding was bound to no one part\n   To hold: Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.\n   Where: _rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618\n3. `reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607` — `check.side-effects#5` (developer@phase-1), disputed by cr_reviewer: The claimed unknown-set rollback proof now seeds audit@11, which the merged registry knows, so it fails and no longer tests the stated guarantee; two current-set log/span assertions also still expect audit@10 instead of audit@12.\n   Target: none named — the finding was bound to no one part\n   To hold: In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.\n   Where: apps/api/test/unit/run-insights/run-audit-service.spec.ts:607\n4. `reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml` — `functional-area:functional_area_listed_unused` (developer), disputed by cr_reviewer: functional_area_listed_unused: No changed code file or folder policy lands in run-record, and the list gives no reason for keeping it.\n   Target: none named — the finding was bound to no one part\n   To hold: not stated by the reviewer\n   Where: _rogo/functional-area-list.yaml"
+    },
+    "reviseFailedList": null,
+    "fixes": [
+      {
+        "part": "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
+        "entries": [
+          "reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607"
+        ],
+        "reason": "The unknown-set case used audit@11, which the merged registry knows, and two default-set assertions expected audit@10; it now uses audit@999 and CURRENT_AUDIT_SET, and all 25 cases pass."
+      },
+      {
+        "part": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md",
+        "entries": [
+          "reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153"
+        ],
+        "reason": "The rollback deleted pending audit@10 claims while this release writes audit@12; it now removes pending @12 claims only after every @12 writer stops, verifies none remain, and keeps completed claims, audits and columns."
+      },
+      {
+        "part": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml",
+        "entries": [
+          "reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618"
+        ],
+        "reason": "S15 prescribed audit@10 cleanup; it now prescribes audit@12 cleanup after its writers stop and requires evidence that no unsupported pending claim is left."
+      },
+      {
+        "part": "apps/api/test/e2e/run-insights/_rogo/policy.yaml",
+        "entries": [
+          "reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml"
+        ],
+        "reason": "run-record was listed but nothing landed in it because the capture spec inherited run-insights; a files: line maps that run-record capture spec to run-record like its siblings, so the listed area is used without editing the central list."
+      }
+    ]
+  },
+  "cr_reviewer.c2": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "1f5337e2-5977-4877-8916-52e365288402",
+          "comment": "Approved for merge — 0 issue(s), none blocking.\nApproved: the audit@12 rollback fixes and run-record area mapping resolve the previous merge blockers.\nR1–R3 hold across session persistence, rollups, baselines, sealed-run numbers, run_costs and the shared formatter.\nFresh pnpm test, typecheck and lint runs pass.",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": ["person:cr_reviewer:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (cr_reviewer): Approved for merge — 0 issue(s), none blocking.\nApproved: the audit@12 rollback fixes and run-record area mapping resolve the previous merge blockers.\nR1–R3 hold across session persistence, rollups, baselines, sealed-run numbers, run_costs and the shared formatter.\nFresh pnpm test, typecheck and lint runs pass."
+    }
+  }
+}

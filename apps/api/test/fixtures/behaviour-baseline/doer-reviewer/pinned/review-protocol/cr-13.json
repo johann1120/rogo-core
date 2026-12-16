@@ -1,0 +1,1834 @@
+{
+  "request_intake.c1": {
+    "contractId": "request_intake@1",
+    "protocol": null
+  },
+  "design_triage.c1": {
+    "contractId": "design_triage@1",
+    "protocol": null
+  },
+  "solution_architect.c1-consolidator": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "One waiting list (pendingFields kept to the current kind's form fields) disables Create, drives the footer count and is checked by one gated new-item submit that every entry point uses.",
+        "rejected": [
+          "Do nothing",
+          "Explicit refs registry for the jump",
+          "Count only suggestions already visible",
+          "Auto-dismiss undecidable suggestions"
+        ],
+        "reason": "Do nothing: The request is exactly this silent failure; doing nothing leaves Create looking broken. Explicit refs registry for the jump: A declared order can drift from rendered order, which is what R3 asks for. It couples shared AssistedField to a pane-specific registry the conflict tool does not need. Count only suggestions already visible: It breaks DW1: suggestions Assist made would be waiting yet not counted, and never seen. The triage requires every pending field to be reachable and decidable. Auto-dismiss undecidable suggestions: The request wants each suggestion accepted or dismissed b"
+      },
+      {
+        "choice": "One new-item gate over the form's waiting fields: Derive one waiting list from pendingFields kept to the current kind's descriptor fields; its length disables Create, drives the count and is checked by one gated new-item submit every entry point uses, with the leave dialog's Create also disabled.",
+        "rejected": [],
+        "reason": "pendingFields can hold proposals for fields the form does not render, and four entry points (button, Mod+Enter, Mod+S, leave dialog's Create) reach the same save submit."
+      },
+      {
+        "choice": "Reveal folded fields and wrap choices in AssistedField: Show a folded text field while it has a waiting suggestion and keep it shown for the draft visit; wrap the kind's choice control in AssistedField. Suggestion generation and the descriptor stay as they are.",
+        "rejected": [],
+        "reason": "Assist proposes into folded text fields and the kind's choice field, but an empty folded field is hidden and choices have no Accept or Dismiss."
+      },
+      {
+        "choice": "Jump target found in the pane form's DOM order: The note's action finds marked Accept controls inside the pane's form region in document order, filtered by the waiting list, scrolls that region and focuses the first; it skips a vanished target and closes the narrow Assist dialog before placing focus",
+        "rejected": [],
+        "reason": "pendingFields is in proposal order; the target must be the topmost field in form order, in this pane only, in wide and narrow layouts."
+      },
+      {
+        "choice": "Accept is the primary Button in shared AssistedField: Accept and its 'Replace yours' confirmation use the shared Button's default variant; Dismiss and Show current stay ghost; behaviour and changed-since confirmation are unchanged in every consumer.",
+        "rejected": [],
+        "reason": "Accept is a ghost button on a muted line; AssistedField is shared with the merge-conflict tool (adopted QR1)."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative submission-gate",
+      "narrative reaching-every-waiting-field",
+      "narrative jump-to-the-first-waiting-field",
+      "narrative accept-style",
+      "narrative failure-modes",
+      "narrative tests",
+      "narrative governance-boundaries",
+      "narrative harness-impact",
+      "component P1",
+      "component P2",
+      "component P3",
+      "component P4",
+      "component P5",
+      "decision DG1",
+      "decision DG2",
+      "decision DG3",
+      "decision DG4",
+      "alternative A0",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "design_review_l2.c1": {
+    "contractId": "design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#11",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#15",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#16",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#17",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#18",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#19",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#20",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#21",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "detailed_design.c1-consolidator": {
+    "contractId": "detailed_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [],
+    "parts": [
+      "summary",
+      "diagrams",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "interfaceChanges",
+      "dataModelChanges",
+      "verification",
+      "openQuestions",
+      "depth",
+      "analyses",
+      "narrative overview",
+      "narrative where-the-members-split-and-which-way-this-takes",
+      "narrative submission-gate-p1",
+      "narrative footer-note-p2",
+      "narrative reaching-every-waiting-field-p3",
+      "narrative jump-p4",
+      "narrative accept-style-p5",
+      "narrative failure-modes",
+      "narrative tests",
+      "narrative functional-area-list",
+      "narrative side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative governance-boundaries",
+      "file apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+      "file apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts",
+      "file apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+      "file apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+      "file apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
+      "file apps/web/src/shared/components/form-assist/AssistedField.tsx",
+      "file apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+      "file apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx",
+      "file apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "detailed_design_review_l2.c1": {
+    "contractId": "detailed_design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#11",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#15",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#16",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#17",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#18",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#19",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#20",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#21",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.log-through-getlogger#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "release_planner.c1": {
+    "contractId": "release_plan@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Keep the entire web change in one phase.",
+        "rejected": ["Separate shared styling, form gating and browser proof into phases."],
+        "reason": "These fourteen files fit one developer run, no stricter review boundary is declared, and the gate needs reachable decisions and navigation to be complete."
+      }
+    ],
+    "claims": [],
+    "parts": ["P1", "P1.S1", "P1.S2", "P1.S3", "P1.S4", "P1.S5", "P1.S6", "P1.S7", "summary"],
+    "whatChangedSinceBefore": null
+  },
+  "plan_review_l2.c1": {
+    "contractId": "plan_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "developer.p1-c1": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "For a stored item, the guard's onSave and the shortcuts call submitNew too: its waiting list is always [], so it forwards to save.submit unchanged.",
+        "rejected": [
+          "An isNew ternary at each call site, which pushed PaneEditor over the sonarjs cognitive-complexity limit."
+        ],
+        "reason": "One submit path with identical stored behaviour, and the lint rule stays satisfied. gateOf keeps the logic outside PaneEditor."
+      },
+      {
+        "choice": "The jump scrolls root with a computed, clamped scrollTo that is instant, not smooth.",
+        "rejected": ["scrollIntoView on the field.", "behavior: 'smooth'."],
+        "reason": "scrollIntoView can scroll the page and sibling regions as well. An instant scroll makes focus and the browser spec's scrollTop check deterministic."
+      },
+      {
+        "choice": "The choice fields' AssistedField labels are 'severity', 'type' and 'category', so the buttons read e.g. 'Accept the suggested severity'.",
+        "rejected": ["The descriptor labels 'Severity', 'Type' and 'Category' as written."],
+        "reason": "This matches the lowercase 'title' label the pane already uses for a short field name."
+      },
+      {
+        "choice": "No log line, event or span is added for the client-only moments (refused submit, count change, jump).",
+        "rejected": ["A new browser-to-server telemetry call for UI state."],
+        "reason": "The design keeps the change presentation-only. The server moments it reaches already log and trace under existing request spans, and the smoke spec is the regression signal.",
+        "obligationIds": ["check.observability-design#2", "check.observability-design#3"]
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/web/src/shared/components/form-assist/AssistedField.tsx",
+      "apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts",
+      "apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
+      "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "developer.p1-c2": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "For a stored item, the guard's onSave and the shortcuts call submitNew too: its waiting list is always [], so it forwards to save.submit unchanged.",
+        "rejected": [
+          "An isNew ternary at each call site, which pushed PaneEditor over the sonarjs cognitive-complexity limit."
+        ],
+        "reason": "One submit path with identical stored behaviour, and the lint rule stays satisfied. gateOf keeps the logic outside PaneEditor."
+      },
+      {
+        "choice": "The jump scrolls root with a computed, clamped scrollTo that is instant, not smooth.",
+        "rejected": ["scrollIntoView on the field.", "behavior: 'smooth'."],
+        "reason": "scrollIntoView can scroll the page and sibling regions as well. An instant scroll makes focus and the browser spec's scrollTop check deterministic."
+      },
+      {
+        "choice": "The choice fields' AssistedField labels are 'severity', 'type' and 'category', so the buttons read e.g. 'Accept the suggested severity'.",
+        "rejected": ["The descriptor labels 'Severity', 'Type' and 'Category' as written."],
+        "reason": "This matches the lowercase 'title' label the pane already uses for a short field name."
+      },
+      {
+        "choice": "No log line, event or span is added for the client-only moments (refused submit, count change, jump).",
+        "rejected": ["A new browser-to-server telemetry call for UI state."],
+        "reason": "The design keeps the change presentation-only. The server moments it reaches already log and trace under existing request spans, and the smoke spec is the regression signal.",
+        "obligationIds": ["check.observability-design#2", "check.observability-design#3"]
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/web/src/shared/components/form-assist/AssistedField.tsx",
+      "apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts",
+      "apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
+      "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"
+    ],
+    "whatChangedSinceBefore": ["apps/web/test/e2e/work-tracking/assist-waiting.spec.ts", "step S6"]
+  },
+  "developer.p1-c3": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Select the Assist dialog as the last dialog that contains target-chat.",
+        "rejected": [
+          "Give the shared Dialog an aria-labelledby name and select it by role name: that changes a shared primitive outside the failed entry.",
+          "Press Escape to close: it would close the top dialog, but it does not test the visible Close the person uses."
+        ],
+        "reason": "It is the smallest fix and stays inside the spec. The nested Assist dialog is always the later one."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "apps/web/src/shared/components/form-assist/AssistedField.tsx",
+      "apps/web/src/shared/components/form-assist/useFormAssist.spec.tsx",
+      "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.ts",
+      "apps/web/src/work-tracking/features/work-items/paneWaiting.spec.ts",
+      "apps/web/src/work-tracking/features/work-items/PaneText.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneProperties.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx",
+      "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+      "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
+      "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"
+    ],
+    "whatChangedSinceBefore": [
+      "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts",
+      "step S4",
+      "step S6",
+      "step S7"
+    ]
+  },
+  "code_review_l2.p1-c3": {
+    "contractId": "code_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": [],
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "cr_reviewer.c1": {
+    "contractId": "cr_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": null,
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approved"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# The `shared` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [shared]
+files:
+  core/domain/permission.ts: { functionalAreas: [domain-kernel, people-and-grants] }
+  core/domain/access-scope.ts: { functionalAreas: [domain-kernel, people-and-grants] }
+  core/domain/: { functionalAreas: [domain-kernel] }
+  core/domain/event-log.ts: { functionalAreas: [events-plumbing] }
+  core/ports/: { functionalAreas: [events-plumbing] }
+  core/ports/Db.port.ts: { functionalAreas: [data-plumbing] }
+  core/ports/GitAuthProvider.port.ts: { functionalAreas: [git-plumbing] }
+  core/ports/GitService.port.ts: { functionalAreas: [git-plumbing] }
+  core/ports/TemporalClient.port.ts: { functionalAreas: [temporal-plumbing] }
+  core/ports/WorkflowEngine.port.ts: { functionalAreas: [temporal-plumbing] }
+  core/ports/__fakes__/: { functionalAreas: [api-test-kit] }
+  features/_shared/: { functionalAreas: [http-plumbing] }
+  # The Prisma repository adapters.
+  infrastructure/data/prisma/: { functionalAreas: [data-plumbing] }
+  infrastructure/data/prisma/PrismaEventLogRepository.ts: { functionalAreas: [events-plumbing] }
+  # The socket and Redis event adapters.
+  infrastructure/events/: { functionalAreas: [events-plumbing] }
+  # The git and worktree adapters.
+  infrastructure/git/: { functionalAreas: [git-plumbing] }
+  core/sweeps/: { functionalAreas: [shared] }
+  infrastructure/sweeps/: { functionalAreas: [telemetry] }

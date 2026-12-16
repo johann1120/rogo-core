@@ -1,0 +1,20 @@
+# Defines `the-agent-loop-checks` (_plans/jev/jev-pilots-implementation.md 6.2–6.4): split out of
+# `deciding-with-a-model` (apps/api/src/core/decide/), whose read set it would otherwise push past
+# the code map's bound, as the gate comment ledger was. It asks through that area's seam,
+# `startDecide`, and is told by the ACP runner and the headless host.
+functionalArea: the-agent-loop-checks
+name: The agent loop checks
+purpose: >
+  Two shadow checks beside a headless run: each Bash, Write or Edit call put to the decision model
+  after the fact (destructive? outside the worktree? secrets? network? a push? weaker tests?), with
+  the audit rule's opinion stored beside it as a weak label; and a turn that ended without a
+  delivery asked whether its text is a provider error rather than the agent's work. Only recorded:
+  the run, its permissions and its follow-ups never change, and on a box with no route a check
+  reads nothing.
+features:
+  - "Every shell command and file write of a headless run, judged after the fact"
+  - "A turn that ends without delivering, told apart from a provider's error"
+  - "The audit's risky-command rule measured against the model, never copied"
+# Evidence: shadow — a wrong answer is never read; but the commands, the files written and the
+# turn's text leave the box in the state sent, so what goes in it matters.
+risk: medium

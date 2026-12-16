@@ -1,0 +1,13 @@
+functionalAreas:
+  - seed
+  # Temporary: seed-agents.ts, seed-assignments.ts (who-does-each-step); seed-presets.ts,
+  # seed-supported.ts (model-providers), until refactor 4 moves them to prisma/seeds/<functional
+  # area>/
+# Evidence: `apps/api/docker-entrypoint.sh` runs `prisma migrate deploy` on every
+# container start, so a bad migration lands with no deploy step left to catch it.
+risk: high
+files:
+  _rogo/: { functionalAreas: [database] }
+  migrations/: { functionalAreas: [migrations] }
+  schema.prisma: { functionalAreas: [database] }
+  verify.ts: { functionalAreas: [database] }

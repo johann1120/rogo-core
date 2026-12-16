@@ -1,0 +1,17 @@
+# Defines `writing-the-code`. Shallowest folder naming the id: depth 5, against
+# `core/activities/developer/` and `infrastructure/agents/execution/` at depth 6.
+functionalArea: writing-the-code
+name: Writing the code
+purpose: >
+  The implementation step itself. What an agent is told to do, what it must hand
+  back, and the checks its submission has to pass before a phase is called done.
+parent: change-requests
+features:
+  - "An agent implementing one phase in a worktree of your repository"
+  - "A typed contract for every step's output, refused when the work does not fit it"
+  - "The verification step that runs your repository's own gates on the work"
+  - "Re-prompting an agent whose submission did not hold up"
+# Evidence: CLAUDE.md's release gate names `core/structured-contract/` — a change
+# here ships only after `pnpm cr:test` reports PASS against the real rig.
+rigor: full
+risk: high

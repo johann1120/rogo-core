@@ -1,0 +1,40 @@
+# The `work-tracking` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [work-tracking]
+files:
+  components/: { functionalAreas: [work-items-screen] }
+  # Paste, drop, pick and show a file.
+  components/attachments/: { functionalAreas: [attachments] }
+  # The reusable chat about a target.
+  components/target-chat/: { functionalAreas: [target-chat] }
+  features/create-work/: { functionalAreas: [pane] }
+  features/work-items/: { functionalAreas: [pane] }
+  features/work-items/ProposalDetail.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/ProposalDetail.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/ProposalListRow.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/ProposalListRow.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/ProposalsDialog.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/ProposalsDialog.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/WorkItemList.changeRequests.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/WorkItemList.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/WorkItemList.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/WorkItemsPage.spec.tsx: { functionalAreas: [work-items-screen] }
+  features/work-items/WorkItemsPage.tsx: { functionalAreas: [work-items-screen] }
+  features/work-items/WorkItemsToolbar.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/WorkItemsToolbar.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/listModel.spec.ts: { functionalAreas: [work-items-list] }
+  features/work-items/listModel.ts: { functionalAreas: [work-items-list] }
+  features/work-items/pageData.ts: { functionalAreas: [work-items-list] }
+  features/work-items/proposalFields.spec.ts: { functionalAreas: [work-items-list] }
+  features/work-items/proposalFields.ts: { functionalAreas: [work-items-list] }
+  features/work-items/useOpenIntakes.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneChangeRequests.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneChangedAreas.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneDraft.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneFindings.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneIntakes.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneOrder.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/usePaneSave.ts: { functionalAreas: [work-items-screen] }
+  features/work-items/useProposals.spec.tsx: { functionalAreas: [work-items-list] }
+  features/work-items/useProposals.ts: { functionalAreas: [work-items-screen] }
+  lib/workItemsClient.ts: { functionalAreas: [work-items] }

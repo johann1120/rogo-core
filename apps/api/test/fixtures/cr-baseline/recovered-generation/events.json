@@ -1,0 +1,137 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "type": "cr.blocked",
+        "correlationId": "corr-000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T09:10:00.000Z",
+        "data": {
+          "reason": "activity heartbeat timed out: the worker was lost",
+          "blockKind": "error",
+          "stepIndex": 4,
+          "gate": null,
+          "cause": "lease_lost"
+        }
+      },
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "stop-set:00000000-0000-4000-8000-000000000094:g0",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "stopSet",
+          "version": 1,
+          "generation": 0,
+          "opId": "stop-set:00000000-0000-4000-8000-000000000094:g0"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "draft",
+          "toStatus": "design",
+          "status": "design",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 1,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-4",
+            "crStepIndex": 4,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "detailed_design",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "parked on a lost worker"
+        }
+      },
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "recovery:00000000-0000-4000-8000-000000000094:g1",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "recoveryStarted",
+          "version": 3,
+          "generation": 1,
+          "opId": "recovery:00000000-0000-4000-8000-000000000094:g1"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "design",
+          "toStatus": "design",
+          "status": "design",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 1,
+          "seq": 0,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-4",
+            "crStepIndex": 4,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "detailed_design",
+            "cycle": 0,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "recovery restart"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "design",
+          "toStatus": "design",
+          "status": "design",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 1,
+          "seq": 1,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-4",
+            "crStepIndex": 4,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "detailed_design",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "recovered: detailed design again"
+        }
+      }
+    ]
+  }
+}

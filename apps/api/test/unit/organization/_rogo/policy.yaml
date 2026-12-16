@@ -1,0 +1,8 @@
+# The `organization` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [organization]
+files:
+  actor-middleware.spec.ts: { functionalAreas: [sign-in] }
+  prisma-org-directory-cache.spec.ts: { functionalAreas: [org-tree] }
+  systems-guard.spec.ts: { functionalAreas: [systems] }
+  file-access-keys.spec.ts: { functionalAreas: [product-site] }

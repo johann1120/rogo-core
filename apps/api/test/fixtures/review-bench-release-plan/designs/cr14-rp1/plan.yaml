@@ -1,0 +1,627 @@
+version: 1
+cr: CR-14
+summary: Pin current cost behavior first, then deliver offline model rates,
+  editable overrides and safe subscription estimates. The original mixed
+  baseline stays fixed while only P2.S8 moves the separate subscription
+  expectation. Managed verification runs Docker-dependent coverage and the full
+  gate.
+status: planned
+phases:
+  - id: P1
+    title: Pin existing cost outputs
+    status: pending
+    satisfies:
+      - R1
+      - D1
+      - D7
+    files:
+      - apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts
+      - apps/api/test/unit/cost-baseline.spec.ts
+      - apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts
+      - apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts
+    beyondCode: []
+    steps:
+      - id: S1
+        title: Build the mixed cost fixture
+        does:
+          - Create the five-session fixture and a separate
+            subscription-on-snapshot-model request.
+        files:
+          - apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts
+        doneMeans:
+          - The fixture contains api_key charged and estimated requests, SDK
+            subscription cost, an unpriced Codex session, a resumed drive and a
+            failed attempt with whole-run fallback.
+          - The separate request has 32,699 input, 7,808 cached and 175 output
+            tokens.
+        after: []
+        status: pending
+      - id: S2
+        title: Pin reader and fallback outputs
+        does:
+          - Pin literal record and run-tree rollups, cost totals and wording,
+            run-numbers rows, cost.unpriced@1, run-history averages and
+            whole-run fallback.
+          - Name the two existing ACP resume subtraction cases in the spec
+            header.
+        files:
+          - apps/api/test/unit/cost-baseline.spec.ts
+        doneMeans:
+          - The new api baseline spec passes against unchanged pricing code.
+          - "The existing resume spec cases 'dsh-shaped: a resumed drive records
+            only its own requests and usage; history is never priced' and 'three
+            resumes in a row neither double nor drop' pass without edits."
+          - The separate subscription case pins today's result independently of
+            the mixed fixture.
+        after: []
+        status: pending
+      - id: S3
+        title: Pin unknown and live wording
+        does:
+          - Add literal fmtCost and overviewOf expectations for unknown,
+            lower-bound and live costs.
+        files:
+          - apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts
+        doneMeans:
+          - The web facts unit suite passes with facts.ts unchanged.
+        after: []
+        status: pending
+      - id: S4
+        title: Pin final filing and commit
+        does:
+          - Pin request-sum, whole-run fallback and no-request final filing
+            before completing the baseline phase.
+          - Record the P1 pin convention in the baseline header so its phase
+            commit is recoverable from history.
+        files:
+          - apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts
+          - apps/api/test/unit/cost-baseline.spec.ts
+        doneMeans:
+          - The finalizer unit suite and pnpm check pass with all runtime
+            pricing and reader code unchanged.
+          - The phase's own commit is the pinned commit, identified by the P1
+            header and phase history rather than a self-referential commit hash.
+          - "Every later pinned expectation edit must say '// moved by P2.S8:
+            <why>', and the original mixed fixture expectations must remain
+            unchanged."
+        after: []
+        status: pending
+  - id: P2
+    title: Deliver model rates and estimates
+    status: pending
+    satisfies:
+      - R1
+      - R2
+      - R3
+      - R4
+      - D1
+      - D2
+      - D3
+      - D4
+      - D5
+      - D6
+      - D7
+      - D8
+    files:
+      - apps/api/test/unit/cost-baseline.spec.ts
+      - apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts
+      - apps/api/src/models/infrastructure/providers/rates-snapshot.json
+      - apps/api/src/models/core/domain/model-rates.ts
+      - apps/api/src/models/core/ports/RatesSnapshot.port.ts
+      - apps/api/src/models/infrastructure/providers/FileRatesSnapshot.ts
+      - apps/api/test/unit/models/rates-snapshot.spec.ts
+      - apps/api/src/models/core/domain/rates-refresh.ts
+      - apps/api/test/unit/models/rates-refresh.spec.ts
+      - apps/api/scripts/prices-refresh.ts
+      - package.json
+      - .gitignore
+      - apps/api/prisma/schema.prisma
+      - apps/api/prisma/migrations/20261104120000_model_rate_overrides/migration.sql
+      - apps/api/src/models/core/ports/ModelRateOverrides.port.ts
+      - apps/api/src/models/infrastructure/data/prisma/PrismaModelRateOverrides.ts
+      - apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts
+      - apps/api/src/shared/core/ports/__fakes__/FakeModelRateOverrides.ts
+      - apps/api/src/models/core/ports/ModelRates.port.ts
+      - apps/api/src/models/core/model-rates/model-rates.ts
+      - apps/api/test/unit/models/model-rates.spec.ts
+      - apps/api/src/shared/core/ports/__fakes__/FakeModelRates.ts
+      - packages/api-schemas/src/models/model-rates.ts
+      - packages/api-schemas/src/index.ts
+      - apps/api/test/unit/models/model-rates-wire.spec.ts
+      - apps/api/src/models/features/providers/providers.routes.ts
+      - apps/api/test/integration/model-rates.int.spec.ts
+      - apps/web/src/models/lib/modelRatesClient.ts
+      - apps/web/src/models/lib/modelRatesClient.spec.ts
+      - apps/web/src/models/lib/ratePerMillion.ts
+      - apps/web/src/models/lib/ratePerMillion.spec.ts
+      - apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.tsx
+      - apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.spec.tsx
+      - apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx
+      - apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.spec.tsx
+      - apps/web/app/(authed)/(admin)/(models)/providers/page.tsx
+      - apps/web/test/e2e/models/admin/model-rates.spec.ts
+      - apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts
+      - apps/api/test/unit/agent-execution/route-request-pricer.spec.ts
+      - apps/api/src/infrastructure/wiring.ts
+    beyondCode:
+      - "migration: 20261104120000_model_rate_overrides — Creates
+        models.model_rate_overrides at container start and changes nothing
+        else."
+    steps:
+      - id: S1
+        title: Define offline effective model rates
+        does:
+          - Implement exact-model decimal rate validation, capability-derived
+            model coverage and the process-local snapshot loader.
+          - Add the reviewed snapshot for gpt-6.1-sol, gpt-6-luna and grok-4.6
+            using refresh source results, excluding metered Claude profiles.
+        files:
+          - apps/api/src/models/infrastructure/providers/rates-snapshot.json
+          - apps/api/src/models/core/domain/model-rates.ts
+          - apps/api/src/models/core/ports/RatesSnapshot.port.ts
+          - apps/api/src/models/infrastructure/providers/FileRatesSnapshot.ts
+          - apps/api/test/unit/models/rates-snapshot.spec.ts
+        doneMeans:
+          - Snapshot unit tests reject duplicates, one malformed row, invalid
+            dates, nonfinite or out-of-range rates and excess precision as a
+            whole document.
+          - Every required model has valid usd_per_token prompt/completion and
+            nullable cacheRead strings, source, sourceModel and asOf.
+          - The loader walks from its own module, reads once per process and
+            answers no rows on failure with one getLogger warn
+            models.rates_snapshot.invalid carrying issues count and reasonCode.
+          - Needed models come from injected profiles and the usdMetered
+            capability predicate with no harness-id branches.
+        after: []
+        status: pending
+      - id: S2
+        title: Implement atomic snapshot refresh
+        does:
+          - Implement prices:refresh with injected source fetching and file
+            operations, preferring valid first-party LiteLLM rates over
+            OpenRouter.
+          - Stage validated output beside the target and replace it atomically
+            only after both sources parse and every needed model is covered.
+          - Ignore staging paths and remove the current run's staging file in
+            finally plus abandoned matching staging files older than one hour
+            before writing.
+        files:
+          - apps/api/src/models/core/domain/rates-refresh.ts
+          - apps/api/test/unit/models/rates-refresh.spec.ts
+          - apps/api/scripts/prices-refresh.ts
+          - package.json
+          - .gitignore
+          - apps/api/src/models/infrastructure/providers/rates-snapshot.json
+        doneMeans:
+          - Refresh unit tests prove selection, fallback, disagreements,
+            unsupported variants and every missing model named on failure.
+          - Each sequential source fetch has a 15-second deadline, a 32 MiB cap
+            and no retries, and late replies cannot write.
+          - Failure tests preserve the original target bytes across fetch,
+            parse, duplicate and missing-model failures or a crash before
+            rename.
+          - A rerun recomputes the same target, and cleanup tests prove the
+            one-hour bound at the next run.
+          - Only the explicit root prices:refresh command invokes refresh, with
+            no gate, entrypoint or release hook calling it.
+          - The committed snapshot must satisfy the coverage test even if
+            sources lack a required model, so missing source coverage blocks
+            completing this phase rather than fabricating a rate.
+          - Reviewers read the snapshot diff and each deployed process loads it
+            once, and reverting the snapshot commit restores the prior version:1
+            document for old and new processes.
+          - prices:refresh replaces
+            apps/api/src/models/infrastructure/providers/rates-snapshot.json,
+            whose diff the reviewer approves and whose deployed bytes
+            FileRatesSnapshot reads once per process.
+          - A refresh crash before atomic rename leaves the previous target
+            intact and may leave one staging file, so the operator reruns
+            refresh and its stale-file sweep removes files older than one hour;
+            a crash after rename leaves a complete valid target and a rerun
+            safely recomputes it.
+          - Each fetch uses a deadline abort signal and an explicit expiry check
+            before accepting its body, and any expiry fails the whole refresh
+            before staging or rename so a reply after 15 seconds cannot write.
+        after: []
+        status: pending
+      - id: S3
+        title: Persist bounded model overrides
+        does:
+          - Add the additive models.model_rate_overrides table and override port
+            with a lossless Prisma adapter and failure-capable fake.
+          - Implement complete upsert and idempotent clear using the model
+            primary key in one transaction per operation.
+          - Write the Postgres contract cases for bounds, repeat writes, fresh
+            reads and transaction timeout isolation.
+        files:
+          - apps/api/prisma/schema.prisma
+          - apps/api/prisma/migrations/20261104120000_model_rate_overrides/migration.sql
+          - apps/api/src/models/core/ports/ModelRateOverrides.port.ts
+          - apps/api/src/models/infrastructure/data/prisma/PrismaModelRateOverrides.ts
+          - apps/api/src/shared/core/ports/__fakes__/FakeModelRateOverrides.ts
+          - apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts
+        doneMeans:
+          - The model id is VARCHAR(200) primary key, rates are DECIMAL(16,12)
+            with 0–1000 CHECK bounds, cache_read is nullable, attribution is
+            required and there is no provider or subscription foreign key.
+          - Set and clear acquire within maxWait 2000 ms and execute within
+            timeout 5000 ms, setting lock_timeout=2s and statement_timeout=3s
+            through separate SET LOCAL calls.
+          - The only commit occurs inside the bounded transaction, and timeout
+            rolls it back and throws so the route returns 500 without a later
+            commit.
+          - A crash before commit retains the previous row, a crash after commit
+            is reconciled by GET, repeated set keeps one row and repeated clear
+            is a no-op.
+          - The contract spec typechecks and contains row-lock cases rejecting
+            set and clear within seven seconds with unchanged rows plus a
+            next-query check that SET LOCAL does not leak.
+          - One row per exact model bounds retained configuration, and Clear
+            removes it without an event, cache or abandoned write artifact.
+          - Set writes and Clear deletes models.model_rate_overrides, read on
+            the next price call by api/worker ModelRatesService.ratesFor and by
+            list() for the Providers page.
+          - "On an interrupted Save/Clear, the client notices the failed request
+            and re-reads: before commit the old row remains, after commit GET
+            finds the new or deleted row, and repeating the primary-key upsert
+            or idempotent delete safely reconciles either state."
+        after: []
+        verifiedBy:
+          specs:
+            - apps/api/test/e2e/models/model-rate-overrides.contract.e2e.spec.ts
+        status: pending
+      - id: S4
+        title: Carry additive migration recovery
+        does:
+          - Carry BC1 as the additive container-start migration through the
+            existing entrypoint, with execution owned by managed verification.
+          - Check the failed-migration recovery and code-first rollback order
+            against the migration and existing runbook.
+        files: []
+        doneMeans:
+          - The migration changes only models.model_rate_overrides and its
+            migration ledger entry, with no down migration or deployment script
+            change.
+          - The migration is uniquely named in Prisma's migration ledger, and
+            the deferred contract spec contains assertions for its resulting
+            table.
+          - The existing 600-second deploy health deadline refuses an unhealthy
+            start, and a later committed CREATE TABLE remains applied for the
+            next start.
+          - A refused deploy with P3009 requires the operator to inspect the
+            failed record, PostgreSQL cause and table shape, resolve
+            --rolled-back if absent or --applied if complete, and then restart
+            rather than retry blindly.
+          - The failed record is never deleted, blocks further migrations until
+            resolved and is bounded to this migration name.
+          - Rollback reverts code first and keeps table and rows, old binaries
+            ignore them, and overrides take effect once both api and worker run
+            new code.
+          - The migration writes models.model_rate_overrides for
+            PrismaModelRateOverrides and its _prisma_migrations row for future
+            prisma migrate deploy invocations.
+        after: []
+        status: pending
+      - id: S5
+        title: Compose rates and authenticated routes
+        does:
+          - Implement the injected rates service, strict wire schemas and
+            Providers model-rate routes before the /:id routes.
+          - Use actorId(actorOf(req)) for each editor and preserve existing
+            authenticated Providers access and system default deny.
+          - Add unit and integration coverage for precedence, access, validation
+            and store failures.
+        files:
+          - apps/api/src/models/core/ports/ModelRates.port.ts
+          - apps/api/src/models/core/model-rates/model-rates.ts
+          - apps/api/test/unit/models/model-rates.spec.ts
+          - apps/api/src/shared/core/ports/__fakes__/FakeModelRates.ts
+          - packages/api-schemas/src/models/model-rates.ts
+          - packages/api-schemas/src/index.ts
+          - apps/api/test/unit/models/model-rates-wire.spec.ts
+          - apps/api/src/models/features/providers/providers.routes.ts
+          - apps/api/test/integration/model-rates.int.spec.ts
+        doneMeans:
+          - Service tests prove one bounded override read per pricing call, an
+            immutable batch answer, no cross-call cache, next-call freshness and
+            failure on corrupt, aborted, failed or late reads.
+          - The list is the union of needed, snapshot and saved override ids
+            even without a provider row, and clear returns snapshot fallback or
+            unavailable.
+          - Wire tests reject invalid decimals, excessive scale, unknown fields
+            and supplied editor/time while accepting zero and null cache-read.
+          - Integration tests pass for GET, complete PUT, double DELETE,
+            slash-containing ids, 400 with no write, 401, system denial, 500 and
+            verified attribution without req.auth reads.
+          - Successful edits log models.rate_override.set or
+            models.rate_override.cleared at info through getLogger with existed
+            and durationMs only.
+        after: []
+        status: pending
+      - id: S6
+        title: Add exact rate editing controls
+        does:
+          - Build schema-parsed rate clients and an exact six-place per-million
+            decimal converter.
+          - Implement the Model rates section with shared UI controls, semantic
+            tokens and Save/Clear reconciliation.
+        files:
+          - apps/web/src/models/lib/modelRatesClient.ts
+          - apps/web/src/models/lib/modelRatesClient.spec.ts
+          - apps/web/src/models/lib/ratePerMillion.ts
+          - apps/web/src/models/lib/ratePerMillion.spec.ts
+          - apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.tsx
+          - apps/web/app/(authed)/(admin)/(models)/providers/ModelRatesSection.spec.tsx
+        doneMeans:
+          - Client and converter unit suites pass for request encoding, parsed
+            replies, errors, precision bounds, exact round trips and blank
+            cache-read versus entered zero.
+          - Section tests pass for a model without a provider row, per-million
+            edits, provenance, verified editor/time display, clear fallback and
+            failed Save followed by re-read.
+          - The section labels values 'API-equivalent estimate at standard base
+            rates' and shows unit, effective origin, snapshot source/date and
+            clear fallback.
+          - A commit after browser abort is accepted by the server and
+            reconciled on next GET, and failed Save shows an error and re-reads
+            the row before retry.
+        after: []
+        status: pending
+      - id: S7
+        title: Integrate Providers page smoke coverage
+        does:
+          - Fetch model rates on the server and render the section on the
+            Providers page.
+          - Add the non-flow web smoke lifecycle for setting a gpt-6-luna
+            override, reloading and clearing back to snapshot.
+        files:
+          - apps/web/app/(authed)/(admin)/(models)/providers/page.tsx
+          - apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.tsx
+          - apps/web/app/(authed)/(admin)/(models)/providers/ProvidersView.spec.tsx
+          - apps/web/test/e2e/models/admin/model-rates.spec.ts
+        doneMeans:
+          - ProvidersView unit tests pass with and without provider rows.
+          - The smoke spec restores any prior override in finally and fails
+            naming missing rates controls, persistence or fallback.
+          - The new browser spec typechecks and is discoverable in the existing
+            web smoke set.
+        after: []
+        verifiedBy:
+          specs:
+            - apps/web/test/e2e/models/admin/model-rates.spec.ts
+        status: pending
+      - id: S8
+        title: Price subscription requests safely
+        does:
+          - Add the subscription model-rate step between FREE and the unchanged
+            route path with one bounded read per call.
+          - Guard individual and aggregate estimates against the persisted
+            Decimal(14,10) range before final filing.
+          - Move only the separate subscription baseline expectation with its
+            P2.S8 reason comment and add estimated persistence cases.
+        files:
+          - apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts
+          - apps/api/test/unit/agent-execution/route-request-pricer.spec.ts
+          - apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts
+          - apps/api/test/unit/cost-baseline.spec.ts
+        doneMeans:
+          - Pricer tests pass for R4-AC1's 0.0523128 estimated result, R3's 3e-6
+            override and clear fallback, answered-model exact preference,
+            requested-model fallback only when unanswered, missing rates, errors
+            and invalid usage.
+          - authMode none returns zero with no source before any port read,
+            api_key skips model rates, and subscription cases that cannot use
+            model rates retain the existing route path.
+          - The override read uses min(requestTimeoutMs, remaining deadline)
+            within the existing 20-second pricing budget, and a late answer is
+            discarded.
+          - A failed read logs one warn pricing.model_rates.read_failed with
+            model count, reasonCode, timeoutMs and durationMs through the
+            injected shared logger.
+          - Per-request nonfinite or out-of-range estimates stay unpriced with
+            warn pricing.model_rates.out_of_range and request_over_range, and
+            two in-range 6000 USD estimates are both demoted with one
+            aggregate_over_range warning and demoted count.
+          - Route-only totals retain existing behavior, and finalizer tests
+            prove estimate persistence and whole-run fallback on any unpriced
+            request.
+          - Pricing computes before existing recording, a crash during
+            computation writes nothing, and an activity retry creates its own
+            attempt/session instead of repricing a previous attempt.
+          - Existing model_requests cost/source and agent_sessions total readers
+            accept estimated as before, no reader or workflow-command changes
+            occur, and original mixed fixture, resume and facts expectations
+            remain pinned.
+          - Add named cases 'subscription model rates produce 0.0523128
+            estimated', 'override then clear restores snapshot', 'aggregate
+            overflow unprices every estimate' and 'late override read cannot
+            price a call' in the existing pricer spec.
+          - Existing model_requests.cost_usd/cost_source and
+            agent_sessions.api_cost_usd are read by recordCostsOf, run-tree
+            rollups, costTotalsOf/costLine, runNumbers, cost.unpriced@1,
+            runBaselinesOf, fmtCost and overviewOf, without new recording
+            artifacts or cleanup.
+          - C4 owns charged-versus-estimated reader separation and must be
+            coordinated with C2/C3 extraction, while CR-14 changes no reader
+            code.
+        after: []
+        status: pending
+      - id: S9
+        title: Wire shared pricing dependencies
+        does:
+          - Register the Prisma override adapter, snapshot and rates service in
+            the shared api/worker wiring and inject the core rates port into
+            RouteRequestPricer.
+          - Derive needed models through allExecutionProfiles and
+            harnessCapabilities without enumerating harness ids.
+        files:
+          - apps/api/src/infrastructure/wiring.ts
+        doneMeans:
+          - The api and worker construction paths typecheck with the same
+            injected rates service and no infrastructure-to-infrastructure
+            pricing import.
+          - "All five harness parts remain unchanged: id schema, capability
+            declaration, catalog, runtime and adapters gain no files or fields."
+          - Shared ACP and harness-specific folders receive no change, and
+            command, args, env, files, configOptions, toolNames, resume, close,
+            stateDir and provider contracts remain unchanged.
+          - There are no new environment variables, credentials, tracked or
+            image-copied settings, mounts, host paths, compose lines, Dockerfile
+            edits or deploy-recipe changes.
+          - Per-run documents remain in files(run) under run.tmpDir and existing
+            harness resume stores remain under DATA_DIR/harness/<id>, with other
+            temporary output in the container.
+          - No modes, profiles, assignments, unconditional registration, session
+            tool security, awaitOwnerAnswer, submit gates or same-CR/worktree
+            resume rules change.
+          - Headless and auto_session extracted-request finalizers exercise new
+            pricing, while user_session still uses the ticket worktree, its
+            named harness and /rogo-verdict delivery.
+          - Covered subscription requests report estimated USD, Codex/Grok
+            without extracted requests retain NULL and existing unpriced
+            metrics, and Claude keeps its SDK figure.
+          - Existing resume state remains dsh's sessions store, Codex rollout
+            files, Grok's GROK_HOME and Claude's SDK config directory under
+            their own DATA_DIR/harness/<id> folders, and no new state is
+            retained.
+          - Declared modes stay headless/auto_session/user_session for Claude
+            and dsh, headless/auto_session for Codex and Grok, and none for the
+            null harness.
+          - The harness id set stays defined only by harnessIdSchema in
+            @rogo/api-schemas, core infers HarnessId from it and checks every
+            capability declaration at import, and no package imports an app.
+          - No changed code compares, switches on or enumerates harness ids, and
+            model discovery reads capability declarations through the injected
+            usdMetered predicate.
+          - Every spawned harness retains the shared harnesses/acp driver, with
+            Claude Code's existing SDK exception and no added session or
+            headless runner.
+          - Existing launch-profile files(run) writes fresh native configuration
+            under run.tmpDir, and the shared client removes that directory after
+            each run.
+          - Provider route URL/key pairs remain parsed only in
+            models/core/domain/providers/route.ts and passed as Providers, with
+            child environments stripping every ROGO_PROVIDER_*_KEY except their
+            own route's key.
+          - Existing runtimes retain their isolated workspace, lockfile and
+            allowBuilds, remain installed rather than imported or bind-mounted,
+            and discovery keeps the harness-root.ts marker walk with no
+            install-time network, provider or credential dependency.
+          - SessionToolHttpHost remains one loopback listener per process with
+            an unguessable per-session path and constant-time bearer comparison,
+            and all other requests return 404.
+          - awaitOwnerAnswer still blocks for answers and resolves pending with
+            open question ids only when a waiting session is closed or reclaimed
+            as idle.
+          - Submit gates remain the first lines of their own tool handlers, with
+            thrown errors exposed as model-visible isError results and no
+            PreToolUse hook.
+          - Every harness stays registered unconditionally through
+            declaredHarnessIds and its declared modes, with no environment gate.
+          - Resume stays restricted to the same change request's lifetime and
+            the same worktree.
+          - Resume reloads dsh's session store to continue its conversation,
+            Codex rollout files to recover history and usage, Grok's GROK_HOME
+            to recover usage and directory, and Claude's SDK config directory to
+            resume its session; these are the only existing retained state
+            described here.
+          - For user_session the developer opens VS Code Remote-SSH on the
+            ticket's worktree, runs the harness command named by that ticket's
+            execution profile, and delivers with /rogo-verdict; CR-14 adds no
+            launcher command.
+          - Runs without an extracted price keep agent_sessions.api_cost_usd =
+            NULL, which means not priced rather than zero, and increment the
+            existing rogo_activity_unpriced_total metric.
+        after: []
+        status: pending
+      - id: S10
+        title: Verify signals and baseline preservation
+        does:
+          - Verify observability and baseline preservation through the existing
+            unit suites and pnpm check.
+          - Leave browser-smoke, the deferred Postgres/browser specs and the
+            full gate to managed verification.
+        files:
+          - apps/api/test/unit/agent-execution/route-request-pricer.spec.ts
+          - apps/api/test/unit/models/model-rates.spec.ts
+          - apps/api/test/unit/cost-baseline.spec.ts
+        doneMeans:
+          - The pricing and rates suites prove the warning fields and counts
+            with no secret, token, actor id or body in a new line, and every
+            runtime line uses getLogger or its injected logger.
+          - Existing step.entered or session.http.start marks start,
+            agent.requests.priced carries counts/costUsd/durationMs,
+            activity.completed carries final cost/tokens, and
+            agent.requests.pricing_failed plus the new warnings covers failure.
+          - Existing Temporal activity and HTTP request spans contain the work
+            with no new spans or attributes and unchanged direct OTLP export.
+          - Existing rogo_activity_cost_usd_total and
+            rogo_activity_unpriced_total plus agent.requests.priced fields and
+            Tempo RED metrics supply counts and timings without new metrics.
+          - No audit event type, fixture, version, subject id, emitter or
+            run-audit check changes, and no packages/audit-events file is
+            edited.
+          - Operators inspect pricing.model_rates.read_failed,
+            models.rates_snapshot.invalid, pricing.model_rates.out_of_range,
+            HTTP 5xx and effective rates on the page, with no new alert or
+            Grafana/database access.
+          - Normal pricing adds zero lines, read failure adds at most one
+            warning per call, rejected estimates add bounded warnings, snapshot
+            invalidity logs once per process and an edit adds one line.
+          - Loki labels, Grafana provisioning and Loki/Tempo retention remain
+            unchanged at 30 days prod and 72 hours other stacks, with no new
+            retained telemetry.
+          - This change's failures use pricing warnings rather than run-failure
+            alerts, existing headless harness.run.error alerting covers only
+            rate_limited/exhausted/429, and hosted boot/prompt failures retain
+            their existing unalerted signals.
+          - No fake-ACP case is required because session behavior does not
+            change, and harness smoke still proves launch/tools rather than rate
+            precedence.
+          - All original mixed fixture and facts expectations remain unchanged,
+            the separate subscription edit cites P2.S8, and pnpm check passes.
+          - The Docker-dependent specs are typechecked and handed off through
+            verifiedBy, with no developer-run Docker or production verification.
+          - ACP headless harness.run.error keeps err, provider, model,
+            errorClass, sessionId and run context at error with no top-level
+            reason, while SDK headless errors keep their existing warn-level
+            fields including reason on SDK/CLI failures.
+          - Hosted acp.session.boot_failed and acp.session.prompt_failed retain
+            err, harness, model and sessionId plus correlationId/ticketId when
+            present, with no provider/errorClass/reason and no matching alert.
+          - The required managed full gate covers the agents/pricing edit, while
+            cost-asserting rig seeds become stale when extracted subscription
+            estimates appear and are rebuilt during release verification.
+          - Only a real subscription run with extracted requests can prove the
+            integrated rate-precedence path, which is release verification work
+            once C2 or C3 supplies extraction.
+          - The complete added-line inventory uses getLogger or its injected
+            logger with correlationId on every line and no secret, token, body,
+            actor id or personal data.
+          - pricing.model_rates.read_failed is warn with models count,
+            reasonCode, timeoutMs and durationMs; models.rates_snapshot.invalid
+            is warn once per process with issues count and reasonCode.
+          - pricing.model_rates.out_of_range is warn with requestIndex and
+            request_over_range for a rejected request, or aggregate_over_range
+            and demoted-request count for the aggregate guard.
+          - models.rate_override.set and models.rate_override.cleared are info
+            with existed and durationMs, emitted only after their successful
+            database operation.
+          - "No logSessionEvent name is added: hosted start remains
+            session.http.start, headless start remains step.entered, outcome
+            remains agent.requests.priced with route, request count,
+            charged/estimated/free/unpriced counts, costUsd and durationMs, and
+            failures use agent.requests.pricing_failed plus the listed
+            warnings."
+          - The canonical activity.completed wide event retains its cost and
+            token fields with the new estimate, HTTP canonical lines retain
+            route outcomes, and pnpm logs corr <id> reads the start, outcome and
+            failure story.
+          - Existing HTTP request and Temporal activity tracing uses
+            apps/api/src/platform/infrastructure/otel helpers and direct
+            OTLP/HTTP export, with no new span or attribute.
+          - For a pricing call with N requests, added warnings are at most one
+            failed-read warning plus N individual rejected-estimate warnings
+            plus one aggregate-overflow warning, and normal pricing adds none.
+        after: []
+        status: pending

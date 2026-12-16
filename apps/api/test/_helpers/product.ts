@@ -1,0 +1,498 @@
+import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
+import { getInFlightItems } from '../../src/dispatch/core/ports/InFlightItems.port.js';
+import { getRequestProgress } from '../../src/dispatch/core/ports/RequestProgress.port.js';
+import { PublishedCodeMapRefreshEvents } from '../../src/governance/core/code-map-driven-governance/PublishedCodeMapRefreshEvents.js';
+import { FakeFunctionalAreaPublication } from '../../src/governance/core/ports/__fakes__/FakeFunctionalAreaPublication.js';
+import type { IOrgDirectory } from '../../src/organization/core/ports/OrgDirectory.port.js';
+import { PRODUCT_AREA_SYNC_DEPTH } from '../../src/platform/core/domain/settings/product-subjects.js';
+import { emitAudit } from '../../src/platform/core/ports/AuditEmitter.port.js';
+import { getSettingOverrides } from '../../src/platform/core/ports/SettingOverrides.port.js';
+import type { SettingsService } from '../../src/platform/core/settings/SettingsService.js';
+import { resetSiteStreams } from '../../src/platform/features/middleware/site-stream.js';
+import {
+  AreaService,
+  getAreaService,
+  getAreaService as getAreaServiceForSite,
+  registerAreaService,
+  resetAreaService,
+} from '../../src/product/core/areas/AreaService.js';
+import {
+  AreaSynchronizationService,
+  registerAreaSynchronizationService,
+  resetAreaSynchronizationService,
+} from '../../src/product/core/areas/AreaSynchronizationService.js';
+import {
+  captureIdea as captureSiteIdea,
+  captureNote as captureSiteNote,
+} from '../../src/product/core/capture/capture.js';
+import {
+  DescriptionService,
+  getDescriptionService,
+  registerDescriptionService,
+  resetDescriptionService,
+} from '../../src/product/core/descriptions/DescriptionService.js';
+import {
+  IdeaService,
+  registerIdeaService,
+  resetIdeaService,
+} from '../../src/product/core/ideas/IdeaService.js';
+import {
+  NoteService,
+  registerNoteService,
+  resetNoteService,
+} from '../../src/product/core/notes/NoteService.js';
+import { FakeAttachmentOps } from '../../src/product/core/ports/__fakes__/FakeAttachmentOps.js';
+import { FakePlanFitJudge } from '../../src/product/core/ports/__fakes__/FakePlanFitJudge.js';
+import { FakeProductReceipts } from '../../src/product/core/ports/__fakes__/FakeProductReceipts.js';
+import { InMemoryAreaMappings } from '../../src/product/core/ports/__fakes__/InMemoryAreaMappings.js';
+import { InMemoryAreaStore } from '../../src/product/core/ports/__fakes__/InMemoryAreaStore.js';
+import { InMemoryAreaSynchronizationStore } from '../../src/product/core/ports/__fakes__/InMemoryAreaSynchronizationStore.js';
+import { InMemoryDescriptionStore } from '../../src/product/core/ports/__fakes__/InMemoryDescriptionStore.js';
+import { InMemoryFeatureLinkStore } from '../../src/product/core/ports/__fakes__/InMemoryFeatureLinkStore.js';
+import { InMemoryFeatureStore } from '../../src/product/core/ports/__fakes__/InMemoryFeatureStore.js';
+import { InMemoryIdeaStore } from '../../src/product/core/ports/__fakes__/InMemoryIdeaStore.js';
+import { InMemoryNoteStore } from '../../src/product/core/ports/__fakes__/InMemoryNoteStore.js';
+import { InMemoryPlanCheckStore } from '../../src/product/core/ports/__fakes__/InMemoryPlanCheckStore.js';
+import { InMemoryPlanFilingStore } from '../../src/product/core/ports/__fakes__/InMemoryPlanFilingStore.js';
+import { ProductMemory } from '../../src/product/core/ports/__fakes__/ProductMemory.js';
+import { registerAreaStore, resetAreaStore } from '../../src/product/core/ports/AreaStore.port.js';
+import {
+  registerAttachmentOps,
+  resetAttachmentOps,
+} from '../../src/product/core/ports/AttachmentOps.port.js';
+import {
+  registerDescriptionStore,
+  resetDescriptionStore,
+} from '../../src/product/core/ports/DescriptionStore.port.js';
+import {
+  registerFeatureLinkStore,
+  resetFeatureLinkStore,
+} from '../../src/product/core/ports/FeatureLinkStore.port.js';
+import {
+  registerFeatureStore,
+  resetFeatureStore,
+} from '../../src/product/core/ports/FeatureStore.port.js';
+import { registerIdeaStore, resetIdeaStore } from '../../src/product/core/ports/IdeaStore.port.js';
+import { registerNoteStore, resetNoteStore } from '../../src/product/core/ports/NoteStore.port.js';
+import {
+  registerPlanCheckStore,
+  resetPlanCheckStore,
+} from '../../src/product/core/ports/PlanCheckStore.port.js';
+import {
+  registerPlanFilingStore,
+  resetPlanFilingStore,
+} from '../../src/product/core/ports/PlanFilingStore.port.js';
+import {
+  getPlanFitJudge,
+  registerPlanFitJudge,
+  resetPlanFitJudge,
+} from '../../src/product/core/ports/PlanFitJudge.port.js';
+import {
+  registerProductReceipts,
+  resetProductReceipts,
+} from '../../src/product/core/ports/ProductReceipts.port.js';
+import {
+  getSimilarRequestJudge,
+  registerSimilarRequestJudge,
+  resetSimilarRequestJudge,
+} from '../../src/product/core/ports/SimilarRequestJudge.port.js';
+import {
+  registerSiteEvents,
+  resetSiteEvents,
+  SiteEvents,
+} from '../../src/product/core/site/site-events.js';
+import {
+  getSiteQuestions,
+  registerSiteQuestions,
+  resetSiteQuestions,
+  SiteQuestions,
+} from '../../src/product/core/site/site-questions.js';
+import {
+  getSiteRequests,
+  getSiteRequests as getSiteRequestsForWrites,
+  registerSiteRequests,
+  resetSiteRequests,
+  SiteRequests,
+} from '../../src/product/core/site/site-requests.js';
+import {
+  registerSiteSimilar,
+  resetSiteSimilar,
+  SiteSimilar,
+} from '../../src/product/core/site/site-similar.js';
+import {
+  registerSiteWrites,
+  resetSiteWrites,
+  SiteWrites,
+} from '../../src/product/core/site/site-writes.js';
+import {
+  getSubjectAttachmentService as getSubjectFilesForSite,
+  registerSubjectAttachmentService,
+  resetSubjectAttachmentService,
+  SubjectAttachmentService,
+} from '../../src/product/core/subject-files/SubjectAttachmentService.js';
+import {
+  getProductReadService,
+  getProductReadService as getProductReadsForSite,
+  ProductReadService,
+  registerProductReadService,
+  resetProductReadService,
+} from '../../src/product/core/subjects/ProductReadService.js';
+import { subjectKinds } from '../../src/product/core/subjects/SubjectKinds.js';
+import {
+  registerSubjectService,
+  resetSubjectService,
+  SubjectService,
+} from '../../src/product/core/subjects/SubjectService.js';
+import {
+  PlanFilingService,
+  registerPlanFilingService,
+  resetPlanFilingService,
+} from '../../src/product/core/work/PlanFilingService.js';
+import {
+  getProductWorkService as getProductWorkForSite,
+  ProductWorkService,
+  registerProductWorkService,
+  resetProductWorkService,
+} from '../../src/product/core/work/ProductWorkService.js';
+import { PlanContextReader } from '../../src/product/core/work/plan-context.js';
+import { PlanFiler } from '../../src/product/core/work/plan-file.js';
+import { AskSimilarRequestJudge } from '../../src/product/infrastructure/models/AskSimilarRequestJudge.js';
+import { getPlaceEventFeed } from '../../src/shared/core/ports/PlaceEvents.port.js';
+import {
+  AttachmentOwnerRegistry,
+  registerAttachmentOwners,
+  resetAttachmentOwners,
+} from '../../src/work-tracking/core/ports/AttachmentOwners.port.js';
+import type { Attachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
+import { getAttachments as getAttachmentsForSite } from '../../src/work-tracking/core/ports/Attachments.port.js';
+import { getForwardedQuestions as getForwardedQuestionsForSite } from '../../src/work-tracking/core/ports/ForwardedQuestions.port.js';
+import {
+  getRecordedAuthors,
+  getRecordedAuthors as getRecordedAuthorsForSite,
+} from '../../src/work-tracking/core/ports/RecordedAuthors.port.js';
+import {
+  getRepositoryFunctionalAreas,
+  type RepositoryAreasRead,
+  registerRepositoryFunctionalAreas,
+} from '../../src/work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
+import { getRequestReads } from '../../src/work-tracking/core/ports/RequestReads.port.js';
+import { getRequestWrites as getRequestWritesForSite } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
+import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
+import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
+
+export function testProduct(
+  org: IOrgDirectory,
+  attachments: Attachments,
+  ownerResolvers: {
+    workItem(id: string): Promise<string | null>;
+    conversation(id: string): Promise<string | null>;
+  },
+  settings: SettingsService,
+) {
+  const memory = new ProductMemory();
+  const areas = new InMemoryAreaStore(memory);
+  registerAreaStore(areas);
+  const features = new InMemoryFeatureStore(memory),
+    ideas = new InMemoryIdeaStore(memory),
+    links = new InMemoryFeatureLinkStore(memory),
+    descriptions = new InMemoryDescriptionStore(memory),
+    notes = new InMemoryNoteStore(memory),
+    receipts = new FakeProductReceipts(memory),
+    ops = new FakeAttachmentOps(memory);
+  registerFeatureStore(features);
+  registerIdeaStore(ideas);
+  registerFeatureLinkStore(links);
+  registerDescriptionStore(descriptions);
+  registerNoteStore(notes);
+  registerProductReceipts(receipts);
+  registerAttachmentOps(ops);
+  const subjects = new SubjectService(subjectKinds({ org, ideas, areas }));
+  registerSubjectService(subjects);
+  const publishedAreaRefresh = new PublishedCodeMapRefreshEvents();
+  const publishedReads = getRepositoryFunctionalAreas();
+  const mapOverrides = new Map<string, RepositoryAreasRead>();
+  const functionalAreas = {
+    of: (id: string) =>
+      mapOverrides.has(id)
+        ? Promise.resolve(structuredClone(mapOverrides.get(id) ?? null))
+        : publishedReads.of(id),
+  };
+  registerRepositoryFunctionalAreas(functionalAreas);
+  const publication = new FakeFunctionalAreaPublication(
+    {
+      ...functionalAreas,
+      set: (id, read) => {
+        mapOverrides.set(id, structuredClone(read));
+      },
+    },
+    publishedAreaRefresh,
+  );
+  const mappings = new InMemoryAreaMappings(memory);
+  const synchronization = new AreaSynchronizationService({
+    areas,
+    ideas,
+    mappings,
+    operations: new InMemoryAreaSynchronizationStore(),
+    org,
+    functionalAreas,
+    publisher: publication,
+    // The product specs were written for N=1 (custom areas from level 2); the default is 2. The
+    // synchronization alone reads N=1 for each known customer unless one is stored, so the
+    // settings specs' own rows and history are untouched and a stored override still wins.
+    overrides: {
+      list: async (options) => {
+        const stored = await getSettingOverrides().list(options);
+        const customers = (
+          await Promise.all((await org.clients()).map((client) => org.customers(client.id)))
+        ).flat();
+        const legacy = customers
+          .filter(
+            (customer) =>
+              !stored.some(
+                (row) =>
+                  row.key === PRODUCT_AREA_SYNC_DEPTH.key &&
+                  row.scope.level === 'customer' &&
+                  row.scope.id === customer.id,
+              ),
+          )
+          .map((customer) => ({
+            key: PRODUCT_AREA_SYNC_DEPTH.key,
+            scope: { level: 'customer' as const, id: customer.id },
+            value: 1,
+            changedBy: 'test:fixture',
+            changedAt: new Date(0),
+          }));
+        return [...stored, ...legacy];
+      },
+      set: (...args) => getSettingOverrides().set(...args),
+      reset: (...args) => getSettingOverrides().reset(...args),
+      history: (...args) => getSettingOverrides().history(...args),
+    },
+    logger: {
+      warn: () => {
+        /* Expected refusal is asserted by each fake-port spec. */
+      },
+    },
+  });
+  publishedAreaRefresh.subscribe((repositoryId) => {
+    synchronization.enqueue(repositoryId);
+  });
+  registerAreaSynchronizationService(synchronization);
+  settings.registerWriter(PRODUCT_AREA_SYNC_DEPTH.key, synchronization.settingWriter());
+  registerAreaService(
+    new AreaService({
+      store: areas,
+      synchronization,
+      receipts,
+      subjects,
+      links,
+      workItems: getWorkItemReader(),
+    }),
+  );
+
+  registerProductReadService(
+    new ProductReadService({
+      synchronization,
+      areas,
+      subjects,
+      org: org,
+      ideas,
+      links,
+      descriptions,
+      notes,
+      attachments: attachments,
+      workItems: getWorkItemReader(),
+      inFlight: getInFlightItems,
+      logger: {
+        warn: () => {
+          /* Fake-port harness keeps expected failures quiet. */
+        },
+      },
+    }),
+  );
+
+  registerSiteRequests(
+    new SiteRequests({
+      requests: getRequestReads,
+      progress: getRequestProgress,
+      authors: getRecordedAuthors,
+      org,
+      areas,
+      synchronization,
+      links,
+      ideas,
+      descriptions,
+      notes,
+      attachments,
+      asking: (customerId, ids) => getSiteQuestions().asking(customerId, ids),
+    }),
+  );
+  registerSiteQuestions(
+    new SiteQuestions({
+      requests: getSiteRequestsForWrites,
+      intake: getIntakeActions,
+      forwarded: getForwardedQuestionsForSite,
+    }),
+  );
+  registerSimilarRequestJudge(new AskSimilarRequestJudge());
+  registerSiteSimilar(
+    new SiteSimilar({ requests: getSiteRequests, judge: getSimilarRequestJudge }),
+  );
+  registerSiteEvents(new SiteEvents({ feed: getPlaceEventFeed, org: () => org }));
+  registerSiteWrites(
+    new SiteWrites({
+      org: () => org,
+      requests: getSiteRequestsForWrites,
+      work: getProductWorkForSite,
+      captureIdea: captureSiteIdea,
+      captureNote: captureSiteNote,
+      requestWrites: getRequestWritesForSite,
+      areas: getAreaServiceForSite,
+      siteAreas: (place) => getProductReadsForSite().siteAreas(place),
+      attachments: getAttachmentsForSite,
+      subjectFiles: getSubjectFilesForSite,
+      authors: getRecordedAuthorsForSite,
+    }),
+  );
+
+  const productWork = new ProductWorkService({
+    org,
+    areas,
+    links,
+    receipts,
+    creator: getWorkItemCreator,
+    reader: getWorkItemReader(),
+    attachments: attachments,
+    intake: getIntakeActions,
+    logger: {
+      warn: () => {
+        /* Fake-port harness keeps expected failures quiet. */
+      },
+    },
+  });
+  registerProductWorkService(productWork);
+  registerIdeaService(new IdeaService({ store: ideas, subjects, receipts, synchronization }));
+  registerDescriptionService(
+    new DescriptionService({ store: descriptions, subjects, receipts, attachments }),
+  );
+  registerNoteService(new NoteService({ store: notes, subjects, receipts }));
+  registerSubjectAttachmentService(
+    new SubjectAttachmentService({ subjects, ops, receipts, attachments }),
+  );
+  const orgOwner = async (kind: 'product' | 'project', id: string) => {
+    for (const client of await org.clients())
+      for (const customer of await org.customers(client.id))
+        for (const product of await org.products(customer.id))
+          if (
+            kind === 'product'
+              ? product.id === id
+              : product.projects.some((project) => project.id === id)
+          )
+            return customer.id;
+    return null;
+  };
+  registerAttachmentOwners(
+    new AttachmentOwnerRegistry()
+      .register('work_item', (id) => ownerResolvers.workItem(id))
+      .register('target_chat', (id) => ownerResolvers.conversation(id))
+      .register('product', (id) => orgOwner('product', id))
+      .register('project', (id) => orgOwner('project', id))
+      .register('area', (id) => areas.customerOf(id))
+      .register('idea', (id) => ideas.customerOf(id))
+      .register('description_revision', (id) =>
+        Promise.resolve(
+          [...memory.state.revisions.values()].find((revision) => revision.id === id)?.customerId ??
+            null,
+        ),
+      ),
+  );
+  // Plans in Rogo's work units (_plans/plans-in-rogo-work-units.md, Phases 4–5): the service over
+  // these stores, checks in memory and a scripted fit judge a spec answers through `planJudge`.
+  const planChecks = new InMemoryPlanCheckStore();
+  registerPlanCheckStore(planChecks);
+  const planJudge = new FakePlanFitJudge();
+  registerPlanFitJudge(planJudge);
+  const planFilings = new InMemoryPlanFilingStore();
+  registerPlanFilingStore(planFilings);
+  const planContext = new PlanContextReader({
+    org,
+    areas,
+    descriptions,
+    functionalAreas: getRepositoryFunctionalAreas,
+    synchronization,
+    reads: getProductReadService(),
+  });
+  registerPlanFilingService(
+    new PlanFilingService({
+      context: planContext,
+      checks: planChecks,
+      filings: planFilings,
+      judge: getPlanFitJudge,
+      workItems: getWorkItemReader(),
+      filer: new PlanFiler({
+        context: planContext,
+        checks: planChecks,
+        filings: planFilings,
+        areas: getAreaService,
+        descriptions: getDescriptionService,
+        work: () => productWork,
+        orders: getWorkItemOrders,
+        workItems: getWorkItemReader(),
+        audit: (event) => {
+          emitAudit(event);
+        },
+      }),
+    }),
+  );
+  return {
+    synchronization,
+    mappings,
+    publication,
+    mapOverrides,
+    memory,
+    features,
+    ideas,
+    links,
+    descriptions,
+    notes,
+    receipts,
+    ops,
+    subjects,
+    areas,
+    planChecks,
+    planJudge,
+    planFilings,
+  };
+}
+export function resetTestProduct() {
+  resetPlanFilingService();
+  resetPlanCheckStore();
+  resetPlanFilingStore();
+  resetPlanFitJudge();
+  resetProductWorkService();
+  resetProductReadService();
+  resetSiteRequests();
+  resetSiteSimilar();
+  resetSiteEvents();
+  resetSiteWrites();
+  resetSiteQuestions();
+  resetSiteStreams();
+  resetSimilarRequestJudge();
+  resetSubjectAttachmentService();
+  resetAttachmentOwners();
+  resetIdeaService();
+  resetSubjectService();
+  resetDescriptionService();
+  resetNoteService();
+  resetAreaStore();
+  resetAreaService();
+  resetAreaSynchronizationService();
+  resetFeatureStore();
+  resetIdeaStore();
+  resetFeatureLinkStore();
+  resetDescriptionStore();
+  resetNoteStore();
+  resetProductReceipts();
+  resetAttachmentOps();
+}

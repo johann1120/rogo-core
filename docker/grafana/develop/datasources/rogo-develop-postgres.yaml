@@ -1,0 +1,26 @@
+# Develop's run audit (_plans/cr-retro/run-audit-service.md, 4.2), on local's Grafana: develop's
+# database `rogo_develop` sits on local's Postgres cluster, so the same cluster-wide role
+# `grafana_rogo_ro` reads its run-audit views in `run_insights` (develop's own migration granted them). Mounted
+# over docker/grafana/provisioning/datasources/rogo-develop-postgres.yaml by
+# docker-compose.develop-logs.yml, which only local applies.
+
+apiVersion: 1
+
+datasources:
+  - name: Rogo develop (run audit)
+    type: grafana-postgresql-datasource
+    access: proxy
+    uid: rogo-develop-postgres
+    url: postgres:5432
+    user: grafana_rogo_ro
+    database: rogo_develop
+    editable: false
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1800
+      timescaledb: false
+      maxOpenConns: 4
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $GRAFANA_ROGO_RO_PASSWORD

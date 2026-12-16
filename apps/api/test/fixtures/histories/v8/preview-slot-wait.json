@@ -1,0 +1,1840 @@
+{
+  "format": "protobufjs-object",
+  "history": {
+    "events": [
+      {
+        "eventId": "1",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 962000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+        "workflowExecutionStartedEventAttributes": {
+          "workflowType": {
+            "name": "crWorkflow"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjaGFuZ2VSZXF1ZXN0SWQiOiJjci1iIiwiY29ycmVsYXRpb25JZCI6ImNvcnItY3ItYiIsImRlZmluaXRpb24iOnsiaWQiOiJwbC1jciIsIm5hbWUiOiJwbC1jciIsImtpbmQiOiJjciIsInZlcnNpb24iOjEsInNjb3BlTGV2ZWwiOiJnbG9iYWwiLCJzY29wZUlkIjpudWxsLCJzdGVwcyI6W3siaWQiOiJhY3QtMCIsInN0ZXBJbmRleCI6MCwibmV4dFN0ZXBJbmRleCI6bnVsbCwia2luZCI6ImFjdGl2aXR5IiwiYWN0aXZpdHlUeXBlIjoicHJldmlld19kZXBsb3kiLCJjb25maWciOnt9fSx7ImlkIjoiYWN0LTEiLCJzdGVwSW5kZXgiOjEsIm5leHRTdGVwSW5kZXgiOm51bGwsImtpbmQiOiJhY3Rpdml0eSIsImFjdGl2aXR5VHlwZSI6ImFmdGVyIiwiY29uZmlnIjp7fX1dfSwicGhhc2VEZWZpbml0aW9uIjp7ImlkIjoicGwtcGhhc2UiLCJuYW1lIjoicGwtcGhhc2UiLCJraW5kIjoicGhhc2UiLCJ2ZXJzaW9uIjoxLCJzY29wZUxldmVsIjoiZ2xvYmFsIiwic2NvcGVJZCI6bnVsbCwic3RlcHMiOltdfSwic2NvcGVDb250ZXh0Ijp7ImNoYW5nZVJlcXVlc3RJZCI6ImNyLWIiLCJyZXBvc2l0b3J5SWQiOiJwbC1yZXBvIiwicmVwb3NpdG9yeU5hbWUiOiJwbC1yZXBvLW5hbWUiLCJwcm9qZWN0SWQiOiJwbC1wcm9qZWN0IiwicHJvamVjdE5hbWUiOiJwbC1wcm9qZWN0LW5hbWUiLCJwcm9kdWN0SWQiOiJwbC1wcm9kdWN0IiwicHJvZHVjdE5hbWUiOiJwbC1wcm9kdWN0LW5hbWUiLCJjdXN0b21lcklkIjoicGwtY3VzdG9tZXIiLCJjdXN0b21lck5hbWUiOiJwbC1jdXN0b21lci1uYW1lIiwiY2xpZW50SWQiOiJwbC1jbGllbnQiLCJjbGllbnROYW1lIjoicGwtY2xpZW50LW5hbWUifX0="
+              }
+            ]
+          },
+          "workflowExecutionTimeout": {
+            "seconds": "315360000"
+          },
+          "workflowRunTimeout": {
+            "seconds": "315360000"
+          },
+          "workflowTaskTimeout": {
+            "seconds": "10"
+          },
+          "originalExecutionRunId": "117d19ab-577f-40c6-889f-d21eb336e929",
+          "identity": "73828@mac02.local",
+          "firstExecutionRunId": "117d19ab-577f-40c6-889f-d21eb336e929",
+          "attempt": 1,
+          "firstWorkflowTaskBackoff": {},
+          "header": {}
+        }
+      },
+      {
+        "eventId": "2",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 962000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "3",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 962000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "2",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "1104"
+        }
+      },
+      {
+        "eventId": "4",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 964000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "2",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {
+            "coreUsedFlags": [3, 1, 2],
+            "sdkName": "temporal-typescript",
+            "sdkVersion": "1.17.2"
+          },
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "5",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 964000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "1",
+          "activityType": {
+            "name": "setCrStatusFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiIsInN0YXR1cyI6InJlcXVpcmVtZW50cyIsInJlYXNvbiI6IndvcmtmbG93IHN0YXJ0IiwiZXZlbnRJZCI6ImNyLWNyLWI6MSJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "3",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "6",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 964000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "5",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "7",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 965000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjaGFuZ2VkIjp0cnVlLCJmcm9tU3RhdHVzIjoiZGVzaWduIiwidG9TdGF0dXMiOiJyZXF1aXJlbWVudHMifQ=="
+              }
+            ]
+          },
+          "scheduledEventId": "5",
+          "startedEventId": "6",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "8",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 965000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "9",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 965000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "8",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "1832"
+        }
+      },
+      {
+        "eventId": "10",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "8",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "11",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "2",
+          "activityType": {
+            "name": "setCrStatusFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiIsInN0YXR1cyI6ImRlc2lnbiIsInJlYXNvbiI6ImVudGVyaW5nIHN0ZXAgMCAoYWN0aXZpdHkpIiwiZXZlbnRJZCI6ImNyLWNyLWI6MiJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "9",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "12",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "11",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "13",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjaGFuZ2VkIjp0cnVlLCJmcm9tU3RhdHVzIjoiZGVzaWduIiwidG9TdGF0dXMiOiJkZXNpZ24ifQ=="
+              }
+            ]
+          },
+          "scheduledEventId": "11",
+          "startedEventId": "12",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "14",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "15",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 966000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "14",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "2526"
+        }
+      },
+      {
+        "eventId": "16",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 968000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "14",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "17",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 968000000
+        },
+        "eventType": "EVENT_TYPE_MARKER_RECORDED",
+        "markerRecordedEventAttributes": {
+          "markerName": "core_patch",
+          "details": {
+            "patch-data": {
+              "payloads": [
+                {
+                  "metadata": {
+                    "encoding": "anNvbi9wbGFpbg=="
+                  },
+                  "data": "eyJpZCI6InByZXZpZXctc2xvdC13YWl0IiwiZGVwcmVjYXRlZCI6ZmFsc2V9"
+                }
+              ]
+            }
+          },
+          "workflowTaskCompletedEventId": "15"
+        }
+      },
+      {
+        "eventId": "18",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 968000000
+        },
+        "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+        "upsertWorkflowSearchAttributesEventAttributes": {
+          "workflowTaskCompletedEventId": "15",
+          "searchAttributes": {
+            "indexedFields": {
+              "TemporalChangeVersion": {
+                "metadata": {
+                  "type": "S2V5d29yZExpc3Q=",
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "WyJwcmV2aWV3LXNsb3Qtd2FpdCJd"
+              }
+            }
+          }
+        }
+      },
+      {
+        "eventId": "19",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 968000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "3",
+          "activityType": {
+            "name": "acquirePreviewLeaseFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "15",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "20",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 968000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "19",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "21",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 969000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJraW5kIjoid2FpdGluZyIsImhvbGRlcnMiOlt7ImNoYW5nZVJlcXVlc3RJZCI6ImNyLWEiLCJyZXBvc2l0b3J5TmFtZSI6InJvZ28tbXZwIiwibnVtYmVyIjoxfV0sIm1heCI6MSwic2luY2UiOiIyMDI2LTEwLTE3VDE1OjIxOjMzLjk2OFoifQ=="
+              }
+            ]
+          },
+          "scheduledEventId": "19",
+          "startedEventId": "20",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "22",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 969000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "23",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 969000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "22",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "3476"
+        }
+      },
+      {
+        "eventId": "24",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "22",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "25",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "4",
+          "activityType": {
+            "name": "publishEventFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJ0eXBlIjoiY3IucHJldmlldy53YWl0aW5nIiwiY29ycmVsYXRpb25JZCI6ImNvcnItY3ItYiIsImNoYW5nZVJlcXVlc3RJZCI6ImNyLWIiLCJkYXRhIjp7ImhvbGRlcnMiOlt7ImNoYW5nZVJlcXVlc3RJZCI6ImNyLWEiLCJyZXBvc2l0b3J5TmFtZSI6InJvZ28tbXZwIiwibnVtYmVyIjoxfV0sIm1heCI6MSwic2luY2UiOiIyMDI2LTEwLTE3VDE1OjIxOjMzLjk2OFoifSwiZXZlbnRJZCI6ImNyLWNyLWI6MyJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "23",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "26",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "25",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "27",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw="
+                }
+              }
+            ]
+          },
+          "scheduledEventId": "25",
+          "startedEventId": "26",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "28",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "29",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 970000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "28",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "4214"
+        }
+      },
+      {
+        "eventId": "30",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 972000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "28",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "31",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 972000000
+        },
+        "eventType": "EVENT_TYPE_TIMER_STARTED",
+        "timerStartedEventAttributes": {
+          "timerId": "1",
+          "startToFireTimeout": {
+            "seconds": "1800"
+          },
+          "workflowTaskCompletedEventId": "29"
+        }
+      },
+      {
+        "eventId": "32",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 999000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_SIGNALED",
+        "workflowExecutionSignaledEventAttributes": {
+          "signalName": "previewLeaseFreed",
+          "input": {},
+          "identity": "73828@mac02.local",
+          "header": {}
+        }
+      },
+      {
+        "eventId": "33",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 999000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "34",
+        "eventTime": {
+          "seconds": "1792250493",
+          "nanos": 999000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "33",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "4538"
+        }
+      },
+      {
+        "eventId": "35",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 2000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "33",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {
+            "langUsedFlags": [2]
+          },
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "36",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 2000000
+        },
+        "eventType": "EVENT_TYPE_TIMER_CANCELED",
+        "timerCanceledEventAttributes": {
+          "timerId": "1",
+          "startedEventId": "31",
+          "workflowTaskCompletedEventId": "34"
+        }
+      },
+      {
+        "eventId": "37",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 2000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "5",
+          "activityType": {
+            "name": "acquirePreviewLeaseFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "34",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "38",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 2000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "37",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "39",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 3000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJraW5kIjoidGFrZW4ifQ=="
+              }
+            ]
+          },
+          "scheduledEventId": "37",
+          "startedEventId": "38",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "40",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 3000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "41",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 3000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "40",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "5138"
+        }
+      },
+      {
+        "eventId": "42",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 5000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "40",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "43",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 5000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "6",
+          "activityType": {
+            "name": "publishEventFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJ0eXBlIjoiY3IucHJldmlldy5zbG90X3Rha2VuIiwiY29ycmVsYXRpb25JZCI6ImNvcnItY3ItYiIsImNoYW5nZVJlcXVlc3RJZCI6ImNyLWIiLCJkYXRhIjp7Im91dGNvbWUiOiJ0YWtlbiJ9LCJldmVudElkIjoiY3ItY3ItYjo0In0="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "41",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "44",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 6000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "43",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "45",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 6000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw="
+                }
+              }
+            ]
+          },
+          "scheduledEventId": "43",
+          "startedEventId": "44",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "46",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 6000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "47",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 6000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "46",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "5770"
+        }
+      },
+      {
+        "eventId": "48",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "46",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "49",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "7",
+          "activityType": {
+            "name": "executeActivityFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiYWN0aXZpdHlUeXBlIjoicHJldmlld19kZXBsb3kiLCJjaGFuZ2VSZXF1ZXN0SWQiOiJjci1iIiwic3RlcElkIjoiYWN0LTAifQ=="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "7200"
+          },
+          "heartbeatTimeout": {
+            "seconds": "90"
+          },
+          "workflowTaskCompletedEventId": "47",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "1"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "100"
+            },
+            "maximumAttempts": 1
+          }
+        }
+      },
+      {
+        "eventId": "50",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "49",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "51",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJhY3Rpdml0eVJlY29yZElkIjoicmVjLWNyLWItMSIsInJlc3VsdCI6eyJzdGF0dXMiOiJzdWNjZXNzIiwib3V0cHV0RGF0YSI6eyJzaGFwZSI6InJhdyIsInN1bW1hcnkiOiJvayJ9LCJhcnRpZmFjdHMiOltdfX0="
+              }
+            ]
+          },
+          "scheduledEventId": "49",
+          "startedEventId": "50",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "52",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "53",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 8000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "52",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "6490"
+        }
+      },
+      {
+        "eventId": "54",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "52",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "55",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "8",
+          "activityType": {
+            "name": "executeActivityFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiYWN0aXZpdHlUeXBlIjoiYWZ0ZXIiLCJjaGFuZ2VSZXF1ZXN0SWQiOiJjci1iIiwic3RlcElkIjoiYWN0LTEifQ=="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "7200"
+          },
+          "heartbeatTimeout": {
+            "seconds": "90"
+          },
+          "workflowTaskCompletedEventId": "53",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "1"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "100"
+            },
+            "maximumAttempts": 1
+          }
+        }
+      },
+      {
+        "eventId": "56",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "55",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "57",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJhY3Rpdml0eVJlY29yZElkIjoicmVjLWNyLWItMiIsInJlc3VsdCI6eyJzdGF0dXMiOiJzdWNjZXNzIiwib3V0cHV0RGF0YSI6eyJzaGFwZSI6InJhdyIsInN1bW1hcnkiOiJvayJ9LCJhcnRpZmFjdHMiOltdfX0="
+              }
+            ]
+          },
+          "scheduledEventId": "55",
+          "startedEventId": "56",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "58",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "59",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 10000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "58",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "7199"
+        }
+      },
+      {
+        "eventId": "60",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "58",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "61",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "9",
+          "activityType": {
+            "name": "cleanupCrWorktreeFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiJ9"
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "120"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "59",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "62",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "61",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "63",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw="
+                }
+              }
+            ]
+          },
+          "scheduledEventId": "61",
+          "startedEventId": "62",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "64",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "65",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 11000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "64",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "7753"
+        }
+      },
+      {
+        "eventId": "66",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "64",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "67",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "10",
+          "activityType": {
+            "name": "setCrStatusFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiIsInN0YXR1cyI6ImNvbXBsZXRlZCIsInJlYXNvbiI6ImFsbCBzdGVwcyBjb21wbGV0ZSIsImV2ZW50SWQiOiJjci1jci1iOjUifQ=="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "65",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "68",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "67",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "69",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjaGFuZ2VkIjp0cnVlLCJmcm9tU3RhdHVzIjoiZGVzaWduIiwidG9TdGF0dXMiOiJjb21wbGV0ZWQifQ=="
+              }
+            ]
+          },
+          "scheduledEventId": "67",
+          "startedEventId": "68",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "70",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "71",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 12000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "70",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "8439"
+        }
+      },
+      {
+        "eventId": "72",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "70",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "73",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "11",
+          "activityType": {
+            "name": "cancelOpenTicketsFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjb3JyZWxhdGlvbklkIjoiY29yci1jci1iIiwiY2hhbmdlUmVxdWVzdElkIjoiY3ItYiIsInNjb3BlIjoiYWxsIiwicmVhc29uIjoid29ya2Zsb3cgY29tcGxldGVkIn0="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "71",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "74",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "73",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "75",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjYW5jZWxsZWQiOjB9"
+              }
+            ]
+          },
+          "scheduledEventId": "73",
+          "startedEventId": "74",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "76",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "77",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 13000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "76",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "9054"
+        }
+      },
+      {
+        "eventId": "78",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "76",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "79",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+        "activityTaskScheduledEventAttributes": {
+          "activityId": "12",
+          "activityType": {
+            "name": "publishEventFn"
+          },
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "header": {},
+          "input": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJ0eXBlIjoiY3Iud29ya2Zsb3cuY29tcGxldGVkIiwiY29ycmVsYXRpb25JZCI6ImNvcnItY3ItYiIsImNoYW5nZVJlcXVlc3RJZCI6ImNyLWIiLCJkYXRhIjp7InBoYXNlc0NvbXBsZXRlZCI6MH0sImV2ZW50SWQiOiJjci1jci1iOjYifQ=="
+              }
+            ]
+          },
+          "scheduleToCloseTimeout": {
+            "seconds": "315360000"
+          },
+          "scheduleToStartTimeout": {
+            "seconds": "315360000"
+          },
+          "startToCloseTimeout": {
+            "seconds": "15"
+          },
+          "heartbeatTimeout": {},
+          "workflowTaskCompletedEventId": "77",
+          "retryPolicy": {
+            "initialInterval": {
+              "seconds": "2"
+            },
+            "backoffCoefficient": 2,
+            "maximumInterval": {
+              "seconds": "60"
+            },
+            "nonRetryableErrorTypes": ["NonRetryable"]
+          }
+        }
+      },
+      {
+        "eventId": "80",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+        "activityTaskStartedEventAttributes": {
+          "scheduledEventId": "79",
+          "identity": "73828@mac02.local",
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "81",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+        "activityTaskCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw="
+                }
+              }
+            ]
+          },
+          "scheduledEventId": "79",
+          "startedEventId": "80",
+          "identity": "73828@mac02.local"
+        }
+      },
+      {
+        "eventId": "82",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+        "workflowTaskScheduledEventAttributes": {
+          "taskQueue": {
+            "name": "preview-lease-sim",
+            "kind": "TASK_QUEUE_KIND_NORMAL"
+          },
+          "startToCloseTimeout": {
+            "seconds": "10"
+          },
+          "attempt": 1
+        }
+      },
+      {
+        "eventId": "83",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+        "workflowTaskStartedEventAttributes": {
+          "scheduledEventId": "82",
+          "identity": "73828@mac02.local",
+          "historySizeBytes": "9689"
+        }
+      },
+      {
+        "eventId": "84",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+        "workflowTaskCompletedEventAttributes": {
+          "scheduledEventId": "82",
+          "identity": "73828@mac02.local",
+          "binaryChecksum": "@temporalio/worker@1.17.2+b782f323cc8b677db44cdffb59e5b71ac1ce216b185ec17a6f32ffbf5ff39be2",
+          "sdkMetadata": {},
+          "meteringMetadata": {}
+        }
+      },
+      {
+        "eventId": "85",
+        "eventTime": {
+          "seconds": "1792250494",
+          "nanos": 14000000
+        },
+        "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED",
+        "workflowExecutionCompletedEventAttributes": {
+          "result": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "eyJjaGFuZ2VSZXF1ZXN0SWQiOiJjci1iIiwiZmluYWxTdGF0dXMiOiJjb21wbGV0ZWQiLCJwaGFzZXNDb21wbGV0ZWQiOjB9"
+              }
+            ]
+          },
+          "workflowTaskCompletedEventId": "83"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,253 @@
+# Production override (production-deploy.md, decision 1: same compose, prod
+# override — the way docker-compose.e2e.yml overlays docker-compose.yml).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
+#
+# What changes vs dev: prod images (built here, not bind-mounted source),
+# NODE_ENV=production, no --inspect, no compose watch, every host port bound
+# to 127.0.0.1 (Tailscale is the only public ingress — decisions 3/4), Grafana
+# anonymous access off, DEPLOY_SHA required (no "dev" default), and a `proxy`
+# (Caddy) + `backup` sidecar that dev never runs. The janitor is the box's, not
+# prod's: docker-compose.box.yml.
+#
+# Host ports: each `127.0.0.1:${PROD_<X>_PORT:-<n>}:<port>`, the default being
+# the number `_prod` has always published. A named production instance
+# (`_prod-2/`, ROGO_ENV=prod — _plans/deploy-instances.md 1.3) sets every one in
+# its own `.env`, with its own ROGO_PROJECT; `_rogo/deploy.sh` refuses it
+# otherwise, and derives its origins and Loki URL from the same keys.
+#
+# Every value below driven by `${VAR:?}` has NO default on purpose — an unset
+# one fails `docker compose config` loudly instead of booting a stack that
+# looks up but is silently misconfigured. Values come from the box's own
+# the environment's own `_<env>/.env`, written into `.deploy/env` by the
+# deployer and its recipe before every compose call.
+
+name: rogo-core-prod
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_POSTGRES_PORT:-19501}:5432"]
+
+  redis:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_REDIS_PORT:-19502}:6379"]
+
+  temporal:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_TEMPORAL_PORT:-19503}:7233"]
+
+  temporal-ui:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_TEMPORAL_UI_PORT:-19504}:8080"]
+
+  api:
+    # The image is named after the commit, locally: `rogo-core-api:<sha>`, the name
+    # `_rogo/deploy.sh` pulls the admin's checked build to (by digest, then
+    # tagged) or builds when there is none — never a registry name, so compose
+    # can only ever run what the recipe put there. `pull_policy: never` keeps
+    # compose from fetching anything behind the recipe's back, and the label is
+    # what the recipe's `prune()` removes images by
+    # (_plans/central-admin/image-registry-and-builder.md, Phase 6).
+    image: rogo-core-api:${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}
+    pull_policy: never
+    build:
+      dockerfile: apps/api/Dockerfile
+      # Not the base's SOURCE_ROOT / DATA_DIR (Dockerfile.dev's): this image takes
+      # them from the container's env at start (docker-entrypoint.sh, step 0).
+      args: !reset {}
+      labels:
+        rogo.image: rogo-core
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LOG_PRETTY: "false"
+      NODE_OPTIONS: ""
+      AUTH_BYPASS: "false"
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-}"
+      SITE_PORT: "4503"
+      SITE_HOST: "0.0.0.0"
+      SITE_TLS_CERT_FILE: "${SITE_TLS_CERT_FILE:-}"
+      SITE_TLS_KEY_FILE: "${SITE_TLS_KEY_FILE:-}"
+      SITE_TLS_CA_FILE: "${SITE_TLS_CA_FILE:-}"
+      WEB_ORIGIN: "${PUBLIC_URL:?PUBLIC_URL is required}"
+      DEPLOY_SHA: "${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}"
+      # The instance this stack is (_plans/deploy-instances.md 1.3), exported by
+      # the deployer as DEPLOY_SHA is; empty when nothing handed one over.
+      ROGO_INSTANCE_ID: "${ROGO_INSTANCE_ID:-}"
+      ROGO_INSTANCE_NAME: "${ROGO_INSTANCE_NAME:-}"
+      # The one endpoint reachable from the public internet (via the funnel).
+      # The dev default (`dev-webhook-secret`) would leave it unsigned in
+      # prod — refuse to boot instead.
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:?GITHUB_WEBHOOK_SECRET is required in production}"
+    ports: !override ["127.0.0.1:${PROD_SITE_API_PORT:-19511}:4503"]
+    # The base file's `env_file: .env` resolves against the PROJECT directory,
+    # which for a prod deploy is the build worktree (`.deploy/builds/<sha>`) —
+    # a git checkout with no `.env` in it, and deliberately so: the folder-root
+    # `.env` is the dev stack's. Point it at prod's own file instead. `!override`
+    # because compose APPENDS env_file lists on merge, which would keep the
+    # unresolvable `.env` in the list.
+    env_file: !override
+      - ${PROD_ENV_FILE:?PROD_ENV_FILE is required — set by the deployer / _rogo/deploy.sh}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes: !override
+      - ${ROGO_GIT_DATA:?ROGO_GIT_DATA is required}:${ROGO_DATA_DIR:?ROGO_DATA_DIR is required}
+      - ./_docs/prompts:${ROGO_DATA_DIR:?ROGO_DATA_DIR is required}/prompts:ro
+      # SOURCE_ROOT's backing. The per-GOVERNED-PRODUCT `_repos` binds are
+      # appended from `_prod/mounts.yml` by the recipe (`compose_pin`), never
+      # written here: which products a box governs is that box's fact, not the
+      # image's. Without them a stack can still clone `file://` fixtures.
+      - ${ROGO_SOURCE_VOLUME:-source_data}:${ROGO_SOURCE_ROOT:?ROGO_SOURCE_ROOT is required}
+      # The instance folder's `admin/`, where the admin's agent writes this
+      # instance's deployment snapshot (`deployment.json`). Read-only, and a
+      # DIRECTORY: the admin replaces the file atomically (temp file + mv), which
+      # a single-file bind would pin to the old inode. The recipe creates it
+      # (_plans/deploy-instances.md 3.2). The api alone reads it.
+      - ${ROGO_ADMIN_DIR:?ROGO_ADMIN_DIR is required — set by _rogo/deploy.sh}:/run/rogo/admin:ro
+    develop: !reset null
+
+  worker:
+    # The api's image, by the api's name (above).
+    image: rogo-core-api:${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}
+    pull_policy: never
+    build:
+      dockerfile: apps/api/Dockerfile
+      labels:
+        rogo.image: rogo-core
+    command: ["node", "apps/api/dist/src/worker.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LOG_PRETTY: "false"
+      NODE_OPTIONS: ""
+      AUTH_BYPASS: "false"
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-}"
+      WEB_ORIGIN: "${PUBLIC_URL:?PUBLIC_URL is required}"
+      DEPLOY_SHA: "${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}"
+      ROGO_INSTANCE_ID: "${ROGO_INSTANCE_ID:-}"
+      ROGO_INSTANCE_NAME: "${ROGO_INSTANCE_NAME:-}"
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:?GITHUB_WEBHOOK_SECRET is required in production}"
+    env_file: !override
+      - ${PROD_ENV_FILE:?PROD_ENV_FILE is required — set by the deployer / _rogo/deploy.sh}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Docker-outside-of-Docker, for the leftover reaper: it lists and removes the
+    # Docker objects this stack's CRs left behind (DockerCliCrObjects, over the
+    # host's socket), and a governed repo's preview on this box
+    # (`apps/api/scripts/preview/deploy-local.sh`) would use it too — the same
+    # grant worker-develop has (docker-compose.develop.yml). The socket is
+    # root:docker 0660, so the container user joins the box's docker group.
+    group_add: ["${ROGO_DOCKER_GID:?the boxs docker group id - stat -c %g /var/run/docker.sock}"]
+    volumes: !override
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${ROGO_GIT_DATA:?ROGO_GIT_DATA is required}:${ROGO_DATA_DIR:?ROGO_DATA_DIR is required}
+      - ./_docs/prompts:${ROGO_DATA_DIR:?ROGO_DATA_DIR is required}/prompts:ro
+      # SOURCE_ROOT's backing. The per-GOVERNED-PRODUCT `_repos` binds are
+      # appended from `_prod/mounts.yml` by the recipe (`compose_pin`), never
+      # written here: which products a box governs is that box's fact, not the
+      # image's. Without them a stack can still clone `file://` fixtures.
+      - ${ROGO_SOURCE_VOLUME:-source_data}:${ROGO_SOURCE_ROOT:?ROGO_SOURCE_ROOT is required}
+
+  web:
+    # `rogo-core-web:<sha>`, for the api's reasons (above).
+    image: rogo-core-web:${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}
+    pull_policy: never
+    build:
+      dockerfile: apps/web/Dockerfile
+      labels:
+        rogo.image: rogo-core
+    restart: unless-stopped
+    environment:
+      NODE_OPTIONS: ""
+      AUTH_BYPASS: "false"
+      # Browser-facing URLs, read at run time (apps/web/src/env.ts).
+      BROWSER_API_URL: "${PUBLIC_URL:?PUBLIC_URL is required}"
+      # Grafana is served on the tailnet at the port number it publishes here.
+      BROWSER_GRAFANA_URL: "${PUBLIC_URL:?PUBLIC_URL is required}:${PROD_GRAFANA_PORT:-19510}"
+      APP_BASE_URL: "${PUBLIC_URL:?PUBLIC_URL is required}"
+      WEB_ORIGIN: "${PUBLIC_URL:?PUBLIC_URL is required}"
+      # The web's own build identity (_plans/deploy-instances.md 3.3): the web
+      # reports it to the api, so a mixed api/web pair is shown as mixed.
+      DEPLOY_SHA: "${DEPLOY_SHA:?DEPLOY_SHA is required — set by the deployer / _rogo/deploy.sh}"
+      ROGO_INSTANCE_ID: "${ROGO_INSTANCE_ID:-}"
+      ROGO_INSTANCE_NAME: "${ROGO_INSTANCE_NAME:-}"
+    env_file: !override
+      - ${PROD_ENV_FILE:?PROD_ENV_FILE is required — set by the deployer / _rogo/deploy.sh}
+    ports: !override []
+    volumes: !override []
+    develop: !reset null
+
+  # Caddy — the ONE origin (decision 3). Bound to 127.0.0.1 only; Tailscale
+  # (`tailscale serve 443 → 127.0.0.1:8080`, decision 3/4) is what makes it
+  # reachable, on the tailnet plus the one funneled webhook path.
+  proxy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${PROD_PROXY_PORT:-19500}:8080"
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    networks: [rogo]
+
+  # Daily `pg_dump -Fc`, pruned to the last 14 (decision: restore drill in
+  # Phase 5; the deployer also dumps before every migration (`~/bin/rogo-deploy`)
+  # step 5). A container loop, not cron/launchd, so the same image runs
+  # unchanged on mac02 or any other box (portability rules).
+  backup:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: rogo
+      PGPASSWORD: rogo
+      PGDATABASE: rogo
+    volumes:
+      - ${BACKUP_DIR:?BACKUP_DIR is required}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        while true; do
+          stamp=$$(date +%Y%m%dT%H%M%S)
+          echo "backup: dumping rogo-$$stamp.dump"
+          pg_dump -Fc -f "/backups/rogo-$$stamp.dump"
+          ls -1t /backups/rogo-*.dump | tail -n +15 | xargs -r rm --
+          sleep 86400
+        done
+    networks: [rogo]
+
+  loki:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_LOKI_PORT:-19505}:3100"]
+
+  alloy:
+    restart: unless-stopped
+
+  tempo:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:${PROD_TEMPO_PORT:-19506}:3200"
+      - "127.0.0.1:${PROD_TEMPO_OTLP_HTTP_PORT:-19507}:4318"
+      - "127.0.0.1:${PROD_TEMPO_OTLP_GRPC_PORT:-19508}:4317"
+
+  prometheus:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:${PROD_PROMETHEUS_PORT:-19509}:9090"]
+
+  grafana:
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}"
+      GRAFANA_ROGO_RO_PASSWORD: "${GRAFANA_ROGO_RO_PASSWORD:?GRAFANA_ROGO_RO_PASSWORD is required}"
+    ports: !override ["127.0.0.1:${PROD_GRAFANA_PORT:-19510}:3000"]

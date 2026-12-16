@@ -1,0 +1,296 @@
+{
+  "source": {
+    "delivery": "cr-23-shaped-readme-only",
+    "plan": "P1/S1: README.md",
+    "tree": "readme-one-line",
+    "generation": 1
+  },
+  "disposition": "phase-2",
+  "input": {
+    "packageManager": "pnpm",
+    "checks": [
+      {
+        "name": "check",
+        "command": "pnpm check",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "src/unrelated.ts: diagnostic suggestion"
+      }
+    ]
+  },
+  "completion": {
+    "checkId": "developer.repo-checks-pass",
+    "assessment": {
+      "transition": "finish_attempt",
+      "targetAttempt": null,
+      "binding": {
+        "generation": null,
+        "deliveries": [],
+        "deliveryDigests": [],
+        "planRevision": null,
+        "tree": null,
+        "treeExclusion": null,
+        "verificationProfile": "completion",
+        "verificationFingerprint": null,
+        "settings": null,
+        "commands": ["pnpm check"],
+        "environment": null,
+        "conditionSetRevision": null
+      },
+      "inputDigest": "515093e0b4896f83",
+      "subjectDigest": "c1fdff4d1bbb0ce5",
+      "eligible": false,
+      "unresolved": [
+        {
+          "reasonId": "verification.condition_failed",
+          "conditionId": "verification.command:0@unbound",
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "permittedWork": [],
+          "evidence": {
+            "conditionId": "verification.command:0@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "unknown",
+            "reason": "verification.attribution_unknown: pnpm check failed; attribution is not proved",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          }
+        }
+      ],
+      "advisory": [],
+      "authorizations": [],
+      "conditions": [
+        {
+          "id": "verification.command:0@unbound",
+          "source": {
+            "kind": "verification",
+            "id": "pnpm check",
+            "revision": "unbound"
+          },
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "transitions": ["finish_attempt", "approve_delivery", "close_phase", "approve_aggregate"],
+          "proof": "execution",
+          "enforcement": "mandatory",
+          "admission": "existing",
+          "unknown": "block",
+          "permittedWork": []
+        }
+      ],
+      "evidence": [
+        {
+          "conditionId": "verification.command:0@unbound",
+          "sourceRecordId": null,
+          "receiptId": null,
+          "state": "failed",
+          "attribution": "unknown",
+          "reason": "verification.attribution_unknown: pnpm check failed; attribution is not proved",
+          "binding": {
+            "generation": null,
+            "deliveries": [],
+            "deliveryDigests": [],
+            "planRevision": null,
+            "tree": null,
+            "treeExclusion": null,
+            "verificationProfile": "completion",
+            "verificationFingerprint": null,
+            "settings": null,
+            "commands": ["pnpm check"],
+            "environment": null,
+            "conditionSetRevision": null
+          }
+        }
+      ]
+    },
+    "handoffOnRepeat": {
+      "kind": "handoff_incomplete",
+      "assessment": {
+        "transition": "finish_attempt",
+        "targetAttempt": null,
+        "binding": {
+          "generation": null,
+          "deliveries": [],
+          "deliveryDigests": [],
+          "planRevision": null,
+          "tree": null,
+          "treeExclusion": null,
+          "verificationProfile": "completion",
+          "verificationFingerprint": null,
+          "settings": null,
+          "commands": ["pnpm check"],
+          "environment": null,
+          "conditionSetRevision": null
+        },
+        "inputDigest": "515093e0b4896f83",
+        "subjectDigest": "c1fdff4d1bbb0ce5",
+        "eligible": false,
+        "unresolved": [
+          {
+            "reasonId": "verification.condition_failed",
+            "conditionId": "verification.command:0@unbound",
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "permittedWork": [],
+            "evidence": {
+              "conditionId": "verification.command:0@unbound",
+              "sourceRecordId": null,
+              "receiptId": null,
+              "state": "failed",
+              "attribution": "unknown",
+              "reason": "verification.attribution_unknown: pnpm check failed; attribution is not proved",
+              "binding": {
+                "generation": null,
+                "deliveries": [],
+                "deliveryDigests": [],
+                "planRevision": null,
+                "tree": null,
+                "treeExclusion": null,
+                "verificationProfile": "completion",
+                "verificationFingerprint": null,
+                "settings": null,
+                "commands": ["pnpm check"],
+                "environment": null,
+                "conditionSetRevision": null
+              }
+            }
+          }
+        ],
+        "advisory": [],
+        "authorizations": [],
+        "conditions": [
+          {
+            "id": "verification.command:0@unbound",
+            "source": {
+              "kind": "verification",
+              "id": "pnpm check",
+              "revision": "unbound"
+            },
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "transitions": [
+              "finish_attempt",
+              "approve_delivery",
+              "close_phase",
+              "approve_aggregate"
+            ],
+            "proof": "execution",
+            "enforcement": "mandatory",
+            "admission": "existing",
+            "unknown": "block",
+            "permittedWork": []
+          }
+        ],
+        "evidence": [
+          {
+            "conditionId": "verification.command:0@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "unknown",
+            "reason": "verification.attribution_unknown: pnpm check failed; attribution is not proved",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          }
+        ]
+      }
+    },
+    "message": "The repository checks have unresolved evidence:\n\n$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion\n\npnpm check failed; attribution is not proved\n\nDiagnose only the failing command within the accepted plan's scope. Repair an in-scope regression only when its cause is demonstrated. Diagnostic suggestions do not authorize edits to other files. Then call `submit_file_changes` again so the report lists every file you changed."
+  },
+  "managed": {
+    "status": "success",
+    "outputData": {
+      "shape": "system_result",
+      "summary": "verification failed",
+      "decision": "rejected",
+      "comments": "$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion",
+      "packageManager": "pnpm",
+      "checks": [
+        {
+          "name": "check",
+          "command": "pnpm check",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "src/unrelated.ts: diagnostic suggestion"
+        }
+      ],
+      "verification": {
+        "outcome": "failed",
+        "findings": [
+          {
+            "kind": "unknown",
+            "reasonId": "verification.attribution_unknown",
+            "reason": "pnpm check failed; attribution is not proved",
+            "action": "diagnose",
+            "check": {
+              "name": "check",
+              "command": "pnpm check",
+              "ok": false,
+              "exitCode": 1,
+              "outputTail": "src/unrelated.ts: diagnostic suggestion"
+            }
+          }
+        ],
+        "reason": "pnpm check failed; attribution is not proved"
+      }
+    },
+    "artifacts": []
+  },
+  "invocations": [
+    {
+      "consumer": "completion",
+      "options": {
+        "timeoutMs": 300000
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "limits": {
+          "installMs": 300000,
+          "lintMs": 3000000,
+          "commandMs": 300000,
+          "requiredScriptMs": 1200000
+        },
+        "changeRequestId": "cr-23-shaped"
+      }
+    }
+  ]
+}

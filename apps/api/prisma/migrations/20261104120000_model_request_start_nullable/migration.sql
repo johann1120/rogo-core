@@ -1,0 +1,23 @@
+-- Model request start nullable (CR-15): a harness that records no real start for a request (Codex's
+-- rollout token_usage records carry none) stores NULL in `started_at`, never an epoch or a guess.
+-- `request_index` is then the order, and the request adds no model time or overlap to a timing read.
+--
+-- Additive only: one DROP NOT NULL in the migration's own transaction. No row is rewritten, nothing
+-- is back-filled, the column keeps its name, its timestamptz type and the (provider, started_at)
+-- index, and there is no down migration. Prisma's `_prisma_migrations` ledger applies it once; a
+-- failure leaves the column as it was (the failed record is resolved as `_docs/deploy.md`,
+-- "A failed migration", says).
+--
+-- Release note — CR-15 rollback boundary (BC1):
+--   * Expand, then enable. The build carrying this migration and its null-safe readers (the trace
+--     store, run capture, the CR timing report and store) is the minimum reader build. It runs in
+--     BOTH the api and the worker before the Codex producer (CR-15 phase 2) is enabled.
+--   * Old producers stay compatible: they write a start, which the relaxed column accepts, and no
+--     workflow command, activity signature, history shape or WORKFLOW_VERSION changes.
+--   * Once any row has a NULL `started_at`, a rollback reverts ONLY the producer (the two Codex
+--     adapter files). The relaxed column and the null-safe readers stay.
+--   * Never reinstate NOT NULL, never reverse this migration, never back-fill a start. A rollback
+--     to a build before the reader build would throw on the first NULL start; roll forward with a
+--     fix instead.
+
+ALTER TABLE "agent_execution"."model_requests" ALTER COLUMN "started_at" DROP NOT NULL;

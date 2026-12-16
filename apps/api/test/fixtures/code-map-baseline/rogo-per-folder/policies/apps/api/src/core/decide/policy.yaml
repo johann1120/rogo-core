@@ -1,0 +1,19 @@
+# Defines `deciding-with-a-model` (_plans/jev/jev-pilots-implementation.md 1.6): the shallowest
+# folder naming the id; the decision model's adapters and its log join it in Phase 2.
+functionalArea: deciding-with-a-model
+name: Deciding with a model
+purpose: >
+  Decide: typed questions about one state put to a decision model (a System One model such as
+  TypeSafe's Jev), answered with a probability per option, never with text. One service every
+  pilot reuses - no change request step, no worktree, no harness. Every call is claimed and
+  recorded by its subject, scrubbed and capped first, and nothing acts on an answer until a
+  threshold fitted on its own model's labels says it may.
+features:
+  - "Choice, Score and yes/no questions, answered with their probabilities"
+  - "A suggestion beside a park, a record beside a gate and a run, never an action on its own"
+  - "Which model answers each purpose, and what happens when it cannot"
+  - "Labels from people and outcomes, and the report that fits a threshold"
+# Evidence: answers are advisory or shadow until a reviewed threshold acts
+# (rule.decision-model-never-sole-gate); a wrong answer costs a person ignoring it, but the state
+# sent leaves the box, so what is in it matters.
+risk: medium

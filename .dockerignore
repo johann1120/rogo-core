@@ -1,0 +1,23 @@
+# Never part of a build context: every image runs its own `pnpm install`, and
+# host node_modules carry macOS-native binaries plus pnpm's symlink store.
+**/node_modules
+.git
+# harness-runtimes/ (installed into the api image by scripts/harness-runtimes.sh):
+# host installs, state a runtime writes, build output the image produces.
+harness-runtimes/*/node_modules
+# dsh writes its `profiles/` at boot (the image's install.sh dry boot writes its
+# own). Copied in from a clone, it made the harness layer differ between the
+# clone and a fresh CR worktree, so local and e2e could not share it.
+harness-runtimes/*/profiles
+harness-runtimes/*/sessions
+harness-runtimes/*/sessions-rogo
+harness-runtimes/*/storages
+harness-runtimes/*/.credentials.yaml
+harness-runtimes/*/.anonymous-user-id
+harness-runtimes/*/.env
+
+**/.env
+**/.env.*
+.claude
+.codex
+.mcp.json

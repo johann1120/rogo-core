@@ -1,0 +1,9 @@
+# Folders below, by what they hold:
+#   execution/ — Running an implementation agent and gathering the context it is given.
+functionalAreas: [execution]
+# Evidence: CLAUDE.md's release gate names `infrastructure/agents/` — a change here ships only
+# after `pnpm cr:test` reports PASS.
+rigor: full
+risk: high
+files:
+  cr-intake/FileIntakePrompts.ts: { functionalAreas: [cr-intake] }

@@ -1,0 +1,258 @@
+import type {
+  SiteQuestionAnswer,
+  SiteQuestionAnswersBody,
+  SiteRequestQuestion,
+  SiteRequestQuestions,
+} from '@rogo/site-api';
+import {
+  IntakeActionError,
+  type IntakeActions,
+  type IntakeQuestionFacts,
+} from '../../../change-requests/core/ports/IntakeActions.port.js';
+import { sha256 } from '../../../shared/core/domain/content-digest.js';
+import type {
+  ForwardedQuestion,
+  ForwardedQuestions,
+} from '../../../work-tracking/core/ports/ForwardedQuestions.port.js';
+import type { SiteRequests, SiteWorkPlace } from './site-requests.js';
+import { SiteWriteRefused, type SiteWriter } from './site-writes.js';
+
+export interface SiteQuestionsDeps {
+  requests: () => Pick<SiteRequests, 'one'>;
+  intake: () => Pick<IntakeActions, 'waitingQuestions' | 'questions' | 'answer'>;
+  forwarded: () => Pick<ForwardedQuestions, 'openOf' | 'ofWorkItem' | 'answer'>;
+}
+
+type Target = { from: 'intake'; intakeId: string; questionId: string } | { from: 'delivery' };
+
+interface Open {
+  requestId: string;
+  question: SiteRequestQuestion;
+  target: Target;
+}
+
+type Given = { choiceId: string } | { text: string } | null;
+
+const INTAKE_KEY = /^i\.([0-9a-f-]{36})\.([\w-]{1,10})$/;
+const FORWARDED_KEY = /^f\.([0-9a-f-]{36})$/;
+
+function intakeKey(question: Pick<IntakeQuestionFacts, 'intakeId' | 'id'>): string {
+  return `i.${question.intakeId}.${question.id}`;
+}
+
+function forwardedKey(question: Pick<ForwardedQuestion, 'id'>): string {
+  return `f.${question.id}`;
+}
+
+function ofIntake(question: IntakeQuestionFacts): Open {
+  return {
+    requestId: question.workItemId,
+    target: { from: 'intake', intakeId: question.intakeId, questionId: question.id },
+    question: {
+      id: intakeKey(question),
+      source: 'intake',
+      text: question.question,
+      why: question.why,
+      choices: question.choices,
+      askedAt: question.askedAt,
+    },
+  };
+}
+
+function ofForwarded(question: ForwardedQuestion): Open {
+  return {
+    requestId: question.workItemId,
+    target: { from: 'delivery' },
+    question: {
+      id: forwardedKey(question),
+      source: 'delivery',
+      text: question.text,
+      why: question.why,
+      choices: question.choices,
+      askedAt: question.forwardedAt.toISOString(),
+    },
+  };
+}
+
+function productBatches(waiting: readonly IntakeQuestionFacts[]): IntakeQuestionFacts[] {
+  const technical = new Set(
+    waiting.filter((question) => question.level !== 'product').map((q) => q.intakeId),
+  );
+  return waiting.filter((question) => !technical.has(question.intakeId));
+}
+
+export function siteQuestionsVersion(
+  questions: readonly Pick<SiteRequestQuestion, 'id'>[],
+): string {
+  const ids = questions.map((question) => question.id).toSorted((a, b) => a.localeCompare(b));
+  return sha256(ids.join('\n')).slice(0, 16);
+}
+
+function batchOf(open: readonly Open[]): SiteRequestQuestions {
+  const questions = open.map((entry) => entry.question);
+  return { version: siteQuestionsVersion(questions), questions };
+}
+
+function givenOf(answer: SiteQuestionAnswer): Given {
+  if (answer.choiceId !== undefined) return { choiceId: answer.choiceId };
+  return answer.text === undefined ? null : { text: answer.text };
+}
+
+function sameGiven(a: Given, b: Given): boolean {
+  if (a === null || b === null) return false;
+  if ('choiceId' in a) return 'choiceId' in b && a.choiceId === b.choiceId;
+  return 'text' in b && a.text === b.text;
+}
+
+function intakeGiven(answer: IntakeQuestionFacts['answer']): Given {
+  if (answer === null || 'useRecommendation' in answer) return null;
+  return 'optionId' in answer ? { choiceId: answer.optionId } : { text: answer.text };
+}
+
+export class SiteQuestions {
+  constructor(private readonly deps: SiteQuestionsDeps) {}
+
+  private async openOf(customerId: string, requestIds: readonly string[]): Promise<Open[]> {
+    if (requestIds.length === 0) return [];
+    const [waiting, forwarded] = await Promise.all([
+      this.deps.intake().waitingQuestions(customerId, requestIds),
+      this.deps.forwarded().openOf(customerId, requestIds),
+    ]);
+    return [
+      ...productBatches(waiting).map((question) => ofIntake(question)),
+      ...forwarded.map((question) => ofForwarded(question)),
+    ];
+  }
+
+  async asking(customerId: string, requestIds: readonly string[]): Promise<Set<string>> {
+    const open = await this.openOf(customerId, requestIds);
+    return new Set(open.map((entry) => entry.requestId));
+  }
+
+  private async request(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<string[]> {
+    const found = await this.deps.requests().one(place, by.personId, id);
+    if (!found) throw new SiteWriteRefused('NOT_FOUND');
+    return found.kind === 'idea' ? [] : [found.id];
+  }
+
+  async open(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<SiteRequestQuestions> {
+    return batchOf(await this.openOf(place.customerId, await this.request(place, by, id)));
+  }
+
+  private async stored(customerId: string, requestId: string): Promise<Map<string, Given>> {
+    const forwarded = await this.deps.forwarded().ofWorkItem(customerId, requestId);
+    return new Map(forwarded.map((question) => [forwardedKey(question), question.answer]));
+  }
+
+  private async storedIntake(customerId: string, key: string): Promise<Given> {
+    const [, intakeId, questionId] = INTAKE_KEY.exec(key) ?? [];
+    if (intakeId === undefined) return null;
+    try {
+      const questions = await this.deps.intake().questions(intakeId, customerId);
+      const held = questions.find((question) => question.id === questionId);
+      return held === undefined ? null : intakeGiven(held.answer);
+    } catch (error) {
+      if (error instanceof IntakeActionError && error.status < 500) return null;
+      throw error;
+    }
+  }
+
+  private async repeated(
+    customerId: string,
+    requestId: string,
+    answers: readonly SiteQuestionAnswer[],
+  ): Promise<boolean> {
+    const forwarded = await this.stored(customerId, requestId);
+    const same = await Promise.all(
+      answers.map(async (answer) => {
+        const held = FORWARDED_KEY.test(answer.questionId)
+          ? (forwarded.get(answer.questionId) ?? null)
+          : await this.storedIntake(customerId, answer.questionId);
+        return sameGiven(givenOf(answer), held);
+      }),
+    );
+    return same.every(Boolean);
+  }
+
+  private checked(open: readonly Open[], answers: readonly SiteQuestionAnswer[]) {
+    const given = new Map(answers.map((answer) => [answer.questionId, answer]));
+    const whole =
+      given.size === answers.length &&
+      given.size === open.length &&
+      open.every((entry) => given.has(entry.question.id));
+    if (!whole) throw new SiteWriteRefused('INVALID', 'partial_answers');
+    for (const { question } of open) {
+      const choiceId = given.get(question.id)?.choiceId;
+      if (choiceId !== undefined && !question.choices.some((choice) => choice.id === choiceId))
+        throw new SiteWriteRefused('INVALID', 'unknown_choice');
+    }
+    return given;
+  }
+
+  private async write(
+    customerId: string,
+    by: SiteWriter,
+    open: readonly Open[],
+    given: ReadonlyMap<string, SiteQuestionAnswer>,
+  ): Promise<void> {
+    const byIntake = new Map<string, { questionId: string; optionId?: string; text?: string }[]>();
+    for (const { question, target } of open) {
+      if (target.from !== 'intake') continue;
+      const answer = given.get(question.id);
+      const items = byIntake.get(target.intakeId) ?? [];
+      items.push({
+        questionId: target.questionId,
+        ...(answer?.choiceId === undefined
+          ? { text: answer?.text ?? '' }
+          : { optionId: answer.choiceId }),
+      });
+      byIntake.set(target.intakeId, items);
+    }
+    for (const [intakeId, items] of byIntake)
+      await this.deps.intake().answer(intakeId, customerId, items, by.actor.sub);
+    for (const { question, target } of open) {
+      const answer = givenOf(given.get(question.id) ?? { questionId: question.id });
+      const [, id] = FORWARDED_KEY.exec(question.id) ?? [];
+      if (target.from !== 'delivery' || answer === null || id === undefined) continue;
+      await this.deps.forwarded().answer(customerId, id, answer, by.actor.sub);
+    }
+  }
+
+  async answer(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    body: Pick<SiteQuestionAnswersBody, 'version' | 'answers'>,
+  ): Promise<SiteRequestQuestions> {
+    const requestIds = await this.request(place, by, id);
+    const open = await this.openOf(place.customerId, requestIds);
+    const current = batchOf(open);
+    if (body.version !== current.version) {
+      const [requestId] = requestIds;
+      if (
+        requestId !== undefined &&
+        (await this.repeated(place.customerId, requestId, body.answers))
+      )
+        return current;
+      throw new SiteWriteRefused('INVALID', 'stale_version');
+    }
+    const given = this.checked(open, body.answers);
+    await this.write(place.customerId, by, open, given);
+    return batchOf(await this.openOf(place.customerId, requestIds));
+  }
+}
+
+let implementation: SiteQuestions | undefined;
+
+export function registerSiteQuestions(service: SiteQuestions): void {
+  implementation = service;
+}
+
+export function getSiteQuestions(): SiteQuestions {
+  if (!implementation) throw new Error('SiteQuestions not wired');
+  return implementation;
+}
+
+export function resetSiteQuestions(): void {
+  implementation = undefined;
+}

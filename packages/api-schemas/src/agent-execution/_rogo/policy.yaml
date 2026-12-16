@@ -1,0 +1,8 @@
+# The `agent-execution` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [agent-execution]
+files:
+  activity-assignment.ts: { functionalAreas: [assignments] }
+  agent.ts: { functionalAreas: [agents] }
+  interactive-ticket.ts: { functionalAreas: [interactive-tickets] }
+  session-event.ts: { functionalAreas: [sessions] }

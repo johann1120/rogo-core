@@ -1,0 +1,24 @@
+# Defines the `observability` area. It lives here, not in a nicer-sounding
+# folder, because the compiler takes the SHALLOWEST folder naming an id and,
+# at equal depth, the alphabetically first — and docker/alloy sorts before
+# docker/grafana, docker/loki, docker/prometheus, docker/tempo and
+# packages/audit-events. Every other observability folder joins with the id only.
+functionalArea: observability
+name: Observability
+purpose: >
+  Seeing what the running system is doing: every container's logs in Loki, every
+  request as a trace in Tempo, rate/error/latency metrics in Prometheus, all of it
+  correlated by one id and read in Grafana or with `pnpm logs`. Described in
+  _docs/observability-framework.md.
+features:
+  - Finding every log line of one request, browser to database, by its correlation id
+  - Following one request as a trace across the api, the worker and the agent's turns
+  - Seeing rate, errors and latency per service and per customer, with the service graph
+  - Shipping every container's logs to Loki with 30-day retention, on every stack
+  - Grafana dashboards and alert rules provisioned from files, never edited by hand
+  - Reading logs from the terminal with `pnpm logs errors | <service> | grep | corr | audit`
+crossCutting: true
+# Evidence for risk: the Alloy config is what routes the audit facts to the
+# record and keeps the labels `scripts/logs.sh` and the e2e legibility spec
+# query; a wrong edit loses lines silently (audit-pipeline plan, Phase 3 notes).
+risk: medium

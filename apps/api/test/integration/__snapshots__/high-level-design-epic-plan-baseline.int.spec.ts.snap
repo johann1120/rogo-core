@@ -1,0 +1,146 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the high-level design baseline: an old-shape Epic plan, continue as an Epic > 0.3 — an old-shape Epic plan > approval re-parses it, creates both change requests and records the plan with their ids 1`] = `
+{
+  "components": [
+    {
+      "change": "changed",
+      "functionalAreaId": "invoicing",
+      "implementedBy": [
+        "<C1>",
+      ],
+      "key": "K1",
+      "name": "Ledger",
+      "repositoryId": "00000000-0000-4000-8000-000000000005",
+      "role": "Records invoices, payments and now refunds.",
+    },
+    {
+      "change": "changed",
+      "implementedBy": [
+        "<C2>",
+      ],
+      "key": "K2",
+      "name": "Admin reports",
+      "repositoryId": "00000000-0000-4000-8000-0000000000c2",
+      "role": "Lists what happened for the admin.",
+    },
+    {
+      "change": "new",
+      "implementedBy": [
+        "<C1>",
+      ],
+      "key": "K3",
+      "name": "Refund button",
+      "repositoryId": "00000000-0000-4000-8000-000000000005",
+      "role": "Where a customer asks for a refund.",
+    },
+  ],
+  "contracts": [
+    {
+      "between": [
+        "K1",
+        "K2",
+      ],
+      "honouredBy": [
+        "<C1>",
+        "<C2>",
+      ],
+      "key": "T1",
+      "what": "The ledger tells the admin each refund: its invoice, amount and state.",
+    },
+  ],
+  "designDecisions": [
+    {
+      "alternatives": [
+        {
+          "option": "A refunds service of its own",
+          "whyNot": "One more store for one record.",
+        },
+      ],
+      "chosen": "In the ledger, beside the invoice",
+      "concerns": [
+        "<C1>",
+        "<C2>",
+      ],
+      "decision": "Where refunds are recorded",
+      "key": "ED1",
+    },
+    {
+      "alternatives": [
+        {
+          "option": "An event per refund",
+          "whyNot": "Nothing else listens.",
+        },
+      ],
+      "chosen": "It reads the ledger",
+      "concerns": [
+        "<C2>",
+      ],
+      "decision": "How the admin learns of a refund",
+      "key": "ED2",
+    },
+  ],
+  "entities": [
+    {
+      "key": "N1",
+      "lifecycle": "Requested, then settled or failed; never reopened.",
+      "meaning": "Money returned against one paid invoice.",
+      "name": "Refund",
+      "owner": "K1",
+    },
+  ],
+  "goals": [
+    "A customer can be refunded in full.",
+    "The admin sees every refund.",
+  ],
+  "nonGoals": [
+    "Partial refunds.",
+  ],
+  "quality": {
+    "cost": [
+      "Nothing changes for cost.",
+    ],
+    "operations": [
+      "A failed refund is visible in the admin.",
+    ],
+    "security": [
+      "Only the account owner can ask for a refund.",
+    ],
+  },
+  "relations": [
+    {
+      "from": "K3",
+      "to": "K1",
+      "what": "Asks the ledger for a refund.",
+    },
+    {
+      "from": "K2",
+      "to": "K1",
+      "what": "Reads the refunds.",
+    },
+  ],
+  "risks": [
+    {
+      "mitigation": "A refunded invoice refuses a second refund.",
+      "risk": "A refund is paid twice.",
+    },
+  ],
+  "rollout": [
+    "The ledger lands first; the admin list after it.",
+  ],
+  "waves": [
+    {
+      "changeRequests": [
+        "<C1>",
+      ],
+      "why": "The ledger records refunds first.",
+    },
+    {
+      "changeRequests": [
+        "<C2>",
+      ],
+      "why": "The admin lists what C1 records.",
+    },
+  ],
+}
+`;

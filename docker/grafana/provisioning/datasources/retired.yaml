@@ -1,0 +1,8 @@
+# Datasources retired with rogo-admin (_plans/cr-retro/run-audit-service.md, 6.3). Removing a
+# provisioning file leaves its datasource in Grafana's database, so each is named here to be
+# deleted from every Grafana that loaded it.
+apiVersion: 1
+
+deleteDatasources:
+  - name: Admin (audit)
+    orgId: 1

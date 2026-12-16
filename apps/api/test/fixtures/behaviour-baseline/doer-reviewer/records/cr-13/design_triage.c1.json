@@ -1,0 +1,380 @@
+{
+  "id": "e5d03cd0-b6e5-475a-981d-a700889a4f01",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "design_triage",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {},
+    "activityType": "design_triage",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "depth": "full",
+    "shape": "structured",
+    "payload": {
+      "rigor": {
+        "readings": [
+          {
+            "area": "pane",
+            "rigor": null
+          },
+          {
+            "area": "web-ui-kit",
+            "rigor": null
+          }
+        ],
+        "judgedWithoutDeclaredClass": true
+      },
+      "risks": [
+        {
+          "kind": "other",
+          "risk": "Blocking on all pendingFields can strand new-item creation when a suggestion targets an empty folded field or a choice without Accept/Dismiss controls.",
+          "location": "apps/web/src/work-tracking/features/work-items/PaneText.tsx; apps/web/src/work-tracking/features/work-items/PaneProperties.tsx"
+        },
+        {
+          "kind": "coupling",
+          "risk": "The new footer jump must coordinate pane order and scroll containment with AssistedField’s Accept target without selecting another mounted consumer.",
+          "location": "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx; apps/web/src/shared/components/form-assist/AssistedField.tsx"
+        },
+        {
+          "kind": "other",
+          "risk": "The unsaved guard calls save.submit directly, so guarding only Create and shortcuts can still create a new item with pending suggestions during Save-on-leave.",
+          "location": "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx"
+        },
+        {
+          "kind": "coupling",
+          "risk": "Shared Accept styling also affects conflict resolution, whose Accept hands text over without approving the conflict.",
+          "location": "apps/web/src/change-requests/components/cr-detail/base-conflict/ConflictPane.tsx"
+        }
+      ],
+      "request": {
+        "restated": [
+          "Block new work item creation while Assist suggestions wait, and show a clickable count that leads to the first waiting field.",
+          "Focus that field’s Accept button and make Accept primary, keeping Dismiss and Show current ghost.",
+          "Restore normal creation after suggestions are settled, retaining click-time required-field validation."
+        ]
+      },
+      "verdict": {
+        "depth": "full",
+        "reason": [
+          "Criterion 2 requires full design: making every pending suggestion reachable needs a choice between revealing existing controls and adding suggestion handling for fields without AssistedField.",
+          "paneAssist.ts advertises folded text and kind-specific choices, while PaneText.tsx hides empty folded fields and PaneProperties.tsx renders choices without AssistedField.",
+          "Focus can use pane-scoped DOM discovery or explicit refs, with different coupling to AssistedField and form order that alternatives must explain.",
+          "Criteria 1 and 3 do not apply to the proposed presentation scope: no persisted shape or published API contract moves, and reverting the UI commit restores prior behavior."
+        ],
+        "confidence": "high"
+      },
+      "decisions": [
+        {
+          "slug": "pending-state-drives-new-item-gate",
+          "tags": ["submission"],
+          "areas": ["pane"],
+          "title": "Pending state gates new creation",
+          "context": "Intake D2 and D6 settle the meaning of readiness and keyboard behavior. NewFooter currently disables only while saving.",
+          "decision": "Derive the new-item creation gate and footer count from the existing pendingFields state, retaining click-time required-field validation and stored-item save behavior.",
+          "consequences": "No duplicate suggestion state or backend contract is introduced. All new-item submit entry points must honor the gate.",
+          "reversibility": "two_way"
+        },
+        {
+          "slug": "jump-follows-rendered-form-order",
+          "tags": ["accessibility"],
+          "areas": ["pane", "primitives"],
+          "title": "Jump follows rendered form order",
+          "context": "Intake D3 and D4 require the topmost waiting field’s Accept button. useFormAssist orders pendingFields by proposal arrival.",
+          "decision": "Use form order to choose the jump target and focus its Accept button, with revelation of hidden pending fields covered by design.",
+          "consequences": "Proposal order cannot determine navigation. The design must settle the targeting and revelation mechanism.",
+          "reversibility": "two_way"
+        },
+        {
+          "slug": "accept-style-remains-shared",
+          "tags": ["presentation"],
+          "areas": ["primitives"],
+          "title": "Accept styling remains shared",
+          "context": "Intake D5 places the restyle in shared AssistedField, which also serves ConflictPane.",
+          "decision": "Use shared Button’s primary style for Accept in AssistedField, preserving ghost Dismiss and Show current and the existing changed-since confirmation.",
+          "consequences": "Conflict resolution receives the visual change too. Its separate approval action remains intact, subject to the requester’s non-blocking preference.",
+          "reversibility": "two_way"
+        }
+      ],
+      "mustCover": [
+        {
+          "id": "MC1",
+          "point": "Use the same pending state for Create disabling and singular/plural count, and prevent new-item submission through both shortcuts and any Save-on-leave path without changing stored-item saving or required-field validation.",
+          "location": "apps/web/src/work-tracking/features/work-items/WorkItemPane.tsx"
+        },
+        {
+          "id": "MC2",
+          "point": "Make every pending field reachable and decidable, including empty folded fields and kind-specific choice fields advertised to Assist. Settle how to reveal them without changing suggestion generation.",
+          "location": "apps/web/src/work-tracking/features/work-items/PaneText.tsx; apps/web/src/work-tracking/features/work-items/PaneProperties.tsx"
+        },
+        {
+          "id": "MC3",
+          "point": "Choose pane-scoped targeting in rendered form order, scroll the form region and focus Accept. Compare DOM targeting with refs, cover narrow Assist layout, and handle a suggestion disappearing before the jump.",
+          "location": "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx; apps/web/src/shared/components/form-assist/AssistedField.tsx"
+        },
+        {
+          "id": "MC4",
+          "point": "Apply the primary Accept style through shared Button, retain changed-since confirmation and ghost secondary actions, and preserve merge-conflict acceptance behavior.",
+          "location": "apps/web/src/shared/components/form-assist/AssistedField.tsx"
+        },
+        {
+          "id": "MC5",
+          "point": "Correct the area list to include primitives, where form-assist is mapped. Include any additional caller or test areas reached, including work-items-screen if usePaneSave changes and base-conflicts if its specs change.",
+          "location": "apps/web/src/shared/_rogo/policy.yaml; apps/web/src/work-tracking/_rogo/policy.yaml"
+        },
+        {
+          "id": "MC6",
+          "point": "Specify tests for both shortcuts, count transitions, acceptance and dismissal, unchanged validation, hidden/choice suggestions, and first-field focus independent of proposal order. Prove actual scrolling in a browser.",
+          "location": "apps/web/src/work-tracking/features/work-items/WorkItemPane.spec.tsx; apps/web/src/work-tracking/features/work-items/PaneFooter.spec.tsx"
+        }
+      ],
+      "questions": {
+        "forDesign": [
+          {
+            "id": "QD1",
+            "location": "apps/web/src/work-tracking/features/work-items/paneAssist.ts",
+            "question": "How will pending folded and choice fields gain reachable Accept/Dismiss controls while keeping pendingFields authoritative?"
+          },
+          {
+            "id": "QD2",
+            "location": "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.tsx",
+            "question": "Which targeting mechanism preserves actual form order and pane isolation while revealing hidden content before focus?"
+          }
+        ],
+        "forRequester": [
+          {
+            "id": "QR1",
+            "context": "AssistedField is shared with conflict resolution, and intake D5 selected the shared restyle.",
+            "blocking": false,
+            "question": "Should primary-style Accept also appear in the merge-conflict tool?",
+            "assumptionIfUnanswered": "Apply the primary Accept style in shared AssistedField so the merge-conflict tool receives it too."
+          }
+        ]
+      },
+      "scopeProposal": null,
+      "requiredAnalyses": [
+        {
+          "kind": "failure_modes",
+          "reason": "A count over all pendingFields can permanently disable creation when a suggestion has no rendered Accept/Dismiss controls. Cover hidden fields, choice fields, delayed or failed decisions, disappearing targets and Save-on-leave bypass.",
+          "target": "New-item submission and pending-suggestion navigation in WorkItemPane, PaneText and PaneProperties"
+        }
+      ]
+    },
+    "summary": "Design triage: full design (high confidence), L2",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/triage.md",
+      "_rogo/decisions/dm-13-pending-state-drives-new-item-gate.md",
+      "_rogo/decisions/dm-13-jump-follows-rendered-form-order.md",
+      "_rogo/decisions/dm-13-accept-style-remains-shared.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/documents-profile.json"
+    ],
+    "contractId": "design_triage@1",
+    "oneWayDoor": false,
+    "rigorFloor": null,
+    "assuranceLevel": 2,
+    "adoptedAssumptions": [
+      {
+        "question": "Should primary-style Accept also appear in the merge-conflict tool?",
+        "raisedBy": "design_triage",
+        "assumption": "Apply the primary Accept style in shared AssistedField so the merge-conflict tool receives it too.",
+        "questionId": "QR1"
+      }
+    ],
+    "assuranceLevelPinned": false
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "227ee33f1f0b3f166f3f2bd9f9064e113eb0160a",
+  "startedAt": "2026-11-03T02:18:54.352Z",
+  "completedAt": "2026-11-03T02:20:18.647Z",
+  "createdAt": "2026-11-03T02:18:54.358Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "1b1a1bece240dfad94a450fda4894c6c42302293",
+  "timing": {
+    "contextMs": 987,
+    "deliverMs": 3888,
+    "agentLoopMs": 83286
+  },
+  "caps": {
+    "budget": {
+      "tokens": 4,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-1--design_triage",
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "fresh",
+    "scopes": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/capabilities",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/CapabilityMap.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatcherControl.port.ts",
+          "apps/api/src/dispatch/core/ports/WorkInFlight.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts",
+          "apps/api/src/change-requests/core/pipeline/start-change-request.ts",
+          "apps/api/src/change-requests/core/pipeline/release-change-request.ts",
+          "apps/api/src/change-requests/infrastructure/temporal/workflows/stop-point.ts",
+          "apps/api/src/change-requests/core/pipeline/carried-section.ts",
+          "apps/api/src/change-requests/core/pipeline/base-conflict",
+          "apps/api/src/change-requests/core/ports/BaseConflicts.port.ts",
+          "apps/api/src/change-requests/core/ports/BaseMoves.port.ts",
+          "apps/api/src/change-requests/core/cr-intake/gate/rework.ts",
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/platform/features/middleware/systems.ts",
+          "apps/api/src/organization/core/identity",
+          "packages/api-schemas/src/work-tracking/work-items/order.ts",
+          "packages/api-schemas/src/dispatch/report.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "work-tracking",
+          "dispatch",
+          "overlap",
+          "design-currency",
+          "base-conflicts",
+          "organization",
+          "middleware",
+          "pipeline-view",
+          "cr-intake"
+        ]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "digest": "046841d6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "0de7c2b9",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T02:20:22.534Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "3ad32e9e-a434-43e1-aac2-15ce757109d3",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

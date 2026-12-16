@@ -1,0 +1,33 @@
+{
+  "name": "@rogo/site-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/site-api.json}",
+    "compat": "node compat/check.mjs",
+    "compat:record": "node compat/check.mjs --record"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@rogo/typescript-config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^4.0.0"
+  }
+}

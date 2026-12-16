@@ -1,0 +1,13 @@
+# The repository's scripts are `dev-tooling`: the gates (check-all.sh, sast.sh, lint-style.sh,
+# replay.sh, test-live.sh, stack-verify.sh, lint-no-product-management.sh), the cr:test rig's
+# (cr-exec.sh, cr-watch.sh, repro-cr.sh), the box's (dev-account.sh, harness-runtimes.sh). The
+# deploy scripts and logs.sh are named under `files:`.
+functionalAreas: [dev-tooling]
+files:
+  deploy: { functionalAreas: [deploy] }
+  deploy.test.sh: { functionalAreas: [deploy] }
+  logs.sh: { functionalAreas: [telemetry] }
+  migrate-git-data-to-bindmount.sh: { functionalAreas: [deploy] }
+  prod-browser-check.mjs: { functionalAreas: [deploy] }
+  prod-smoke.sh: { functionalAreas: [deploy] }
+  provision-git-group.sh: { functionalAreas: [deploy] }

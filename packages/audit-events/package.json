@@ -1,0 +1,33 @@
+{
+  "name": "@rogo/audit-events",
+  "version": "0.22.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "test/fixtures"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/audit-events.json}"
+  },
+  "dependencies": {
+    "@rogo/api-schemas": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@rogo/typescript-config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^4.0.0"
+  }
+}

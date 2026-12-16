@@ -1,0 +1,1528 @@
+{
+  "error · work": {
+    "park": {
+      "kind": "error",
+      "cause": "work:error",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "error · interrupted": {
+    "park": {
+      "kind": "error",
+      "cause": "system:lease_lost",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "interrupted",
+      "ladder": [
+        "resume_interrupted"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "error · base conflict": {
+    "park": {
+      "kind": "error",
+      "cause": "validation:base_conflict",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "base_conflict",
+      "subject": "change_request"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "resolve_conflict",
+      "also": [
+        "conflict_status"
+      ],
+      "says": "Decide each conflict and merge; this asks a person first (your editor asks you before it runs).",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "base_conflict",
+      "ladder": [
+        "merge_resolution"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "error · base unchecked": {
+    "park": {
+      "kind": "error",
+      "cause": "infrastructure:base_unchecked",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "error · ownership stop (redo only)": {
+    "park": {
+      "kind": "error",
+      "cause": "work:error",
+      "allowedInputs": [
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Redo from Solution architect: Starts the work again from Solution architect. It redoes from Solution architect and drops 45 commits. Send it with act (kind redo).",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "gate_blocked · work": {
+    "park": {
+      "kind": "error",
+      "cause": "system:step_failed",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "gate_blocked · not converging (CR-21)": {
+    "park": {
+      "kind": "gate_blocked",
+      "cause": "person:not_converging",
+      "allowedInputs": [
+        "resume",
+        "override",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "yours",
+      "attention": "gate_parked",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Revise again\" primary",
+      "override \"Accept as it stands\"",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Revise again: Runs another revise on the same branch, with the reviews’ findings. Send it with act (kind resume). Or: Accept as it stands, Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": true
+    },
+    "unblock": {
+      "notMine": "it waits on a person (not_converging)"
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "gate_blocked · base conflict": {
+    "park": {
+      "kind": "error",
+      "cause": "validation:base_conflict",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "base_conflict",
+      "subject": "change_request"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "resolve_conflict",
+      "also": [
+        "conflict_status"
+      ],
+      "says": "Decide each conflict and merge; this asks a person first (your editor asks you before it runs).",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "base_conflict",
+      "ladder": [
+        "merge_resolution"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "no_verdict · work": {
+    "park": {
+      "kind": "no_verdict",
+      "cause": "work:no_verdict",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "exhausted · review": {
+    "park": {
+      "kind": "exhausted",
+      "cause": "work:exhausted",
+      "allowedInputs": [
+        "grant_rounds",
+        "override",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "gate_parked",
+      "subject": "park"
+    },
+    "offers": [
+      "grant_rounds \"Grant review rounds and continue\" primary",
+      "override \"Accept as it stands\"",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Grant review rounds and continue: Gives the gate more review rounds and goes on with its existing findings. Send it with act (kind grant_rounds). Or: Accept as it stands, Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": true
+    },
+    "unblock": {
+      "class": "gate_exhausted",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "exhausted · checks": {
+    "park": {
+      "kind": "exhausted",
+      "cause": "validation:checks_exhausted",
+      "allowedInputs": [
+        "grant_rounds",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "gate_parked",
+      "subject": "park"
+    },
+    "offers": [
+      "grant_rounds \"Grant local check failures and continue\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Grant local check failures and continue: Gives the gate more local check failures and goes on with its existing findings. Send it with act (kind grant_rounds). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "gate_exhausted",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "stepped_in · person": {
+    "park": {
+      "kind": "stepped_in",
+      "cause": "person:stepped_in",
+      "allowedInputs": [
+        "carry_on",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "carry_on \"Carry on\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Carry on: Hands the step back to its run, from where the person stepped in. Send it with act (kind carry_on). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": null,
+    "unblock": {
+      "notMine": "a person stepped into its session"
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "session_cap · work": {
+    "park": {
+      "kind": "session_cap",
+      "cause": "work:session_cap",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "session_capped",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "session_capped",
+      "ladder": [
+        "resume_session"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "session_cap · budget stop (redo only)": {
+    "park": {
+      "kind": "session_cap",
+      "cause": "work:session_cap",
+      "allowedInputs": [
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "session_capped",
+      "subject": "park"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Redo from Solution architect: Starts the work again from Solution architect. It redoes from Solution architect and drops 45 commits. Send it with act (kind redo).",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "session_capped",
+      "ladder": [
+        "resume_session"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "closer · work": {
+    "park": {
+      "kind": "closer",
+      "cause": "work:closer",
+      "allowedInputs": [
+        "resume",
+        "override",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "environment · work": {
+    "park": {
+      "kind": "environment",
+      "cause": "work:environment",
+      "allowedInputs": [
+        "resume",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "resume \"Resume\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Resume: Runs the step again on the same branch. Send it with act (kind resume). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": {
+      "kind": "blocked",
+      "overridable": false
+    },
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "verdict_wait · person": {
+    "park": {
+      "kind": "verdict_wait",
+      "cause": "person:verdict_wait",
+      "allowedInputs": [
+        "verdict",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Redo from Solution architect: Starts the work again from Solution architect. It redoes from Solution architect and drops 45 commits. Send it with act (kind redo).",
+      "link": null
+    },
+    "problem": null,
+    "unblock": {
+      "notMine": "it waits on a person (verdict_wait)"
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "ask_wait · person": {
+    "park": {
+      "kind": "ask_wait",
+      "cause": "person:ask_wait",
+      "allowedInputs": [
+        "ask_answer",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Redo from Solution architect: Starts the work again from Solution architect. It redoes from Solution architect and drops 45 commits. Send it with act (kind redo).",
+      "link": null
+    },
+    "problem": null,
+    "unblock": {
+      "notMine": "it waits on a person (ask_wait)"
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "stop_point · person": {
+    "park": {
+      "kind": "stop_point",
+      "cause": "person:detailed_design",
+      "allowedInputs": [
+        "stop_release",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "stop_release \"Release into implementation\" primary",
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Release into implementation: Releases it from its stop point into implementation. Send it with act (kind stop_release). Or: Redo from Solution architect.",
+      "link": null
+    },
+    "problem": null,
+    "unblock": {
+      "notMine": "it waits on a person (detailed_design)"
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  },
+  "preview_wait · system": {
+    "park": {
+      "kind": "preview_wait",
+      "cause": "system:preview_wait",
+      "allowedInputs": [
+        "preview_available",
+        "redo"
+      ]
+    },
+    "inFlight": {
+      "state": "stuck",
+      "attention": "step_failed",
+      "subject": "park"
+    },
+    "offers": [
+      "redo \"Redo from Solution architect\" drops"
+    ],
+    "facts": {
+      "tool": "act",
+      "also": [
+        "next_actions"
+      ],
+      "says": "Redo from Solution architect: Starts the work again from Solution architect. It redoes from Solution architect and drops 45 commits. Send it with act (kind redo).",
+      "link": null
+    },
+    "problem": null,
+    "unblock": {
+      "class": "unknown",
+      "ladder": [
+        "escalate"
+      ]
+    },
+    "policy": {
+      "resume_cr": "approval",
+      "retry_step": "approval",
+      "approve": "approval",
+      "reject": "approval",
+      "answer_ticket": "approval",
+      "answer_ask": "approval",
+      "redo_from_step": "approval",
+      "cancel_session": "approval",
+      "design_review_verdict": "approval",
+      "pause_cr": "approval",
+      "cancel_cr": "approval",
+      "restart_cr": "approval",
+      "recover_cr": "approval",
+      "resolve_conflict": "approval",
+      "edit_draft": "approval",
+      "set_areas": "approval",
+      "delete_draft": "approval",
+      "start_cr": "approval",
+      "allow_together": "approval",
+      "revoke_permission": "approval",
+      "dismiss": "approval",
+      "intake_create": "approval",
+      "intake_answer": "approval",
+      "intake_comment": "approval",
+      "intake_message": "approval",
+      "intake_skip": "approval",
+      "intake_approve": "approval",
+      "intake_continue_as_epic": "approval",
+      "intake_close": "approval",
+      "intake_cancel": "approval",
+      "intake_resume": "approval",
+      "intake_rerun": "approval",
+      "intake_decide_shape": "approval",
+      "intake_restart": "approval",
+      "draft_from_attachment": "approval",
+      "cr_hotfix": "approval",
+      "release_preview_lease": "approval",
+      "note_to_run": "approval",
+      "plan_amend": "approval"
+    }
+  }
+}

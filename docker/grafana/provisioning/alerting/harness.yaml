@@ -1,0 +1,66 @@
+# Model fallback — the one alert that reads Loki rather than the admin's
+# projections. A headless step runs against a hosted model; when the model
+# (or, with an OpenRouter preset in front, the WHOLE fallback chain) is
+# rate-limited, the harness adapter logs one structured line —
+# `harness.run.error` with `harness`, `provider`, `model`, the provider's
+# reason and its `errorClass` (llm-provider-design D10) — and the CR goes
+# `blocked`. 2026-09-17 three
+# cr:test runs died that way and a person found out by reading the log — this
+# rule is so that they do not. Every harness adapter logs the same line, so
+# the rule names no harness; the `harness` field on the hit says which.
+#
+# Same shape as audit.yaml: A is a number, B its last value, C a threshold.
+# Evaluated every minute over the last 15 minutes, so one 429 keeps the rule
+# firing for 15 minutes; no contact point is provisioned — routing is the
+# operator's (Grafana OSS notification policies). `_plans/model-fallback-in-rogo.md`.
+#
+# A subscription that ran out (`errorClass` `exhausted`, subscription-fallback
+# D7, D11) fires it too: with a fallback the step moved on, but the plan is
+# out until its reset, and with none the CR is blocked.
+apiVersion: 1
+
+# The rule this file replaces. File provisioning never removes a rule whose
+# file went away — the old one keeps evaluating from Grafana's database until
+# it is named here.
+deleteRules:
+  - orgId: 1
+    uid: dsh-rate-limited
+
+groups:
+  - orgId: 1
+    name: harness
+    folder: Agents
+    interval: 1m
+    rules:
+      - uid: harness-rate-limited
+        title: A hosted model rate-limited a harness, or a subscription ran out
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical, component: harness }
+        annotations:
+          summary: A headless run ended on a 429 from its hosted model, or on a subscription plan that ran out, in the last 15 minutes. With a preset in front a 429 means every model in the chain was refused; a run out of plan moved to the agent's next subscription if it has one, and the plan cools down until its reset (the Subscriptions page). Without a fallback the step failed and the CR is blocked — `pnpm logs grep harness.run.error` names the harness, the provider and the model; retry the step once the pool clears or the plan resets, or change the agent's model.
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              # Only Rogo's own containers run harness adapters (`worker.*` keeps
+              # a `worker-prev` on the old task queue in). The second filter is
+              # the line's `errorClass` (D10), which every harness sets the same
+              # way whatever its provider says. A bare `429` is matched too while
+              # lines from before the class can still be in the 15-minute window
+              # (the switch); drop it once a release has been out longer than that.
+              # `test/unit/harness-alert-rule.spec.ts` holds the filter to sample lines.
+              expr: >-
+                sum(count_over_time({stack="rogo", service=~"worker.*|api"} |= "harness.run.error" |~ `"errorClass":"(rate_limited|exhausted)"|429` [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }

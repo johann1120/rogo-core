@@ -1,0 +1,1468 @@
+{
+  "verdict": "revise",
+  "comments": [
+    {
+      "id": "c1",
+      "phaseId": "P1",
+      "stepId": "S2",
+      "comment": [
+        "Provide recovery or an accepted waiver for the partially filed Codex accounting retained by the design.",
+        "`_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects` explicitly leaves requests without turns and hosted requests under an open session with no repair.",
+        "Resuming under a new session restores pipeline progress while the earlier session's accounting stays incomplete.",
+        "The dq-1 acceptance concerns late rollout records and does not waive crash recovery."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#3",
+      "toHold": "Specify recovery for the session/request/turn crash boundaries and the tests proving it, or cite an accepted waiver of check.side-effects#3 covering these retained partial states.",
+      "activityType": "detailed_design",
+      "confidence": "high"
+    },
+    {
+      "id": "c2",
+      "phaseId": "P1",
+      "stepId": "S2",
+      "comment": [
+        "Carry crash recovery and its verification into P1.S2, or obtain an accepted waiver.",
+        "`_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2` retains session cost without request rows and hosted request rows under open sessions without scheduling their recovery.",
+        "An atomic createMany protects the request batch but does not recover a crash between that batch, session finalization and turn persistence."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#3",
+      "toHold": "Add concrete recovery/finalization work and crash-point tests to the affected steps, or carry an accepted check.side-effects#3 waiver explicitly covering the unrepaired accounting states.",
+      "activityType": "release_planner",
+      "confidence": "high"
+    },
+    {
+      "id": "c3",
+      "phaseId": "P1",
+      "stepId": "S2",
+      "comment": [
+        "Give abandoned partial accounting a bounded lifecycle or an accepted cleanup waiver.",
+        "`_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects` relies on parent-deletion cascades while explicitly applying no cleanup bound to open sessions and partial trace states.",
+        "A discretionary future parent deletion supplies no age, count or size bound on abandoned database state."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#6",
+      "toHold": "Name a bounded cleanup or finalization trigger for abandoned partial session/request states and its verification, or cite an accepted waiver of check.side-effects#6 for their indefinite retention.",
+      "activityType": "detailed_design",
+      "confidence": "high"
+    },
+    {
+      "id": "c4",
+      "phaseId": "P1",
+      "stepId": "S2",
+      "comment": [
+        "Plan a bounded lifecycle for the incomplete accounting states P1.S2 retains, or carry an accepted waiver.",
+        "`_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2` specifies parent-deletion cascades with no age bound and supplies neither another bound nor a scheduled cleanup trigger.",
+        "The absence of parser scratch files does not remove the abandoned session/request states already identified in that step."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#6",
+      "toHold": "Add the cleanup/finalization owner, trigger, age/count/size bound and proving test to the plan, or account for an accepted check.side-effects#6 waiver covering those partial states.",
+      "activityType": "release_planner",
+      "confidence": "high"
+    }
+  ],
+  "acceptedOutOfScope": [],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The changed-file inventory confines harness work to the existing rollout helper and recordedSession callback. Schema ids, capabilities, catalog and runtime are preserved, with no additional harness part.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:179"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Checked the shared harnessIdSchema, core's @rogo/api-schemas import and import-time capability coverage. Neither producer changes that set, derives it backwards or adds a package-to-app dependency.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts:395"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The inventory puts format-specific parsing in harnesses/codex and makes storage, capture and timing depend only on nullable request starts. No planned shared change compares a harness id.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened LaunchProfile.recordedSession and both shared callers. Codex supplies requests through that existing callback, with no per-harness session or runner and no ACP implementation change.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Only recordedSession changes. Existing configuration is fresh CODEX_CONFIG in env() with files() empty, so CR-15 introduces no configuration file needing a temp-directory lifecycle or removal.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened ModelRoute.keyEnv and Codex's complete-environment allowlist. Codex has provider=null, and the proposed change neither reads route variables nor changes credential propagation.",
+      "locator": "apps/api/src/models/core/domain/providers/route.ts:45"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The profile places existing session state under dataDir/harness/codex. The parser reads that rollout with transient maps and sets and introduces no persistent write or cache.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Checked marker-walk discovery and the independent runtime manifest, lockfile and allowBuilds. The producer leaves installation, runtime dependencies and mounts unchanged.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts:46"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened the host's loopback listener, random session path/token creation, timingSafeEqual check and 404 refusal. No planned file changes its registration or transport.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:173"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened owner-answer waiting and close handling. The existing after-close pending return is outside CR-15, which edits no owner-question host and introduces no new early resolution of parked calls.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:729"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The component/file inventories add no tool handler, submit gate or hook. The accounting callback therefore introduces no gate outside its handler or PreToolUse seam.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The inventories leave composition-root registration and environment gating untouched. Opened the existing Codex registration using the shared ACP runners.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The producer only reads the existing thread rollout and tests baseline subtraction. Resume selection, change-request lifetime and worktree guards are outside the changed implementation.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "No Claude Code profile, assignment, mode declaration or runner selection changes. This Codex accounting change therefore does not exercise the headless-on-Claude-Code prohibition."
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "obligationId": "rule.acp-launch-profile-only#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened the existing recordedSession contract and shared callers. The change adds data parsing to the existing helper and callback, with no per-harness driver or Codex branch in shared ACP code.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "obligationId": "rule.harness-config-per-run#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The file inventory changes no configuration-writing operation. Codex's existing per-spawn environment configuration and empty files() remain, with no tracked, mounted or edited-in-place settings file.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Format-specific changes stay in harnesses/codex. Nullable storage, capture and timing changes read no harness id, so the change adds no id branch outside its permitted adapter.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "obligationId": "rule.harness-state-under-data-dir#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Opened the existing profile's dataDir/harness/codex state directory. The new parser only reads it and retains no durable cursor, cache or additional state.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The changed-file inventory confines harness work to the existing rollout helper and recordedSession callback. Schema ids, capabilities, catalog and runtime are preserved, with no additional harness part.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:179"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked the shared harnessIdSchema, core's @rogo/api-schemas import and import-time capability coverage. Neither producer changes that set, derives it backwards or adds a package-to-app dependency.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts:395"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The inventory puts format-specific parsing in harnesses/codex and makes storage, capture and timing depend only on nullable request starts. No planned shared change compares a harness id.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened LaunchProfile.recordedSession and both shared callers. Codex supplies requests through that existing callback, with no per-harness session or runner and no ACP implementation change.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Only recordedSession changes. Existing configuration is fresh CODEX_CONFIG in env() with files() empty, so CR-15 introduces no configuration file needing a temp-directory lifecycle or removal.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened ModelRoute.keyEnv and Codex's complete-environment allowlist. Codex has provider=null, and the proposed change neither reads route variables nor changes credential propagation.",
+      "locator": "apps/api/src/models/core/domain/providers/route.ts:45"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The profile places existing session state under dataDir/harness/codex. The parser reads that rollout with transient maps and sets and introduces no persistent write or cache.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked marker-walk discovery and the independent runtime manifest, lockfile and allowBuilds. The producer leaves installation, runtime dependencies and mounts unchanged.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts:46"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the host's loopback listener, random session path/token creation, timingSafeEqual check and 404 refusal. No planned file changes its registration or transport.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:173"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened owner-answer waiting and close handling. The existing after-close pending return is outside CR-15, which edits no owner-question host and introduces no new early resolution of parked calls.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:500"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The component/file inventories add no tool handler, submit gate or hook. The accounting callback therefore introduces no gate outside its handler or PreToolUse seam.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The inventories leave composition-root registration and environment gating untouched. Opened the existing Codex registration using the shared ACP runners.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The producer only reads the existing thread rollout and tests baseline subtraction. Resume selection, change-request lifetime and worktree guards are outside the changed implementation.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Claude Code profile, assignment, mode declaration or runner selection changes. This Codex accounting change therefore does not exercise the headless-on-Claude-Code prohibition."
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Harness impact inventories all five parts and names only the adapter's rollout parser and recordedSession callback as changed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer explicitly keeps the id set unchanged, with no additional enumeration or capability-declaration change.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Codex-only rollout parsing stays in its existing adapter helper. Shared nullable-start readers are harness-neutral, and ACP source remains unchanged.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer enumerates command, args, env, files, configOptions, toolNames, resume, close, stateDir and provider. Only the existing recordedSession result gains requests.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No variable, credential, tracked settings file, mount or image copy is added. Opened the current profile: CODEX_CONFIG is built per spawn in env(), and unchanged files() is empty.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer keeps the existing resumable rollout under dataDir/harness/codex and limits new maps/sets to one read. It adds no durable parser state, mount or host path.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The named file inventory requires no machine, compose, Dockerfile or deploy-recipe change. The schema expansion uses the existing application migration mechanism.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names headless and step-in auto_session, exercised by real-profile fake-ACP runs and hosted baseline tests. Codex declares no user_session, so no editor launcher instruction is needed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Known exact models use existing estimated pricing. Unknown models/rates retain NULL session cost and the existing unpriced counter, with stored-scale equality and whole-run fallback cases specified.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened logRunError, hosted logFields and the provisioned alert. The answer accurately describes err rather than a top-level reason, current hosted fields and rate_limited/exhausted/429-only headless alert coverage.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer specifies fake-ACP hosted/headless baseline cases, a no-pricing harness smoke and separate scratch-CR row/session equality. It identifies real resumed subscription evidence as requiring the post-merge cr:test rig.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer requires check:all and the existing post-merge cr:test release gate without making it a developer step. Codex-containing stale seeds are rebuilt or avoided with a fresh run, never reused as accounting evidence.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "obligationId": "rule.acp-launch-profile-only#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the existing recordedSession contract and shared callers. The change adds data parsing to the existing helper and callback, with no per-harness driver or Codex branch in shared ACP code.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "obligationId": "rule.harness-config-per-run#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The file inventory changes no configuration-writing operation. Codex's existing per-spawn environment configuration and empty files() remain, with no tracked, mounted or edited-in-place settings file.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Format-specific changes stay in harnesses/codex. Nullable storage, capture and timing changes read no harness id, so the change adds no id branch outside its permitted adapter.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "obligationId": "rule.harness-state-under-data-dir#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the existing profile's dataDir/harness/codex state directory. The new parser only reads it and retains no durable cursor, cache or additional state.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names the nullable-column migration, model_requests insertion, agent_sessions.api_cost_usd finalization and run capture, with trace, timing, snapshot and baseline consumers.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the atomic createMany and one-shot feature recorder. The answer explicitly disallows in-place batch retries, names fresh session ids for new attempts and Prisma's migration ledger, and claims no nonexistent unique key.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#3",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "The answer explicitly retains session cost without request rows, requests without turns and hosted requests under an open session, with no repair. A retry in a new session restores pipeline progress but never recovers these half-filed writes."
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked both baseline readers and index filters against accepted dq-1. The answer states before/after-baseline outcomes, activity deadlines, attempt-local late writes and the hosted once-only recorder's lack of a deadline.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer orders nullable storage and api/worker readers before the producer, retains them after null rows exist and permits producer-only rollback. Old timestamped producers remain compatible and workflow history is unchanged.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#6",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "Cascade deletion occurs only if a parent session/activity is deleted, with no bounded trigger. The answer explicitly retains open sessions and partial trace states indefinitely, so it supplies neither bounded cleanup nor an accepted waiver."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer specifies debug harness.state.line_skipped with reader, bytes and fixed rejection reasons through existing getLogger-backed lineSkipped. Raw JSON parse errors are removed to prevent content leakage.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names existing headless start, terminal, pricing and failure events in their actual order. Hosted pricing/failure events and persisted outcome are explicit, and the pre-existing lack of hosted start/end wide events is not misrepresented.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer identifies the existing Temporal activity interceptor span for headless work, with no new attributes. It explicitly explains why the existing hosted fire-and-forget recorder remains unspanned.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Requests, tokens and estimated costs come from model_requests and pricing events. The existing worker ActivityMetrics port supplies unpriced, duration, token and cost counters, so no new metric or exporter is introduced.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No audit fact, subject id, field, type or fixture changes. Nullable captured JSON is data in the existing record shape, with no audit package/version change or resealing.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer uses existing CR cost, timing and run-audit surfaces and the unpriced counter. It accurately states that no new dashboard or alert is provisioned.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Operational failures have named parse/read/pricing/persistence signals and null-reader failures surface through the activity/report. The unlogged late-record limitation is explicitly accepted by dq-1 and pinned in both resume specs.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer specifies per-scan and per-drive diagnostic bounds, no new spans or Loki labels, and 30-day prod/72-hour nonprod retention. Only durable rows and sealed records outlive that retention.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "rule.audit-emit-never-fails-step",
+      "obligationId": "rule.audit-emit-never-fails-step#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the named test: it asserts no throw both when info fails and when warn also fails. No audit emission or emitter implementation changes are planned.",
+      "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed"
+    },
+    {
+      "documentId": "rule.log-through-getlogger",
+      "obligationId": "rule.log-through-getlogger#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened state-read.ts: lineSkipped calls getLogger().debug. The parser reuses that helper with fixed reasons and introduces no console, pino instance or direct audit emission.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The changed-file inventory contains no runtime manifest or pin edit, so exact-version pinning is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No runtime dependency, workspace, lockfile or root build-policy change is planned, so runtime isolation is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No install script is added or edited and the parser performs no installation, provider call or credential lookup."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Neither harness installation/verification commands nor package hooks change, so the explicit install-versus-verify boundary is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The change leaves harness-root discovery untouched; opened findHarnessRoot and its upward marker walk."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The runtime remains codex-acp 2.1.1 with CLI 0.159.3. No version bump occurs, so a separate bump lifecycle does not apply."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The stated deviation is justified: the parser extends the existing rollout.ts helper already imported by launch-profile.ts, rather than adding another session implementation or restructuring unrelated files."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The existing command() calls assertHarnessInstalled on spawn, whose error names pnpm harnesses:install. No planned change moves that check to boot or non-spawn paths."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The profile continues constructing the complete child environment from inheritedEnv's allowlist, adding no provider key or inherited API credential."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No per-run file operation is added. The existing profile has files() empty and per-spawn CODEX_CONFIG, with no tracked, edited-in-place or persistent settings file."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The unchanged profile supplies mode/model/optional reasoning_effort config options through the shared driver. The plan explicitly retains skip-and-log handling of unadvertised options."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "CODEX_TOOL_NAMES remains the profile's existing vocabulary map. The plan retains shared unknown-name pass-through and does not add another naming contract."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The unchanged profile declares resume='resume' and close=true. No resume selection or worktree constraint is changed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the profile's dataDir/harness/codex state directory and provider=null behavior. The parser reads existing resumable state without introducing another persistence location.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Opened the existing AcpSession baseline case and FakeAcpAgent SDK/HTTP seam. The change extends that spec with generic null-start and late-tail cases rather than relying only on live runs.",
+      "locator": "apps/api/test/unit/agent-execution/acp-session.spec.ts"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No runtime code or folder changes, so runtime-specific tests beyond the existing pin verification do not apply."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The verification specifies the Codex subscription harness smoke and expected PASS/usage/null runner cost. Separate scratch-CR persistence evidence is required before the release gate.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The proposed rejection diagnostics reuse getLogger-backed lineSkipped with fixed reasons. No new logger, console call or audit logging path is introduced.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The file inventory and Observability answer introduce no audit emission site or emitter implementation, so no emitter failure path changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No audit schema, fixture or package version changes. New request values remain generic captured data, preserving the append-only audit contract."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer adds no Loki label and confines record-specific diagnostic information to structured fields.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Grafana query, datasource, database role or audit-view access changes, so the Grafana read boundary is unaffected."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Headless accounting stays under the existing Temporal activity span/interceptor. No tracing helper, exporter or collector configuration changes, and the inherited hosted gap is explicitly disclosed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Grafana dashboard, alert, datasource or UI configuration changes, so provisioning remains unchanged."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer retains 30-day production and 72-hour nonproduction log/trace retention, with durable records governed separately.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Rejected lines use existing getLogger-backed debug logging with dotted event name and structured reader/bytes/fixed-error fields.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The Observability section names the existing start, terminal, pricing and failure events by path, and explicitly discloses the inherited hosted wide-event gap.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The parser diagnostics use fixed reasons rather than raw JSON errors, ids or contents, and the fixture excludes prompts, tool data, paths and credentials.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The specific not_followed explanation stands: existing headless work inherits the activity span, while the unchanged one-shot hosted recorder is deliberately unspanned with logged failures and no new tracing consumer."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No new metric, exporter, scrape job or metric label is introduced, so a new metric cardinality statement is unnecessary."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The proposed change emits no new audit fact and changes no audit schema or subject contract."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The Observability answer explicitly adds no Loki label, preserving the existing discovery/label set.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No panel or alert is added or edited, so no Grafana provisioning change applies."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The Observability answer explicitly directs correlated/run diagnosis through pnpm logs corr and pnpm logs cr.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The file inventory adds no port, listener or compose service, so environment port numbering and binding do not change."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The changed-file inventory confines harness work to the existing rollout helper and recordedSession callback. Schema ids, capabilities, catalog and runtime are preserved, with no additional harness part.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Checked the shared harnessIdSchema, core's @rogo/api-schemas import and import-time capability coverage. Neither producer changes that set, derives it backwards or adds a package-to-app dependency.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The inventory puts format-specific parsing in harnesses/codex and makes storage, capture and timing depend only on nullable request starts. No planned shared change compares a harness id.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened LaunchProfile.recordedSession and both shared callers. Codex supplies requests through that existing callback, with no per-harness session or runner and no ACP implementation change.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Only recordedSession changes. Existing configuration is fresh CODEX_CONFIG in env() with files() empty, so CR-15 introduces no configuration file needing a temp-directory lifecycle or removal.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened ModelRoute.keyEnv and Codex's complete-environment allowlist. Codex has provider=null, and the proposed change neither reads route variables nor changes credential propagation.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The profile places existing session state under dataDir/harness/codex. The parser reads that rollout with transient maps and sets and introduces no persistent write or cache.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Checked marker-walk discovery and the independent runtime manifest, lockfile and allowBuilds. The producer leaves installation, runtime dependencies and mounts unchanged.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened the host's loopback listener, random session path/token creation, timingSafeEqual check and 404 refusal. No planned file changes its registration or transport.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened owner-answer waiting and close handling. The existing after-close pending return is outside CR-15, which edits no owner-question host and introduces no new early resolution of parked calls.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The component/file inventories add no tool handler, submit gate or hook. The accounting callback therefore introduces no gate outside its handler or PreToolUse seam.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The inventories leave composition-root registration and environment gating untouched. Opened the existing Codex registration using the shared ACP runners.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The producer only reads the existing thread rollout and tests baseline subtraction. Resume selection, change-request lifetime and worktree guards are outside the changed implementation.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Claude Code profile, assignment, mode declaration or runner selection changes. This Codex accounting change therefore does not exercise the headless-on-Claude-Code prohibition."
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Harness impact inventories all five parts and names only the adapter's rollout parser and recordedSession callback as changed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer explicitly keeps the id set unchanged, with no additional enumeration or capability-declaration change.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Codex-only rollout parsing stays in its existing adapter helper. Shared nullable-start readers are harness-neutral, and ACP source remains unchanged.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer enumerates command, args, env, files, configOptions, toolNames, resume, close, stateDir and provider. Only the existing recordedSession result gains requests.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No variable, credential, tracked settings file, mount or image copy is added. Opened the current profile: CODEX_CONFIG is built per spawn in env(), and unchanged files() is empty.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer keeps the existing resumable rollout under dataDir/harness/codex and limits new maps/sets to one read. It adds no durable parser state, mount or host path.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The named file inventory requires no machine, compose, Dockerfile or deploy-recipe change. The schema expansion uses the existing application migration mechanism.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer names headless and step-in auto_session, exercised by real-profile fake-ACP runs and hosted baseline tests. Codex declares no user_session, so no editor launcher instruction is needed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Known exact models use existing estimated pricing. Unknown models/rates retain NULL session cost and the existing unpriced counter, with stored-scale equality and whole-run fallback cases specified.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S5"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened logRunError, hosted logFields and the provisioned alert. The answer accurately describes err rather than a top-level reason, current hosted fields and rate_limited/exhausted/429-only headless alert coverage.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer specifies fake-ACP hosted/headless baseline cases, a no-pricing harness smoke and separate scratch-CR row/session equality. It identifies real resumed subscription evidence as requiring the post-merge cr:test rig.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S6"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer requires check:all and the existing post-merge cr:test release gate without making it a developer step. Codex-containing stale seeds are rebuilt or avoided with a fresh run, never reused as accounting evidence.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S6"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer names the nullable-column migration, model_requests insertion, agent_sessions.api_cost_usd finalization and run capture, with trace, timing, snapshot and baseline consumers.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened the atomic createMany and one-shot feature recorder. The answer explicitly disallows in-place batch retries, names fresh session ids for new attempts and Prisma's migration ledger, and claims no nonexistent unique key.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#3",
+      "activityType": "release_planner",
+      "assessment": "disputed",
+      "reason": "The answer explicitly retains session cost without request rows, requests without turns and hosted requests under an open session, with no repair. A retry in a new session restores pipeline progress but never recovers these half-filed writes."
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Checked both baseline readers and index filters against accepted dq-1. The answer states before/after-baseline outcomes, activity deadlines, attempt-local late writes and the hosted once-only recorder's lack of a deadline.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer orders nullable storage and api/worker readers before the producer, retains them after null rows exist and permits producer-only rollback. Old timestamped producers remain compatible and workflow history is unchanged.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S5"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#6",
+      "activityType": "release_planner",
+      "assessment": "disputed",
+      "reason": "Cascade deletion occurs only if a parent session/activity is deleted, with no bounded trigger. The answer explicitly retains open sessions and partial trace states indefinitely, so it supplies neither bounded cleanup nor an accepted waiver."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer specifies debug harness.state.line_skipped with reader, bytes and fixed rejection reasons through existing getLogger-backed lineSkipped. Raw JSON parse errors are removed to prevent content leakage.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer names existing headless start, terminal, pricing and failure events in their actual order. Hosted pricing/failure events and persisted outcome are explicit, and the pre-existing lack of hosted start/end wide events is not misrepresented.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S5"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer identifies the existing Temporal activity interceptor span for headless work, with no new attributes. It explicitly explains why the existing hosted fire-and-forget recorder remains unspanned.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Requests, tokens and estimated costs come from model_requests and pricing events. The existing worker ActivityMetrics port supplies unpriced, duration, token and cost counters, so no new metric or exporter is introduced.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S5"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No audit fact, subject id, field, type or fixture changes. Nullable captured JSON is data in the existing record shape, with no audit package/version change or resealing.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S5"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer uses existing CR cost, timing and run-audit surfaces and the unpriced counter. It accurately states that no new dashboard or alert is provisioned.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S5"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Operational failures have named parse/read/pricing/persistence signals and null-reader failures surface through the activity/report. The unlogged late-record limitation is explicitly accepted by dq-1 and pinned in both resume specs.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer specifies per-scan and per-drive diagnostic bounds, no new spans or Loki labels, and 30-day prod/72-hour nonprod retention. Only durable rows and sealed records outlive that retention.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The changed-file inventory contains no runtime manifest or pin edit, so exact-version pinning is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No runtime dependency, workspace, lockfile or root build-policy change is planned, so runtime isolation is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No install script is added or edited and the parser performs no installation, provider call or credential lookup."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Neither harness installation/verification commands nor package hooks change, so the explicit install-versus-verify boundary is unaffected."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The change leaves harness-root discovery untouched; opened findHarnessRoot and its upward marker walk."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The runtime remains codex-acp 2.1.1 with CLI 0.159.3. No version bump occurs, so a separate bump lifecycle does not apply."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The stated deviation is justified: the parser extends the existing rollout.ts helper already imported by launch-profile.ts, rather than adding another session implementation or restructuring unrelated files."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The existing command() calls assertHarnessInstalled on spawn, whose error names pnpm harnesses:install. No planned change moves that check to boot or non-spawn paths.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The profile continues constructing the complete child environment from inheritedEnv's allowlist, adding no provider key or inherited API credential.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No per-run file operation is added. The existing profile has files() empty and per-spawn CODEX_CONFIG, with no tracked, edited-in-place or persistent settings file.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The unchanged profile supplies mode/model/optional reasoning_effort config options through the shared driver. The plan explicitly retains skip-and-log handling of unadvertised options.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "CODEX_TOOL_NAMES remains the profile's existing vocabulary map. The plan retains shared unknown-name pass-through and does not add another naming contract.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The unchanged profile declares resume='resume' and close=true. No resume selection or worktree constraint is changed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened the profile's dataDir/harness/codex state directory and provider=null behavior. The parser reads existing resumable state without introducing another persistence location.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S2"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Opened the existing AcpSession baseline case and FakeAcpAgent SDK/HTTP seam. The change extends that spec with generic null-start and late-tail cases rather than relying only on live runs.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S4"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No runtime code or folder changes, so runtime-specific tests beyond the existing pin verification do not apply."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The verification specifies the Codex subscription harness smoke and expected PASS/usage/null runner cost. Separate scratch-CR persistence evidence is required before the release gate.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S6"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The proposed rejection diagnostics reuse getLogger-backed lineSkipped with fixed reasons. No new logger, console call or audit logging path is introduced.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The file inventory and Observability answer introduce no audit emission site or emitter implementation, so no emitter failure path changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No audit schema, fixture or package version changes. New request values remain generic captured data, preserving the append-only audit contract."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer adds no Loki label and confines record-specific diagnostic information to structured fields.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Grafana query, datasource, database role or audit-view access changes, so the Grafana read boundary is unaffected."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Headless accounting stays under the existing Temporal activity span/interceptor. No tracing helper, exporter or collector configuration changes, and the inherited hosted gap is explicitly disclosed.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Grafana dashboard, alert, datasource or UI configuration changes, so provisioning remains unchanged."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The answer retains 30-day production and 72-hour nonproduction log/trace retention, with durable records governed separately.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The look-only producer creates no Docker object and the change adds no Docker-creating script, service, image build or cleanup operation. Existing managed verification infrastructure remains governed separately."
+    }
+  ],
+  "questions": [],
+  "coverage": {
+    "checked": [
+      "All 174 delivered obligations and the producer evidence cited for their answers.",
+      "Rechecked c1–c4 against the numbered side-effects obligations, their operation scope and exact design/plan lines.",
+      "Design decisions, rejected alternatives, planner decisions and detailed-review dq-1 contain no waiver of crash recovery or bounded cleanup.",
+      "The altered recordRequests operation now inserts Codex rows, making its documented cross-write crash states relevant to this change.",
+      "Actual headless and hosted session/request/turn write order, one-shot recording and swallowed persistence failures.",
+      "Request-row cascade deletion and the trace repository's turn-only retention.",
+      "Accepted dq-1, existing baseline readers and planned before/after-baseline tests.",
+      "P1 nullable storage/readers, capture ordering, timing exclusions and producer-only rollback before P2.",
+      "P2 parser attribution, prefix stability, stored-scale pricing and deferred live persistence proof.",
+      "Existing logging, audit-emitter failure test, headless alert, activity metrics, tracing interceptor and runtime boundaries."
+    ],
+    "notChecked": [
+      "Pending implementation and new tests were not executed in this look-only review.",
+      "Managed database/e2e gates, live Codex smoke, scratch-CR persisted accounting and post-merge cr:test remain unverified here."
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "dq-1 accepts the unlogged before-baseline loss, and P2.S4 preserves both orderings in both resume specs. That decision concerns rollout timing, not recovery or cleanup of partially persisted accounting."
+      },
+      {
+        "index": 2,
+        "text": "The design and plan explicitly retain incomplete session/request/turn writes without repair or bounded cleanup. Those answers do not satisfy check.side-effects#3 or #6, and no decision or rejected alternative waives either obligation."
+      },
+      {
+        "index": 3,
+        "text": "P2.S6 correctly separates no-pricing harness smoke from scratch-CR persisted-row/session equality. Real resumed subscription evidence remains a release-rig responsibility and has not been verified here."
+      },
+      {
+        "index": 4,
+        "text": "P1 covers the identified nullable-start mappings, capture ordering and timing readers before P2. P1.S5 requires compatible api and worker readers and forbids rollback past them after null rows exist."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "c1",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md:222 — Crash between `createMany` and `recordTurns`: request rows without turns. Nothing re-runs it. Item 1 explicitly adds Codex rows to this operation, so check.side-effects#3 applies. dq-1 and the rejected baseline-reconciliation alternative address late rollout records, not recovery across these database writes."
+    },
+    {
+      "ref": "c2",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml:114 — leaves requests without turns, with no automatic trace repair and. P1.S2 carries an explicit absence of recovery for the altered request-writing operation, rather than the crash recovery and proving test required by check.side-effects#3. No decision waives that requirement."
+    },
+    {
+      "ref": "c3",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md:249 — no cleanup bound applies to them and none is added. The same line includes rows under an open session among retained partial states. Parent cascades have no bounded deletion trigger, so check.side-effects#6 remains unmet for this operation. No accepted decision supplies a cleanup waiver."
+    },
+    {
+      "ref": "c4",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml:104 — activity deletion, with no age bound added and no claim that turn. P1.S2 supplies neither a count/size alternative nor a bounded parent-deletion/finalization trigger for its identified incomplete states. This is check.side-effects#6, and neither planner decision nor rejected alternative waives it."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+functionalAreas: [dispatcher]
+# Evidence: it starts work unattended when switched on (`act.ts`, the one list, and the rule
+# `dispatcher-acts-only-on-its-list`); off by default, capped per hour, claimed once per start.
+risk: medium
+files:
+  admission.ts: { functionalAreas: [start-admission] }
+  hold.ts: { functionalAreas: [start-admission] }

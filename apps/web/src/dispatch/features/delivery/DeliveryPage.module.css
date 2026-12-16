@@ -1,0 +1,55 @@
+.workspace {
+  container: delivery / inline-size;
+}
+.paneTabs {
+  display: none;
+}
+.content {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+.content.listHidden {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.pane {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+/* Below the breakpoint the pane tabs choose the pane, so the hide/show controls step aside. */
+.listPane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@container delivery (width >= 920px) {
+  .desktopHidden {
+    display: none;
+  }
+  /* The line between list (or its rail) and detail; alone below the breakpoint, the detail has none. */
+  .detailPane {
+    border-left: 1px solid var(--color-border);
+  }
+}
+@container delivery (width < 920px) {
+  .paneTabs {
+    display: flex;
+  }
+  .content,
+  .content.listHidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The list toolbar stays (group-by, Monitor); only the hide control steps aside. */
+  .rail,
+  .desktopOnly {
+    display: none;
+  }
+  .mobileHidden {
+    display: none;
+  }
+}

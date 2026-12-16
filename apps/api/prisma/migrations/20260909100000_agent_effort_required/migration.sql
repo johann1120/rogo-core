@@ -1,0 +1,15 @@
+-- Every agent that runs a model states how hard it thinks.
+--
+-- `effort` was nullable and null on every seeded row, which meant "send no
+-- effort and let the harness use its own default". That was never an absence,
+-- only an unstated value: Claude Code's own default is `high`
+-- (@anthropic-ai/claude-agent-sdk, EffortLevel — "'high' — Deep reasoning
+-- (default)"), and dsh passed no `reasoning_effort` and let the provider route
+-- pick. Either way the agents grid showed a blank cell and the computed name
+-- dropped its last segment.
+--
+-- Backfilled to `high`, which for Claude Code is exactly what those agents were
+-- already doing. The column stays nullable in the schema because the three
+-- kinds that run no model (`human`, `system`, `null`) legitimately have no
+-- effort; the API is what refuses a null on a model agent.
+UPDATE "agents" SET "effort" = 'high' WHERE "harness" <> 'none' AND "effort" IS NULL;

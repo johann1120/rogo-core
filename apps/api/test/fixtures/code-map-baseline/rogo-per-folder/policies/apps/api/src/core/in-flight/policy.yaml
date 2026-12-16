@@ -1,0 +1,20 @@
+# Defines `watching-the-work`. The compiler picks the shallowest folder naming
+# an id, alphabetically first at equal depth: `apps/api/src/core/in-flight`
+# sorts before `apps/api/src/features/in-flight` and the web's folders.
+functionalArea: watching-the-work
+name: Watching the work
+purpose: >
+  The Dashboard: every change request in flight for one customer and every
+  open intake, on one line of stations from intake to done; what waits for a
+  person, what is stuck and why; and what open work touches a functional
+  area. It owns no data and no table: everything it shows is read through the
+  ports the CR workflow, change request intake and work items publish.
+features:
+  - "The line: where each change request is, what it waits on, and for how long"
+  - "Your turn and Stuck: what needs a person, one click from where it is done"
+  - "The outage line: running work held by no worker or no Temporal, said once"
+  - "Functional areas: what open work targets, declared or changed each area"
+# Evidence: reads only (the `in-flight-imports-only-its-ports` depcruise rule)
+# and reached by nothing but the router mount and the composition root, so a
+# mistake shows a wrong screen and changes no work.
+risk: low

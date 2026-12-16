@@ -1,0 +1,919 @@
+{
+  "dispatch": {
+    "changeRequest": {
+      "ref": {
+        "kind": "change_request",
+        "id": "00000000-0000-4000-8000-000000000075",
+        "displayNumber": "CR-2",
+        "title": "A redo of the design",
+        "repositoryId": "00000000-0000-4000-8000-000000000005",
+        "repositoryName": "Test Repository",
+        "workItemId": null,
+        "station": "design",
+        "state": "stuck",
+        "started": true
+      },
+      "claimed": false,
+      "predecessorEnded": false,
+      "stepped": false,
+      "overlapSources": {
+        "version": "b0ef2fe9366a59e11fca8e699f333eab4c1dff21272625d2b54bdb2875d79236",
+        "documents": [],
+        "accepted": [],
+        "brief": {
+          "contentHash": "c3d2774b71807ae80a05e4e5121398a66f2b81b37c17f66e80f901658b740381"
+        }
+      },
+      "overlapIdentity": {
+        "changeRequestId": "00000000-0000-4000-8000-000000000075",
+        "designVersion": "63c15b3fc5956dbabb2885e7ab99c65bf1074695ffbcee5ccdfdc56177d95ba0",
+        "sourceVersion": "afe1083d7e55b4cec796ea2719a5d61f221b5778b94834c6450ad71a67e09446",
+        "headSha": "base000000000000000000000000000000000002",
+        "baseSha": "base000000000000000000000000000000000002",
+        "snapshotId": "0bd6c2398ebd290941f6760d62cb8158fd8d30a7a5de06699ff18cd7d7670b33"
+      },
+      "codeMapVersion": "3e9568564b7aa6aea491488f94810e3068a0c5af9a61cc5ca7db87ca957107ac",
+      "preDesignSplit": false,
+      "detailedDesignSkipped": false,
+      "stop": null,
+      "readiness": null,
+      "readySince": null,
+      "declared": [],
+      "designed": [],
+      "files": null,
+      "changed": [],
+      "predecessors": [],
+      "waitsOnWorkItems": [],
+      "basis": {
+        "briefSha": null,
+        "baseSha": "base000000000000000000000000000000000002",
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "startedAt": "2026-10-01T08:05:00.000Z"
+      },
+      "planMoved": [],
+      "progress": 2
+    },
+    "designing": true,
+    "waiting": false
+  },
+  "unmerged": null,
+  "pipeline": {
+    "projection": {
+      "state": {
+        "crId": "00000000-0000-4000-8000-000000000075",
+        "schemaVersion": 1,
+        "generation": 0,
+        "executionEpoch": 0,
+        "seq": 3,
+        "correlationId": "00000000-0000-4000-8000-000000000075",
+        "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+        "lifecycle": {
+          "kind": "active"
+        },
+        "position": {
+          "crStepKey": "cr/default-cr-2",
+          "crStepIndex": 2,
+          "phaseId": null,
+          "phaseIndex": -1,
+          "phaseStepKey": null,
+          "phaseStepIndex": -1,
+          "activityType": "solution_architect",
+          "cycle": 1,
+          "gateAt": null
+        },
+        "steps": {
+          "cr/default-cr-1": {
+            "stepIndex": 1,
+            "kind": "activity",
+            "statusOnEntry": "design",
+            "activityType": "design_triage",
+            "status": "success",
+            "cycle": 1,
+            "recordIds": ["cb000002-0000-4000-8000-000000000301"]
+          },
+          "cr/default-cr-2": {
+            "stepIndex": 2,
+            "kind": "activity",
+            "statusOnEntry": "design",
+            "activityType": "solution_architect",
+            "status": "running",
+            "cycle": 1,
+            "recordIds": ["cb000002-0000-4000-8000-000000000307"]
+          },
+          "cr/default-cr-3": {
+            "stepIndex": 3,
+            "kind": "gate_cycle",
+            "statusOnEntry": "design_review",
+            "activityType": null,
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-4": {
+            "stepIndex": 4,
+            "kind": "activity",
+            "statusOnEntry": "design",
+            "activityType": "detailed_design",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-5": {
+            "stepIndex": 5,
+            "kind": "gate_cycle",
+            "statusOnEntry": "design_review",
+            "activityType": null,
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-6": {
+            "stepIndex": 6,
+            "kind": "activity",
+            "statusOnEntry": "planning",
+            "activityType": "release_planner",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-7": {
+            "stepIndex": 7,
+            "kind": "gate_cycle",
+            "statusOnEntry": "plan_review",
+            "activityType": null,
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-8": {
+            "stepIndex": 8,
+            "kind": "child_workflow",
+            "statusOnEntry": "implementation",
+            "activityType": null,
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-9": {
+            "stepIndex": 9,
+            "kind": "gate_cycle",
+            "statusOnEntry": "final_review",
+            "activityType": null,
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-10": {
+            "stepIndex": 10,
+            "kind": "activity",
+            "statusOnEntry": "final_review",
+            "activityType": "preview_deploy",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-11": {
+            "stepIndex": 11,
+            "kind": "activity",
+            "statusOnEntry": "final_review",
+            "activityType": "integration_review",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-12": {
+            "stepIndex": 12,
+            "kind": "activity",
+            "statusOnEntry": "final_review",
+            "activityType": "cr_closer",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          }
+        },
+        "run": 1,
+        "rounds": {
+          "default-cr-1": 1,
+          "default-cr-2": 2,
+          "default-cr-3": 2,
+          "default-cr-4": 1
+        },
+        "roundRedos": {
+          "default-cr-2": {
+            "requestId": "cb000002-0000-4000-8000-000000000601",
+            "generation": 0
+          }
+        },
+        "gates": {},
+        "phases": [],
+        "panels": {},
+        "counters": {},
+        "park": null,
+        "inputs": [],
+        "rejected": [],
+        "control": {
+          "paused": false,
+          "pausedSince": null,
+          "stop": {
+            "at": null,
+            "passed": false,
+            "epoch": 0,
+            "releaseRef": null
+          }
+        },
+        "delivery": {
+          "pr": null,
+          "closeRecordRef": null,
+          "mergeRecordRef": null
+        }
+      },
+      "generation": 0,
+      "seq": 3,
+      "updatedAt": "2026-10-01T12:00:00.000Z"
+    },
+    "design": {
+      "detailed": null,
+      "architect": null
+    },
+    "overlapSources": {
+      "version": "b0ef2fe9366a59e11fca8e699f333eab4c1dff21272625d2b54bdb2875d79236",
+      "documents": [],
+      "accepted": [],
+      "brief": {
+        "contentHash": "c3d2774b71807ae80a05e4e5121398a66f2b81b37c17f66e80f901658b740381"
+      }
+    },
+    "overlapIdentity": {
+      "changeRequestId": "00000000-0000-4000-8000-000000000075",
+      "designVersion": "63c15b3fc5956dbabb2885e7ab99c65bf1074695ffbcee5ccdfdc56177d95ba0",
+      "sourceVersion": "afe1083d7e55b4cec796ea2719a5d61f221b5778b94834c6450ad71a67e09446",
+      "headSha": "base000000000000000000000000000000000002",
+      "baseSha": "base000000000000000000000000000000000002"
+    },
+    "id": "00000000-0000-4000-8000-000000000075",
+    "number": 2,
+    "repositoryId": "00000000-0000-4000-8000-000000000005",
+    "title": "A redo of the design",
+    "status": "design",
+    "declaredAreas": [],
+    "definition": {
+      "cr": {
+        "id": "default-cr",
+        "name": "default-cr",
+        "kind": "cr",
+        "version": 1,
+        "scopeLevel": "global",
+        "scopeId": null,
+        "steps": [
+          {
+            "id": "default-cr-1",
+            "stepIndex": 1,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "design_triage",
+            "config": {
+              "statusOnEntry": "design"
+            }
+          },
+          {
+            "id": "default-cr-2",
+            "stepIndex": 2,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "solution_architect",
+            "config": {
+              "statusOnEntry": "design",
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": [],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": false
+            }
+          },
+          {
+            "id": "default-cr-3",
+            "stepIndex": 3,
+            "nextStepIndex": null,
+            "kind": "gate_cycle",
+            "activityType": null,
+            "config": {
+              "producerActivityType": "solution_architect",
+              "validatorActivityTypes": [
+                "design_review_l1",
+                "design_review_l2",
+                "design_review_l3"
+              ],
+              "maxCycles": 5,
+              "approvalPolicy": "all",
+              "onBlock": "notify_human",
+              "onExhausted": "block",
+              "cycleBudget": "review",
+              "statusOnEntry": "design_review",
+              "label": "Design review",
+              "discountable": true,
+              "validatorsByLevel": {
+                "1": ["design_review_l1"],
+                "2": ["design_review_l2"],
+                "3": ["design_review_l3"]
+              },
+              "levelId": "architect",
+              "levelParent": null,
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": [],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": false,
+              "levelSource": 1
+            }
+          },
+          {
+            "id": "default-cr-4",
+            "stepIndex": 4,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "detailed_design",
+            "config": {
+              "statusOnEntry": "design",
+              "skipAtDepth": {
+                "sourceStep": 1,
+                "depths": ["minimal"]
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": ["solution_architect"],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": false
+            }
+          },
+          {
+            "id": "default-cr-5",
+            "stepIndex": 5,
+            "nextStepIndex": null,
+            "kind": "gate_cycle",
+            "activityType": null,
+            "config": {
+              "producerActivityType": "detailed_design",
+              "validatorActivityTypes": [
+                "detailed_design_review_l1",
+                "detailed_design_review_l2",
+                "detailed_design_review_l3"
+              ],
+              "maxCycles": 5,
+              "approvalPolicy": "all",
+              "onBlock": "notify_human",
+              "onExhausted": "block",
+              "cycleBudget": "review",
+              "statusOnEntry": "design_review",
+              "label": "Detailed design review",
+              "discountable": true,
+              "validatorsByLevel": {
+                "1": ["detailed_design_review_l1"],
+                "2": ["detailed_design_review_l2"],
+                "3": ["detailed_design_review_l3"]
+              },
+              "levelId": "detailed_design",
+              "levelParent": "architect",
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": ["solution_architect"],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": false,
+              "levelSource": 1,
+              "skipAtDepth": {
+                "sourceStep": 1,
+                "depths": ["minimal"]
+              }
+            }
+          },
+          {
+            "id": "default-cr-6",
+            "stepIndex": 6,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "release_planner",
+            "config": {
+              "statusOnEntry": "planning",
+              "parameters": {
+                "detailedDesign": true
+              },
+              "depthParameters": {
+                "sourceStep": 1,
+                "minimal": {
+                  "detailedDesign": "skipped"
+                }
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": ["solution_architect", "detailed_design"],
+              "routesDesignCorrections": true,
+              "continuesAcrossBudget": false
+            }
+          },
+          {
+            "id": "default-cr-7",
+            "stepIndex": 7,
+            "nextStepIndex": null,
+            "kind": "gate_cycle",
+            "activityType": null,
+            "config": {
+              "producerActivityType": "release_planner",
+              "validatorActivityTypes": ["plan_review_l1", "plan_review_l2", "plan_review_l3"],
+              "maxCycles": 5,
+              "approvalPolicy": "all",
+              "onBlock": "notify_human",
+              "onExhausted": "block",
+              "cycleBudget": "review",
+              "statusOnEntry": "plan_review",
+              "label": "Plan review",
+              "validatorsByLevel": {
+                "1": ["plan_review_l1"],
+                "2": ["plan_review_l2"],
+                "3": ["plan_review_l3"]
+              },
+              "levelId": "planner",
+              "levelParent": "detailed_design",
+              "levelParentWhenSkipped": "architect",
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": ["requirement", "obligation", "authorization"]
+              },
+              "upstreamProducers": ["solution_architect", "detailed_design"],
+              "routesDesignCorrections": true,
+              "continuesAcrossBudget": false,
+              "levelSource": 1
+            }
+          },
+          {
+            "id": "default-cr-8",
+            "stepIndex": 8,
+            "nextStepIndex": null,
+            "kind": "child_workflow",
+            "activityType": null,
+            "config": {
+              "workflowKind": "phase",
+              "iterateOver": "phases",
+              "statusOnEntry": "implementation"
+            }
+          },
+          {
+            "id": "default-cr-9",
+            "stepIndex": 9,
+            "nextStepIndex": null,
+            "kind": "gate_cycle",
+            "activityType": null,
+            "config": {
+              "producerActivityType": "developer",
+              "validatorActivityTypes": ["local_verification", "cr_reviewer"],
+              "maxCycles": 4,
+              "approvalPolicy": "all",
+              "onBlock": "notify_human",
+              "onExhausted": "block",
+              "cycleBudget": "final_review",
+              "statusOnEntry": "final_review",
+              "label": "Final review (merge gate)",
+              "completionInput": {
+                "level": "developer",
+                "aggregate": true,
+                "consumers": ["local_verification"]
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": [
+                  "requirement",
+                  "obligation",
+                  "plan",
+                  "verification",
+                  "scope",
+                  "authorization"
+                ]
+              },
+              "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": true
+            }
+          },
+          {
+            "id": "default-cr-10",
+            "stepIndex": 10,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "preview_deploy",
+            "config": {
+              "statusOnEntry": "final_review"
+            }
+          },
+          {
+            "id": "default-cr-11",
+            "stepIndex": 11,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "integration_review",
+            "config": {
+              "statusOnEntry": "final_review"
+            }
+          },
+          {
+            "id": "default-cr-12",
+            "stepIndex": 12,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "cr_closer",
+            "config": {
+              "statusOnEntry": "final_review"
+            }
+          }
+        ]
+      },
+      "phase": {
+        "id": "default-phase",
+        "name": "default-phase",
+        "kind": "phase",
+        "version": 1,
+        "scopeLevel": "global",
+        "scopeId": null,
+        "steps": [
+          {
+            "id": "default-phase-0",
+            "stepIndex": 0,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "phase_planner",
+            "config": {}
+          },
+          {
+            "id": "default-phase-1",
+            "stepIndex": 1,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "developer",
+            "config": {
+              "completionInput": {
+                "level": "developer",
+                "aggregate": false
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": [
+                  "requirement",
+                  "obligation",
+                  "plan",
+                  "verification",
+                  "scope",
+                  "authorization"
+                ]
+              },
+              "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": true
+            }
+          },
+          {
+            "id": "default-phase-2",
+            "stepIndex": 2,
+            "nextStepIndex": null,
+            "kind": "gate_cycle",
+            "activityType": null,
+            "config": {
+              "producerActivityType": "developer",
+              "validatorActivityTypes": [
+                "code_review_l1",
+                "code_review_l2",
+                "code_review_l3",
+                "local_verification"
+              ],
+              "maxCycles": 5,
+              "approvalPolicy": "all",
+              "onBlock": "notify_human",
+              "onExhausted": "block",
+              "cycleBudget": "review",
+              "label": "Code review",
+              "validatorsByLevel": {
+                "1": ["code_review_l1", "local_verification"],
+                "2": ["code_review_l2", "local_verification"],
+                "3": ["code_review_l3", "local_verification"]
+              },
+              "levelId": "developer",
+              "levelParent": "planner",
+              "completionInput": {
+                "level": "developer",
+                "aggregate": false,
+                "consumers": ["local_verification"]
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": [
+                  "requirement",
+                  "obligation",
+                  "plan",
+                  "verification",
+                  "scope",
+                  "authorization"
+                ]
+              },
+              "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
+              "routesDesignCorrections": false,
+              "continuesAcrossBudget": true
+            }
+          },
+          {
+            "id": "default-phase-3",
+            "stepIndex": 3,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "remote_ci",
+            "config": {}
+          },
+          {
+            "id": "default-phase-4",
+            "stepIndex": 4,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "phase_committer",
+            "config": {
+              "completionInput": {
+                "level": "developer",
+                "aggregate": false
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": [
+                  "requirement",
+                  "obligation",
+                  "plan",
+                  "verification",
+                  "scope",
+                  "authorization"
+                ]
+              }
+            }
+          },
+          {
+            "id": "default-phase-5",
+            "stepIndex": 5,
+            "nextStepIndex": null,
+            "kind": "activity",
+            "activityType": "phase_closer",
+            "config": {
+              "completionInput": {
+                "level": "developer",
+                "aggregate": false
+              },
+              "completionPolicy": {
+                "revision": "completion-v1",
+                "sources": [
+                  "requirement",
+                  "obligation",
+                  "plan",
+                  "verification",
+                  "scope",
+                  "authorization"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "hash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182"
+    },
+    "assuranceLevelPin": null,
+    "createdAt": "2026-10-01T12:00:00.000Z",
+    "startedAt": "2026-10-01T08:05:00.000Z",
+    "completedAt": null,
+    "pausedAt": null,
+    "startedBy": "ann",
+    "stop": {
+      "stopAfter": null,
+      "source": {
+        "kind": "unknown"
+      },
+      "stoppedAt": null,
+      "releasedBy": null,
+      "releasedAt": null
+    },
+    "stepIn": null,
+    "prUrl": null,
+    "briefSha": null,
+    "baseSha": "base000000000000000000000000000000000002",
+    "startSha": null,
+    "records": [
+      {
+        "id": "cb000002-0000-4000-8000-000000000301",
+        "activityType": "design_triage",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-1--design_triage/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000301",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": {
+          "shape": "structured",
+          "contractId": "design_triage@1",
+          "summary": "Standard depth.",
+          "payload": {
+            "depth": "standard"
+          }
+        },
+        "startedAt": "2026-10-01T08:10:00.000Z",
+        "completedAt": "2026-10-01T08:12:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:10:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000308",
+        "activityType": "solution_architect",
+        "status": "asked",
+        "mode": "agent",
+        "stepKey": "default-cr-2--solution_architect/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000308",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": null,
+        "startedAt": "2026-10-01T08:12:00.000Z",
+        "completedAt": "2026-10-01T08:16:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:12:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000302",
+        "activityType": "solution_architect",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-2--solution_architect/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000302",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": {
+          "shape": "structured",
+          "contractId": "solution_design@1",
+          "summary": "A CSV writer.",
+          "payload": {
+            "summary": "A CSV writer."
+          }
+        },
+        "startedAt": "2026-10-01T08:18:00.000Z",
+        "completedAt": "2026-10-01T08:30:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:18:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000303",
+        "activityType": "design_review_l1",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-3--design_review_l1/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000303",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": null,
+        "startedAt": "2026-10-01T08:30:00.000Z",
+        "completedAt": "2026-10-01T08:35:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:30:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000304",
+        "activityType": "solution_architect",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-3--solution_architect/cycle-2",
+        "cycle": 2,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000304",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": {
+          "shape": "structured",
+          "contractId": "solution_design@1",
+          "summary": "A CSV writer, UTF-8.",
+          "payload": {
+            "summary": "A CSV writer, UTF-8."
+          }
+        },
+        "startedAt": "2026-10-01T08:35:00.000Z",
+        "completedAt": "2026-10-01T08:50:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:35:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000305",
+        "activityType": "design_review_l1",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-3--design_review_l1/cycle-2",
+        "cycle": 2,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000305",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": null,
+        "startedAt": "2026-10-01T08:50:00.000Z",
+        "completedAt": "2026-10-01T08:55:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:50:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000306",
+        "activityType": "detailed_design",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": "default-cr-4--detailed_design/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000306",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": {
+          "shape": "structured",
+          "contractId": "detailed_design@1",
+          "summary": "Writer and its tests.",
+          "payload": {
+            "summary": "Writer and its tests."
+          }
+        },
+        "startedAt": "2026-10-01T08:55:00.000Z",
+        "completedAt": "2026-10-01T09:20:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T08:55:00.000Z"
+      },
+      {
+        "id": "cb000002-0000-4000-8000-000000000307",
+        "activityType": "solution_architect",
+        "status": "in_progress",
+        "mode": "agent",
+        "stepKey": "default-cr-2--solution_architect/cycle-1",
+        "cycle": 1,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": "corr-000307",
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": null,
+        "startedAt": "2026-10-01T09:26:00.000Z",
+        "completedAt": null,
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T09:26:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000076",
+        "activityType": "request_intake",
+        "status": "success",
+        "mode": "agent",
+        "stepKey": null,
+        "cycle": null,
+        "phaseId": null,
+        "agentName": null,
+        "correlationId": null,
+        "errorMessage": null,
+        "attemptNumber": 1,
+        "failureClass": null,
+        "outputData": null,
+        "startedAt": "2026-10-01T12:00:00.000Z",
+        "completedAt": "2026-10-01T12:00:00.000Z",
+        "lastProgressAt": null,
+        "createdAt": "2026-10-01T12:00:00.000Z"
+      }
+    ],
+    "phases": [],
+    "tickets": [],
+    "parks": [],
+    "costUsd": 0.52,
+    "changedFiles": [],
+    "changeEvidence": {
+      "paths": [],
+      "incomplete": []
+    }
+  }
+}

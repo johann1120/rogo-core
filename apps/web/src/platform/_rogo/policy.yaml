@@ -1,0 +1,15 @@
+# The `platform` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [platform]
+files:
+  components/: { functionalAreas: [health-and-status] }
+  components/ClientHealthReporter.tsx: { functionalAreas: [telemetry] }
+  # An error boundary's report, and the dev-only render fault that proves it (run-logging 17.2).
+  components/useReportRenderError.ts: { functionalAreas: [telemetry] }
+  components/RenderFault.tsx: { functionalAreas: [telemetry] }
+  # The instance badge and its image history (_plans/deploy-instances.md, 4.1-4.2).
+  components/deployment/: { functionalAreas: [deploy] }
+  components/NotificationBell.tsx: { functionalAreas: [notifications] }
+  lib/clientTelemetry.ts: { functionalAreas: [telemetry] }
+  lib/deploymentClient.ts: { functionalAreas: [deploy] }
+  lib/settingsClient.ts: { functionalAreas: [settings-screen] }

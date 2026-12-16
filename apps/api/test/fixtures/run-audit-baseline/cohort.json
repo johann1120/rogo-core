@@ -1,0 +1,58 @@
+{
+  "exportedAt": "2026-10-05",
+  "source": "rogo-admin-dev (rogo_admin): projection.v_reconciliation, projection.document_ledger, projection.activity_state",
+  "recordingSince": {
+    "local": "2026-10-05T17:19:30.235Z",
+    "develop": null
+  },
+  "cohort": [
+    {
+      "changeRequestId": "33a116e2-3785-41e8-bf76-7611912115bf",
+      "stack": "rogo-local",
+      "crNumber": 4,
+      "status": "completed",
+      "recordId": "f09b424d-4dde-4d22-b396-7a34e9e85a5f",
+      "sealedAt": "2026-10-05T19:08:20.623Z",
+      "scenario": "cr:test readme-status (producer on OpenRouter Qwen3.8 Flash), PASS"
+    }
+  ],
+  "why": "The cohort is CR-4 on local, run 2026-10-05 after local's recording cutoff with the audit overlay on, by cr:test (PASS). Develop had no run records yet. Its rogo-admin rows are cohort-reconciliation.json, cohort-document-ledger.json and cohort-cost.json; the historical CRs stay listed below, not compared.",
+  "historical": [
+    {
+      "changeRequestId": "02c92fee-ea40-4e72-81f3-dd6bd28548f3",
+      "stack": "rogo-local",
+      "crNumber": 1,
+      "status": "completed",
+      "record": null
+    },
+    {
+      "changeRequestId": "ef93bd74-b8ef-42ae-8098-7b991c019782",
+      "stack": "rogo-local",
+      "crNumber": 2,
+      "status": "cancelled",
+      "record": null
+    },
+    {
+      "changeRequestId": "df949209-c433-4b40-8861-bb3ca3702dc1",
+      "stack": "rogo-local",
+      "crNumber": 3,
+      "status": "cancelled",
+      "record": null
+    },
+    {
+      "changeRequestId": "f6a2c9b4-76bd-5936-b5b3-3393bd3cd65f",
+      "stack": "eval",
+      "crNumber": null,
+      "status": null,
+      "record": null
+    }
+  ],
+  "files": {
+    "reconciliation.json": "v_reconciliation rows of the historical CRs",
+    "document-ledger.json": "document_ledger rows of the historical CRs",
+    "cost.json": "per-CR cost and token totals from activity_state",
+    "cohort-reconciliation.json": "v_reconciliation rows of the cohort",
+    "cohort-document-ledger.json": "document_ledger rows of the cohort",
+    "cohort-cost.json": "the cohort's cost and token totals from activity_state"
+  }
+}

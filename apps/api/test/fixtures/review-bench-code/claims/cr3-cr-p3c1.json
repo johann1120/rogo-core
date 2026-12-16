@@ -1,0 +1,137 @@
+[
+  {
+    "id": "cr3-cr-p3c1-k01",
+    "kind": "failure",
+    "statement": "When firstChangeRequestHref throws in checkChangeRequestPage, the error is caught there and recorded as a FAIL line with its message; checkChangeRequestPage then returns a null href.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "firstChangeRequestHref(page)"
+    },
+    "locators": ["code-review.md:18", "code-review.md:19", "result.json"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "checkChangeRequestPage"
+    },
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:411-413 `let href = null; try { href = await firstChangeRequestHref(page);`; :450-453 `catch (error) { fail(`change request page: ${…error.message…}`); … console.error(`  page: …`) }`; :457 `return href;`; :101-104 fail() pushes to results and prints FAIL"
+  },
+  {
+    "id": "cr3-cr-p3c1-k02",
+    "kind": "failure",
+    "statement": "In checkOnePageHeight a failed page-height FAIL screenshot is caught and dropped with an empty .catch, logging nothing.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "page.screenshot({ path: path.join(SHOT_DIR, `page-height-${name}.png`), fullPage: true })"
+    },
+    "locators": ["code-review.md:10"],
+    "expected": {
+      "outcome": "caught_silent",
+      "within": "checkOnePageHeight"
+    },
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:529-533 `await page.screenshot({ … `page-height-${name}.png` … }).catch(() => { /* a closed page cannot supply a screenshot; keep checking the rest */ });`"
+  },
+  {
+    "id": "cr3-cr-p3c1-k03",
+    "kind": "failure",
+    "statement": "Every Playwright call in the change-request card check is inside its try/catch or a .catch, so the change-request.png screenshot taken in checkChangeRequestPage's finally is caught if it fails.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "page.screenshot({ path: path.join(SHOT_DIR, 'change-request.png'), fullPage: true })"
+    },
+    "locators": ["code-review.md:10"],
+    "expected": {
+      "outcome": "caught_silent",
+      "within": "checkChangeRequestPage"
+    },
+    "label": false,
+    "confirmedBy": "prod-browser-check.mjs:454-456 `} finally { await page.screenshot({ path: path.join(SHOT_DIR, 'change-request.png'), fullPage: true }); }` — no .catch and no enclosing try in checkChangeRequestPage, so a rejection leaves the function (to main's catch at :619)"
+  },
+  {
+    "id": "cr3-cr-p3c1-k04",
+    "kind": "failure",
+    "statement": "When a height page fails to load in checkOnePageHeight, the error is caught there and the page is recorded as a 'did not render' FAIL; the error itself is not printed.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "page.goto(`${PUBLIC_URL}${href}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })"
+    },
+    "locators": ["code-review.md:27", "result.json"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "checkOnePageHeight"
+    },
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:513 the goto is inside the try opened at :511; :523-526 bare `catch { failure = rendered ? 'could not be measured' : 'did not render'; }`; :527-528 `if (failure) { fail(`page height: ${name} ${failure}`);`"
+  },
+  {
+    "id": "cr3-cr-p3c1-k05",
+    "kind": "can_throw",
+    "statement": "checkChangeRequestPage can reject to main: the screenshot in its finally and the body read in its catch are not guarded.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "checkChangeRequestPage"
+    },
+    "locators": ["code-review.md:10"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:452 `const body = (await page.locator('body').textContent()) ?? '';` inside the catch and :455 `await page.screenshot(…'change-request.png'…)` inside finally, neither caught"
+  },
+  {
+    "id": "cr3-cr-p3c1-k06",
+    "kind": "can_throw",
+    "statement": "checkOnePageHeight cannot throw: its navigation and measurement are inside a try/catch and its FAIL screenshot has a .catch.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "checkOnePageHeight"
+    },
+    "locators": ["code-review.md:10"],
+    "expected": false,
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:507-536 :511-526 try with a catch that only assigns failure; :529-533 screenshot `.catch(() => {})`; fail/ok/console.log (:97-104) do not throw"
+  },
+  {
+    "id": "cr3-cr-p3c1-k07",
+    "kind": "can_throw",
+    "statement": "firstChangeRequestHref cannot throw: a failed lookup returns null.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "firstChangeRequestHref"
+    },
+    "locators": ["code-review.md:18"],
+    "expected": false,
+    "label": false,
+    "confirmedBy": "prod-browser-check.mjs:395-406 page.goto, waitForSelector({ timeout: 30_000 }) and evaluateAll are awaited with no try/catch, so a timeout or navigation error rejects"
+  },
+  {
+    "id": "cr3-cr-p3c1-k08",
+    "kind": "reachable",
+    "statement": "waitForSteadyHeight is reached from main: main → checkPageHeights → checkOnePageHeight → waitForSteadyHeight.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "waitForSteadyHeight"
+    },
+    "locators": ["code-review.md:8"],
+    "expected": {
+      "reachable": true,
+      "from": "main"
+    },
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:613 `await checkPageHeights(page, firstCrHref);`; :554 `await checkOnePageHeight(page, name, href);`; :516 `if (await waitForSteadyHeight(page)) {`; :659 `await main();`"
+  },
+  {
+    "id": "cr3-cr-p3c1-k09",
+    "kind": "retention",
+    "statement": "The screenshots the browser check writes to SHOT_DIR are kept after the run ends; the script never removes them.",
+    "subject": {
+      "path": "scripts/prod-browser-check.mjs",
+      "symbol": "SHOT_DIR"
+    },
+    "locators": ["code-review.md:36"],
+    "expected": {
+      "retained": true,
+      "after": "the browser check run ends"
+    },
+    "label": true,
+    "confirmedBy": "prod-browser-check.mjs:64 SHOT_DIR; :560 mkdirSync(SHOT_DIR); screenshots at :242, :323, :455, :530, :610, :642; :651 prints `screenshots: ${SHOT_DIR}`; `git grep -nE 'rmSync|rm\\(|unlink' d07f0257 -- scripts/prod-browser-check.mjs` finds nothing"
+  }
+]

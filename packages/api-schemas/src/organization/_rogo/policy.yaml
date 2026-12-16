@@ -1,0 +1,11 @@
+# The `organization` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [organization]
+files:
+  identity/people.ts: { functionalAreas: [people-and-grants] }
+  client.ts: { functionalAreas: [org-tree] }
+  customer.ts: { functionalAreas: [org-tree] }
+  identity/systems.ts: { functionalAreas: [systems] }
+  product.ts: { functionalAreas: [org-tree] }
+  project.ts: { functionalAreas: [org-tree] }
+  repository.ts: { functionalAreas: [org-tree] }

@@ -1,0 +1,112 @@
+diff --git a/lib/index.js b/lib/index.js
+index c25e5c7afcd9381dec2490fbff24910f173281d0..622acf066d2bf8c2e7f4e5c8efa7494eae8b9067 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -1,6 +1,6 @@
+ import { launchEnvironmentOf } from "@deepseek-ai/dsh-launch-environment";
+ import { CONTEXT_WINDOW_EXCEEDED_CODE, EMPTY_RESPONSE_CODE, INVALID_CREDENTIAL_CODE, LlmAdapter, LlmError, QUOTA_EXCEEDED_CODE, ReasoningEffortId, RetryPolicySchema, assertUsableApiKey, attributionHeaders, contentHasImage, isContextWindowExceededError, isQuotaExceededError, normalizeApiKey, offloadRequestImagesWithPolicy, offloadedImageText, requestImageHandleText, resolveImageAttachmentAccess, resolveRetryPolicy } from "@deepseek-ai/dsh-llm";
+-import { deepEqualJson } from "@deepseek-ai/dsh-util-values";
++import { deepEqualJson, snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
+ import { createModels, createProvider, getSupportedThinkingLevels, isContextOverflow } from "@earendil-works/pi-ai";
+ import { MAX_TIMER_DELAY_MS, idleWatchdog, timeoutOf } from "@deepseek-ai/dsh-timeout";
+ import { brandString } from "@deepseek-ai/dsh-brand";
+@@ -951,6 +951,7 @@ const profile = z.object({
+ 	defaultMaxTokens: z.number().step(1).min(1).default(DEFAULT_MAX_TOKENS),
+ 	defaultInput: z.array(z.union(MODALITIES)).default([...DEFAULT_INPUT]),
+ 	headers: z.dict(z.string()),
++	body: z.dict(z.any()),
+ 	reasoning: z.union(THINKING_LEVELS),
+ 	thinkingBudgets,
+ 	cacheRetention: z.union([
+@@ -1003,6 +1004,13 @@ function assertValidHeaders(provider, headers) {
+ 		throw new Error(`llm-pi-ai: provider "${provider}" header "${name}" is not valid for Fetch; use a valid HTTP field name and a single-line value representable as bytes`);
+ 	}
+ }
++/** Detach a profile's request body, refusing one that is not an object of lossless JSON values. */
++function snapshotBody(provider, body) {
++	if (body === void 0) return void 0;
++	const snapshot = snapshotJsonValue(body);
++	if (typeof snapshot !== "object" || snapshot === null || Array.isArray(snapshot)) throw new Error(`llm-pi-ai: provider "${provider}" body must be an object of JSON values`);
++	return snapshot;
++}
+ /**
+ * Validate profiles and return a detached route-keyed map suitable for
+ * per-request reads. This is the one explicit resolve step, so an omitted dict
+@@ -1021,6 +1029,7 @@ function resolveProfiles(providers) {
+ 		if (source.baseURL !== void 0 && source.baseURL.length === 0) throw new Error(`llm-pi-ai: provider "${provider}" has an empty baseURL`);
+ 		if (source.displayName !== void 0 && source.displayName.length === 0) throw new Error(`llm-pi-ai: provider "${provider}" has an empty displayName`);
+ 		assertValidHeaders(provider, source.headers);
++		const body = snapshotBody(provider, source.body);
+ 		const streamIdleTimeoutMs = source.streamIdleTimeoutMs ?? 3e5;
+ 		if (!Number.isFinite(streamIdleTimeoutMs) || streamIdleTimeoutMs <= 0 || streamIdleTimeoutMs > MAX_TIMER_DELAY_MS) throw new Error(`llm-pi-ai: provider "${provider}" streamIdleTimeoutMs must be a positive finite number no greater than ${MAX_TIMER_DELAY_MS}`);
+ 		const maxRequestImageBytes = source.maxRequestImageBytes ?? 20971520;
+@@ -1055,6 +1064,7 @@ function resolveProfiles(providers) {
+ 			requestImageMaxBytes,
+ 			retryPolicy: resolveRetryPolicy(retryPolicy, `llm-pi-ai: provider "${provider}" retryPolicy`),
+ 			...rest.headers === void 0 ? {} : { headers: { ...rest.headers } },
++			...body === void 0 ? {} : { body },
+ 			...rest.thinkingBudgets === void 0 ? {} : { thinkingBudgets: { ...rest.thinkingBudgets } },
+ 			configuredMaxTokens: catalog.configuredMaxTokens,
+ 			piProvider: buildProvider({
+@@ -1653,6 +1663,33 @@ function requestHeaders(headers) {
+ 	};
+ }
+ /**
++* Payload fields pi-ai builds from the request itself — the model, the
++* conversation, the tools and the streaming contract — which a profile's
++* `body` never replaces.
++*/
++const RESERVED_BODY_FIELDS = new Set([
++	"model",
++	"messages",
++	"input",
++	"tools",
++	"tool_choice",
++	"stream",
++	"stream_options"
++]);
++/**
++* A profile's `body` as pi-ai's `onPayload` hook, which every protocol calls
++* with the payload it built just before sending: the body's fields are merged
++* over that payload, the reserved ones dropped.
++*/
++function requestBody(body) {
++	const fields = Object.entries(body ?? {}).filter(([name]) => !RESERVED_BODY_FIELDS.has(name));
++	if (fields.length === 0) return {};
++	return { onPayload: (payload) => ({
++		...payload,
++		...structuredClone(Object.fromEntries(fields))
++	}) };
++}
++/**
+ * pi-ai-backed multi-provider adapter. Each operation reads the current
+ * profiles, so a configuration change reaches the next request without a
+ * restart; model descriptors come from the collection those profiles built.
+@@ -1792,7 +1829,8 @@ var PiAiAdapter = class extends LlmAdapter {
+ 					...options.maxTokens === void 0 ? {} : { maxTokens: options.maxTokens },
+ 					...options.sessionId === void 0 ? {} : { sessionId: String(options.sessionId) },
+ 					signal: watchdog.signal,
+-					headers: requestHeaders(profile.headers)
++					headers: requestHeaders(profile.headers),
++					...requestBody(profile.body)
+ 				}), model.contextWindow, options.signal)[Symbol.asyncIterator]();
+ 				let exhausted = false;
+ 				try {
+diff --git a/lib/types/config.d.ts b/lib/types/config.d.ts
+index b45a28255f54c10f386a8ea822e7977fe6ab2880..de32f6c2f61e804229b0f61da3fb837a7a56a834 100644
+--- a/lib/types/config.d.ts
++++ b/lib/types/config.d.ts
+@@ -112,6 +112,13 @@ export interface PiAiProviderProfile {
+     defaultInput?: PiAiModality[];
+     /** Provider request headers, validated against Fetch when the profile resolves; Harness attribution wins reserved names. */
+     headers?: Record<string, string>;
++    /**
++     * Fields merged over every request body this route sends, through pi-ai's
++     * `onPayload` — settings pi-ai does not model, such as `top_k`. JSON values
++     * only; `model`, `messages`, `input`, `tools`, `tool_choice`, `stream` and
++     * `stream_options` are built from the request and never taken from here.
++     */
++    body?: Record<string, unknown>;
+     /** Provider-neutral pi-ai reasoning level. */
+     reasoning?: ModelThinkingLevel;
+     /** Token budgets used by reasoning providers that support them. */

@@ -1,0 +1,187 @@
+[
+  {
+    "id": "cr15-rp1-k01",
+    "kind": "command",
+    "statement": "pnpm check",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:197", "plan.yaml:496"],
+    "expected": {
+      "script": "check"
+    },
+    "label": true,
+    "confirmedBy": "package.json:45 `\"check\": \"scripts/check.sh\"`"
+  },
+  {
+    "id": "cr15-rp1-k02",
+    "kind": "command",
+    "statement": "harness:smoke takes --harness",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:487"],
+    "expected": {
+      "script": "harness:smoke",
+      "flag": "--harness"
+    },
+    "label": true,
+    "confirmedBy": "package.json:72 `harness:smoke` runs apps/api/scripts/harness-smoke.ts; harness-smoke.ts:30 `harness: { type: 'string', default: 'dsh' }`"
+  },
+  {
+    "id": "cr15-rp1-k03",
+    "kind": "command",
+    "statement": "harness:smoke takes --auth",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:488"],
+    "expected": {
+      "script": "harness:smoke",
+      "flag": "--auth"
+    },
+    "label": true,
+    "confirmedBy": "package.json:72 `harness:smoke`; apps/api/scripts/harness-smoke.ts:32 `auth: { type: 'string', default: 'none' }`"
+  },
+  {
+    "id": "cr15-rp1-k04",
+    "kind": "command",
+    "statement": "cr:timing exists",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:455"],
+    "expected": {
+      "script": "cr:timing"
+    },
+    "label": true,
+    "confirmedBy": "package.json:66 `\"cr:timing\": \"scripts/cr-exec.sh cr-timing.ts\"`"
+  },
+  {
+    "id": "cr15-rp1-k05",
+    "kind": "command",
+    "statement": "pnpm logs",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:464"],
+    "expected": {
+      "script": "logs"
+    },
+    "label": true,
+    "confirmedBy": "package.json:53 `\"logs\": \"./scripts/logs.sh\"`"
+  },
+  {
+    "id": "cr15-rp1-k06",
+    "kind": "exists",
+    "statement": "the activity span is opened by OpenTelemetryActivityInboundInterceptor in temporalInterceptors.ts",
+    "subject": {
+      "path": "apps/api/src/platform/infrastructure/otel/temporalInterceptors.ts",
+      "symbol": "OpenTelemetryActivityInboundInterceptor"
+    },
+    "locators": ["plan.yaml:388"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/platform/infrastructure/otel/temporalInterceptors.ts:21 imports `OpenTelemetryActivityInboundInterceptor`; :46 `inbound: new OpenTelemetryActivityInboundInterceptor(ctx)`"
+  },
+  {
+    "id": "cr15-rp1-k07",
+    "kind": "exists",
+    "statement": "assertHarnessInstalled exists",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts",
+      "symbol": "assertHarnessInstalled"
+    },
+    "locators": ["plan.yaml:291"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts:84 `export function assertHarnessInstalled(id: string, bin: string): string`"
+  },
+  {
+    "id": "cr15-rp1-k08",
+    "kind": "exists",
+    "statement": "agent_session.terminated is logged",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/HostedSessions.ts",
+      "symbol": "agent_session.terminated"
+    },
+    "locators": ["plan.yaml:453"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/sessions/HostedSessions.ts:779 `this.logger.info({ key, sessionId: session.id }, 'agent_session.terminated')`"
+  },
+  {
+    "id": "cr15-rp1-k09",
+    "kind": "exists",
+    "statement": "the codex per-run document is CODEX_CONFIG",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "symbol": "CODEX_CONFIG"
+    },
+    "locators": ["plan.yaml:298"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:160 `CODEX_CONFIG: JSON.stringify(codexConfig(run))` in `env(run, parent)`"
+  },
+  {
+    "id": "cr15-rp1-k10",
+    "kind": "fields",
+    "statement": "harness.run.end keeps its fields",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.end"
+    },
+    "locators": ["plan.yaml:465"],
+    "expected": [
+      "model",
+      "attempt",
+      "purpose",
+      "activityType",
+      "sessionId",
+      "provider",
+      "stopReason",
+      "cappedOn",
+      "prompts",
+      "toolCalls",
+      "submits",
+      "rejectedSubmits",
+      "followUps",
+      "upstreamRetries",
+      "costUsd",
+      "inputTokens",
+      "outputTokens",
+      "cachedInputTokens",
+      "requests",
+      "finalTextBytes",
+      "durationMs"
+    ],
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:604-611 logs `runEndFields(...)` as 'harness.run.end'; :1880-1907 runEndFields — runLog (:1837-1842 model, attempt, purpose, activityType), sessionId, provider, stopReason, cappedOn, prompts, toolCalls, submits, rejectedSubmits, followUps, upstreamRetries, costUsd, inputTokens, outputTokens, cachedInputTokens, requests, finalTextBytes, durationMs"
+  },
+  {
+    "id": "cr15-rp1-k11",
+    "kind": "exists",
+    "statement": "cancellation logs harness.run.cancelled",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.cancelled"
+    },
+    "locators": ["plan.yaml:448"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:584-589 on an aborted signal `logger.info({ ...runLog, sessionId, reason }, 'harness.run.cancelled')`"
+  },
+  {
+    "id": "cr15-rp1-k13",
+    "kind": "exists",
+    "statement": "rogo_activity_unpriced_total is an existing metric",
+    "subject": {
+      "path": "apps/api/src/change-requests/core/ports/ActivityMetrics.port.ts",
+      "symbol": "rogo_activity_unpriced_total"
+    },
+    "locators": ["plan.yaml:440"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/change-requests/core/ports/ActivityMetrics.port.ts:194 `name: 'rogo_activity_unpriced_total'`"
+  }
+]

@@ -1,0 +1,1834 @@
+{
+  "id": "c92100a9-e381-465a-8e56-5fe1bd712b49",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "detailed_design_review_l2",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-5--detailed_design_review_l2/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 1,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 5,
+        "baseRoundAllowance": 5
+      },
+      "assuranceLevel": 2
+    },
+    "activityType": "detailed_design_review_l2",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "approve",
+      "comments": [],
+      "coverage": {
+        "checked": [
+          "All 66 producer obligations against the detailed file, interface, governance, side-effect and observability sections.",
+          "Functional-area mappings in assessment/areas.md and the web source and browser-test policies.",
+          "Existing AssistedField, useFormAssist, pane descriptor, pane save and unsaved-guard contracts.",
+          "Existing PaneAssist modal lifecycle, Dialog focus restoration and PaneEditor hook placement."
+        ],
+        "notChecked": [
+          "Implementation and new test execution: this is a design review, and the proposed new files are not implemented."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The existing close queues toggle focus in a microtask and PaneAssist unmounts its narrow Dialog when closed. The design schedules the jump in a frame and cancels it on unmount; final browser proof of focus at 700px remains an implementation check.",
+            "index": 1
+          },
+          {
+            "text": "The proposed update adds only pending folded keys absent from opened, making the equality guard converge after one update. The planned retained-field tests cover the resulting visit state; implementation must preserve that guard.",
+            "index": 2
+          },
+          {
+            "text": "PaneEditor currently invokes both hooks unconditionally, and usePaneAssist depends on draft, item id and patch rather than guard. Moving it above the guard creates no dependency cycle; the keyed editor already defines draft remounts.",
+            "index": 3
+          },
+          {
+            "text": "The root browser spec inherits work-tracking; the work-items/ override would map a nested spec to work-items-screen. The chosen path agrees with the listed area, and no shared wire type needs an additional entry.",
+            "index": 4
+          },
+          {
+            "text": "Items 2 and 3 properly exclude new server events and spans: the design changes browser state and props while preserving create and proposal-decision request contracts. The named browser regression spec supplies the presentation-only failure signal.",
+            "index": 5
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "No order operation is proposed in Files or Governance boundaries; the gate only reads browser suggestion state.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#1"
+        },
+        {
+          "reason": "The waiting gate uses pendingFields and paneDescriptor, not chain readiness or overlap facts.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#2"
+        },
+        {
+          "reason": "The proposed submission reaches existing work-item creation through usePaneSave and starts no change request.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#3"
+        },
+        {
+          "reason": "No proposed file implements start claiming, branch cutting or admission.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#4"
+        },
+        {
+          "reason": "No start or carried-requirements write is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#5"
+        },
+        {
+          "reason": "Files contains only apps/web paths and adds or edits no authentication middleware or api route.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#6"
+        },
+        {
+          "reason": "No route or System access policy changes in the browser-only file list.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#7"
+        },
+        {
+          "reason": "No basis, landed-work or design-currency operation appears in the proposed interfaces.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#8"
+        },
+        {
+          "reason": "The waiting-suggestion precondition neither derives nor changes the overlap hold.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#9"
+        },
+        {
+          "reason": "No merge observation or release operation is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#10"
+        },
+        {
+          "reason": "No Dispatcher finding, cache or record is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#11"
+        },
+        {
+          "reason": "No Dispatcher judgement or model-advice operation is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#12"
+        },
+        {
+          "reason": "The changes add only browser interactions and tests, with no unattended Dispatcher action.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#13"
+        },
+        {
+          "reason": "No Dispatcher port or dependency changes in the file and interface lists.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#14"
+        },
+        {
+          "reason": "No redo request, workflow signal or branch preparation changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#15"
+        },
+        {
+          "reason": "ConflictPane receives shared button styling and a regression test only; conflict detection, storage and application remain outside this change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#16"
+        },
+        {
+          "reason": "No Epic plan rework or intake approval changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#17"
+        },
+        {
+          "reason": "The descriptor filter uses existing form fields and introduces no capability targeting.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#18"
+        },
+        {
+          "reason": "No Dispatcher acting transaction or lock changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#19"
+        },
+        {
+          "reason": "No start or release admission is added or modified.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#20"
+        },
+        {
+          "reason": "No workflow, stop setting, arrival record or release signal changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#21"
+        },
+        {
+          "reason": "The file list and submission design preserve the existing person's pane create action; no System filing, proposal acceptance route or TechDebtFiler call is added.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "Checked all 14 proposed files against the web policies: pane, primitives, base-conflicts and root work-tracking cover them. No shared wire type changes are proposed; local prop types are covered by pane, so the judge's demand for an additional shared-type entry does not apply.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "The assessment and detailed Functional areas list contain existing entries only, with no new or renamed area.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new area is proposed, so new-capability parent and directory requirements do not apply.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "The assessment and detailed area lists set no new or amended rigor or sensitivity floors.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Checked policy mappings for pane files, shared form-assist, ConflictPane.spec and the root work-tracking browser spec; every listed area has a planned file and none is unmapped.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "Side effects and Files introduce no checklist-scoped infrastructure write; existing create and chat.decide calls retain their destinations.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#1"
+        },
+        {
+          "reason": "No new retryable write or Temporal activity is introduced; the browser only withholds an existing create call.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#2"
+        },
+        {
+          "reason": "No durable multi-write sequence is added; the only new queued work is a cancellable browser jump frame.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "reason": "No network call or timeout contract is added; existing decision completion continues to determine pendingFields.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#4"
+        },
+        {
+          "reason": "No persisted or workflow shape changes are proposed; Side effects specifies reverting the web files together.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "reason": "No production durable leftovers are added; editor state is visit-scoped and the planned browser spec removes its scripts, pins and created items.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#6"
+        },
+        {
+          "reason": "Observability item 1 explicitly specifies zero added or changed log lines, consistent with the browser-only file list.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "Observability item 2 limits new moments to browser state; existing create and decision requests are unchanged, so no new server session or wide event is required.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "Observability item 3 introduces no server work or span attributes; existing create and decision HTTP calls retain their spans.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 declines new metrics and identifies existing create-route RED metrics for rate and errors.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states no audit-event change, consistent with no audit package or emitter site in Files.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 identifies existing request error coverage and explicitly requires no new operator panel or alert.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "No api, persisted shape or event contract changes are planned; the named regression signal is apps/web/test/e2e/work-tracking/assist-waiting.spec.ts, specified to exercise real scroll, focus and creation at both widths.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines, spans or labels and retains 30-day production and 72-hour nonproduction retention.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No api runtime file or audit emission is added or changed, so no emitter failure test is required for this design.",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "The proposed files contain no api or worker changes and Observability adds no log line.",
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "detailed_design",
+          "obligationId": "rule.log-through-getlogger#1"
+        },
+        {
+          "reason": "No ordinary or audit log line is introduced by this browser-only design.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit emitter site or fact is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit schema, union, fixture or version changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database reader, query or view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No server work, span or trace exporter changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No dashboard, datasource, alert or Grafana UI change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record purge change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No new runtime log lines are proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No new session or workflow event is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "No new log, span attribute or audit payload records data.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or tracing code is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No metric or exporter is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or schema is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No new label is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading command or path is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port or binding is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "The design creates no Docker objects; its browser test uses the existing managed verification stack.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker object creation command or compose file is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "No Docker object is started by this design or this review.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No Docker-creating script or compose file appears in Files.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or shared image lifecycle is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "summary": "Approved (revision 1).",
+    "comments": "Approved (revision 1).",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-review.md"
+    ],
+    "contractId": "detailed_design_review@1",
+    "failedList": [],
+    "attestedLedgers": {
+      "detailed_design": "9e777f6b0c120a8f"
+    },
+    "structuredVerdict": {
+      "verdict": "approve",
+      "comments": [],
+      "coverage": {
+        "checked": [
+          "All 66 producer obligations against the detailed file, interface, governance, side-effect and observability sections.",
+          "Functional-area mappings in assessment/areas.md and the web source and browser-test policies.",
+          "Existing AssistedField, useFormAssist, pane descriptor, pane save and unsaved-guard contracts.",
+          "Existing PaneAssist modal lifecycle, Dialog focus restoration and PaneEditor hook placement."
+        ],
+        "notChecked": [
+          "Implementation and new test execution: this is a design review, and the proposed new files are not implemented."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The existing close queues toggle focus in a microtask and PaneAssist unmounts its narrow Dialog when closed. The design schedules the jump in a frame and cancels it on unmount; final browser proof of focus at 700px remains an implementation check.",
+            "index": 1
+          },
+          {
+            "text": "The proposed update adds only pending folded keys absent from opened, making the equality guard converge after one update. The planned retained-field tests cover the resulting visit state; implementation must preserve that guard.",
+            "index": 2
+          },
+          {
+            "text": "PaneEditor currently invokes both hooks unconditionally, and usePaneAssist depends on draft, item id and patch rather than guard. Moving it above the guard creates no dependency cycle; the keyed editor already defines draft remounts.",
+            "index": 3
+          },
+          {
+            "text": "The root browser spec inherits work-tracking; the work-items/ override would map a nested spec to work-items-screen. The chosen path agrees with the listed area, and no shared wire type needs an additional entry.",
+            "index": 4
+          },
+          {
+            "text": "Items 2 and 3 properly exclude new server events and spans: the design changes browser state and props while preserving create and proposal-decision request contracts. The named browser regression spec supplies the presentation-only failure signal.",
+            "index": 5
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "No order operation is proposed in Files or Governance boundaries; the gate only reads browser suggestion state.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#1"
+        },
+        {
+          "reason": "The waiting gate uses pendingFields and paneDescriptor, not chain readiness or overlap facts.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#2"
+        },
+        {
+          "reason": "The proposed submission reaches existing work-item creation through usePaneSave and starts no change request.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#3"
+        },
+        {
+          "reason": "No proposed file implements start claiming, branch cutting or admission.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#4"
+        },
+        {
+          "reason": "No start or carried-requirements write is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#5"
+        },
+        {
+          "reason": "Files contains only apps/web paths and adds or edits no authentication middleware or api route.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#6"
+        },
+        {
+          "reason": "No route or System access policy changes in the browser-only file list.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#7"
+        },
+        {
+          "reason": "No basis, landed-work or design-currency operation appears in the proposed interfaces.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#8"
+        },
+        {
+          "reason": "The waiting-suggestion precondition neither derives nor changes the overlap hold.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#9"
+        },
+        {
+          "reason": "No merge observation or release operation is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#10"
+        },
+        {
+          "reason": "No Dispatcher finding, cache or record is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#11"
+        },
+        {
+          "reason": "No Dispatcher judgement or model-advice operation is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#12"
+        },
+        {
+          "reason": "The changes add only browser interactions and tests, with no unattended Dispatcher action.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#13"
+        },
+        {
+          "reason": "No Dispatcher port or dependency changes in the file and interface lists.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#14"
+        },
+        {
+          "reason": "No redo request, workflow signal or branch preparation changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#15"
+        },
+        {
+          "reason": "ConflictPane receives shared button styling and a regression test only; conflict detection, storage and application remain outside this change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#16"
+        },
+        {
+          "reason": "No Epic plan rework or intake approval changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#17"
+        },
+        {
+          "reason": "The descriptor filter uses existing form fields and introduces no capability targeting.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#18"
+        },
+        {
+          "reason": "No Dispatcher acting transaction or lock changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#19"
+        },
+        {
+          "reason": "No start or release admission is added or modified.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#20"
+        },
+        {
+          "reason": "No workflow, stop setting, arrival record or release signal changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "detailed_design",
+          "obligationId": "arch.work-chains-and-dispatcher#21"
+        },
+        {
+          "reason": "The file list and submission design preserve the existing person's pane create action; no System filing, proposal acceptance route or TechDebtFiler call is added.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "Checked all 14 proposed files against the web policies: pane, primitives, base-conflicts and root work-tracking cover them. No shared wire type changes are proposed; local prop types are covered by pane, so the judge's demand for an additional shared-type entry does not apply.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "The assessment and detailed Functional areas list contain existing entries only, with no new or renamed area.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new area is proposed, so new-capability parent and directory requirements do not apply.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "The assessment and detailed area lists set no new or amended rigor or sensitivity floors.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Checked policy mappings for pane files, shared form-assist, ConflictPane.spec and the root work-tracking browser spec; every listed area has a planned file and none is unmapped.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "Side effects and Files introduce no checklist-scoped infrastructure write; existing create and chat.decide calls retain their destinations.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#1"
+        },
+        {
+          "reason": "No new retryable write or Temporal activity is introduced; the browser only withholds an existing create call.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#2"
+        },
+        {
+          "reason": "No durable multi-write sequence is added; the only new queued work is a cancellable browser jump frame.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "reason": "No network call or timeout contract is added; existing decision completion continues to determine pendingFields.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#4"
+        },
+        {
+          "reason": "No persisted or workflow shape changes are proposed; Side effects specifies reverting the web files together.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "reason": "No production durable leftovers are added; editor state is visit-scoped and the planned browser spec removes its scripts, pins and created items.",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#6"
+        },
+        {
+          "reason": "Observability item 1 explicitly specifies zero added or changed log lines, consistent with the browser-only file list.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "Observability item 2 limits new moments to browser state; existing create and decision requests are unchanged, so no new server session or wide event is required.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "Observability item 3 introduces no server work or span attributes; existing create and decision HTTP calls retain their spans.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 declines new metrics and identifies existing create-route RED metrics for rate and errors.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states no audit-event change, consistent with no audit package or emitter site in Files.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 identifies existing request error coverage and explicitly requires no new operator panel or alert.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "No api, persisted shape or event contract changes are planned; the named regression signal is apps/web/test/e2e/work-tracking/assist-waiting.spec.ts, specified to exercise real scroll, focus and creation at both widths.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines, spans or labels and retains 30-day production and 72-hour nonproduction retention.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No api runtime file or audit emission is added or changed, so no emitter failure test is required for this design.",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "The proposed files contain no api or worker changes and Observability adds no log line.",
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "detailed_design",
+          "obligationId": "rule.log-through-getlogger#1"
+        },
+        {
+          "reason": "No ordinary or audit log line is introduced by this browser-only design.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit emitter site or fact is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit schema, union, fixture or version changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database reader, query or view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No server work, span or trace exporter changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No dashboard, datasource, alert or Grafana UI change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record purge change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No new runtime log lines are proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No new session or workflow event is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "No new log, span attribute or audit payload records data.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or tracing code is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No metric or exporter is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or schema is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No new label is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert change is proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading command or path is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port or binding is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "The design creates no Docker objects; its browser test uses the existing managed verification stack.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker object creation command or compose file is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "No Docker object is started by this design or this review.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No Docker-creating script or compose file appears in Files.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or shared image lifecycle is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [],
+    "upstreamConformance": [
+      {
+        "reason": "No order operation is proposed in Files or Governance boundaries; the gate only reads browser suggestion state.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#1"
+      },
+      {
+        "reason": "The waiting gate uses pendingFields and paneDescriptor, not chain readiness or overlap facts.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#2"
+      },
+      {
+        "reason": "The proposed submission reaches existing work-item creation through usePaneSave and starts no change request.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#3"
+      },
+      {
+        "reason": "No proposed file implements start claiming, branch cutting or admission.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#4"
+      },
+      {
+        "reason": "No start or carried-requirements write is introduced.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#5"
+      },
+      {
+        "reason": "Files contains only apps/web paths and adds or edits no authentication middleware or api route.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#6"
+      },
+      {
+        "reason": "No route or System access policy changes in the browser-only file list.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#7"
+      },
+      {
+        "reason": "No basis, landed-work or design-currency operation appears in the proposed interfaces.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#8"
+      },
+      {
+        "reason": "The waiting-suggestion precondition neither derives nor changes the overlap hold.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#9"
+      },
+      {
+        "reason": "No merge observation or release operation is proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#10"
+      },
+      {
+        "reason": "No Dispatcher finding, cache or record is introduced.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#11"
+      },
+      {
+        "reason": "No Dispatcher judgement or model-advice operation is proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#12"
+      },
+      {
+        "reason": "The changes add only browser interactions and tests, with no unattended Dispatcher action.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#13"
+      },
+      {
+        "reason": "No Dispatcher port or dependency changes in the file and interface lists.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#14"
+      },
+      {
+        "reason": "No redo request, workflow signal or branch preparation changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#15"
+      },
+      {
+        "reason": "ConflictPane receives shared button styling and a regression test only; conflict detection, storage and application remain outside this change.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#16"
+      },
+      {
+        "reason": "No Epic plan rework or intake approval changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#17"
+      },
+      {
+        "reason": "The descriptor filter uses existing form fields and introduces no capability targeting.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#18"
+      },
+      {
+        "reason": "No Dispatcher acting transaction or lock changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#19"
+      },
+      {
+        "reason": "No start or release admission is added or modified.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#20"
+      },
+      {
+        "reason": "No workflow, stop setting, arrival record or release signal changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "detailed_design",
+        "obligationId": "arch.work-chains-and-dispatcher#21"
+      },
+      {
+        "reason": "The file list and submission design preserve the existing person's pane create action; no System filing, proposal acceptance route or TechDebtFiler call is added.",
+        "assessment": "confirmed",
+        "documentId": "rule.bot-files-only-on-approval",
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1"
+      },
+      {
+        "reason": "Checked all 14 proposed files against the web policies: pane, primitives, base-conflicts and root work-tracking cover them. No shared wire type changes are proposed; local prop types are covered by pane, so the judge's demand for an additional shared-type entry does not apply.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1"
+      },
+      {
+        "reason": "The assessment and detailed Functional areas list contain existing entries only, with no new or renamed area.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2"
+      },
+      {
+        "reason": "No new area is proposed, so new-capability parent and directory requirements do not apply.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3"
+      },
+      {
+        "reason": "The assessment and detailed area lists set no new or amended rigor or sensitivity floors.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4"
+      },
+      {
+        "reason": "Checked policy mappings for pane files, shared form-assist, ConflictPane.spec and the root work-tracking browser spec; every listed area has a planned file and none is unmapped.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Functional area list",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5"
+      },
+      {
+        "reason": "Side effects and Files introduce no checklist-scoped infrastructure write; existing create and chat.decide calls retain their destinations.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1"
+      },
+      {
+        "reason": "No new retryable write or Temporal activity is introduced; the browser only withholds an existing create call.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2"
+      },
+      {
+        "reason": "No durable multi-write sequence is added; the only new queued work is a cancellable browser jump frame.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3"
+      },
+      {
+        "reason": "No network call or timeout contract is added; existing decision completion continues to determine pendingFields.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4"
+      },
+      {
+        "reason": "No persisted or workflow shape changes are proposed; Side effects specifies reverting the web files together.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5"
+      },
+      {
+        "reason": "No production durable leftovers are added; editor state is visit-scoped and the planned browser spec removes its scripts, pins and created items.",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6"
+      },
+      {
+        "reason": "Observability item 1 explicitly specifies zero added or changed log lines, consistent with the browser-only file list.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1"
+      },
+      {
+        "reason": "Observability item 2 limits new moments to browser state; existing create and decision requests are unchanged, so no new server session or wide event is required.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2"
+      },
+      {
+        "reason": "Observability item 3 introduces no server work or span attributes; existing create and decision HTTP calls retain their spans.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3"
+      },
+      {
+        "reason": "Observability item 4 declines new metrics and identifies existing create-route RED metrics for rate and errors.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4"
+      },
+      {
+        "reason": "Observability item 5 states no audit-event change, consistent with no audit package or emitter site in Files.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5"
+      },
+      {
+        "reason": "Observability item 6 identifies existing request error coverage and explicitly requires no new operator panel or alert.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6"
+      },
+      {
+        "reason": "No api, persisted shape or event contract changes are planned; the named regression signal is apps/web/test/e2e/work-tracking/assist-waiting.spec.ts, specified to exercise real scroll, focus and creation at both widths.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7"
+      },
+      {
+        "reason": "Observability item 8 specifies zero new lines, spans or labels and retains 30-day production and 72-hour nonproduction retention.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8"
+      },
+      {
+        "reason": "No api runtime file or audit emission is added or changed, so no emitter failure test is required for this design.",
+        "assessment": "confirmed",
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1"
+      },
+      {
+        "reason": "The proposed files contain no api or worker changes and Observability adds no log line.",
+        "assessment": "confirmed",
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "detailed_design",
+        "obligationId": "rule.log-through-getlogger#1"
+      },
+      {
+        "reason": "No ordinary or audit log line is introduced by this browser-only design.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1"
+      },
+      {
+        "reason": "No audit emitter site or fact is added.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2"
+      },
+      {
+        "reason": "No audit schema, union, fixture or version changes are proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "No Loki label is added.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4"
+      },
+      {
+        "reason": "No Grafana database reader, query or view changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "No server work, span or trace exporter changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6"
+      },
+      {
+        "reason": "No dashboard, datasource, alert or Grafana UI change is proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7"
+      },
+      {
+        "reason": "No retention setting or run-record purge change is proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No new runtime log lines are proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1"
+      },
+      {
+        "reason": "No new session or workflow event is proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2"
+      },
+      {
+        "reason": "No new log, span attribute or audit payload records data.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3"
+      },
+      {
+        "reason": "No new server unit of work or tracing code is proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4"
+      },
+      {
+        "reason": "No metric or exporter is added.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5"
+      },
+      {
+        "reason": "No audit fact or schema is added.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6"
+      },
+      {
+        "reason": "No new label is proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7"
+      },
+      {
+        "reason": "No dashboard or alert change is proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8"
+      },
+      {
+        "reason": "No log-reading command or path is added or changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9"
+      },
+      {
+        "reason": "No port or binding is added or changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10"
+      },
+      {
+        "reason": "The design creates no Docker objects; its browser test uses the existing managed verification stack.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker object creation command or compose file is added.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "No Docker object is started by this design or this review.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "No Docker-creating script or compose file appears in Files.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "No image build or shared image lifecycle is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "c09d1c16a1d569b8e6468f06f0b4c3604a6b5637",
+  "startedAt": "2026-11-03T03:01:15.472Z",
+  "completedAt": "2026-11-03T03:03:19.391Z",
+  "createdAt": "2026-11-03T03:01:15.477Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "ee6f606c6160cc6d289a468e5d09804f47fa8171",
+  "timing": {
+    "contextMs": 406,
+    "deliverMs": 1646,
+    "agentLoopMs": 123492
+  },
+  "caps": {
+    "budget": {
+      "tokens": 4,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-5--detailed_design_review_l2",
+    "stepKey": "default-cr-5--detailed_design_review_l2/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/capabilities",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/CapabilityMap.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatcherControl.port.ts",
+          "apps/api/src/dispatch/core/ports/WorkInFlight.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts",
+          "apps/api/src/change-requests/core/pipeline/start-change-request.ts",
+          "apps/api/src/change-requests/core/pipeline/release-change-request.ts",
+          "apps/api/src/change-requests/infrastructure/temporal/workflows/stop-point.ts",
+          "apps/api/src/change-requests/core/pipeline/carried-section.ts",
+          "apps/api/src/change-requests/core/pipeline/base-conflict",
+          "apps/api/src/change-requests/core/ports/BaseConflicts.port.ts",
+          "apps/api/src/change-requests/core/ports/BaseMoves.port.ts",
+          "apps/api/src/change-requests/core/cr-intake/gate/rework.ts",
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/platform/features/middleware/systems.ts",
+          "apps/api/src/organization/core/identity",
+          "packages/api-schemas/src/work-tracking/work-items/order.ts",
+          "packages/api-schemas/src/dispatch/report.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "work-tracking",
+          "dispatch",
+          "overlap",
+          "design-currency",
+          "base-conflicts",
+          "organization",
+          "middleware",
+          "pipeline-view",
+          "cr-intake"
+        ]
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "paths": [
+          "apps/api/src/run-insights/features/bot-tools",
+          "apps/api/src/run-insights/core/run-retrospectives",
+          "apps/api/src/run-insights/features/run-retrospectives",
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/work-tracking/features/work-items"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["work-tracking", "run-retrospectives", "bot-hooks"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "digest": "046841d6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "digest": "31627cf5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "d4edf913",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "digest": "d9539510",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "00c1c871",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "fb229fe6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T03:03:21.037Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "07aac85b-2cad-4408-a571-ab3b982dadb3",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

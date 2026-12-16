@@ -1,0 +1,20 @@
+# Defines `recording-runs`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/run-record` sorts before
+# its infrastructure folders.
+functionalArea: recording-runs
+name: Recording runs
+purpose: >
+  The Run Recorder and the Run Record Store: every change request run leaves one immutable run
+  record in Rogo's own database — every attempt's rows, its harness transcripts and a bundle of
+  its commits, then the CR-level parts at seal — captured off the step's path by an event
+  consumer and a sweeper. A record outlives its change request, its branch and every retention
+  window. Only the Run Analysis Service reads records.
+features:
+  - "An attempt captured once its rows are complete: rows, transcripts, code bundle"
+  - "A change request sealed into its final record when it ends, gaps named"
+  - "A snapshot of an unfinished change request, as of now"
+  - "Parts stored once by digest; nothing changes but a logged purge"
+# Evidence: it copies every transcript and commit of a run into permanent storage
+# (`rule.run-record-immutable`, `rule.recording-off-the-step-path`); a failure must never fail
+# a step, and a wrong capture is frozen for good.
+risk: medium

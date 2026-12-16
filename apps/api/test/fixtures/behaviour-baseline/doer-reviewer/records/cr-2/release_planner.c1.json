@@ -1,0 +1,445 @@
+{
+  "id": "3b7fdf3f-40eb-5c33-8311-e44b39565f0f",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "release_planner",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-5--release_planner/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "family": "anthropic",
+      "agentId": "00000000-0000-4000-8000-000000000046",
+      "harness": "claude_code"
+    },
+    "parameters": {},
+    "activityType": "release_planner",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "phases": [
+      {
+        "name": "redo-history — Fold settled redo entries to one line",
+        "description": "Each redo entry is a controlled Disclosure with a one-line summary (number, step, request time, outcome word) and a data-outcome attribute; applied and superseded entries start folded.; Waiting, failed and update_conflicted entries are open, and a person's choice is kept only while the outcome it was made under is on screen.; A summary click cancels the native toggle and stores { open: !open, outcome } from the rendered outcome, so a late toggle event cannot fold a newly conflicted redo, and clicks in the body record nothing."
+      },
+      {
+        "name": "step-card — Declutter the step card and add browser check",
+        "description": "The card shows one run list: 'Runs (n)' appears only when the cycle picker hides, and each chip's tooltip keeps replaced runs and a hydration-safe start time.; The header Redo is the only Redo: it renders in the pending row beside Pausing…, Resuming… and Cancelling…, and RedoStepButton is deleted after its specs are ported.; SessionFooter hides empty usage but keeps model, run line and follow-ups, and PanelHeader prints the attempt only above 1.; scripts/prod-browser-check.mjs gains a read-only checkChangeRequestPage step with 'change request page:' FAIL lines and a change-request.png screenshot."
+      }
+    ],
+    "payload": {
+      "phases": [
+        {
+          "id": "redo-history",
+          "after": [],
+          "files": [
+            {
+              "path": "apps/web/src/components/cr-detail/RedoHistory.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/RedoHistory.spec.tsx",
+              "status": "existing"
+            }
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "does": [
+                "Rewrite each RedoEntry in RedoHistory.tsx as a Disclosure whose summary is a text-only headline of number, step, formatStamp(requestedAt) and outcome word, and put data-outcome on the entry.",
+                "Move requester, instructions, reset, cleared items, update from main and outcome into the details body unchanged.",
+                "Keep the merge-conflict resolve link and Redo… button in the body so they are visible whenever the entry is open."
+              ],
+              "after": [],
+              "files": ["apps/web/src/components/cr-detail/RedoHistory.tsx"],
+              "title": "Render entries as controlled disclosures",
+              "doneMeans": [
+                "The summary holds no button or link.",
+                "Every detail shown today is still rendered inside the entry body."
+              ]
+            },
+            {
+              "id": "S2",
+              "does": [
+                "Hold { open, outcome } in RedoEntry state and compute open as the stored choice when its outcome equals the current outcome, otherwise true exactly for waiting, failed or update_conflicted.",
+                "Pass Disclosure an onClick on the summary that cancels the native toggle and stores { open: !open, outcome } from the current render, and ignore clicks that start in the body.",
+                "Record a toggle event the page did not cause under the outcome on screen, and write nothing to storage."
+              ],
+              "after": ["S1"],
+              "files": ["apps/web/src/components/cr-detail/RedoHistory.tsx"],
+              "title": "Bind open state to the clicked outcome",
+              "doneMeans": [
+                "A waiting entry re-rendered as update_conflicted before any toggle event opens with its files, resolve link and Redo…, and a later toggle event changes nothing.",
+                "The page has no persisted redo state."
+              ]
+            },
+            {
+              "id": "S3",
+              "does": [
+                "Extend RedoHistory.spec.tsx with the R1 examples: two applied entries folded with 'Redo 2: Preview Deploy · <formatStamp> · applied', a click opening one to show its details, and an update_conflicted entry open on mount.",
+                "Add the lifecycle cases: waiting to applied folds, an applied entry opened by a click stays open across a same-outcome re-read, failed and update_conflicted open on mount, and a mount toggle event equal to the prop changes nothing.",
+                "Add the click cases: fireEvent.click(summary) returns false and closes a waiting entry, a Redo… click in the body records no choice, and each outcome carries its data-outcome with no button inside the summary."
+              ],
+              "after": ["S2"],
+              "files": ["apps/web/src/components/cr-detail/RedoHistory.spec.tsx"],
+              "title": "Spec the fold rules and the race",
+              "doneMeans": ["RedoHistory.spec passes alone.", "pnpm check is green."]
+            },
+            {
+              "id": "S4",
+              "does": [
+                "On the dev stack, open a change request with redo entries and fold and unfold one with the mouse, Enter and Space.",
+                "Fold an entry, then let it become conflicted live and confirm it opens, and click a body action to confirm the summary does not toggle.",
+                "Keep the evidence for cond-1 at final review."
+              ],
+              "after": ["S3"],
+              "files": [],
+              "title": "Verify mouse, keyboard and live conflict on dev",
+              "doneMeans": [
+                "Mouse, Enter and Space each toggle a settled entry.",
+                "A live update_conflicted outcome opens a folded entry.",
+                "Body actions leave the summary untouched."
+              ]
+            }
+          ],
+          "title": "Fold settled redo entries to one line",
+          "delivers": [
+            "Each redo entry is a controlled Disclosure with a one-line summary (number, step, request time, outcome word) and a data-outcome attribute; applied and superseded entries start folded.",
+            "Waiting, failed and update_conflicted entries are open, and a person's choice is kept only while the outcome it was made under is on screen.",
+            "A summary click cancels the native toggle and stores { open: !open, outcome } from the rendered outcome, so a late toggle event cannot fold a newly conflicted redo, and clicks in the body record nothing."
+          ],
+          "satisfies": ["R1", "D1", "D2", "D9"],
+          "beyondCode": [
+            "Verify mouse, Enter and Space on the dev stack, a fold followed by a live conflicted outcome, and body actions without summary toggling; retain evidence for cond-1 at final review."
+          ],
+          "standaloneReason": "The step-card phase's browser check reads the data-outcome attributes and disclosures this phase introduces, so they must land first."
+        },
+        {
+          "id": "step-card",
+          "after": [
+            {
+              "why": "The browser check reads the redo disclosures and their data-outcome attributes introduced in the first phase to validate initial expansion.",
+              "phaseId": "redo-history"
+            }
+          ],
+          "files": [
+            {
+              "path": "apps/web/src/components/ui/local-time.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/CyclePicker.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/CyclePicker.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/CrControlBar.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/CrControlBar.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/CrLiveView.redo.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/RedoHost.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/RedoStepButton.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/ActivityDetailPanel.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/stepPanelKit.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "apps/web/src/components/cr-detail/stepPanelKit.spec.tsx",
+              "status": "existing"
+            },
+            {
+              "path": "scripts/prod-browser-check.mjs",
+              "status": "existing"
+            }
+          ],
+          "steps": [
+            {
+              "id": "T1",
+              "does": [
+                "Export useHydrated and localTimeText from components/ui/local-time.tsx, reusing its existing hydration mechanism.",
+                "Make cycleOptions in CyclePicker.tsx return, for each kept record, the earlier same-cycle records it replaced, oldest first.",
+                "Build each chip tooltip from the headline, its start time and each replaced run's state, attempt and start time, adding times only after hydration."
+              ],
+              "after": [],
+              "files": [
+                "apps/web/src/components/ui/local-time.tsx",
+                "apps/web/src/components/cr-detail/CyclePicker.tsx"
+              ],
+              "title": "Keep replaced runs in cycle chip tooltips",
+              "doneMeans": [
+                "Before hydration a chip title carries the headline alone.",
+                "After hydration it holds the localized start time and every replaced run."
+              ]
+            },
+            {
+              "id": "T2",
+              "does": [
+                "In CyclePicker.spec.tsx assert cycleOptions of records a and b at cycle 1 and c at cycle 2 gives option 1 replaced [a], and that its title names a's state, 'attempt 1' and start time.",
+                "Render the picker with renderToString and assert no chip title holds a time, then a client render whose titles hold toLocaleString of each startedAt."
+              ],
+              "after": ["T1"],
+              "files": ["apps/web/src/components/cr-detail/CyclePicker.spec.tsx"],
+              "title": "Spec chip tooltips and hydration safety",
+              "doneMeans": ["CyclePicker.spec passes alone."]
+            },
+            {
+              "id": "T3",
+              "does": [
+                "In CrControlBar.tsx build the redo-selected-step button once and render it in the controls row and in the pending row beside Pausing…, Resuming… and Cancelling….",
+                "Keep the pending row free of Pause, Override review, Cancel, Delete, Resume and the primary action.",
+                "Add CrControlBar.spec cases for pending pause, cancel and resume (fetch never settling): the redo button is present and enabled, clicking it calls onRedo once with no second POST, and no lifecycle control renders."
+              ],
+              "after": ["T2"],
+              "files": [
+                "apps/web/src/components/cr-detail/CrControlBar.tsx",
+                "apps/web/src/components/cr-detail/CrControlBar.spec.tsx"
+              ],
+              "title": "Keep header Redo during pending signals",
+              "doneMeans": [
+                "CrControlBar.baseline.spec snapshots are unchanged and green.",
+                "CrControlBar.spec covers all three signals."
+              ]
+            },
+            {
+              "id": "T4",
+              "does": [
+                "In CrLiveView.redo.spec.tsx assert the header Redo label and the dialog's Step value for a running-phase step, a closed-phase step redone as the implementation, a change-request step, a step with no target ('Redo…'), an earlier cycle picked on the card, and a pending Pause, Resume and Cancel.",
+                "Run each case with the stored view stubbed to rail, graph and focus and assert no redo-step button exists.",
+                "Rewrite RedoHost.spec.tsx cases that render RedoStepButton to use the header or RedoHost directly."
+              ],
+              "after": ["T3"],
+              "files": [
+                "apps/web/src/components/cr-detail/CrLiveView.redo.spec.tsx",
+                "apps/web/src/components/cr-detail/RedoHost.spec.tsx"
+              ],
+              "title": "Port card-redo specs to the header",
+              "doneMeans": [
+                "On a running change request showing Preview Deploy, 'Redo from Preview Deploy…' appears exactly once, as redo-selected-step.",
+                "The specs pass before RedoStepButton is deleted."
+              ]
+            },
+            {
+              "id": "T5",
+              "does": [
+                "Delete RedoStepButton.tsx and its render in SummaryBody, and show 'Runs (n)' only when records.length > 1 and cycleOptions yields fewer than two options.",
+                "Make SessionFooter omit tokens and cost only when tokensInput and tokensOutput are 0 and apiCostUsd is null, keep model, run line and follow-ups, and render no row when none is left.",
+                "Make PanelHeader in stepPanelKit.tsx print the attempt only when attemptNumber is greater than 1."
+              ],
+              "after": ["T4"],
+              "files": [
+                "apps/web/src/components/cr-detail/RedoStepButton.tsx",
+                "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx",
+                "apps/web/src/components/cr-detail/stepPanelKit.tsx"
+              ],
+              "title": "Delete card Redo, fold run list and empty lines",
+              "doneMeans": [
+                "RedoStepButton.tsx no longer exists and nothing imports it.",
+                "A reported zero cost still shows '$0.0000' and a run with tokens shows its footer as today."
+              ]
+            },
+            {
+              "id": "T6",
+              "does": [
+                "In ActivityDetailPanel.spec.tsx assert five records at cycles 1-5 render five chips and no 'Runs (' text, and cover the footer cases: 0, 0 and null cost shows no tokens text, 0, 0 and cost 0 shows '$0.0000', 12, 3 and null shows the footer, and a fallback line and follow-ups survive empty usage.",
+                "Assert an empty session with no model renders no footer row, and drop the redo-step assertions.",
+                "In stepPanelKit.spec.tsx assert attempt 1 prints no 'attempt' and attempt 2 prints 'attempt 2' beside the duration."
+              ],
+              "after": ["T5"],
+              "files": [
+                "apps/web/src/components/cr-detail/ActivityDetailPanel.spec.tsx",
+                "apps/web/src/components/cr-detail/stepPanelKit.spec.tsx"
+              ],
+              "title": "Spec the card and header line",
+              "doneMeans": ["Both specs pass alone and pnpm check is green."]
+            },
+            {
+              "id": "T7",
+              "does": [
+                "After the New request step in scripts/prod-browser-check.mjs, open the first change request on the list, wait for the step card, and print a 'change request page:' FAIL line for each regression, then screenshot change-request.png.",
+                "Fail on a redo-step button, 'Runs (' beside a cycle picker, '0 tokens (0 in / 0 out)' with 'cost not reported', a header reading 'attempt 1', and a redo entry whose open state disagrees with its data-outcome, naming the redo number.",
+                "Click no button and open no entry, and print an ok line when the smoke user sees no change request."
+              ],
+              "after": ["T6"],
+              "files": ["scripts/prod-browser-check.mjs"],
+              "title": "Add checkChangeRequestPage to the browser check",
+              "doneMeans": [
+                "The script prints ok lines on a clean page and exits 1 with a FAIL line on a regression."
+              ]
+            },
+            {
+              "id": "T8",
+              "does": [
+                "Run the browser check with PUBLIC_URL at the local stack on a change request with a redo, a picker and a session, and confirm the 'change request page' ok lines.",
+                "Restore the card Redo on a scratch branch and confirm a FAIL line and exit 1.",
+                "Record each assertion skipped because the first change request lacks the relevant content, so the skip is explicit."
+              ],
+              "after": ["T7"],
+              "files": [],
+              "title": "Demonstrate the browser check locally",
+              "doneMeans": [
+                "An ok run and a deliberate-regression run with exit 1 are recorded.",
+                "Every skipped assertion is listed with its reason."
+              ]
+            }
+          ],
+          "title": "Declutter the step card and add browser check",
+          "delivers": [
+            "The card shows one run list: 'Runs (n)' appears only when the cycle picker hides, and each chip's tooltip keeps replaced runs and a hydration-safe start time.",
+            "The header Redo is the only Redo: it renders in the pending row beside Pausing…, Resuming… and Cancelling…, and RedoStepButton is deleted after its specs are ported.",
+            "SessionFooter hides empty usage but keeps model, run line and follow-ups, and PanelHeader prints the attempt only above 1.",
+            "scripts/prod-browser-check.mjs gains a read-only checkChangeRequestPage step with 'change request page:' FAIL lines and a change-request.png screenshot."
+          ],
+          "satisfies": ["R2", "R3", "R4", "D3", "D4", "D5", "D6", "D7", "D8"],
+          "beyondCode": [
+            "Demonstrate the browser check against the local stack with representative redo, picker and session data, including a deliberate regression that produces FAIL and exit 1.",
+            "Capture skipped assertions explicitly when the smoke user's first change request lacks the relevant content."
+          ]
+        }
+      ],
+      "summary": [
+        "Two phases declutter the step card: redo history folds to one line per settled entry first, then the card loses its duplicate lists, Redo button and empty lines, and a read-only browser check guards it.",
+        "Waiting, failed and update_conflicted redo entries stay open, including when a live update changes the outcome, because a person's fold is bound to the outcome of the click.",
+        "The header Redo becomes the page's only Redo and stays reachable during pending pause, resume and cancel, proven by ported specs before RedoStepButton is deleted.",
+        "No api, worker, audit-event, dashboard or alert change; the only production signal added is the browser check's 'change request page:' lines."
+      ],
+      "deviations": [],
+      "documentConformance": [
+        {
+          "reason": "The design answers all eight items; T7 names the browser-check signal (item 7) and T8 demonstrates it. No log, span, metric, audit fact or alert is added.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        }
+      ]
+    },
+    "summary": "Release plan: 2 phase(s)",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/plan.yaml"
+    ],
+    "contractId": "release_plan@1",
+    "documentConformance": [
+      {
+        "reason": "The design answers all eight items; T7 names the browser-check signal (item 7) and T8 demonstrates it. No log, span, metric, audit fact or alert is added.",
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "55e4ebe8f4d56d1969b7b40a1831160d5ac0928b",
+  "startedAt": "2026-10-09T22:38:01.667Z",
+  "completedAt": "2026-10-09T22:39:04.126Z",
+  "createdAt": "2026-10-09T22:38:01.667Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "c673e63db248e5f100189ba3934df8629674c048",
+  "timing": {
+    "contextMs": 146,
+    "deliverMs": 1227,
+    "agentLoopMs": 62303
+  },
+  "caps": {
+    "budget": {
+      "tokens": 9154,
+      "costUsd": 0.43320680000000006,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 100,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-5--release_planner",
+    "stepKey": "default-cr-5--release_planner/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584",
+    "claimsNotDelivered": [
+      {
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "solution_architect"
+      },
+      {
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "solution_architect"
+      }
+    ]
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T22:39:05.351Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

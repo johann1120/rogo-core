@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "written_at": "2026-10-25T12:30:00.000Z",
+  "instance": {
+    "id": "i-20261025000000-p001",
+    "name": "prod-1",
+    "role": "prod",
+    "track": "main"
+  },
+  "deployed": {
+    "sha": "cccccccccccccccccccccccccccccccccccccccc",
+    "at": "2026-10-21T09:00:00.000Z"
+  },
+  "update": {
+    "state": "update_available",
+    "target": {
+      "build_id": "b-20261024120000-bbbb",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "subject": "fix: the newest build on main",
+      "summary": "The newest build on main",
+      "built_at": "2026-10-24T12:00:00.000Z",
+      "position": 38,
+      "eligible": true,
+      "latest_eligible": true,
+      "instances": ["prod-2"]
+    }
+  },
+  "images": [
+    {
+      "build_id": "b-20261025120000-aaaa",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "subject": "feat: a development build not yet on main",
+      "summary": "A development build not yet on main",
+      "built_at": "2026-10-25T12:00:00.000Z",
+      "position": 40,
+      "eligible": false,
+      "latest_eligible": false,
+      "instances": ["develop"]
+    },
+    {
+      "build_id": "b-20261024120000-bbbb",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "subject": "fix: the newest build on main",
+      "summary": "The newest build on main",
+      "built_at": "2026-10-24T12:00:00.000Z",
+      "position": 38,
+      "eligible": true,
+      "latest_eligible": true,
+      "instances": ["prod-2"]
+    },
+    {
+      "build_id": "b-20261020120000-cccc",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "subject": "feat: what prod-1 runs",
+      "summary": "What prod-1 runs",
+      "built_at": "2026-10-20T12:00:00.000Z",
+      "position": 30,
+      "eligible": true,
+      "latest_eligible": false,
+      "instances": ["prod-1"]
+    },
+    {
+      "build_id": "b-20261010120000-dddd",
+      "sha": "dddddddddddddddddddddddddddddddddddddddd",
+      "subject": null,
+      "summary": null,
+      "built_at": "2026-10-10T12:00:00.000Z",
+      "position": 20,
+      "eligible": true,
+      "latest_eligible": false,
+      "instances": []
+    }
+  ]
+}

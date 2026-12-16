@@ -1,0 +1,992 @@
+{
+  "id": "d1023b8b-d8fa-43b2-a7be-8d1e68583b89",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": "8c1021c7-e66e-4a07-b9cb-7aa99b287105",
+  "activityType": "local_verification",
+  "agentId": "00000000-0000-4000-8000-000000000012",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": "8c1021c7-e66e-4a07-b9cb-7aa99b287105",
+    "stepKey": "phase-1--default-phase-2--local_verification/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": null,
+      "model": null,
+      "effort": null,
+      "family": null,
+      "agentId": "00000000-0000-4000-8000-000000000012",
+      "harness": "none"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 0,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 5,
+        "baseRoundAllowance": 5
+      },
+      "assuranceLevel": 2
+    },
+    "activityType": "local_verification",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "shape": "system_result",
+    "checks": [
+      {
+        "ok": true,
+        "name": "lint",
+        "command": "pnpm run lint",
+        "exitCode": 0,
+        "outputTail": "…prisma@7.8.0_@types+react-dom@19.2.3_@types+react@19.2.15__@types+_79ddb219d2a3999fbb1eadab64f24eb3/node_modules/@prisma/client in 374ms\n\nStart by importing your Prisma Client (See: https://pris.ly/d/importing-client)\n\n\nChecked 4724 files in 3s. No fixes applied.\nFound 1 warning.\nFound 1 info.\nlint-style: clean\nlint-no-product-management: clean\nlint:skills: .claude/skills and .agents/skills agree\n$ pnpm --filter @rogo/api db:generate && pnpm --filter @rogo/api-schemas build && pnpm --filter @rogo/audit-events build\n$ prisma generate\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from prisma/schema.prisma.\n$ tsc -p tsconfig.build.json\n$ tsc -p tsconfig.build.json\n$ scripts/lint.sh\napps/web/src/agent-execution/components/conversation/Conversation.tsx:240:5 lint/complexity/noUselessFragments  FIXABLE  ━━━━━━━━━━\n\n  i This fragment is unnecessary.\n  \n    238 │     </Banner>\n    239 │   ) : (\n  > 240 │     <>{composer}</>\n        │     ^^^^^^^^^^^^^^^\n    241 │   );\n    242 │ }\n  \n  i A fragment is redundant if it contains only one child, or if it is the child of a html element, and is not a keyed fragment.\n  \n  i Unsafe fix: Remove the Fragment\n  \n    240 │ ····<>{composer}</>\n        │     ---        ----\n\napps/api/test/unit/shared/citation/pathless-name.spec.ts:228:25 lint/suspicious/noTemplateCurlyInString ━━━━━━━━━━\n\n  ! Unexpected template string placeholder.\n  \n    226 │     const sources = { workFiles: ALL_FILES, contents };\n    227 │     expect(search('adds %i', sources)).toEqual({ found: null, why: 'title_generated', path: null });\n  > 228 │     expect(search('adds ${n}', sources)).toMatchObject({ why: 'title_generated' });\n        │                         ^^^^\n    229 │     expect(search('adds one', sources, { codeExists: true })).toEqual({\n    230 │       found: null,\n  \n  i Turn the string into a template string.\n  \n\n$ scripts/lint-style.sh\n$ scripts/lint-no-product-management.sh\n$ pnpm --filter @rogo/api exec tsx scripts/skills-lint.ts\n"
+      },
+      {
+        "ok": true,
+        "name": "typecheck",
+        "command": "pnpm run typecheck",
+        "exitCode": 0,
+        "outputTail": "packages/api-schemas typecheck$ tsc --noEmit\npackages/api-schemas typecheck: Done\napps/web typecheck$ tsc --noEmit\npackages/audit-events typecheck$ tsc --noEmit\npackages/audit-events typecheck: Done\napps/api typecheck$ NODE_OPTIONS=--max-old-space-size=8192 tsc --noEmit --tsBuildInfoFile ./dist/.tsbuildinfo.typecheck\napps/web typecheck: Done\napps/api typecheck: Done\n$ pnpm --filter @rogo/api-schemas build && pnpm --filter @rogo/audit-events build\n$ tsc -p tsconfig.build.json\n$ tsc -p tsconfig.build.json\n$ pnpm -r typecheck\n"
+      },
+      {
+        "ok": true,
+        "name": "test",
+        "command": "pnpm run test",
+        "exitCode": 0,
+        "outputTail": "…finally {\n    :      ^^^^^^^^^\n 93 |       setBusy(false);\n    `----\n  help: Rewrite the highlighted code using syntax supported by React\n        Compiler\n  note: React Compiler skipped optimizing this component or hook\n\n  Plugin: vite:react-compiler\n  File: /srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/apps/web/src/run-insights/components/run-retrospectives/FindingItem.tsx\n\u001b[90mstderr\u001b[2m | src/dispatch/components/in-flight/AreaTouches.spec.tsx\u001b[2m > \u001b[22m\u001b[2mAreaTouches\u001b[2m > \u001b[22m\u001b[2mdraws each way of touching an area as its own chip\n\u001b[22m\u001b[39mEncountered two children with the same key, `change_request:00000000-0000-4000-8000-000000000241:changed`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.\n\n\u001b[90mstderr\u001b[2m | src/shared/lib/pageRead.spec.ts\n\u001b[22m\u001b[39mWARNING: Not all required options were provided when creating an instance of Auth0Client. Ensure to provide all missing options, either by passing it to the Auth0Client constructor, or by setting the corresponding environment variable.\nMissing: domain: Set AUTH0_DOMAIN env var or pass domain in options\nMissing: clientId: Set AUTH0_CLIENT_ID env var or pass clientId in options\nMissing: secret: Set AUTH0_SECRET env var or pass secret in options\nMissing: clientAuthentication: Set either AUTH0_CLIENT_SECRET env var or AUTH0_CLIENT_ASSERTION_SIGNING_KEY env var, or pass clientSecret or clientAssertionSigningKey in options\n\n$ vitest run ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/audit-events.json}\n$ vitest run --project default --project isolated ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/api.json}\nfatal: Not a valid object name 0cd20b203371af36f5ed79bbcbab8da644b6918e^{commit}\n"
+      },
+      {
+        "ok": false,
+        "name": "browser-smoke",
+        "command": "bash scripts/verification-smoke.sh",
+        "exitCode": 1,
+        "outputTail": "…e).toBeNull();\n[e2e-1]         at /srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/apps/web/test/e2e/work-tracking/assist-waiting.spec.ts:219:33\n[e2e-1] \n[e2e-1]     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────\n[e2e-1]     test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/test-failed-1.png\n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]     Error Context: test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/error-context.md\n[e2e-1] \n[e2e-1]     Error Context: test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/error-context.md\n[e2e-1] \n[e2e-1]     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────\n[e2e-1]     test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/trace.zip\n[e2e-1]     Usage:\n[e2e-1] \n[e2e-1]         pnpm exec playwright show-trace test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/trace.zip\n[e2e-1] \n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]   1 failed\n[e2e-1]     [chromium] › test/e2e/work-tracking/assist-waiting.spec.ts:123:9 › a new work item waits on its Assist suggestions › wide (1280px): Create waits, the note scrolls the form to the topmost Accept, then it creates \n[e2e-1]   26 did not run\n[e2e-1]   97 passed (6.7m)\n[e2e-1]   1 error was not a part of any test, see above for details\n[e2e-1] Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n[e2e-1] \n[e2e-1]   × \"pnpm recursive exec\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n[e2e-1]   │ rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-\n[e2e-1]   │ suggestions-are-waiting-/apps/web\n[e2e-1] \n\n\nDeferred specs (the required script must run each one):\n- apps/web/test/e2e/work-tracking/assist-waiting.spec.ts: FAILED",
+        "specManifest": [
+          {
+            "file": "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts",
+            "status": "failed"
+          }
+        ],
+        "browserReport": {
+          "runId": "6ba76b72-0e18-47dc-b67d-81e80a1cff31",
+          "specs": [
+            {
+              "file": "apps/web/test/e2e/change-requests/activities/spine.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/create.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 4,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 4,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 4,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 4,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 4,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 4,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 5,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 5,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 10,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 10,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/home/landing.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/layout/long-content.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/layout/page-height.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 15,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 15,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/models/admin/model-uses.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 4,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 4,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/models/admin/subscriptions.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/organization/org/tree.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/organization/tenant/customer-switch.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/organization/tenant/picker.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 3,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 3,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/platform/admin/settings.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/platform/chaos/legibility.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/platform/deployment/instance.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 2,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 2,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/platform/notifications/bell.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/platform/telemetry/render-error.spec.ts",
+              "flaky": 0,
+              "notRun": 0,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 0,
+              "attempts": {
+                "failed": 0,
+                "passed": 1,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts",
+              "flaky": 0,
+              "notRun": 1,
+              "partial": true,
+              "project": "chromium",
+              "skipped": 1,
+              "attempts": {
+                "failed": 1,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 1,
+              "projectId": "chromium",
+              "unexpected": 1,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/assist-reads-code.spec.ts",
+              "flaky": 0,
+              "notRun": 1,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 1,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/assist-toolsets.spec.ts",
+              "flaky": 0,
+              "notRun": 2,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 2,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/attachments.spec.ts",
+              "flaky": 0,
+              "notRun": 2,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 2,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts",
+              "flaky": 0,
+              "notRun": 3,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 3,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/intake.spec.ts",
+              "flaky": 0,
+              "notRun": 1,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 1,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/person-proposals.spec.ts",
+              "flaky": 0,
+              "notRun": 1,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 1,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/proposals-dialog.spec.ts",
+              "flaky": 0,
+              "notRun": 9,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 9,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/target-chat.spec.ts",
+              "flaky": 0,
+              "notRun": 5,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 5,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            },
+            {
+              "file": "apps/web/test/e2e/work-tracking/work-items/work-items.spec.ts",
+              "flaky": 0,
+              "notRun": 1,
+              "partial": false,
+              "project": "chromium",
+              "skipped": 1,
+              "attempts": {
+                "failed": 0,
+                "passed": 0,
+                "timedOut": 0,
+                "interrupted": 0
+              },
+              "executed": 0,
+              "projectId": "chromium",
+              "unexpected": 0,
+              "expectedFailures": 0
+            }
+          ],
+          "errors": ["Testing stopped early after 1 maximum allowed failures."],
+          "status": "available",
+          "startedAt": "2026-11-03T03:48:28.166Z",
+          "durationMs": 400154.191,
+          "uncertainty": [
+            "One report describes its reported executions; wrapper invocations that did not write this report remain unproven."
+          ],
+          "touchedNotRun": [],
+          "matchingAmbiguities": [],
+          "touchedNotRunByProject": []
+        }
+      }
+    ],
+    "summary": "verification failed",
+    "comments": "$ bash scripts/verification-smoke.sh (exit 1)\n…e).toBeNull();\n[e2e-1]         at /srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/apps/web/test/e2e/work-tracking/assist-waiting.spec.ts:219:33\n[e2e-1] \n[e2e-1]     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────\n[e2e-1]     test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/test-failed-1.png\n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]     Error Context: test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/error-context.md\n[e2e-1] \n[e2e-1]     Error Context: test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/error-context.md\n[e2e-1] \n[e2e-1]     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────\n[e2e-1]     test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/trace.zip\n[e2e-1]     Usage:\n[e2e-1] \n[e2e-1]         pnpm exec playwright show-trace test-results/work-tracking-assist-waiti-43554-most-Accept-then-it-creates-chromium/trace.zip\n[e2e-1] \n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]   1 failed\n[e2e-1]     [chromium] › test/e2e/work-tracking/assist-waiting.spec.ts:123:9 › a new work item waits on its Assist suggestions › wide (1280px): Create waits, the note scrolls the form to the topmost Accept, then it creates \n[e2e-1]   26 did not run\n[e2e-1]   97 passed (6.7m)\n[e2e-1]   1 error was not a part of any test, see above for details\n[e2e-1] Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n[e2e-1] \n[e2e-1]   × \"pnpm recursive exec\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n[e2e-1]   │ rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-\n[e2e-1]   │ suggestions-are-waiting-/apps/web\n[e2e-1] \n\n\nDeferred specs (the required script must run each one):\n- apps/web/test/e2e/work-tracking/assist-waiting.spec.ts: FAILED\n\nBrowser execution evidence:\nReported executions for run \"6ba76b72-0e18-47dc-b67d-81e80a1cff31\":\n- \"apps/web/test/e2e/change-requests/activities/spine.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/create.spec.ts\" [\"chromium\"]: 4 executed; 0 not run; 0 skipped; attempts passed 4; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts\" [\"chromium\"]: 4 executed; 0 not run; 0 skipped; attempts passed 4; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts\" [\"chromium\"]: 4 executed; 0 not run; 0 skipped; attempts passed 4; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts\" [\"chromium\"]: 5 executed; 0 not run; 0 skipped; attempts passed 5; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts\" [\"chromium\"]: 10 executed; 0 not run; 0 skipped; attempts passed 10; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/home/landing.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/long-content.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/page-height.spec.ts\" [\"chromium\"]: 15 executed; 0 not run; 0 skipped; attempts passed 15; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-uses.spec.ts\" [\"chromium\"]: 4 executed; 0 not run; 0 skipped; attempts passed 4; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/subscriptions.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/org/tree.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/customer-switch.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/picker.spec.ts\" [\"chromium\"]: 3 executed; 0 not run; 0 skipped; attempts passed 3; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/admin/settings.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/chaos/legibility.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/deployment/instance.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/notifications/bell.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/telemetry/render-error.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/assist-waiting.spec.ts\" [\"chromium\"]: 1 executed; 1 not run; 1 skipped; attempts failed 1; unexpected 1, flaky 0, expected failures 0; partial\n- \"apps/web/test/e2e/work-tracking/work-items/assist-reads-code.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-toolsets.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/attachments.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/person-proposals.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/proposals-dialog.spec.ts\" [\"chromium\"]: 0 executed; 9 not run; 9 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/target-chat.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/work-items.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- Report error: \"Testing stopped early after 1 maximum allowed failures.\"\n- Uncertainty: One report describes its reported executions; wrapper invocations that did not write this report remain unproven.",
+    "decision": "rejected",
+    "packageManager": "pnpm"
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "740c361340f553607d43e2f681375ce2c8c6f76e",
+  "startedAt": "2026-11-03T03:38:48.100Z",
+  "completedAt": "2026-11-03T03:55:12.405Z",
+  "createdAt": "2026-11-03T03:38:48.104Z",
+  "submitAttempts": null,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": null,
+  "headAtStart": "2e65e3ec295d8545cbb19a94ac5d142b0f7b6538",
+  "timing": {
+    "contextMs": 6,
+    "deliverMs": 2280,
+    "agentLoopMs": 984284
+  },
+  "caps": {
+    "budget": {
+      "tokens": 0,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": null,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "phase-1--default-phase-2--local_verification",
+    "stepKey": "phase-1--default-phase-2--local_verification/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": null,
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T03:55:14.685Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "ccf9ca4c-1412-493d-ac8d-93425ca9671c",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

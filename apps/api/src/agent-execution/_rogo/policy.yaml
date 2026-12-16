@@ -1,0 +1,63 @@
+# The `agent-execution` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   features/activity-assignments/ — Which agent is assigned to which step.
+#   features/agents/ — The agent records and their routes.
+functionalAreas: [agent-execution]
+files:
+  core/: { functionalAreas: [sessions] }
+  core/conversations/: { functionalAreas: [conversations] }
+  core/dev-workspace/ensureDevWorktree.ts: { functionalAreas: [interactive-tickets] }
+  core/domain/: { functionalAreas: [agents] }
+  core/domain/agent-trace-redaction.ts: { functionalAreas: [traces] }
+  core/domain/agent-trace.ts: { functionalAreas: [traces] }
+  core/domain/execution-profile.ts: { functionalAreas: [execution-profiles] }
+  core/domain/interactive-ticket.ts: { functionalAreas: [interactive-tickets] }
+  core/domain/profile-catalog.ts: { functionalAreas: [execution-profiles] }
+  core/domain/risky-bash.ts: { functionalAreas: [traces] }
+  core/domain/session-key.ts: { functionalAreas: [sessions] }
+  core/domain/slash-commands.ts: { functionalAreas: [interactive-tickets] }
+  core/domain/ticket-slot.ts: { functionalAreas: [interactive-tickets] }
+  core/ports/ActivityAssignmentService.port.ts: { functionalAreas: [assignments] }
+  core/ports/AgentFactory.port.ts: { functionalAreas: [agents] }
+  core/ports/AgentService.port.ts: { functionalAreas: [agents] }
+  core/ports/AgentSessionRunner.port.ts: { functionalAreas: [harnesses] }
+  core/ports/AgentTraceRepository.port.ts: { functionalAreas: [traces] }
+  core/ports/ConversationPurposes.port.ts: { functionalAreas: [conversations] }
+  core/ports/ConversationRoom.port.ts: { functionalAreas: [conversations] }
+  core/ports/ConversationStore.port.ts: { functionalAreas: [conversations] }
+  core/ports/Conversations.port.ts: { functionalAreas: [conversations] }
+  core/ports/__fakes__/FakeConversationStore.ts: { functionalAreas: [conversations] }
+  core/ports/DevUnixAccountService.port.ts: { functionalAreas: [interactive-tickets] }
+  core/ports/EffectiveAgentResolver.port.ts: { functionalAreas: [assignments] }
+  core/ports/HeadlessAgentRunner.port.ts: { functionalAreas: [harnesses] }
+  core/ports/InteractiveTicketService.port.ts: { functionalAreas: [interactive-tickets] }
+  core/ports/UserSessionLauncher.port.ts: { functionalAreas: [harnesses] }
+  core/ports/session-tools.ts: { functionalAreas: [harnesses] }
+  features/activity-assignments/activity-assignments.routes.ts: { functionalAreas: [assignments] }
+  # The trace of an agent's turns.
+  features/agent-trace/: { functionalAreas: [traces] }
+  features/agents/agents.routes.ts: { functionalAreas: [agents] }
+  # The dev-only park route the e2e specs drive (non-production mount).
+  features/conversations/: { functionalAreas: [conversations] }
+  features/dev-hosted-sessions/: { functionalAreas: [sessions] }
+  # The ticket routes.
+  features/interactive-tickets/: { functionalAreas: [interactive-tickets] }
+  infrastructure/data/prisma/: { functionalAreas: [assignments] }
+  infrastructure/data/prisma/PrismaAgentService.ts: { functionalAreas: [agents] }
+  infrastructure/data/prisma/PrismaAgentSessionLog.ts: { functionalAreas: [sessions] }
+  infrastructure/data/prisma/PrismaAgentTraceRepository.ts: { functionalAreas: [traces] }
+  infrastructure/data/prisma/PrismaConversationStore.ts: { functionalAreas: [conversations] }
+  infrastructure/events/: { functionalAreas: [conversations] }
+  infrastructure/data/prisma/PrismaDevUnixAccountService.ts: { functionalAreas: [interactive-tickets] }
+  infrastructure/data/prisma/PrismaHostedSessionStore.ts: { functionalAreas: [sessions] }
+  infrastructure/data/prisma/PrismaInteractiveTicketService.ts: { functionalAreas: [interactive-tickets] }
+  infrastructure/data/prisma/PrismaSessionTracker.ts: { functionalAreas: [sessions] }
+  infrastructure/data/prisma/agent-entry-label.ts: { functionalAreas: [agents] }
+  infrastructure/data/prisma/traceRetention.ts: { functionalAreas: [traces] }
+  core/assist/site-conversations.ts: { functionalAreas: [product-site] }
+  core/ports/SiteMessageLedger.port.ts: { functionalAreas: [product-site] }
+  core/ports/__fakes__/FakeSiteMessageLedger.ts: { functionalAreas: [product-site] }
+  features/assist/site.routes.ts: { functionalAreas: [product-site] }
+  infrastructure/data/prisma/PrismaSiteMessageLedger.ts: { functionalAreas: [product-site] }

@@ -1,0 +1,729 @@
+{
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "F1",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "line": 64,
+      "quote": "lineSkipped('codex.rollout', line, error);",
+      "finding": [
+        "The promised fixed-reason diagnostic change is absent from the reviewed worktree.",
+        "tokenCountOf still forwards the raw parse exception, and no request parser emits invalid_counts, bad_timestamp or repeated_response_id."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "check.observability-design#1",
+      "toHold": "Deliver S1's parser and fixed-reason diagnostic changes with their logger-spy cases in the actual worktree.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F2",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "line": 182,
+      "quote": "return { usage: usageOfRollout(text), requests: [] };",
+      "finding": [
+        "Codex never reaches the designed pricing outcome event because its recorded session still supplies no requests.",
+        "priceRun returns immediately for an empty list, before agent.requests.priced or agent.requests.pricing_failed can tell the accounting outcome."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "check.observability-design#2",
+      "toHold": "Deliver the parser and recordedSession wiring so a complete Codex request reaches the existing pricing event on headless and hosted paths.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F3",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "line": 182,
+      "quote": "return { usage: usageOfRollout(text), requests: [] };",
+      "finding": [
+        "The new per-request token and estimated-cost measurements are absent because every Codex recorded session still returns requests: [].",
+        "The pinned rollout fixture and requestsOfRollout implementation claimed by the delivery are also absent."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "evidence": [
+        "git diff e336b6bd HEAD --numstat -- apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts apps/api/test/unit/agent-execution apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts produced no code changes."
+      ],
+      "obligationId": "check.observability-design#4",
+      "toHold": "Deliver the phase's source, fixture and pricing tests so complete Codex calls populate model_requests and the existing pricing log.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F4",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "line": 182,
+      "quote": "return { usage: usageOfRollout(text), requests: [] };",
+      "finding": [
+        "Known-model Codex runs still have no request estimates for the existing operator cost views.",
+        "The empty request list makes finalization retain the null harness cost."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "check.observability-design#6",
+      "toHold": "Deliver the recordedSession producer and show its complete known-model requests price as estimates whose stored-scale sum becomes session api_cost_usd.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F5",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "line": 62,
+      "quote": "return payload.type === 'token_count' ? payload : null;",
+      "finding": [
+        "Invalid usage counts, timestamps and duplicate response ids have none of the promised rejection diagnostics.",
+        "The only rollout parser recognizes token_count and silently ignores every token_usage_record."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "check.observability-design#7",
+      "toHold": "Deliver requestsOfRollout's fixed-reason rejection branches and the S1 diagnostic-spy cases; preserve the separately accepted dq-1 behavior.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F6",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "line": 60,
+      "quote": "const parsed = JSON.parse(line) as { type?: unknown; payload?: unknown };",
+      "finding": [
+        "A normal newline-terminated rollout still emits a parse-skip diagnostic for its empty final segment.",
+        "The claimed blank-line guard and second request scan are absent, so the documented diagnostic volume is not the implemented volume."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "check.observability-design#8",
+      "toHold": "Deliver S1's blank-line guard and request scan, then pin the documented per-call diagnostic counts with the planned spies.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F7",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "line": 64,
+      "quote": "lineSkipped('codex.rollout', line, error);",
+      "finding": [
+        "Raw JSON parse errors still expose rollout text to the diagnostic logger instead of the promised fixed reasons.",
+        "The shared error scrubber removes credential patterns but does not remove arbitrary prompt text or personal data quoted by JSON.parse."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "evidence": [
+        "A read-only node -e JSON.parse probe using synthetic text returned: Unexpected token 'p', \"private-cu\"... is not valid JSON."
+      ],
+      "obligationId": "std.telemetry-conventions#3",
+      "toHold": "Replace raw parse exceptions with the fixed invalid_json reason and deliver the diagnostic-spy tests proving no rollout text or ids reach log fields.",
+      "activityType": "developer",
+      "confidence": "high"
+    },
+    {
+      "id": "F8",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "line": 182,
+      "quote": "return { usage: usageOfRollout(text), requests: [] };",
+      "finding": [
+        "The design's Codex pricing outcome event cannot run with the delivered empty request list.",
+        "The existing priceRun guard skips both pricing and its outcome log for these sessions."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "obligationId": "std.telemetry-conventions#2",
+      "toHold": "Deliver the planned parser and recordedSession wiring so the existing pricing outcome receives complete Codex requests.",
+      "activityType": "detailed_design",
+      "confidence": "high"
+    },
+    {
+      "id": "F9",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "line": 64,
+      "quote": "lineSkipped('codex.rollout', line, error);",
+      "finding": [
+        "Raw JSON parse errors still expose rollout text to the diagnostic logger instead of the promised fixed reasons.",
+        "The shared error scrubber removes credential patterns but does not remove arbitrary prompt text or personal data quoted by JSON.parse."
+      ],
+      "category": "correctness",
+      "severity": "blocking",
+      "verification": "static_confirmed",
+      "evidence": [
+        "A read-only node -e JSON.parse probe using synthetic text returned: Unexpected token 'p', \"private-cu\"... is not valid JSON."
+      ],
+      "obligationId": "std.telemetry-conventions#3",
+      "toHold": "Replace raw parse exceptions with the fixed invalid_json reason and deliver the diagnostic-spy tests proving no rollout text or ids reach log fields.",
+      "activityType": "detailed_design",
+      "confidence": "high"
+    }
+  ],
+  "suppressedNitCount": 0,
+  "summary": [
+    "Revise because the claimed Codex producer changes are absent from the reviewed worktree, leaving the pricing signals and fixed-reason diagnostics undelivered."
+  ],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#1",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The promised fixed-reason diagnostics are absent: tokenCountOf still forwards the raw JSON.parse exception to lineSkipped, and requestsOfRollout is not present."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#2",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The existing start and terminal events remain, but the promised Codex pricing outcome cannot occur: recordedSession returns requests: [], and priceRun returns before emitting agent.requests.priced for an empty list."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The shared Temporal interceptor still opens the headless activity span with no new attributes; the cited design explicitly explains why hosted finish deliberately has no span.",
+      "locator": "apps/api/src/platform/infrastructure/otel/temporalInterceptors.ts:46"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#4",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The existing worker counters exist, but the new per-request measurements do not: Codex still supplies an empty request list, so neither model_requests nor agent.requests.priced receives its calls or estimated costs."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The cited design specifies no audit-event contract change, and the phase contains no audit emitter, schema, fixture or package-version edit.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#6",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The existing views cannot show the promised Codex estimates: recordedSession still returns no requests, so the existing finalizer retains Codex's null harness cost."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#7",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The named invalid-count, bad-timestamp and duplicate-response rejection signals are absent because token_usage_record is never inspected; the accepted dq-1 residual is not the basis of this dispute."
+    },
+    {
+      "documentId": "check.observability-design",
+      "obligationId": "check.observability-design#8",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The stated diagnostic volume does not match the worktree: the second request scan is absent, and tokenCountOf has no blank-line guard, so a normal newline-terminated rollout still logs its empty final segment."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "lineSkipped writes structured debug data through getLogger, and the phase introduces no logger or console call.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No audit emission is added or changed, so the existing typed emitter and its failure handling are unaffected."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No audit-events schema, fixture or version is changed, so no contract-growth operation applies."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The opened Alloy pipeline still lifts only level, correlationId and kind, and this phase adds no labels.",
+      "locator": "docker/alloy/base.alloy"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The phase changes no Grafana database query, view, datasource or role."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The opened worker interceptor uses the existing OpenTelemetry inbound/outbound interceptors; no tracer, exporter or collector is added.",
+      "locator": "apps/api/src/platform/infrastructure/otel/temporalInterceptors.ts:46"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Grafana provisioning file or UI configuration is changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Loki, Tempo or run-record retention configuration is changed."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Docker object is created by the delivered phase, so CR object naming is inapplicable."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Docker object creation command or compose change is delivered, so no new object requires labels."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Docker object was started for this review, and the delivered phase contains no object requiring cleanup."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Docker-creating script or compose file is added or edited."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No shared content-addressed image is built or changed."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The opened lineSkipped helper uses structured fields, debug level and the dotted harness.state.line_skipped name through getLogger.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The existing finally block still emits harness.run.end with runEndFields; its canonical event contract is unchanged.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:608"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "developer",
+      "assessment": "disputed",
+      "reason": "The claimed content-free diagnostics are not implemented: raw JSON.parse errors still reach the logger and can quote rollout text, while the shared scrubber removes credential patterns rather than arbitrary personal data."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The existing headless activity interceptor remains unchanged; the opened design separately records and justifies the pre-existing hosted no-span deviation.",
+      "locator": "apps/api/src/platform/infrastructure/otel/temporalInterceptors.ts:46"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The phase adds no metric, timer, exporter or scrape job."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The phase adds or changes no audit fact."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No Alloy label is added or changed."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No dashboard or alert is added or edited."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No log-reading command or tooling change is delivered."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "No listener, port or compose networking change is delivered."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The cited helper still logs through getLogger and no additional logging implementation is delivered.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The phase adds no audit fact or emitter call, matching the design's not_applicable answer."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The phase changes no audit-events type, fixture or version."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The opened design adds no Loki label, and the unchanged Alloy label stage preserves the fixed set.",
+      "locator": "docker/alloy/base.alloy"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Grafana query, database role, view or datasource is changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No new span, exporter or collector is introduced, so the existing trace-export arrangement is unaffected."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Grafana provisioning file or UI configuration is changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The cited design preserves retention, and the opened Loki/Tempo configuration still takes stack retention from the existing environment settings.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The cited lineSkipped helper writes a dotted structured debug event through getLogger.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "The design's Codex agent.requests.priced outcome is not realized: the delivered callback returns requests: [], which priceRun short-circuits before logging."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "The design promises fixed diagnostic reasons without rollout content, but tokenCountOf still logs the raw JSON.parse exception, whose message can quote that content."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The not_followed answer accurately describes the unchanged hosted fire-and-forget finish path without a span and gives its explicit local-read/best-effort-insert rationale."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No metric, exporter or scrape job is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No audit emission or event type is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The cited design adds no label, and the opened Alloy label stage remains unchanged.",
+      "locator": "docker/alloy/base.alloy"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No dashboard or alert provisioning changes are delivered."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The opened observability section names pnpm logs corr and pnpm logs cr, with no alternative log-reading tool added.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The phase changes no port, listener or compose networking."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Docker object is created by the delivered phase, so CR object naming is inapplicable."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Docker object creation command or compose change is delivered, so no new object requires labels."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Docker object was started for this review, and the delivered phase contains no object requiring cleanup."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No Docker-creating script or compose file is added or edited."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No shared content-addressed image is built or changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "P2.S1 requires the shared lineSkipped logger, and the actual helper remains the sole logging path without a new logger or console call.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The plan's no-audit-emission scope matches the phase, which adds no audit fact or emitter call."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No audit contract change, fixture edit or version change is delivered."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "P2.S1 preserves labels, and the opened Alloy pipeline still has its existing fixed label set.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Grafana query, role, datasource or database view changes are delivered."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "P2.S3 preserves the shared activity interceptor, which still supplies the headless span without a new tracer or collector.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S3"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Grafana provisioning file or UI configuration changes are delivered."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "P2.S1 keeps the existing stack retention, and no Loki or Tempo retention configuration changes are delivered.",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P2.S1"
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Docker object is created by the delivered phase, so CR object naming is inapplicable."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Docker object creation command or compose change is delivered, so no new object requires labels."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Docker object was started for this review, and the delivered phase contains no object requiring cleanup."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No Docker-creating script or compose file is added or edited."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "No shared content-addressed image is built or changed."
+    }
+  ],
+  "coverage": {
+    "checked": [
+      "All existing in-scope source and unit-spec files, plus the absence of the claimed pinned rollout fixture.",
+      "Phase history and working-tree diff: no implementation changes outside _rogo are present for phase 2.",
+      "Shared pricing guard, hosted recorder, ACP final reads, headless terminal event and Temporal activity interceptor.",
+      "Shared logger/error scrubber, Alloy labels and existing Loki/Tempo retention settings.",
+      "Detailed-design observability answers and plan P2.S1, P2.S3 and P2.S5 against actual source.",
+      "Accepted best-effort decision record and its connection to the design/plan waiver additions."
+    ],
+    "notChecked": [
+      "Absent parser, fixture and new resume/pricing cases cannot be reviewed as delivered code.",
+      "Live Codex subscription smoke and scratch-CR persisted-row assertions were not executed.",
+      "Passed managed lint, typecheck, test and browser verification were not rerun."
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "The claimed 15 s timeout change is absent: intake-hosted.spec.ts:209 still uses the default assertion timeout, and the phase has no web test diff; the supplied passing smoke result does not establish that the earlier miss was latency."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "F1",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts:64 — lineSkipped('codex.rollout', line, error); S1 and developer check.observability-design#1 require fixed reasons; the doer's decision expressly rejects raw parse errors, but that decision is not implemented here."
+    },
+    {
+      "ref": "F2",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:182 — return { usage: usageOfRollout(text), requests: [] }; Developer check.observability-design#2 covers the missing pricing outcome; S2 requires requests, and the decision against a new hosted wide event does not excuse skipping the existing pricing event."
+    },
+    {
+      "ref": "F3",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:182 — return { usage: usageOfRollout(text), requests: [] }; Developer check.observability-design#4 covers the absent per-request measurements; S1/S2 require the producer, with no decision permitting an empty list for complete valid records."
+    },
+    {
+      "ref": "F4",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:182 — return { usage: usageOfRollout(text), requests: [] }; Developer check.observability-design#6 covers the promised operator estimates; S2/S5 require known-model requests to reach pricing, and no accepted decision permits omitting that producer."
+    },
+    {
+      "ref": "F5",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts:62 — return payload.type === 'token_count' ? payload : null; Developer check.observability-design#7 and S1 require usage-record rejection signals; the accepted dq-1 late-write loss concerns a different ordering and does not waive these diagnostics."
+    },
+    {
+      "ref": "F6",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts:60 — const parsed = JSON.parse(line) as { type?: unknown; payload?: unknown }; Developer check.observability-design#8 covers diagnostic volume; both scans pass split segments without a blank guard, contrary to the doer's explicit decision to skip blank lines."
+    },
+    {
+      "ref": "F7",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts:64 — lineSkipped('codex.rollout', line, error); Developer std.telemetry-conventions#3 covers content in logs; S1 and the doer's fixed-reason decision require removing this raw exception, rather than accepting its quoted rollout content."
+    },
+    {
+      "ref": "F8",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:182 — return { usage: usageOfRollout(text), requests: [] }; Detailed_design std.telemetry-conventions#2 covers its specified pricing event; S2 must enable that existing event, and the hosted-wide-event decision does not authorize an empty producer."
+    },
+    {
+      "ref": "F9",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts:64 — lineSkipped('codex.rollout', line, error); Detailed_design std.telemetry-conventions#3 promises content-free diagnostics; its diagnostic-content decision explicitly requires replacing this raw exception, with no waiver for retaining it."
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+// Grafana Alloy — the log collector for EVERY Rogo stack (dev, prod, e2e).
+//
+// Alloy replaces Promtail (EOL 2026-03-02). It discovers this stack's
+// containers over the bind-mounted Docker socket, tails their stdout, lifts
+// pino's `level` + `correlationId` into Loki labels, and ships to Loki.
+//
+// Alloy loads a config DIRECTORY (`/etc/rogo-alloy/` — not `/etc/alloy/`, where
+// the image ships a default config that a directory load would pick up too):
+// a stack's pipeline is the set of `*.alloy` files mounted into it. Alloy has no conditionals, so a branch a
+// stack opts into (develop's logs, on local) is a second file mounted by a
+// compose overlay (`docker-compose.develop-logs.yml`), never an `if` here. This
+// file is mounted by every stack; it must reference nothing that only an
+// overlay provides.
+//
+// Labels are a contract: `scripts/logs.sh` and the Grafana datasources query
+// `stack`, `service`, `container`, `project`, `level`, `correlationId`, `kind`.
+// Keep every one of them.
+
+// Alloy's own stream is scraped too (service=alloy); warn keeps it to what
+// matters — the level Promtail ran at. (`alloy run` has no log-level flag;
+// this block is the only place.)
+logging {
+	level  = "warn"
+	format = "logfmt"
+}
+
+// ── discovery ────────────────────────────────────────────────────────────────
+// Only THIS compose project's containers. Local runs as `rogo-local`, prod as
+// `rogo` and each e2e shard as `rogo-e2e-<n>` on the same host; a hard-coded project once
+// pointed dev's collector at production's containers and left `pnpm logs`
+// answering dev questions with prod lines. `COMPOSE_PROJECT` is handed in by
+// compose (required, never defaulted — an empty filter would match nothing and
+// the stack would log into the void).
+//
+// One project per discovery block: Docker ANDs multiple `label` filter values,
+// so a second project cannot be added to this list — it gets its own
+// `discovery.docker` (the audit overlay does that for the admin project).
+discovery.docker "compose" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "5s"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
+	}
+}
+
+discovery.relabel "compose" {
+	targets = discovery.docker.compose.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "project"
+	}
+
+	// The same `stack` value on every stack, so `{stack="rogo", …}` queries
+	// (`logs corr`, the Tempo → Loki link) work unchanged against any Loki.
+	rule {
+		target_label = "stack"
+		replacement  = "rogo"
+	}
+}
+
+// ── source ───────────────────────────────────────────────────────────────────
+// Read positions live under --storage.path (the `alloy_data` volume), so a
+// restart resumes where it left off: no duplicate lines, no gap.
+loki.source.docker "compose" {
+	host             = "unix:///var/run/docker.sock"
+	targets          = discovery.relabel.compose.output
+	forward_to       = [loki.process.pino.receiver]
+	refresh_interval = "5s"
+}
+
+// ── process ──────────────────────────────────────────────────────────────────
+// Every container logs pino JSON (LOG_PRETTY=false). Lift the fields queries
+// filter on into labels; everything else stays in the line. `kind` is the
+// audit channel's marker (`kind="audit"`): two values, and that is the label
+// budget — `correlationId` is already the high-cardinality one, and
+// `changeRequestId` is deliberately NOT a label.
+// No `stage.docker` here: `loki.source.docker` reads through the Docker API
+// and already hands over the bare line (the json-file envelope Promtail's
+// docker stage unwrapped never reaches Alloy); the stage would only log a
+// parse failure per line. A non-JSON line (web's plain text, Alloy's own
+// logfmt) fails `stage.json` at debug level and ships unchanged, as before.
+//
+// The run's ids ride as Loki STRUCTURED METADATA, not labels
+// (_plans/run-logging/run-logging-and-error-handling.md, 1.1): `changeRequestId`,
+// `activityRecordId` and `workItemId`, filterable exactly (`{…} | changeRequestId="<id>"`)
+// with no stream per value. `changeRequestId` is one key whatever wrote the line: the
+// api's frame field (`logger.ts` mixin), else an audit line's `subject.changeRequestId`,
+// else a workflow id `cr-<uuid>` — the Temporal server's `wf-id`, the SDK's `workflowId`,
+// an audit `activity.started`'s `payload.temporal.workflowId`. An audit line's
+// `subject.activityRecordId` fills `activityRecordId` the same way. A line naming none
+// gets no key (an empty value is not written).
+loki.process "pino" {
+	forward_to = [loki.write.loki.receiver]
+
+	stage.json {
+		expressions = {
+			level            = "level",
+			correlationId    = "correlationId",
+			kind             = "kind",
+			changeRequestId  = "changeRequestId",
+			activityRecordId = "activityRecordId",
+			workItemId       = "workItemId",
+			audit_cr         = "subject.changeRequestId",
+			audit_record     = "subject.activityRecordId",
+			server_wf        = "\"wf-id\"",
+			sdk_wf           = "workflowId",
+			audit_wf         = "payload.temporal.workflowId",
+		}
+	}
+
+	stage.labels {
+		values = {
+			level         = null,
+			correlationId = null,
+			kind          = null,
+		}
+	}
+
+	// A workflow id names a CR only as `cr-<uuid>`; any other (an intake's, a probe's)
+	// leaves its key unset.
+	stage.regex {
+		source     = "server_wf"
+		expression = "^cr-(?P<server_cr>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+	}
+
+	stage.regex {
+		source     = "sdk_wf"
+		expression = "^cr-(?P<sdk_cr>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+	}
+
+	stage.regex {
+		source     = "audit_wf"
+		expression = "^cr-(?P<audit_wf_cr>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+	}
+
+	stage.template {
+		source   = "changeRequestId"
+		template = "{{ with or .changeRequestId .audit_cr .server_cr .sdk_cr .audit_wf_cr }}{{ . }}{{ end }}"
+	}
+
+	stage.template {
+		source   = "activityRecordId"
+		template = "{{ with or .activityRecordId .audit_record }}{{ . }}{{ end }}"
+	}
+
+	stage.structured_metadata {
+		values = {
+			changeRequestId  = null,
+			activityRecordId = null,
+			workItemId       = null,
+		}
+	}
+}
+
+// ── sink ─────────────────────────────────────────────────────────────────────
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}

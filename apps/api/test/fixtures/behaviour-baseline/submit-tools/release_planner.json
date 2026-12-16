@@ -1,0 +1,2951 @@
+{
+  "activityType": "release_planner",
+  "contractId": "release_plan@1",
+  "run": {
+    "serverName": "rogo_release_plan",
+    "submitTool": "mcp__rogo_release_plan__submit_release_plan",
+    "tools": [
+      {
+        "name": "submit_release_plan",
+        "description": "Submit the release plan. THIS CALL is the deliverable — chat prose is discarded, and plan.yaml is rendered from this payload. A statement about what the repository has today — a script a step runs, a file or symbol a phase builds on — goes in `claims`, one each; the gate checks each against the code and refuses one the code contradicts, with what is there. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "summary": {
+              "minItems": 1,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "description": "What the whole plan delivers, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph, never facts joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+            },
+            "phases": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "delivers": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "description": "What this phase delivers, one deliverable per entry — a capability, a migration, a document. Never a paragraph joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "The files this phase changes, from the detailed design's file list, each `existing` or `new`. When the phase names code, its tests are among them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["existing", "new"]
+                        },
+                        "notInDesignReason": {
+                          "description": "Only for a path that is not on the detailed design's file list: why this phase changes it anyway. Omit it for every listed path.",
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "required": ["path", "status"]
+                    }
+                  },
+                  "splitReason": {
+                    "description": "Only in a plan of more than one phase, and then on every phase: the reason for the boundary this phase sits on, named on both sides of it. risk_first: the split proves a riskiestPart before the phases that name its phase in after build on it. stricter_review: the split keeps the files under a rigor: full folder in their own phase, so their L3 code review stays off the rest. one_run: the work does not fit one developer run. An order dependency, a layer, or rollout order are not reasons: phases share one branch and merge together.",
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["risk_first", "stricter_review", "one_run"]
+                      },
+                      "why": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "required": ["kind", "why"]
+                  },
+                  "noTestReason": {
+                    "description": "Only for a phase that names code and no test file: why no test changes — a pure rename the existing tests already cover, by name, or a phase of config scripts no test runs. Omit it otherwise: the tests for a phase's code are in the phase.",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "after": {
+                    "default": [],
+                    "description": "Earlier phases this one builds on, each with what it would be unable to do without them. Only phases above this one: phases run in list order.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "phaseId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 20
+                        },
+                        "why": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 600
+                        }
+                      },
+                      "required": ["phaseId", "why"]
+                    }
+                  },
+                  "riskiestPart": {
+                    "description": "The one part of this phase most likely to go wrong or to be discovered wrong late — the unproven assumption, the integration nobody has exercised, the data that has to survive. Name the work, not the feeling (\"the backfill of existing rows\", not \"this is complex\"). Required on the phase a risk_first split proves; omit it only when the phase has no part riskier than the rest.",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "beyondCode": {
+                    "default": [],
+                    "description": "Work beyond code this phase carries, by id from the work-beyond-code list in the message (BC1, BC2, …) — the detailed design's work that is not a file. Rogo stores each entry as listed. Only listed entries: one the list never named is refused, and when it names none this stays empty. Put every entry in the phase that owns the work.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "satisfies": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "components": {
+                    "description": "Only when no detailed design ran (the message says so): the high-level design's components (P1, P2, …) this phase builds. Every component lands in a phase.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    }
+                  },
+                  "revisitsRisks": {
+                    "description": "Ids from the design's risk register that this phase re-opens or has to settle. Use the register's own ids — the gate rejects an id it never recorded.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "addressesConditions": {
+                    "description": "The planning conditions this phase discharges, each exactly as the message lists it (`design_review_l1:cond-1`). Every condition checked at planning must land in a phase — the gate refuses a submission that leaves one unplaced, and refuses one no review raised.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "steps": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 20
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "does": {
+                          "minItems": 1,
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600
+                          },
+                          "description": "What the developer does to complete this step, one action per entry, one sentence each. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                        },
+                        "files": {
+                          "default": [],
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          }
+                        },
+                        "doneMeans": {
+                          "default": [],
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600
+                          }
+                        },
+                        "after": {
+                          "default": [],
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20
+                          }
+                        },
+                        "verifiedBy": {
+                          "description": "Only when this step writes spec files its sandbox cannot run (e2e or browser specs): their paths, which local verification runs. doneMeans still names only what the developer can do itself.",
+                          "type": "object",
+                          "properties": {
+                            "specs": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "description": "Repo-relative paths of the spec files this step writes that only local verification can run (an e2e or browser spec the developer's sandbox cannot start). Never a command."
+                            }
+                          },
+                          "required": ["specs"]
+                        },
+                        "verifies": {
+                          "description": "Only when no detailed design ran (the message says so): the requirement ids (R1, R2, …) this step's specs show hold — the spec files among its files, or in its verifiedBy. Every requirement the plan satisfies is named by the step that writes its spec.",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20
+                          }
+                        }
+                      },
+                      "required": ["id", "title", "does"]
+                    }
+                  },
+                  "createsFunctionalAreas": {
+                    "default": [],
+                    "description": "The new and amended functional areas (from the functional area list) the coder writes into the code map in this phase — each in exactly one phase, no later than the first phase that puts code in its folder; its map files are among this phase’s `files`.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": ["id", "title", "delivers", "satisfies"]
+              },
+              "description": "How the work is split, in the order it is built. One phase is the default and a complete plan. A phase is a group of changes that together are tested and proven on its own: with it and the phases before it landed, its tests show its requirements hold; Rogo runs the repository's checks. Split only for a reason in `splitReason`; a split that leaves either side unprovable is not a phase boundary."
+            },
+            "documentConformance": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["holds", "not_applicable", "waived"]
+                  },
+                  "locator": {
+                    "description": "Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "decisionId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "description": "One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["holds", "not_applicable", "not_followed"],
+                          "description": "holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."
+                        },
+                        "locator": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "locators": {
+                          "description": "Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.",
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["n", "status"]
+                    }
+                  }
+                },
+                "required": ["documentId", "status"]
+              }
+            },
+            "claims": {
+              "description": "What the repository has today that the plan relies on — every statement about existing code, scripts, configuration or docs, one claim each: a script the plan relies on (`command`), a file or symbol a phase builds on (`exists`). Rogo checks each against the repository as it stands before the first phase. What the plan's own phases create is no claim: the phases state it. An obligation answer cites a claim as `claim:<id>`.",
+              "maxItems": 120,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "exists"
+                      },
+                      "expected": {
+                        "type": "boolean",
+                        "description": "true: the symbol, event or span is declared or emitted at the subject; false: it is not."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "fields"
+                      },
+                      "expected": {
+                        "minItems": 1,
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "description": "The log call's or object's top-level keys, every one."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "order"
+                      },
+                      "expected": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "description": "The two steps (symbols or `path:line`), first one first."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "setting"
+                      },
+                      "expected": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The setting's default value; `subject.symbol` is its key."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "command"
+                      },
+                      "expected": {
+                        "type": "object",
+                        "properties": {
+                          "script": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "flag": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          }
+                        },
+                        "required": ["script"],
+                        "description": "The package.json script, and the flag its own argument parsing takes."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "shell_flag"
+                      },
+                      "expected": {
+                        "type": "object",
+                        "properties": {
+                          "flag": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["flag"],
+                        "description": "A flag and its value on a shell or compose invocation at the subject."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "area"
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "description": "The functional area the code map gives the subject's path."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "doc_fact"
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "description": "The text the document says, quoted."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "can_throw"
+                      },
+                      "expected": {
+                        "type": "boolean",
+                        "description": "true: an error can escape `subject.symbol` (a function or method) to its caller — a throw, or a call it makes that can throw or reject and that it does not catch; false: none can."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "reachable"
+                      },
+                      "expected": {
+                        "type": "object",
+                        "properties": {
+                          "reachable": {
+                            "type": "boolean"
+                          },
+                          "from": {
+                            "description": "The entry point it is (or is not) reached from: a symbol or `path:line`.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["reachable"],
+                        "description": "Whether `subject.symbol` runs when `from` runs (called by it, directly or through other calls); without `from`, whether anything outside its own declaration and tests runs it."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "failure"
+                      },
+                      "expected": {
+                        "type": "object",
+                        "properties": {
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["propagates", "caught_logged", "caught_silent", "retried"]
+                          },
+                          "within": {
+                            "description": "The function that makes the call, when the subject file makes it in several.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["outcome"],
+                        "description": "What happens to the error when the call `subject.symbol` fails there: propagates (it leaves the calling function), caught_logged (caught and logged or recorded, not rethrown), caught_silent (caught and dropped with no log or record), retried."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^k\\d{1,3}$",
+                        "description": "`k1`, `k2`, … — unique in this delivery; cite it as `claim:k1`."
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The fact, one sentence, as you would write it in the narrative."
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "description": "The repo-root-relative file the fact is about."
+                          },
+                          "symbol": {
+                            "description": "The symbol, event, span, setting key or script in that file, when there is one.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": ["path"],
+                        "description": "Where the fact lives."
+                      },
+                      "locators": {
+                        "default": [],
+                        "description": "The `path:line` places in the repo that show it.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "counterEvidence": {
+                        "description": "Only for a claim the verifier refuted, when you hold it is right: the `path:line` places that show it holds — locators only, no argument. The verifier reads them and answers again.",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "retention"
+                      },
+                      "expected": {
+                        "type": "object",
+                        "properties": {
+                          "retained": {
+                            "type": "boolean"
+                          },
+                          "after": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "The event: \"the session closes\", \"the run ends\", \"the step is cancelled\"."
+                          }
+                        },
+                        "required": ["retained", "after"],
+                        "description": "Whether what `subject.symbol` (a map, set, cache, table, file) holds is still kept after `after` — false when that path removes or clears it."
+                      }
+                    },
+                    "required": ["id", "statement", "subject", "kind", "expected"]
+                  }
+                ]
+              }
+            },
+            "replies": {
+              "description": "Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "threadId": {
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$",
+                    "description": "A retired review thread id (`T1`, `T2`, …). Leave every thread field out."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["fixed", "disagree", "clarified"],
+                    "description": "How a past delivery answered a retired review thread."
+                  },
+                  "anchor": {
+                    "description": "Where a past fixed reply put the fix.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "description": "A past disagree reply's reason.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "text": {
+                    "description": "A past clarified reply's text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["threadId", "kind"]
+              }
+            },
+            "weakestPoints": {
+              "description": "Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "answers": {
+              "description": "Answers to the reviewer questions you were asked, by question id.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The id of the reviewer question you answer."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["questionId", "text"]
+              }
+            },
+            "readyCheck": {
+              "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["confirmed", "changed"],
+                    "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
+                  },
+                  "proof": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
+                  }
+                },
+                "required": ["ref", "outcome", "proof"]
+              }
+            },
+            "decisions": {
+              "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "What you chose."
+                  },
+                  "rejected": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "The options you did not take, one per entry."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the choice beats them."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["choice", "rejected", "reason"]
+              }
+            },
+            "assumptions": {
+              "description": "Up to five things you assumed rather than checked, one line each.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          },
+          "required": ["summary", "phases"]
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "preview_document",
+        "description": "See the documents your submit would write for a draft, before you submit it: the bytes your renderer writes, each line numbered as a citation counts it, every section a `<file>#<section>` citation can name, and `repeated` — a name two sections share, which a citation cannot name. Send the payload you would submit as `candidate`; nothing is saved. A long answer is paged: call again with the same candidate and `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "check_claims",
+        "description": "Check the claims your draft states before you submit it, the way the gate and the claim verifier read them on this worktree: each comes back `holds`, `refuted` (a quote not at its line, a symbol only mentioned where you said it is declared), `undeterminable` with why, or `unreadable`. Send them as `claims`, in your submit schema’s claim shape. Nothing is saved.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "claims": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "The draft claims."
+            }
+          },
+          "required": ["claims"]
+        }
+      },
+      {
+        "name": "answer_ready_check",
+        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "acceptedDigest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The digest the turn names."
+            },
+            "readyCheck": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "One `{ ref, outcome, proof }` per item the turn asked."
+            }
+          },
+          "required": ["acceptedDigest", "readyCheck"]
+        }
+      },
+      {
+        "name": "changes",
+        "description": "What this change request changed, from git, in a scope: `cr` (against its base, the default), `phase` (the running phase), `since_review` (since the tree the last review judged) or `target_since_base` (what landed on the target branch since the change began). `files` are the change, authored governance included; `records` are Rogo's own generated records, never part of the change. Untracked files are included. Use `diff` for a file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "diff",
+        "description": "What changed, from git: with no `path`, every changed file and its counts; with `path`, that file's unified diff, paged by hunk. Name a `scope` (the change against its base by default), or `from` / `to` refs; `to` absent is the working tree, untracked files included.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "decisions",
+        "description": "The design decisions this change request is held to. `question`: accepted (every accepted decision, its line and areas), read (`id`: its full text — context, decision, consequences — and what it replaced or was replaced by), relevant (the store’s own ranking by the change request’s areas, or `areas`, and `keywords`).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["accepted", "read", "relevant"]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "areas": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "keywords": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "check_citation",
+        "description": "Whether a locator resolves in the working tree as the submit gate reads it — `path`, `path:12`, `path:12-20`, `path#Section`, `path — name` — with the excerpt a reviewer is shown; with `quote` (or the locator’s own `path:12 — text`), whether that text is at the place it names.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "locator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["locator"]
+        }
+      },
+      {
+        "name": "quote_at",
+        "description": "The exact text of a line (or `line` to `lineEnd`) of a working-tree file, numbered, with its locator: what to quote and cite.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineEnd": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path", "line"]
+        }
+      },
+      {
+        "name": "locate_symbol",
+        "description": "Where a symbol is in the working tree — declared (or emitted, for a log event) apart from only mentioned, as an `exists` claim is decided — in `paths`, or every source file under `under` (the whole tree by default, at most 400 files read).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "references",
+        "description": "Where a symbol is used in the working tree, its declarations left out (`locate_symbol` has them): each call, each place it is passed or registered (an argument, a property value), each import and re-export (a barrel, an alias), each use as a type — read from the parse, never a name in a string or comment. In `paths`, or every source file under `under` (the whole tree by default, at most 400 files read); `kinds` keeps only those.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "kinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["call", "passed", "import", "re_export", "type", "reference", "mention"]
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "classify_done_means",
+        "description": "Each doneMeans entry as the plan gate will judge it: `developer` when the developer's sandbox can make it true, else `outside_developer` with why — a check Rogo runs, a required verification script, a git operation, Rogo's own records, or work outside the sandbox. Ask before you submit; the gate refuses an outside entry.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "entries": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            }
+          },
+          "required": ["entries"]
+        }
+      },
+      {
+        "name": "performer_of",
+        "description": "Who can make one doneMeans entry true — the developer, or outside it — and why, as the plan gate decides.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "entry": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "required": ["entry"]
+        }
+      }
+    ]
+  },
+  "reviseRun": {
+    "serverName": "rogo_release_plan",
+    "submitTool": "mcp__rogo_release_plan__submit_release_plan",
+    "tools": [
+      {
+        "name": "submit_release_plan",
+        "description": "THIS RUN IS A REVISE: submit your edits to your previous work, not the whole payload — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the release plan. THIS CALL is the deliverable — chat prose is discarded, and plan.yaml is rendered from this payload. A statement about what the repository has today — a script a step runs, a file or symbol a phase builds on — goes in `claims`, one each; the gate checks each against the code and refuses one the code contradicts, with what is there. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "object",
+              "properties": {
+                "recordId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "digest": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": ["recordId", "digest"],
+              "description": "The base you edit, exactly as \"Your previous work\" names it. A stale one is refused."
+            },
+            "edits": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "replace"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
+                      },
+                      "value": {
+                        "description": "The part's whole new value, in the shape the full payload schema gives it."
+                      }
+                    },
+                    "required": ["op", "part", "value"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "insert"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The new part (`component P4`, `narrative rollback`)."
+                      },
+                      "value": {
+                        "description": "The new part's value, in the full payload schema's shape."
+                      },
+                      "after": {
+                        "description": "The part it goes after; absent: at the end of its list.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["op", "part", "value"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "delete"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
+                      }
+                    },
+                    "required": ["op", "part"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "order"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The list reordered (`components`, `decisions`, `alternatives`, `narrative`)."
+                      },
+                      "order": {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "description": "Every part of that list, in the new order."
+                      }
+                    },
+                    "required": ["op", "part", "order"]
+                  }
+                ]
+              },
+              "description": "Your edits to the previous work, by part. Every edit you make in this run, each time you submit: a resubmission is merged onto the same base, never onto your last submit."
+            },
+            "fixes": {
+              "default": [],
+              "description": "One row for EVERY part you change, in bounds or not: the failed entries it fixes and why. A change with no row naming a failed entry is refused. A part outside the failed entries’ bounds is marked changed and shown to your reviewer, who reviews it.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The edited part."
+                  },
+                  "entries": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "The failed entry ids this edit fixes, exactly as \"Failed entry ids\" lists them."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "Why this part had to change to fix them — one or two sentences."
+                  }
+                },
+                "required": ["part", "entries", "reason"]
+              }
+            },
+            "documentConformance": {
+              "description": "Only the answer rows you change — a row by documentId, its items by n; every other answer carries from your previous work unchanged.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["holds", "not_applicable", "waived"]
+                  },
+                  "locator": {
+                    "description": "Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "decisionId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "description": "One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["holds", "not_applicable", "not_followed"],
+                          "description": "holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."
+                        },
+                        "locator": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "locators": {
+                          "description": "Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.",
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["n", "status"]
+                    }
+                  }
+                },
+                "required": ["documentId", "status"]
+              }
+            },
+            "replies": {
+              "description": "Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "threadId": {
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$",
+                    "description": "A retired review thread id (`T1`, `T2`, …). Leave every thread field out."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["fixed", "disagree", "clarified"],
+                    "description": "How a past delivery answered a retired review thread."
+                  },
+                  "anchor": {
+                    "description": "Where a past fixed reply put the fix.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "description": "A past disagree reply's reason.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "text": {
+                    "description": "A past clarified reply's text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["threadId", "kind"]
+              }
+            },
+            "weakestPoints": {
+              "description": "Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "answers": {
+              "description": "Answers to the reviewer questions you were asked, by question id.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The id of the reviewer question you answer."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["questionId", "text"]
+              }
+            },
+            "readyCheck": {
+              "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["confirmed", "changed"],
+                    "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
+                  },
+                  "proof": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
+                  }
+                },
+                "required": ["ref", "outcome", "proof"]
+              }
+            },
+            "decisions": {
+              "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "What you chose."
+                  },
+                  "rejected": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "The options you did not take, one per entry."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the choice beats them."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["choice", "rejected", "reason"]
+              }
+            },
+            "assumptions": {
+              "description": "Up to five things you assumed rather than checked, one line each.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          },
+          "required": ["base", "edits"]
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "preview_document",
+        "description": "See the documents your submit would write for a draft, before you submit it: the bytes your renderer writes, each line numbered as a citation counts it, every section a `<file>#<section>` citation can name, and `repeated` — a name two sections share, which a citation cannot name. Send the payload you would submit as `candidate`; nothing is saved. A long answer is paged: call again with the same candidate and `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "check_claims",
+        "description": "Check the claims your draft states before you submit it, the way the gate and the claim verifier read them on this worktree: each comes back `holds`, `refuted` (a quote not at its line, a symbol only mentioned where you said it is declared), `undeterminable` with why, or `unreadable`. Send them as `claims`, in your submit schema’s claim shape. Nothing is saved.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "claims": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "The draft claims."
+            }
+          },
+          "required": ["claims"]
+        }
+      },
+      {
+        "name": "answer_ready_check",
+        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "acceptedDigest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The digest the turn names."
+            },
+            "readyCheck": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "One `{ ref, outcome, proof }` per item the turn asked."
+            }
+          },
+          "required": ["acceptedDigest", "readyCheck"]
+        }
+      },
+      {
+        "name": "changes",
+        "description": "What this change request changed, from git, in a scope: `cr` (against its base, the default), `phase` (the running phase), `since_review` (since the tree the last review judged) or `target_since_base` (what landed on the target branch since the change began). `files` are the change, authored governance included; `records` are Rogo's own generated records, never part of the change. Untracked files are included. Use `diff` for a file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "diff",
+        "description": "What changed, from git: with no `path`, every changed file and its counts; with `path`, that file's unified diff, paged by hunk. Name a `scope` (the change against its base by default), or `from` / `to` refs; `to` absent is the working tree, untracked files included.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "decisions",
+        "description": "The design decisions this change request is held to. `question`: accepted (every accepted decision, its line and areas), read (`id`: its full text — context, decision, consequences — and what it replaced or was replaced by), relevant (the store’s own ranking by the change request’s areas, or `areas`, and `keywords`).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["accepted", "read", "relevant"]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "areas": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "keywords": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "check_citation",
+        "description": "Whether a locator resolves in the working tree as the submit gate reads it — `path`, `path:12`, `path:12-20`, `path#Section`, `path — name` — with the excerpt a reviewer is shown; with `quote` (or the locator’s own `path:12 — text`), whether that text is at the place it names.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "locator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["locator"]
+        }
+      },
+      {
+        "name": "quote_at",
+        "description": "The exact text of a line (or `line` to `lineEnd`) of a working-tree file, numbered, with its locator: what to quote and cite.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineEnd": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path", "line"]
+        }
+      },
+      {
+        "name": "locate_symbol",
+        "description": "Where a symbol is in the working tree — declared (or emitted, for a log event) apart from only mentioned, as an `exists` claim is decided — in `paths`, or every source file under `under` (the whole tree by default, at most 400 files read).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "references",
+        "description": "Where a symbol is used in the working tree, its declarations left out (`locate_symbol` has them): each call, each place it is passed or registered (an argument, a property value), each import and re-export (a barrel, an alias), each use as a type — read from the parse, never a name in a string or comment. In `paths`, or every source file under `under` (the whole tree by default, at most 400 files read); `kinds` keeps only those.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "kinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["call", "passed", "import", "re_export", "type", "reference", "mention"]
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "classify_done_means",
+        "description": "Each doneMeans entry as the plan gate will judge it: `developer` when the developer's sandbox can make it true, else `outside_developer` with why — a check Rogo runs, a required verification script, a git operation, Rogo's own records, or work outside the sandbox. Ask before you submit; the gate refuses an outside entry.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "entries": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            }
+          },
+          "required": ["entries"]
+        }
+      },
+      {
+        "name": "performer_of",
+        "description": "Who can make one doneMeans entry true — the developer, or outside it — and why, as the plan gate decides.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "entry": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "required": ["entry"]
+        }
+      }
+    ]
+  }
+}

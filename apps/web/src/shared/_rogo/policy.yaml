@@ -1,0 +1,19 @@
+# The `shared` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   components/form-assist/ — A form bound to a target chat's proposals.
+functionalAreas: [shared]
+files:
+  components/: { functionalAreas: [primitives] }
+  # The admin screens for agents, profiles and assignments.
+  components/admin/: { functionalAreas: [admin-shell] }
+  components/data/: { functionalAreas: [data-views] }
+  # The one rendering of a subject's offers (_docs/features/next-actions.md).
+  components/ui/offered-actions.tsx: { functionalAreas: [next-actions] }
+  components/ui/offered-actions.spec.tsx: { functionalAreas: [next-actions] }
+  components/ui/offered-actions.browser.spec.tsx: { functionalAreas: [next-actions] }
+  lib/nextActionsClient.ts: { functionalAreas: [next-actions] }
+  lib/nextActionsClient.spec.ts: { functionalAreas: [next-actions] }
+  hooks/: { functionalAreas: [web-lib] }
+  lib/: { functionalAreas: [web-lib] }

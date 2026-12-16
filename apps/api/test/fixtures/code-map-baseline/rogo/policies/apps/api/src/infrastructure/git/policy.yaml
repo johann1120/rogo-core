@@ -1,0 +1,18 @@
+# The git and worktree adapters.
+functionalAreas:
+  - review-and-ship
+  # Temporary: ChildProcessPreviewDeployer, GitHubIntegrator, IntegratorResolver,
+  # LocalGitIntegrator (reviewing-and-shipping); ChildProcessVerificationRunner
+  # (writing-the-code); GitLogCoChangeIndex (designing-the-solution);
+  # InMemoryFunctionalAreaStore (the-code-map), until refactor 7 moves them to git/<functional
+  # area>/
+files:
+  ChildProcessVerificationRunner.ts: { functionalAreas: [implementation] }
+  GitBaseMoves.ts: { functionalAreas: [base-conflicts] }
+  GitHubAppAuthProvider.ts: { functionalAreas: [git-plumbing] }
+  GitLogCoChangeIndex.ts: { functionalAreas: [co-change] }
+  InMemoryFunctionalAreaStore.ts: { functionalAreas: [code-map] }
+  repo-env.ts: { functionalAreas: [implementation] }
+  safe-bare.ts: { functionalAreas: [git-plumbing] }
+  SimpleGitService.ts: { functionalAreas: [git-plumbing] }
+  StubGitAuthProvider.ts: { functionalAreas: [git-plumbing] }

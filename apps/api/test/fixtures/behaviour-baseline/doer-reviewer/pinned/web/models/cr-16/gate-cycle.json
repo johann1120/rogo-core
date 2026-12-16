@@ -1,0 +1,778 @@
+{
+  "gates": [
+    {
+      "key": "default-cr-3",
+      "label": "Design review",
+      "step": {
+        "id": "default-cr-3",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Design review",
+          "onBlock": "notify_human",
+          "maxCycles": 5,
+          "cycleBudget": "review",
+          "l1MaxCycles": 2,
+          "levelSource": 1,
+          "onExhausted": "block",
+          "discountable": true,
+          "statusOnEntry": "design_review",
+          "approvalPolicy": "all",
+          "validatorRoles": {
+            "design_review_l1": "reviewer",
+            "design_review_l2": "reviewer",
+            "design_review_l3": "reviewer"
+          },
+          "maxCheckFailures": 5,
+          "validatorsByLevel": {
+            "1": ["design_review_l1"],
+            "2": ["design_review_l2"],
+            "3": ["design_review_l3"]
+          },
+          "producerActivityType": "solution_architect",
+          "validatorActivityTypes": ["design_review_l1", "design_review_l2", "design_review_l3"]
+        },
+        "stepIndex": 3,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": null,
+      "cycles": 1
+    },
+    {
+      "key": "default-cr-5",
+      "label": "Detailed design review",
+      "step": {
+        "id": "default-cr-5",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Detailed design review",
+          "onBlock": "notify_human",
+          "maxCycles": 5,
+          "cycleBudget": "review",
+          "l1MaxCycles": 2,
+          "levelSource": 1,
+          "onExhausted": "block",
+          "skipAtDepth": {
+            "depths": ["minimal"],
+            "sourceStep": 1
+          },
+          "discountable": true,
+          "statusOnEntry": "design_review",
+          "approvalPolicy": "all",
+          "validatorRoles": {
+            "detailed_design_review_l1": "reviewer",
+            "detailed_design_review_l2": "reviewer",
+            "detailed_design_review_l3": "reviewer"
+          },
+          "maxCheckFailures": 5,
+          "validatorsByLevel": {
+            "1": ["detailed_design_review_l1"],
+            "2": ["detailed_design_review_l2"],
+            "3": ["detailed_design_review_l3"]
+          },
+          "producerActivityType": "detailed_design",
+          "validatorActivityTypes": [
+            "detailed_design_review_l1",
+            "detailed_design_review_l2",
+            "detailed_design_review_l3"
+          ]
+        },
+        "stepIndex": 5,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": null,
+      "cycles": 1
+    }
+  ],
+  "cycles": [
+    {
+      "gate": "default-cr-3",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "default-cr-3",
+          "label": "Design review",
+          "step": {
+            "id": "default-cr-3",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Design review",
+              "onBlock": "notify_human",
+              "maxCycles": 5,
+              "cycleBudget": "review",
+              "l1MaxCycles": 2,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "discountable": true,
+              "statusOnEntry": "design_review",
+              "approvalPolicy": "all",
+              "validatorRoles": {
+                "design_review_l1": "reviewer",
+                "design_review_l2": "reviewer",
+                "design_review_l3": "reviewer"
+              },
+              "maxCheckFailures": 5,
+              "validatorsByLevel": {
+                "1": ["design_review_l1"],
+                "2": ["design_review_l2"],
+                "3": ["design_review_l3"]
+              },
+              "producerActivityType": "solution_architect",
+              "validatorActivityTypes": ["design_review_l1", "design_review_l2", "design_review_l3"]
+            },
+            "stepIndex": 3,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 1
+        },
+        "cycle": 1,
+        "maxCycles": 5,
+        "budget": {
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+          "baseRoundAllowance": 5,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 2,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 0
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "5d2cf5f9-50bc-4fa0-9e78-2eeb31f73ea9"
+          },
+          "nodeId": "default-cr-2",
+          "activityType": "solution_architect",
+          "title": "solution architect",
+          "agent": null,
+          "model": "claude-opus-5-5",
+          "duration": "6m16s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "5d98be940462d6c3555471799be142327fa52386",
+              "by": null,
+              "at": "2026-11-08T21:59:26.126Z"
+            }
+          },
+          "refusals": [],
+          "readyChecks": [
+            {
+              "issuedAt": "2026-11-08T21:56:32.481Z",
+              "asked": 37,
+              "must": 7,
+              "changed": 4
+            }
+          ],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 2,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 2,
+            "attempts": 2,
+            "refused": 0,
+            "afterCheck": 1
+          },
+          "panel": {
+            "members": [
+              {
+                "key": "m1",
+                "record": {
+                  "record": "54fe7878-1850-482e-8117-a76eb30dd7ca"
+                },
+                "nodeId": "default-cr-3~member-54fe7878-1850-482e-8117-a76eb30dd7ca",
+                "selection": {
+                  "activityType": "solution_architect",
+                  "phaseId": null,
+                  "memberRecordId": "54fe7878-1850-482e-8117-a76eb30dd7ca"
+                },
+                "verdict": {
+                  "label": "done",
+                  "chip": "bg-muted text-muted-foreground",
+                  "severity": "neutral"
+                },
+                "refusals": [
+                  {
+                    "n": 1,
+                    "kind": "gate",
+                    "codes": ["claim_unsupported"],
+                    "issues": [],
+                    "text": "Rogo cannot check 1 claim as stated. Restate each as below so it can be checked, or drop it if the design does not rely on it: - k5 (exists `getModelRequestPricer` in apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts): apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts only refers to `getModelRequestPricer` (apps/api/src/agent-execution/infrastructure/ag…"
+                  }
+                ],
+                "submits": {
+                  "delivered": true,
+                  "accepted": 3,
+                  "attempts": 3,
+                  "refused": 1,
+                  "afterCheck": 1
+                }
+              },
+              {
+                "key": "m2",
+                "record": {
+                  "record": "6b8fa20a-675e-4821-8424-15c3e92dc951"
+                },
+                "nodeId": "default-cr-3~member-6b8fa20a-675e-4821-8424-15c3e92dc951",
+                "selection": {
+                  "activityType": "solution_architect",
+                  "phaseId": null,
+                  "memberRecordId": "6b8fa20a-675e-4821-8424-15c3e92dc951"
+                },
+                "verdict": {
+                  "label": "done",
+                  "chip": "bg-muted text-muted-foreground",
+                  "severity": "neutral"
+                },
+                "refusals": [
+                  {
+                    "n": 1,
+                    "kind": "gate",
+                    "codes": ["citation_section_missing", "claim_refuted"],
+                    "issues": [],
+                    "text": null
+                  }
+                ],
+                "submits": {
+                  "delivered": true,
+                  "accepted": 3,
+                  "attempts": 3,
+                  "refused": 1,
+                  "afterCheck": 1
+                }
+              }
+            ],
+            "consolidator": {
+              "record": {
+                "record": "5d2cf5f9-50bc-4fa0-9e78-2eeb31f73ea9"
+              },
+              "nodeId": "default-cr-3~consolidator",
+              "verdict": {
+                "label": "done",
+                "chip": "bg-muted text-muted-foreground",
+                "severity": "neutral"
+              }
+            },
+            "overruledDisputes": 0
+          },
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "passed",
+          "entries": [
+            {
+              "activityType": "design_review_l3",
+              "label": "design review l3",
+              "nodeId": "default-cr-3",
+              "record": {
+                "record": "6f731a97-8ff7-481e-9be9-8cf73d1f1fce"
+              },
+              "verdict": {
+                "label": "approved",
+                "chip": "bg-success/15 text-success",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 2,
+                "attempts": 2,
+                "refused": 0,
+                "afterCheck": 1
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-3",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "passed",
+          "decision": "approved",
+          "nextCycle": null,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": null,
+        "failedList": {
+          "from": "reviewers",
+          "entries": []
+        },
+        "obligationTitles": {
+          "check.harness-change#13": "The design says which harness part changes",
+          "arch.code-harness#1": "A harness is five parts and nothing else",
+          "arch.code-harness#2": "The set of harness ids is written once",
+          "arch.code-harness#3": "A change names harness ids in two places",
+          "arch.code-harness#4": "One shared driver runs every spawned harness",
+          "arch.code-harness#5": "Harness configuration is written fresh for each run",
+          "arch.code-harness#6": "Provider routes are read in one place",
+          "arch.code-harness#7": "A harness keeps only what resume needs",
+          "arch.code-harness#8": "A harness runtime stands on its own",
+          "arch.code-harness#9": "Session tools are reached over a private loopback door",
+          "arch.code-harness#10": "A question to the owner waits for the answers",
+          "arch.code-harness#11": "A submit gate lives in its own tool handler",
+          "arch.code-harness#12": "Every harness is always registered",
+          "arch.code-harness#13": "A session resumes only within its change request",
+          "arch.code-harness#14": "Headless Claude Code runs only where assigned",
+          "rule.acp-launch-profile-only#1": "A new harness brings a launch profile, not a session implementation",
+          "rule.harness-config-per-run#1": "A harness's native configuration is written per run, never tracked or mounted",
+          "rule.harness-id-not-branched#1": "Only a harness's own adapter folder names it",
+          "rule.harness-state-under-data-dir#1": "A harness keeps what must survive in its data folder",
+          "rule.session-tool-host-per-session-token#1": "A harness reaches Rogo's session tools only with its own session's token",
+          "check.functional-area-list#1": "Every functional area the change reaches is listed",
+          "check.functional-area-list#2": "A new functional area is not an existing one renamed",
+          "check.functional-area-list#3": "A new functional area is a real capability",
+          "check.functional-area-list#4": "Every floor an entry sets is justified",
+          "check.functional-area-list#5": "Nothing is left unmapped, and nothing is padded"
+        }
+      }
+    },
+    {
+      "gate": "default-cr-5",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "default-cr-5",
+          "label": "Detailed design review",
+          "step": {
+            "id": "default-cr-5",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Detailed design review",
+              "onBlock": "notify_human",
+              "maxCycles": 5,
+              "cycleBudget": "review",
+              "l1MaxCycles": 2,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "skipAtDepth": {
+                "depths": ["minimal"],
+                "sourceStep": 1
+              },
+              "discountable": true,
+              "statusOnEntry": "design_review",
+              "approvalPolicy": "all",
+              "validatorRoles": {
+                "detailed_design_review_l1": "reviewer",
+                "detailed_design_review_l2": "reviewer",
+                "detailed_design_review_l3": "reviewer"
+              },
+              "maxCheckFailures": 5,
+              "validatorsByLevel": {
+                "1": ["detailed_design_review_l1"],
+                "2": ["detailed_design_review_l2"],
+                "3": ["detailed_design_review_l3"]
+              },
+              "producerActivityType": "detailed_design",
+              "validatorActivityTypes": [
+                "detailed_design_review_l1",
+                "detailed_design_review_l2",
+                "detailed_design_review_l3"
+              ]
+            },
+            "stepIndex": 5,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 1
+        },
+        "cycle": 1,
+        "maxCycles": 5,
+        "budget": {
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+          "baseRoundAllowance": 5,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 4,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 0
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "790d6ed7-b71e-4df1-a996-b2ecf8b414a9"
+          },
+          "nodeId": "default-cr-4",
+          "activityType": "detailed_design",
+          "title": "detailed design",
+          "agent": null,
+          "model": "claude-opus-5-5",
+          "duration": "15m27s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "b508fc4f8fd707301fb0fbe68c79458ecbc7f0fd",
+              "by": null,
+              "at": "2026-11-08T22:42:24.828Z"
+            }
+          },
+          "refusals": [
+            {
+              "n": 1,
+              "kind": "schema",
+              "codes": ["too_big"],
+              "issues": [
+                {
+                  "code": "too_big",
+                  "path": "weakestPoints.1.text"
+                }
+              ],
+              "text": null
+            },
+            {
+              "n": 2,
+              "kind": "gate",
+              "codes": ["citation_section_missing"],
+              "issues": [],
+              "text": "check.functional-area-list#1 cites \"_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas\", a heading that file has more than once (\"Functional areas\" at line 176, \"Functional areas\" at line 346) — cite the one you mean by its line, as `path:line`; check.functional-area-list#5 cites \"_rogo/change-requests/CR-16-grok…"
+            }
+          ],
+          "readyChecks": [
+            {
+              "issuedAt": "2026-11-08T22:37:58.137Z",
+              "asked": 40,
+              "must": 10,
+              "changed": 1
+            }
+          ],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 4,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 4,
+            "attempts": 4,
+            "refused": 2,
+            "afterCheck": 1
+          },
+          "panel": {
+            "members": [
+              {
+                "key": "m1",
+                "record": {
+                  "record": "e802e3c1-c844-4c4c-bc8f-494a12009294"
+                },
+                "nodeId": "default-cr-5~member-e802e3c1-c844-4c4c-bc8f-494a12009294",
+                "selection": {
+                  "activityType": "detailed_design",
+                  "phaseId": null,
+                  "memberRecordId": "e802e3c1-c844-4c4c-bc8f-494a12009294"
+                },
+                "verdict": {
+                  "label": "done",
+                  "chip": "bg-muted text-muted-foreground",
+                  "severity": "neutral"
+                },
+                "refusals": [
+                  {
+                    "n": 1,
+                    "kind": "gate",
+                    "codes": ["citation_symbol_missing", "citation_section_missing"],
+                    "issues": [],
+                    "text": "This submission fails 2 checks. Fix ALL of them, then re-submit once: 1. Cited symbol(s) do not occur in the cited file outside a comment: `LaunchProfile.recordedSession` in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts. Grep for each one: cite the file that actually defines or emits it, spelled exactly as the code spells it — or, if this design introduces it,…"
+                  }
+                ],
+                "submits": {
+                  "delivered": true,
+                  "accepted": 3,
+                  "attempts": 3,
+                  "refused": 1,
+                  "afterCheck": 1
+                }
+              },
+              {
+                "key": "m2",
+                "record": {
+                  "record": "b961ec2c-bfa7-4d24-a43a-f23a47bb3f02"
+                },
+                "nodeId": "default-cr-5~member-b961ec2c-bfa7-4d24-a43a-f23a47bb3f02",
+                "selection": {
+                  "activityType": "detailed_design",
+                  "phaseId": null,
+                  "memberRecordId": "b961ec2c-bfa7-4d24-a43a-f23a47bb3f02"
+                },
+                "verdict": {
+                  "label": "done",
+                  "chip": "bg-muted text-muted-foreground",
+                  "severity": "neutral"
+                },
+                "refusals": [
+                  {
+                    "n": 1,
+                    "kind": "gate",
+                    "codes": [
+                      "citation_symbol_missing",
+                      "doc_unknown_id",
+                      "citation_section_missing"
+                    ],
+                    "issues": [],
+                    "text": null
+                  }
+                ],
+                "submits": {
+                  "delivered": true,
+                  "accepted": 3,
+                  "attempts": 3,
+                  "refused": 1,
+                  "afterCheck": 1
+                }
+              }
+            ],
+            "consolidator": {
+              "record": {
+                "record": "790d6ed7-b71e-4df1-a996-b2ecf8b414a9"
+              },
+              "nodeId": "default-cr-5~consolidator",
+              "verdict": {
+                "label": "done",
+                "chip": "bg-muted text-muted-foreground",
+                "severity": "neutral"
+              }
+            },
+            "overruledDisputes": 0
+          },
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "passed",
+          "entries": [
+            {
+              "activityType": "detailed_design_review_l3",
+              "label": "detailed design review l3",
+              "nodeId": "default-cr-5",
+              "record": {
+                "record": "75ee815f-bbfa-4f49-976a-4ef57eb47261"
+              },
+              "verdict": {
+                "label": "approved",
+                "chip": "bg-success/15 text-success",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 2,
+                "attempts": 2,
+                "refused": 0,
+                "afterCheck": 1
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-5",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "passed",
+          "decision": "approved",
+          "nextCycle": null,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": null,
+        "failedList": {
+          "from": "reviewers",
+          "entries": []
+        },
+        "obligationTitles": {
+          "check.harness-change#14": "Each difference lands in a declaration or a profile",
+          "check.side-effects#8": "Every new write is safe to retry",
+          "check.observability-design#12": "A failure of the change will be seen",
+          "arch.code-harness#1": "A harness is five parts and nothing else",
+          "arch.code-harness#2": "The set of harness ids is written once",
+          "arch.code-harness#3": "A change names harness ids in two places",
+          "arch.code-harness#4": "One shared driver runs every spawned harness",
+          "arch.code-harness#5": "Harness configuration is written fresh for each run",
+          "arch.code-harness#6": "Provider routes are read in one place",
+          "arch.code-harness#7": "A harness keeps only what resume needs",
+          "arch.code-harness#8": "A harness runtime stands on its own",
+          "arch.code-harness#9": "Session tools are reached over a private loopback door",
+          "arch.code-harness#10": "A question to the owner waits for the answers",
+          "arch.code-harness#11": "A submit gate lives in its own tool handler",
+          "arch.code-harness#12": "Every harness is always registered",
+          "arch.code-harness#13": "A session resumes only within its change request",
+          "arch.code-harness#14": "Headless Claude Code runs only where assigned",
+          "rule.acp-launch-profile-only#1": "A new harness brings a launch profile, not a session implementation",
+          "rule.actor-from-req-actor#1": "Who is calling comes only from the verified actor",
+          "rule.harness-config-per-run#1": "A harness's native configuration is written per run, never tracked or mounted",
+          "rule.harness-id-not-branched#1": "Only a harness's own adapter folder names it",
+          "rule.harness-state-under-data-dir#1": "A harness keeps what must survive in its data folder",
+          "rule.session-tool-host-per-session-token#1": "A harness reaches Rogo's session tools only with its own session's token",
+          "check.functional-area-list#1": "Every functional area the change reaches is listed",
+          "check.functional-area-list#2": "A new functional area is not an existing one renamed",
+          "check.functional-area-list#3": "A new functional area is a real capability",
+          "check.functional-area-list#4": "Every floor an entry sets is justified",
+          "check.functional-area-list#5": "Nothing is left unmapped, and nothing is padded",
+          "rule.audit-emit-never-fails-step#1": "An audit emission failure never fails the step",
+          "std.harness-runtimes-and-launch-profiles#6": "A bump is its own change",
+          "std.harness-runtimes-and-launch-profiles#7": "One file per harness",
+          "std.harness-runtimes-and-launch-profiles#14": "State lives in the harness's own data folder",
+          "arch.observability-framework#3": "The audit contract only grows",
+          "arch.observability-framework#5": "Grafana reads only the run audit's views",
+          "arch.observability-framework#8": "Retention is set per stack",
+          "std.telemetry-conventions#6": "Audit facts are typed events",
+          "std.docker-objects-in-a-change-request#1": "Name it for its change request",
+          "std.docker-objects-in-a-change-request#2": "Label it with its stack and change request",
+          "std.docker-objects-in-a-change-request#3": "Remove what you started before you submit",
+          "std.docker-objects-in-a-change-request#4": "Scripts a change adds label the same way",
+          "std.docker-objects-in-a-change-request#5": "The one exception: an image shared across CRs"
+        }
+      }
+    }
+  ],
+  "records": {
+    "request_intake.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_triage.r1-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r1-c1-m1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r1-c1-m2-failed": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r1-c1-m2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r1-c1-consolidator": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_review_l3.r1-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": []
+    },
+    "design_triage.r2-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r2-c1-m2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r2-c1-m1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.r2-c1-consolidator": {
+      "roundFailedList": {
+        "from": "reviewers",
+        "entries": []
+      },
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_review_l3.r2-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": []
+    },
+    "detailed_design.r2-c1-m2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "detailed_design.r2-c1-m1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "detailed_design.r2-c1-consolidator-asked": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "detailed_design.r2-c1-consolidator": {
+      "roundFailedList": {
+        "from": "reviewers",
+        "entries": []
+      },
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "detailed_design_review_l3.r2-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": []
+    },
+    "release_planner.r2-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    }
+  }
+}

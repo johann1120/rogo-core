@@ -1,0 +1,1227 @@
+{
+  "summary": [
+    "The step card's inline RunThread becomes a collapsed WatchHost row. The row opens a read-only WatchView either in a Dialog with a new fill body or in a window of its own, and every base Conversation offers the same Watch actions.",
+    "Today's Conversation body moves into a new ConversationBase.tsx. The split breaks the Conversation → WatchHost → WatchView import loop, and ConversationBase gains a non-shrinking headerEnd slot beside the replaceable status line.",
+    "WatchView sets ConversationBase's internal passive mode. Thread then uses its own passive question, permission and approval rows, and no QuestionSet, PermissionAsk, ApprovalCard, Retry or composer mounts.",
+    "popout.ts gains useWatchWindow. It opens a window named rogo-watch-<id> at /conversations/<id>?watch=1 without reloading a window that is already open, and uses no BroadcastChannel. The conversation page renders WatchView before any purpose's pop-out.",
+    "StepInPanel keys the host by record and conversation and ignores an offer fetched for a previous record. RunThread.tsx, its spec and runThreadSource are removed.",
+    "The change is web only. Component specs prove it, and the change request page smoke spec watch-the-run.spec.ts proves it in the browser."
+  ],
+  "narrative": "### Consolidation\n\nThe two members agreed on the shape. Where they differed, this detail takes one way:\n- **Extracting the base view.** m1 named the extracted file ConversationBase.tsx and m2 named it ConversationContent.tsx. This detail keeps one file, ConversationBase.tsx. It also adopts m2's internal `passive` row mode. The code shows why: `readOnly` alone still mounts a disabled `QuestionSet` and a locked `ApprovalCard` (`Conversation.tsx` `baseRow`), and D4 says no answer or approval control renders. Thread already has passive `QuestionsRow`, `PermissionRow` and `ApprovalRow` (`Thread.tsx` `Row`).\n- **RunThread.** m1 removes it and m2 keeps it as an adapter. This detail removes it: StepInPanel places WatchHost directly, so the extra layer is not kept.\n- **The watch window.** m1 had a WatchWindow client component and spec, and m2 put the branch in page.tsx with a page.spec.tsx. This detail renders WatchView from page.tsx and proves the dispatch with page.spec.tsx. The repository already tests a server page this way (`app/(agent-execution)/sessions/[ticketId]/page.spec.tsx`).\n- **Opener.** This detail adopts m2's opener, which does not reload an open watch window. Calling `window.open(path, name)` on an existing named window navigates it again, and D3 wants a second click to focus it.\n- **Stale offers.** This detail adopts m2's stale-offer guard in StepInPanel. Today `conversationId` falls back to `offer?.conversationId`, which can be the previous record's while the new offer loads.\n- **Names.** Taken from m1: `?watch=1`, `rogo-watch-<id>`, `body?: 'scroll' | 'fill'`, `watchPopOutPath` and the smoke spec name `watch-the-run.spec.ts`.\n\n### Base view and actions (P2, P3)\n\n`ConversationBase.tsx` holds today's `Conversation` body unchanged, plus two internal props:\n- **`headerEnd`.** The status line (the base `StatusLine` or the purpose's `statusLine`) sits in a `min-w-0 flex-1` cell. `headerEnd` sits beside it in a `shrink-0` cell, so a custom status line cannot hide it (D1, QD2). The existing `actions` prop stays inside the base StatusLine.\n- **`passive`.** `rowOf` returns undefined for every item, so Thread renders its own passive rows. Answers are not folded (`withoutFoldedAnswers` is skipped), so canonical answer rows show. The footer is null.\n\n`Conversation.tsx` keeps its name and `ConversationProps`. It renders `ConversationBase` with `headerEnd={<WatchHost variant=\"actions\" conversationId={conversation.id} sessionKey={conversation.sessionKey} roleName title={`Watching: ${roleName}`}/>}`. The actions are disabled while `conversation.id` is null. None of the eight consumers changes.\n\n`WatchView.tsx` calls `useConversation({ id, sessionKey, roleName })` and renders `ConversationBase` with `readOnly`, `passive`, `verbose`, `className=\"h-full min-h-0\"` and the run's empty message. It takes only identity and display props. It renders ConversationBase directly, never the Conversation wrapper, so it never offers Watch on itself.\n\n### Watch host (P1)\n\n`WatchHost.tsx` has two variants:\n- **`row`:** the label 'Watching the run' with 'Watch the run' and 'New window' Buttons, at a fixed height.\n- **`actions`:** compact ghost 'Watch' and 'New window' Buttons.\n\nThe host owns `<Dialog size=\"full\" body=\"fill\" title>`. It mounts WatchView only while the dialog is open, because Dialog keeps its children mounted while closed (D5).\n\n'New window' calls `useWatchWindow(id).open(roleName)` synchronously in the click handler. When the browser blocks it, a line appears: 'Your browser blocked the new window — watch it here instead.', with a 'Watch here' Button that opens the overlay.\n\nFocus:\n- Esc and × close through Dialog's single close path, which returns focus to the trigger.\n- If the host unmounts while open (a key change or a park), its effect cleanup calls `fallbackFocus`, because no `close` event fires on an element that has been removed.\n\n### Dialog fill body (P7)\n\nDialog gains `body?: 'scroll' | 'fill'`:\n- `'scroll'` is the default and keeps `max-h-[calc(90vh-2.75rem)] overflow-auto p-4`.\n- `'fill'` renders `flex h-[calc(90vh-2.75rem)] min-h-0 flex-col overflow-hidden` with no padding.\n\nThe flex classes go on the body div, not on the `<dialog>` element, so a closed dialog stays hidden.\n\nThe height chain is: fill body → WatchView (`h-full min-h-0`) → ConversationBase (`flex h-full min-h-0 flex-col`) → Thread. Only the Thread scrolls, and its existing bottom-following and 'N new' jump provide R3 (D6).\n\n### Window (P4, P5)\n\n**Opener (`popout.ts`).**\n- `watchPopOutPath(id, role?)` builds `/conversations/<id>?watch=1&role=…`.\n- `useWatchWindow(id)` returns `{ open, blocked }` and keeps a ref to the handle it opened.\n- **Live handle:** `open` focuses it without navigating.\n- **No live handle:** `open` calls `globalThis.open('', 'rogo-watch-<id>', featuresFor(readPlacement()))`. A new blank window is sent to the watch path. A window that is already on the watch route is only focused. Reading the window's location is guarded with try/catch for the time it spends on an auth redirect.\n- **Blocked:** a null result, or a thrown error, sets `blocked`.\n- On success it records `writePlacement` on `pagehide`.\n- The name differs from the chat pop-out's `rogo-conversation-<id>`. No BroadcastChannel is constructed, and `usePopOut` and `usePopOutWindow` are unchanged.\n\n**Route (`page.tsx`).** The page reads `searchParams`. With `watch` present, it renders `<BrowserApiProvider>` containing a full-height (`h-dvh`) heading 'Watching: <role>' and `<WatchView id sessionKey={conversation.sessionKey}>`. This happens straight after the existing authenticated `pageRead`, before the `cr_step` ticket lookup and before `popOutOf`.\n- `role` is display text only, clamped to 80 characters, with 'the conversation' as the fallback.\n- A failed read renders only `LoadError`.\n- Without `watch`, the route is unchanged (RK-default-popout-writable, accepted).\n\n### Step card (P6)\n\nWhen the chat is not open, StepInPanel renders this where RunThread was: `<WatchHost key={`${record.id}:${conversationId}`} variant=\"row\" conversationId sessionKey={runThreadKey(conversationId)} roleName title={`Watching the run: ${roleName}`} fallbackFocus={focusPanel}/>`.\n- A key change unmounts the host, and so closes its overlay. So does `chatOpen` swapping in StepChat (D5).\n- The offer and the step-in list are stored with the `record.id` they were fetched for. A result for another record is treated as not yet loaded, so a new record never briefly opens the previous record's conversation.\n- `focusPanel` focuses an enabled StepInBar control when there is one, and otherwise the panel `section` (`tabIndex={-1}`, `aria-label=\"Step in\"`).\n- StepInBar, StepChat and RunCopyPanel stay outside the host.\n- RunThread.tsx and its spec are removed. `runThreadSource` leaves runThreadClient.ts because nothing else uses it; `runThreadKey` stays for StepChat and the row.\n\n### Lifecycle\n\n- **Collapsed:** subscribes to nothing.\n- **Overlay:** follows only while mounted.\n- **Window:** owns its follower and stays pinned to its URL's id after the run ends or parks.\n- **Catch-up:** on open, reconnect and gaps, catch-up is `useConversation`'s own `since` read.\n- **Coexistence:** the overlay and the window can be open at the same time. A chat's 'Bring back' cannot reach the watch window.\n- **Late results:** a late result for a superseded identity lands in a host that has already unmounted.\n\n### Coverage\n\nComponent specs:\n- **WatchHost.spec:** the row shows no thread rows and joins no room while closed; Watch opens a dialog with the title; Esc returns focus to the trigger; unmounting while open calls the fallback; a blocked window shows 'Watch here'.\n- **WatchView.spec:** ports RunThread.spec (logged steps, the `step:<id>` room, live appends). Proves no textbox, answer, permission, approval or proposal control, and no mutation call, while access is pending, failed or `write: true`. Proves no Watch action inside the view.\n- **Conversation.spec:** Watch and New window appear under the default status line and under a custom `statusLine`, and are disabled with no id; the existing interactive tests stay green.\n- **page.spec:** watch mode renders WatchView for headless_run, cr_step, target_chat and a generic purpose, without the ticket lookup.\n- **popout.spec:** the watch name and path; focusing without navigating; reopening a closed window; reporting a block; no BroadcastChannel.\n- **dialog.spec:** the fill body versus the default body.\n- **StepInPanel.spec:** the collapsed row; the overlay closes on a record change, on a park into StepChat and on a stale offer; focus falls back; StepInBar and copies stay on the card.\n\nSmoke spec: `watch-the-run.spec.ts` stages the worker's subscription stub as person-ask.spec.ts does. Against a long scripted headless run it proves:\n- the collapsed row, whose height stays fixed;\n- the dialog opens;\n- the dialog body's scrollHeight equals its clientHeight while the thread scrolls;\n- bottom-following and the 'N new' jump;\n- Esc returns focus;\n- the New window page has no textbox and the StepInBar is still on the card.\n\nNo scripts, seed data or proof documents are added (dm-4).\n\n### Scope of the api rules\n\nEvery file this change touches is under apps/web (see the files list); no file under apps/api changes.\nNo api route or middleware changes, and no code reads who is calling, so `actorOf(req)` and `platform/features/middleware/actor.ts` are untouched.\nNothing reads or derives a draft's readiness, chain or overlap hold, so `readinessOf` in `work-tracking/core/work-items/readiness.ts` and `dispatch/core/overlap/hold.ts` are untouched.\nNo file under apps/api/src changes, so no log line is written through any logger and no audit fact is emitted.\n\n### Functional areas\n\n- **`conversations` (primary).** Reason: the watch host, the read-only watch view, the base view's Watch actions and the route's watch mode are the conversation capability this change is about. Files: ConversationBase, Conversation, WatchHost, WatchView and their specs in `apps/web/src/agent-execution/components/conversation/`, and the route `page.tsx` with its new `page.spec.tsx` in `apps/web/app/(agent-execution)/conversations/[id]/`.\n- **`cr-page` (primary).** Reason: the step card on the change request page is where the run collapses to one row, and the page's smoke spec proves it. Files: StepInPanel and its new spec, the removed RunThread files and runThreadClient.ts (claimed by the change-requests policy's components/ and lib/ entries), and the smoke spec under `apps/web/test/e2e/change-requests/`.\n- **`sessions` (touched).** Reason: the watch window needs its own opener, and the pop-out opener lives in the sessions area, so the change reaches it as a caller without being about sessions. Files: `popout.ts` gains `useWatchWindow` and `watchPopOutPath`, and its spec in `components/agent-session/` gains the watch cases.\n- **`primitives` (touched).** Reason: the overlay needs a body of definite height so only the transcript scrolls (D6), and Dialog is the shared primitive that owns the body, so the change reaches it through an opt-in prop. Files: `dialog.tsx` gains `body='fill'`, and its spec in `shared/components/ui/` gains the fill cases.\n- **`live-view` (touched, unused).** Reason: kept from intake's list because the live view's detail panel hosts the step card; that panel is unchanged.\n\nEvery file and spec this change touches lands in one of the five entries above, each with its role and its reason.\nThe eight Conversation consumers change no file, and no type in packages/api-schemas or in a shared web lib changes.\nNo entry is new or amended, so none renames an existing area and none needs a parent or a folder.\nNo rigor or sensitivity floor is set, raised or lowered.\nNothing is unmapped; live-view carries its unusedReason.\n\n### Side effects\n\nEvery file this change touches is under apps/web. No server path in the side-effects checklist's scope changes, and nothing writes a row, file, branch, event or message. The only browser-side write is the existing localStorage placement preference, which `writePlacement` already keeps.\n\n### Observability\n\n1. **Log lines:** none added or changed. No api or worker code moves, so nothing is written through getLogger(); getAuditLogger() and the base pino instance are not called either.\n2. **Key moments:** the only server-side work is the existing `GET /api/conversations/:id` read (start: the window opens) and the existing `GET /api/conversations/:id/events` reads (outcome: the transcript loads; failure: a 4xx or 5xx). Their existing per-request log lines and spans, carrying the browser-minted correlation id, are what `pnpm logs corr <id>` shows. Opening, closing and focusing the overlay or window happen only in the browser and reach no server, so there is no server moment to mark. This change adds no logSessionEvent name and no wide-event field.\n3. **Spans:** the reads run under the existing HTTP request spans of `GET /api/conversations/:id` and `/events`. No new span or child span is opened. The change sets no span attributes and calls no helper from `apps/api/src/platform/infrastructure/otel`. OTLP/HTTP export to Tempo is unchanged.\n4. **Metrics:** none added, and no scrape job. There are fewer events-route requests than today, because the collapsed row no longer subscribes; Tempo's RED metrics already count those requests.\n5. **Audit facts:** none. getAuditEmitter() is not called, and @rogo/audit-events, its fixtures, its version and the run audit checks are untouched.\n6. **Dashboards and alerts:** an operator only needs to see whether the conversation read and events routes the watch view calls are failing or slow, and nothing should wake them. Watching is read-only, so a broken view stops no change request, step or run. The existing RED panels for the api service in Grafana (rate, errors and duration per route, from Tempo's metrics generator) already show those two routes. Browser errors in the view reach the existing browser error reporting. No new panel, alert, datasource or database reader (grafana_rogo_ro) is needed, and docker/grafana/provisioning/ is untouched.\n7. **Legibility of failure:** presentation only. The signal is apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts in pnpm e2e:smoke, which fails naming the collapse, scroll, focus or read-only regression.\n8. **Cost:** no Loki or Alloy label is added, and changeRequestId stays off the labels. No line or span is added. Loki and Tempo retention (30 days on prod, 72 h on local, develop and e2e) and the run record are unchanged.\n\nThe `role` query value is display text only and grants nothing.\nNo secret, token or personal data enters any signal.\nNo port is added or changed, and debugging stays on pnpm logs.\nNo Docker object, image, script or compose file is created; verification runs through pnpm check and pnpm e2e:smoke on the existing e2e stacks.",
+  "diagrams": [],
+  "files": [
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Conversation becomes a thin wrapper over ConversationBase that puts a WatchHost (variant 'actions') in its headerEnd slot, so every consumer offers Watch and New window without an edit.",
+        "The body (StatusLine, baseRow, composer, read-only handling) moves unchanged to ConversationBase.tsx.",
+        "ConversationProps stays exported from here, so no consumer's imports change.",
+        "The actions are disabled while conversation.id is null; the inline thread, slots, drafts and the existing actions prop stay as they are."
+      ],
+      "satisfies": [
+        "D1",
+        "D2"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+          "line": 40,
+          "justification": "The public props every consumer passes; they stay exported from this file.",
+          "symbol": "ConversationProps"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+          "line": 89,
+          "justification": "Renders the live dot, label and the actions prop; it is replaced whole when a purpose passes statusLine, which is why the watch actions go outside it.",
+          "symbol": "StatusLine"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+          "line": 184,
+          "justification": "Mounts QuestionSet, PermissionAsk, ApprovalCard and Retry for items; it moves to ConversationBase and is skipped in passive mode.",
+          "symbol": "baseRow"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/ConversationBase.tsx",
+      "status": "new",
+      "components": [
+        "P3",
+        "P2"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Holds today's Conversation body unchanged, plus two internal props: headerEnd and passive.",
+        "headerEnd renders in a shrink-0 cell beside a min-w-0 flex-1 cell holding the base StatusLine or the purpose's statusLine, so a custom status line cannot hide it.",
+        "passive makes rowOf return undefined for every item, so Thread renders its own passive question, permission and approval rows.",
+        "passive also skips withoutFoldedAnswers, so canonical answer rows show, and renders no footer.",
+        "WatchView renders this file directly, so a watch view never offers Watch on itself and there is no import loop."
+      ],
+      "satisfies": [
+        "D1",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/Conversation.spec.tsx",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Adds tests that Watch and New window render beside the default status line and beside a custom statusLine.",
+        "Adds tests that the actions are disabled with no conversation id.",
+        "The existing composer, draft, answer, permission and slot tests stay green against the wrapper."
+      ],
+      "satisfies": [
+        "D1",
+        "D2",
+        "D7"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.spec.tsx",
+          "justification": "The base view's existing component spec, which gains the watch-action cases."
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/WatchHost.tsx",
+      "status": "new",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "The shared watch host, in two variants: 'row' (a label with 'Watch the run' and 'New window', at a fixed height) and 'actions' (compact ghost 'Watch' and 'New window').",
+        "Owns Dialog size='full' body='fill' with the given title, and mounts WatchView only while open.",
+        "New window calls useWatchWindow(id).open(role) synchronously from the click.",
+        "A blocked window shows a one-line note with a 'Watch here' Button that opens the overlay.",
+        "If the host unmounts while open, its effect cleanup calls fallbackFocus; otherwise focus returns through Dialog's openerRef."
+      ],
+      "satisfies": [
+        "R1",
+        "R2",
+        "D1",
+        "D3",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx",
+      "status": "new",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Proves the row shows no thread rows and joins no session room while closed, and that closing releases the room.",
+        "Proves Watch opens a dialog with the title, and that Esc and × return focus to the trigger.",
+        "Proves unmounting while open calls fallbackFocus, and that a blocked window offers 'Watch here'."
+      ],
+      "satisfies": [
+        "R1",
+        "R2",
+        "D3",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/WatchView.tsx",
+      "status": "new",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "The read-only watch view: useConversation({id, sessionKey, roleName}) rendered through ConversationBase with readOnly, passive, verbose and h-full min-h-0.",
+        "Accepts only identity and display props, so no row override, filter, slot, composer, draft or action can enter it.",
+        "Its subscription lives only while it is mounted; the status line shows Live, reconnecting and ended."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/conversation/WatchView.spec.tsx",
+      "status": "new",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Ports RunThread.spec: logged tool and text rows show, the view joins the step:<id> room, and live events append.",
+        "With question, permission, approval and proposal rows, and access pending, failed or write:true, proves there is no input or write control and no mutation call.",
+        "Proves there is no Watch action inside the view, and that unmounting releases the follower."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D4",
+        "D1"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+      "status": "existing",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "With ?watch present, renders WatchView full height under a 'Watching: <role>' heading inside BrowserApiProvider, right after the authenticated pageRead and before the cr_step lookup and popOutOf.",
+        "The role query value is display text only: clamped to 80 characters, with 'the conversation' as the fallback.",
+        "A failed read still renders only LoadError; the route without watch is unchanged."
+      ],
+      "satisfies": [
+        "D3",
+        "D4"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+          "line": 41,
+          "justification": "The server page that reads the conversation and dispatches by purpose; it gains the searchParams watch branch.",
+          "symbol": "ConversationPopOutPage"
+        },
+        {
+          "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+          "line": 80,
+          "justification": "Picks target chat's or the base writable pop-out; watch mode returns before it.",
+          "symbol": "popOutOf"
+        },
+        {
+          "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+          "line": 48,
+          "justification": "Rendered when the conversation read fails; kept for watch mode.",
+          "symbol": "LoadError"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/app/(agent-execution)/conversations/[id]/page.spec.tsx",
+      "status": "new",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "conversations"
+      ],
+      "change": [
+        "Proves watch mode renders only WatchView for headless_run, cr_step, target_chat and a generic purpose, and never requests the cr_step ticket context.",
+        "Proves a failed read renders LoadError, that the role falls back, and that the dispatch without watch is unchanged."
+      ],
+      "satisfies": [
+        "D3",
+        "D4"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+      "status": "existing",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "sessions"
+      ],
+      "change": [
+        "Adds watchPopOutPath(id, role?), which builds /conversations/<id>?watch=1&role=….",
+        "Adds useWatchWindow(id) returning {open, blocked}, under the window name rogo-watch-<id>, distinct from the chat's rogo-conversation-<id>.",
+        "open focuses a live handle without navigating. Otherwise it acquires the named window with an empty URL and navigates it only when blank; location reads are guarded.",
+        "Reuses readPlacement, featuresFor and writePlacement. A null or throwing open sets blocked.",
+        "Never constructs a BroadcastChannel; usePopOut and usePopOutWindow are unchanged."
+      ],
+      "satisfies": [
+        "D3"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "line": 117,
+          "justification": "The chat opener: it names the window rogo-conversation-<id> and couples opening with channel hints. It stays unchanged.",
+          "symbol": "usePopOut"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "line": 40,
+          "justification": "Reads the remembered window geometry from localStorage with a sanitised fallback; the watch opener reuses it.",
+          "symbol": "readPlacement"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "line": 66,
+          "justification": "Stores the child's geometry on pagehide; the watch opener reuses it.",
+          "symbol": "writePlacement"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "justification": "The new watch-only opener.",
+          "symbol": "useWatchWindow",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.spec.ts",
+      "status": "existing",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "sessions"
+      ],
+      "change": [
+        "Adds tests that the watch path and name differ from the chat's, that a second click focuses without navigating, and that a closed window reopens.",
+        "Adds tests that a blocked or throwing open reports blocked, that no BroadcastChannel is constructed, and that the chat hint tests stay unchanged."
+      ],
+      "satisfies": [
+        "D3"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.spec.ts",
+          "justification": "The opener's existing spec, which gains the watch cases."
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/shared/components/ui/dialog.tsx",
+      "status": "existing",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "primitives"
+      ],
+      "change": [
+        "Adds body?: 'scroll' | 'fill'; the default 'scroll' keeps today's max-h overflow-auto p-4 body.",
+        "'fill' renders flex h-[calc(90vh-2.75rem)] min-h-0 flex-col overflow-hidden with no padding, on the body div, so a closed dialog stays hidden.",
+        "Native showModal, Esc, the close path and focus return are unchanged."
+      ],
+      "satisfies": [
+        "R3",
+        "D6"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/shared/components/ui/dialog.tsx",
+          "line": 30,
+          "justification": "The only overlay primitive; its body div has a max height but no definite one.",
+          "symbol": "Dialog"
+        },
+        {
+          "path": "apps/web/src/shared/components/ui/dialog.tsx",
+          "line": 23,
+          "justification": "Width per size; 'full' is what the watch overlay uses, unchanged.",
+          "symbol": "SIZE_CLASS"
+        },
+        {
+          "path": "apps/web/src/shared/components/ui/dialog.tsx",
+          "line": 50,
+          "justification": "Returns focus to the opener on every close path; the watch host relies on it.",
+          "symbol": "openerRef"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/shared/components/ui/dialog.spec.tsx",
+      "status": "existing",
+      "components": [
+        "P7"
+      ],
+      "areas": [
+        "primitives"
+      ],
+      "change": [
+        "Adds tests that body='fill' renders a fixed-height, unpadded, non-scrolling body with the header outside it, and that a closed fill dialog stays closed.",
+        "The default body keeps overflow-auto p-4; the native close, Esc and focus tests are kept."
+      ],
+      "satisfies": [
+        "D6"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/shared/components/ui/dialog.spec.tsx",
+          "justification": "Dialog's existing spec, which gains the fill-body cases."
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+      "status": "existing",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Replaces RunThread with a WatchHost row keyed `${record.id}:${conversationId}`, with sessionKey runThreadKey(conversationId) and the title 'Watching the run: <role>'.",
+        "A key change, or chatOpen swapping in StepChat, unmounts the host and closes an open overlay.",
+        "Stores the offer and step-ins with the record id they were fetched for, and treats a result for another record as not yet loaded.",
+        "Passes a fallbackFocus that focuses an enabled StepInBar control, else the panel section (tabIndex -1, aria-label 'Step in').",
+        "StepInBar, StepChat and RunCopyPanel stay outside the host, unchanged."
+      ],
+      "satisfies": [
+        "R1",
+        "R4",
+        "D2",
+        "D5"
+      ],
+      "citations": [
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+          "line": 113,
+          "justification": "Rendered inline whenever the chat is not open; it is replaced by the WatchHost row.",
+          "symbol": "RunThread"
+        },
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+          "line": 105,
+          "justification": "Swaps the run view for StepChat when the run parks for the person.",
+          "symbol": "chatOpen"
+        },
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+          "line": 67,
+          "justification": "Reads the offer for record.id; its result is now tagged with that record.",
+          "symbol": "fetchStepInOffer"
+        },
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+          "line": 101,
+          "justification": "Falls back to offer?.conversationId, which can belong to the previous record while loading.",
+          "symbol": "conversationId"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.spec.tsx",
+      "status": "new",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Proves the card shows the collapsed row and no thread rows, with StepInBar and copies on the card and their callbacks working.",
+        "Proves an open overlay closes on a record change, a conversation change, a park into StepChat and a delayed stale offer, with focus moving to the fallback."
+      ],
+      "satisfies": [
+        "R1",
+        "R4",
+        "D2",
+        "D5"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/RunThread.tsx",
+      "status": "removed",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Removed: its own useSession and Thread composition is replaced by the base conversation through WatchView."
+      ],
+      "satisfies": [],
+      "citations": [
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/RunThread.tsx",
+          "line": 18,
+          "justification": "Composes useSession with runThreadSource and renders Thread inline with no height bound.",
+          "symbol": "RunThread"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/RunThread.spec.tsx",
+      "status": "removed",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Removed with RunThread; its logged-and-live row case moves to WatchView.spec.tsx."
+      ],
+      "satisfies": [],
+      "citations": [
+        {
+          "path": "apps/web/src/change-requests/components/cr-detail/step-in/RunThread.spec.tsx",
+          "justification": "Tests RunThread's logged steps, room join and live appends."
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/change-requests/lib/runThreadClient.ts",
+      "status": "existing",
+      "components": [
+        "P6"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "Removes runThreadSource, which only RunThread used (knip would flag it); runThreadKey stays for StepChat and the watching row."
+      ],
+      "satisfies": [],
+      "citations": [
+        {
+          "path": "apps/web/src/change-requests/lib/runThreadClient.ts",
+          "line": 19,
+          "justification": "Builds RunThread's event source over the conversation's events route; nothing else uses it.",
+          "symbol": "runThreadSource"
+        },
+        {
+          "path": "apps/web/src/change-requests/lib/runThreadClient.ts",
+          "line": 15,
+          "justification": "Builds the step:<id> session key StepChat already uses; it is kept.",
+          "symbol": "runThreadKey"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts",
+      "status": "new",
+      "components": [
+        "P6",
+        "P1",
+        "P2",
+        "P4",
+        "P7"
+      ],
+      "areas": [
+        "cr-page"
+      ],
+      "change": [
+        "The change request page smoke spec: a long scripted headless run shows the collapsed row, at a fixed height, and no thread rows.",
+        "Watch the run opens a dialog titled with the role. Only the thread scrolls (the body's scrollHeight equals its clientHeight); it follows the bottom, and 'N new' appears when scrolled up.",
+        "Esc closes the dialog and returns focus to 'Watch the run'. New window opens /conversations/<id>?watch=1 with no textbox, and StepInBar stays on the card.",
+        "Stages and clears the worker's subscription stub as person-ask.spec.ts does. No scripts or seed files are added."
+      ],
+      "satisfies": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "D3",
+        "D4",
+        "D6",
+        "D7"
+      ],
+      "citations": []
+    }
+  ],
+  "otherArtifacts": [],
+  "functionalAreas": [
+    {
+      "status": "existing",
+      "functionalAreaId": "conversations",
+      "role": "primary",
+      "reason": "ConversationBase, Conversation, WatchHost and WatchView with their specs, and the conversation route page with its new spec, live in the base conversation's components folder and its route."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cr-page",
+      "role": "primary",
+      "reason": "StepInPanel and its spec, the removed RunThread files, runThreadClient.ts and the change request smoke spec are claimed by the change-requests policy's components/, lib/ and e2e entries."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "sessions",
+      "role": "touched",
+      "reason": "The watch window needs its own opener, and popout.ts in components/agent-session is where the pop-out opener lives; it and its spec gain the watch opener."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "primitives",
+      "role": "touched",
+      "reason": "The overlay needs a body of definite height so only the transcript scrolls, and Dialog owns that body; dialog.tsx and its spec gain the opt-in fill body."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "live-view",
+      "role": "touched",
+      "reason": "The live view's detail panel hosts the step card.",
+      "unusedReason": "Kept from intake's list: the detail panel hosting the step card is unchanged; the step-in files belong to cr-page."
+    }
+  ],
+  "droppedFunctionalAreas": [],
+  "interfaceChanges": [
+    {
+      "name": "Conversation route watch mode",
+      "change": "GET /conversations/<id>?watch=1&role=<display> (web page) renders the read-only WatchView for every purpose. Without watch it is unchanged. The api reads it uses (GET /api/conversations/:id and /events) and their 401/403/404 answers are unchanged; a failed read renders LoadError.",
+      "citations": [
+        {
+          "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+          "justification": "The server page gains the searchParams watch branch.",
+          "symbol": "ConversationPopOutPage"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "justification": "Builds the watch-mode URL.",
+          "symbol": "watchPopOutPath",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "name": "Dialog body prop",
+      "change": "Dialog gains body?: 'scroll' | 'fill' (default 'scroll'); 'fill' gives a fixed-height, unpadded, non-scrolling body.",
+      "citations": [
+        {
+          "path": "apps/web/src/shared/components/ui/dialog.tsx",
+          "justification": "The only overlay primitive; its props gain body.",
+          "symbol": "Dialog"
+        }
+      ]
+    },
+    {
+      "name": "useWatchWindow",
+      "change": "A new opener hook: open(role?) opens or focuses the window named rogo-watch-<id> from the click without reloading an open one; blocked is true when the open fails. It uses no BroadcastChannel.",
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+          "justification": "The watch opener beside usePopOut.",
+          "symbol": "useWatchWindow",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "name": "ConversationBase internal props",
+      "change": "An internal base view with headerEnd (a non-shrinking slot beside the status line) and passive (Thread's passive rows, no composer). Only Conversation and WatchView use it; ConversationProps is unchanged for consumers.",
+      "citations": [
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+          "justification": "The public props, which stay as they are while the body moves.",
+          "symbol": "ConversationProps"
+        },
+        {
+          "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+          "line": 124,
+          "justification": "Today's base view, whose body moves into the new ConversationBase.tsx.",
+          "symbol": "Conversation"
+        }
+      ]
+    }
+  ],
+  "dataModelChanges": [],
+  "verification": [
+    {
+      "requirementId": "R1",
+      "method": "test",
+      "shape": "example",
+      "strategy": "WatchHost.spec and StepInPanel.spec render the row with no thread rows; the smoke spec sees a fixed-height collapsed row on a long running step.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx",
+        "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R2",
+      "method": "test",
+      "shape": "lifecycle",
+      "strategy": "'Watch the run' opens a full dialog titled 'Watching the run: <role>'; Esc and × close it and return focus.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R3",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "dialog.spec proves the fill body is bounded. The smoke spec proves only the thread scrolls, that it follows the bottom, and that 'N new' appears when scrolled up.",
+      "specs": [
+        "apps/web/src/shared/components/ui/dialog.spec.tsx",
+        "apps/web/src/agent-execution/components/conversation/WatchView.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R4",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "WatchView.spec finds no input or write control; StepInPanel.spec and the smoke spec keep StepInBar, StepChat and copies on the card, outside the overlay.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/WatchView.spec.tsx",
+        "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D1",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "Conversation.spec: Watch and New window appear under the default and a custom statusLine, and are disabled with no id. WatchView.spec: no Watch inside a watch view.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/Conversation.spec.tsx",
+        "apps/web/src/agent-execution/components/conversation/WatchView.spec.tsx"
+      ]
+    },
+    {
+      "requirementId": "D2",
+      "method": "test",
+      "shape": "example",
+      "strategy": "StepInPanel.spec shows the collapsed row; Conversation.spec shows a consumer's inline thread, composer and slots unchanged.",
+      "specs": [
+        "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.spec.tsx",
+        "apps/web/src/agent-execution/components/conversation/Conversation.spec.tsx"
+      ]
+    },
+    {
+      "requirementId": "D3",
+      "method": "test",
+      "shape": "protocol",
+      "strategy": "popout.spec: a distinct name and path, focus without navigating, reopening, a reported block and no BroadcastChannel. WatchHost.spec: the 'Watch here' fallback. page.spec: watch dispatch. Smoke spec: the window opens.",
+      "specs": [
+        "apps/web/src/agent-execution/components/agent-session/popout.spec.ts",
+        "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx",
+        "apps/web/app/(agent-execution)/conversations/[id]/page.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D4",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "WatchView.spec covers access pending, failed and write:true with real question, permission, approval and proposal rows. page.spec covers headless_run, cr_step, target_chat and generic purposes. The smoke window has no textbox.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/WatchView.spec.tsx",
+        "apps/web/app/(agent-execution)/conversations/[id]/page.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D5",
+      "method": "test",
+      "shape": "lifecycle",
+      "strategy": "WatchHost.spec: no room join while closed, and release on close. StepInPanel.spec: the overlay closes on a record or conversation change, a park into StepChat and a stale offer.",
+      "specs": [
+        "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx",
+        "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.spec.tsx"
+      ]
+    },
+    {
+      "requirementId": "D6",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "dialog.spec checks the fill body contract; the smoke spec checks the body's scrollHeight equals its clientHeight while the thread scrolls.",
+      "specs": [
+        "apps/web/src/shared/components/ui/dialog.spec.tsx",
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D7",
+      "method": "test",
+      "shape": "example",
+      "strategy": "The listed component specs and the smoke spec in pnpm e2e:smoke cover collapse, open, bounded scrolling with follow and jump, Esc and focus, the read-only window and a custom status line.",
+      "specs": [
+        "apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts",
+        "apps/web/src/agent-execution/components/conversation/Conversation.spec.tsx",
+        "apps/web/src/agent-execution/components/conversation/WatchHost.spec.tsx"
+      ]
+    }
+  ],
+  "openQuestions": [],
+  "documentConformance": [
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "Every file is under apps/web (Scope of the api rules section); no api route or middleware changes and no caller identity is read."
+        }
+      ]
+    },
+    {
+      "documentId": "rule.readiness-decided-once",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "The change only presents a conversation transcript (Scope of the api rules section); it reads or derives no draft readiness, chain or overlap hold."
+        }
+      ]
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Functional areas"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Functional areas"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Functional areas"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Functional areas"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Functional areas"
+        }
+      ]
+    },
+    {
+      "documentId": "check.side-effects",
+      "status": "not_applicable",
+      "reason": "Scoped to api prisma and infrastructure paths; every file this change touches is under apps/web and nothing writes a row, file, branch, event or message."
+    },
+    {
+      "documentId": "check.observability-design",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability",
+          "judgeReply": "The obligation asks which events mark the change's start, outcome and failure. The section names them: the existing correlated request lines and spans of GET /api/conversations/:id (start) and /events (outcome, or a 4xx/5xx failure), which pnpm logs corr <id> shows. The change is browser-only presentation with no server unit of work of its own, so adding a logSessionEvent name or wide-event field would invent a moment that does not exist."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "not_applicable",
+          "reason": "Presentation-only: no api, persisted shape or event contract moves. The signal is apps/web/test/e2e/change-requests/change-requests/watch-the-run.spec.ts in pnpm e2e:smoke, which fails naming the regression."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        }
+      ]
+    },
+    {
+      "documentId": "rule.audit-emit-never-fails-step",
+      "status": "not_applicable",
+      "reason": "Scoped to apps/api/src; no file there changes and no audit fact is emitted."
+    },
+    {
+      "documentId": "rule.log-through-getlogger",
+      "status": "not_applicable",
+      "reason": "Scoped to apps/api/src; no file there changes and no log line is written."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        }
+      ]
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-10-collapse-watching-the-run-on-the-step-card-and-open-it-in-a-full/design/detailed-design.md#Observability"
+        }
+      ]
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "No Docker object is created; verification runs pnpm check and pnpm e2e:smoke on the existing stacks."
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No Docker object is created, so none needs labels."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "No Docker object is started, so none needs removing."
+        },
+        {
+          "n": 4,
+          "status": "not_applicable",
+          "reason": "No script or compose file is added."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "No image is built."
+        }
+      ]
+    }
+  ],
+  "weakestPoints": [
+    {
+      "text": "The passive row mode bypasses QuestionSet and ApprovalCard and relies on Thread's own passive rows being complete enough for a watcher."
+    },
+    {
+      "text": "Reacquiring the named window with an empty URL relies on reading a same-origin location; an auth redirect is guarded but untested across browsers."
+    },
+    {
+      "text": "The stale-offer guard tags offer and step-ins with record.id; a missed path could still flash the previous run's row."
+    },
+    {
+      "text": "The Watch actions in the base chrome reach all eight consumers; a narrow host may crowd (accepted RK-consumer-chrome)."
+    },
+    {
+      "text": "Key moments rest on existing request logs, not a new browser event; reviewers may want a client-side signal.",
+      "obligationIds": [
+        "check.observability-design#2"
+      ]
+    }
+  ],
+  "depth": "full",
+  "analyses": {
+    "failureMatrix": [
+      {
+        "dependency": "Browser window.open for the watch window",
+        "mode": "timeout",
+        "behavior": "window.open returns at once, but the new window's page load can hang. The opener is unaffected, and its row and overlay keep working.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The window is a standalone route that loads on its own, and the next click focuses or reopens it by name."
+        }
+      },
+      {
+        "dependency": "Browser window.open for the watch window",
+        "mode": "error",
+        "behavior": "The popup is blocked (null) or open throws, so the watch window does not exist.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "useWatchWindow sets blocked, and WatchHost shows the blocked note with 'Watch here', which opens the overlay."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+            "justification": "The existing opener already treats a null open as blocked; the watch opener does the same.",
+            "symbol": "usePopOut"
+          }
+        ]
+      },
+      {
+        "dependency": "Browser window.open for the watch window",
+        "mode": "partial_failure",
+        "behavior": "A handle comes back, but the window is on an auth redirect or was closed, so reading its location fails or the handle is stale.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Location reads are guarded. A closed or lost handle is acquired again by name with an empty URL and navigated only when blank, so an open viewer is never reloaded."
+        }
+      },
+      {
+        "dependency": "Conversation events read and socket (useConversation)",
+        "mode": "timeout",
+        "behavior": "The first events read or the socket connect is slow, and the watch view shows Connecting with an empty thread.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The status line shows Connecting. The view stays read-only, and the hook's since-cursor read fills the thread once it answers."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/agent-execution/components/conversation/useConversation.ts",
+            "justification": "The base hook owns the transcript read, the follower and catch-up.",
+            "symbol": "useConversation"
+          }
+        ]
+      },
+      {
+        "dependency": "Conversation events read and socket (useConversation)",
+        "mode": "error",
+        "behavior": "The read fails (401/403/404/5xx), and conversation.error is set.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "ConversationBase shows the error banner. passive and readOnly keep every write control out whatever the error, and closing the overlay unmounts the follower."
+        }
+      },
+      {
+        "dependency": "Conversation events read and socket (useConversation)",
+        "mode": "partial_failure",
+        "behavior": "The socket drops mid-run and events are missed.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The hook's reconnecting state shows the Reconnecting banner, and catch-up reads the events since the last cursor, deduplicated."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/agent-execution/components/conversation/useConversation.ts",
+            "justification": "The follower's reconnecting flag drives the banner and catch-up.",
+            "symbol": "reconnecting"
+          }
+        ]
+      },
+      {
+        "dependency": "Watch window page read (pageRead of /api/conversations/:id)",
+        "mode": "timeout",
+        "behavior": "The server render waits on the read, and the window shows the browser's loading state with no components mounted.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Nothing writable can mount before the read; watch mode is chosen from the URL as soon as the read returns."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/shared/lib/pageRead.ts",
+            "justification": "Wraps the server read into an ok or error result.",
+            "symbol": "pageRead"
+          }
+        ]
+      },
+      {
+        "dependency": "Watch window page read (pageRead of /api/conversations/:id)",
+        "mode": "error",
+        "behavior": "The read fails or is denied.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Only LoadError renders; no purpose pop-out is chosen."
+        },
+        "citations": [
+          {
+            "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+            "justification": "The page's failed-read render.",
+            "symbol": "LoadError"
+          }
+        ]
+      },
+      {
+        "dependency": "Watch window page read (pageRead of /api/conversations/:id)",
+        "mode": "partial_failure",
+        "behavior": "The read succeeds, but the access read or the follower in the window later fails.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "readOnly and passive come from watch mode, not from access, so a failed or pending access read never exposes a write control. The follower error shows in the banner."
+        }
+      },
+      {
+        "dependency": "Step-in offer and list fetch (fetchStepInOffer, listStepIns)",
+        "mode": "timeout",
+        "behavior": "The offer has not answered, so there is no conversationId for the new record yet.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No host renders until the conversation is known; results tagged for another record count as not yet loaded."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+            "justification": "Reads what may be done with the record's run.",
+            "symbol": "fetchStepInOffer"
+          }
+        ]
+      },
+      {
+        "dependency": "Step-in offer and list fetch (fetchStepInOffer, listStepIns)",
+        "mode": "error",
+        "behavior": "The fetch fails, and the panel's error state is set.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "StepInBar shows the error as today. The host keeps the last known conversation for the same record, and its key is unchanged."
+        }
+      },
+      {
+        "dependency": "Step-in offer and list fetch (fetchStepInOffer, listStepIns)",
+        "mode": "partial_failure",
+        "behavior": "A delayed offer for the previous record arrives after the record changed, which could point the row at the old run.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The offer and step-ins are stored with their record id and ignored when it differs. The host's record:conversation key closes any overlay that was open on the old run."
+        }
+      },
+      {
+        "dependency": "localStorage window placement",
+        "mode": "timeout",
+        "behavior": "localStorage is synchronous and cannot time out; the window opens at whatever placement was read.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Not applicable beyond the synchronous call; open still happens inside the click."
+        }
+      },
+      {
+        "dependency": "localStorage window placement",
+        "mode": "error",
+        "behavior": "Site data is blocked, so the read or write throws.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "readPlacement and writePlacement catch it; the window opens at the default size."
+        },
+        "citations": [
+          {
+            "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+            "justification": "Falls back to the default placement on any error.",
+            "symbol": "readPlacement"
+          }
+        ]
+      },
+      {
+        "dependency": "localStorage window placement",
+        "mode": "partial_failure",
+        "behavior": "A stored geometry is from a monitor that is no longer attached, or is malformed.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "readPlacement keeps only sane numbers, so the window opens on screen."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,1448 @@
+{
+  "uid": "runs",
+  "title": "Runs",
+  "description": "Every audited run in the time range, by the time its record was sealed: which checks fail, which runs had a blocking failure, what runs cost — charged, estimated (API-equivalent) and unsplit apart — their tokens and pricing state, and where their time went per step and model, runs with unpriced sessions, and records with unexpected gaps. Latest audit per record (run-audit views only).",
+  "tags": ["audit", "rogo", "run-audit"],
+  "editable": false,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "version": 4,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "utc",
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Stack",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/^Rogo/",
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Runs audited",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT count(*) AS \"runs\",\n       count(*) FILTER (WHERE blocking_failed > 0 OR NOT complete) AS \"with a blocking failure\",\n       count(*) FILTER (WHERE advisory_failed > 0) AS \"with an advisory failure\",\n       (SELECT count(*) FROM run_insights.v_audit_overdue) AS \"audits overdue\"\nFROM run_insights.v_latest_audits\nWHERE $__timeFilter(sealed_at)"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": ["lastNotNull"],
+          "fields": "/.*/"
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Failed checks per check",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(sealed_at, 1d), check_id AS metric, count(*) AS value\nFROM run_insights.v_check_results\nWHERE status IN ('fail', 'error') AND $__timeFilter(sealed_at)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "description": "Per day: how many runs failed (or errored on) each check.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Runs with a blocking failure",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sealed_at, cr_number AS \"CR\", change_request_id, check_set AS \"set\",\n       blocking_failed AS \"blocking\", advisory_failed AS \"advisory\", errored,\n       CASE WHEN complete THEN 'complete' ELSE 'INCOMPLETE' END AS audit, rebuild\nFROM run_insights.v_latest_audits\nWHERE (blocking_failed > 0 OR NOT complete) AND $__timeFilter(sealed_at)\nORDER BY sealed_at DESC"
+        }
+      ],
+      "description": "Open one in the Run audit dashboard (the change request id links there).",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Cost per step",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "WITH g AS (\n  SELECT audit_id, sealed_at, key,\n         max(value) FILTER (WHERE metric = 'cost_usd') AS usd,\n         max(value) FILTER (WHERE metric = 'cost_usd_charged') AS charged,\n         max(value) FILTER (WHERE metric = 'cost_usd_estimated') AS estimated\n  FROM run_insights.v_numbers\n  WHERE scope = 'step' AND metric IN ('cost_usd', 'cost_usd_charged', 'cost_usd_estimated')\n    AND $__timeFilter(sealed_at)\n  GROUP BY audit_id, sealed_at, key\n)\nSELECT $__timeGroupAlias(sealed_at, 1d), key || ' · ' || part AS metric, sum(amount) AS value\nFROM g\nCROSS JOIN LATERAL (VALUES\n  ('charged', CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN charged END),\n  ('estimated (API-equivalent)', CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN estimated END),\n  ('unsplit (audited before the split)', CASE WHEN charged IS NULL OR estimated IS NULL THEN usd END)\n) AS p(part, amount)\nWHERE amount IS NOT NULL\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "description": "Priced USD per day, by step, in three series: charged where a key route billed, estimated (API-equivalent, list price) where the work ran on a plan, and unsplit for an audit from before the split (audit@9 and earlier) — its dollars are never read as charged.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Cost per model",
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "WITH g AS (\n  SELECT audit_id, sealed_at, key,\n         max(value) FILTER (WHERE metric = 'cost_usd') AS usd,\n         max(value) FILTER (WHERE metric = 'cost_usd_charged') AS charged,\n         max(value) FILTER (WHERE metric = 'cost_usd_estimated') AS estimated\n  FROM run_insights.v_numbers\n  WHERE scope = 'model' AND metric IN ('cost_usd', 'cost_usd_charged', 'cost_usd_estimated')\n    AND $__timeFilter(sealed_at)\n  GROUP BY audit_id, sealed_at, key\n)\nSELECT $__timeGroupAlias(sealed_at, 1d), key || ' · ' || part AS metric, sum(amount) AS value\nFROM g\nCROSS JOIN LATERAL (VALUES\n  ('charged', CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN charged END),\n  ('estimated (API-equivalent)', CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN estimated END),\n  ('unsplit (audited before the split)', CASE WHEN charged IS NULL OR estimated IS NULL THEN usd END)\n) AS p(part, amount)\nWHERE amount IS NOT NULL\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "description": "Priced USD per day, by model, in three series: charged where a key route billed, estimated (API-equivalent, list price) where the work ran on a plan, and unsplit for an audit from before the split (audit@9 and earlier) — its dollars are never read as charged.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 27,
+      "type": "table",
+      "title": "Tokens per step",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS step,\n       sum(value) FILTER (WHERE metric = 'tokens_in') AS \"input\",\n       sum(value) FILTER (WHERE metric = 'tokens_cached') AS \"of which cached\",\n       sum(value) FILTER (WHERE metric = 'tokens_out') AS \"output\",\n       sum(value) FILTER (WHERE metric = 'tokens_cached_unknown_sessions') AS \"sessions with the cache unknown\"\nFROM run_insights.v_numbers\nWHERE scope = 'step'\n  AND metric IN ('tokens_in', 'tokens_cached', 'tokens_out', 'tokens_cached_unknown_sessions')\n  AND $__timeFilter(sealed_at)\nGROUP BY key\nORDER BY \"input\" DESC NULLS LAST, key"
+        }
+      ],
+      "description": "Tokens over the runs in the range, by step: input (the cached share inside it) and output. A session whose cache nobody reported is counted apart, never as 0 cached.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 28,
+      "type": "table",
+      "title": "Tokens per model",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS model,\n       sum(value) FILTER (WHERE metric = 'tokens_in') AS \"input\",\n       sum(value) FILTER (WHERE metric = 'tokens_cached') AS \"of which cached\",\n       sum(value) FILTER (WHERE metric = 'tokens_out') AS \"output\",\n       sum(value) FILTER (WHERE metric = 'tokens_cached_unknown_sessions') AS \"sessions with the cache unknown\"\nFROM run_insights.v_numbers\nWHERE scope = 'model'\n  AND metric IN ('tokens_in', 'tokens_cached', 'tokens_out', 'tokens_cached_unknown_sessions')\n  AND $__timeFilter(sealed_at)\nGROUP BY key\nORDER BY \"input\" DESC NULLS LAST, key"
+        }
+      ],
+      "description": "Tokens over the runs in the range, by model: input (the cached share inside it) and output. A session whose cache nobody reported is counted apart, never as 0 cached.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 29,
+      "type": "table",
+      "title": "Pricing state per run",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "WITH r AS (\n  SELECT audit_id, sealed_at, cr_number, change_request_id,\n         COALESCE(max(value) FILTER (WHERE metric = 'cost_usd'), 0) AS usd,\n         COALESCE(max(value) FILTER (WHERE metric = 'unpriced_sessions'), 0) AS unpriced_key,\n         COALESCE(max(value) FILTER (WHERE metric = 'unpriced_subscription_sessions'), 0) AS unpriced_plan,\n         max(value) FILTER (WHERE metric = 'cost_usd_charged') AS charged,\n         max(value) FILTER (WHERE metric = 'cost_usd_estimated') AS estimated\n  FROM run_insights.v_numbers\n  WHERE scope = 'run' AND $__timeFilter(sealed_at)\n  GROUP BY audit_id, sealed_at, cr_number, change_request_id\n)\nSELECT sealed_at, cr_number AS \"CR\", change_request_id,\n       CASE\n         WHEN charged IS NULL OR estimated IS NULL THEN NULL\n         WHEN unpriced_key + unpriced_plan = 0 AND usd = 0 THEN 'free'\n         WHEN unpriced_key + unpriced_plan > 0 AND usd = 0 THEN 'wholly unknown'\n         WHEN unpriced_key + unpriced_plan > 0 THEN 'partly priced (a lower bound)'\n         ELSE 'fully priced'\n       END AS \"pricing state\",\n       CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN charged END AS \"USD charged\",\n       CASE WHEN charged IS NOT NULL AND estimated IS NOT NULL THEN estimated END AS \"USD estimated (API-equivalent)\",\n       CASE WHEN charged IS NULL OR estimated IS NULL THEN usd END AS \"USD unsplit\",\n       unpriced_key AS \"unpriced key-route sessions\",\n       unpriced_plan AS \"unpriced subscription sessions\"\nFROM r\nORDER BY sealed_at DESC"
+        }
+      ],
+      "description": "Each run classified before anything is summed, from both unpriced counters (key-route and subscription sessions) and its priced USD: free (nothing unpriced, $0), wholly unknown (unpriced sessions, $0 priced), partly priced (unpriced sessions beside priced ones: the USD is a lower bound) and fully priced. An audit from before the split (audit@9 and earlier) gets no pricing state; its dollars are unsplit, never charged.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "type": "table",
+      "title": "Plan value",
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT to_char(month, 'YYYY-MM') AS \"month (UTC)\",\n       subscription_id AS plan,\n       sum(estimated_usd) + sum(unpriced_known_usd) AS \"~USD API-equivalent\",\n       max(plan_price_usd_monthly) AS \"price a month (current)\",\n       CASE WHEN max(plan_price_usd_monthly) > 0\n            THEN (sum(estimated_usd) + sum(unpriced_known_usd)) / max(plan_price_usd_monthly) END\n         AS \"plan value (× price, at current price)\",\n       sum(sessions) AS sessions,\n       sum(unpriced_sessions) AS \"unpriced sessions (value a lower bound)\",\n       sum(running_sessions) AS \"still running\",\n       sum(tokens_in) AS \"tokens in\",\n       sum(tokens_out) AS \"tokens out\"\nFROM run_insights.v_plan_month\nWHERE $__timeFilter(month)\nGROUP BY month, subscription_id\nORDER BY month DESC, plan"
+        }
+      ],
+      "description": "Each plan's calendar months (UTC) in the range: the API-equivalent $ of the sessions that ran on it (list price — what the work would have cost on a key, never what the plan billed), divided by the plan's current monthly price. No price set (or 0) leaves the value empty. Unpriced or still-running sessions make it a lower bound. Each session counts once, in the month it started.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 31,
+      "type": "table",
+      "title": "$ per 1M tokens by model",
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT COALESCE(model, 'unknown model') AS model,\n       sum(estimated_usd) * 1000000 / NULLIF(sum(priced_tokens_in) + sum(priced_tokens_out), 0)\n         AS \"~USD per 1M tokens (API-equivalent)\",\n       sum(tokens_cached)::double precision / NULLIF(sum(cache_known_tokens_in), 0)\n         AS \"cache-hit rate\",\n       sum(estimated_usd) AS \"~USD API-equivalent (priced)\",\n       sum(sessions) AS sessions,\n       sum(unpriced_sessions) AS \"unpriced sessions (in no ratio)\",\n       sum(cache_unknown_sessions) AS \"sessions with the cache unknown\"\nFROM run_insights.v_plan_month\nWHERE $__timeFilter(month)\nGROUP BY model\nORDER BY 2 DESC NULLS LAST, model"
+        }
+      ],
+      "description": "Per model, over the sessions that ran on a plan in the range: API-equivalent $ per 1M tokens (input, cache included, plus output) over the priced sessions, from summed $ and summed tokens — never an average of ratios — and the cache-hit rate (cached ÷ input of the sessions whose cache is known). Unpriced sessions are in no ratio; a session whose cache nobody reported is counted apart. Cache savings need current rates and are on the Subscriptions page.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Time per step (minutes, mean per run)",
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(sealed_at, 1d), key AS metric, avg(value) / 60000.0 AS value\nFROM run_insights.v_numbers\nWHERE scope = 'step' AND metric = 'wall_ms' AND $__timeFilter(sealed_at)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "description": "A step's wall time per run, averaged per day.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Time per model (minutes)",
+      "gridPos": {
+        "x": 12,
+        "y": 58,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(sealed_at, 1d), key AS metric, sum(value) / 60000.0 AS value\nFROM run_insights.v_numbers\nWHERE scope = 'model' AND metric = 'wall_ms' AND $__timeFilter(sealed_at)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "description": "Model session time per day, by model.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Runs with unpriced sessions",
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sealed_at, cr_number AS \"CR\", change_request_id,\n       max(value) FILTER (WHERE metric = 'unpriced_sessions') AS \"not priced (API key)\",\n       max(value) FILTER (WHERE metric = 'unpriced_subscription_sessions') AS \"unpriced subscription sessions\",\n       max(value) FILTER (WHERE metric = 'cost_usd') AS \"USD priced\"\nFROM run_insights.v_numbers\nWHERE scope = 'run' AND $__timeFilter(sealed_at)\nGROUP BY sealed_at, cr_number, change_request_id\nHAVING max(value) FILTER (WHERE metric = 'unpriced_sessions') > 0\nORDER BY sealed_at DESC"
+        }
+      ],
+      "description": "A billed session the provider never priced: the run's USD is a floor. Unpriced subscription sessions are listed beside it, never counted as a gap in the bill.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Records with unexpected gaps",
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT g.sealed_at, g.cr_number AS \"CR\", g.change_request_id, f.step, f.key AS gap, f.title\nFROM run_insights.v_capture_gaps g\nLEFT JOIN run_insights.v_run_audit_findings f ON f.audit_id = g.audit_id AND f.check_id = g.check_id\nWHERE g.$__timeFilter(sealed_at)\nORDER BY g.sealed_at DESC, f.step"
+        }
+      ],
+      "description": "A part the recorder could not capture and did not expect to miss (record.gaps@1).",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Disputes and resolutions per run",
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, coalesce(sum(disputes), 0) AS disputes,\n       count(*) FILTER (WHERE resolved) AS resolved,\n       count(*) FILTER (WHERE standing = 'disputed') AS \"disputed at seal\"\nFROM run_insights.v_obligation_ledger\nWHERE role = 'doer' AND final AND $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run, from the final records' obligations: disputes over every cycle, the ones a later cycle resolved, and the ones still disputed at seal.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Disputes and resolutions per document",
+      "gridPos": {
+        "x": 12,
+        "y": 76,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT document_id, count(DISTINCT audit_id) AS runs, coalesce(sum(disputes), 0) AS disputes,\n       count(*) FILTER (WHERE resolved) AS resolved,\n       count(*) FILTER (WHERE standing = 'disputed') AS \"disputed at seal\"\nFROM run_insights.v_obligation_ledger\nWHERE role = 'doer' AND final AND $__timeFilter(sealed_at)\nGROUP BY document_id ORDER BY disputes DESC, document_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Disputes and resolutions per obligation",
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT obligation_id, producer, max(level) AS level, count(DISTINCT audit_id) AS runs,\n       coalesce(sum(disputes), 0) AS disputes, count(*) FILTER (WHERE resolved) AS resolved,\n       count(*) FILTER (WHERE standing = 'disputed') AS \"disputed at seal\",\n       count(*) FILTER (WHERE answer = 'not_applicable') AS \"not applicable\"\nFROM run_insights.v_obligation_ledger\nWHERE role = 'doer' AND final AND $__timeFilter(sealed_at)\nGROUP BY obligation_id, producer ORDER BY disputes DESC, obligation_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Runs whose review attested another list than its producer stamped",
+      "gridPos": {
+        "x": 0,
+        "y": 95,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sealed_at, cr_number AS \"CR\", change_request_id, step AS reviewer, key AS producer, title\nFROM run_insights.v_run_audit_findings\nWHERE check_id LIKE 'obligations.ledger_mismatch@%' AND $__timeFilter(sealed_at)\nORDER BY sealed_at DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "description": "obligations.ledger_mismatch@1 — must never happen; an alert fires on it."
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Confirms with no reason and member disputes overruled, per run",
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, sum(confirmed_no_reason) AS \"confirmed with no reason\",\n       sum(confirmed) - sum(confirmed_no_reason) AS \"confirmed with a reason\", sum(disputed) AS disputed,\n       sum(divergences) AS \"member disputes a consolidator confirmed\"\nFROM run_insights.v_attestation_reviewer_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run (audit@6 on), its reviewers' attestations: confirms with and without a reason, disputes, and the member disputes a panel's consolidator confirmed (in-session-doer-validation 10.3).",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Reviewers across runs — confirm rate, confirms with no reason",
+      "gridPos": {
+        "x": 12,
+        "y": 102,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT reviewer, role, count(DISTINCT audit_id) AS runs, sum(attested) AS attested, sum(confirmed) AS confirmed,\n       sum(confirmed_no_reason) AS \"confirmed with no reason\", sum(disputed) AS disputed,\n       round((sum(confirmed)::float8 / nullif(sum(attested), 0))::numeric, 2) AS \"confirm rate\",\n       round((sum(confirmed_no_reason)::float8 / nullif(sum(confirmed), 0))::numeric, 2) AS \"share with no reason\",\n       sum(divergences) AS \"member disputes confirmed\"\nFROM run_insights.v_attestation_reviewer_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY reviewer, role ORDER BY \"share with no reason\" DESC NULLS LAST, reviewer"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Per reviewer (a panel member a reviewer of its own) over the runs in the time range: what it attested, its confirm rate, and the share of its confirms that gave no reason — a reviewer that confirms everything, or never says why, shows here."
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Claims per run, by their strongest backing",
+      "gridPos": {
+        "x": 0,
+        "y": 111,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, sum(class_code_checked) AS \"code-checked\", sum(class_judged) AS judged,\n       sum(class_reviewer_attested) AS \"reviewer-attested\", sum(claim_only) AS \"claim-only\"\nFROM run_insights.v_doer_claim_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run (audit@6 on), the claims it sealed with by the strongest thing that backed each: code, the judge on the delivered answer, a review with its own evidence, or the doer's word alone (in-session-doer-validation 10.4).",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "The judge's calls per run, and what the doer did",
+      "gridPos": {
+        "x": 12,
+        "y": 111,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, sum(fixed) AS fixed, sum(answered) AS answered, sum(not_rejudged) AS \"not re-judged\",\n       sum(unresolved) AS unresolved, sum(dropped) AS \"dropped at a bound\"\nFROM run_insights.v_doer_claims\nWHERE kind = 'judge' AND $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run, over every producer record: the judge's calls against an answer the doer was told of — fixed, answered, not re-judged, unresolved — and the calls a follow-up bound kept from it.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Claim-only claims per document",
+      "gridPos": {
+        "x": 0,
+        "y": 120,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT activity_type AS producer, document_id AS document, count(DISTINCT audit_id) AS runs, sum(claims) AS claims,\n       sum(code_checked) AS \"code-checked\", sum(judged) AS judged, sum(reviewer_attested) AS \"reviewer-attested\",\n       sum(claim_only) AS \"claim-only\", round((sum(claim_only)::float8 / nullif(sum(claims), 0))::numeric, 2) AS \"claim-only share\",\n       sum(judge_unresolved) AS \"judge unresolved\"\nFROM run_insights.v_doer_claim_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY activity_type, document_id ORDER BY \"claim-only share\" DESC NULLS LAST, claims DESC, document_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Per producer and document over the runs in the time range: the claims made and what backed them. A document whose claims are mostly the doer's word alone is one no check reaches — a candidate for a document `check:`, or for the judge."
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "In-session catches per run, by check",
+      "gridPos": {
+        "x": 0,
+        "y": 129,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, sum(first_gate) AS gate, sum(first_ready_check) AS \"ready check\", sum(first_judge) AS judge,\n       sum(first_unknown) AS \"gate unknown\", sum(caught_by_none) AS \"caught by none\"\nFROM run_insights.v_ready_check_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run (audit@6 on), from review.ready_check@2: each item by the first of the doer's in-session checks that caught it — the gate, the ready-for-review turn, the judge — the ones whose gate catches are unknown (a refusal stored without its obligation ids), and the ones none caught.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Caught and held, disputed anyway, only a reviewer caught",
+      "gridPos": {
+        "x": 12,
+        "y": 129,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT sealed_at AS time, sum(caught_held) AS \"caught and held\", sum(caught_disputed_later) AS \"caught, disputed anyway\",\n       sum(missed_disputed_later) AS \"only a reviewer caught\"\nFROM run_insights.v_ready_check_stats\nWHERE $__timeFilter(sealed_at)\nGROUP BY sealed_at ORDER BY sealed_at"
+        }
+      ],
+      "description": "Per sealed run: what the in-session checks caught that no later reviewer disputed, what a reviewer disputed anyway, and what none of them caught and a reviewer did.",
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Review gates across runs — rounds, escapes, flips, bad-fix rate (audit@10)",
+      "description": "audit@10 / audit@11 (verified-review-cycle 0.5, 7.3): per review gate (<producer>@<step>) — gates.rounds@1's rounds, reviews and revises; findings.escaped's escaped (the gate's quality number: what a later gate disputed after this gate confirmed it, and from @2 the escapes this gate recorded itself — a new blocking finding on a part unchanged since its round before), escapes recorded (@2's recorded ones alone) and escapes caught; verdicts.flipped@1's flips (a verdict turned on an unchanged answer); fixes.bad@1's revise edits, bad fixes and their rate.",
+      "gridPos": {
+        "x": 0,
+        "y": 138,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT split_part(key, '@', 1) AS producer, count(DISTINCT audit_id) AS runs,\n       round(avg(value) FILTER (WHERE metric = 'rounds')::numeric, 2) AS \"mean rounds\",\n       max(value) FILTER (WHERE metric = 'rounds') AS \"most rounds\",\n       COALESCE(sum(value) FILTER (WHERE metric = 'escaped'), 0) AS escaped,\n       COALESCE(sum(value) FILTER (WHERE metric = 'escaped_recorded'), 0) AS \"escapes recorded\",\n       COALESCE(sum(value) FILTER (WHERE metric = 'escapes_caught'), 0) AS \"escapes caught\",\n       COALESCE(sum(value) FILTER (WHERE metric = 'flips'), 0) AS \"verdict flips\",\n       COALESCE(sum(value) FILTER (WHERE metric = 'edits'), 0) AS \"revise edits\",\n       COALESCE(sum(value) FILTER (WHERE metric = 'bad_fixes'), 0) AS \"bad fixes\",\n       sum(value) FILTER (WHERE metric = 'bad_fixes')\n         / nullif(sum(value) FILTER (WHERE metric = 'edits'), 0) AS \"bad-fix rate\"\nFROM run_insights.v_numbers\nWHERE scope = 'gate' AND $__timeFilter(sealed_at)\nGROUP BY 1\nORDER BY runs DESC, producer"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Review rounds across runs — blocking findings by origin (audit@10)",
+      "description": "audit@10 (verified-review-cycle 0.5): per review round — findings.origin@1's blocking findings, from round 2 on each a repeat (the round before disputed its obligation), fix-introduced (on a part the revise changed) or missed; unknown where the contracts could not say. fixes.bad@1's revise edits and bad-fix rate.",
+      "gridPos": {
+        "x": 0,
+        "y": 147,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT split_part(key, '@', 1) AS producer, split_part(key, '#', 2)::int AS round,\n       count(DISTINCT audit_id) AS runs,\n       sum(value) FILTER (WHERE metric = 'blocking_findings') AS \"blocking findings\",\n       sum(value) FILTER (WHERE metric = 'repeat') AS repeat,\n       sum(value) FILTER (WHERE metric = 'fix_introduced') AS \"fix-introduced\",\n       sum(value) FILTER (WHERE metric = 'missed') AS missed,\n       sum(value) FILTER (WHERE metric = 'origin_unknown') AS unknown\nFROM run_insights.v_numbers\nWHERE scope = 'gate_round' AND $__timeFilter(sealed_at)\nGROUP BY 1, 2\nORDER BY 1, 2"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

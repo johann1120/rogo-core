@@ -1,0 +1,504 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildIntakePrompt, for a work item with no attachments > a request with every part of the case > first 1`] = `
+"## The work item: RQ-22 — Show the customer's VAT number on invoices
+
+### What's needed
+
+Every invoice shows the customer's VAT number.
+
+### Why it matters
+
+EU customers cannot reclaim VAT without it.
+
+### Done when
+
+- **DW1** The invoice PDF shows the customer's VAT number.
+- **DW2** An invoice for a customer with no VAT number shows none.
+
+### Settled by its form
+
+- Type: Feature
+
+Reported by jo@ledgerly.example.
+
+## Its repositories
+
+### ledgerly
+
+Checked out read-only at \`0123456789ab\` in \`/data/worktrees/cr-intake/i-1/ledgerly\`.
+Its repository id, a change request's \`repositoryId\` when it lands here: \`11111111-1111-4111-8111-111111111111\`.
+The work item targets: \`invoicing\` (primary).
+
+Its functional areas (an indented one is part of the one above it):
+- \`invoicing\` — Invoices, their lines and their PDFs
+- \`auth\` — Sign-in
+
+Its instructions for intake:
+- Read docs/invoices.md before proposing a change to the PDF.
+
+## Already settled
+
+Recorded as decisions with source \`carried\` — do not ask them again:
+- **D1** Where the VAT number goes: Under the address (The form)
+
+## Change requests it already has
+
+- ledgerly CR-7 "VAT number field on the customer" — completed
+
+## Similar work
+
+If one of these already asks for this, the verdict is \`duplicate_of\`, naming it.
+- work item RQ-11 "VAT on invoices" — todo
+- ledgerly CR-9 "Invoice footer" — implementation
+
+## The customer's other repositories
+
+Not checked out. The change request goes in one of the work item's own repositories; what one of these would need goes in its scope.out.
+- ledgerly-mobile
+
+Read the work item and the code, post your first draft with \`update_proposal\`, then ask the product owner only what you truly cannot settle yourself — often nothing."
+`;
+
+exports[`buildIntakePrompt, for a work item with no attachments > a request with every part of the case > system 1`] = `
+"You are the intake analyst.
+
+(base prompt)
+
+## Shaping RQ-22, a Request
+
+A Request is a need. Shape it as one change request, in the repository where the need lives.
+- Its form settled the type, feature: set it as the change request's kind.
+- It is always one change request: answer proceed, never needs_epic, and never ask the person about Epics or how many change requests it takes. What one change request cannot cover goes in its scope.out with the reason.
+- It has no notes and no plan.
+"
+`;
+
+exports[`buildIntakePrompt, for a work item with no attachments > a tech debt item with nothing beside the work item: no map, no reporter, no others > first 1`] = `
+"## The work item: TD-5 — Two money formatters
+
+### What it is
+
+Invoices and reports format money with different helpers.
+
+### What it costs
+
+Every currency fix is made twice.
+
+### Done when
+
+(no "Done when" lines)
+
+### Settled by its form
+
+- Category: Code
+
+## Its repositories
+
+### ledgerly
+
+Checked out read-only at \`ffffffffffff\` in \`/data/worktrees/cr-intake/i-2/ledgerly\`.
+Its repository id, a change request's \`repositoryId\` when it lands here: \`11111111-1111-4111-8111-111111111111\`.
+
+It declares no code map: use \`unmapped\` for its functional areas.
+
+Read the work item and the code, post your first draft with \`update_proposal\`, then ask the product owner only what you truly cannot settle yourself — often nothing."
+`;
+
+exports[`buildIntakePrompt, for a work item with no attachments > a tech debt item with nothing beside the work item: no map, no reporter, no others > system 1`] = `
+"You are the intake analyst.
+
+(base prompt)
+
+## Shaping TD-5, a Tech debt item
+
+Tech debt is a cost the code carries today. Shape paying it down as one change request, of kind chore.
+- Say how in notes.approach, and what that approach trades (what it costs, risks or gives up) in notes.tradeoff.
+- Its form says what carrying it costs and may propose a fix: take the fix as a starting point, not as decided.
+- It is always one change request: answer proceed, never needs_epic, and never ask the person about Epics. What it cannot cover goes in its scope.out with the reason.
+"
+`;
+
+exports[`buildIntakePrompt, for a work item with no attachments > an Epic carrying its plan as it stands > first 1`] = `
+"## The work item: E-9 — Refunds
+
+### Goal
+
+A customer can be refunded, and the admin sees every refund.
+
+### Out of scope
+
+Partial refunds.
+
+### Done when
+
+- **DW1** An invoice can be refunded in full.
+- **DW2** The admin lists every refund.
+- **DW3** A refunded invoice cannot be refunded again.
+
+### Settled by its form
+
+- Initiative: I-2 Payments
+
+Reported by jo@ledgerly.example.
+
+## Its repositories
+
+### ledgerly
+
+Checked out read-only at \`bbbbbbbbbbbb\` in \`/c/ledgerly\`.
+Its repository id, a change request's \`repositoryId\` when it lands here: \`11111111-1111-4111-8111-111111111111\`.
+The work item targets: \`invoicing\` (primary).
+
+Its functional areas (an indented one is part of the one above it):
+- \`invoicing\` — Invoicing
+
+### ledgerly-admin
+
+Checked out read-only at \`cccccccccccc\` in \`/c/ledgerly-admin\`.
+Its repository id, a change request's \`repositoryId\` when it lands here: \`22222222-2222-4222-8222-222222222222\`.
+The work item targets: \`admin-reports\`.
+
+Its functional areas (an indented one is part of the one above it):
+- \`admin-reports\` — Reports
+
+## The Epic’s plan as it stands
+
+Propose a new version of it: keep what still holds, change what the work now needs.
+
+\`\`\`json
+{
+  "goals": [
+    "E-9: Refunds"
+  ],
+  "nonGoals": [],
+  "entities": [],
+  "contracts": [
+    {
+      "key": "T1",
+      "between": [
+        "K1",
+        "K2"
+      ],
+      "what": "What K1 hands K2, in the terms of E-9.",
+      "honouredBy": [
+        "C1",
+        "C2"
+      ]
+    }
+  ],
+  "designDecisions": [
+    {
+      "key": "ED1",
+      "decision": "The order the change requests land in",
+      "chosen": "One after another, in the order proposed",
+      "alternatives": [
+        {
+          "option": "All at once",
+          "whyNot": "Each builds on what the one before delivers."
+        }
+      ],
+      "concerns": [
+        "C1",
+        "C2"
+      ]
+    }
+  ],
+  "quality": {
+    "security": [
+      "Nothing changes for security."
+    ],
+    "operations": [
+      "Nothing changes for operations."
+    ],
+    "cost": [
+      "Nothing changes for cost."
+    ]
+  },
+  "risks": [],
+  "rollout": [
+    "Each change request lands after the one before it."
+  ],
+  "components": [
+    {
+      "key": "K1",
+      "name": "Part 1 of E-9",
+      "role": "What C1 builds for E-9.",
+      "repositoryId": "11111111-1111-4111-8111-111111111111",
+      "change": "changed",
+      "implementedBy": [
+        "C1"
+      ],
+      "kind": "service"
+    },
+    {
+      "key": "K2",
+      "name": "Part 2 of E-9",
+      "role": "What C2 builds for E-9.",
+      "repositoryId": "22222222-2222-4222-8222-222222222222",
+      "change": "changed",
+      "implementedBy": [
+        "C2"
+      ],
+      "kind": "service"
+    }
+  ],
+  "relations": [
+    {
+      "from": "K1",
+      "to": "K2",
+      "what": "K2 builds on what K1 delivers."
+    }
+  ],
+  "waves": [
+    {
+      "changeRequests": [
+        "C1"
+      ],
+      "why": "It comes first."
+    },
+    {
+      "changeRequests": [
+        "C2"
+      ],
+      "why": "It builds on C1."
+    }
+  ],
+  "highLevel": {
+    "profile": {
+      "shape": "system",
+      "scale": "medium"
+    },
+    "headline": "E-9 changes 2 parts in 2 repositories: Refunds",
+    "views": [
+      {
+        "kind": "change_map",
+        "title": "The parts of E-9",
+        "why": "Which parts the Epic changes, and how each builds on the one before it.",
+        "components": [
+          {
+            "key": "K1",
+            "change": "changed"
+          },
+          {
+            "key": "K2",
+            "change": "changed"
+          }
+        ],
+        "links": [
+          {
+            "from": "K1",
+            "to": "K2",
+            "label": "K2 builds on what K1 delivers.",
+            "change": "new"
+          }
+        ]
+      },
+      {
+        "kind": "flow",
+        "title": "How E-9 lands, part by part",
+        "why": "What each part hands the next, in the order the waves land them.",
+        "actors": [
+          "The person",
+          "K1",
+          "K2"
+        ],
+        "steps": [
+          {
+            "from": "The person",
+            "to": "K1",
+            "what": "Asks for what E-9 delivers",
+            "change": "new"
+          },
+          {
+            "from": "K1",
+            "to": "K2",
+            "what": "Hands on what K1 delivers",
+            "change": "new"
+          }
+        ]
+      }
+    ]
+  }
+}
+\`\`\`
+
+## The customer's other repositories
+
+Not checked out. The change request goes in one of the work item's own repositories; what one of these would need goes in its scope.out.
+- ledgerly-mobile
+
+Read the work item and the code, post your first draft with \`update_proposal\`, then ask the product owner only what you truly cannot settle yourself — often nothing."
+`;
+
+exports[`buildIntakePrompt, for a work item with no attachments > an Epic carrying its plan as it stands > system 1`] = `
+"You are the intake analyst.
+
+(base prompt)
+
+## Shaping E-9, an Epic
+
+An Epic is a system of change: design the system first, then the change requests that build it, then the order they go in. All of it goes in epicPlan.
+1. The system: its goals and non-goals; its main components, each with its role, repository and functional area, new or changed; how they relate (who calls whom, and what flows between them); its entities, each with its meaning, lifecycle and the component that owns it; the contracts across repository lines, in domain terms; its design decisions, each with the alternatives weighed; quality: security, operations and cost, each saying something, if only "nothing changes"; its risks, each with its mitigation; and the rollout and migration shape.
+2. The change requests that implement it: each in one repository, any number per repository, each naming its kind. Every component is implemented by a change request and every change request implements a component. A contract is honoured by a change request on each side of it.
+3. The implementation plan, in waves: the change requests of a wave run side by side; what a change request comes after (after) is in an earlier wave.
+- Stay at the Epic's altitude: no file paths, class or function names, API or schema definitions, or code. Those are each change request's.
+- Every repository whose functional areas it targets gets a change request, unless that area is left out of scope in the plan's nonGoals, with the reason.
+- The design decisions that concern a change request are handed to it as decisions it inherits, and each contract it honours as a constraint.
+- An Epic takes one to eight change requests, as its plan needs; it never answers needs_epic.
+"
+`;
+
+exports[`renderBrief, for a work item with no attachments > a request's one change request 1`] = `
+"# Show the customer's VAT number on invoices
+
+From RQ-22: Show the customer's VAT number on invoices
+
+## RQ-22 in its own words
+
+### What's needed
+
+Every invoice shows the customer's VAT number.
+
+### Why it matters
+
+EU customers cannot reclaim VAT without it.
+
+### Done when
+
+- **DW1** The invoice PDF shows the customer's VAT number.
+- **DW2** An invoice for a customer with no VAT number shows none.
+
+### Settled on its form
+
+- Type: Feature
+
+## This change request
+
+Repository: ledgerly
+
+This change request covers: DW1, DW2.
+"
+`;
+
+exports[`renderBrief, for a work item with no attachments > each of an Epic's two, with its siblings and its part in the Epic > C1 1`] = `
+"# Refunds, part 1
+
+From E-9: Refunds
+
+## E-9 in its own words
+
+### Goal
+
+A customer can be refunded, and the admin sees every refund.
+
+### Out of scope
+
+Partial refunds.
+
+### Done when
+
+- **DW1** An invoice can be refunded in full.
+- **DW2** The admin lists every refund.
+- **DW3** A refunded invoice cannot be refunded again.
+
+### Settled on its form
+
+- Initiative: I-2 Payments
+
+## This change request
+
+Repository: ledgerly
+
+This change request covers: DW1, DW3.
+
+## The other change requests of this intake
+
+- **C2** Refunds, part 2, in ledgerly-admin: covers DW2
+
+## Its part in E-9
+
+### Components it implements
+
+- **K1 Part 1 of E-9** (changed): What C1 builds for E-9.
+
+### Contracts it honours
+
+- **T1** with ledgerly-admin (Part 2 of E-9): What K1 hands K2, in the terms of E-9.
+
+### When it runs
+
+Wave 1 of 2: It comes first.
+
+Nothing comes before it.
+
+### The goals of E-9
+
+- E-9: Refunds
+
+### Its non-goals
+
+None stated.
+"
+`;
+
+exports[`renderBrief, for a work item with no attachments > each of an Epic's two, with its siblings and its part in the Epic > C2 1`] = `
+"# Refunds, part 2
+
+From E-9: Refunds
+
+## E-9 in its own words
+
+### Goal
+
+A customer can be refunded, and the admin sees every refund.
+
+### Out of scope
+
+Partial refunds.
+
+### Done when
+
+- **DW1** An invoice can be refunded in full.
+- **DW2** The admin lists every refund.
+- **DW3** A refunded invoice cannot be refunded again.
+
+### Settled on its form
+
+- Initiative: I-2 Payments
+
+## This change request
+
+Repository: ledgerly-admin
+
+This change request covers: DW2.
+
+## The other change requests of this intake
+
+- **C1** Refunds, part 1, in ledgerly: covers DW1, DW3
+
+## Its part in E-9
+
+### Components it implements
+
+- **K2 Part 2 of E-9** (changed): What C2 builds for E-9.
+
+### Contracts it honours
+
+- **T1** with ledgerly (Part 1 of E-9): What K1 hands K2, in the terms of E-9.
+
+### When it runs
+
+Wave 2 of 2: It builds on C1.
+
+It comes after C1 (Refunds, part 1).
+
+### The goals of E-9
+
+- E-9: Refunds
+
+### Its non-goals
+
+None stated.
+"
+`;

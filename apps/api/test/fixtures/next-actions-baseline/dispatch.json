@@ -1,0 +1,170 @@
+[
+  {
+    "name": "start",
+    "offers": [
+      {
+        "kind": "start",
+        "mode": "command",
+        "label": "Start"
+      }
+    ]
+  },
+  {
+    "name": "start, held",
+    "offers": [
+      {
+        "kind": "start",
+        "mode": "command",
+        "label": "Start"
+      },
+      {
+        "kind": "allow_together",
+        "mode": "command",
+        "label": "Allow together"
+      }
+    ]
+  },
+  {
+    "name": "release",
+    "offers": [
+      {
+        "kind": "release",
+        "mode": "command",
+        "label": "Release"
+      },
+      {
+        "kind": "redo",
+        "mode": "navigate",
+        "label": "Redo the detailed design",
+        "href": "/change-requests/<cr>?act=redo&step=detailed_design&from=judgement-1"
+      }
+    ]
+  },
+  {
+    "name": "pause",
+    "offers": [
+      {
+        "kind": "pause",
+        "mode": "command",
+        "label": "Pause CR-1 until CR-2 lands"
+      },
+      {
+        "kind": "allow_together",
+        "mode": "command",
+        "label": "Allow together"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "order",
+    "offers": [
+      {
+        "kind": "order",
+        "mode": "navigate",
+        "label": "Order them",
+        "href": "/work-items?item=WI-7&act=order&cr=<cr>&after=<other>"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "redo",
+    "offers": [
+      {
+        "kind": "redo",
+        "mode": "navigate",
+        "label": "Redo the detailed design",
+        "href": "/change-requests/<cr>?act=redo&step=detailed_design&from=judgement-1"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "redo with the note",
+    "offers": [
+      {
+        "kind": "redo",
+        "mode": "navigate",
+        "label": "Redo with the note",
+        "href": "/change-requests/<cr>?act=redo&note=what+landed"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "rework",
+    "offers": [
+      {
+        "kind": "rework_plan",
+        "mode": "navigate",
+        "label": "Rework EP-2’s plan",
+        "href": "/work-items?item=EP-2&act=rework&from=judgement-1"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "edit the brief",
+    "offers": [
+      {
+        "kind": "start",
+        "mode": "command",
+        "label": "Start"
+      },
+      {
+        "kind": "edit_brief",
+        "mode": "navigate",
+        "label": "Edit the brief",
+        "href": "/change-requests/<cr>?act=edit"
+      }
+    ]
+  },
+  {
+    "name": "edit functional areas",
+    "offers": [
+      {
+        "kind": "edit_functional_areas",
+        "mode": "navigate",
+        "label": "Edit its functional areas",
+        "href": "/change-requests/<cr>?act=functional-areas"
+      },
+      {
+        "kind": "dismiss",
+        "mode": "command",
+        "label": "Not now"
+      }
+    ]
+  },
+  {
+    "name": "start intake",
+    "offers": [
+      {
+        "kind": "start_intake",
+        "mode": "navigate",
+        "label": "Start intake",
+        "href": "/work-items?item=WI-7&act=intake"
+      }
+    ]
+  }
+]

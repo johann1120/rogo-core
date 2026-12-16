@@ -1,0 +1,26 @@
+# The `change-requests` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [change-requests]
+files:
+  activity.ts: { functionalAreas: [activities] }
+  agent-interface/: { functionalAreas: [agent-interface] }
+  base-conflict.ts: { functionalAreas: [base-conflicts] }
+  change-request.ts: { functionalAreas: [cr-page] }
+  changes.ts: { functionalAreas: [cr-page] }
+  cr-intake/: { functionalAreas: [cr-intake] }
+  decide/park-suggestion.ts: { functionalAreas: [park-triage] }
+  design/: { functionalAreas: [solution-design] }
+  design/decision-memory.ts: { functionalAreas: [design] }
+  design/design-review.ts: { functionalAreas: [design-review] }
+  design/plan-review.ts: { functionalAreas: [planning] }
+  design/planning-triage.ts: { functionalAreas: [planning] }
+  design/wireframe-fence.spec.ts: { functionalAreas: [design] }
+  design/wireframe-fence.ts: { functionalAreas: [design] }
+  implementation/: { functionalAreas: [implementation] }
+  implementation/code-review.ts: { functionalAreas: [review-and-ship] }
+  implementation/cr-review.ts: { functionalAreas: [review-and-ship] }
+  implementation/refutation.ts: { functionalAreas: [review-and-ship] }
+  human-loop/: { functionalAreas: [human-loop] }
+  intake/: { functionalAreas: [assessment] }
+  panel.ts: { functionalAreas: [activities] }
+  planning/: { functionalAreas: [planning] }

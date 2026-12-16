@@ -1,0 +1,17 @@
+# Defines `the-gate-comment-ledger` (_plans/jev/jev-pilots-implementation.md 5.1–5.3): split out
+# of `deciding-with-a-model` (apps/api/src/core/decide/), whose read set it would otherwise push
+# past the code map's bound. It asks through that area's seam, `startDecideBatch`.
+functionalArea: the-gate-comment-ledger
+name: The gate comment ledger
+purpose: >
+  A review gate's earlier rejections split into items, each put to the decision model against the
+  producer's revised delivery - "does this delivery address this item?" - one answer per item and
+  delivery, recorded beside the gate and labelled from the gate's own verdict on the round. Shadow
+  only: nothing reads the answers back, and no gate waits for them.
+features:
+  - "Every item an earlier round asked for, judged against the delivery under review"
+  - "One answer per item and delivery, shared by a round's parallel reviewers"
+  - "Labels from the gate's verdict, whichever way its reviewers delivered"
+# Evidence: shadow — a wrong answer is never read; but the delivery and the items leave the box in
+# the state sent, so what goes in it matters.
+risk: medium

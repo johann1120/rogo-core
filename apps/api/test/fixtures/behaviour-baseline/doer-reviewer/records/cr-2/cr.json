@@ -1,0 +1,301 @@
+{
+  "capturedFrom": "the copy of prod (rogo-copy-postgres-1), rogo-mvp CR-2",
+  "why": "assurance L1 everywhere: two-round design and plan gates (L1 rejected, revise, approved), a phase developer and its L1 code review, the final review",
+  "changeRequest": {
+    "id": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+    "crNumber": 2,
+    "title": "Declutter the change request page's step card and redo history",
+    "status": "completed",
+    "kind": "change",
+    "assuranceLevelPin": null,
+    "definitionSnapshot": {
+      "cr": {
+        "id": "default-cr",
+        "kind": "cr",
+        "name": "default-cr",
+        "steps": [
+          {
+            "id": "default-cr-1",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "design"
+            },
+            "stepIndex": 1,
+            "activityType": "design_triage",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-2",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "design"
+            },
+            "stepIndex": 2,
+            "activityType": "solution_architect",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-3",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Design review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "discountable": true,
+              "statusOnEntry": "design_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["design_review_l1"],
+                "2": [
+                  "design_review_l2",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ],
+                "3": [
+                  "design_review_l3",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ]
+              },
+              "producerActivityType": "solution_architect",
+              "validatorActivityTypes": [
+                "design_review_cost",
+                "design_review_l1",
+                "design_review_l2",
+                "design_review_l3",
+                "design_review_ops",
+                "design_review_security"
+              ]
+            },
+            "stepIndex": 3,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-4",
+            "kind": "activity",
+            "config": {
+              "parameters": {
+                "designWasSkipped": false
+              },
+              "statusOnEntry": "planning"
+            },
+            "stepIndex": 4,
+            "activityType": "planning_triage",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-5",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "planning"
+            },
+            "stepIndex": 5,
+            "activityType": "release_planner",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-6",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Plan review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "statusOnEntry": "plan_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["plan_review_l1"],
+                "2": ["plan_review_l2"],
+                "3": ["plan_review_l3"]
+              },
+              "producerActivityType": "release_planner",
+              "validatorActivityTypes": ["plan_review_l1", "plan_review_l2", "plan_review_l3"]
+            },
+            "stepIndex": 6,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-7",
+            "kind": "child_workflow",
+            "config": {
+              "iterateOver": "phases",
+              "workflowKind": "phase",
+              "statusOnEntry": "implementation"
+            },
+            "stepIndex": 7,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-8",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Final review (merge gate)",
+              "onBlock": "notify_human",
+              "maxCycles": 1,
+              "onExhausted": "block",
+              "statusOnEntry": "final_review",
+              "approvalPolicy": "all",
+              "producerActivityType": "cr_reviewer",
+              "validatorActivityTypes": ["cr_reviewer"]
+            },
+            "stepIndex": 8,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-9",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "final_review"
+            },
+            "stepIndex": 9,
+            "activityType": "preview_deploy",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-10",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "final_review"
+            },
+            "stepIndex": 10,
+            "activityType": "integration_review",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-cr-11",
+            "kind": "activity",
+            "config": {
+              "statusOnEntry": "final_review"
+            },
+            "stepIndex": 11,
+            "activityType": "cr_closer",
+            "nextStepIndex": null
+          }
+        ],
+        "scopeId": null,
+        "version": 1,
+        "scopeLevel": "global"
+      },
+      "phase": {
+        "id": "default-phase",
+        "kind": "phase",
+        "name": "default-phase",
+        "steps": [
+          {
+            "id": "default-phase-0",
+            "kind": "activity",
+            "config": {},
+            "stepIndex": 0,
+            "activityType": "phase_planner",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-phase-1",
+            "kind": "activity",
+            "config": {},
+            "stepIndex": 1,
+            "activityType": "developer",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-phase-2",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Code review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "onExhausted": "block",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["code_review_l1", "local_verification"],
+                "2": ["code_review_l2", "local_verification"],
+                "3": ["code_review_l3", "local_verification"]
+              },
+              "producerActivityType": "developer",
+              "validatorActivityTypes": [
+                "code_review_l1",
+                "code_review_l2",
+                "code_review_l3",
+                "local_verification"
+              ]
+            },
+            "stepIndex": 2,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-phase-3",
+            "kind": "activity",
+            "config": {},
+            "stepIndex": 3,
+            "activityType": "remote_ci",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-phase-4",
+            "kind": "activity",
+            "config": {},
+            "stepIndex": 4,
+            "activityType": "phase_committer",
+            "nextStepIndex": null
+          },
+          {
+            "id": "default-phase-5",
+            "kind": "activity",
+            "config": {},
+            "stepIndex": 5,
+            "activityType": "phase_closer",
+            "nextStepIndex": null
+          }
+        ],
+        "scopeId": null,
+        "version": 1,
+        "scopeLevel": "global"
+      }
+    }
+  },
+  "phases": [
+    {
+      "id": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+      "phaseNumber": 1,
+      "phaseName": "redo-history — Fold settled redo entries to one line",
+      "status": "completed",
+      "generation": 1,
+      "supersededAt": null
+    },
+    {
+      "id": "66e6b550-2fee-49d5-94b1-045d52b787d4",
+      "phaseNumber": 2,
+      "phaseName": "step-card — Declutter the step card and add browser check",
+      "status": "completed",
+      "generation": 1,
+      "supersededAt": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "18521287-81ec-49bc-a777-e6f403f6b386",
+      "number": 1,
+      "reason": "start"
+    }
+  ],
+  "agents": {
+    "00000000-0000-4000-8000-000000000048": {
+      "taskBudgetTokens": null,
+      "maxBudgetUsd": null
+    },
+    "00000000-0000-4000-8000-000000000049": {
+      "taskBudgetTokens": null,
+      "maxBudgetUsd": null
+    }
+  }
+}

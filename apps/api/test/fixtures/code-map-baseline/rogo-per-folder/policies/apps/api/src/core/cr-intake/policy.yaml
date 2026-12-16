@@ -1,0 +1,20 @@
+# Defines `shaping-change-requests`. The compiler picks the shallowest folder
+# naming an id, alphabetically first at equal depth: `core/cr-intake` sorts
+# before `features/cr-intake`.
+functionalArea: shaping-change-requests
+name: Shaping change requests
+purpose: >
+  Change request intake: turns a work item into the change requests that do
+  it. The analyst reads the work item and the code of its repositories, asks
+  what it needs and proposes the change requests (for an Epic, with its
+  plan); only the person's approval creates, links and starts them. Its own
+  tables in the schema `cr_intake`; the rest only through published ports.
+features:
+  - "Starting intake on a Request, a Bug, a Tech debt item or an Epic"
+  - "The analyst's questions, answers, decisions and comments, kept as the intake's record"
+  - "Proposals, every version kept, checked by the gate before they can be approved"
+  - "Approving a proposal: the change requests created, linked and started"
+# Evidence: reached by nothing else in the api (the `cr-intake-not-imported`
+# depcruise rule), so a mistake here stays here — but approving creates
+# change requests, so what it hands the CR side is checked by its gate.
+risk: medium

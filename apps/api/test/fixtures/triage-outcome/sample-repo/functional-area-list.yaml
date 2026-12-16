@@ -1,0 +1,25 @@
+functionalAreas:
+  - id: sample-app
+    name: Sample App
+    purpose: The fixture application as a whole — what it computes and how it reports it.
+  - id: arithmetic
+    name: Arithmetic
+    purpose: Adding numbers up and showing the answer.
+    parent: sample-app
+  - id: reliability
+    name: Reliability
+    purpose: Behaviour when things go wrong — refusing bad input with a clear error.
+    parent: sample-app
+  - id: adding-numbers
+    name: Adding numbers
+    purpose: Adding two numbers together.
+    parent: arithmetic
+  - id: styling
+    name: Look and feel
+    purpose: How output is presented — wording, formatting, layout.
+    crossCutting: true
+  - id: shared
+    name: Shared
+    purpose: What every functional area leans on — packaging, build and test tooling, docs.
+    crossCutting: true
+hubs: []

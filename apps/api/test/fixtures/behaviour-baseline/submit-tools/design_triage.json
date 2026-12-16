@@ -1,0 +1,684 @@
+{
+  "activityType": "design_triage",
+  "contractId": "design_triage@1",
+  "run": {
+    "serverName": "rogo_design_triage",
+    "submitTool": "mcp__rogo_design_triage__submit_design_triage",
+    "tools": [
+      {
+        "name": "submit_design_triage",
+        "description": "Submit the design triage. THIS CALL is the deliverable — chat prose is discarded. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "object",
+              "properties": {
+                "restated": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "description": "The request restated in your own words, one fact per entry — what is asked for, not how. Never a paragraph joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                }
+              },
+              "required": ["restated"]
+            },
+            "verdict": {
+              "type": "object",
+              "properties": {
+                "depth": {
+                  "type": "string",
+                  "enum": ["minimal", "full"],
+                  "description": "How much design this change gets. Answer 'full' if ANY of these holds, 'minimal' only if NONE of them does.\n(1) It changes a PERSISTED SHAPE or a PUBLISHED CONTRACT — anything stored data or an existing caller has already committed to. Adding an optional field to a stored record IS this: old records that lack the field, and old readers that do not know it, both still exist. \"Additive, so nothing breaks\" is not a reason to answer minimal.\n(2) There is MORE THAN ONE VIABLE APPROACH and the choice has consequences a later reader would need explained. A full design writes alternatives.md; if you answer minimal, no record of the rejected options is ever written.\n(3) The change is NOT CLEANLY REVERSIBLE — undoing it needs more than reverting the commit.\nOtherwise answer 'minimal': one obvious approach, nothing stored or published moves, and nothing a later reader would have to reconstruct. Minimal is the floor, never zero — a design always runs. Size alone decides nothing: a one-line change that moves a stored shape is full, and a large change that only adds isolated code is minimal.\nIf you are unsure whether a criterion holds, answer 'full'. A borderline change designed at full depth costs one extra document; the same change designed at minimal reaches review with no record of what was weighed, and the review cannot add one."
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high"]
+                },
+                "reason": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "description": "Why this depth, one fact per entry — what in the code or the request drives it. Name which of the depth criteria each entry answers. A `minimal` verdict must state explicitly that no persisted shape or published contract moves, that only one approach is viable, and that the change reverts cleanly — a bare assertion that the change is small is not a reason. Never a paragraph joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                }
+              },
+              "required": ["depth", "confidence", "reason"]
+            },
+            "mustCover": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "point": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": ["id", "point"]
+              }
+            },
+            "requiredAnalyses": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["threat_model", "failure_modes", "capacity"]
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["kind", "target", "reason"]
+              }
+            },
+            "risks": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "risk": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "location": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "coupling",
+                      "migration",
+                      "compatibility",
+                      "performance",
+                      "security",
+                      "other"
+                    ],
+                    "description": "What KIND of risk this is. Answer from what the change moves, not from how it feels.\nmigration: a PERSISTED SHAPE or a PUBLISHED CONTRACT moves — stored data, a schema, a wire format, an API an existing caller already depends on. Records that were written before the change still exist and still have to be read. Adding an optional field to a stored record IS this. So is a new column, a backfill, a renamed key, a changed default that old rows never got. \"Additive, so nothing breaks\" does not make it something else — this is the one kind that says the change cannot simply be reverted.\ncoupling: it reaches across a boundary — one part now depends on another part's internals, or two things must change together to stay correct.\ncompatibility: two versions must coexist — an old client and a new server, a rolling deploy, a feature flag with both paths live. Nothing stored moves; if something stored does move, it is a migration.\nperformance: it can make something materially slower or costlier under real load.\nsecurity: it touches who may do what, what stays secret, or what has to be proven before an action is allowed.\nother: a real, located risk that is none of the above. Not a bucket for an unsure migration — when in doubt between migration and anything else, it is a migration."
+                  }
+                },
+                "required": ["risk", "location", "kind"]
+              }
+            },
+            "questions": {
+              "type": "object",
+              "properties": {
+                "forDesign": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "location": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["id", "question"]
+                  }
+                },
+                "forRequester": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "context": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "blocking": {
+                        "type": "boolean"
+                      },
+                      "assumptionIfUnanswered": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "required": ["id", "question", "blocking"]
+                  }
+                }
+              }
+            },
+            "scopeProposal": {
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "verb": {
+                          "type": "string",
+                          "const": "split"
+                        },
+                        "slices": {
+                          "minItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "rationale": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "requirementIds": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            },
+                            "required": ["title", "rationale", "requirementIds"]
+                          }
+                        }
+                      },
+                      "required": ["verb", "slices"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "verb": {
+                          "type": "string",
+                          "const": "defer"
+                        },
+                        "untilEvent": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "reason": {
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600
+                          },
+                          "description": "Why not now, one fact per entry — what the event settles. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                        }
+                      },
+                      "required": ["verb", "untilEvent", "reason"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "verb": {
+                          "type": "string",
+                          "const": "decline"
+                        },
+                        "contradictsDecision": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "reason": {
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600
+                          },
+                          "description": "How the request contradicts that decision, one fact per entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                        }
+                      },
+                      "required": ["verb", "contradictsDecision", "reason"]
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decisions": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^[a-z0-9-]+$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "context": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "decision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "consequences": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "reversibility": {
+                    "type": "string",
+                    "enum": ["one_way", "two_way"],
+                    "description": "Could this decision be undone later, cheaply? It is read by the machinery, not just by a person: a one-way door forces the heaviest review tier.\ntwo_way: reverting the commit undoes it. Nothing outside the code has committed to it — no data written in the new shape, no caller depending on it, nothing published.\none_way: undoing it takes more than reverting — data already written in the new shape, a contract other people now depend on, something published or externally visible, or a migration that would need its own reverse migration.\nJudge the DOOR, not the size: a one-line change that writes a new stored shape is one_way, and a large refactor nobody outside the code can observe is two_way. If you cannot say plainly how it would be undone, it is one_way."
+                  },
+                  "supersedes": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "areas": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
+                  },
+                  "tags": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "slug",
+                  "title",
+                  "context",
+                  "decision",
+                  "consequences",
+                  "reversibility"
+                ]
+              }
+            }
+          },
+          "required": ["request", "verdict", "questions"]
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "decisions",
+        "description": "The design decisions this change request is held to. `question`: accepted (every accepted decision, its line and areas), read (`id`: its full text — context, decision, consequences — and what it replaced or was replaced by), relevant (the store’s own ranking by the change request’s areas, or `areas`, and `keywords`).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["accepted", "read", "relevant"]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "areas": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "keywords": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "triage_floors",
+        "description": "The depth floors the gate holds this triage to, computed by the gate's own functions: each classified area's compiled rigor (what Rogo fills as `rigor`, the strictest over every folder the area covers — reading `rigor:` in a YAML cannot give it), the floor the areas set and which areas set it; and, from the draft facts you pass, the floors they raise (a required analysis, a `migration` risk, a `one_way` decision: each `full`), whether your `depth` passes, the routing and the assurance level it would hoist (or the operator’s pin).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "depth": {
+              "type": "string",
+              "enum": ["minimal", "full"]
+            },
+            "requiredAnalyses": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": {}
+              }
+            },
+            "risks": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": ["kind", "location"],
+                "additionalProperties": {}
+              }
+            },
+            "decisions": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "reversibility": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  }
+                },
+                "required": ["title", "reversibility"],
+                "additionalProperties": {}
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "area_files",
+        "description": "The files a functional area covers, with the folders it covers and each folder’s policy file, paged — build output left out. With no `area`, the change request’s own areas (all files when it has none yet); `prefix` keeps the files under one folder. A starting point, not a boundary: read anything else you need with `read_file`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "prefix": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      }
+    ]
+  }
+}

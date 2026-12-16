@@ -1,0 +1,78 @@
+{
+  "name": "09a-small-phase-one-run",
+  "plan": {
+    "summary": ["The change."],
+    "phases": [
+      {
+        "id": "P1",
+        "title": "Deliver P1",
+        "delivers": ["What P1 ships."],
+        "files": [
+          {
+            "path": "src/a.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a.spec.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a-util.ts",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P1",
+            "does": ["Write P1 and its test."],
+            "files": ["src/a.ts", "src/a.spec.ts", "src/a-util.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ],
+        "splitReason": {
+          "kind": "one_run",
+          "why": "The one_run reason for P1."
+        }
+      },
+      {
+        "id": "P2",
+        "title": "Deliver P2",
+        "delivers": ["What P2 ships."],
+        "files": [
+          {
+            "path": "src/b.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/b.spec.ts",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P2",
+            "does": ["Write P2 and its test."],
+            "files": ["src/b.ts", "src/b.spec.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ],
+        "splitReason": {
+          "kind": "one_run",
+          "why": "The one_run reason for P2."
+        }
+      }
+    ],
+    "documentConformance": []
+  },
+  "expected": ["phase_too_small"]
+}

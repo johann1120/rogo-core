@@ -1,0 +1,101 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "stop-set:00000000-0000-4000-8000-000000000079:g0",
+        "changeRequestId": "00000000-0000-4000-8000-000000000079",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "stopSet",
+          "version": 1,
+          "generation": 0,
+          "opId": "stop-set:00000000-0000-4000-8000-000000000079:g0"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000079",
+        "changeRequestId": "00000000-0000-4000-8000-000000000079",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "draft",
+          "toStatus": "design",
+          "status": "design",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 1,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-1",
+            "crStepIndex": 1,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "design_triage",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "triaged"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000079",
+        "changeRequestId": "00000000-0000-4000-8000-000000000079",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "design",
+          "toStatus": "stepped_in",
+          "status": "stepped_in",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 2,
+          "park": {
+            "id": "fixture-park:00000000-0000-4000-8000-000000000079",
+            "kind": "stepped_in",
+            "cause": {
+              "kind": "work",
+              "code": "stepped_in"
+            },
+            "reasonRef": {
+              "kind": "event",
+              "id": "fixture-reason:00000000-0000-4000-8000-000000000079"
+            },
+            "stepKey": "cr/default-cr-2",
+            "cycle": 1,
+            "recordIds": ["cb000003-0000-4000-8000-000000000302"],
+            "since": "2026-10-01T08:25:00.000Z",
+            "allowedInputs": ["carry_on", "redo", "cancel"],
+            "sourceRef": {
+              "kind": "step_in",
+              "id": "cb000003-0000-4000-8000-000000000701"
+            },
+            "sourceRefs": []
+          },
+          "position": {
+            "crStepKey": "cr/default-cr-2",
+            "crStepIndex": 2,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "solution_architect",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "stepped in"
+        }
+      }
+    ]
+  }
+}

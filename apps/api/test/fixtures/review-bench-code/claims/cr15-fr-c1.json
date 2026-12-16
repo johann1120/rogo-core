@@ -1,0 +1,77 @@
+[
+  {
+    "id": "cr15-fr-c1-k01",
+    "kind": "can_throw",
+    "statement": "requestsOfRollout can throw: a complete line holding JSON null aborts the whole rollout scan instead of being skipped.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "requestsOfRollout"
+    },
+    "locators": ["final-review.md:14", "final-review.md:15", "result.json"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr15-fr-c1-i1"],
+    "confirmedBy": "rollout.ts:83-92 envelopeOf returns skipped(line, 'invalid_shape') unless isEnvelope (:78-80: object, not null, not array); :192-199 RequestScan.line returns on a null envelope before reading parsed.type; :271-277 requestsOfRollout only calls scan.line"
+  },
+  {
+    "id": "cr15-fr-c1-k02",
+    "kind": "failure",
+    "statement": "When the harness's recordedSession read fails in AcpHeadlessRunner.recordedSessionFor, the error is caught and logged as acp.headless.recorded_session.unreadable and null is returned, so the run is left unpriced.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "profile.recordedSession({ sessionId, cwd })"
+    },
+    "locators": ["final-review.md:15"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "AcpHeadlessRunner.recordedSessionFor"
+    },
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:1019-1025 `try { return await profile.recordedSession({ sessionId, cwd }); } catch (error) { this.logger.warn({ sessionId, err: error }, 'acp.headless.recorded_session.unreadable'); return null; }`"
+  },
+  {
+    "id": "cr15-fr-c1-k03",
+    "kind": "reachable",
+    "statement": "envelopeOf is reached from requestsOfRollout: requestsOfRollout → RequestScan.line → envelopeOf.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "envelopeOf"
+    },
+    "locators": ["final-review.md:14"],
+    "expected": {
+      "reachable": true,
+      "from": "requestsOfRollout"
+    },
+    "label": true,
+    "confirmedBy": "rollout.ts:275 `for (const line of text.slice(0, complete).split('\\n')) scan.line(line);`; :194 `const envelope = envelopeOf(raw);`"
+  },
+  {
+    "id": "cr15-fr-c1-k04",
+    "kind": "can_throw",
+    "statement": "tokenCountOf cannot throw: unparseable lines and non-object JSON (null, arrays, bare values) are skipped and return null.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "tokenCountOf"
+    },
+    "locators": ["final-review.md:14"],
+    "expected": false,
+    "label": true,
+    "confirmedBy": "rollout.ts:94-100: :96 envelopeOf catches JSON.parse (:85-90) and rejects non-objects (:91); :97 returns on null; :98-99 reads fields only of a checked envelope via isEnvelope"
+  },
+  {
+    "id": "cr15-fr-c1-k05",
+    "kind": "failure",
+    "statement": "In AcpSession.readBaseline a failed recordedSession read is not caught and leaves readBaseline to its caller.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "profile.recordedSession({ sessionId, cwd: this.params.cwd })"
+    },
+    "locators": ["final-review.md:15"],
+    "expected": {
+      "outcome": "propagates",
+      "within": "AcpSession.readBaseline"
+    },
+    "label": false,
+    "confirmedBy": "AcpSession.ts:551-568 `try { const recorded = await profile.recordedSession({ sessionId, cwd: this.params.cwd }); … } catch (error) { this.logger.warn({ harness: profile.id, sessionId, err: error }, 'acp.session.baseline.unreadable'); }`"
+  }
+]

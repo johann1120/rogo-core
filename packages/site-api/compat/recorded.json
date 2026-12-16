@@ -1,0 +1,3999 @@
+{
+  "routes": {
+    "me": {
+      "method": "GET",
+      "path": "/me",
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "person": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              "site": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  }
+                },
+                "required": ["name", "link"],
+                "additionalProperties": false
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "productId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["viewer", "requester", "product_owner"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "can": {
+                      "type": "object",
+                      "properties": {
+                        "canCreate": {
+                          "type": "boolean"
+                        },
+                        "canAddNotes": {
+                          "type": "boolean"
+                        },
+                        "canAddFiles": {
+                          "type": "boolean"
+                        },
+                        "canAnswerQuestions": {
+                          "type": "boolean"
+                        },
+                        "canTalkToAgent": {
+                          "type": "boolean"
+                        },
+                        "canManageAreas": {
+                          "type": "boolean"
+                        },
+                        "canOrderWork": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "canCreate",
+                        "canAddNotes",
+                        "canAddFiles",
+                        "canAnswerQuestions",
+                        "canTalkToAgent",
+                        "canManageAreas",
+                        "canOrderWork"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": ["viewer", "requester", "product_owner"]
+                          },
+                          "can": {
+                            "type": "object",
+                            "properties": {
+                              "canCreate": {
+                                "type": "boolean"
+                              },
+                              "canAddNotes": {
+                                "type": "boolean"
+                              },
+                              "canAddFiles": {
+                                "type": "boolean"
+                              },
+                              "canAnswerQuestions": {
+                                "type": "boolean"
+                              },
+                              "canTalkToAgent": {
+                                "type": "boolean"
+                              },
+                              "canManageAreas": {
+                                "type": "boolean"
+                              },
+                              "canOrderWork": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "canCreate",
+                              "canAddNotes",
+                              "canAddFiles",
+                              "canAnswerQuestions",
+                              "canTalkToAgent",
+                              "canManageAreas",
+                              "canOrderWork"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["projectId", "name", "role", "can"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["productId", "name", "role", "can", "projects"],
+                  "additionalProperties": false
+                }
+              },
+              "otherSites": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name", "link"],
+                  "additionalProperties": false
+                }
+              },
+              "lastPlace": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "productId": {
+                        "type": "string"
+                      },
+                      "projectId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["productId", "projectId"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["person", "site", "places", "otherSites", "lastPlace"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "rememberPlace": {
+      "method": "PUT",
+      "path": "/me/last-place",
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string"
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["productId", "projectId"]
+      },
+      "reply": null
+    },
+    "workListSettings": {
+      "method": "GET",
+      "path": "/products/:productId/me/settings/work-list",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "areaIds": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "grouping": {
+                "type": "string",
+                "enum": ["area", "status", "kind", "askedBy", "none"]
+              },
+              "groupBy": {
+                "type": "string",
+                "enum": ["area", "none"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["label", "line"]
+              },
+              "owner": {
+                "type": "string",
+                "enum": ["mine", "everyone"]
+              }
+            },
+            "required": ["areaIds", "groupBy", "status", "owner"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "saveWorkListSettings": {
+      "method": "PUT",
+      "path": "/products/:productId/me/settings/work-list",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "areaIds": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grouping": {
+            "type": "string",
+            "enum": ["area", "status", "kind", "askedBy", "none"]
+          },
+          "groupBy": {
+            "type": "string",
+            "enum": ["area", "none"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["label", "line"]
+          },
+          "owner": {
+            "type": "string",
+            "enum": ["mine", "everyone"]
+          }
+        },
+        "required": ["areaIds", "groupBy", "status", "owner"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "areaIds": {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "grouping": {
+                "type": "string",
+                "enum": ["area", "status", "kind", "askedBy", "none"]
+              },
+              "groupBy": {
+                "type": "string",
+                "enum": ["area", "none"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["label", "line"]
+              },
+              "owner": {
+                "type": "string",
+                "enum": ["mine", "everyone"]
+              }
+            },
+            "required": ["areaIds", "groupBy", "status", "owner"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "areas": {
+      "method": "GET",
+      "path": "/products/:productId/areas",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "archived": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "canAdd": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "name", "parentId", "order", "archived", "version"],
+              "additionalProperties": false
+            }
+          },
+          "canAddRoot": {
+            "type": "boolean"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "requests": {
+      "method": "GET",
+      "path": "/products/:productId/requests",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "done": {
+            "type": "string",
+            "pattern": "^before:[\\w-]{1,200}$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "requests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["request", "bug", "idea"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "expected": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["critical", "high", "medium", "low"]
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "me": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["id", "name", "me"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "doneAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "areaIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "projectIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "bucket": {
+                          "type": "string",
+                          "enum": ["not_started", "in_flight", "done"]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "station": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "intake",
+                                "queued",
+                                "design",
+                                "design_review",
+                                "plan",
+                                "plan_review",
+                                "build",
+                                "final_review",
+                                "done"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "waitingOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["delivery", "you"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sentence": {
+                          "type": "string"
+                        },
+                        "stations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "intake",
+                                  "queued",
+                                  "design",
+                                  "design_review",
+                                  "plan",
+                                  "plan_review",
+                                  "build",
+                                  "final_review",
+                                  "done"
+                                ]
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["done", "current", "ahead", "skipped"]
+                              }
+                            },
+                            "required": ["id", "state"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "released": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": ["released", "not_released", "unavailable"]
+                            },
+                            "at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["state", "at"],
+                          "additionalProperties": false
+                        },
+                        "computedAt": {
+                          "type": "string"
+                        },
+                        "upToDate": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bucket",
+                        "label",
+                        "station",
+                        "waitingOn",
+                        "changedAt",
+                        "sentence",
+                        "stations",
+                        "released",
+                        "computedAt",
+                        "upToDate"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "kind",
+                    "title",
+                    "text",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt",
+                    "doneAt",
+                    "areaIds",
+                    "projectIds",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "olderDone": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["requests", "olderDone"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "request": {
+      "method": "GET",
+      "path": "/products/:productId/requests/:id",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["request", "bug", "idea"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "expected": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["critical", "high", "medium", "low"]
+              },
+              "createdBy": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "me": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["id", "name", "me"],
+                "additionalProperties": false
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "doneAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "areaIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "projectIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string",
+                    "enum": ["not_started", "in_flight", "done"]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "station": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "intake",
+                          "queued",
+                          "design",
+                          "design_review",
+                          "plan",
+                          "plan_review",
+                          "build",
+                          "final_review",
+                          "done"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "waitingOn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["delivery", "you"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "changedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sentence": {
+                    "type": "string"
+                  },
+                  "stations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "intake",
+                            "queued",
+                            "design",
+                            "design_review",
+                            "plan",
+                            "plan_review",
+                            "build",
+                            "final_review",
+                            "done"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["done", "current", "ahead", "skipped"]
+                        }
+                      },
+                      "required": ["id", "state"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "released": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["released", "not_released", "unavailable"]
+                      },
+                      "at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["state", "at"],
+                    "additionalProperties": false
+                  },
+                  "computedAt": {
+                    "type": "string"
+                  },
+                  "upToDate": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "bucket",
+                  "label",
+                  "station",
+                  "waitingOn",
+                  "changedAt",
+                  "sentence",
+                  "stations",
+                  "released",
+                  "computedAt",
+                  "upToDate"
+                ],
+                "additionalProperties": false
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "me": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["id", "name", "me"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "text", "createdBy", "createdAt"],
+                  "additionalProperties": false
+                }
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name", "contentType", "bytes", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "kind",
+              "title",
+              "text",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "doneAt",
+              "areaIds",
+              "projectIds",
+              "status",
+              "notes",
+              "files"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "similarRequests": {
+      "method": "GET",
+      "path": "/products/:productId/requests/similar",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": ["text"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "similar": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["request", "bug", "idea"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "doneAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "bucket": {
+                          "type": "string",
+                          "enum": ["not_started", "in_flight", "done"]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "station": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "intake",
+                                "queued",
+                                "design",
+                                "design_review",
+                                "plan",
+                                "plan_review",
+                                "build",
+                                "final_review",
+                                "done"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "waitingOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["delivery", "you"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sentence": {
+                          "type": "string"
+                        },
+                        "stations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "intake",
+                                  "queued",
+                                  "design",
+                                  "design_review",
+                                  "plan",
+                                  "plan_review",
+                                  "build",
+                                  "final_review",
+                                  "done"
+                                ]
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["done", "current", "ahead", "skipped"]
+                              }
+                            },
+                            "required": ["id", "state"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "released": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": ["released", "not_released", "unavailable"]
+                            },
+                            "at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["state", "at"],
+                          "additionalProperties": false
+                        },
+                        "computedAt": {
+                          "type": "string"
+                        },
+                        "upToDate": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bucket",
+                        "label",
+                        "station",
+                        "waitingOn",
+                        "changedAt",
+                        "sentence",
+                        "stations",
+                        "released",
+                        "computedAt",
+                        "upToDate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "number", "kind", "title", "doneAt", "reason"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["similar"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "relatedRequests": {
+      "method": "POST",
+      "path": "/products/:productId/requests/related",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": ["ids"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "related": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "similar": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["request", "bug", "idea"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "doneAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "object",
+                            "properties": {
+                              "bucket": {
+                                "type": "string",
+                                "enum": ["not_started", "in_flight", "done"]
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "station": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "intake",
+                                      "queued",
+                                      "design",
+                                      "design_review",
+                                      "plan",
+                                      "plan_review",
+                                      "build",
+                                      "final_review",
+                                      "done"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "waitingOn": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": ["delivery", "you"]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "changedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sentence": {
+                                "type": "string"
+                              },
+                              "stations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "enum": [
+                                        "intake",
+                                        "queued",
+                                        "design",
+                                        "design_review",
+                                        "plan",
+                                        "plan_review",
+                                        "build",
+                                        "final_review",
+                                        "done"
+                                      ]
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "enum": ["done", "current", "ahead", "skipped"]
+                                    }
+                                  },
+                                  "required": ["id", "state"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "released": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["released", "not_released", "unavailable"]
+                                  },
+                                  "at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["state", "at"],
+                                "additionalProperties": false
+                              },
+                              "computedAt": {
+                                "type": "string"
+                              },
+                              "upToDate": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bucket",
+                              "label",
+                              "station",
+                              "waitingOn",
+                              "changedAt",
+                              "sentence",
+                              "stations",
+                              "released",
+                              "computedAt",
+                              "upToDate"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "number", "kind", "title", "doneAt", "reason"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "inFlight": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["request", "bug", "idea"]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "doneAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "type": "object",
+                            "properties": {
+                              "bucket": {
+                                "type": "string",
+                                "enum": ["not_started", "in_flight", "done"]
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "station": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "intake",
+                                      "queued",
+                                      "design",
+                                      "design_review",
+                                      "plan",
+                                      "plan_review",
+                                      "build",
+                                      "final_review",
+                                      "done"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "waitingOn": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": ["delivery", "you"]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "changedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sentence": {
+                                "type": "string"
+                              },
+                              "stations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "enum": [
+                                        "intake",
+                                        "queued",
+                                        "design",
+                                        "design_review",
+                                        "plan",
+                                        "plan_review",
+                                        "build",
+                                        "final_review",
+                                        "done"
+                                      ]
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "enum": ["done", "current", "ahead", "skipped"]
+                                    }
+                                  },
+                                  "required": ["id", "state"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "released": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["released", "not_released", "unavailable"]
+                                  },
+                                  "at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["state", "at"],
+                                "additionalProperties": false
+                              },
+                              "computedAt": {
+                                "type": "string"
+                              },
+                              "upToDate": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bucket",
+                              "label",
+                              "station",
+                              "waitingOn",
+                              "changedAt",
+                              "sentence",
+                              "stations",
+                              "released",
+                              "computedAt",
+                              "upToDate"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["id", "number", "kind", "title", "doneAt"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "similar", "inFlight"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["related"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "requestWorkflow": {
+      "method": "GET",
+      "path": "/products/:productId/requests/:id/workflow",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "startedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "bucket": {
+                          "type": "string",
+                          "enum": ["not_started", "in_flight", "done"]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "station": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "intake",
+                                "queued",
+                                "design",
+                                "design_review",
+                                "plan",
+                                "plan_review",
+                                "build",
+                                "final_review",
+                                "done"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "waitingOn": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["delivery", "you"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sentence": {
+                          "type": "string"
+                        },
+                        "stations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "intake",
+                                  "queued",
+                                  "design",
+                                  "design_review",
+                                  "plan",
+                                  "plan_review",
+                                  "build",
+                                  "final_review",
+                                  "done"
+                                ]
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["done", "current", "ahead", "skipped"]
+                              }
+                            },
+                            "required": ["id", "state"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "released": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": ["released", "not_released", "unavailable"]
+                            },
+                            "at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["state", "at"],
+                          "additionalProperties": false
+                        },
+                        "computedAt": {
+                          "type": "string"
+                        },
+                        "upToDate": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bucket",
+                        "label",
+                        "station",
+                        "waitingOn",
+                        "changedAt",
+                        "sentence",
+                        "stations",
+                        "released",
+                        "computedAt",
+                        "upToDate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "intake",
+                              "queued",
+                              "design",
+                              "design_review",
+                              "plan",
+                              "plan_review",
+                              "build",
+                              "final_review",
+                              "done"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": ["done", "current", "ahead", "skipped"]
+                          },
+                          "activities": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": ["running", "done", "skipped", "failed"]
+                                },
+                                "happened": {
+                                  "type": "string"
+                                },
+                                "decided": {
+                                  "type": "string"
+                                },
+                                "next": {
+                                  "type": "string"
+                                },
+                                "means": {
+                                  "type": "string"
+                                },
+                                "finishedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "rounds": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "sideBySide": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "outcome",
+                                "happened",
+                                "decided",
+                                "next",
+                                "means",
+                                "finishedAt",
+                                "rounds",
+                                "sideBySide"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "summary": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name", "state", "activities"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "released": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": ["released", "not_released", "unavailable"]
+                        },
+                        "at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["state", "at"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["stations", "released"],
+                  "additionalProperties": false
+                }
+              },
+              "computedAt": {
+                "type": "string"
+              },
+              "upToDate": {
+                "type": "boolean"
+              }
+            },
+            "required": ["changes", "computedAt", "upToDate"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "progressStations": {
+      "method": "GET",
+      "path": "/products/:productId/progress/stations",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "stations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "intake",
+                        "queued",
+                        "design",
+                        "design_review",
+                        "plan",
+                        "plan_review",
+                        "build",
+                        "final_review",
+                        "done"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["stations"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "method": "GET",
+      "path": "/products/:productId/events",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "wait": {
+            "type": "string",
+            "const": "0"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "request.created"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "request.changed"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "areas.changed"
+                        }
+                      },
+                      "required": ["type"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "conversation.event"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["type", "id", "seq"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "cursor": {
+                "type": "string"
+              },
+              "reread": {
+                "type": "boolean"
+              }
+            },
+            "required": ["events", "cursor", "reread"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "openConversation": {
+      "method": "POST",
+      "path": "/products/:productId/conversations",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "subject": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "product"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "area"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind", "id"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "request"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind", "id"]
+              }
+            ]
+          }
+        },
+        "required": ["subject"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "subject": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "product"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "area"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "request"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["thinking", "working", "waiting_for_you", "ended"]
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "lastActivityAt": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "conversations": {
+      "method": "GET",
+      "path": "/products/:productId/conversations",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "conversations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "product"
+                            }
+                          },
+                          "required": ["kind"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "area"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "id"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "request"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "id"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["thinking", "working", "waiting_for_you", "ended"]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "lastActivityAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["conversations"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "sendConversationMessage": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/messages",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        },
+        "required": ["clientId", "text"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": ["sent", "duplicate"]
+              }
+            },
+            "required": ["outcome"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "answerConversation": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/answers",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "answers": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "choiceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": ["questionId"]
+            }
+          }
+        },
+        "required": ["questionId", "answers"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "conversationEvents": {
+      "method": "GET",
+      "path": "/products/:productId/conversations/:id/events",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "message"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "clientId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "text"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "answer"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "text"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "image"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "fileId": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "fileId", "label"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "question"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "questions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "choices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["id", "label"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["id", "text", "choices"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "questions"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "question.answered"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "answers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "questionId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "choiceId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "text": {
+                                "type": "string",
+                                "maxLength": 4000
+                              }
+                            },
+                            "required": ["questionId"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "complete": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "answers", "complete"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "proposal"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "string"
+                        },
+                        "after": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "summary", "reason"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "proposal.decided"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["accepted", "dismissed", "undone", "expired", "failed"]
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id", "outcome"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "proposal.undoable"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["seq", "at", "type", "id"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "seq": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "state"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["thinking", "working", "waiting_for_you", "ended"]
+                        }
+                      },
+                      "required": ["seq", "at", "type", "state"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "cursor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "more": {
+                "type": "boolean"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["thinking", "working", "waiting_for_you", "ended"]
+              }
+            },
+            "required": ["events", "cursor", "more", "state"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "acceptProposal": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/proposals/:pid/accept",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "dismissProposal": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/proposals/:pid/dismiss",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "undoProposal": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/proposals/:pid/undo",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "closeConversation": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/close",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "createRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["request", "bug", "idea"]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "text": {
+            "default": "",
+            "type": "string",
+            "maxLength": 20000
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "areaIds": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"]
+          },
+          "expected": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        },
+        "required": ["opId", "kind", "title"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["request", "bug", "idea"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "expected": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["critical", "high", "medium", "low"]
+              },
+              "createdBy": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "me": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["id", "name", "me"],
+                "additionalProperties": false
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "doneAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "areaIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "projectIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "object",
+                "properties": {
+                  "bucket": {
+                    "type": "string",
+                    "enum": ["not_started", "in_flight", "done"]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "station": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "intake",
+                          "queued",
+                          "design",
+                          "design_review",
+                          "plan",
+                          "plan_review",
+                          "build",
+                          "final_review",
+                          "done"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "waitingOn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["delivery", "you"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "changedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sentence": {
+                    "type": "string"
+                  },
+                  "stations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "intake",
+                            "queued",
+                            "design",
+                            "design_review",
+                            "plan",
+                            "plan_review",
+                            "build",
+                            "final_review",
+                            "done"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["done", "current", "ahead", "skipped"]
+                        }
+                      },
+                      "required": ["id", "state"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "released": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["released", "not_released", "unavailable"]
+                      },
+                      "at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["state", "at"],
+                    "additionalProperties": false
+                  },
+                  "computedAt": {
+                    "type": "string"
+                  },
+                  "upToDate": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "bucket",
+                  "label",
+                  "station",
+                  "waitingOn",
+                  "changedAt",
+                  "sentence",
+                  "stations",
+                  "released",
+                  "computedAt",
+                  "upToDate"
+                ],
+                "additionalProperties": false
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "me": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["id", "name", "me"],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "text", "createdBy", "createdAt"],
+                  "additionalProperties": false
+                }
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name", "contentType", "bytes", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "kind",
+              "title",
+              "text",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "doneAt",
+              "areaIds",
+              "projectIds",
+              "status",
+              "notes",
+              "files"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "addNote": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/notes",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        },
+        "required": ["opId", "text"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "createdBy": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "me": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["id", "name", "me"],
+                "additionalProperties": false
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "text", "createdBy", "createdAt"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "addFile": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/files",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": ["name", "contentType"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "contentType": {
+                "type": "string"
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "contentType", "bytes", "createdAt"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "orderRequest": {
+      "method": "PUT",
+      "path": "/products/:productId/requests/:id/after",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "afterId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["opId", "afterId"]
+      },
+      "reply": null
+    },
+    "questions": {
+      "method": "GET",
+      "path": "/products/:productId/requests/:id/questions",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": ["intake", "delivery"]
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["id", "label", "detail"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "askedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "source", "text", "why", "choices", "askedAt"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["version", "questions"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "answerQuestions": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/questions/answers",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "answers": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "choiceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              },
+              "required": ["questionId"]
+            }
+          }
+        },
+        "required": ["opId", "version", "answers"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": ["intake", "delivery"]
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["id", "label", "detail"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "askedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "source", "text", "why", "choices", "askedAt"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["version", "questions"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "createArea": {
+      "method": "POST",
+      "path": "/products/:productId/areas",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "parentId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["opId", "name"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "order": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "canAdd": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "parentId", "order", "archived", "version"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "renameArea": {
+      "method": "PATCH",
+      "path": "/products/:productId/areas/:id",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["opId", "version", "name"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "order": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "canAdd": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "parentId", "order", "archived", "version"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "moveArea": {
+      "method": "PUT",
+      "path": "/products/:productId/areas/:id/parent",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["opId", "version", "parentId"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "order": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "canAdd": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "parentId", "order", "archived", "version"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "archiveArea": {
+      "method": "PUT",
+      "path": "/products/:productId/areas/:id/archive",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": ["opId", "version", "archived"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "order": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "canAdd": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "parentId", "order", "archived", "version"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "file": {
+      "method": "GET",
+      "path": "/products/:productId/files/:id",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": null
+    }
+  },
+  "events": {
+    "error": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": ["NOT_FOUND", "NOT_ALLOWED", "INVALID", "LIMIT_REACHED", "UNAVAILABLE"]
+            },
+            "message": {
+              "type": "string"
+            },
+            "retryAt": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": ["code", "message"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["error"],
+      "additionalProperties": false
+    }
+  }
+}

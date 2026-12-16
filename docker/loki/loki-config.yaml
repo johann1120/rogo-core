@@ -1,0 +1,64 @@
+# Loki single-binary config — filesystem storage, no auth, no clustering.
+# Every stack runs this file; retention is the one production concern it
+# carries (audit-pipeline Phase 6), actually enforced — the `retention_period`
+# limit deletes nothing by itself, only the compactor with `retention_enabled`
+# does. Loki runs with -config.expand-env, so the period is the stack's
+# LOKI_RETENTION_PERIOD (docker-compose.yml): 30 days by default and on
+# production, 72h on local, develop and e2e (_plans/box-disk-maintenance.md).
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+  http_server_read_timeout: 60s
+  http_server_write_timeout: 60s
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  allow_structured_metadata: true
+  volume_enabled: true
+  retention_period: ${LOKI_RETENTION_PERIOD:-720h} # 30 days (prod) unless the stack sets it; 72h on local, develop, e2e
+  # `correlationId` is a label (docker/alloy/base.alloy), so every request is its
+  # own stream, and a stream stays active until it has been idle for
+  # chunk_idle_period (30m). Loki's default cap, 5000, is about 30 minutes of
+  # `pnpm e2e:all`: past it every NEW correlationId is refused with 429
+  # "Maximum active stream limit exceeded", Alloy retries that batch with backoff
+  # and everything queued behind it stops shipping, and a restart does not clear
+  # it (the WAL replays the streams). A one-line stream costs well under 1 KB.
+  max_global_streams_per_user: 50000
+
+# Retention is the compactor's job: without this block `retention_period`
+# above is a number nobody reads and the volume grows forever.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+ruler:
+  alertmanager_url: http://localhost:9093
+
+analytics:
+  reporting_enabled: false

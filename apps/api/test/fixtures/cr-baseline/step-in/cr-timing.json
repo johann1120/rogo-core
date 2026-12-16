@@ -1,0 +1,71 @@
+{
+  "says": "3 activity records, 13800 s of wall clock, 0 s in agent loops. The slowest is solution_architect (780 s).",
+  "changeRequestId": "00000000-0000-4000-8000-000000000079",
+  "totals": {
+    "wallMs": 13800000,
+    "criticalPathMs": 900000,
+    "agentLoopMs": 0,
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "costUsd": 0.16,
+    "costEstimatedUsd": 0
+  },
+  "activities": [
+    {
+      "activityType": "request_intake",
+      "phase": null,
+      "cycle": 1,
+      "attempt": 1,
+      "status": "success",
+      "wallMs": 0,
+      "agentLoopMs": null,
+      "turns": 0,
+      "submits": 0,
+      "rejectedSubmits": 0,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": null,
+      "costEstimated": null,
+      "costEstimatedUsd": null,
+      "seeded": false
+    },
+    {
+      "activityType": "design_triage",
+      "phase": null,
+      "cycle": 1,
+      "attempt": 1,
+      "status": "success",
+      "wallMs": 120000,
+      "agentLoopMs": null,
+      "turns": 0,
+      "submits": 0,
+      "rejectedSubmits": 0,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0.02,
+      "costEstimated": false,
+      "costEstimatedUsd": 0,
+      "seeded": false
+    },
+    {
+      "activityType": "solution_architect",
+      "phase": null,
+      "cycle": 1,
+      "attempt": 1,
+      "status": "stepped_in",
+      "wallMs": 780000,
+      "agentLoopMs": null,
+      "turns": 0,
+      "submits": 0,
+      "rejectedSubmits": 0,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0.14,
+      "costEstimated": false,
+      "costEstimatedUsd": 0,
+      "seeded": false
+    }
+  ],
+  "intake": null,
+  "text": "CR-3 A person steps in\nactivity                         phase  cycle  wall     agent    model    turns  req  sub  fu  t/turn    tok_in   tok_out  cache  ev  up       cost\n───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\noutside runs\nrequest_intake                   –      1      0s       –        –            0    –   0    –       –         0         0      –   –   –          –\nrun 1\ndesign_triage                    –      1      2m00s    –        –            0    –   0    –       –         0         0      –   –   –    $0.0200\nsolution_architect [stepped_in]  –      1      13m00s   –        –            0    –   0    –       –         0         0      –   –   –    $0.1400\n───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\nTOTAL wall 03:50:00 · critical path 00:15:00 · agent loop 00:00:00 · outside loop 00:15:00\ntokens in 0 · out 0 · slowest solution_architect 13m00s\ncost $0.1600\n\nATTEMPTS (context · loop · deliver · trigger · build · capture-ready)\n  request_intake                       –        –        –  –             –         no\n  design_triage                        –    2m00s        –  first         –         yes\n  solution_architect                   –   13m00s        –  first         –         yes"
+}

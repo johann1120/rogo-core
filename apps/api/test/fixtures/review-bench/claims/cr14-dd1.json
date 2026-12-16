@@ -1,0 +1,266 @@
+[
+  {
+    "id": "cr14-dd1-k01",
+    "kind": "doc_fact",
+    "statement": "A crash rolls the migration DDL back, and the next container start runs it again",
+    "subject": {
+      "path": "_docs/deploy.md",
+      "symbol": "A failed migration"
+    },
+    "locators": ["detailed-design.md:245"],
+    "expected": "the next container start runs it again",
+    "label": false,
+    "findingIds": ["cr14-r1-c1"],
+    "confirmedBy": "_docs/deploy.md:448 `### A failed migration`; :450-452 'recorded as failed in `_prisma_migrations`, and from then on every `prisma migrate deploy` refuses with **P3009** … restarting the container does not recover it'; docker-entrypoint.sh:74 `run pnpm exec prisma migrate deploy` exits on that failure"
+  },
+  {
+    "id": "cr14-dd1-k02",
+    "kind": "doc_fact",
+    "statement": "A failed transactional migration leaves nothing to clean up",
+    "subject": {
+      "path": "_docs/deploy.md",
+      "symbol": "A failed migration"
+    },
+    "locators": ["detailed-design.md:248"],
+    "expected": "a failed transactional DDL leaves nothing",
+    "label": false,
+    "findingIds": ["cr14-r1-c5"],
+    "confirmedBy": "_docs/deploy.md:450-451 a failed migration 'is recorded as failed in `_prisma_migrations`' and blocks every later `prisma migrate deploy` with P3009 until `prisma migrate resolve --rolled-back` (:469)"
+  },
+  {
+    "id": "cr14-dd1-k03",
+    "kind": "fields",
+    "statement": "acp.session.prompt_failed carries {err} only, with no provider, model or reason",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "acp.session.prompt_failed"
+    },
+    "locators": ["detailed-design.md:349"],
+    "expected": ["err"],
+    "label": false,
+    "findingIds": ["cr14-r1-c4"],
+    "confirmedBy": "AcpSession.ts:441 `{ err: error, ...this.logFields() }, 'acp.session.prompt_failed'`; :695-703 logFields → harness, model, sessionId, correlationId?, ticketId?"
+  },
+  {
+    "id": "cr14-dd1-k04",
+    "kind": "fields",
+    "statement": "acp.session.boot_failed carries {err, harness, correlationId}, with no model",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "acp.session.boot_failed"
+    },
+    "locators": ["detailed-design.md:349"],
+    "expected": ["err", "harness", "correlationId"],
+    "label": false,
+    "findingIds": ["cr14-r1-c4"],
+    "confirmedBy": "AcpSession.ts:337 `{ err: error, ...this.logFields() }, 'acp.session.boot_failed'`; logFields (:695-703) also carries model and sessionId"
+  },
+  {
+    "id": "cr14-dd1-k05",
+    "kind": "exists",
+    "statement": "acp-headless-runner-resume.spec.ts has the case \"dsh-shaped: a resumed drive records only its own requests and usage; history is never priced\"",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "dsh-shaped: a resumed drive records only its own requests and usage; history is never priced"
+    },
+    "locators": ["detailed-design.md:48"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "acp-headless-runner-resume.spec.ts:220 `it('dsh-shaped: a resumed drive records only its own requests and usage; history is never priced', …`"
+  },
+  {
+    "id": "cr14-dd1-k06",
+    "kind": "exists",
+    "statement": "acp-headless-runner-resume.spec.ts has the case \"three resumes in a row neither double nor drop\"",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "three resumes in a row neither double nor drop"
+    },
+    "locators": ["detailed-design.md:49"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "acp-headless-runner-resume.spec.ts:277 `it('three resumes in a row neither double nor drop', …`"
+  },
+  {
+    "id": "cr14-dd1-k07",
+    "kind": "exists",
+    "statement": "On the Providers router the editor is by(req), which is actorId(actorOf(req))",
+    "subject": {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts",
+      "symbol": "by"
+    },
+    "locators": ["detailed-design.md:158"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "providers.routes.ts:165-167 `function by(req: Request): string { return actorId(actorOf(req)); }`"
+  },
+  {
+    "id": "cr14-dd1-k08",
+    "kind": "order",
+    "statement": "priceOne answers FREE for auth mode none before it reads anything else",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+      "symbol": "priceOne"
+    },
+    "locators": ["detailed-design.md:174"],
+    "expected": ["authMode === 'none' → FREE", "route lookup"],
+    "label": true,
+    "confirmedBy": "RouteRequestPricer.ts:105 `const FREE: RequestPrice = { costUsd: 0, costSource: null };`; :245 priceOne, :250 `if (input.authMode === 'none') return FREE;` is its first statement, before the registry read at :252"
+  },
+  {
+    "id": "cr14-dd1-k09",
+    "kind": "exists",
+    "statement": "Codex and Grok runs extract no requests today: both recordedSession callbacks return requests: []",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "symbol": "recordedSession"
+    },
+    "locators": ["detailed-design.md:345"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "codex/launch-profile.ts:182 `return { usage: usageOfRollout(text), requests: [] };`; grok/launch-profile.ts:149 `return usage === null ? null : { usage, requests: [] };`"
+  },
+  {
+    "id": "cr14-dd1-k10",
+    "kind": "doc_fact",
+    "statement": "The one Grafana rule on harness.run.error matches only rate_limited / exhausted / 429",
+    "subject": {
+      "path": "docker/grafana/provisioning/alerting/harness.yaml",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:348"],
+    "expected": "|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429`",
+    "label": true,
+    "confirmedBy": "harness.yaml:60 `|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429``"
+  },
+  {
+    "id": "cr14-dd1-k11",
+    "kind": "order",
+    "statement": "The api entrypoint runs prisma migrate deploy before it execs the api process",
+    "subject": {
+      "path": "apps/api/docker-entrypoint.sh",
+      "symbol": "prisma migrate deploy"
+    },
+    "locators": ["detailed-design.md:246"],
+    "expected": ["prisma migrate deploy", "exec \"$@\""],
+    "label": true,
+    "confirmedBy": "docker-entrypoint.sh:74 `run pnpm exec prisma migrate deploy`, :83 `exec \"$@\"`"
+  },
+  {
+    "id": "cr14-dd1-k12",
+    "kind": "exists",
+    "statement": "facts.ts:622 fmtCost formats a cost rollup",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "symbol": "fmtCost"
+    },
+    "locators": ["detailed-design.md:423"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "facts.ts:622 `export function fmtCost(cost: CostRollup): string {`"
+  },
+  {
+    "id": "cr14-dd1-k13",
+    "kind": "exists",
+    "statement": "facts.ts:514 overviewOf builds the overview facts",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "symbol": "overviewOf"
+    },
+    "locators": ["detailed-design.md:424"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "facts.ts:514 `export function overviewOf(snapshot: CrSnapshot, baselines: RunBaselinesWire | null): Overview {`"
+  },
+  {
+    "id": "cr14-dd1-k14",
+    "kind": "exists",
+    "statement": "price-run.ts:34 priceRun prices a drive's requests",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "symbol": "priceRun"
+    },
+    "locators": ["detailed-design.md:432"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "price-run.ts:34 `export async function priceRun(input: PriceRunInput): Promise<PricedRun | null> {`"
+  },
+  {
+    "id": "cr14-dd1-k15",
+    "kind": "exists",
+    "statement": "providers.routes.ts:107 exports providersRouter",
+    "subject": {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts",
+      "symbol": "providersRouter"
+    },
+    "locators": ["detailed-design.md:479"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "providers.routes.ts:107 `export const providersRouter: ExpressRouter = Router();`"
+  },
+  {
+    "id": "cr14-dd1-k16",
+    "kind": "exists",
+    "statement": "HarnessCapabilities has a usdMetered capability (execution-profile.ts:190)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+      "symbol": "usdMetered"
+    },
+    "locators": ["detailed-design.md:564"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "execution-profile.ts:190 `readonly usdMetered: boolean;`"
+  },
+  {
+    "id": "cr14-dd1-k17",
+    "kind": "exists",
+    "statement": "profile-catalog.ts:874 allExecutionProfiles returns the catalog",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+      "symbol": "allExecutionProfiles"
+    },
+    "locators": ["detailed-design.md:563"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "profile-catalog.ts:874 `export function allExecutionProfiles(): readonly ExecutionProfile[] {`"
+  },
+  {
+    "id": "cr14-dd1-k18",
+    "kind": "exists",
+    "statement": "ModelUse (schema.prisma:306) is a global row in the models schema",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "ModelUse"
+    },
+    "locators": ["detailed-design.md:572"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:306 `model ModelUse {`, :316 `@@map(\"model_uses\")`, :317 `@@schema(\"models\")`"
+  },
+  {
+    "id": "cr14-dd1-k19",
+    "kind": "exists",
+    "statement": "agent_sessions.api_cost_usd (schema.prisma:1241) is Decimal(14, 10)",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "apiCostUsd"
+    },
+    "locators": ["detailed-design.md:640"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:1241 `apiCostUsd Decimal? @map(\"api_cost_usd\") @db.Decimal(14, 10)`"
+  },
+  {
+    "id": "cr14-dd1-k20",
+    "kind": "exists",
+    "statement": "request-cost.ts:38 priceAtRates does the token arithmetic",
+    "subject": {
+      "path": "apps/api/src/models/core/domain/request-cost.ts",
+      "symbol": "priceAtRates"
+    },
+    "locators": ["detailed-design.md:608"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "request-cost.ts:38 `export function priceAtRates(`"
+  }
+]

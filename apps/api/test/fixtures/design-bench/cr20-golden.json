@@ -1,0 +1,878 @@
+{
+  "numbers": {
+    "one": {
+      "scenario": "rogo-mvp-test/invoice-reminders",
+      "crNumber": 20,
+      "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+      "input": {
+        "depth": "full",
+        "requirementCount": 2,
+        "targetSha": "abc123def456",
+        "documentProfile": ["check.doc-0", "check.doc-1"]
+      },
+      "depthMatched": true,
+      "designWallMs": 8204195,
+      "costUsd": 43.857800000000005,
+      "tokensIn": 131593031,
+      "tokensOut": 135961,
+      "rejectedSubmits": 7,
+      "levels": {
+        "solution_architect": {
+          "claims": 2,
+          "obligations": 7,
+          "failureMatrixRows": null,
+          "rounds": 2,
+          "reviseCommentKinds": {
+            "defect": 2,
+            "question": 1
+          },
+          "belowLevelComments": 1
+        },
+        "detailed_design": {
+          "claims": 94,
+          "obligations": 65,
+          "failureMatrixRows": 15,
+          "rounds": 2,
+          "reviseCommentKinds": {},
+          "belowLevelComments": 0
+        }
+      }
+    },
+    "minimal": {
+      "scenario": "rogo-mvp-test/readme-status",
+      "crNumber": 20,
+      "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+      "input": {
+        "depth": "full",
+        "requirementCount": 2,
+        "targetSha": null,
+        "documentProfile": ["check.doc-0", "check.doc-1"]
+      },
+      "depthMatched": false,
+      "designWallMs": 2342852,
+      "costUsd": 12.6658,
+      "tokensIn": 30810193,
+      "tokensOut": 47568,
+      "rejectedSubmits": 3,
+      "levels": {
+        "solution_architect": {
+          "claims": 2,
+          "obligations": 7,
+          "failureMatrixRows": null,
+          "rounds": 2,
+          "reviseCommentKinds": {
+            "defect": 2,
+            "question": 1
+          },
+          "belowLevelComments": 1
+        },
+        "detailed_design": {
+          "claims": null,
+          "obligations": null,
+          "failureMatrixRows": null,
+          "rounds": 0,
+          "reviseCommentKinds": {},
+          "belowLevelComments": 0
+        }
+      }
+    },
+    "seeded": {
+      "scenario": "rogo-mvp-test/invoice-reminders",
+      "crNumber": 20,
+      "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+      "input": {
+        "depth": "full",
+        "requirementCount": 2,
+        "targetSha": null,
+        "documentProfile": ["check.doc-0", "check.doc-1"]
+      },
+      "depthMatched": true,
+      "designWallMs": 5861343,
+      "costUsd": 31.192000000000007,
+      "tokensIn": 100782838,
+      "tokensOut": 88393,
+      "rejectedSubmits": 4,
+      "levels": {
+        "solution_architect": {
+          "claims": 2,
+          "obligations": 7,
+          "failureMatrixRows": null,
+          "rounds": 0,
+          "reviseCommentKinds": {
+            "defect": 2,
+            "question": 1
+          },
+          "belowLevelComments": 1
+        },
+        "detailed_design": {
+          "claims": 94,
+          "obligations": 65,
+          "failureMatrixRows": 15,
+          "rounds": 2,
+          "reviseCommentKinds": {},
+          "belowLevelComments": 0
+        }
+      }
+    }
+  },
+  "baseline": {
+    "label": "baseline",
+    "date": "2026-11-07",
+    "runsPerScenario": 3,
+    "scenarios": [
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "expectedDepth": "full",
+        "runs": 3,
+        "depthMismatched": 1,
+        "metrics": [
+          {
+            "name": "designWallMin",
+            "spread": {
+              "median": 98.36829166666666,
+              "min": 60,
+              "max": 136.73658333333333,
+              "n": 2
+            }
+          },
+          {
+            "name": "costUsd",
+            "spread": {
+              "median": 31.928900000000002,
+              "min": 20,
+              "max": 43.857800000000005,
+              "n": 2
+            }
+          },
+          {
+            "name": "tokensInM",
+            "spread": {
+              "median": 131.593031,
+              "min": 131.593031,
+              "max": 131.593031,
+              "n": 2
+            }
+          },
+          {
+            "name": "rejectedSubmits",
+            "spread": {
+              "median": 7,
+              "min": 7,
+              "max": 7,
+              "n": 2
+            }
+          },
+          {
+            "name": "saClaims",
+            "spread": {
+              "median": 2,
+              "min": 2,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddClaims",
+            "spread": {
+              "median": 94,
+              "min": 94,
+              "max": 94,
+              "n": 2
+            }
+          },
+          {
+            "name": "saObligations",
+            "spread": {
+              "median": 7,
+              "min": 7,
+              "max": 7,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddObligations",
+            "spread": {
+              "median": 65,
+              "min": 65,
+              "max": 65,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddFailureMatrixRows",
+            "spread": {
+              "median": 15,
+              "min": 15,
+              "max": 15,
+              "n": 2
+            }
+          },
+          {
+            "name": "saRounds",
+            "spread": {
+              "median": 2,
+              "min": 2,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddRounds",
+            "spread": {
+              "median": 2,
+              "min": 2,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "belowLevelComments",
+            "spread": {
+              "median": 1,
+              "min": 1,
+              "max": 1,
+              "n": 2
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": "abc123def456",
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          },
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": "abc123def456",
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          },
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": "abc123def456",
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          }
+        ]
+      },
+      {
+        "scenario": "rogo-mvp-test/readme-status",
+        "expectedDepth": "minimal",
+        "runs": 1,
+        "depthMismatched": 1,
+        "metrics": [
+          {
+            "name": "designWallMin",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "costUsd",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "tokensInM",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "rejectedSubmits",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saClaims",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddClaims",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saObligations",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddObligations",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddFailureMatrixRows",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saRounds",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddRounds",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "belowLevelComments",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": null,
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          }
+        ]
+      }
+    ],
+    "crs": [
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "crNumber": 20,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": "abc123def456",
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": true,
+        "designWallMs": 8204195,
+        "costUsd": 43.857800000000005,
+        "tokensIn": 131593031,
+        "tokensOut": 135961,
+        "rejectedSubmits": 7,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 2,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": 94,
+            "obligations": 65,
+            "failureMatrixRows": 15,
+            "rounds": 2,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      },
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "crNumber": 21,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": "abc123def456",
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": true,
+        "designWallMs": 3600000,
+        "costUsd": 20,
+        "tokensIn": 131593031,
+        "tokensOut": 135961,
+        "rejectedSubmits": 7,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 2,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": 94,
+            "obligations": 65,
+            "failureMatrixRows": 15,
+            "rounds": 2,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      },
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "crNumber": 22,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": "abc123def456",
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": false,
+        "designWallMs": 8204195,
+        "costUsd": 999,
+        "tokensIn": 131593031,
+        "tokensOut": 135961,
+        "rejectedSubmits": 7,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 2,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": 94,
+            "obligations": 65,
+            "failureMatrixRows": 15,
+            "rounds": 2,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      },
+      {
+        "scenario": "rogo-mvp-test/readme-status",
+        "crNumber": 20,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": null,
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": false,
+        "designWallMs": 2342852,
+        "costUsd": 12.6658,
+        "tokensIn": 30810193,
+        "tokensOut": 47568,
+        "rejectedSubmits": 3,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 2,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": null,
+            "obligations": null,
+            "failureMatrixRows": null,
+            "rounds": 0,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      }
+    ],
+    "failures": [
+      {
+        "scenario": "rogo-mvp-test/readme-status",
+        "reason": "run 1: FAIL"
+      }
+    ]
+  },
+  "final": {
+    "label": "final",
+    "date": "2026-11-20",
+    "runsPerScenario": 1,
+    "scenarios": [
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "expectedDepth": "full",
+        "runs": 2,
+        "depthMismatched": 0,
+        "metrics": [
+          {
+            "name": "designWallMin",
+            "spread": {
+              "median": 78.844525,
+              "min": 60,
+              "max": 97.68905,
+              "n": 2
+            }
+          },
+          {
+            "name": "costUsd",
+            "spread": {
+              "median": 25.596000000000004,
+              "min": 20,
+              "max": 31.192000000000007,
+              "n": 2
+            }
+          },
+          {
+            "name": "tokensInM",
+            "spread": {
+              "median": 116.1879345,
+              "min": 100.782838,
+              "max": 131.593031,
+              "n": 2
+            }
+          },
+          {
+            "name": "rejectedSubmits",
+            "spread": {
+              "median": 5.5,
+              "min": 4,
+              "max": 7,
+              "n": 2
+            }
+          },
+          {
+            "name": "saClaims",
+            "spread": {
+              "median": 2,
+              "min": 2,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddClaims",
+            "spread": {
+              "median": 94,
+              "min": 94,
+              "max": 94,
+              "n": 2
+            }
+          },
+          {
+            "name": "saObligations",
+            "spread": {
+              "median": 7,
+              "min": 7,
+              "max": 7,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddObligations",
+            "spread": {
+              "median": 65,
+              "min": 65,
+              "max": 65,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddFailureMatrixRows",
+            "spread": {
+              "median": 15,
+              "min": 15,
+              "max": 15,
+              "n": 2
+            }
+          },
+          {
+            "name": "saRounds",
+            "spread": {
+              "median": 1,
+              "min": 0,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "ddRounds",
+            "spread": {
+              "median": 2,
+              "min": 2,
+              "max": 2,
+              "n": 2
+            }
+          },
+          {
+            "name": "belowLevelComments",
+            "spread": {
+              "median": 1,
+              "min": 1,
+              "max": 1,
+              "n": 2
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": "bbb",
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          },
+          {
+            "depth": "full",
+            "requirementCount": 2,
+            "targetSha": null,
+            "documentProfile": ["check.doc-0", "check.doc-1"]
+          }
+        ]
+      },
+      {
+        "scenario": "rogo-mvp-test/readme-status",
+        "expectedDepth": "minimal",
+        "runs": 0,
+        "depthMismatched": 0,
+        "metrics": [
+          {
+            "name": "designWallMin",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "costUsd",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "tokensInM",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "rejectedSubmits",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saClaims",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddClaims",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saObligations",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddObligations",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddFailureMatrixRows",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "saRounds",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "ddRounds",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          },
+          {
+            "name": "belowLevelComments",
+            "spread": {
+              "median": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            }
+          }
+        ],
+        "inputs": []
+      }
+    ],
+    "crs": [
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "crNumber": 21,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": "bbb",
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": true,
+        "designWallMs": 3600000,
+        "costUsd": 20,
+        "tokensIn": 131593031,
+        "tokensOut": 135961,
+        "rejectedSubmits": 7,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 2,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": 94,
+            "obligations": 65,
+            "failureMatrixRows": 15,
+            "rounds": 2,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      },
+      {
+        "scenario": "rogo-mvp-test/invoice-reminders",
+        "crNumber": 20,
+        "crId": "f7d3fec5-b5cd-46b2-b6b9-e05d15bfe1da",
+        "input": {
+          "depth": "full",
+          "requirementCount": 2,
+          "targetSha": null,
+          "documentProfile": ["check.doc-0", "check.doc-1"]
+        },
+        "depthMatched": true,
+        "designWallMs": 5861343,
+        "costUsd": 31.192000000000007,
+        "tokensIn": 100782838,
+        "tokensOut": 88393,
+        "rejectedSubmits": 4,
+        "levels": {
+          "solution_architect": {
+            "claims": 2,
+            "obligations": 7,
+            "failureMatrixRows": null,
+            "rounds": 0,
+            "reviseCommentKinds": {
+              "defect": 2,
+              "question": 1
+            },
+            "belowLevelComments": 1
+          },
+          "detailed_design": {
+            "claims": 94,
+            "obligations": 65,
+            "failureMatrixRows": 15,
+            "rounds": 2,
+            "reviseCommentKinds": {},
+            "belowLevelComments": 0
+          }
+        }
+      }
+    ],
+    "failures": []
+  }
+}

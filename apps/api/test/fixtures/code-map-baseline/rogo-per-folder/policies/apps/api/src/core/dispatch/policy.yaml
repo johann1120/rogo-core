@@ -1,0 +1,19 @@
+# Defines `dispatching-the-work`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/dispatch` sorts before
+# `apps/api/src/features/dispatch` and the web's folders.
+functionalArea: dispatching-the-work
+name: Dispatching the work
+purpose: >
+  The Dispatcher: it watches all open work of a customer and says what runs next, what overlaps
+  and what went out of date since each change request's basis, and why; one model judgement
+  advises. Switched on, it starts a draft whose turn has come and nothing else. It keeps its
+  switch, judgements, dismissals and log; it reads the rest through published ports and changes
+  work only through `startLinked`.
+features:
+  - "What runs next: drafts whose turn has come, in order, and work items waiting for an intake"
+  - "Out of date: what landed since a change request's basis in its functional areas, judged"
+  - "Overlaps: open work touching the same functional area, not already ordered"
+  - "Acts on its own, per customer: starts a draft whose turn has come, capped and logged"
+# Evidence: it starts work unattended when switched on (`act.ts`, the one list, and the rule
+# `dispatcher-acts-only-on-its-list`); off by default, capped per hour, claimed once per start.
+risk: medium

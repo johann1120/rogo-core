@@ -1,0 +1,32 @@
+{
+  "name": "new-area-proposed",
+  "title": "Add a greeting module in a folder no functional area governs",
+  "description": "Functional area list acceptance scenario (_plans/mvp-rework/15-functional-domain-gates.md): the change lands in `src/greeting/`, a folder the target repository's code map does not govern. The change request's functional area list carries it: intake may propose the new functional area, the high-level design lists it (status `new`, with name, purpose and parent) and places its components there, the detailed design places it in `src/greeting/` with its map files on the file list, and the plan names the phase that creates it (`createsFunctionalAreas`). In that phase the coder writes it with `write_functional_area` — no approval-time promotion — so the PR carries the code and the map change in the same commits, and the phase commit's functional area check finds it in the map. Where it is written depends on the rig's map format: with a central list (`_rogo/functional-area-list.yaml`) the definition goes on the list and `src/greeting/_rogo/policy.yaml` only points at it (`functionalAreas: [id]`); on the older format the definition goes into `src/greeting/_rogo/policy.yaml` itself (`functionalArea: id`). The `branchFileContains` needle `functionalArea` holds in both. PREREQUISITE: `rogo-mvp-test` must carry a code map (`pnpm code-map:lint <clone>` reports at least one functional area) and must NOT already govern `src/greeting/`.",
+  "targetRepo": "rogo-mvp-test",
+  "headless": {
+    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+    "reviewer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium"
+  },
+  "requirements": "# Add a greeting module\n\nCreate a new module under `src/greeting/` that exports a function `greet(name: string): string` returning `Hello, {name}!`. Add a unit test for it beside the module. This is a new capability of its own — it does not belong to any existing part of the codebase. Do not change anything outside `src/greeting/` except what the repository's own conventions require to register a new module (e.g. an index export).",
+  "sessionTimeoutMin": 15,
+  "totalTimeoutMin": 60,
+  "verdicts": {
+    "cr_reviewer": "approved"
+  },
+  "asserts": {
+    "pr": "opened",
+    "branchFileContains": {
+      "src/greeting/_rogo/policy.yaml": "functionalArea"
+    },
+    "docsExist": [
+      "assessment/requirements.md",
+      "assessment/areas.md",
+      "design/triage.md",
+      "design/design.md",
+      "design/detailed-design.md",
+      "plan.yaml"
+    ],
+    "deliveredShaOnHumanSteps": true
+  },
+  "webhook": "on"
+}

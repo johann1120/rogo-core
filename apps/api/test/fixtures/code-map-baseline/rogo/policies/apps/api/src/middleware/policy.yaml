@@ -1,0 +1,7 @@
+functionalAreas:
+  - middleware
+  # Temporary: correlationId.ts (observability), faultInjection.ts (proving-rogo-works), until
+  # refactor 7 moves them to otel/ and infrastructure/fault-injection/
+files:
+  faultInjection.ts: { functionalAreas: [reliability] }
+  healthAuth.ts: { functionalAreas: [health-and-status] }

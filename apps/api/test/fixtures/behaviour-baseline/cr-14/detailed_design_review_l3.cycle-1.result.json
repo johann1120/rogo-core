@@ -1,0 +1,787 @@
+{
+  "verdict": "revise",
+  "revisionId": 1,
+  "conditions": [],
+  "comments": [
+    {
+      "id": "c1",
+      "doc": "design/detailed-design.md",
+      "sectionId": "detailed-design#narrative",
+      "comment": [
+        "Replace the migration's automatic-restart recovery claim with Prisma's actual failed-migration recovery procedure.",
+        "The Side effects migration answer at line 245 says the next container start reruns the migration, but _docs/deploy.md#A failed migration documents that a failed _prisma_migrations record causes P3009 until it is explicitly resolved.",
+        "The existing entrypoint runs migrate deploy and exits on failure, so transactional rollback alone does not recover startup."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#3",
+      "toHold": "Document who detects the failed migration, checks whether DDL committed, resolves the migration as rolled back or applied as appropriate, and restarts it using the existing deploy runbook.",
+      "confidence": "high"
+    },
+    {
+      "id": "c2",
+      "doc": "design/detailed-design.md",
+      "sectionId": "detailed-design#narrative",
+      "comment": [
+        "Define aggregate overflow handling before subscription estimates reach the session write.",
+        "The per-request range check at lines 175–178 accepts two $6,000 estimates, while request-cost.ts:58 sums them to $12,000 and schema.prisma:1241 stores the session total in Decimal(14,10).",
+        "BaseAgent at base-agent.ts:137–143 rethrows a failed session write, so the new estimates can fail a completed step despite the claim that pricing adds no failure point.",
+        "The running-sum guard named in weakest point 3 is absent from the rendered pricing contract and verification cases."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#3",
+      "toHold": "Specify and test safe handling of an all-priced batch whose rounded sum exceeds the session column, including mixed/unpriced batches and harness fallback, without failing the step, clamping costs or changing API-key behavior.",
+      "confidence": "high"
+    },
+    {
+      "id": "c3",
+      "doc": "design/detailed-design.md",
+      "sectionId": "detailed-design#narrative",
+      "comment": [
+        "Give override writes a concrete deadline instead of referring to an unspecified HTTP request timeout.",
+        "The PUT/DELETE answers at lines 219 and 227 name no duration or enforcement point, and the proposed set/clear contract supplies none.",
+        "The existing server.ts, index.ts and browserFetch do not establish a handler-completion bound, so a database lock can keep the new write waiting beyond the claimed deadline."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#4",
+      "toHold": "State the write deadline, where it is enforced and how a blocked database operation terminates or is reconciled, retaining explicit handling of a commit after the client stops waiting.",
+      "confidence": "high"
+    },
+    {
+      "id": "c4",
+      "doc": "design/detailed-design.md",
+      "sectionId": "detailed-design#narrative",
+      "comment": [
+        "Correct the hosted failure-field inventory to match the current AcpSession implementation.",
+        "The answer at line 349 says prompt_failed contains only err and neither hosted failure contains model, but AcpSession.ts:337 and :441 both spread logFields(), which includes harness, model, sessionId and optional correlationId/ticketId at :695."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.harness-change#10",
+      "toHold": "Update Harness impact item 10 to describe the actual hosted boot/prompt failure fields while preserving the accurate statement that no existing Grafana alert matches those events.",
+      "confidence": "high"
+    },
+    {
+      "id": "c5",
+      "doc": "design/detailed-design.md",
+      "sectionId": "detailed-design#narrative",
+      "comment": [
+        "Account for the failed migration's persistent bookkeeping instead of marking migration cleanup inapplicable.",
+        "The cleanup answer at line 248 overlooks the unfinished _prisma_migrations record documented in _docs/deploy.md#A failed migration."
+      ],
+      "kind": "must_fix",
+      "obligationId": "check.side-effects#6",
+      "toHold": "Name the failed record's disposition, responsible operator and recovery trigger, with its bound, alongside the migration recovery procedure rather than claiming that no state remains.",
+      "confidence": "high"
+    }
+  ],
+  "mustAnswer": [],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The Files inventory places the pricing change in agents/pricing and wiring, with models-owned rate storage. It introduces no harness, adapter, runtime, capability or catalog change.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Files"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked the shared harnessIdSchema, core's imported HarnessId and the import-time completeness loop at execution-profile.ts:395. The design adds no id set or package-to-app dependency.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts:395"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "neededRateModels receives a capability predicate from wiring and the refresh script. No proposed pricing branch compares or enumerates harness ids.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design leaves all harnesses/ files alone. AcpHeadlessRunner remains the shared driver, and the existing LaunchProfile contract carries launch and lifecycle fields.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The change adds pricing data, not native harness configuration. Existing files(run) and AcpClient temporary-directory removal remain untouched.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The proposed model-rate lookup takes injected ports and reads no provider URL or credential. The existing providerKeyEnv route path is retained without new environment parsing.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design adds no harness state or filesystem location. Overrides belong to models.model_rate_overrides, and existing resume state remains under the documented harness data directories.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No runtime, installation, import or mount changes are proposed. Checked harness-root.ts's marker walk and Dockerfile source copying, which also retains the proposed models JSON.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked SessionToolHttpHost's loopback listener, per-registration random path/token, timingSafeEqual and unauthorized 404. The design changes none of this surface.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No owner-question or session-host changes occur in the Files inventory. Existing AcpSession awaits a pending answer and close resolves remaining question ids as pending.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No tool handler, submit gate or hook is introduced or edited. The pricing port runs during finalization rather than on a session-tool path.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked the unconditional declaredHarnessIds/capabilities registration loop. The new models-port registrations and pricer injection do not add a harness registration gate.",
+      "locator": "apps/api/src/infrastructure/wiring.ts:3769"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design changes neither resume nor worktree binding and pins the existing resume-subtraction cases. No historical requests are newly included in final pricing.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "AGENTS.md explicitly permits assigned Claude Code subscription headless runs, overriding the older prohibition. The existing capability already declares headless, and this design changes no profile, mode or assignment.",
+      "locator": "AGENTS.md:210"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The five parts are individually named and explicitly left unchanged. The only agent-execution runtime edit is RouteRequestPricer, with models ports wired by the composition root.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer explicitly leaves harnessIdSchema unchanged and introduces no additional harness enumeration.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Nothing is added to shared ACP or a harness's adapter folder. Model-rate resolution is placed in models core and the existing shared pricing caller.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer states that no LaunchProfile field or contract extension is required, consistent with the complete file inventory.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names no added variable or credential, preserves files(run) under run.tmpDir and explicitly excludes tracked, mounted or image-copied native configuration.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names existing resume state for each harness and states that no state, mount, volume or host path is added by pricing.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer explicitly requires nothing from the box, compose, Dockerfiles or deploy recipe. The additive database migration uses the existing entrypoint.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer enumerates declared modes, identifies headless and hosted final pricing, and retains the editor/worktree and /rogo-verdict instructions for user_session.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer distinguishes estimated request prices, Codex/Grok sessions remaining NULL without extracted requests, Claude SDK figures and the existing unpriced counter.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The planned pricer and finalizer cases exercise this change's behavior. No shared session behavior changes, so omitting a fake-ACP case is justified, and smoke expectations plus rig-only extraction limitations are explicit.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer names check:all and the develop release cr:test gate, explicitly limits headless changes to pricing values and identifies cost-asserting rig seeds for rebuilding.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "The hosted field inventory contradicts AcpSession.ts:337, :441 and logFields() at :695: both failure lines include model, harness and sessionId, plus optional correlationId/ticketId. The answer says prompt_failed has only err and neither line has model."
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "obligationId": "rule.acp-launch-profile-only#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The complete Files inventory edits no harness adapter or shared ACP driver and adds no per-harness session or runner.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "obligationId": "rule.actor-from-req-actor#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Checked by(req), which returns actorId(actorOf(req)); the proposed PUT/DELETE reuse it and reject caller-supplied attribution.",
+      "locator": "apps/api/src/models/features/providers/providers.routes.ts:166"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "obligationId": "rule.harness-config-per-run#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The answer explicitly excludes added harness settings and preserves per-run files(run) behavior. The JSON snapshot is models pricing data, never a harness launch document.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The proposed needed-model selection uses injected usdMetered capability checks. No new harness-id branch or enumeration is described in any changed file.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "obligationId": "rule.harness-state-under-data-dir#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No harness is made to persist anything new. PostgreSQL overrides and the repository snapshot are models application data, with no harness mount or host-path addition.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.session-tool-host-per-session-token",
+      "obligationId": "rule.session-tool-host-per-session-token#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design leaves SessionToolHttpHost and session lifecycle untouched. Checked the existing loopback listener, random per-session registration, constant-time comparison and token removal.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts"
+    },
+    {
+      "documentId": "rule.tables-live-in-their-domain-schema",
+      "obligationId": "rule.tables-live-in-their-domain-schema#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The proposed Prisma model uses @@schema(\"models\"), its models adapter owns writes, and the migration explicitly creates \"models\".\"model_rate_overrides\" without search_path changes.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Override store (P4)"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Compared all proposed file groups with assessment/areas.md and folder policies, including shared schemas, pricer/wiring callers, fakes, integration suites and models/web tests. Every reached area is represented.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Every entry is existing. No proposed area renames a declared capability.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No new functional area is proposed, so no additional capability, parent or directory declaration is owed.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No rigor or sensitivity floor is introduced or lowered. The pricing folder retains its existing full-rigor policy.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Every proposed file/component has an area. The sole unused area, acp, explicitly explains that existing resume cases are referenced without editing an ACP file.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Functional area placement"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The section names override upsert/delete readers, snapshot replacement readers, migration bookkeeping and existing request/session cost readers, with their exact persistence locations.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Override writes use the model primary key or an idempotent delete; refresh replaces the same path and successful migrations are keyed by name. Pricing is explicitly an in-memory computation, with a step retry recorded as a separate attempt.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#3",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "Migration recovery incorrectly assumes a restart reruns failed Prisma DDL, contrary to _docs/deploy.md#A failed migration. Final pricing also lacks an aggregate range rule: two valid $6,000 request estimates sum to $12,000, overflowing the session Decimal(14,10) and propagating through BaseAgent.endSession."
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#4",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "PUT/DELETE refer only to an unspecified HTTP request timeout. server.ts/index.ts and browserFetch provide no handler-completion deadline, and proposed set/clear have no deadline parameter or stated database bound, leaving a blocked override write unbounded."
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design rolls back code while retaining the additive table and override rows. Existing estimated cost_source values remain readable, the snapshot format stays version 1 and no workflow command/history change is proposed.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Side effects"
+    },
+    {
+      "documentId": "check.side-effects",
+      "obligationId": "check.side-effects#6",
+      "activityType": "detailed_design",
+      "assessment": "disputed",
+      "reason": "The migration cleanup answer says failed transactional DDL leaves nothing, but _docs/deploy.md#A failed migration documents a persistent unfinished _prisma_migrations record that blocks startup. Its disposition and cleanup/recovery trigger are omitted, although snapshot staging-file cleanup is specified."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No runtime dependency or pin changes are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No harness workspace, lockfile or build policy changes are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No install script changes or install-time network operations are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: The harness verify/install commands and lifecycle hooks are unchanged; prices:refresh is a separate manually invoked pricing command."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: Runtime discovery is unchanged; the new snapshot walk locates models data rather than a harness runtime."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No runtime version is bumped."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No launch profile or per-harness file is added or edited."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No command() or spawn-path runtime check is changed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No child-process environment or credential forwarding behavior is changed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No files(run) or temporary harness configuration behavior is changed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No model/effort config option or capability negotiation changes are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No tool-name map changes are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: Resume, close and session worktree binding are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No harness state directory or provider-route assignment changes are proposed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No shared ACP session behavior changes; the new behavior is tested at the pricing port and finalizer."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No runtime folder is touched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No harness runtime or launch behavior changes warrant a new real-harness smoke run; the existing release rig requirement remains explicitly acknowledged."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The Observability section requires getLogger or the pricer logger injected from getLogger for all added runtime lines.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no audit emission site or fact is added."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no audit contract/schema or fixture is changed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The design adds no Loki label and bounds added warnings and edit lines without introducing a high-cardinality label.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no Grafana database query, role or view is added or edited."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "New pricing work stays within the existing activity span and admin work within the HTTP span. No exporter, collector or tracing configuration changes are proposed.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no dashboard or alert provisioning is added or edited."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The section retains 30-day production and 72-hour other-stack telemetry retention. Override configuration rows are correctly distinguished from telemetry.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The added dotted events have explicit levels and structured, bounded fields, with the shared correlation-bound logger as their source.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Start/outcome/failure are tied to existing session/activity events, agent.requests.priced and agent.requests.pricing_failed. Admin edits use the HTTP outcome plus named override events.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Added fields contain counts, reason codes, indexes and durations, excluding credentials, bodies, tokens and actor identifiers.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The section places pricing under its Temporal activity span and routes under the existing HTTP span, without adding an independent tracing path.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "No new metric is proposed. The section identifies existing scraped cost/unpriced counters, pricing duration fields and Tempo RED metrics, with no additional cardinality.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no new audit fact or audit contract change is proposed."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The section explicitly adds no Loki labels and no cardinality-bearing telemetry dimension.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no dashboard or alert is added or edited."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "The diagnostic command is pnpm logs corr <id>, with no Docker-log troubleshooting workflow introduced.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: no listener, published port or network binding is added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No Docker object is created by this design or this review."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No Docker creation command or compose change is proposed."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: Nothing is started during this review and the proposed refresh script starts no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: The new refresh script performs fetch/file I/O only and creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "detailed_design",
+      "assessment": "confirmed",
+      "reason": "Not applicable: No content-shared image is built or changed."
+    }
+  ],
+  "questions": [],
+  "coverage": {
+    "checked": [
+      "All 84 producer obligation answers and their cited design sections.",
+      "Harness boundaries, shared id/capability declarations, registration and the user-authorized Claude headless exception.",
+      "Snapshot source retention in the production Dockerfile and .dockerignore.",
+      "Functional-area inventory against folder policies for types, callers, fixtures and tests.",
+      "Migration recovery against the deploy runbook, existing migration precedent and container entrypoint.",
+      "Request summation, finalizer failure propagation and stored cost-column ranges.",
+      "Override-write deadlines against proposed ports, HTTP server/client code and Prisma wiring.",
+      "Actual hosted/headless failure events and the provisioned harness alert filter.",
+      "Observability answers, including the omitted blocking logging and observability documents.",
+      "Planned pricing/finalizer coverage, resume baseline cases, release gates and stale-seed statements."
+    ],
+    "notChecked": [
+      "Proposed new files and tests have not been implemented, so their runtime behavior could not be executed.",
+      "No test gate, external rate fetch, Docker build or real harness run was performed during this design-only review."
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "Dockerfile:42 copies apps/api/src, and the runtime stage retains the builder's /app tree. .dockerignore does not exclude the snapshot path, so the proposed source JSON ships without a Dockerfile edit."
+      },
+      {
+        "index": 2,
+        "text": "The rendered contract consistently puts the model in the strict PUT body and encoded DELETE query, with slash-containing ids accepted and an integration case planned."
+      },
+      {
+        "index": 3,
+        "text": "The final detail contains no running-sum guard. Two valid $6,000 request prices produce a $12,000 session total through runCostOf, exceeding Decimal(14,10) and potentially failing BaseAgent's write; c2 requires the missing policy and regression cases."
+      },
+      {
+        "index": 4,
+        "text": "The user-supplied AGENTS.md explicitly permits assigned Claude Code subscription headless runs. The existing capability already declares it, and CR-14 changes no modes, profiles or assignments."
+      },
+      {
+        "index": 5,
+        "text": "No shared ACP behavior changes, so the proposed pricer and finalizer cases are the relevant tests. Existing finalizer specs already cover sums and whole-run fallback; c2 identifies the additional aggregate-overflow case needed."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "c1",
+      "outcome": "confirmed",
+      "proof": "_docs/deploy.md:452 — restarting the container does not recover it. A migration that wraps itself in one transaction\nThe new migration's opposite claim at detailed-design.md:245 fails check.side-effects#3. CD4 specifies additive rollback, not failed-migration recovery, and no rejected alternative settles that recovery."
+    },
+    {
+      "ref": "c2",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/models/core/domain/request-cost.ts:64 — total += costUsd;\napps/api/prisma/schema.prisma:1241 — apiCostUsd        Decimal?  @map(\"api_cost_usd\") @db.Decimal(14, 10)\nTwo individually valid $6,000 subscription estimates overflow this session column. This is the new pricing write's failure path under check.side-effects#3. CD6/R10 require safe estimates but do not specify aggregate handling."
+    },
+    {
+      "ref": "c3",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md:219 — 4. Deadline: the HTTP request timeout. A late commit is applied and reconciled by the next GET.\nThis leaves the new write's deadline unspecified under check.side-effects#4. Existing server/client code supplies no handler-completion bound. CD5 bounds pricing reads, and no decision or rejected alternative defines write deadlines."
+    },
+    {
+      "ref": "c4",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:441 — this.logger.error({ err: error, ...this.logFields() }, 'acp.session.prompt_failed');\nThe same file's line 698 is model: this.params.model,. The design's contrary field inventory is its own check.harness-change#10 answer, so correcting that answer is in scope. No decision or rejected alternative justifies the inaccurate inventory."
+    },
+    {
+      "ref": "c5",
+      "outcome": "confirmed",
+      "proof": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md:248 — 6. Cleanup: not applicable — a failed transactional DDL leaves nothing.\n_docs/deploy.md:450 — A migration that fails is recorded as failed in `_prisma_migrations`, and from then on every\nThe new migration leaves this state, which its check.side-effects#6 answer omits. CD4 retains saved overrides after rollback, not unresolved failed-migration bookkeeping."
+    }
+  ]
+}

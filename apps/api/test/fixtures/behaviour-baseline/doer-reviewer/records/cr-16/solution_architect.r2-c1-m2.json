@@ -1,0 +1,2494 @@
+{
+  "id": "6b8fa20a-675e-4821-8424-15c3e92dc951",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "solution_architect",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "panel": {
+      "key": "m2",
+      "role": "member"
+    },
+    "phaseId": null,
+    "stepKey": "default-cr-2--solution_architect~m2/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1
+    },
+    "activityType": "solution_architect",
+    "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47"
+  },
+  "outputData": {
+    "size": {
+      "pages": 8.2,
+      "claims": 8,
+      "characters": 24521
+    },
+    "depth": "full",
+    "shape": "structured",
+    "payload": {
+      "depth": "full",
+      "goals": [
+        "Produce one request per valid Grok turn with evidence-based tokens, identity and metadata.",
+        "Retain positive reported subscription estimates and use existing pricing for zero or missing ticks.",
+        "Keep valid request costs available when fallback pricing or session-total accounting is incomplete."
+      ],
+      "risks": [
+        {
+          "id": "F1",
+          "risk": "Unobserved native turn semantics could duplicate cached input or invent prompt and timing attribution.",
+          "owner": "design",
+          "trigger": "Detailed mapping is proposed without the real four-turn artifact.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "D1 requires source evidence before detailed-design approval."
+        },
+        {
+          "id": "F2",
+          "risk": "Filtering fallback requests can attach prices to the wrong original requests or discard known estimates on failure.",
+          "owner": "design",
+          "trigger": "All, mixed or no-reported pricing crosses the shared finalizer.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "D3 requires stable correspondence and preservation across absent, failed and cancelled fallback pricing."
+        },
+        {
+          "id": "F3",
+          "risk": "Individually valid prices can exceed the session monetary range when combined.",
+          "owner": "design",
+          "trigger": "Merged prices or the whole-session fallback exceed representable monetary limits.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "D4 validates the final total while retaining valid request prices."
+        },
+        {
+          "id": "F4",
+          "risk": "Malformed or inconsistent accounting can make a partial sum appear complete.",
+          "owner": "design",
+          "trigger": "A turn is malformed, a document is incomplete or turn totals disagree with session totals.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "D2 propagates completeness and forbids a partial session total."
+        },
+        {
+          "id": "F5",
+          "risk": "Persisted estimates and accepted partial trace states survive a code revert.",
+          "owner": "operator",
+          "trigger": "A rollback follows writes of the new accounting.",
+          "accepted": true,
+          "severity": "medium",
+          "mitigation": "Preserve the accepted persistence policy and avoid historical repricing or repair in this change."
+        }
+      ],
+      "claims": [
+        {
+          "id": "k1",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "symbol": "LaunchProfile.recordedSession"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+          ],
+          "statement": "The shared launch-profile contract declares a recordedSession extension point."
+        },
+        {
+          "id": "k2",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+            "symbol": "priceRun"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:34"
+          ],
+          "statement": "Shared post-run request pricing is implemented by priceRun."
+        },
+        {
+          "id": "k3",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "symbol": "RouteRequestPricer.withinStoredRange"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+          ],
+          "statement": "The route request pricer has a withinStoredRange guard."
+        },
+        {
+          "id": "k4",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "symbol": "runCostOf"
+          },
+          "expected": true,
+          "locators": ["apps/api/src/models/core/domain/request-cost.ts:84"],
+          "statement": "Models core provides the runCostOf whole-run cost rule."
+        },
+        {
+          "id": "k5",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "symbol": "MAX_STORED_USD"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:111"
+          ],
+          "statement": "The request pricer declares a maximum stored USD constant."
+        },
+        {
+          "id": "k6",
+          "kind": "doc_fact",
+          "subject": {
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+          },
+          "expected": "Per-request trace rows and turns are best-effort.",
+          "locators": [],
+          "statement": "The accepted trace-persistence decision keeps request rows and turns best-effort."
+        },
+        {
+          "id": "k7",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "symbol": "AcpSession.recordedRequests"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+          ],
+          "statement": "The shared ACP hosted session exposes recordedRequests."
+        },
+        {
+          "id": "k8",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+            "symbol": "ModelRequest"
+          },
+          "expected": true,
+          "locators": ["apps/api/src/agent-execution/core/domain/agent.ts:463"],
+          "statement": "Agent execution defines the shared ModelRequest contract."
+        }
+      ],
+      "context": [
+        "Grok turn accounting must retain the owner's reported estimates without turning incomplete evidence into a complete session cost.",
+        "The design uses the recorded-session extension point (claim:k1) and shared final pricing entry point (claim:k2).",
+        "The delegated pricing range guard (claim:k3) cannot substitute for validating a combined reported-and-fallback total.",
+        "The accepted best-effort persistence decision remains binding (claim:k6)."
+      ],
+      "altitude": "high",
+      "approach": {
+        "summary": [
+          "Extend Grok's recorded-session adapter and shared final pricing to preserve reported estimates with explicit accounting completeness.",
+          "Keep Grok-specific interpretation in its launch profile and use authentication and price provenance for shared policy.",
+          "Preserve independently valid request prices while leaving incomplete or unrepresentable session totals unknown."
+        ],
+        "diagrams": [],
+        "narrative": "### Turn accounting\nP1 translates the observed Grok turn sequence into request accounting through the recorded-session boundary (claim:k1). D1 requires the real four-turn local artifact before detailed mapping is approved: cache inclusion, model identity, request order, prompt attribution and any available response metadata must come from that evidence. Missing timing remains unknown rather than being inferred from a file update or tool interval. The shared request contract (claim:k8) gains only the accounting-completeness information needed by P2, with backward-compatible behavior for other producers.\n\n### Validation and incomplete evidence\nD2 requires explicit treatment of malformed turns, invalid token counts, incomplete documents and disagreement between turn sums and authoritative session totals. Token accounting must be nonnegative, integral and representable in its destination. A malformed entry must not renumber later request identities or disappear in a way that makes a partial sum look complete. Retain independently valid usage and prices where evidence permits, and carry incompleteness to P2. An unreadable document yields unavailable accounting rather than a fabricated free run. Detailed design performs the triage's failure-mode analysis against risks F1–F4 and D1–D4.\n\n### Reported and fallback pricing\nP2 recognizes reported estimates only on subscription authentication, with estimated provenance and a finite positive amount that fits storage. P1 converts valid positive costUsdTicks at 10^10 ticks per USD. Zero or missing ticks remain eligible for the existing fallback pricing policy. Invalid ticks are diagnosed and cannot masquerade as a reported price. D3 requires a stable correspondence between fallback answers and the original requests. All-reported accounting needs no fallback lookup; mixed accounting retains reported amounts when fallback is absent, throws or is cancelled. With no qualifying report, preserve the existing authentication-dependent policy. Neither API-key nor unauthenticated requests gain reported-price precedence.\n\n### Session totals and limits\nThe complete-accounting rule builds on claim:k4. Sum the combined prices only when accounting is complete and every request is priced. Otherwise use an independently valid whole-session figure if available, or unknown. A partial known sum is never the session total. D4 adds final validation after merging against the monetary range (claim:k5), including the harness-total fallback. On aggregate overflow keep valid individual request prices and record an unknown session total with a diagnostic. Do not replace a valid reported estimate with a rate-derived price to make the total fit.\n\n### Harness impact\nOf the five harness parts, this change touches the Grok adapter only, through its recordedSession launch-profile seam. The id, capability declaration, catalog entries and runtime folder remain outside the implementation scope. Shared accounting and pricing are harness-neutral extensions, with no harness-id branches. Shared ACP session and headless driver implementations remain in place (claim:k1, claim:k7). The changed accounting serves headless runs and hosted auto_session step-ins through those drivers. It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement. Grok state continues under $DATA_DIR/harness/grok; this change reads its accounting and adds no retained harness state. Constraints 1–4 of arch.code-harness govern placement and the shared boundary. Keep the harness id set defined once in the shared schemas package, with core deriving its type and a capability declaration required for every id; this change adds no enumeration. Any harness-id comparison or enumeration introduced by this change must stay inside the harness's own adapter or the composition root; shared behavior reads the capability declaration or the launch profile. Grok must continue to use the shared ACP session and headless runner, with its accounting difference exposed by the launch profile and no separate session or runner implementation. This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\n\n### Side effects\nNew estimated request prices and session totals become durable facts, making reported-price precedence a one-way door. Preserve dm-15-trace-persistence-best-effort (claim:k6), including its accepted partial states and retention. No retry, reconciliation, finalizer, new persistence deadline or historical rewrite is introduced. Accounting failure must not fail the model's work.\n\n### Observability\nDiagnose malformed accounting, invalid reported amounts, incomplete accounting, fallback pricing failure and merged overflow without exposing credentials or conversation content. Diagnostics distinguish a known request estimate from an unknown session total. This change claims no new alert or dashboard.\n\n### Evidence obligations\nD1 carries MC6 into detailed design: name the real fixture and regression specifications covering four turns and token sums, 1.2 USD preservation with and without rates, mixed pricing, unchanged api_key and none behavior, both recording paths and local smoke evidence. Those concrete specifications and verification mechanics belong to the detailed design.\n\n### Area coverage\nKeep grok primary and harnesses touched. Add agents for the shared request-accounting contract. Include acp and sessions for recording-path regression coverage, and api-test-kit for the scrubbed real artifact. No new functional area or floor amendment is needed. Every production component is mapped; entries used only by supporting evidence state that reason. The functional area list covers the Grok adapter, shared request contract, shared pricing, recording-path callers and their regression coverage, and the real fixture. All entries retain existing definitions and floors; none creates, renames or amends a functional area."
+      },
+      "nonGoals": [
+        "Change subscription budgets, rate discovery, rate snapshots or override precedence.",
+        "Reprice historical records or repair partial trace persistence.",
+        "Add a harness, alter its runtime pin, change session modes or change deployment infrastructure."
+      ],
+      "decisions": [
+        {
+          "id": "dm-16-grok-recorded-session-seam",
+          "slug": "grok-recorded-session-seam",
+          "tags": [],
+          "areas": ["grok", "harnesses", "agents"],
+          "title": "Grok requests use recorded session",
+          "context": "R1 requires per-turn accounting without a second harness implementation. The recorded-session boundary is available (claim:k1), while the actual four-turn source evidence still needs to settle attribution and cache semantics.",
+          "decision": "Keep Grok interpretation in its adapter and return turn accounting through the launch profile's recordedSession seam, consumed by the shared ACP drivers.",
+          "consequences": "Only the adapter changes among the five harness parts. Shared request accounting may carry completeness information without harness-id branching or a new driver.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D1",
+              "rationale": "The session-total reader and synthetic example do not establish real turn semantics.",
+              "statement": [
+                "Detailed design must ground every turn-accounting choice in a scrubbed four-turn usage.json captured from a local run of the pinned Grok runtime.",
+                "Specify cache inclusion, model attribution, stable request and prompt identities, and the treatment of unavailable metadata without invented timing.",
+                "Name the fixture, regression cases, headless and hosted recording coverage, and local smoke evidence requested by MC6."
+              ]
+            },
+            {
+              "id": "D2",
+              "rationale": "Dropping invalid evidence without carrying completeness can make a plausible partial total appear authoritative.",
+              "statement": [
+                "Incomplete or inconsistent turn accounting must never produce a partial sum presented as the complete session cost.",
+                "Preserve independently valid request prices while exposing accounting incompleteness to shared final pricing through harness-neutral request accounting.",
+                "Define malformed turns, invalid tokens, incomplete documents and mismatched session totals in the detailed failure-mode analysis."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dm-16-grok-reported-estimates-take-precedence",
+          "slug": "grok-reported-estimates-take-precedence",
+          "tags": [],
+          "areas": ["harnesses", "grok"],
+          "title": "Retain reported subscription estimates",
+          "context": "R2 and the owner's decision require positive reported ticks to survive rate pricing. Shared final pricing presently replaces prices (claim:k2), and its delegated range guard sees only requests supplied to it (claim:k3).",
+          "decision": "For subscription auth only, preserve valid positive reported estimates and price only the remaining requests. Merge without changing request identity, retain known prices on fallback failure, and validate the resulting session total independently.",
+          "consequences": "New estimates persist beyond a code revert. API-key and unauthenticated pricing retain their existing policy. A session total can remain unknown while its valid individual prices remain recorded.",
+          "reversibility": "one_way",
+          "derivedRequirements": [
+            {
+              "id": "D3",
+              "rationale": "Filtering a shared positional pricing interface creates both misalignment and loss-of-known-cost risks.",
+              "statement": [
+                "Reported-price precedence must depend on subscription authentication and a finite positive representable estimated amount, never a harness id.",
+                "Zero or missing ticks use existing fallback pricing, while malformed reported values are diagnosed and cannot qualify for precedence.",
+                "All, mixed and no reported-price cases must preserve original request correspondence when fallback pricing is absent, throws or is cancelled."
+              ]
+            },
+            {
+              "id": "D4",
+              "rationale": "The fallback subset's own range check cannot protect the merged session total.",
+              "statement": [
+                "Every persisted request price and session total must fit the monetary storage range after reported and fallback prices are combined.",
+                "Preserve valid individual reported prices on aggregate overflow and leave the unrepresentable session total unknown with a diagnostic.",
+                "A fallback whole-session amount is usable only when independently complete and representable."
+              ]
+            }
+          ]
+        }
+      ],
+      "highLevel": {
+        "views": [
+          {
+            "why": "Reported estimates and completeness cross the same boundary as token usage.",
+            "kind": "contract",
+            "title": "Turn accounting reaches shared pricing",
+            "between": ["P1", "P2"],
+            "carries": [
+              {
+                "item": "Turn request accounting",
+                "note": "Ordered requests with observed tokens and attribution.",
+                "change": "added"
+              },
+              {
+                "item": "Reported subscription estimates",
+                "note": "Positive reported amounts take precedence over fallback rates.",
+                "change": "added"
+              },
+              {
+                "item": "Accounting completeness",
+                "note": "Known request prices need not imply a known session total.",
+                "change": "added"
+              }
+            ]
+          }
+        ],
+        "profile": {
+          "scale": "medium",
+          "shape": "behaviour"
+        },
+        "headline": "Record each Grok turn and keep its reported subscription estimate even when fallback pricing cannot complete."
+      },
+      "components": [
+        {
+          "key": "P1",
+          "kind": "integration",
+          "name": "Grok turn accounting adapter",
+          "areas": ["grok", "agents"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R1", "D1", "D2"],
+          "responsibility": [
+            "Expose per-turn accounting, reported estimates and completeness through the recorded-session boundary.",
+            "Ground cache, model, identity and metadata interpretation in the real local artifact.",
+            "Validate external accounting without inventing usage or timing."
+          ]
+        },
+        {
+          "key": "P2",
+          "kind": "service",
+          "name": "Shared run pricing",
+          "areas": ["harnesses"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R2", "D2", "D3", "D4"],
+          "responsibility": [
+            "Retain valid reported subscription estimates while pricing unresolved requests through the existing policy.",
+            "Preserve request correspondence and known estimates across fallback failures.",
+            "Publish a complete representable session total or an explicitly unknown total."
+          ]
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "I1",
+          "to": "external",
+          "from": "P1",
+          "carries": "Grok's retained session accounting flows into P1 through the launch profile's recorded-session boundary."
+        },
+        {
+          "id": "I2",
+          "to": "P2",
+          "from": "P1",
+          "carries": "Ordered turn requests, usage, observed attribution, reported estimates and accounting completeness reach shared final pricing through the shared ACP recording paths."
+        },
+        {
+          "id": "I3",
+          "to": "external",
+          "from": "P2",
+          "carries": "Unresolved requests go to the existing bounded request pricer and receive corresponding fallback prices."
+        },
+        {
+          "id": "I4",
+          "to": "external",
+          "from": "P2",
+          "carries": "Merged request prices and a complete representable or unknown session total flow to headless and hosted best-effort recording."
+        }
+      ],
+      "readyCheck": [
+        {
+          "ref": "check.harness-change#13",
+          "proof": "Harness impact: \"Of the five harness parts, this change touches the Grok adapter only, through its recordedSession launch-profile seam. The id, capability declaration, catalog entries and runtime folder remain outside the implementation scope.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#1",
+          "proof": "Harness impact: \"Of the five harness parts, this change touches the Grok adapter only, through its recordedSession launch-profile seam. The id, capability declaration, catalog entries and runtime folder remain outside the implementation scope.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#2",
+          "proof": "Harness impact: \"Keep the harness id set defined once in the shared schemas package, with core deriving its type and a capability declaration required for every id; this change adds no enumeration.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#4",
+          "proof": "Harness impact: \"Grok must continue to use the shared ACP session and headless runner, with its accounting difference exposed by the launch profile and no separate session or runner implementation.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#14",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.acp-launch-profile-only#1",
+          "proof": "Harness impact: \"Grok must continue to use the shared ACP session and headless runner, with its accounting difference exposed by the launch profile and no separate session or runner implementation.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#1",
+          "proof": "Area coverage, supplementing Functional areas: \"The functional area list covers the Grok adapter, shared request contract, shared pricing, recording-path callers and their regression coverage, and the real fixture.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#3",
+          "proof": "Harness impact: \"Any harness-id comparison or enumeration introduced by this change must stay inside the harness's own adapter or the composition root; shared behavior reads the capability declaration or the launch profile.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#5",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#6",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#7",
+          "proof": "Harness impact: \"Grok state continues under $DATA_DIR/harness/grok; this change reads its accounting and adds no retained harness state.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#8",
+          "proof": "Harness impact: \"The id, capability declaration, catalog entries and runtime folder remain outside the implementation scope.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#9",
+          "proof": "Harness impact: \"This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#10",
+          "proof": "Harness impact: \"This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#11",
+          "proof": "Harness impact: \"This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#12",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#13",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.harness-config-per-run#1",
+          "proof": "Harness impact: \"It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.harness-id-not-branched#1",
+          "proof": "Harness impact: \"Any harness-id comparison or enumeration introduced by this change must stay inside the harness's own adapter or the composition root; shared behavior reads the capability declaration or the launch profile.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "rule.harness-state-under-data-dir#1",
+          "proof": "Harness impact: \"Grok state continues under $DATA_DIR/harness/grok; this change reads its accounting and adds no retained harness state.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.session-tool-host-per-session-token#1",
+          "proof": "Harness impact: \"This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#2",
+          "proof": "Area coverage, supplementing Functional areas: \"All entries retain existing definitions and floors; none creates, renames or amends a functional area.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#3",
+          "proof": "Area coverage, supplementing Functional areas: \"All entries retain existing definitions and floors; none creates, renames or amends a functional area.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#4",
+          "proof": "Area coverage, supplementing Functional areas: \"All entries retain existing definitions and floors; none creates, renames or amends a functional area.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#5",
+          "proof": "Area coverage, supplementing Functional areas: \"Every production component is mapped; entries used only by supporting evidence state that reason.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "weakest-1",
+          "proof": "Turn accounting: \"D1 requires the real four-turn local artifact before detailed mapping is approved: cache inclusion, model identity, request order, prompt attribution and any available response metadata must come from that evidence.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-2",
+          "proof": "Turn accounting; Harness impact: \"The shared request contract (claim:k8) gains only the accounting-completeness information needed by P2, with backward-compatible behavior for other producers. Shared ACP session and headless driver implementations remain in place (claim:k1, claim:k7).\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-3",
+          "proof": "Session totals and limits: \"On aggregate overflow keep valid individual request prices and record an unknown session total with a diagnostic.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k1",
+          "proof": "Turn accounting: \"P1 translates the observed Grok turn sequence into request accounting through the recorded-session boundary (claim:k1).\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k2",
+          "proof": "Context: \"The design uses the recorded-session extension point (claim:k1) and shared final pricing entry point (claim:k2).\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k3",
+          "proof": "Context: \"The delegated pricing range guard (claim:k3) cannot substitute for validating a combined reported-and-fallback total.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k4",
+          "proof": "Session totals and limits: \"The complete-accounting rule builds on claim:k4.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k5",
+          "proof": "Session totals and limits: \"D4 adds final validation after merging against the monetary range (claim:k5), including the harness-total fallback.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k6",
+          "proof": "Side effects: \"Preserve dm-15-trace-persistence-best-effort (claim:k6), including its accepted partial states and retention.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k7",
+          "proof": "Harness impact: \"Shared ACP session and headless driver implementations remain in place (claim:k1, claim:k7).\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k8",
+          "proof": "Turn accounting: \"The shared request contract (claim:k8) gains only the accounting-completeness information needed by P2, with backward-compatible behavior for other producers.\"",
+          "outcome": "confirmed"
+        }
+      ],
+      "assumptions": {
+        "none": true,
+        "reason": [
+          "Owner decisions settle cost provenance and fallback behavior.",
+          "Unobserved turn semantics remain an explicit detailed-design evidence obligation rather than an assumed mapping."
+        ]
+      },
+      "mapProposal": [],
+      "alternatives": [
+        {
+          "id": "A1",
+          "title": "Keep session totals only",
+          "approach": [
+            "Leave Grok on aggregate usage and keep final pricing unchanged.",
+            "Continue relying on whole-session evidence rather than adding turn requests or reported-price precedence."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Cannot deliver per-turn request accounting or preserve the requested reported estimates."
+            ],
+            "pros": ["Avoids shared-pricing changes and new attribution risks."]
+          },
+          "isDoNothing": true,
+          "whyRejected": ["It leaves both R1 and R2 unmet."]
+        },
+        {
+          "id": "A2",
+          "title": "Reprice every turn at rates",
+          "approach": [
+            "Extract Grok turn requests but price every request from the existing rate sources.",
+            "Use one uniform pricing authority even when a turn carries a positive reported estimate."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Discards Grok's reported figure and depends on rate availability for already known estimates."
+            ],
+            "pros": ["Keeps final pricing simple and gives all requests the same rate policy."]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "The owner's decision and R2 require reported estimates to survive with or without rates."
+          ]
+        },
+        {
+          "id": "A3",
+          "title": "Price inside the Grok runtime",
+          "approach": [
+            "Make Grok's runtime or a dedicated execution wrapper return fully priced turn accounting.",
+            "Resolve missing reported prices near the runtime and pass completed totals into Rogo's recording path."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Duplicates shared fallback-pricing responsibilities and increases runtime and execution-boundary coupling."
+            ],
+            "pros": ["Keeps Grok's native accounting decisions close to its producer."]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "The adapter seam can supply the accounting while shared final pricing applies one authentication-based precedence policy."
+          ]
+        }
+      ],
+      "notAddressed": [],
+      "mustCoverEcho": [
+        {
+          "id": "MC1",
+          "item": "Define every turn-to-ModelRequest field from the real fixture, including input/cache accounting, model attribution, stable request and prompt indices, and unavailable timing or response metadata.",
+          "where": "Turn accounting; decision D1"
+        },
+        {
+          "id": "MC2",
+          "item": "Specify validation of tokens and costUsdTicks, conversion at 10^10 ticks/USD, zero/missing fallback, malformed turns, incomplete files and mismatches between turn sums and session totals.",
+          "where": "Validation and incomplete evidence; Reported and fallback pricing; decision D2"
+        },
+        {
+          "id": "MC3",
+          "item": "Define the subscription-only reported-price predicate, subset-to-original index mapping, and behavior when all, some or no requests are reported-priced, including absent, throwing or cancelled pricers.",
+          "where": "Reported and fallback pricing; decision D3"
+        },
+        {
+          "id": "MC4",
+          "item": "Keep reported prices and fallback prices within request and session Decimal limits after merging, with explicit handling of invalid reported values and aggregate overflow without silently replacing valid reported prices.",
+          "where": "Session totals and limits; decision D4"
+        },
+        {
+          "id": "MC5",
+          "item": "Name the adapter as the changed harness part and recordedSession as its profile seam, retaining shared ACP drivers, existing state paths and best-effort persistence under dm-15-trace-persistence-best-effort.",
+          "where": "Harness impact; Side effects"
+        },
+        {
+          "id": "MC6",
+          "item": "Name fixture and regression specs for four turns, token sums, 1.2 USD preservation with/without rates, mixed pricing and unchanged api_key/none behavior, plus headless and hosted recording coverage and local smoke evidence.",
+          "where": "Evidence obligations; decision D1"
+        },
+        {
+          "id": "MC7",
+          "item": "Update the functional area list for any shared type, caller or test actually changed, especially agents, sessions or acp beyond the current grok/harnesses entries.",
+          "where": "Functional areas; Area coverage"
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "design",
+          "blocking": true,
+          "question": "What does a real local four-turn record from the pinned runtime establish about cache inclusion, prompt attribution, model identity and timestamps?",
+          "requirementId": "D1"
+        }
+      ],
+      "weakestPoints": [
+        {
+          "text": "D1 still needs the real local artifact before detailed mapping can be approved."
+        },
+        {
+          "text": "D2 must carry completeness through request accounting without changing either ACP driver."
+        },
+        {
+          "text": "D4 must retain valid individual estimates when the combined session total cannot be stored."
+        }
+      ],
+      "functionalAreas": [
+        {
+          "role": "primary",
+          "reason": "Turn interpretation and recorded-session integration belong to the Grok adapter.",
+          "status": "existing",
+          "functionalAreaId": "grok"
+        },
+        {
+          "role": "touched",
+          "reason": "Shared final pricing gains reported-estimate precedence and merged-total safeguards.",
+          "status": "existing",
+          "functionalAreaId": "harnesses"
+        },
+        {
+          "role": "touched",
+          "reason": "The shared request-accounting contract carries completeness without a harness-id branch.",
+          "status": "existing",
+          "functionalAreaId": "agents"
+        },
+        {
+          "role": "touched",
+          "reason": "Recording-path regression coverage exercises the shared driver boundary.",
+          "status": "existing",
+          "unusedReason": "Only recording-path regression coverage changes here, with no driver implementation change.",
+          "functionalAreaId": "acp"
+        },
+        {
+          "role": "touched",
+          "reason": "Hosted recording regression coverage must retain reported prices and unknown totals.",
+          "status": "existing",
+          "unusedReason": "Only hosted recording regression coverage is planned, with no recorder implementation change.",
+          "functionalAreaId": "sessions"
+        },
+        {
+          "role": "touched",
+          "reason": "The scrubbed real four-turn artifact belongs to the shared fixture collection.",
+          "status": "existing",
+          "unusedReason": "The artifact supports adapter evidence and introduces no runtime component.",
+          "functionalAreaId": "api-test-kit"
+        }
+      ],
+      "derivedRequirements": [
+        {
+          "id": "D1",
+          "rationale": "The session-total reader and synthetic example do not establish real turn semantics.",
+          "statement": [
+            "Detailed design must ground every turn-accounting choice in a scrubbed four-turn usage.json captured from a local run of the pinned Grok runtime.",
+            "Specify cache inclusion, model attribution, stable request and prompt identities, and the treatment of unavailable metadata without invented timing.",
+            "Name the fixture, regression cases, headless and hosted recording coverage, and local smoke evidence requested by MC6."
+          ],
+          "fromDecisionId": "dm-16-grok-recorded-session-seam"
+        },
+        {
+          "id": "D2",
+          "rationale": "Dropping invalid evidence without carrying completeness can make a plausible partial total appear authoritative.",
+          "statement": [
+            "Incomplete or inconsistent turn accounting must never produce a partial sum presented as the complete session cost.",
+            "Preserve independently valid request prices while exposing accounting incompleteness to shared final pricing through harness-neutral request accounting.",
+            "Define malformed turns, invalid tokens, incomplete documents and mismatched session totals in the detailed failure-mode analysis."
+          ],
+          "fromDecisionId": "dm-16-grok-recorded-session-seam"
+        },
+        {
+          "id": "D3",
+          "rationale": "Filtering a shared positional pricing interface creates both misalignment and loss-of-known-cost risks.",
+          "statement": [
+            "Reported-price precedence must depend on subscription authentication and a finite positive representable estimated amount, never a harness id.",
+            "Zero or missing ticks use existing fallback pricing, while malformed reported values are diagnosed and cannot qualify for precedence.",
+            "All, mixed and no reported-price cases must preserve original request correspondence when fallback pricing is absent, throws or is cancelled."
+          ],
+          "fromDecisionId": "dm-16-grok-reported-estimates-take-precedence"
+        },
+        {
+          "id": "D4",
+          "rationale": "The fallback subset's own range check cannot protect the merged session total.",
+          "statement": [
+            "Every persisted request price and session total must fit the monetary storage range after reported and fallback prices are combined.",
+            "Preserve valid individual reported prices on aggregate overflow and leave the unrepresentable session total unknown with a diagnostic.",
+            "A fallback whole-session amount is usable only when independently complete and representable."
+          ],
+          "fromDecisionId": "dm-16-grok-reported-estimates-take-precedence"
+        }
+      ],
+      "documentConformance": [
+        {
+          "items": [
+            {
+              "n": 13,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.harness-change"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 2,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 5,
+              "reason": "No native harness configuration is added or edited.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 6,
+              "reason": "Provider routing, environment parsing and child credentials are outside this accounting change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 8,
+              "reason": "No runtime installation or packaging change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 9,
+              "reason": "No session-tool host or authentication surface change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 10,
+              "reason": "No owner-question behavior changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 11,
+              "reason": "No submit tool or gate changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 12,
+              "reason": "No harness registration changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 13,
+              "reason": "No resume or change-request lifetime changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 14,
+              "reason": "No default harness, assignment or Claude Code headless policy changes.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.code-harness"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.acp-launch-profile-only"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No harness configuration is added or edited.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.harness-config-per-run"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.harness-id-not-branched"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.harness-state-under-data-dir"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "The change adds no session tool, host process or route into the tool surface.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.session-tool-host-per-session-token"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+              ]
+            },
+            {
+              "n": 2,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+              ]
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+              ]
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+              ]
+            },
+            {
+              "n": 5,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+              ]
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.functional-area-list"
+        }
+      ],
+      "droppedFunctionalAreas": []
+    },
+    "summary": "Solution design (full): 2 component(s), 2 decision(s), one-way door",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/design.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/alternatives.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/decisions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/risks.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/traceability.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/open-questions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/review-summary.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-grok-recorded-session-seam.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-grok-reported-estimates-take-precedence.md"
+    ],
+    "contractId": "solution_design@1",
+    "oneWayDoor": true,
+    "validation": {
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T21:50:05.119Z",
+          "questions": [
+            {
+              "ref": "check.harness-change#13",
+              "level": "must",
+              "obligationId": "check.harness-change#13"
+            },
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "rule.acp-launch-profile-only#1",
+              "level": "must",
+              "obligationId": "rule.acp-launch-profile-only#1"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "rule.harness-config-per-run#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-config-per-run#1"
+            },
+            {
+              "ref": "rule.harness-id-not-branched#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-id-not-branched#1"
+            },
+            {
+              "ref": "rule.harness-state-under-data-dir#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-state-under-data-dir#1"
+            },
+            {
+              "ref": "rule.session-tool-host-per-session-token#1",
+              "level": "judgement",
+              "obligationId": "rule.session-tool-host-per-session-token#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "claim:k1"
+            },
+            {
+              "ref": "claim:k2"
+            },
+            {
+              "ref": "claim:k3"
+            },
+            {
+              "ref": "claim:k4"
+            },
+            {
+              "ref": "claim:k5"
+            },
+            {
+              "ref": "claim:k6"
+            },
+            {
+              "ref": "claim:k7"
+            },
+            {
+              "ref": "claim:k8"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "claimVerdicts": [
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k1",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 146,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "text": "recordedSession?(run: { sessionId: string; cwd: string }): Promise<RecordedSession | null>;",
+            "found": "`LaunchProfile.recordedSession` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "6d889e63e44ac184a433c6e776b9b68a",
+        "inputsDigest": "c096860f7f455b1bc3d1242574d0cbc7"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+            "digest": "1e27a90ff84f5defa0d554d7bcfc50da"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k2",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 34,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+            "text": "export async function priceRun(input: PriceRunInput): Promise<PricedRun | null> {",
+            "found": "`priceRun` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "d8339865d2e2629ae8b803ccf9d02071",
+        "inputsDigest": "1c0e4cb57fce3b3d2d6d35226e54ba92"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k3",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 314,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "text": "// The session total is the sum of its requests, and it must fit its column: when the call's",
+            "found": "`RouteRequestPricer.withinStoredRange` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "6ecb4f8cd77e58b101f96241a89c7adb",
+        "inputsDigest": "6cc94bc1538b58894a43a341cd946c54"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k4",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 69,
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "text": "// What the session row says the run cost, once its requests are priced: the",
+            "found": "`runCostOf` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "c370260463a0ed9d7a17d3f2439f6eae",
+        "inputsDigest": "3c6d83e3d2798185ed15339c280d3606"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k5",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 102,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "text": "export const MAX_STORED_USD = 9999.999_999_999_9;",
+            "found": "`MAX_STORED_USD` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "26fbbfb1be418000525ba020ca2c1d7b",
+        "inputsDigest": "f3a45b54710df8ef742112627c7f481d"
+      },
+      {
+        "reads": [
+          {
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+            "digest": "73bc068afb590798abde1d8306240cba"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k6",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 39,
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+            "text": "Per-request trace rows and turns are best-effort. Exactly these partial states are kept as they are,",
+            "found": "quoted"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "a2ad5927017a0bf031cf0f80588ca3d1",
+        "inputsDigest": "0238ac247e4a5f741daa9c4ac7ebe1ae"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "digest": "2ac25622f2d52ba972a082395408c433"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k7",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 528,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "text": "// The requests the session sent, from the harness's session record — the",
+            "found": "`AcpSession.recordedRequests` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "361cc4929c044833bcb4ad950f53e9d1",
+        "inputsDigest": "06e227e6fd808b9f5f8b73c198c9b1e5"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+            "digest": "f20e0acdc74d8c000b425b3fc8475744"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k8",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 457,
+            "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+            "text": "// One request the harness sent the model — one step of its loop, where a",
+            "found": "`ModelRequest` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "df0c398c4da5c23cc9571bae5e3aa3c8",
+        "inputsDigest": "105e6349b03f34ee324478f1f95df841"
+      }
+    ],
+    "proposedAreas": [],
+    "obligationLedger": {
+      "digest": "1171bb7dbb9cc18a",
+      "obligations": [
+        {
+          "n": 13,
+          "id": "check.harness-change#13",
+          "text": "**The design says which harness part changes.** The approach names which of a harness's five parts the change touches, and which it leaves alone.\n  - The parts: the id, the capability declaration, the catalog entries, the runtime folder, the adapter (`arch.code-harness-architecture`).\n  - A new harness is a launch profile on the shared driver, never a session implementation.",
+          "level": "must",
+          "title": "The design says which harness part changes",
+          "digest": "9c20e0a6",
+          "evidence": "cite_file",
+          "documentId": "check.harness-change",
+          "documentPath": "_rogo/checklists/harness-change.md",
+          "documentTitle": "Every harness change says what it costs outside itself",
+          "answeredInWork": true
+        },
+        {
+          "n": 1,
+          "id": "arch.code-harness#1",
+          "text": "**A harness is five parts and nothing else.**\n  - Its id in `harnessIdSchema` (`packages/api-schemas/src/agent-execution/agent.ts`).\n  - A `HarnessCapabilities` entry (`agent-execution/core/domain/execution-profile.ts`).\n  - Catalog entries (`agent-execution/core/domain/profile-catalog.ts`).\n  - A runtime folder under `harness-runtimes/<id>/`, if it ships one.\n  - An adapter under `agent-execution/infrastructure/agents/harnesses/<id>/`.",
+          "level": "must",
+          "title": "A harness is five parts and nothing else",
+          "digest": "30422e1f",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 2,
+          "id": "arch.code-harness#2",
+          "text": "**The set of harness ids is written once.** It lives in the shared schemas package and core derives its type from it. Every harness has a capability declaration.\n  - The set is in `@rogo/api-schemas`; `HarnessId` in core is inferred from it.\n  - Every member has a capability declaration, asserted at import.\n  - A package never imports from an app, so the derivation never runs the other way.",
+          "level": "must",
+          "title": "The set of harness ids is written once",
+          "digest": "ac9634e9",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 3,
+          "id": "arch.code-harness#3",
+          "text": "**A change names harness ids in two places.** The change names a harness by id only in that harness's own adapter folder and the composition root. Everywhere else it reads the declaration.\n  - The composition root is `infrastructure/wiring.ts`.\n  - Core validates against the declaration.\n  - The executor, engine, seed, web, schemas, compose files and the deploy recipe read the declaration.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A change names harness ids in two places",
+          "digest": "37e3f1ba",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 4,
+          "id": "arch.code-harness#4",
+          "text": "**One shared driver runs every spawned harness.** A new harness brings a launch profile, never a session or headless runner of its own. Claude Code's SDK adapters are the one standing exception.\n  - A spawned harness is driven over ACP by `harnesses/acp/`.\n  - A `LaunchProfile` holds the command, args, env, per-run files, config options, tool-name map, resume and close capabilities, state dir and provider.",
+          "level": "must",
+          "title": "One shared driver runs every spawned harness",
+          "digest": "0600feab",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 5,
+          "id": "arch.code-harness#5",
+          "text": "**Harness configuration is written fresh for each run.** It goes into the run's temp directory and is removed afterwards. No harness settings file is kept anywhere else.\n  - It is written from the profile, the provider map and the run's cwd.\n  - No harness settings file is tracked in this repo, mounted into a container, or edited in place.\n  - To hold: no `files[]` entry adds a tracked harness settings file, or a compose or Dockerfile mount of one; the spec that writes it per run (under `apps/api/test/`) passes at code review.",
+          "level": "judgement",
+          "title": "Harness configuration is written fresh for each run",
+          "digest": "c4af988c",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 6,
+          "id": "arch.code-harness#6",
+          "text": "**Provider routes are read in one place.** A route is a URL and key pair from the environment, parsed once and handed to the adapters. A child process sees only its own route's key.\n  - The variables are `ROGO_PROVIDER_<ID>_URL` and `ROGO_PROVIDER_<ID>_KEY`.\n  - They are parsed in `models/core/domain/providers/route.ts` alone and handed to adapters as a `Providers` map.\n  - An adapter strips every `ROGO_PROVIDER_*_KEY` from a child's environment and sets back only the one its route names.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Provider routes are read in one place",
+          "digest": "d6f811a1",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 7,
+          "id": "arch.code-harness#7",
+          "text": "**A harness keeps only what resume needs.** What it must keep across a container recreation lives in its own data folder, and only what resume needs. Everything else it writes stays inside the container.\n  - The folder is `$DATA_DIR/harness/<id>/`.\n  - To hold: every path the harness keeps is under `$DATA_DIR/harness/<id>/`, as its launch profile (`apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/launch-profile.ts`) names it; why resume needs it is not judged.",
+          "level": "judgement",
+          "title": "A harness keeps only what resume needs",
+          "digest": "1efd1b67",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 8,
+          "id": "arch.code-harness#8",
+          "text": "**A harness runtime stands on its own.** It is installed, never imported and never bind-mounted, and its install reaches nothing outside.\n  - `harness-runtimes/<id>/` is a self-contained pnpm workspace with its own lockfile and its own `allowBuilds`.\n  - `install.sh` reaches no network, provider or credential.\n  - The folder is found by the marker walk in `agent-execution/infrastructure/agents/harness-root.ts`, never by counting directory levels.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A harness runtime stands on its own",
+          "digest": "5e77a13d",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 9,
+          "id": "arch.code-harness#9",
+          "text": "**Session tools are reached over a private loopback door.** Each session has its own secret path and token. Anything else is answered not found.\n  - The host is `SessionToolHttpHost`: loopback HTTP, one listener per process.\n  - One unguessable path and bearer token per session, compared in constant time.\n  - Anything else is answered 404.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Session tools are reached over a private loopback door",
+          "digest": "e8ca260e",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 10,
+          "id": "arch.code-harness#10",
+          "text": "**A question to the owner waits for the answers.** The call blocks and returns the answers. Only closing or reclaiming an idle session while it waits ends it early, and every host does that the same way.\n  - The call is `awaitOwnerAnswer`.\n  - Only a close or idle reclaim while a call is parked resolves it `pending`, with the open question ids.\n  - Every host — `AcpSession`, `ClaudeSdkInteractiveSession`, the fake and the recorded runner — resolves a parked ask the same way.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A question to the owner waits for the answers",
+          "digest": "b74413d0",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 11,
+          "id": "arch.code-harness#11",
+          "text": "**A submit gate lives in its own tool handler.** There is no hook seam before a tool runs: the gate is the first lines of the tool's own handler. A thrown error is what the model sees.\n  - There is no `PreToolUse` seam.\n  - A thrown error is the model-visible `isError` result.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A submit gate lives in its own tool handler",
+          "digest": "460398da",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 12,
+          "id": "arch.code-harness#12",
+          "text": "**Every harness is always registered.** Registration is unconditional; no environment variable gates a harness into existence.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Every harness is always registered",
+          "digest": "b4fbd330",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 13,
+          "id": "arch.code-harness#13",
+          "text": "**A session resumes only within its change request.** A session resumes only within its change request's lifetime and on the same worktree.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A session resumes only within its change request",
+          "digest": "2b500435",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 14,
+          "id": "arch.code-harness#14",
+          "text": "**Headless Claude Code runs only where assigned.** dsh is the default headless harness; Claude Code runs headless only on a step an assignment names one of its headless profiles for.\n  - The default: `globalDefaultPolicy` in `apps/api/src/agent-execution/core/assignments/global-default-policy.ts`.\n  - The profiles: the `headless-claude-*` entries of `apps/api/src/agent-execution/core/domain/profile-catalog.ts`, on the operator's subscription.",
+          "level": "must",
+          "title": "Headless Claude Code runs only where assigned",
+          "digest": "2f93be5c",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 1,
+          "id": "rule.acp-launch-profile-only#1",
+          "text": "A spawned harness the change adds or edits is driven by the shared session and headless runner, and the change adds to that harness's own folder only a launch profile and a user-session launcher.\n\n- The shared session and runner are `AcpSession` and `AcpHeadlessRunner`, in `harnesses/acp/`. - A launch profile is a `LaunchProfile`.\n\nThree folders under `harnesses/` are not harnesses, and are outside this rule's \"own folder\":\n\n- `harnesses/acp/`, the shared implementation. - `harnesses/record-replay/`, a cassette of whichever harness recorded it. - `harnesses/scripted/`, the scripted session runner the e2e stack plays turns from, refused in production.\n\nThe last two wrap the runner ports rather than a harness, so they implement `IAgentSessionRunner` by design.",
+          "level": "must",
+          "title": "A new harness brings a launch profile, not a session implementation",
+          "digest": "33e4b20f",
+          "evidence": "cite_file",
+          "documentId": "rule.acp-launch-profile-only",
+          "documentPath": "_rogo/rules/acp-harness-adds-a-launch-profile.md",
+          "documentTitle": "A new harness brings a launch profile, not a session implementation"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-config-per-run#1",
+          "text": "Harness configuration the change adds or edits is built per run into that run's temp directory from the execution profile, the `Providers` map and the run's cwd; the change tracks no such file in this repo, bind-mounts none into a container and edits none in place.\n\nTo hold: no `files[]` entry adds a tracked harness settings file, or a compose or Dockerfile mount of one; the spec that writes it per run (under `apps/api/test/`) passes at code review.",
+          "level": "judgement",
+          "title": "A harness's native configuration is written per run, never tracked or mounted",
+          "digest": "52d56a9d",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-config-per-run",
+          "documentPath": "_rogo/rules/harness-config-written-per-run.md",
+          "documentTitle": "A harness's native configuration is written per run, never tracked or mounted"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-id-not-branched#1",
+          "text": "The change compares, switches on or enumerates a harness id only inside that harness's adapter folder under `apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/` and in the composition root `apps/api/src/infrastructure/wiring.ts`.\n\nTo hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Only a harness's own adapter folder names it",
+          "digest": "eb33acfa",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-id-not-branched",
+          "documentPath": "_rogo/rules/harness-id-not-branched.md",
+          "documentTitle": "Only a harness's own adapter folder names it"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-state-under-data-dir#1",
+          "text": "Everything the change makes a harness keep across a container recreation lives under `$DATA_DIR/harness/<id>/` and is only what resume needs; everything else the change makes it write stays inside the container.\n\nTo hold: every path the harness keeps is under `$DATA_DIR/harness/<id>/`, as its launch profile (`apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/launch-profile.ts`) names it; whether it is only what resume needs is not judged.",
+          "level": "judgement",
+          "title": "A harness keeps what must survive in its data folder",
+          "digest": "e3f918f7",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-state-under-data-dir",
+          "documentPath": "_rogo/rules/harness-state-under-data-dir.md",
+          "documentTitle": "A harness keeps what must survive in its data folder"
+        },
+        {
+          "n": 1,
+          "id": "rule.session-tool-host-per-session-token#1",
+          "text": "Rogo's session tools reach a spawned harness through `SessionToolHttpHost` on loopback, one listener per process, with an unguessable path and a bearer token minted per session, compared in constant time and dropped when the session ends.\n\nTo hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A harness reaches Rogo's session tools only with its own session's token",
+          "digest": "c1563d32",
+          "evidence": "cite_file",
+          "documentId": "rule.session-tool-host-per-session-token",
+          "documentPath": "_rogo/rules/session-tools-per-session-token.md",
+          "documentTitle": "A harness reaches Rogo's session tools only with its own session's token"
+        },
+        {
+          "n": 1,
+          "id": "check.functional-area-list#1",
+          "text": "**Every functional area the change reaches is listed.** Each functional area a component (or a file) lands in is on the list.\n  - That includes the shared type, the caller and the test the change has to touch.\n  - Each of those is a touched entry, with its reason.",
+          "level": "must",
+          "title": "Every functional area the change reaches is listed",
+          "digest": "a177fc30",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 2,
+          "id": "check.functional-area-list#2",
+          "text": "**A new functional area is not an existing one renamed.** No new entry describes what a declared functional area already does.\n  - A new entry is one marked `new`.\n  - An existing functional area whose definition no longer holds is an `amend` entry, not a new one.\n  - To hold: a `new` entry's `dir` is mapped to no other functional area in `_rogo/functional-area-list.yaml`; whether it overlaps one in meaning is not judged.",
+          "level": "judgement",
+          "title": "A new functional area is not an existing one renamed",
+          "digest": "aff838dd",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 3,
+          "id": "check.functional-area-list#3",
+          "text": "**A new functional area is a real capability.** A new entry names something a requester would ask for by name.\n  - A capability of an existing functional area is that area's child (`parent`).\n  - It has the folder that is its code (`dir`) once the detailed design places it.\n  - To hold: a `new` entry whose `dir` lies under an existing functional area's folder names that area as its `parent`, and its `dir` is placed (`_rogo/functional-area-list.yaml`); whether it is a capability a requester would name is not judged.",
+          "level": "judgement",
+          "title": "A new functional area is a real capability",
+          "digest": "8f8a8466",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 4,
+          "id": "check.functional-area-list#4",
+          "text": "**Every floor an entry sets is justified.** A floor a new or amended entry sets is justified by what the code does, and never lowers one.\n  - The floors are `rigor` and `sensitivity`.\n  - To hold: no floor an entry sets is lower than `_rogo/functional-area-list.yaml` gives that functional area, and each floor carries its reason; whether the reason is enough is not judged.",
+          "level": "judgement",
+          "title": "Every floor an entry sets is justified",
+          "digest": "8e83a8f3",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 5,
+          "id": "check.functional-area-list#5",
+          "text": "**Nothing is left unmapped, and nothing is padded.** On a repository with a code map, no entry or component stays unmapped. An entry nothing lands in says why it is listed.\n  - Unmapped is the value `unmapped`.\n  - The reason is the entry's `unusedReason`.",
+          "level": "explain",
+          "title": "Nothing is left unmapped, and nothing is padded",
+          "digest": "457f8522",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        }
+      ]
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [],
+        "replies": [],
+        "results": []
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T21:50:05.119Z",
+          "questions": [
+            {
+              "ref": "check.harness-change#13",
+              "level": "must",
+              "obligationId": "check.harness-change#13"
+            },
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "rule.acp-launch-profile-only#1",
+              "level": "must",
+              "obligationId": "rule.acp-launch-profile-only#1"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "rule.harness-config-per-run#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-config-per-run#1"
+            },
+            {
+              "ref": "rule.harness-id-not-branched#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-id-not-branched#1"
+            },
+            {
+              "ref": "rule.harness-state-under-data-dir#1",
+              "level": "judgement",
+              "obligationId": "rule.harness-state-under-data-dir#1"
+            },
+            {
+              "ref": "rule.session-tool-host-per-session-token#1",
+              "level": "judgement",
+              "obligationId": "rule.session-tool-host-per-session-token#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "judgement",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "claim:k1"
+            },
+            {
+              "ref": "claim:k2"
+            },
+            {
+              "ref": "claim:k3"
+            },
+            {
+              "ref": "claim:k4"
+            },
+            {
+              "ref": "claim:k5"
+            },
+            {
+              "ref": "claim:k6"
+            },
+            {
+              "ref": "claim:k7"
+            },
+            {
+              "ref": "claim:k8"
+            }
+          ]
+        }
+      ],
+      "claimVerdicts": [
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k1",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 146,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "text": "recordedSession?(run: { sessionId: string; cwd: string }): Promise<RecordedSession | null>;",
+              "found": "`LaunchProfile.recordedSession` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "6d889e63e44ac184a433c6e776b9b68a",
+          "inputsDigest": "c096860f7f455b1bc3d1242574d0cbc7"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+              "digest": "1e27a90ff84f5defa0d554d7bcfc50da"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k2",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 34,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+              "text": "export async function priceRun(input: PriceRunInput): Promise<PricedRun | null> {",
+              "found": "`priceRun` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "d8339865d2e2629ae8b803ccf9d02071",
+          "inputsDigest": "1c0e4cb57fce3b3d2d6d35226e54ba92"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k3",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 314,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "text": "// The session total is the sum of its requests, and it must fit its column: when the call's",
+              "found": "`RouteRequestPricer.withinStoredRange` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "6ecb4f8cd77e58b101f96241a89c7adb",
+          "inputsDigest": "6cc94bc1538b58894a43a341cd946c54"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k4",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 69,
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "text": "// What the session row says the run cost, once its requests are priced: the",
+              "found": "`runCostOf` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "c370260463a0ed9d7a17d3f2439f6eae",
+          "inputsDigest": "3c6d83e3d2798185ed15339c280d3606"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k5",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 102,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "text": "export const MAX_STORED_USD = 9999.999_999_999_9;",
+              "found": "`MAX_STORED_USD` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "26fbbfb1be418000525ba020ca2c1d7b",
+          "inputsDigest": "f3a45b54710df8ef742112627c7f481d"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+              "digest": "73bc068afb590798abde1d8306240cba"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k6",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 39,
+              "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+              "text": "Per-request trace rows and turns are best-effort. Exactly these partial states are kept as they are,",
+              "found": "quoted"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "a2ad5927017a0bf031cf0f80588ca3d1",
+          "inputsDigest": "0238ac247e4a5f741daa9c4ac7ebe1ae"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+              "digest": "2ac25622f2d52ba972a082395408c433"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k7",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 528,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+              "text": "// The requests the session sent, from the harness's session record — the",
+              "found": "`AcpSession.recordedRequests` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "361cc4929c044833bcb4ad950f53e9d1",
+          "inputsDigest": "06e227e6fd808b9f5f8b73c198c9b1e5"
+        },
+        {
+          "at": "2026-11-08T21:51:10.148Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+              "digest": "f20e0acdc74d8c000b425b3fc8475744"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k8",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 457,
+              "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+              "text": "// One request the harness sent the model — one step of its loop, where a",
+              "found": "`ModelRequest` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "df0c398c4da5c23cc9571bae5e3aa3c8",
+          "inputsDigest": "105e6349b03f34ee324478f1f95df841"
+        }
+      ],
+      "activityRecordId": "6b8fa20a-675e-4821-8424-15c3e92dc951",
+      "droppedFollowUps": []
+    },
+    "renderedDocuments": {
+      "risks.md": "## Risk register\n\n| Id | Risk | Severity | Owner | Trigger | Disposition |\n| --- | --- | --- | --- | --- | --- |\n| F1 | Unobserved native turn semantics could duplicate cached input or invent prompt and timing attribution. | high | design | Detailed mapping is proposed without the real four-turn artifact. | mitigated — D1 requires source evidence before detailed-design approval. |\n| F2 | Filtering fallback requests can attach prices to the wrong original requests or discard known estimates on failure. | high | design | All, mixed or no-reported pricing crosses the shared finalizer. | mitigated — D3 requires stable correspondence and preservation across absent, failed and cancelled fallback pricing. |\n| F3 | Individually valid prices can exceed the session monetary range when combined. | high | design | Merged prices or the whole-session fallback exceed representable monetary limits. | mitigated — D4 validates the final total while retaining valid request prices. |\n| F4 | Malformed or inconsistent accounting can make a partial sum appear complete. | high | design | A turn is malformed, a document is incomplete or turn totals disagree with session totals. | mitigated — D2 propagates completeness and forbids a partial session total. |\n| F5 | Persisted estimates and accepted partial trace states survive a code revert. | medium | operator | A rollback follows writes of the new accounting. | accepted |\n\n## Threat model (STRIDE)\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Failure matrix\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Capacity math\n\nIn the detailed design (`detailed-design.md#Analyses`).\n",
+      "design.md": "## High-level design\n\n**Profile:** behaviour · medium\n\nRecord each Grok turn and keep its reported subscription estimate even when fallback pricing cannot complete.\n\n### Turn accounting reaches shared pricing\n\nReported estimates and completeness cross the same boundary as token usage.\n\nBetween **Grok turn accounting adapter** and **Shared run pricing**\n\n| Item | Change | Note |\n| --- | --- | --- |\n| Turn request accounting | added | Ordered requests with observed tokens and attribution. |\n| Reported subscription estimates | added | Positive reported amounts take precedence over fallback rates. |\n| Accounting completeness | added | Known request prices need not imply a known session total. |\n\n## Context\n\n- Grok turn accounting must retain the owner's reported estimates without turning incomplete evidence into a complete session cost.\n- The design uses the recorded-session extension point (claim:k1) and shared final pricing entry point (claim:k2).\n- The delegated pricing range guard (claim:k3) cannot substitute for validating a combined reported-and-fallback total.\n- The accepted best-effort persistence decision remains binding (claim:k6).\n\n## Current behaviour\n\n| Claim | Kind | Statement | Subject | Expected | Locators |\n| --- | --- | --- | --- | --- | --- |\n| k1 | exists | The shared launch-profile contract declares a recordedSession extension point. | `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts` · `LaunchProfile.recordedSession` | present | `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146` |\n| k2 | exists | Shared post-run request pricing is implemented by priceRun. | `apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts` · `priceRun` | present | `apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:34` |\n| k3 | exists | The route request pricer has a withinStoredRange guard. | `apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts` · `RouteRequestPricer.withinStoredRange` | present | `apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317` |\n| k4 | exists | Models core provides the runCostOf whole-run cost rule. | `apps/api/src/models/core/domain/request-cost.ts` · `runCostOf` | present | `apps/api/src/models/core/domain/request-cost.ts:84` |\n| k5 | exists | The request pricer declares a maximum stored USD constant. | `apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts` · `MAX_STORED_USD` | present | `apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:111` |\n| k6 | doc_fact | The accepted trace-persistence decision keeps request rows and turns best-effort. | `_rogo/decisions/dm-15-trace-persistence-best-effort.md` | \"Per-request trace rows and turns are best-effort.\" | — |\n| k7 | exists | The shared ACP hosted session exposes recordedRequests. | `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts` · `AcpSession.recordedRequests` | present | `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531` |\n| k8 | exists | Agent execution defines the shared ModelRequest contract. | `apps/api/src/agent-execution/core/domain/agent.ts` · `ModelRequest` | present | `apps/api/src/agent-execution/core/domain/agent.ts:463` |\n\n## Goals\n\n- Produce one request per valid Grok turn with evidence-based tokens, identity and metadata.\n- Retain positive reported subscription estimates and use existing pricing for zero or missing ticks.\n- Keep valid request costs available when fallback pricing or session-total accounting is incomplete.\n\n## Non-goals\n\n- Change subscription budgets, rate discovery, rate snapshots or override precedence.\n- Reprice historical records or repair partial trace persistence.\n- Add a harness, alter its runtime pin, change session modes or change deployment infrastructure.\n\n## Approach\n\n- Extend Grok's recorded-session adapter and shared final pricing to preserve reported estimates with explicit accounting completeness.\n- Keep Grok-specific interpretation in its launch profile and use authentication and price provenance for shared policy.\n- Preserve independently valid request prices while leaving incomplete or unrepresentable session totals unknown.\n\n### Turn accounting\nP1 translates the observed Grok turn sequence into request accounting through the recorded-session boundary (claim:k1). D1 requires the real four-turn local artifact before detailed mapping is approved: cache inclusion, model identity, request order, prompt attribution and any available response metadata must come from that evidence. Missing timing remains unknown rather than being inferred from a file update or tool interval. The shared request contract (claim:k8) gains only the accounting-completeness information needed by P2, with backward-compatible behavior for other producers.\n\n### Validation and incomplete evidence\nD2 requires explicit treatment of malformed turns, invalid token counts, incomplete documents and disagreement between turn sums and authoritative session totals. Token accounting must be nonnegative, integral and representable in its destination. A malformed entry must not renumber later request identities or disappear in a way that makes a partial sum look complete. Retain independently valid usage and prices where evidence permits, and carry incompleteness to P2. An unreadable document yields unavailable accounting rather than a fabricated free run. Detailed design performs the triage's failure-mode analysis against risks F1–F4 and D1–D4.\n\n### Reported and fallback pricing\nP2 recognizes reported estimates only on subscription authentication, with estimated provenance and a finite positive amount that fits storage. P1 converts valid positive costUsdTicks at 10^10 ticks per USD. Zero or missing ticks remain eligible for the existing fallback pricing policy. Invalid ticks are diagnosed and cannot masquerade as a reported price. D3 requires a stable correspondence between fallback answers and the original requests. All-reported accounting needs no fallback lookup; mixed accounting retains reported amounts when fallback is absent, throws or is cancelled. With no qualifying report, preserve the existing authentication-dependent policy. Neither API-key nor unauthenticated requests gain reported-price precedence.\n\n### Session totals and limits\nThe complete-accounting rule builds on claim:k4. Sum the combined prices only when accounting is complete and every request is priced. Otherwise use an independently valid whole-session figure if available, or unknown. A partial known sum is never the session total. D4 adds final validation after merging against the monetary range (claim:k5), including the harness-total fallback. On aggregate overflow keep valid individual request prices and record an unknown session total with a diagnostic. Do not replace a valid reported estimate with a rate-derived price to make the total fit.\n\n### Harness impact\nOf the five harness parts, this change touches the Grok adapter only, through its recordedSession launch-profile seam. The id, capability declaration, catalog entries and runtime folder remain outside the implementation scope. Shared accounting and pricing are harness-neutral extensions, with no harness-id branches. Shared ACP session and headless driver implementations remain in place (claim:k1, claim:k7). The changed accounting serves headless runs and hosted auto_session step-ins through those drivers. It adds no user_session behavior, resume capability, registration condition, assignment policy, configuration document, provider route, credential, mount or deployment requirement. Grok state continues under $DATA_DIR/harness/grok; this change reads its accounting and adds no retained harness state. Constraints 1–4 of arch.code-harness govern placement and the shared boundary. Keep the harness id set defined once in the shared schemas package, with core deriving its type and a capability declaration required for every id; this change adds no enumeration. Any harness-id comparison or enumeration introduced by this change must stay inside the harness's own adapter or the composition root; shared behavior reads the capability declaration or the launch profile. Grok must continue to use the shared ACP session and headless runner, with its accounting difference exposed by the launch profile and no separate session or runner implementation. This accounting change adds no session tool or host process and changes no tool authentication, owner-question handling or submit gate.\n\n### Side effects\nNew estimated request prices and session totals become durable facts, making reported-price precedence a one-way door. Preserve dm-15-trace-persistence-best-effort (claim:k6), including its accepted partial states and retention. No retry, reconciliation, finalizer, new persistence deadline or historical rewrite is introduced. Accounting failure must not fail the model's work.\n\n### Observability\nDiagnose malformed accounting, invalid reported amounts, incomplete accounting, fallback pricing failure and merged overflow without exposing credentials or conversation content. Diagnostics distinguish a known request estimate from an unknown session total. This change claims no new alert or dashboard.\n\n### Evidence obligations\nD1 carries MC6 into detailed design: name the real fixture and regression specifications covering four turns and token sums, 1.2 USD preservation with and without rates, mixed pricing, unchanged api_key and none behavior, both recording paths and local smoke evidence. Those concrete specifications and verification mechanics belong to the detailed design.\n\n### Area coverage\nKeep grok primary and harnesses touched. Add agents for the shared request-accounting contract. Include acp and sessions for recording-path regression coverage, and api-test-kit for the scrubbed real artifact. No new functional area or floor amendment is needed. Every production component is mapped; entries used only by supporting evidence state that reason. The functional area list covers the Grok adapter, shared request contract, shared pricing, recording-path callers and their regression coverage, and the real fixture. All entries retain existing definitions and floors; none creates, renames or amends a functional area.\n\n## Components\n\n- **Grok turn accounting adapter** (modified)\n  - Expose per-turn accounting, reported estimates and completeness through the recorded-session boundary.\n  - Ground cache, model, identity and metadata interpretation in the real local artifact.\n  - Validate external accounting without inventing usage or timing.\n  - satisfies: R1, D1, D2\n  - area: `grok`, `agents`\n- **Shared run pricing** (modified)\n  - Retain valid reported subscription estimates while pricing unresolved requests through the existing policy.\n  - Preserve request correspondence and known estimates across fallback failures.\n  - Publish a complete representable session total or an explicitly unknown total.\n  - satisfies: R2, D2, D3, D4\n  - area: `harnesses`\n\n## Functional areas\n\n- **`grok`** — existing, primary: Turn interpretation and recorded-session integration belong to the Grok adapter.\n- **`harnesses`** — existing, touched: Shared final pricing gains reported-estimate precedence and merged-total safeguards.\n- **`agents`** — existing, touched: The shared request-accounting contract carries completeness without a harness-id branch.\n- **`acp`** — existing, touched: Recording-path regression coverage exercises the shared driver boundary.\n  - no code lands in it: Only recording-path regression coverage changes here, with no driver implementation change.\n- **`sessions`** — existing, touched: Hosted recording regression coverage must retain reported prices and unknown totals.\n  - no code lands in it: Only hosted recording regression coverage is planned, with no recorder implementation change.\n- **`api-test-kit`** — existing, touched: The scrubbed real four-turn artifact belongs to the shared fixture collection.\n  - no code lands in it: The artifact supports adapter evidence and introduces no runtime component.\n\n## Interfaces\n\n| Interface | From | To | Carries |\n| --- | --- | --- | --- |\n| I1 | P1 Grok turn accounting adapter | external | Grok's retained session accounting flows into P1 through the launch profile's recorded-session boundary. |\n| I2 | P1 Grok turn accounting adapter | P2 Shared run pricing | Ordered turn requests, usage, observed attribution, reported estimates and accounting completeness reach shared final pricing through the shared ACP recording paths. |\n| I3 | P2 Shared run pricing | external | Unresolved requests go to the existing bounded request pricer and receive corresponding fallback prices. |\n| I4 | P2 Shared run pricing | external | Merged request prices and a complete representable or unknown session total flow to headless and hosted best-effort recording. |\n\n## Assumptions\n\nNone.\n\n- Owner decisions settle cost provenance and fallback behavior.\n- Unobserved turn semantics remain an explicit detailed-design evidence obligation rather than an assumed mapping.\n",
+      "decisions.md": "## One-way doors\n\n**dm-16-grok-reported-estimates-take-precedence — Retain reported subscription estimates**\n\n- context: R2 and the owner's decision require positive reported ticks to survive rate pricing. Shared final pricing presently replaces prices (claim:k2), and its delegated range guard sees only requests supplied to it (claim:k3).\n- decision: For subscription auth only, preserve valid positive reported estimates and price only the remaining requests. Merge without changing request identity, retain known prices on fallback failure, and validate the resulting session total independently.\n- consequences: New estimates persist beyond a code revert. API-key and unauthenticated pricing retain their existing policy. A session total can remain unknown while its valid individual prices remain recorded.\n- derived requirement **D3** (Filtering a shared positional pricing interface creates both misalignment and loss-of-known-cost risks.)\n  - Reported-price precedence must depend on subscription authentication and a finite positive representable estimated amount, never a harness id.\n  - Zero or missing ticks use existing fallback pricing, while malformed reported values are diagnosed and cannot qualify for precedence.\n  - All, mixed and no reported-price cases must preserve original request correspondence when fallback pricing is absent, throws or is cancelled.\n- derived requirement **D4** (The fallback subset's own range check cannot protect the merged session total.)\n  - Every persisted request price and session total must fit the monetary storage range after reported and fallback prices are combined.\n  - Preserve valid individual reported prices on aggregate overflow and leave the unrepresentable session total unknown with a diagnostic.\n  - A fallback whole-session amount is usable only when independently complete and representable.\n\n\n## Two-way doors\n\n**dm-16-grok-recorded-session-seam — Grok requests use recorded session**\n\n- context: R1 requires per-turn accounting without a second harness implementation. The recorded-session boundary is available (claim:k1), while the actual four-turn source evidence still needs to settle attribution and cache semantics.\n- decision: Keep Grok interpretation in its adapter and return turn accounting through the launch profile's recordedSession seam, consumed by the shared ACP drivers.\n- consequences: Only the adapter changes among the five harness parts. Shared request accounting may carry completeness information without harness-id branching or a new driver.\n- derived requirement **D1** (The session-total reader and synthetic example do not establish real turn semantics.)\n  - Detailed design must ground every turn-accounting choice in a scrubbed four-turn usage.json captured from a local run of the pinned Grok runtime.\n  - Specify cache inclusion, model attribution, stable request and prompt identities, and the treatment of unavailable metadata without invented timing.\n  - Name the fixture, regression cases, headless and hosted recording coverage, and local smoke evidence requested by MC6.\n- derived requirement **D2** (Dropping invalid evidence without carrying completeness can make a plausible partial total appear authoritative.)\n  - Incomplete or inconsistent turn accounting must never produce a partial sum presented as the complete session cost.\n  - Preserve independently valid request prices while exposing accounting incompleteness to shared final pricing through harness-neutral request accounting.\n  - Define malformed turns, invalid tokens, incomplete documents and mismatched session totals in the detailed failure-mode analysis.\n",
+      "alternatives.md": "## Do nothing\n\n**A1 — Keep session totals only**\n\n- Leave Grok on aggregate usage and keep final pricing unchanged.\n- Continue relying on whole-session evidence rather than adding turn requests or reported-price precedence.\n\n- pro: Avoids shared-pricing changes and new attribution risks.\n- con: Cannot deliver per-turn request accounting or preserve the requested reported estimates.\n\nWhy rejected: It leaves both R1 and R2 unmet.\n\n\n## Alternatives considered\n\n**A2 — Reprice every turn at rates**\n\n- Extract Grok turn requests but price every request from the existing rate sources.\n- Use one uniform pricing authority even when a turn carries a positive reported estimate.\n\n- pro: Keeps final pricing simple and gives all requests the same rate policy.\n- con: Discards Grok's reported figure and depends on rate availability for already known estimates.\n\nWhy rejected: The owner's decision and R2 require reported estimates to survive with or without rates.\n\n**A3 — Price inside the Grok runtime**\n\n- Make Grok's runtime or a dedicated execution wrapper return fully priced turn accounting.\n- Resolve missing reported prices near the runtime and pass completed totals into Rogo's recording path.\n\n- pro: Keeps Grok's native accounting decisions close to its producer.\n- con: Duplicates shared fallback-pricing responsibilities and increases runtime and execution-boundary coupling.\n\nWhy rejected: The adapter seam can supply the accounting while shared final pricing applies one authentication-based precedence policy.\n",
+      "traceability.md": "## Coverage\n\n| Requirement | Satisfied by | State |\n| --- | --- | --- |\n| D1 | Grok turn accounting adapter | satisfied |\n| D2 | Grok turn accounting adapter, Shared run pricing | satisfied |\n| D3 | Shared run pricing | satisfied |\n| D4 | Shared run pricing | satisfied |\n| R1 | Grok turn accounting adapter | satisfied |\n| R2 | Shared run pricing | satisfied |\n\n## Not addressed\n\nNone — every requirement is answered by a component.\n\n## Verification\n\nIn the detailed design (`detailed-design.md#Verification`).\n\n## Impact neighbors\n\n| Path | Co-changed in | Last commit |\n| --- | --- | --- |\n| `apps/api/src/infrastructure/wiring.ts` | 6 commit(s) | `b974f10cbbd5797b3523528a9fb89d046ec2654c` |\n| `_docs/observability-framework.md` | 5 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/core/ports/HeadlessAgentRunner.port.ts` | 5 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeAgentSdkRunner.ts` | 5 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/infrastructure/agents/execution/context-gatherer.ts` | 5 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `_docs/features/agent-interface.md` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `AGENTS.md` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/prisma/schema.prisma` | 4 commit(s) | `b974f10cbbd5797b3523528a9fb89d046ec2654c` |\n| `apps/api/src/agent-execution/core/domain/agent.ts` | 4 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `apps/api/src/agent-execution/features/interactive-tickets/interactive-sessions.routes.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/features/interactive-tickets/interactive-tickets.routes.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpClient.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/headless-host.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/sdk-tool-host.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/dsh/launch-profile.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/model-agent.ts` | 4 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n\n_500 commit(s) scanned._\n",
+      "open-questions.md": "## Open questions\n\n- What does a real local four-turn record from the pinned runtime establish about cache inclusion, prompt attribution, model identity and timestamps?\n  - owner: design · **blocking** · about D1\n",
+      "review-summary.md": "## Summary\n\n- Extend Grok's recorded-session adapter and shared final pricing to preserve reported estimates with explicit accounting completeness.\n- Keep Grok-specific interpretation in its launch profile and use authentication and price provenance for shared policy.\n- Preserve independently valid request prices while leaving incomplete or unrepresentable session totals unknown.\n\n## Coverage state\n\n- 6 requirement(s) satisfied by a component\n- 0 deliberately not addressed\n- 4 derived by design decisions\n- 1 blocking open question(s)\n\n## Must read\n\n- `design.md` — the design itself\n- `alternatives.md` — what else was weighed, and why not\n- `risks.md` — what could go wrong and who owns it\n\n## Audit trail\n\n- `decisions.md` — the ADRs this design proposes\n- `traceability.md` — requirement × component coverage and verification\n- `open-questions.md` — what is still unsettled\n\n## What changed\n\nRevision 1 — the first design submitted for this change request.\n\n## Critic findings\n\n_Pending._\n"
+    },
+    "unmappedComponents": 0,
+    "documentConformance": [
+      {
+        "items": [
+          {
+            "n": 13,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "dependencies", "process"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.harness-change"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "reason": "No native harness configuration is added or edited.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 6,
+            "reason": "Provider routing, environment parsing and child credentials are outside this accounting change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 8,
+            "reason": "No runtime installation or packaging change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 9,
+            "reason": "No session-tool host or authentication surface change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 10,
+            "reason": "No owner-question behavior changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 11,
+            "reason": "No submit tool or gate changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 12,
+            "reason": "No harness registration changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 13,
+            "reason": "No resume or change-request lifetime changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 14,
+            "reason": "No default harness, assignment or Claude Code headless policy changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "dependencies", "integration", "secrets"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "arch.code-harness"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "integration"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.acp-launch-profile-only"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No harness configuration is added or edited.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "secrets", "state"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.harness-config-per-run"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "conventions"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-id-not-branched"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["state", "architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-state-under-data-dir"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "The change adds no session tool, host process or route into the tool surface.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["security", "authn-authz", "boundaries", "state"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.session-tool-host-per-session-token"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+            ],
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+            ],
+            "verified": "checked"
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+            ],
+            "verified": "checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+            ],
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional areas",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Area coverage"
+            ],
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.functional-area-list"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f0684bf1-aede-4cbb-85cd-fecb3f317094",
+  "deliveredSha": "40f5a6221be0216627015479ac74ec32f4c92ed2",
+  "startedAt": "2026-11-08T21:45:18.193Z",
+  "completedAt": "2026-11-08T21:51:11.360Z",
+  "createdAt": "2026-11-08T21:45:18.200Z",
+  "submitAttempts": 3,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [
+    {
+      "kind": "gate",
+      "codes": ["citation_section_missing", "claim_refuted"],
+      "issues": [],
+      "obligationIds": [
+        "check.functional-area-list#1",
+        "check.functional-area-list#2",
+        "check.functional-area-list#3",
+        "check.functional-area-list#4",
+        "check.functional-area-list#5"
+      ]
+    }
+  ],
+  "headAtStart": "383e3aabc7bbbbf0e0089a552be5fb63bf49060e",
+  "timing": {
+    "contextMs": 2095,
+    "deliverMs": 1541,
+    "agentLoopMs": 351038
+  },
+  "caps": {
+    "budget": {
+      "tokens": 8,
+      "costUsd": 0.59558,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-2--solution_architect~m2",
+    "stepKey": "default-cr-2--solution_architect~m2/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "check.harness-change",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "arch.code-harness",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "subscriptions", "traces"]
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "paths": ["apps/api/src/agent-execution/infrastructure/agents/harnesses"],
+        "excludePaths": [],
+        "functionalAreas": ["acp", "codex", "grok", "dsh"]
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "apps/api/Dockerfile",
+          "apps/api/Dockerfile.dev",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp",
+          "apps/api/src/infrastructure/wiring.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["acp"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.code-harness",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "models", "agents", "assignments", "traces"]
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "check.harness-change",
+        "digest": "de54faff",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.code-harness",
+        "digest": "4dfe6961",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "digest": "170b118d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "digest": "0f44f83e",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "f1d48092",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "digest": "55aef088",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "digest": "afdf36ae",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "60009d51",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "ref.code-harness",
+        "digest": "b6aa92db",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "d1022f22ef9e9e5a"
+  },
+  "deploySha": "94c469bdb9ff83ff0fc1838b1bf3597b46799cda",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-08T21:51:12.899Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "3f643c65-5587-476a-85a0-32f2b8a1fe64",
+  "runId": "ad1fd1a0-1d7d-475d-8ded-f96a179fe1d2",
+  "seatKey": "m2",
+  "seatKind": "panel_member"
+}

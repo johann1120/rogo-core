@@ -1,0 +1,10 @@
+# The `run-insights` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [run-insights]
+files:
+  bench/: { functionalAreas: [run-audit] }
+  bot-hooks/bot-hooks.ts: { functionalAreas: [bot-hooks] }
+  bot-tools/: { functionalAreas: [bot-hooks] }
+  run-analysis/run-analysis.ts: { functionalAreas: [run-analysis] }
+  run-audit/run-audit.ts: { functionalAreas: [run-audit] }
+  run-retrospectives/run-retrospectives.ts: { functionalAreas: [run-retrospectives] }

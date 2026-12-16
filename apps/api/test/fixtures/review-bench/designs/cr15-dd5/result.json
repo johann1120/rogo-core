@@ -1,0 +1,1919 @@
+{
+  "summary": [
+    "Codex's recorded session returns one null-start model request per complete rollout token_usage_record, and a nullable request start is carried through the core type, the table, the trace store, the run record's source query and the timing report.",
+    "The parser `requestsOfRollout` lives in the Codex adapter's existing rollout.ts and is wired into the existing `recordedSession`; no shared ACP code, pricer, rate or harness declaration changes.",
+    "One additive migration drops NOT NULL on model_requests.started_at and rewrites no row; the trace store, its fake and the shared port contract round-trip a null start and order requests by session and request index.",
+    "Timing gives a null-start request no interval (`intervalOf`, `spanOf`, `routeBusyBetween`, `evictionOf`), keeps its counts, tokens and cost, and the agent loop falls back to turns through the existing `agentSpan`.",
+    "Storage and readers are one group of files and the producer is the two Codex adapter files, so the planner can ship readers first (D3); a release note fixes the rollback boundary.",
+    "A read-only check of a real 0.159.3 rollout found eleven distinct records whose sums equal the last cumulative total, which supports the chosen per-record policy (R3)."
+  ],
+  "narrative": "### Consolidation choices\n\nBoth panel members described the same design. Where they differed, this detail takes one way:\n\n- **Parser spec.** The parser cases go into the existing `codex-harness.spec.ts` (m1), not a new `codex-rollout-requests.spec.ts` (m2). That keeps every Codex parser case in a file the `codex` functional area already maps. All of m2's case list is merged into it: invalid counts (strings, negatives, fractions, non-finite, cached above input), unzoned timestamps, multiple models, records with no turn id, and safe diagnostics.\n- **Fixture.** One clean, scrubbed fixture from the pinned runtime at `apps/api/test/fixtures/codex/rollout-0.159.3.jsonl` (m2's content, under m1's `codex/` folder). Edge cases are mutated copies built inside the spec, so the clean fixture's conservation check (sum of requests equals the last cumulative total) is never polluted by hand-added lines.\n- **Trace-store contract.** The trace repository's contract lives in `test/port-contracts/AgentTraceRepository.contract.ts` and is run by both the fake and the Prisma e2e spec, so the null-start case goes into the shared contract (m2). Running it against the fake means `FakeAgentTraceRepository.listRequestsByOwner` must return the same session/index order as Prisma. Today it returns insertion order.\n- **Timing database case.** It is a case in the existing `cr-timing.prisma.e2e.spec.ts` (m2), not a new spec file (m1).\n- **Recording paths and pricing.** m2's `record-agent-trace*.spec.ts` (both recording paths, D1) and `base-agent-request-pricing.spec.ts` (the real pricer and finalizer: estimated provenance, stored-scale sums, missing rates, partial failure, D8) are kept. m1 placed those proofs in the Codex run spec only.\n- **Diagnostic content.** `tokenCountOf` stops passing the raw `JSON.parse` error to `lineSkipped` (m2). V8's SyntaxError message can quote a fragment of the line, and the same malformed line is now read by a second scan.\n- **Dropped.** m2's `cost-baseline.spec.ts` edit is dropped. That spec's Codex session is a stored session row with no model requests, so no pinned output moves, and CR-14's accepted decision keeps the original fixture's outputs fixed. The post-change pricing proof is in `base-agent-request-pricing.spec.ts` and `codex-acp-runs.spec.ts` instead.\n- **Merged.** m2's separate `migration` artifact is merged into the migration file. Its compatibility notice is merged into the one release-note doc.\n\n### Rollout parsing (P1)\n\nA new exported `requestsOfRollout(text: string): ModelRequest[]` in `harnesses/codex/rollout.ts`. It sits beside `usageOfRollout` and `planUsageOfRollout` and reads the same `{type, payload}` envelope.\n\nWhich lines it reads:\n\n- Only newline-complete lines. The segment after the last `\\n` is dropped even when it is valid JSON.\n- Blank complete lines are ignored.\n- Only a line whose top-level type is `token_usage_record` yields a request. A nested `token_count` never does.\n\nState kept for one scan:\n\n- `Map<turnId, model|null>` from valid `turn_context` lines. A newer context of the same turn overwrites the entry, including with null when its model is absent, so a stale known model is never reused. The map therefore always holds the most recent context *preceding* the current line.\n- `Map<turnId, promptIndex>`, filled by first sight across valid context and usage lines. A usage record with no turn id gets a slot of its own.\n- `Set<responseId>` of accepted ids. An id is registered only after its record validates, so a bad occurrence never suppresses a later good one. A missing response id is kept as null and never deduplicates another record.\n\nValidation of a usage record:\n\n- `input_tokens`, `cached_input_tokens` and `output_tokens` must be finite, non-negative integers, with cached ≤ input.\n- There is no string coercion, no clamping, and an absent count is not read as zero.\n- The timestamp must parse to a finite instant with an explicit zone (`Z` or `±hh:mm`). It is kept as a normalised ISO string.\n\nWhat an accepted record emits:\n\n- index: the next 1-based request index.\n- prompt index: from the prompt map above.\n- provider: null, because Codex has no route.\n- model: the exact model id from the preceding same-turn context, else null. It is never normalised and never taken from `run.model`.\n- answeredModel and stopReason: null.\n- responseId: from the record.\n- tokens: uncached = input − cached; cached = cached; output = output. Reasoning is already inside output and is never added again.\n- toolCalls: `[]`; retries: 0.\n- startedAt and firstTokenAt: null.\n- endedAt: the record's timestamp.\n- error: null.\n\nDuplicates and rejects:\n\n- A repeated accepted response id takes no request index and no new prompt slot.\n- An invalid record takes no index and no slot.\n\nSkips go through the existing `lineSkipped('codex.rollout', line, reason)` with a fixed `Error` naming the reason: `invalid_json`, `invalid_counts`, `bad_timestamp` or `repeated_response_id`. Never the raw parse error, never content. `tokenCountOf` gets the same fixed `invalid_json` reason. `usageOfRollout`'s totals and `planUsageOfRollout` are otherwise unchanged.\n\nFixture evidence (R3, R5):\n\n- A read-only inspection of a real CLI 0.159.3 rollout found eleven top-level records with eleven distinct response ids.\n- Their sums equal the last cumulative total: input 1,062,624, cached 862,720, output 1,811 (reasoning 42 inside it).\n- The scrubbed fixture keeps only the context, token_count and token_usage_record subsequence, with ids replaced consistently, dates rebased and no prompt, tool, path or account content.\n- The first fixture case is R3's check. If the sum ever differs under the chosen policy, the work stops and A4 goes back to design.\n\n### Recorded session and pricing (P2)\n\n`createCodexLaunchProfile`'s `recordedSession` returns `{ usage: usageOfRollout(text), requests: requestsOfRollout(text) }` from its single `readRollout`. An absent rollout still returns null. No other profile field changes.\n\nWhat the shared code already does, unchanged:\n\n- The headless runner's `sinceBaseline` and the hosted session's `readBaseline` / `recordedRequests` drop indices at or below the earlier maximum.\n- Usage subtraction stays a separate step.\n- Existing finalization prices what remains.\n\nHow pricing comes out:\n\n- A subscription request with tokens and an exactly matched model reads `estimated`.\n- A null or unknown model, a missing rate or a failed rate read stays unpriced. Any unpriced retained request leaves the session to the existing whole-run fallback, which is null for Codex (R7).\n- When every retained request is priced, the session cost is the sum of the persisted request amounts at the stored ten-decimal scale.\n\nSuccessful, cancelled and failed drives all collect whatever complete records have flushed by the existing final read.\n\n### Null starts end to end (P3, P4)\n\n- `ModelRequest.startedAt: string | null` in `core/domain/agent.ts`. Captured-turn and session starts stay required.\n- `schema.prisma`: `ModelRequest.startedAt DateTime?`. The mapping, type and `(provider, started_at)` index are unchanged.\n- Migration `20261104120000_model_request_start_nullable`: one `ALTER TABLE agent_execution.model_requests ALTER COLUMN started_at DROP NOT NULL`. No row is rewritten, there is no back-fill and no down migration. The developer moves the timestamp later if a newer migration has landed by then.\n- `PrismaAgentTraceRepository`:\n  - `recordRequests` writes null as NULL.\n  - `requestOf` reads NULL as null, never `toISOString()` on null.\n  - `listRequestsByOwner` orders by `agentSessionId, requestIndex` instead of `startedAt`.\n- `FakeAgentTraceRepository.listRequestsByOwner` returns the same order. Its spread already keeps a null start verbatim.\n- `PrismaRunSources` orders an attempt's `modelRequest.findMany` by `agentSessionId, requestIndex`, the same as its turns query. Rows stay generic JSON through `jsonRow`, so there is no record version change and no resealing.\n\nThe reader sweep for R2 was done with a grep for request-start reads across `apps/api/src`. The only reads of a request's start are:\n\n- the trace repository's mappings;\n- the timing report (`intervalOf`, `routeBusyBetween`, `evictionOf`, `spanOf`, `requestStats`, `afterFirstSubmit`);\n- `PrismaCrTiming` (`loadRequests`, `loadRouteRequests`);\n- the run record's source ordering.\n\nChecked and left alone:\n\n- The run audit's `sessionFacts` / `finalSession` and the analysis view builder sort sessions and attempts, not requests, and already accept null.\n- `PrismaRunBaselineSource` and `PrismaCrSnapshotService` read cost and token columns.\n- The seed run-history reads activity records.\n- No `@rogo/api-schemas` schema types the request start.\n- No HTTP route serialises it.\n\n### Timing rules (P5)\n\n- `RouteRequest.startedAt: Date | null`, inherited by `RequestRow`.\n- `intervalOf` returns null without a start, so overlap and the cross-CR comparison skip the request. Neither an end nor a first-token stamp makes an interval.\n- `spanOf` spans only timed requests and returns null when none has a start. `requestWindowOf` then yields no window, and the existing `agentSpan` falls back to the turns' span, or to unknown with no turns (R9).\n- `routeBusyBetween` returns false when either end of the window is unknown.\n- `evictionOf` keeps token-based detection, but reads its wait and same-stack overlap as unknown when either adjacent request has no start. It never bridges over an untimed predecessor.\n- `requestStats` and `afterFirstSubmit` add 0 ms through `msBetween` and keep counts, tokens, failures, tool calls, retries and cost. Tests pin this.\n- Submit association is never inferred from timestamps.\n- `PrismaCrTiming.loadRouteRequests` filters `startedAt: { not: null, lte: … }`, so another CR's null-start row never enters a window. `loadRequests` passes null through.\n\n### Functional area coverage\n\nEvery file and the one artifact land in an entry of the list, placed where the code map puts them.\n\n| Entry | Role | What lands there |\n|---|---|---|\n| `codex` | primary | rollout.ts, launch-profile.ts and their two specs |\n| `api-test-kit` | touched | the fixture and the fake trace repository |\n| `agents` | touched | the core type and the finalizer pricing spec |\n| `traces` | touched | the trace store, its e2e contract run and the two recording-path specs |\n| `database` | touched | the schema |\n| `migrations` | touched | the migration and the release note |\n| `run-record` | touched | the run record's source query |\n| `run-insights` | touched | the new `run-sources-null-start.prisma.e2e.spec.ts`: no run-record test policy names it, so it inherits `apps/api/test/e2e/run-insights/`'s area |\n| `agent-interface` | touched | the timing report, timing store and their specs |\n| `acp` | touched | `acp-session.spec.ts`, the hosted resume case |\n| `agent-execution` | touched | `acp-headless-runner-resume.spec.ts`: the acp entry does not list it, so it inherits `apps/api/test/unit/agent-execution/`'s area |\n| `suites` | touched | the shared port contract and its fake runner under `test/port-contracts/` |\n\nThe two inherited placements are recorded as they stand; no policy file is changed to move them. `cross-domain-specs` stays on the list with an `unusedReason`, because no cost-baseline output moves. No entry is new or amended, so no floor is set or lowered. Nothing is unmapped.\n\n### Harness impact\n\n1. **Five parts.** Only the adapter is touched: `harnesses/codex/rollout.ts` gains `requestsOfRollout`, and `harnesses/codex/launch-profile.ts`'s `recordedSession` returns it. Left alone: the id in `harnessIdSchema`, the `HarnessCapabilities` entry, the catalog entries and `harness-runtimes/codex/`. The nullable request start is a shared domain contract, not a sixth part.\n2. **Id set.** It does not change. Nothing new enumerates ids, and no package imports an app.\n3. **Shared vs own folder.** Nothing is added to `harnesses/acp/`. Codex parsing is Codex-only, so it stays in `harnesses/codex/`. The null-start handling in the trace store, run record and timing report is harness-neutral and reads no harness id. The shared fake-ACP specs use generic request callbacks.\n4. **Launch profile fields.** Codex's fields, all unchanged by this change except `recordedSession`:\n   - `command`: `assertHarnessInstalled('codex', 'codex-acp')`.\n   - `args`: `[]`.\n   - `env`: `codexBaseEnv(parent, stateDir)` plus `CODEX_PATH` (the pinned CLI), `NO_BROWSER` and `CODEX_CONFIG` (the run's config as JSON).\n   - `files`: `[]`.\n   - `configOptions`: `mode`, `model`, and `reasoning_effort` when the run has an effort.\n   - `toolNames`: `CODEX_TOOL_NAMES`.\n   - `resume`: `'resume'`; `close`: `true`.\n   - `stateDir`: `<dataDir>/harness/codex`.\n   - provider: none (null).\n   - `recordedSession`: now returns the parsed requests beside the usage.\n   - Nothing needs a new contract field.\n5. **Configuration.** No environment variable or credential is added. No harness settings file is tracked, mounted or copied into an image. Codex's per-run document stays `CODEX_CONFIG` built in `env(run, parent)`, and its `files(run)` stays empty, untouched by this change.\n6. **State.** Nothing new is kept. The rollout already lives under `$DATA_DIR/harness/codex/sessions/…` because resume needs it, and this change only reads it. Parse maps and sets live in memory for one call. No mount, volume or host path.\n7. **Box, compose, deploy.** Nothing for the box, compose, Dockerfiles or `_rogo/deploy.sh`. The migration is applied by the entrypoint's `prisma migrate deploy` like every migration.\n8. **Session modes.** Codex declares `headless` and `auto_session` (step-in only). Headless drives gain priced requests through `AcpHeadlessRunner.recordedSessionFor`. A hosted Codex session gains them through `AcpSession.recordedRequests`, which only `FeatureRunRecorder` reads; `HostedSessions.recorderFor` builds a recorder only for a feature-owned session, so any other hosted session writes no `model_requests` rows, before and after this change. `user_session` is not declared or changed.\n9. **Cost.** Codex runs on a known model with rates now report an estimated USD figure. A null or unknown model or a missing rate leaves `agent_sessions.api_cost_usd` NULL, which is not zero, through the whole-run fallback. `rogo_activity_unpriced_total` still rises for those runs and falls for priced ones.\n10. **Failure lines, as the current emitters write them.** The checklist's examples describe older shapes; the fields below are read from today's code.\n    - **Headless.** `AcpHeadlessRunner.logRunError` writes one `harness.run.error` (error) carrying the run's `runLogFields` (`model`, `attempt`, and `purpose` / `activityType` when set), `err` (the error itself, whose message holds the provider's `<status>: <body>` text), `provider` (the route's id; null for Codex, which has no route, unless a `ProviderUnavailableError` names one), `model`, `errorClass` and `sessionId`. There is no top-level `reason` field: the reason travels inside `err`.\n    - **Its alert.** The one Grafana rule (`docker/grafana/provisioning/alerting/harness.yaml`) counts `harness.run.error` lines matching `\"errorClass\":\"(rate_limited|exhausted)\"` or a bare `429`, unchanged. A Codex headless failure lands on this line and this rule, as today.\n    - **Hosted.** A hosted session emits no `harness.run.error`. `AcpSession` logs `acp.session.boot_failed` or `acp.session.prompt_failed` (error), each with `err` plus `logFields()`: `harness`, `model`, `sessionId`, and `correlationId` / `ticketId` when set. Neither carries `provider`, `errorClass` or a reason, and no Grafana rule matches either line.\n    - **This change's own failures** are not run failures and land on neither line: `harness.state.line_skipped` (debug), `harness.state.unreadable` (warn), `acp.headless.recorded_session.unreadable`, `acp.session.recorded_session.unreadable`, `acp.session.baseline.unreadable` (warn), and `agent_trace.requests.persist.failed` (error) if the insert fails. None is alerted.\n11. **Tests.**\n    - Parser cases: `codex-harness.spec.ts` against the fixture.\n    - Headless Codex runs through the fake ACP agent: `codex-acp-runs.spec.ts`.\n    - Headless resume subtraction: `acp-headless-runner-resume.spec.ts`.\n    - Hosted step-in baseline and tail: a case in `acp-session.spec.ts` against `FakeAcpAgent`.\n    - Pricing and finalisation: `base-agent-request-pricing.spec.ts`.\n    - **Smoke:** `pnpm harness:smoke -- --harness codex --model gpt-6-luna --auth subscription`. `--model` is required, since `harness-smoke.ts` defaults a model only for dsh, and `--auth subscription` matches the `headless-codex-gpt-6-luna` profile. The smoke runs one no-tool PONG prompt straight through `runner.run` (`harness-turn.ts`): no CR, no `BaseAgent`, no pricing and no trace persistence, so it submits nothing and writes no `model_requests` row. Expected: it prints `PASS`, and its JSON shows the run's `usage` from the rollout and `totalCostUsd` as the runner reports it (null for Codex, since the estimate is priced later by `BaseAgent`). It proves the runtime launches and the extended `recordedSession` reads the rollout without throwing.\n    - **Persisted evidence:** one scratch CR run on `headless-codex-gpt-6-luna`, whose `model_requests` rows each carry a model, a null start and an end, read `estimated`, and sum to the session's `api_cost_usd`. This is the local evidence for null-start rows and session-sum equality, not the smoke.\n    - Only the rig can show a real resumed Codex drive priced on a live subscription.\n12. **Gates and seeds.** The change sits under `agent-execution/infrastructure/agents/`. `pnpm check` is the developer gate, `pnpm check:all` is necessary for the finished change, and `cr:test` on develop is the release gate, never a plan item. The headless path's accounting output changes for Codex, so cr:test seeds holding Codex sessions captured before this change are stale as cost evidence and are rebuilt or run without `--from`. Seeds with no Codex step stay fresh.\n13. **Surfaces left as they are.** No file on this change's list is in any of the places below, so each keeps its current code and guarantees:\n    - **Session-tool host.** `SessionToolHttpHost` is not edited: its one loopback listener, its per-session token compared with `timingSafeEqual`, and its 404 for anything else.\n    - **Owner questions.** `awaitOwnerAnswer` is not edited, nor how any host resolves a parked ask.\n    - **Submit gates.** No submit handler or tool handler is added or edited.\n    - **Registration.** The composition root is not edited, so no harness registration changes.\n    - **Resume scoping.** How and where a session resumes is not edited; it still resumes only within its change request and on its worktree.\n    - **Provider routes.** No provider route is added, no `ROGO_PROVIDER_*` variable is read, and no child environment is built or changed; Codex's provider stays null.\n    - **Headless on Claude Code.** No execution profile, catalog entry, mode declaration or assignment changes, so headless still never runs on Claude Code.\n\n`std.harness-runtimes-and-launch-profiles` item 7 is not followed literally: the parser extends the existing `rollout.ts` helper beside `launch-profile.ts`, as Codex already does for usage, rather than growing the profile file.\n\n### Side effects\n\n1. **What it writes, and who reads it.**\n   - The migration relaxes `model_requests.started_at`.\n   - The existing `recordRequests` batch (`PrismaAgentTraceRepository.recordRequests`, one `createMany`) now inserts Codex rows, some with `started_at` NULL.\n   - The session row's `api_cost_usd` is filed by the existing finaliser from the same priced list.\n   - New run-record captures carry the rows in session/index order.\n   - Readers: `listRequestsByOwner`, the CR timing store (`loadRequests`, `loadRouteRequests`), the run record's source query, and the snapshot and baseline cost reads (cost columns only).\n   - The change also adds one decision record, `_rogo/decisions/dm-15-trace-persistence-best-effort.md`, read by every later design as decision memory.\n   - No new event, queue, branch, external call or runtime file write.\n2. **What makes a retry the same write.**\n   - The request insert is not retried in place: nothing re-sends a batch once `createMany` has run or failed.\n   - A failed agent-step activity is re-run only as a new attempt: by Temporal when `workflow.agentStep.maximumAttempts` allows more than one (its default is 1), otherwise by a person resuming the parked step. Either way the re-run opens a new `agentSessionId`, so its rows belong to a different session. A resumed Codex drive's baseline (the highest earlier request index) drops every request an earlier drive recorded, so no call is written twice under the new session. The pair (`agentSessionId`, request index) identifies a row, without a database constraint.\n   - The parser is a pure function of the rollout prefix, so a re-read yields the same indices and values.\n   - The migration's key is its name in Prisma's `_prisma_migrations` ledger, so a restart never applies it twice.\n3. **Crash points, and their recovery.**\n   - **Recovery of the trace's own partial states is waived by an accepted decision.** The person answered on 2026-11-04 (ask `0558a88e-8deb-49dc-a8eb-4a5875ae94c6`) to accept a waiver for best-effort trace persistence. This change records it as `_rogo/decisions/dm-15-trace-persistence-best-effort.md` (status `accepted`, CR 15, areas `traces`, `agents`): per-request trace rows and turns are best-effort and harness-neutral; a session whose cost is filed without its request rows, request rows without turns, and hosted request rows under a session left `active` are kept as they are, not repaired. The pipeline is recovered; the half-filed trace is not. The waiver covers the states listed below and nothing else.\n   - **Why waiving is safe here.** Every state below already exists today for every harness; CR-15 only adds Codex rows to the same batch. In every state the session-level cost, which the snapshot and baseline read, is either correct or NULL (unpriced, never a guessed figure); only per-request detail for that one session is missing.\n   - **`recordAgentTrace` itself** (both paths) writes the requests first (`recordRequests`, recordAgentTrace.ts:94) and the turns after (`recordTurns`, :107). Each write catches its own error and logs it (`agent_trace.requests.persist.failed` at :232, `agent_trace.persist.failed` at :119) and never rethrows.\n   - **Headless (a CR step).** `BaseAgent.execute` prices the requests (`withPricedSession`, base-agent.ts:130), files the session row with its cost (`tracker.endSession`, base-agent.ts:137) and returns; later `ActivityExecutor.persistAgentTrace` (activity-executor.ts:1596) calls `recordAgentTrace`. A thrown run files its session as failed (base-agent.ts:96) and writes its partial through `recordFailedRun` (base-agent.ts:113), in the same requests-then-turns order.\n     - Crash before `endSession`: who notices — the agent-step heartbeat timeout fails the attempt. What re-runs — the step parks (default `maximumAttempts` 1) and a person's resume, or a further Temporal attempt, re-runs it as a new session. What it finds — a resumed Codex thread's baseline excludes the dead drive's requests, so nothing is priced twice; the old session row stays `active` with no cost (waived state).\n     - Crash between `endSession` and `createMany`: same detection and re-run; the old session keeps its correct cost without request rows (waived state).\n     - Insert failure (not a crash): `agent_trace.requests.persist.failed` (error) names it; the turns are still written and the step goes on (waived state).\n     - Crash between `createMany` and `recordTurns`: request rows complete, turns missing; accounting is whole (waived state).\n     - Inside `createMany`: one statement, all or nothing — no partial batch to recover.\n   - **Hosted (feature-owned session).** `FeatureRunRecorder.finish` reads `recordedRequests`, prices them (`priceRun`), calls `recordAgentTrace`, then files the session (`endSession`, feature-run-recorder.ts:99).\n     - Insert failure: logged as `agent_trace.requests.persist.failed`; `endSession` still runs, so the session has its cost without request rows (waived state).\n     - Crash after the insert and before `endSession`: request rows under a session left `active` with a null cost (waived state).\n     - A throw that escapes (`priceRun`, the entry lookup, `endSession`) logs `agent_session.feature_run.record_failed`. The recorder runs once (`finished` flag); nothing re-runs it, per the waiver. Hosted sessions not owned by a feature have no recorder and write no request rows.\n   - **Migration.** Postgres DDL is transactional: who notices — container start fails; what re-runs — the next container start re-applies it from the `_prisma_migrations` ledger; what it finds — either the column already relaxed (no-op) or the original NOT NULL.\n   - **No new crash point.** The parser keeps no state between reads, so a crash during a parse leaves nothing; the next read re-derives the same requests from the rollout prefix.\n4. **Deadline and late completion.**\n   - **Headless.** The final read and the insert run inside the agent-step activity attempt, bounded by `workflow.agentStep.startToCloseTimeoutMs` (default 7 200 000 ms = 2 h, range 30 min–24 h) and `workflow.agentStep.heartbeatTimeoutMs` (default 90 000 ms), both frozen when the change request starts (v9-workflow.ts:92–93). No new timeout is added. If an attempt finishes its writes after Temporal gave up on it, the late rows still land under that attempt's own `agentSessionId`; any re-run writes a separate session, so late rows never mix into its sum. Temporal discards the late attempt's result; its rows stay as that session's facts, neither applied to the re-run nor reconciled.\n   - **Hosted.** There is no deadline. `HostedSessions` launches `recorder.finish` fire-and-forget (`void entry.recorder?.finish(...)`) after `close()` or `onClosed()`, outside any activity, and nothing awaits it. Its writes land whenever they complete, once; an unfinished one is a waived state of item 3.\n   - **Rates.** A failed or slow rate read leaves the request unpriced, as CR-14 decided; this change adds no rate deadline.\n   - **Late rollout lines: not reconciled.** A record is priced only if it is complete at some drive's final read *and* above that drive's baseline. Both final reads run after the session is closed, and the close is what flushes the record (`AcpHeadlessRunner.resultOf`; the hosted recorder runs after close), so a late record is one the runtime writes after its own close.\n     - **Completes before the next drive's baseline read:** inside that baseline, filtered out, priced by no drive, not logged.\n     - **Completes after that baseline read:** priced once by the next drive.\n     - **No further drive:** absent from every session.\n     - No reconciliation exists; registering the loss as a risk is raised as an open question for the high-level design. It shows only offline, as the rollout's last cumulative total above the sum of its drives' stored request tokens.\n     - Both orderings are pinned in `acp-headless-runner-resume.spec.ts` and `acp-session.spec.ts`.\n5. **Rollback while two versions run.**\n   - Order: revert the producer (the two Codex files) first. Revert the readers only if no null row exists. The decision record is never reverted.\n   - A null row read by old code: old `requestOf` and the timing store would throw on `null.toISOString()` / `getTime()`. That is why readers ship before the producer and NOT NULL is never reinstated (D3, R1).\n   - Old producers alongside new readers are safe: they write non-null values, which the relaxed column accepts.\n   - No workflow, activity signature or history shape changes, so no replay marker or version bump.\n   - No column is unknown to either version; only its nullability differs.\n6. **Half-done work and its bound.**\n   - **Retention of the item-3 partial states is waived by the same accepted decision** (`dm-15-trace-persistence-best-effort`): they are kept until their parent is deleted, and no age-based finaliser or sweeper is added. Their lifecycle is the existing one: `model_requests` rows go only by foreign-key cascade from their `agent_sessions` or `activity_records` row (`onDelete: Cascade`, schema.prisma:1412–1413).\n   - **What does bound them is a count.** Each drive leaves at most one session row and one request batch, and drives per step are bounded by `workflow.agentStep.maximumAttempts` plus person-initiated resumes; a partial state never grows after its drive ends.\n   - **Turns** are bounded by age: the trace retention sweep (`sweepAgentTraces` → `deleteOlderThan`, PrismaAgentTraceRepository.ts:216) removes `agent_turns` past retention.\n   - **Nothing else is left behind:** no file, cursor, lease or retry queue. Parse state is bounded by the complete prefix and released after the read.\n   - Diagnostic lines are bounded by Loki retention (30 days on prod, 72 h elsewhere).\n\n### Observability\n\n1. **Log lines.** No new event name and no new logger. Rejected usage records and repeated response ids reuse `harness.state.line_skipped` (debug; `reader: 'codex.rollout'`, `bytes`, `err` with a fixed reason) through `getLogger()` in `state-read.ts`, so each line carries the correlation id. No line carries content, ids, tokens or personal data. `tokenCountOf`'s skip moves to the same fixed `invalid_json` reason. `requestsOfRollout` ignores an unterminated tail silently; `tokenCountOf` still logs it once per usage scan, as today.\n2. **Key moments, by path.**\n   - **Headless start:** `harness.run.start` (info; `model`, `attempt`, `purpose`, `activityType`, `effort`, `authMode`, prompt bytes, caps, `resume`), after `agent.session.start` from `BaseAgent`.\n   - **Headless success, in order:**\n     - `harness.run.end` (info), the runner's terminal wide event, written in `AcpHeadlessRunner.run`'s `finally` (AcpHeadlessRunner.ts:602–609) before the runner returns (`runEndFields`: `stopReason`, `prompts`, `toolCalls`, `submits`, `costUsd`, `inputTokens`, `outputTokens`, `cachedInputTokens`, `requests`, `provider`, `durationMs`). Its `costUsd` is the runner's own `totalCostUsd`, the harness-reported figure (null for Codex), not the API-equivalent estimate; its `requests` is the count the recorded session returned.\n     - `agent.requests.priced` (info), from `priceRun` inside `BaseAgent`'s `withPricedSession` after the runner returned (`route`, `requests`, `charged`, `estimated`, `free`, `unpriced`, `costUsd`, `durationMs`). This line, and the session row's `api_cost_usd` that `endSession` files next, are the post-pricing cost evidence. A pricing throw logs `agent.requests.pricing_failed` (warn, `route`, `err`) instead.\n     - `agent.session.end` (info; `sessionId`, `durationMs`, `status`, `reason` when the result failed), on `BaseAgent`'s return path only.\n     - The request rows are inserted afterwards by `ActivityExecutor.persistAgentTrace`; a failed insert logs `agent_trace.requests.persist.failed`.\n   - **Headless thrown failure, in order:** `harness.run.error` (error; Harness impact item 10), then `harness.run.end` with `stopReason: 'error'` from the same `finally`, then `agent.session.end.failed` (error; `sessionId`, `durationMs`, `err`, `failure`, base-agent.ts:83). The partial is then priced (`agent.requests.priced` or `agent.requests.pricing_failed`), the session filed as failed and the partial's rows written by `recordFailedRun`. A thrown run never writes `agent.session.end`. A cancelled drive writes `harness.run.cancelled` instead of `harness.run.error`.\n   - **Hosted:** the feature recorder writes `agent.requests.priced` (or `agent.requests.pricing_failed`) when it prices, and only failure lines otherwise (`agent_session.feature_run.start_failed`, `agent_session.feature_run.record_failed`, `agent_trace.requests.persist.failed`); `agent_session.terminated` marks the drop. No hosted start or end wide event exists, and this change adds none: its outcome on that path is the stored rows and the session's `api_cost_usd`, read with `pnpm cr:timing` or the session row.\n   - The story is read with `pnpm logs corr <id>` and `pnpm logs cr <id>`.\n3. **Spans.**\n   - **Headless:** the rollout parse and the insert run inside the Temporal activity span that `OpenTelemetryActivityInboundInterceptor` opens for the agent-step activity (`platform/infrastructure/otel/temporalInterceptors.ts`). No child span and no new attribute.\n   - **Hosted:** there is no enclosing span. `AcpSession` opens none, and `FeatureRunRecorder.finish` runs fire-and-forget after close, so at best it inherits the context of whatever closed the session (an HTTP close request's span) and on an idle reclaim or a terminal it has none. This change deliberately adds no span there: the work is one local file read and one insert, best-effort, its failures are logged, and nothing reads a span of it. This is a named deviation from `std.telemetry-conventions` item 4 for the hosted path.\n4. **What is counted.** Requests, tokens, estimated cost and unpriced count per Codex activity come from `model_requests`, `agent.requests.priced` and the existing unpriced counter. Codex model time reads 0 by design. No new metric.\n5. **Audit facts.** No fact, field or subject id in `@rogo/audit-events` changes, so no fixture line and no version bump. Captured request JSON may now hold `startedAt: null` as data, not a new field.\n6. **What an operator sees.** Codex estimates appear on the existing CR page cost, cr:timing and the Run audit cost panels. No new panel or alert.\n7. **A failure can be seen.**\n   - A Codex session on a known model whose cost stays NULL raises the unpriced counter and reads unpriced in cr:timing.\n   - Parse rejects show as `harness.state.line_skipped`.\n   - An unreadable rollout shows as `harness.state.unreadable` or the `*.recorded_session.unreadable` warns.\n   - A failed insert shows as `agent_trace.requests.persist.failed`.\n   - A missed null reader shows as the step's activity failure or a timing route 500 carrying its correlation id.\n   - The listed specs fail on index drift or manufactured timing.\n   - Not seen at runtime: a record the runtime writes after a drive's final read and before the next drive's baseline (Side effects item 4) is lost with no log line. It shows only offline, as the rollout's last cumulative total above the sum of its drives' stored request tokens; this gap is raised as an open question rather than claimed covered.\n8. **Volume.** The two scans each log a rejected line on their own:\n   - **Per `recordedSession` call:** one `readRollout`, then `usageOfRollout` and `requestsOfRollout` each scan it. A complete non-JSON line logs twice (once per scan); an invalid-count, bad-timestamp or repeated-response-id usage record logs once (only the request scan rejects it); a torn tail logs once (usage scan only).\n   - **Per headless drive:** up to two `recordedSession` calls (the resume baseline, only on a resumed drive, and the final read) plus one `planUsage` scan (`tokenCountOf` again), so at most five debug lines per malformed complete line and two per invalid usage record.\n   - **Per hosted session:** the resume baseline (`readBaseline`) and the finish read, so at most four and two.\n   - Typically none, since the pinned runtime writes valid lines. A case in `codex-harness.spec.ts` spies on `lineSkipped` and asserts these per-call counts for one malformed line and one invalid record.\n   - No span is added and no Loki label. Nothing outlives retention except the rows and the sealed record.\n\n### Rollout and rollback\n\n- Expand, then enable. The readers and storage group (agent.ts, schema, migration, trace store and fake, run sources, timing report and store) lands and deploys in api and worker before the producer group (`codex/rollout.ts`, `codex/launch-profile.ts`).\n- Old timestamped rows read unchanged throughout.\n- After the first null row: revert only the producer. Never reverse the migration, reinstate NOT NULL or back-fill starts; roll forward instead. The release note says so.\n\n### Docker objects\n\nThis design creates no Docker object, script or compose service.",
+  "diagrams": [],
+  "files": [
+    {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "status": "existing",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "codex"
+      ],
+      "change": [
+        "Adds `requestsOfRollout(text)`, turning each complete valid top-level token_usage_record into one ModelRequest with a null start.",
+        "Reads only newline-complete lines, so an unterminated tail is ignored even when it is valid JSON.",
+        "Model comes from the most recent preceding turn_context with the same turn_id, else null; it is kept exact and never taken from the run's model.",
+        "Uncached input is input − cached, and output includes reasoning once; counts must be finite non-negative integers with cached ≤ input, and the timestamp needs an explicit zone.",
+        "Request index is the 1-based order of accepted records, and a repeated accepted response id takes none; prompt index is first-seen turn_id order, and a record without one takes its own slot.",
+        "Skips and repeated ids go through `lineSkipped('codex.rollout', …)` with a fixed reason, never content; `tokenCountOf` passes the same fixed reason instead of the raw parse error.",
+        "`usageOfRollout` and `planUsageOfRollout` keep their results."
+      ],
+      "satisfies": [
+        "R1",
+        "D4",
+        "D5",
+        "D6"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+          "line": 58,
+          "justification": "Parses one rollout line and passes the raw JSON.parse error to lineSkipped on failure.",
+          "symbol": "tokenCountOf"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+          "line": 106,
+          "justification": "Returns the run's cumulative tokens from the last token_count; it stays the session total beside the new requests.",
+          "symbol": "usageOfRollout"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+          "line": 22,
+          "justification": "The existing scrubbed line-skip helper the new parser reuses for diagnostics.",
+          "symbol": "lineSkipped"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+          "justification": "The new per-record request parser this change adds.",
+          "symbol": "requestsOfRollout",
+          "proposed": true
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "status": "existing",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "codex"
+      ],
+      "change": [
+        "`recordedSession` returns `requests: requestsOfRollout(text)` instead of `[]`, beside the unchanged `usage: usageOfRollout(text)` from the same single read.",
+        "An absent rollout still returns null.",
+        "Command, env, files, configOptions, toolNames, resume, close and stateDir are unchanged."
+      ],
+      "satisfies": [
+        "R1",
+        "D7"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+          "line": 179,
+          "justification": "Reads the thread's rollout and returns its usage with an empty request list today.",
+          "symbol": "recordedSession"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+          "line": 150,
+          "justification": "The harness state folder under $DATA_DIR/harness/codex where the rollout lives; unchanged.",
+          "symbol": "stateDir"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/fixtures/codex/rollout-0.159.3.jsonl",
+      "status": "new",
+      "components": [
+        "P1"
+      ],
+      "areas": [
+        "api-test-kit"
+      ],
+      "change": [
+        "Adds a scrubbed rollout from the pinned 0.159.3 runtime: its turn contexts, eleven token_usage_records and its last cumulative token_count.",
+        "Thread, turn and response ids are replaced consistently and dates are rebased; counters, file order and relative gaps are kept.",
+        "No prompts, assistant text, tool inputs, paths, credentials or account data.",
+        "Edge cases are not in this file: the spec builds them as mutated copies, so the conservation check stays clean."
+      ],
+      "satisfies": [
+        "R1",
+        "D6"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/codex-harness.spec.ts",
+      "status": "existing",
+      "components": [
+        "P1",
+        "P2"
+      ],
+      "areas": [
+        "codex"
+      ],
+      "change": [
+        "Adds a `requestsOfRollout` describe that checks R3 first: on the fixture, eleven requests sum to the last token_count total (input 1,062,624, cached 862,720, output 1,811).",
+        "Asserts per-record uncached, cached and output, that reasoning is not added again, and the exact attributed model.",
+        "Asserts null model on a missing, later or other-turn context, and that a newer null context overrides an older known one.",
+        "Covers invalid JSON, missing, string, negative, fractional and non-finite counts, cached above input, and unzoned or invalid timestamps, each skipped with a fixed reason and no raw content.",
+        "Asserts prefix stability: appending lines and completing a tail never changes earlier indices, prompt slots or values; a repeated response id takes no index.",
+        "Asserts the profile's `recordedSession` returns these requests beside the unchanged usage from an on-disk rollout, and null for an absent one."
+      ],
+      "satisfies": [
+        "R1",
+        "D4",
+        "D5",
+        "D6",
+        "D7"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/agent-execution/codex-harness.spec.ts",
+          "justification": "The Codex adapter's existing unit spec, which covers its launch profile and rollout readers."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts",
+      "status": "existing",
+      "components": [
+        "P1",
+        "P2"
+      ],
+      "areas": [
+        "codex"
+      ],
+      "change": [
+        "Adds headless Codex runs through `AcpHeadlessRunner` against the fake ACP agent, with a temporary rollout on disk and the real profile callback.",
+        "Asserts the requests reach finalization with a null start.",
+        "Successful, cancelled and failed drives collect complete flushed records and ignore an unfinished tail."
+      ],
+      "satisfies": [
+        "R1",
+        "D7",
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts",
+          "justification": "The existing spec running the Codex launch profile through the shared ACP runner."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "status": "existing",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "agent-execution"
+      ],
+      "change": [
+        "Adds resume cases with generic indexed null-start requests: a resumed drive drops indices ≤ baseline and keeps a record that was half-written at baseline time and completed since.",
+        "Adds the late-record case: a record appended after drive 1's final read but before drive 2's baseline read is excluded from drive 2 (priced by no drive), and one appended after drive 2's baseline is priced once by drive 2.",
+        "Covers three appends and a repeated response id.",
+        "An empty baseline keeps every request, and an unreadable baseline over-counts but never drops (R6).",
+        "Keeps usage subtraction asserted separately from index subtraction."
+      ],
+      "satisfies": [
+        "D4",
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "line": 1539,
+          "justification": "Filters recorded requests to those above the pre-drive baseline index; exercised, not changed.",
+          "symbol": "sinceBaseline"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "line": 715,
+          "justification": "Reads a resumed drive's baseline from the current record when the drive opens; exercised, not changed.",
+          "symbol": "baselineOf"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/acp-session.spec.ts",
+      "status": "existing",
+      "components": [
+        "P2"
+      ],
+      "areas": [
+        "acp"
+      ],
+      "change": [
+        "Adds a hosted step-in case: a resumed `AcpSession` whose record gains a newly completed tail returns it once from `recordedRequests`, and excludes the earlier drive's requests.",
+        "Adds the hosted late-record case: a record completed before `readBaseline` runs is excluded by the baseline, and one completed after it is returned once.",
+        "Adds empty and unreadable baseline variants, against `FakeAcpAgent` and the real loopback tool host."
+      ],
+      "satisfies": [
+        "D4",
+        "D7"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "line": 523,
+          "justification": "Returns the hosted session's requests above its resume baseline; exercised, not changed.",
+          "symbol": "recordedRequests"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "line": 551,
+          "justification": "Reads the pre-drive request baseline on resume from the current record, warning when unreadable.",
+          "symbol": "readBaseline"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+      "status": "existing",
+      "components": [
+        "P2",
+        "P3"
+      ],
+      "areas": [
+        "agents"
+      ],
+      "change": [
+        "Adds subscription null-start requests through the real model-rate pricer and existing finalizer, asserting estimated provenance and that the session cost equals the stored-scale sum of request amounts.",
+        "Covers an exact model match, an unknown or null model, a missing cache rate, a failed rate read, ten-decimal rounding, a resumed subset and a partial failed run.",
+        "Asserts one unpriced retained request leaves the whole session unpriced (whole-run fallback, null for Codex)."
+      ],
+      "satisfies": [
+        "R1",
+        "D8"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+          "justification": "CR-14's spec of per-request pricing and session finalization."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "agents"
+      ],
+      "change": [
+        "`ModelRequest.startedAt` becomes `string | null`, null when the harness recorded no real start and never an epoch.",
+        "The comment says request index is the order when a start is missing.",
+        "Captured-turn and session starts stay required."
+      ],
+      "satisfies": [
+        "R2",
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "line": 450,
+          "justification": "The core request type every recorded session returns and the trace port stores.",
+          "symbol": "ModelRequest"
+        },
+        {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "line": 482,
+          "justification": "The request start, a required string today.",
+          "symbol": "startedAt"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/prisma/schema.prisma",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "database"
+      ],
+      "change": [
+        "`ModelRequest.startedAt` becomes `DateTime?` on started_at; the mapping, timestamptz type and (provider, started_at) index are unchanged."
+      ],
+      "satisfies": [
+        "R2",
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 1368,
+          "justification": "The model_requests table model.",
+          "symbol": "ModelRequest"
+        },
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 1396,
+          "justification": "started_at, a required timestamptz today.",
+          "symbol": "startedAt"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/prisma/migrations/20261104120000_model_request_start_nullable/migration.sql",
+      "status": "new",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "migrations"
+      ],
+      "change": [
+        "One `ALTER TABLE agent_execution.model_requests ALTER COLUMN started_at DROP NOT NULL`.",
+        "No row is rewritten, nothing is back-filled, and there is no down migration.",
+        "Applied on container start through the existing migration ledger; its timestamp moves later if a newer migration has landed."
+      ],
+      "satisfies": [
+        "D1",
+        "D3"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "traces"
+      ],
+      "change": [
+        "`recordRequests` writes a null start as NULL instead of `new Date(r.startedAt)`.",
+        "`requestOf` reads NULL back as null instead of calling `toISOString()` on it.",
+        "`listRequestsByOwner` orders by agentSessionId then requestIndex instead of startedAt, so null-start rows keep their place.",
+        "Historical timestamps and owner, token and price fields are serialised as before."
+      ],
+      "satisfies": [
+        "R2",
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+          "line": 123,
+          "justification": "Inserts a session's model requests, converting startedAt with new Date.",
+          "symbol": "recordRequests"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+          "line": 239,
+          "justification": "Maps a stored row back to the core request, calling toISOString on startedAt.",
+          "symbol": "requestOf"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+          "line": 203,
+          "justification": "Reads a feature owner's requests ordered by startedAt then requestIndex.",
+          "symbol": "listRequestsByOwner"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/shared/core/ports/__fakes__/FakeAgentTraceRepository.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "api-test-kit"
+      ],
+      "change": [
+        "`listRequestsByOwner` returns owned requests in agentSessionId, requestIndex order, the same as the Prisma adapter.",
+        "Null starts are already kept verbatim by the existing spread; the shared contract now proves it."
+      ],
+      "satisfies": [
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/shared/core/ports/__fakes__/FakeAgentTraceRepository.ts",
+          "line": 136,
+          "justification": "Returns a feature owner's requests in insertion order today.",
+          "symbol": "listRequestsByOwner"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/port-contracts/AgentTraceRepository.contract.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "suites"
+      ],
+      "change": [
+        "Adds a shared contract case recording mixed null-start and historical timestamped requests under both an activity owner and a feature owner.",
+        "Owner reads return a null start verbatim, never an epoch, in session/index order.",
+        "An activity-request assertion hook lets each runner check the stored rows."
+      ],
+      "satisfies": [
+        "R2",
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/port-contracts/AgentTraceRepository.contract.ts",
+          "justification": "The shared IAgentTraceRepository contract run against both the fake and Prisma."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/port-contracts/AgentTraceRepository.fake.spec.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "suites"
+      ],
+      "change": [
+        "Supplies the contract's activity-request assertion from the fake's stored requests and runs the mixed-start case."
+      ],
+      "satisfies": [
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/port-contracts/AgentTraceRepository.fake.spec.ts",
+          "justification": "Runs the trace repository contract against the in-memory fake."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/e2e/agent-execution/agent-trace-repository.contract.e2e.spec.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "traces"
+      ],
+      "change": [
+        "Supplies the contract's activity-request assertion with a direct database read that checks SQL NULL, historical dates and stored decimal costs.",
+        "Runs the mixed-start case against the migrated e2e database, which also proves the migration's DROP NOT NULL."
+      ],
+      "satisfies": [
+        "R2",
+        "D1",
+        "D3"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/e2e/agent-execution/agent-trace-repository.contract.e2e.spec.ts",
+          "line": 39,
+          "justification": "Runs the shared contract against the real Prisma adapter.",
+          "symbol": "PrismaAgentTraceRepository"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/record-agent-trace.spec.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "traces"
+      ],
+      "change": [
+        "Adds an activity-owned null-start request case through the capture seam, asserting the null start and every cost field reach the fake unchanged."
+      ],
+      "satisfies": [
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/agent-execution/record-agent-trace.spec.ts",
+          "justification": "Spec of the activity-owned trace recording path."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/agent-execution/record-agent-trace-owner.spec.ts",
+      "status": "existing",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "traces"
+      ],
+      "change": [
+        "Adds a feature-owned null-start request case through the shared capture seam, keeping its owner and estimated cost."
+      ],
+      "satisfies": [
+        "D1"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/agent-execution/record-agent-trace-owner.spec.ts",
+          "justification": "Spec of the feature-owned trace recording path."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts",
+      "status": "existing",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "run-record"
+      ],
+      "change": [
+        "The attempt's model-request query orders by agentSessionId then requestIndex instead of startedAt, the same order its turns query uses.",
+        "Rows stay generic JSON through `jsonRow`, so a null start is carried as null, no record version changes, and sealed records keep their bytes."
+      ],
+      "satisfies": [
+        "D2"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts",
+          "line": 163,
+          "justification": "The attempt's model-request findMany, ordered by startedAt today.",
+          "symbol": "modelRequest"
+        },
+        {
+          "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts",
+          "line": 42,
+          "justification": "Converts a row to generic JSON, keeping null as null.",
+          "symbol": "jsonRow"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/e2e/run-insights/run-sources-null-start.prisma.e2e.spec.ts",
+      "status": "new",
+      "components": [
+        "P4"
+      ],
+      "areas": [
+        "run-insights"
+      ],
+      "change": [
+        "Seeds an attempt with historical timestamped and null-start requests in two sessions, with request indices out of time order.",
+        "Asserts the source query returns them by session and request index, with null starts serialised as null.",
+        "Asserts a capture finalised before null-start rows existed keeps its bytes and digest."
+      ],
+      "satisfies": [
+        "D2",
+        "D3"
+      ],
+      "citations": []
+    },
+    {
+      "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+      "status": "existing",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "agent-interface"
+      ],
+      "change": [
+        "`RouteRequest.startedAt` becomes `Date | null`, which `RequestRow` inherits.",
+        "`intervalOf` returns null without a start, so overlap and the cross-CR comparison skip the request.",
+        "`spanOf` spans timed requests only and returns null when none has one, so `requestWindowOf` yields no window and `agentSpan` falls back to turns.",
+        "`routeBusyBetween` returns false when a window end is unknown, and `evictionOf` reads wait and same-stack overlap as unknown when either adjacent request has no start.",
+        "`requestStats` and `afterFirstSubmit` keep counts, tokens, failures, tool calls and cost and already add 0 ms through `msBetween`; tests pin this."
+      ],
+      "satisfies": [
+        "R2",
+        "D9",
+        "D10"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 407,
+          "justification": "The timing report's request shape with a required Date start.",
+          "symbol": "RouteRequest"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 801,
+          "justification": "Builds a request's interval from startedAt.getTime().",
+          "symbol": "intervalOf"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 888,
+          "justification": "Builds the busy window between two requests, falling back to startedAt.",
+          "symbol": "routeBusyBetween"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 904,
+          "justification": "Computes an eviction's wait and overlap from request starts.",
+          "symbol": "evictionOf"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 985,
+          "justification": "Spans a request set with Math.min over startedAt.",
+          "symbol": "spanOf"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 1300,
+          "justification": "Turns the own requests' span into the cross-CR query window.",
+          "symbol": "requestWindowOf"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 1383,
+          "justification": "An activity's agent-loop span, from requests or else the captured turns.",
+          "symbol": "agentSpan"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 1105,
+          "justification": "Sums model time, waits and totals per request set.",
+          "symbol": "requestStats"
+        },
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 1084,
+          "justification": "Counts requests, output and model time after the first submit.",
+          "symbol": "afterFirstSubmit"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrTiming.ts",
+      "status": "existing",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "agent-interface"
+      ],
+      "change": [
+        "`loadRouteRequests` filters `startedAt: { not: null, lte: … }`, so another CR's null-start row never enters this CR's window.",
+        "`loadRequests` passes the nullable start through unchanged."
+      ],
+      "satisfies": [
+        "D10"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrTiming.ts",
+          "line": 382,
+          "justification": "Selects other CRs' requests on the same providers whose start falls in the window.",
+          "symbol": "loadRouteRequests"
+        },
+        {
+          "path": "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrTiming.ts",
+          "line": 346,
+          "justification": "Loads this CR's model_requests, including startedAt.",
+          "symbol": "loadRequests"
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/unit/change-requests/agent-interface/cr-timing.spec.ts",
+      "status": "existing",
+      "components": [
+        "P5"
+      ],
+      "areas": [
+        "agent-interface"
+      ],
+      "change": [
+        "Adds the R2 example: a ten-minute tool gap between two null-start calls adds 0 ms of model, generation and wait time and no overlap.",
+        "Mixed timed and untimed requests keep every count, token and cost total, and time comes from the timed ones only.",
+        "Null-start requests produce no route window, overlap or eviction timing, while eviction is still detected from tokens.",
+        "After-submit request and output counts survive with 0 ms.",
+        "An all-null activity takes its agent loop from turns, and reads unknown with no turns."
+      ],
+      "satisfies": [
+        "R2",
+        "D9",
+        "D10"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/unit/change-requests/agent-interface/cr-timing.spec.ts",
+          "justification": "The timing report's unit spec."
+        }
+      ]
+    },
+    {
+      "path": "apps/api/test/e2e/change-requests/cr-timing.prisma.e2e.spec.ts",
+      "status": "existing",
+      "components": [
+        "P3",
+        "P5"
+      ],
+      "areas": [
+        "agent-interface"
+      ],
+      "change": [
+        "Seeds mixed-start requests in two CRs on a shared provider and verifies own totals keep null-start rows while route overlap excludes them.",
+        "Verifies an all-null-start CR creates no cross-CR request window and takes its agent loop from captured turns."
+      ],
+      "satisfies": [
+        "R2",
+        "D9",
+        "D10"
+      ],
+      "citations": [
+        {
+          "path": "apps/api/test/e2e/change-requests/cr-timing.prisma.e2e.spec.ts",
+          "justification": "The timing store's Prisma e2e spec."
+        }
+      ]
+    },
+    {
+      "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+      "status": "new",
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "decisions"
+      ],
+      "change": [
+        "Records the person's accepted waiver (2026-11-04): trace persistence of request rows and turns is best-effort, so its partial states are kept, not repaired.",
+        "Frontmatter: id dm-15-trace-persistence-best-effort, crNumber 15, status accepted, reversibility two_way, areas [traces, agents], tags [side-effects, waiver], date 2026-11-04, in the same shape as the other dm-15 records.",
+        "Context: a crash or failed insert can leave a session with cost but no request rows, request rows without turns, or hosted request rows under a session left active; this predates CR-15 and is harness-neutral.",
+        "Decision: these states are kept until their parent session or activity row is deleted; no reconciliation, finaliser or age-based sweeper is added; failures stay visible as agent_trace.requests.persist.failed.",
+        "Consequences: check.side-effects items 3 and 6 are waived for exactly these states; the session cost stays correct or NULL, never guessed; durable trace finalization is a separate change."
+      ],
+      "satisfies": [],
+      "citations": []
+    }
+  ],
+  "otherArtifacts": [
+    {
+      "kind": "doc",
+      "name": "Release note: CR-15 rollback boundary",
+      "change": [
+        "Once a null request start exists, only the Codex producer is reverted; the relaxed column and null-safe readers stay.",
+        "It names the minimum null-safe reader build for api and worker before the producer is enabled.",
+        "NOT NULL is never reinstated and starts are never back-filled; going further back rolls forward with a fix (R1, D3)."
+      ],
+      "components": [
+        "P3"
+      ],
+      "areas": [
+        "migrations"
+      ]
+    }
+  ],
+  "functionalAreas": [
+    {
+      "status": "existing",
+      "functionalAreaId": "codex",
+      "role": "primary",
+      "reason": "The rollout request parser, the launch profile's recorded session and their two specs are the Codex adapter's own."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "agent-interface",
+      "role": "touched",
+      "reason": "The timing report, the CR timing store and their specs handle null-start requests."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "agents",
+      "role": "touched",
+      "reason": "The core ModelRequest type carries the nullable start, and the finalizer pricing spec proves estimated sums."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "traces",
+      "role": "touched",
+      "reason": "The trace store round-trips a null start; its e2e contract run and both recording-path specs prove it."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "database",
+      "role": "touched",
+      "reason": "The Prisma schema's request start becomes optional."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "migrations",
+      "role": "touched",
+      "reason": "One additive migration drops NOT NULL on started_at; the release note on its rollback boundary sits with it."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "run-record",
+      "role": "touched",
+      "reason": "The run record's source query in run-insights/infrastructure orders requests by session and request index."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "run-insights",
+      "role": "touched",
+      "reason": "The new run-sources-null-start.prisma.e2e.spec.ts sits under apps/api/test/e2e/run-insights/, which the code map gives to run-insights; no run-record entry names it."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "api-test-kit",
+      "role": "touched",
+      "reason": "The scrubbed rollout fixture and the fake trace repository's ordering land here."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "acp",
+      "role": "touched",
+      "reason": "The hosted-session resume case lands in acp-session.spec.ts; no shared ACP source changes."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "agent-execution",
+      "role": "touched",
+      "reason": "acp-headless-runner-resume.spec.ts is not listed by the acp entry, so it inherits apps/api/test/unit/agent-execution/'s area; it gains the headless resume cases."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "suites",
+      "role": "touched",
+      "reason": "The trace repository's shared port contract and its fake runner live under test/port-contracts/ and gain the mixed-start case."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "decisions",
+      "role": "touched",
+      "reason": "The person's accepted waiver for best-effort trace persistence is recorded under _rogo/decisions/, which the code map gives to decisions."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cross-domain-specs",
+      "role": "touched",
+      "reason": "The CR-14 cost baseline constrains accounting deltas to the Codex session.",
+      "unusedReason": "cost-baseline.spec.ts's Codex session is a stored session row without requests, so no pinned output moves and no file lands here."
+    }
+  ],
+  "droppedFunctionalAreas": [],
+  "interfaceChanges": [
+    {
+      "name": "ModelRequest.startedAt nullable",
+      "change": "ModelRequest.startedAt: string → string | null. Writers that know a start keep setting it; recorded-session and trace ports inherit the type. No HTTP route, body or status changes.",
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "line": 450,
+          "justification": "The core request type every recorded session returns.",
+          "symbol": "ModelRequest"
+        }
+      ]
+    },
+    {
+      "name": "Codex recordedSession returns requests",
+      "change": "The Codex LaunchProfile.recordedSession returns parsed requests instead of []; the RecordedSession shape and LaunchProfile fields are unchanged.",
+      "citations": [
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+          "line": 179,
+          "justification": "The Codex profile's recorded-session callback, returning an empty request list today.",
+          "symbol": "recordedSession"
+        }
+      ]
+    },
+    {
+      "name": "Timing RouteRequest.startedAt nullable",
+      "change": "RouteRequest.startedAt (and so RequestRow's): Date → Date | null. A null start has no interval, span or window.",
+      "citations": [
+        {
+          "path": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "line": 407,
+          "justification": "The timing report's request shape.",
+          "symbol": "RouteRequest"
+        }
+      ]
+    }
+  ],
+  "dataModelChanges": [
+    {
+      "name": "agent_execution.model_requests.started_at nullable",
+      "change": "Additive DROP NOT NULL, no row rewritten, index unchanged. Read by the trace store (null-safe mapping, session/index order), the CR timing store (cross-CR query excludes NULL) and run capture; snapshot and baseline cost reads select no start.",
+      "citations": [
+        {
+          "path": "apps/api/prisma/schema.prisma",
+          "line": 1396,
+          "justification": "started_at on ModelRequest, a required timestamptz today.",
+          "symbol": "startedAt"
+        },
+        {
+          "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+          "line": 239,
+          "justification": "Maps stored rows to the core request shape.",
+          "symbol": "requestOf"
+        }
+      ]
+    },
+    {
+      "name": "Captured attempt modelRequests order",
+      "change": "New captures may hold startedAt: null in unchanged generic request JSON, ordered by agentSessionId and requestIndex. Existing captures, the record version and sealed digests are unchanged.",
+      "citations": [
+        {
+          "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts",
+          "line": 163,
+          "justification": "The attempt's request query, ordered by startedAt today.",
+          "symbol": "modelRequest"
+        }
+      ]
+    }
+  ],
+  "verification": [
+    {
+      "requirementId": "R1",
+      "method": "test",
+      "shape": "example",
+      "strategy": "Fixture conservation (eleven records sum to the last total) with per-record tokens and model; the profile's recordedSession carries them; a headless Codex run and the real pricer give estimated rows whose stored-scale sum is the session cost. Local scratch run on headless-codex-gpt-6-luna as demonstration.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/codex-harness.spec.ts",
+        "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts",
+        "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "R2",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "Null starts round-trip the trace store as null, and every timing path adds 0 ms and builds no interval for them, including across a ten-minute tool gap, while keeping totals.",
+      "specs": [
+        "apps/api/test/e2e/agent-execution/agent-trace-repository.contract.e2e.spec.ts",
+        "apps/api/test/unit/change-requests/agent-interface/cr-timing.spec.ts",
+        "apps/api/test/e2e/change-requests/cr-timing.prisma.e2e.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D1",
+      "method": "test",
+      "shape": "protocol",
+      "strategy": "Shared contract case, run against the fake and Prisma, with both owner kinds: SQL NULL written, null read back beside historical stamps, never an epoch. Both capture paths keep the null start.",
+      "specs": [
+        "apps/api/test/port-contracts/AgentTraceRepository.fake.spec.ts",
+        "apps/api/test/e2e/agent-execution/agent-trace-repository.contract.e2e.spec.ts",
+        "apps/api/test/unit/agent-execution/record-agent-trace.spec.ts",
+        "apps/api/test/unit/agent-execution/record-agent-trace-owner.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D2",
+      "method": "test",
+      "shape": "lifecycle",
+      "strategy": "Capture of mixed historical and null-start rows in session/index order; a capture finalised earlier keeps its bytes and digest.",
+      "specs": [
+        "apps/api/test/e2e/run-insights/run-sources-null-start.prisma.e2e.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D3",
+      "method": "inspection",
+      "shape": "lifecycle",
+      "strategy": "Plan review checks that the migration and every null-safe reader sit in a phase before the Codex rollout.ts/launch-profile.ts phase, that the migration holds only DROP NOT NULL, and that the release note forbids reverting past the readers. The mixed-reader database specs run on the reader phase.",
+      "specs": [
+        "apps/api/test/e2e/agent-execution/agent-trace-repository.contract.e2e.spec.ts",
+        "apps/api/test/e2e/run-insights/run-sources-null-start.prisma.e2e.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D4",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "For each complete fixture prefix, appending records or completing a tail keeps earlier indices and prompt slots identical; repeated response ids take no index; headless and hosted resumes exclude earlier drives and keep newly completed records.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/codex-harness.spec.ts",
+        "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+        "apps/api/test/unit/agent-execution/acp-session.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D5",
+      "method": "test",
+      "shape": "example",
+      "strategy": "A preceding same-turn context gives the model; a newer null context overrides it; a missing, later or other-turn context gives null, never the configured model.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/codex-harness.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D6",
+      "method": "test",
+      "shape": "example",
+      "strategy": "Uncached = input − cached and reasoning not added again; malformed JSON, invalid counts and bad or unzoned timestamps are skipped with fixed-reason diagnostics; an unterminated tail is ignored until complete.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/codex-harness.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D7",
+      "method": "test",
+      "shape": "protocol",
+      "strategy": "The real profile callback reads the rollout once and returns usage plus requests, and both shared ACP accounting paths receive them; diff inspection shows no harnesses/acp/ source change.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/codex-harness.spec.ts",
+        "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts",
+        "apps/api/test/unit/agent-execution/acp-session.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D8",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "All requests priced: the session cost equals their ten-decimal stored sum. One unpriced: the whole-run fallback. Resumed drives and partial failures sum only their own retained requests.",
+      "specs": [
+        "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+        "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts",
+        "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D9",
+      "method": "test",
+      "shape": "invariant",
+      "strategy": "Null-start requests keep counts, tokens, cost, failures and after-submit counts while forming no model-time, wait, overlap, route-window, eviction or span interval.",
+      "specs": [
+        "apps/api/test/unit/change-requests/agent-interface/cr-timing.spec.ts",
+        "apps/api/test/e2e/change-requests/cr-timing.prisma.e2e.spec.ts"
+      ]
+    },
+    {
+      "requirementId": "D10",
+      "method": "test",
+      "shape": "example",
+      "strategy": "An all-null activity falls back to captured-turn endpoints, else reads unknown; another CR's null-start row never enters this CR's route window query.",
+      "specs": [
+        "apps/api/test/unit/change-requests/agent-interface/cr-timing.spec.ts",
+        "apps/api/test/e2e/change-requests/cr-timing.prisma.e2e.spec.ts"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "question": "A Codex record written after a drive's final read but before the next drive's baseline is priced by no drive and not logged. Should the high-level design register this as a risk or add reconciliation?",
+      "owner": "design",
+      "blocking": false
+    }
+  ],
+  "documentConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:179",
+          "locators": [
+            "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+          ],
+          "judgeReply": "The obligation binds what this change makes a harness out of. The only harness code it edits is Codex's recordedSession at launch-profile.ts:179 and its rollout reader, both inside the adapter, which is part five. Harness impact 1 names the other four parts as left alone, so the change adds no sixth part. Re-proving how Codex's existing five parts were built is not something this accounting change does or alters."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts:395",
+          "locators": [
+            "packages/api-schemas/src/agent-execution/agent.ts:43"
+          ],
+          "judgeReply": "agent.ts:43-44 is the single schema in @rogo/api-schemas, with `HarnessId = z.infer<typeof harnessIdSchema>`. execution-profile.ts:395 imports that schema and asserts a declaration for every member at import. This change adds no id, no second enumeration and no import from a package into an app (its files are listed), so none of those properties moves."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "The obligation binds what this change names. Item 1 places every Codex line in harnesses/codex/ (rollout.ts, launch-profile.ts), item 3 states the shared trace store, run record and timing changes read no harness id, and the file list holds no other file that names a harness; existing ids elsewhere are not this change's to re-prove."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1020",
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:527"
+          ],
+          "judgeReply": "The harness this change edits is driven by the shared AcpHeadlessRunner (line 1020) and AcpSession (line 527), and both call the LaunchProfile's recordedSession (launch-profile.ts:146). That field is the only one this change fills for Codex. No session, runner or LaunchProfile field is added, so the shared driver stays the only driver."
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:162"
+          ],
+          "judgeReply": "This change writes, tracks, mounts and edits no harness configuration at all; it only reads the rollout. Codex's existing per-run configuration is CODEX_CONFIG, built fresh in env() for each spawn and gone with the child process — nothing is kept on disk, tracked or mounted — so the 'written fresh per run, kept nowhere else' guarantee holds, and an empty files() simply means no file needs removing. Changing that existing mechanism is outside this accounting change."
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "apps/api/src/models/core/domain/providers/route.ts:45",
+          "judgeReply": "route.ts is where a route is parsed, and the cited field is the one place that names which ROGO_PROVIDER_<ID>_KEY variable belongs to that route; 'read by whoever sends the request' means the adapter reads exactly the variable the parsed route names when it sets that one key back into its child, which is the strip-and-restore the obligation describes, not a second parser. Either way this change adds no route, reads no ROGO_PROVIDER_* variable and builds no child environment (Codex has no route), so it leaves that arrangement exactly as it is."
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150",
+          "judgeReply": "Codex's persistent folder is <dataDir>/harness/codex (line 150), where the rollout lives because resume reads it. This change only reads that rollout and writes nothing there or anywhere else; its parse state is in memory for one call. So it adds nothing to what survives a container recreation."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts:46",
+          "judgeReply": "The runtime is found by the marker walk (findHarnessRoot, line 46). This change has no harness-runtimes path, lockfile, install script, import of a runtime or mount on its file list, so the runtime's self-containment is exactly what it is today."
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:173",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:110",
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:188"
+          ],
+          "judgeReply": "The cited host binds loopback (110), compares the per-session token in constant time (173) and answers 404 otherwise (188). This change does not edit SessionToolHttpHost or how sessions register with it, so its path, token and listener behaviour are unchanged."
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:500",
+          "judgeReply": "The cited lines are the close path, the one place AcpSession resolves a parked owner ask early: each pending ask resolves `pending: true` with its still-open question ids, which is the close/reclaim behaviour the obligation names; outside it the ask waits for its answers. This change edits neither awaitOwnerAnswer nor this close path nor any other host (Harness impact item 13, 'Owner questions'), so the behaviour across hosts is exactly what it is today."
+        },
+        {
+          "n": 11,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 13 states 'No submit handler or tool handler is added or edited.' The obligation constrains gates a change adds or edits; this change adds and edits none, so where every gate lives and how its throw reaches the model is exactly as today."
+        },
+        {
+          "n": 12,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 13 states 'The composition root is not edited, so no harness registration changes', and item 5 that no environment variable is added. With registration untouched and no variable added, this change cannot gate a harness into existence."
+        },
+        {
+          "n": 13,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 13 states 'How and where a session resumes is not edited; it still resumes only within its change request and on its worktree.' The change only reads the rollout a resume appends to; it adds no resume path, so the scoping is unchanged."
+        },
+        {
+          "n": 14,
+          "status": "not_applicable",
+          "reason": "Harness impact item 13 states no execution profile, catalog entry, mode declaration or assignment changes; every file on the list is the Codex adapter, a harness-neutral request reader or a spec, so which harness runs headless is outside this change."
+        }
+      ]
+    },
+    {
+      "documentId": "check.harness-change",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 5 names the variables added (none), confirms no settings file is tracked, mounted or copied, and says truthfully where Codex's per-run document is built. The checklist asks the design to say so; Codex's existing profile builds CODEX_CONFIG in env(run, parent) and this change touches neither env nor files, so stating that fact is the answer, not a breach the change introduces."
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "The item forbids claiming fields a line does not carry. Item 10 names per mode the line a failure produces and the one alert, read from today's emitters, and says where they differ from the checklist's example shapes (no top-level reason; hosted lines carry logFields()). Correcting the example to the real code is what the item asks."
+        },
+        {
+          "n": 11,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 11 names the AcpSession spec case against FakeAcpAgent, the smoke command and its expected PASS output, and states 'Only the rig can show a real resumed Codex drive priced on a live subscription.' Item 12 of the same section names cr:test on develop as that rig and release gate."
+        },
+        {
+          "n": 12,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact",
+          "judgeReply": "Item 12 states 'pnpm check:all is necessary for the finished change, and cr:test on develop is the release gate', that the headless path's accounting output changes for Codex, and that 'cr:test seeds holding Codex sessions captured before this change are stale as cost evidence and are rebuilt or run without --from'."
+        }
+      ]
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "status": "holds",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+    },
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "No route is added or edited: the files are the Codex adapter, trace store, run sources, timing report and store and their specs, none a feature router, and none records a caller."
+        }
+      ]
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "status": "holds",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Functional area coverage",
+          "judgeReply": "The section names each shared type, caller and test by file and the entry it lands in: the shared type (core ModelRequest) in agents, the callers (trace store, run sources, timing report and store) in traces, run-record and agent-interface, and every spec in its mapped entry including the two inherited placements. Each touched entry's reason is carried on its functionalAreas entry, rendered in the Functional areas section."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Functional area coverage"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Functional area coverage"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Functional area coverage"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Functional area coverage"
+        }
+      ]
+    },
+    {
+      "documentId": "check.side-effects",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects",
+          "judgeReply": "Every crash point is named with who notices, what re-runs and what it finds (e.g. 'Crash before endSession: who notices — the agent-step heartbeat timeout fails the attempt. What re-runs — ... a person's resume, or a further Temporal attempt'; the migration re-applied from the _prisma_migrations ledger). For the three trace leftovers, the recovery is not repair: the person explicitly accepted a waiver on 2026-11-04 (ask 0558a88e), recorded by this change as the accepted decision dm-15-trace-persistence-best-effort. These states predate CR-15, are harness-neutral, and the session cost stays correct or NULL in each."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects",
+          "judgeReply": "Item 4 names the timeouts: 'bounded by workflow.agentStep.startToCloseTimeoutMs (default 7 200 000 ms = 2 h, range 30 min–24 h) and workflow.agentStep.heartbeatTimeoutMs (default 90 000 ms)'. It says what a late result does: 'Temporal discards the late attempt's result; its rows stay as that session's facts, neither applied to the re-run nor reconciled', because they land under their own agentSessionId. Hosted has no deadline (fire-and-forget recorder.finish, writes land once). Late rollout lines are explicitly not reconciled, with each ordering stated and pinned in acp-headless-runner-resume.spec.ts and acp-session.spec.ts."
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects",
+          "judgeReply": "Item 5 states the order: 'revert the producer (the two Codex files) first. Revert the readers only if no null row exists.' New row read by old code: old requestOf and the timing store would throw on a null start, so readers ship before the producer and NOT NULL is never reinstated (D3, R1). Old producers beside new readers are safe (non-null values). Workflow replay: 'No workflow, activity signature or history shape changes, so no replay marker or version bump.' Columns: 'No column is unknown to either version; only its nullability differs.'"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects",
+          "judgeReply": "Item 6 names what removes leftovers and what triggers it: model_requests rows go by foreign-key cascade when their agent_sessions or activity_records row is deleted; turns by the age-based trace retention sweep (sweepAgentTraces → deleteOlderThan). It names a count bound: 'Each drive leaves at most one session row and one request batch, and drives per step are bounded by workflow.agentStep.maximumAttempts plus person-initiated resumes'. Keeping the partial states until their parent is deleted, without an age-based sweep, is what the person accepted as a waiver on 2026-11-04 (decision dm-15-trace-persistence-best-effort, recorded by this change)."
+        }
+      ]
+    },
+    {
+      "documentId": "check.observability-design",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability",
+          "judgeReply": "Item 2 names the events for every path this change reaches: headless start (harness.run.start, agent.session.start), outcome (harness.run.end, agent.requests.priced, agent.session.end) and failure (harness.run.error, agent.session.end.failed, agent.requests.pricing_failed, agent_trace.requests.persist.failed); hosted pricing outcome agent.requests.priced and its failure lines. The hosted session's lack of a start/end wide event is pre-existing ACP session behaviour this accounting change does not touch; the obligation asks the design to name the events, and it names honestly what exists rather than inventing one, with the hosted outcome readable from the stored rows."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability",
+          "judgeReply": "The obligation is to say whether the new work runs under an existing span or needs its own, and which attributes it sets. Item 3 says exactly that per path: headless runs under the existing Temporal activity span with no new attribute; hosted runs inside the existing fire-and-forget recorder, which has no span today, and the change deliberately adds none, named as a deviation with its reason (one file read and one insert, failures logged). Stating the answer, including a named deviation, is what the obligation asks for."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability",
+          "judgeReply": "What is worth counting (requests, tokens, estimated cost, unpriced runs) is named with its source. The rate of unpriced runs comes from the existing app metric rogo_activity_unpriced_total. Per-request tokens and cost are stored facts in model_requests, read by cr:timing and the Run audit. No new metric is needed."
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability",
+          "judgeReply": "Item 7 names the log line or signal for each failure this change introduces: unpriced counter and cr:timing for a NULL cost, harness.state.line_skipped for parse rejects, harness.state.unreadable and *.recorded_session.unreadable for unreadable rollouts, agent_trace.requests.persist.failed for inserts, activity failure for a missed null reader. The one unlogged case, a record the runtime writes after its own close, is a property of the existing shared resume baseline (sinceBaseline/readBaseline, unchanged) that equally drops such a record's usage today; the design states it openly with its offline signal and raises it as an open question for the high-level design rather than claiming coverage it lacks or inventing a new risk."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability",
+          "judgeReply": "Item 8's closing bullet in the same cited section states \"No span is added and no Loki label. Nothing outlives retention except the rows and the sealed record.\", and its preceding bullets give the line volume (at most five debug lines per malformed line per headless drive, typically none). Side effects item 6 adds that diagnostic lines are bounded by Loki retention, 30 days on prod and 72 h elsewhere."
+        }
+      ]
+    },
+    {
+      "documentId": "rule.audit-emit-never-fails-step",
+      "status": "holds",
+      "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed"
+    },
+    {
+      "documentId": "rule.log-through-getlogger",
+      "status": "holds",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "harness-runtimes/codex is not on the file list; no pin or package file changes."
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No runtime dependency is added or bumped; the file list holds no harness-runtimes path or lockfile."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "No install script is added or edited; none is on the file list."
+        },
+        {
+          "n": 4,
+          "status": "not_applicable",
+          "reason": "No install or verify command is added; harnesses:verify and harnesses:install are not on the file list."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "Runtime discovery (harness-root.ts) is not on the file list."
+        },
+        {
+          "n": 6,
+          "status": "not_applicable",
+          "reason": "No runtime version bump; the pin stays at codex-acp 2.1.1 with CLI 0.159.3."
+        },
+        {
+          "n": 7,
+          "status": "not_followed",
+          "reason": "The parser extends the existing harnesses/codex/rollout.ts, which launch-profile.ts already imports (line 27: import { planUsageOfRollout, readRollout, rolloutPath, usageOfRollout } from './rollout.js'), rather than growing the profile file; no session or runner is added."
+        },
+        {
+          "n": 8,
+          "status": "not_applicable",
+          "reason": "command() (launch-profile.ts:153, assertHarnessInstalled) is unchanged."
+        },
+        {
+          "n": 9,
+          "status": "not_applicable",
+          "reason": "env(run, parent) (launch-profile.ts:155) is unchanged; no key or variable is added."
+        },
+        {
+          "n": 10,
+          "status": "not_applicable",
+          "reason": "files (launch-profile.ts:162, files: () => []) is unchanged; nothing new is written per run."
+        },
+        {
+          "n": 11,
+          "status": "not_applicable",
+          "reason": "configOptions (launch-profile.ts:165) are unchanged."
+        },
+        {
+          "n": 12,
+          "status": "not_applicable",
+          "reason": "The tool-name map (launch-profile.ts:172, CODEX_TOOL_NAMES) is unchanged."
+        },
+        {
+          "n": 13,
+          "status": "not_applicable",
+          "reason": "resume and close (launch-profile.ts:173-174) are unchanged."
+        },
+        {
+          "n": 14,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts:150"
+        },
+        {
+          "n": 15,
+          "status": "holds",
+          "locator": "apps/api/test/unit/agent-execution/acp-session.spec.ts",
+          "locators": [
+            "apps/api/test/_helpers/acp/FakeAcpAgent.ts"
+          ]
+        },
+        {
+          "n": 16,
+          "status": "not_applicable",
+          "reason": "No runtime folder is on the file list."
+        },
+        {
+          "n": 17,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Harness impact"
+        }
+      ]
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "Observability item 5 states no audit fact is emitted, added or changed; no file on the list calls getAuditEmitter."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "No packages/audit-events file is on the list; no type, field or fixture changes."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "No Grafana datasource, role or view file is on the list."
+        },
+        {
+          "n": 6,
+          "status": "not_applicable",
+          "reason": "Observability item 3: no new span; parsing runs under the existing activity or session span."
+        },
+        {
+          "n": 7,
+          "status": "not_applicable",
+          "reason": "No docker/grafana/provisioning file is on the list."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        }
+      ]
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts:30"
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 4,
+          "status": "not_followed",
+          "reason": "Headless parsing and inserts run under the existing Temporal activity span with no new span. The hosted path's FeatureRunRecorder.finish runs fire-and-forget after close with no enclosing span, and this change deliberately adds none: it is one local read and one best-effort insert whose failures are logged, and nothing reads a span of it (Observability item 3)."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "Observability item 4: no new metric, exporter or scrape job."
+        },
+        {
+          "n": 6,
+          "status": "not_applicable",
+          "reason": "No audit fact is emitted by any file on the list."
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 8,
+          "status": "not_applicable",
+          "reason": "No dashboard or alert file is on the list."
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Observability"
+        },
+        {
+          "n": 10,
+          "status": "not_applicable",
+          "reason": "No port, compose file or listener is on the list."
+        }
+      ]
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "not_applicable",
+          "reason": "The Docker objects section states this design creates no Docker object."
+        },
+        {
+          "n": 2,
+          "status": "not_applicable",
+          "reason": "No Docker object, compose service or image is created, so nothing is labelled."
+        },
+        {
+          "n": 3,
+          "status": "not_applicable",
+          "reason": "Nothing was started, so nothing needs removing."
+        },
+        {
+          "n": 4,
+          "status": "not_applicable",
+          "reason": "No script or compose file creating Docker objects is on the file list."
+        },
+        {
+          "n": 5,
+          "status": "not_applicable",
+          "reason": "No content-addressed image is built."
+        }
+      ]
+    }
+  ],
+  "weakestPoints": [
+    {
+      "text": "The waiver decision file is added by this change; until the developer writes it, the side-effects #3/#6 answers rest on the person's recorded answer (ask 0558a88e).",
+      "obligationIds": [
+        "check.side-effects#3",
+        "check.side-effects#6"
+      ]
+    },
+    {
+      "text": "Late rollout records written after close and before the next baseline are priced by no drive; raised as a non-blocking open question."
+    },
+    {
+      "text": "Repeated response ids are counted once; if the pinned fixture shows separate billed calls, A4 returns (R3)."
+    }
+  ],
+  "fixes": [
+    {
+      "part": "narrative side-effects",
+      "entries": [
+        "reviewer:detailed_design:check.side-effects#3",
+        "reviewer:detailed_design:check.side-effects#6"
+      ],
+      "reason": "Items 3 and 6 now rest on the person's accepted waiver for best-effort trace persistence (asked and answered this run), name each crash point's detection and re-run, and state the count bound and cascade lifecycle the waiver keeps."
+    },
+    {
+      "part": "file _rogo/decisions/dm-15-trace-persistence-best-effort.md",
+      "entries": [
+        "reviewer:detailed_design:check.side-effects#3",
+        "reviewer:detailed_design:check.side-effects#6"
+      ],
+      "reason": "The waiver the person accepted must exist as an accepted record in _rogo/decisions/; this change adds it so the side-effects answers cite a real decision."
+    },
+    {
+      "part": "functionalAreas",
+      "entries": [
+        "reviewer:detailed_design:check.side-effects#3",
+        "reviewer:detailed_design:check.side-effects#6"
+      ],
+      "reason": "The new decision file lands in the decisions functional area, which must be on the list as a touched entry."
+    }
+  ],
+  "depth": "full",
+  "analyses": {
+    "failureMatrix": [
+      {
+        "dependency": "Codex rollout file read",
+        "mode": "timeout",
+        "behavior": "The read is a local file read inside the existing finalization, with no timeout of its own; a hung read is bounded by the activity's existing timeout, which fails the attempt as today.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No new deadline; the existing activity timeout and failed-attempt path apply, and no partial request list is persisted from an unfinished read."
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+            "line": 128,
+            "justification": "Reads the thread's rollout file from the Codex state folder.",
+            "symbol": "readRollout"
+          }
+        ]
+      },
+      {
+        "dependency": "Codex rollout file read",
+        "mode": "error",
+        "behavior": "An absent rollout returns null as today; any other read error logs harness.state.unreadable and yields no requests, so the session falls to the existing whole-run fallback.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "absentOrWarn keeps today's behaviour: no guessed requests, the session reads unpriced, and the warn line names the reader and path."
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts",
+            "line": 12,
+            "justification": "Treats an absent state file as null and logs any other read error as a warning.",
+            "symbol": "absentOrWarn"
+          }
+        ]
+      },
+      {
+        "dependency": "Codex rollout file read",
+        "mode": "partial_failure",
+        "behavior": "Malformed, invalid-count or bad-timestamp records are skipped and diagnosed; an unterminated tail is ignored until complete; a repeated response id takes no index. The retained subset may price below the session total.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D6"
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts",
+            "line": 29,
+            "justification": "Logs a skipped state line with its byte length and reason, never its content.",
+            "symbol": "lineSkipped"
+          }
+        ]
+      },
+      {
+        "dependency": "Resume baseline read (headless and hosted)",
+        "mode": "timeout",
+        "behavior": "The baseline is read from the same local rollout under the existing activity or session timeout; nothing new waits.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No new deadline; a timed-out attempt fails through the existing path and the next drive reads the baseline again."
+        }
+      },
+      {
+        "dependency": "Resume baseline read (headless and hosted)",
+        "mode": "error",
+        "behavior": "An unreadable baseline is treated as zero with a warning, so earlier requests are included again — an over-count, never a drop.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R6"
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "line": 551,
+            "justification": "Reads the resumed session's earlier maximum request index, warning and leaving no baseline when unreadable.",
+            "symbol": "readBaseline"
+          }
+        ]
+      },
+      {
+        "dependency": "Resume baseline read (headless and hosted)",
+        "mode": "partial_failure",
+        "behavior": "Both baselines re-read the current rollout when the drive opens. A record still half-written at that read takes no index then and is priced once by this drive when complete. A record that completed after the previous drive's final read but before this baseline is inside the baseline's maximum, so it is filtered out and priced by no drive; that loss is not recovered.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Final reads run after close, which flushes the record, so only records written after close are exposed. Both orderings are pinned in the resume specs; reconciliation or a registered risk is raised as an open question."
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+            "line": 1539,
+            "justification": "Drops recorded requests at or below the baseline's maximum index and subtracts its usage.",
+            "symbol": "sinceBaseline"
+          },
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+            "line": 715,
+            "justification": "Reads a resumed drive's baseline from the harness record when the drive opens.",
+            "symbol": "baselineOf"
+          }
+        ]
+      },
+      {
+        "dependency": "CR-14 rates and pricer",
+        "mode": "timeout",
+        "behavior": "A late rate read is rejected by the existing pricer's own budget; that call prices nothing by model rates and the session stays unpriced.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D8"
+        }
+      },
+      {
+        "dependency": "CR-14 rates and pricer",
+        "mode": "error",
+        "behavior": "A failed rate read, a missing rate or a null or unknown model leaves the request unpriced (NULL, not zero), and the session goes to the whole-run fallback.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D8"
+        }
+      },
+      {
+        "dependency": "CR-14 rates and pricer",
+        "mode": "partial_failure",
+        "behavior": "Some requests priced and one not: the session total is never the partial sum and goes to the whole-run fallback, which is null for Codex.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D8"
+        }
+      },
+      {
+        "dependency": "Postgres model_requests (insert and migration)",
+        "mode": "timeout",
+        "behavior": "The insert runs under the existing finalization and activity timeouts; a late write can only land on its own session id.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No new timeout; the existing failed-attempt path resumes the pipeline, and a later drive's baseline prevents double-pricing."
+        }
+      },
+      {
+        "dependency": "Postgres model_requests (insert and migration)",
+        "mode": "error",
+        "behavior": "A failed migration stops container start, so the producer never runs against a NOT NULL column. A failed insert is logged by the existing trace persistence failure line and leaves trace metadata absent.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+            "line": 123,
+            "justification": "Inserts a session's model requests in one createMany.",
+            "symbol": "recordRequests"
+          }
+        ]
+      },
+      {
+        "dependency": "Postgres model_requests (insert and migration)",
+        "mode": "partial_failure",
+        "behavior": "A rollback past the readers once null rows exist would crash old mappings on null.toISOString(); createMany itself is all-or-nothing.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D3"
+        }
+      },
+      {
+        "dependency": "Cross-CR route-window query",
+        "mode": "timeout",
+        "behavior": "Runs inside the existing timing read; a slow query delays only that report, as today.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No new query; the not-null filter narrows rows on the existing (provider, started_at) index."
+        }
+      },
+      {
+        "dependency": "Cross-CR route-window query",
+        "mode": "error",
+        "behavior": "A failed query fails that timing read with its correlation id, as today; no stored data changes.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Existing route error handling; the report is read-only and can be retried."
+        }
+      },
+      {
+        "dependency": "Cross-CR route-window query",
+        "mode": "partial_failure",
+        "behavior": "When all of a CR's own requests lack a start there is no window, so no other CR's rows are read and the agent loop falls back to turns (Codex loop time reads differently from dsh's).",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R9"
+        },
+        "citations": [
+          {
+            "path": "apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrTiming.ts",
+            "line": 382,
+            "justification": "Selects other CRs' requests on the same providers whose start falls in the window.",
+            "symbol": "loadRouteRequests"
+          }
+        ]
+      },
+      {
+        "dependency": "Pinned Codex runtime record format",
+        "mode": "timeout",
+        "behavior": "A record the runtime writes after a drive's final read is absent from that drive. If it completes before the next resumed drive's baseline read it is inside that baseline and priced by no drive; if after, the next drive prices it once; with no further drive it is absent. No reconciliation exists.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "Final reads run after close, which flushes records. No catch-up is promised; both orderings are pinned in acp-headless-runner-resume.spec.ts and acp-session.spec.ts, and the residual loss is raised as an open question."
+        }
+      },
+      {
+        "dependency": "Pinned Codex runtime record format",
+        "mode": "error",
+        "behavior": "A record the runtime writes in a shape the parser rejects (missing counts, unzoned time) is skipped with a fixed-reason diagnostic, never guessed.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D6"
+        }
+      },
+      {
+        "dependency": "Pinned Codex runtime record format",
+        "mode": "partial_failure",
+        "behavior": "A future runtime that renumbers, rewrites or splits rollout records would break prefix-stable indices; the fixture and parser specs are recaptured on a bump.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "R4"
+        }
+      }
+    ]
+  }
+}

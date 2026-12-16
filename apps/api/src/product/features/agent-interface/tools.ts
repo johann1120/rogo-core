@@ -1,0 +1,185 @@
+import { PRODUCT_READ_INPUTS as inputs } from '@rogo/api-schemas';
+import type { ZodObject, z } from 'zod';
+import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import {
+  type CatalogTool,
+  registerToolset,
+} from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
+import { refusalOf } from '../../../platform/features/mcp/stateless-server.js';
+import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
+import { getProductReadService } from '../../core/subjects/ProductReadService.js';
+import { getPlanFilingService } from '../../core/work/PlanFilingService.js';
+import { productErrorOf } from '../product/http-errors.js';
+import { areaActs } from './area-acts.js';
+import { argsOf, refOf } from './common.js';
+import { contentActs } from './content-acts.js';
+import { planActs } from './plan-acts.js';
+import { recordActs } from './record-acts.js';
+
+const read = { effect: 'read' as const, card: false, callers: 'any' as const };
+function readTool<S extends ZodObject>(
+  name: string,
+  entry: { description: string; run: (caller: ToolCaller, args: z.infer<S>) => Promise<unknown> },
+  schema: S,
+) {
+  return catalogTool(name, read, entry, schema);
+}
+function reads(): CatalogTool[] {
+  return [
+    readTool(
+      'product_tree',
+      {
+        description: 'The nested product area tree, ideas, unique work and delivery activity.',
+        run: (_caller, args) => getProductReadService().tree(args.customerId, args.productId),
+      },
+      inputs.product_tree,
+    ),
+    readTool(
+      'product_work_area_options',
+      {
+        description:
+          'Existing product areas with stable ids, full paths and descriptions for a work draft. Suggest only these ids with short reasons; the person confirms the selection before creating or editing work.',
+        run: (_caller, args) =>
+          getProductReadService().workAreaOptions(args.customerId, args.productId),
+      },
+      inputs.product_work_area_options,
+    ),
+    readTool(
+      'explain_area',
+      {
+        description: 'Read an area, its content, descendant work and delivery.',
+        run: (_caller, args) =>
+          getProductReadService().subject(args.customerId, 'area', args.areaId),
+      },
+      inputs.explain_area,
+    ),
+    readTool(
+      'explain_idea',
+      {
+        description: 'Read an idea and all its captured context.',
+        run: (_caller, args) =>
+          getProductReadService().subject(args.customerId, 'idea', args.ideaId),
+      },
+      inputs.explain_idea,
+    ),
+    readTool(
+      'subject_read',
+      {
+        description:
+          'Read a product, project, area or idea and its description, history, notes and files.',
+        run: (_caller, args) => {
+          const ref = refOf(args);
+          return getProductReadService().subject(args.customerId, ref.kind, ref.id);
+        },
+      },
+      inputs.subject_read,
+    ),
+    readTool(
+      'search_product',
+      {
+        description:
+          'Find subjects by title, notes, documents or linked work reference, scoped to the customer.',
+        run: async (_caller, args) => {
+          const rows = await getProductReadService().destinations(args.customerId);
+          const found = [];
+          const query = args.query.toLocaleLowerCase();
+          for (const row of rows) {
+            const page = await getProductReadService().subject(args.customerId, row.kind, row.id);
+            if (args.productId !== undefined && page.subject.productId !== args.productId) continue;
+            const text = [
+              row.label,
+              page.description?.body,
+              ...page.notes.map((note) => note.body),
+              ...page.productWorkItems.flatMap((work) => [
+                work.item.displayNumber,
+                work.item.title,
+              ]),
+            ]
+              .join(' ')
+              .toLocaleLowerCase();
+            if (text.includes(query)) found.push(row);
+          }
+          return found;
+        },
+      },
+      inputs.search_product,
+    ),
+    // A plan written in Rogo's work units (_plans/plans-in-rogo-work-units.md, Phase 4).
+    readTool(
+      'plan_context',
+      {
+        description:
+          "The repository's product and execution project, nested product area ids/paths/descriptions/open work, participating repositories, enforced mapping depth, published mappings and code-map revisions. Use this context for a version 2 plan's Product area definitions and each work item's Product areas links; repository functional areas are separate.",
+        run: (_caller, args) => getPlanFilingService().context(args.customerId, args.repositoryId),
+      },
+      inputs.plan_context,
+    ),
+    readTool(
+      'plan_grid_check',
+      {
+        description:
+          'Check the whole text/path of a Rogo format: 2 plan: independent Product area definitions, standalone Work item sections with complete Product areas sets, and a grid with one row per phase. Rules validate scope, hierarchy, kind, criteria and dependencies; the model judges area reuse and work cohesion/deliverability. Multiple product area links never demand splitting by themselves. A clean stored check with fit.status: checked can be filed by plan_file. The fit judge is a model call; identical text and context reuse the kept check. Checks and context have versioned digests; old checks remain history.',
+        run: (_caller, args) => getPlanFilingService().check(args),
+      },
+      inputs.plan_grid_check,
+    ),
+    readTool(
+      'plan_history',
+      {
+        description:
+          'Read retained checks and filings for one plan path, with explicit format versions. Legacy payloads are history and cannot be filed by the native owner.',
+        run: (_caller, args) =>
+          getPlanFilingService().history(args.customerId, args.repositoryId, args.planPath),
+      },
+      inputs.plan_history,
+    ),
+  ];
+}
+async function ideaCaptureDestinations(customerId: string) {
+  const products = await getOrgDirectory().products(customerId, currentPlaces());
+  return products.flatMap((product) =>
+    product.projects.map((project) => ({
+      label: `Idea in ${product.name} / ${project.name}`,
+      args: { customerId, projectId: project.id },
+      textArg: 'body',
+      titleArg: 'title',
+    })),
+  );
+}
+async function noteCaptureDestinations(customerId: string) {
+  const rows = await getProductReadService().destinations(customerId);
+  return rows.map((row) => ({
+    label: `Note on ${row.label}`,
+    args: { customerId, ...argsOf(row) },
+    textArg: 'body',
+  }));
+}
+export function registerProductToolset() {
+  const acts = [...recordActs(), ...areaActs(), ...contentActs(), ...planActs()];
+  const tools = [
+    ...reads(),
+    ...acts.map((entry) => {
+      if (entry.tool.name === 'idea_capture')
+        return { ...entry.tool, capture: { destinations: ideaCaptureDestinations } };
+      if (entry.tool.name === 'note_add')
+        return { ...entry.tool, capture: { destinations: noteCaptureDestinations } };
+      return entry.tool;
+    }),
+  ];
+  registerToolset({
+    id: 'product',
+    tools,
+    errorOf: refusalOf((error) => {
+      const mapped = productErrorOf(error);
+      return mapped instanceof HttpError ? mapped : null;
+    }),
+  });
+}
+
+export function registerProductActExecutors() {
+  for (const entry of [...recordActs(), ...areaActs(), ...contentActs(), ...planActs()])
+    entry.register();
+}

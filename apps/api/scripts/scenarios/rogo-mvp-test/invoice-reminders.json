@@ -1,0 +1,48 @@
+{
+  "name": "invoice-reminders",
+  "title": "Send payment reminders for overdue invoices",
+  "description": "Design-bench scenario (_plans/design-review-rework/design-levels-adoption.md 0.3): a full-depth change whose design must handle a side effect — an outbound call to a mail provider that can fail, time out or be retried — so the design's error handling (the failure matrix, a must-hold case as a D-id), retry safety and how a failure is seen are all exercised, alongside a persisted-shape change and an API contract. Ledgerly gains a reminder for an overdue invoice: sent through a provider over HTTP with an idempotency key, recorded on the invoice, never sent twice in 24 hours, a failed send visible on the invoice. Not bigger than that: no scheduler, no new dependency, no CI change.",
+  "targetRepo": "rogo-mvp-test",
+  "headless": {
+    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+    "reviewer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium"
+  },
+  "assuranceLevelPin": 2,
+  "repin": [
+    "design_review_l1",
+    "design_review_l2",
+    "design_review_l3",
+    "plan_review_l1",
+    "plan_review_l2",
+    "plan_review_l3",
+    "code_review_l1",
+    "code_review_l2",
+    "code_review_l3"
+  ],
+  "requirements": "# Send payment reminders for overdue invoices\n\nLedgerly cannot remind a client that an invoice is overdue. Add a reminder a person sends by hand.\n\n## R1 — Store\n\nAn invoice carries `reminders[]` (`{ id, sentAt, status: 'sent' | 'failed', error? }`). `data/seed.json` and an existing `data/db.json` written without the field must load unchanged (`reminders` absent means none).\n\n## R2 — API\n\n`POST /api/invoices/:id/reminders` sends a reminder to the invoice's client and returns 201 with the invoice. Only an invoice past its due date and not `paid` can be reminded, else 409 with a message a person can act on. A second reminder within 24 hours of the last `sent` one is refused (409) — never sent twice. `GET /api/invoices/:id` returns `reminders`.\n\n## R3 — Sending\n\nThe reminder is sent by `POST {MAIL_PROVIDER_URL}/messages` with JSON `{ to, subject, body }` and an `Idempotency-Key` header that is the same for every retry of one reminder, using the platform `fetch` (no new dependency). The URL comes from the environment; when it is unset, sending fails with a clear error. A provider error or a timeout (5 s) records the reminder as `failed` with its error and the API answers 502 — the invoice is otherwise unchanged. A retry after a failure is a new request by the person, not an automatic loop.\n\n## R4 — Web\n\nThe invoice detail page lists the reminders (time, status, error) and has a \"Send reminder\" button, shown only when R2 allows a reminder; a failed send shows its error inline.\n\n## R5 — Tests\n\nAPI tests in `server/invoices/getting-paid/reminders.test.ts` against a fake provider: sent, provider error recorded as failed, timeout recorded as failed, not overdue (409), paid (409), second reminder within 24 hours (409), the same idempotency key on a retried send.\n\n## Boundaries\n\nReminders belong to the *Getting paid* area: the route goes in `server/invoices/getting-paid/`, the page is `src/invoices/InvoiceDetailPage.tsx` (a component under `src/invoices/getting-paid/` is fine). Only `server/`, `src/`, `.env.example` (the `MAIL_PROVIDER_URL` key) and `data/seed.json` (only if a seed reminder is added) may change. No new dependencies. No scheduler. No CI changes. No README change.",
+  "sessionTimeoutMin": 20,
+  "totalTimeoutMin": 150,
+  "verdicts": {
+    "cr_reviewer": "approved"
+  },
+  "asserts": {
+    "pr": "opened",
+    "depth": "full",
+    "assuranceLevel": 2,
+    "docsExist": [
+      "assessment/requirements.md",
+      "design/triage.md",
+      "design/design.md",
+      "design/detailed-design.md",
+      "plan.yaml"
+    ],
+    "branchFileContains": {
+      "server/invoices/getting-paid/reminders.test.ts": "Idempotency-Key",
+      "src/invoices/InvoiceDetailPage.tsx": "reminder"
+    },
+    "changedFilesUnder": ["server/", "src/", ".env.example", "data/seed.json"],
+    "deliveredShaOnHumanSteps": true,
+    "stepsAllDone": true
+  },
+  "webhook": "on"
+}

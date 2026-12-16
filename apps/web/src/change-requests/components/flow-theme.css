@@ -1,0 +1,73 @@
+/*
+ * Theme bridge for React Flow chrome (attribution, controls, minimap, default
+ * edges). @xyflow/react ships fixed light-mode colors; these overrides point
+ * them at the semantic tokens from app/globals.css so the graphs follow the
+ * active theme (.dark flips the tokens — no dark: variants needed).
+ * Imported by WorkflowGraph.tsx right after the library CSS.
+ */
+
+.react-flow .react-flow__attribution {
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+}
+
+.react-flow .react-flow__controls {
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.15);
+}
+
+.react-flow .react-flow__controls button {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+
+.react-flow .react-flow__controls button:hover {
+  background: var(--color-muted);
+}
+
+.react-flow .react-flow__controls button svg {
+  fill: currentColor;
+}
+
+.react-flow .react-flow__minimap {
+  background: var(--color-card);
+}
+
+/*
+ * Default edge stroke. Edges styled explicitly carry inline styles, which
+ * always win over this rule.
+ */
+.react-flow .react-flow__edge-path {
+  stroke: var(--color-border);
+}
+
+/*
+ * The high-level design's change map (components/high-level-design/ChangeMap.tsx).
+ * An edge's stroke and arrow come inline from its change state (CSS vars);
+ * these rules add its label's colours, the dashed stroke of a removed link
+ * and the dimming a hover gives everything outside the hovered neighbourhood.
+ */
+.react-flow .hld-edge .react-flow__edge-text {
+  fill: var(--color-foreground);
+  font-size: 11px;
+}
+
+.react-flow .hld-edge .react-flow__edge-textbg {
+  fill: var(--color-card);
+}
+
+.react-flow .hld-edge-removed .react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+
+.react-flow .hld-edge-unchanged .react-flow__edge-path {
+  stroke-dasharray: 3 3;
+}
+
+.react-flow .hld-edge.hld-dim {
+  opacity: 0.25;
+}
+
+.hld-map .react-flow__node-area {
+  pointer-events: none;
+}

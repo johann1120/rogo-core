@@ -1,0 +1,426 @@
+#!/usr/bin/env bash
+# rogo-release — put develop on main, and bring the prod checkout to it.
+#
+#   rogo-release <customer>/<product> [--no-checkout] [--dry-run]
+#
+# The step between "the work is done on develop" and `deploy`. It does NOT
+# deploy — that stays a separate, deliberate command. Read README.md beside
+# this file first.
+#
+#   $SOURCE_ROOT/<customer>/<product>/_repos/
+#     <repo>/          the edit repo — a person's clone, on develop
+#     <repo>-prod/     the prod deploy checkout — what `deploy` tests and builds
+#     <repo>-develop/  the develop deploy checkout, if the product has one
+#     <repo>-<name>/   a named production instance's (its `_<name>/.env` says ROGO_ENV=prod)
+#
+# 1. The edit repo's develop must be pushed (origin/develop == develop). Its
+#    working tree is not read: uncommitted work is not part of a release. The
+#    release's post-deploy status — what `rogo-admin post-deploy show <sha>`
+#    says of the develop build being released — is printed before anything is
+#    pushed (_plans/post-deploy-bench.md 5.3). It is told, never a refusal: the
+#    promotion gate is the deploy's (`rogo-admin deploy`).
+# 2. `git push origin develop:main` — a fast-forward, or git refuses.
+# 3. The edit repo's LOCAL main follows, so it is not left behind origin/main.
+# 4. Rogo's own clone of the repo (`<repo>.git`, once Rogo has made one)
+#    mirrors origin. Rogo reads a repo's areas and rules from that clone
+#    without fetching, so this is what brings them to what was just released.
+# 5. The deploy checkouts (prod, and develop if there is one) move to that
+#    commit, detached — develop and main are the same commit after step 2 —
+#    and their dependencies
+#    follow (`pnpm install --frozen-lockfile`, then every package's
+#    `db:generate` script if it has one — Rogo's is `prisma generate`, which
+#    writes code into node_modules and never touches a database). A DIRTY
+#    checkout is refused: someone changed it by hand, and that is theirs.
+#    An environment whose `_<env>/box` names another box (prod on mac03) has
+#    its checkout moved THERE too, over `ssh <box>`, and that box's Rogo clone
+#    refreshed — the same path, the same rules. This box's checkouts still move:
+#    `rogo-deploy`, `rogo-box` and the host check run from them.
+#    `--no-checkout` skips this step.
+#
+# Nothing live changes: a running environment builds from
+# `_<env>/builds/<sha>`, never from the checkout. The next `deploy` is what
+# ships the commit.
+#
+# Wrapped in `main "$@"` like `scripts/deploy`: a file in a checkout that git
+# rewrites must be parsed whole before any of it runs.
+
+set -euo pipefail
+
+main() {
+
+PROG="$(basename "$0")"
+
+# SOURCE_ROOT, derived like `scripts/deploy`'s: this file is
+# `$SOURCE_ROOT/<customer>/<product>/_repos/<repo>/scripts/rogo-release/rogo-release`,
+# six directories up from its resolved path. The environment only overrides.
+SELF="$(readlink -f "$0")"
+SOURCE_ROOT="${SOURCE_ROOT:-$(cd "$(dirname "$SELF")/../../../../../.." && pwd)}"
+
+usage() {
+  cat <<EOF
+Usage:
+  $PROG <customer>/<product> [--no-checkout] [--dry-run]
+
+Puts develop on main (a fast-forward push from the edit repo), moves the edit
+repo's local main along, updates Rogo's own clone of the repo (_repos/<repo>.git)
+from origin, and brings the deploy checkouts (prod, and develop if there is one)
+to that commit with their dependencies installed. Does NOT deploy — run
+'rogo-deploy <customer>/<product>' after it. Read scripts/rogo-release/README.md.
+
+Flags:
+  --no-checkout   leave the deploy checkouts (_repos/<repo>-prod, -develop) where they are
+  --dry-run       print every step, run none of them
+
+Source root: $SOURCE_ROOT
+
+Example:
+  $PROG shyfox/rogo && rogo-admin deploy prod
+EOF
+}
+
+say()  { printf '%s: %s\n' "$PROG" "$*" >&2; }
+step() { STEP="$*"; printf '\n%s: ── %s\n' "$PROG" "$*" >&2; }
+
+# A release that stops must read as stopped: a FAILED banner naming the step,
+# then the reason, then what had already changed. A refusal printed like every
+# other line went unnoticed.
+STEP=""       # the step running now
+DONE=""       # what has actually changed so far
+REPORTED=0
+did() { DONE="${DONE:+$DONE; }$*"; }
+report_failure() {
+  REPORTED=1
+  printf '\n%s: ── FAILED%s\n' "$PROG" "${STEP:+ at $STEP}" >&2
+  [ $# -eq 0 ] || printf '%s: %s\n' "$PROG" "$*" >&2
+  if [ -z "$DONE" ]; then
+    printf '%s: nothing was changed\n' "$PROG" >&2
+  else
+    printf '%s: already changed: %s\n' "$PROG" "$DONE" >&2
+    printf '%s: running it again is safe — finished steps are skipped\n' "$PROG" >&2
+  fi
+}
+die() { report_failure "$@"; exit 1; }
+# A refusal: the FAILED banner, then the one `rogo: REFUSED <reason>` line that
+# `scripts/deploy` and the admin's `move-checkout.sh` print, last.
+refuse() { report_failure "$@"; printf 'rogo: REFUSED %s\n' "$*" >&2; exit 1; }
+run() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '%s: would run: %s\n' "$PROG" "$*" >&2
+    return 0
+  fi
+  "$@"
+}
+
+# The release's post-deploy status (_plans/post-deploy-bench.md 5.3): the first
+# line of `rogo-admin post-deploy show <sha>` — `post-deploy: <status> for
+# <label> (build …)` — said as it is. Read-only, and never a refusal: an
+# instance requiring green refuses the deploy itself. ROGO_ADMIN names the
+# command (default `rogo-admin`, the wrapper on PATH); one that is not there, or
+# says nothing, is `unknown`.
+post_deploy_status() {
+  local admin="${ROGO_ADMIN:-rogo-admin}" line
+  if ! command -v "$admin" >/dev/null 2>&1; then
+    say "post-deploy: unknown — $admin is not on PATH"
+    return 0
+  fi
+  line="$("$admin" post-deploy show "$DEV" 2>/dev/null | head -n 1 || true)"
+  case "$line" in
+    "post-deploy: green "*)
+      say "$line" ;;
+    "post-deploy: "*)
+      say "$line"
+      say "not green — a deploy to an instance requiring green (rogo-admin instance list) refuses this build" ;;
+    *)
+      say "post-deploy: unknown — $admin post-deploy show ${DEV:0:7} answered nothing" ;;
+  esac
+}
+
+# ── arguments ───────────────────────────────────────────────────────────────
+
+PRODUCT=""
+CHECKOUT=1
+DRY_RUN=0
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "")        usage >&2; exit 2 ;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-checkout) CHECKOUT=0; shift ;;
+    --dry-run)     DRY_RUN=1; shift ;;
+    -h|--help)     usage; exit 0 ;;
+    -*)            die "unknown flag: $1" ;;
+    *)
+      [ -z "$PRODUCT" ] || die "one product only, got '$PRODUCT' and '$1'"
+      PRODUCT="${1%/}"; shift ;;
+  esac
+done
+case "$PRODUCT" in
+  */*) ;;
+  *) die "expected <customer>/<product>, got '$PRODUCT'" ;;
+esac
+
+# A command that stops the script without a `die` — a git call failing under
+# `set -e` — still ends in the banner.
+# shellcheck disable=SC2154  # rc is assigned inside the trap string itself
+trap 'rc=$?; [ "$rc" -eq 0 ] || [ "$REPORTED" -eq 1 ] || report_failure "the command above failed (exit $rc)"' EXIT
+
+# ── the product's two checkouts ─────────────────────────────────────────────
+
+PRODUCT_DIR="$SOURCE_ROOT/$PRODUCT"
+[ -d "$PRODUCT_DIR/_repos" ] || die "$PRODUCT_DIR/_repos is missing — this box does not hold '$PRODUCT'"
+
+# The prod checkout is the one `_repos/*-prod` whose repo has no
+# `_prod/services/<repo>/`: a repo with that folder is a service the operator
+# runs from a checkout of its own (rogo-admin's `_repos/rogo-admin-prod`), never
+# a deploy checkout (`_docs/repo-management.md` R7, the same rule as `scripts/deploy`).
+# Nor is a checkout of a LONGER instance name ending in `-prod`: beside an
+# `_eu-prod/` folder, `_repos/rogo-mvp-eu-prod` is eu-prod's (as in `scripts/deploy`).
+belongs_to_longer_instance() {  # belongs_to_longer_instance <checkout basename> <env>
+  local d other
+  for d in "$PRODUCT_DIR"/_*/; do
+    other="$(basename "$d")"; other="${other#_}"
+    [ "$other" != "$2" ] || continue
+    case "$other" in *"-$2") ;; *) continue ;; esac
+    case "$1" in *"-$other") return 0 ;; esac
+  done
+  return 1
+}
+PROD_DIR=""
+for c in "$PRODUCT_DIR/_repos/"*-prod; do
+  [ -d "$c/.git" ] || continue
+  c_repo="$(basename "$c")"
+  [ -d "$PRODUCT_DIR/_prod/services/${c_repo%-prod}" ] && continue
+  belongs_to_longer_instance "$c_repo" prod && continue
+  [ -z "$PROD_DIR" ] || die "two prod checkouts in $PRODUCT_DIR/_repos — a product has exactly one"
+  PROD_DIR="$c"
+done
+[ -n "$PROD_DIR" ] || die "no prod checkout at $PRODUCT_DIR/_repos/*-prod"
+REPO="$(basename "$PROD_DIR")"; REPO="${REPO%-prod}"
+EDIT_DIR="$PRODUCT_DIR/_repos/$REPO"
+[ -d "$EDIT_DIR/.git" ] || die "no edit repo at $EDIT_DIR"
+DEVELOP_DIR="$PRODUCT_DIR/_repos/$REPO-develop"
+[ -d "$DEVELOP_DIR/.git" ] || DEVELOP_DIR=""
+
+# Named production instances (_plans/deploy-instances.md 1.3): every other
+# environment folder `_<name>/` with a deploy checkout `_repos/<repo>-<name>` and
+# ROGO_ENV=prod in its `.env` follows main, as prod does, so it moves with it.
+# One key read by name, never the file sourced. A folder of any other role is
+# said and left alone: no other role has a release to follow.
+INSTANCES=()
+NOT_MOVED=()
+for d in "$PRODUCT_DIR"/_*/; do
+  name="$(basename "$d")"; name="${name#_}"
+  case "$name" in repos|local|develop|prod) continue ;; esac
+  [ -d "$PRODUCT_DIR/_repos/$REPO-$name/.git" ] || continue
+  role="$(sed -n 's/^ROGO_ENV=//p' "$d.env" 2>/dev/null | tail -n1 || true)"
+  if [ "$role" = prod ]; then
+    INSTANCES+=("$name")
+  else
+    NOT_MOVED+=("$name (ROGO_ENV=${role:-unset})")
+  fi
+done
+
+say "product:  $PRODUCT"
+say "edit:     $EDIT_DIR"
+say "prod:     $PROD_DIR"
+say "develop:  ${DEVELOP_DIR:-(none)}"
+say "named:    ${INSTANCES[*]:-(none)}"
+[ ${#NOT_MOVED[@]} -eq 0 ] || say "not moved: ${NOT_MOVED[*]} — only a production instance follows main"
+[ "$DRY_RUN" -eq 1 ] && say "DRY RUN — nothing will be pushed or moved"
+
+# ── 1. develop is pushed ────────────────────────────────────────────────────
+
+step "1/5: develop is pushed"
+git -C "$EDIT_DIR" fetch -q origin develop main
+DEV="$(git -C "$EDIT_DIR" rev-parse develop)"
+ORIGIN_DEV="$(git -C "$EDIT_DIR" rev-parse origin/develop)"
+[ "$DEV" = "$ORIGIN_DEV" ] || die "develop (${DEV:0:7}) is not origin/develop (${ORIGIN_DEV:0:7}) — push or pull develop first"
+OLD_MAIN="$(git -C "$EDIT_DIR" rev-parse origin/main)"
+say "develop = origin/develop = ${DEV:0:7}"
+
+if [ "$OLD_MAIN" = "$DEV" ]; then
+  say "origin/main is already ${DEV:0:7} — nothing to push"
+else
+  git -C "$EDIT_DIR" merge-base --is-ancestor "$OLD_MAIN" "$DEV" \
+    || die "origin/main (${OLD_MAIN:0:7}) has commits develop does not — merge main into develop first"
+  say "shipping to main:"
+  git -C "$EDIT_DIR" log --oneline "$OLD_MAIN..$DEV" | sed 's/^/    /' >&2
+fi
+post_deploy_status
+
+# ── 2. push develop to main ─────────────────────────────────────────────────
+
+step "2/5: push develop -> origin/main"
+if [ "$OLD_MAIN" != "$DEV" ]; then
+  run git -C "$EDIT_DIR" push origin develop:main
+  [ "$DRY_RUN" -eq 1 ] || did "origin/main ${OLD_MAIN:0:7} -> ${DEV:0:7}"
+fi
+
+# ── 3. local main follows ───────────────────────────────────────────────────
+
+step "3/5: local main"
+if ! git -C "$EDIT_DIR" rev-parse -q --verify refs/heads/main >/dev/null; then
+  say "no local main in the edit repo — nothing to move"
+elif [ "$(git -C "$EDIT_DIR" rev-parse main)" = "$DEV" ]; then
+  say "local main is already ${DEV:0:7}"
+elif [ "$(git -C "$EDIT_DIR" branch --show-current)" = main ]; then
+  # Checked out: move it through the working tree, fast-forward only.
+  run git -C "$EDIT_DIR" merge -q --ff-only "$DEV"
+  [ "$DRY_RUN" -eq 1 ] || did "local main -> ${DEV:0:7}"
+  say "local main -> ${DEV:0:7}"
+else
+  git -C "$EDIT_DIR" merge-base --is-ancestor main "$DEV" \
+    || die "local main has commits develop does not — resolve by hand"
+  run git -C "$EDIT_DIR" branch -f main "$DEV"
+  [ "$DRY_RUN" -eq 1 ] || did "local main -> ${DEV:0:7}"
+  say "local main -> ${DEV:0:7}"
+fi
+
+# ── 4. Rogo's clone ─────────────────────────────────────────────────────────
+
+# Rogo reads a repo's areas and rules from its bare clone as it stands — a read
+# does not fetch (SimpleGitService "Branch reads") — so the release brings it
+# to what was just pushed. Fetched from the edit repo's URL, not the clone's
+# own `origin`: that one is Rogo's (an https URL it signs with the GitHub App
+# token), and this box's git has no credential for it. Same repository, the
+# person's transport; the refspec is the one Rogo's own refresh uses.
+step "4/5: Rogo's clone"
+BARE="$PRODUCT_DIR/_repos/$REPO.git"
+if [ ! -d "$BARE" ]; then
+  say "no Rogo clone at $BARE — Rogo makes it on the first change request"
+else
+  run git --git-dir="$BARE" -c safe.directory='*' fetch -q --prune \
+    "$(git -C "$EDIT_DIR" remote get-url origin)" '+refs/heads/*:refs/remotes/origin/*' \
+    || die "could not update $BARE from origin — Rogo keeps reading the old develop until it is"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    CLONE_DEV="$(git --git-dir="$BARE" -c safe.directory='*' rev-parse --short origin/develop)"
+    say "$(basename "$BARE"): origin/develop = $CLONE_DEV"
+    did "Rogo's clone -> $CLONE_DEV"
+  fi
+fi
+
+# ── 5. the deploy checkouts ─────────────────────────────────────────────────
+
+# Move one deploy checkout to the released commit and install to match.
+move_checkout() {  # move_checkout <dir> <branch it follows>
+  local dir="$1" branch="$2" dirty
+  dirty="$(git -C "$dir" status --porcelain)"
+  [ -z "$dirty" ] || die "$dir has local changes — someone edited a deploy checkout; resolve that by hand:
+$dirty"
+  run git -C "$dir" fetch -q origin "$branch"
+  if [ "$(git -C "$dir" rev-parse HEAD)" = "$DEV" ]; then
+    say "$(basename "$dir"): already at ${DEV:0:7}"
+    return 0
+  fi
+  say "$(basename "$dir"): $(git -C "$dir" rev-parse --short HEAD) -> ${DEV:0:7}"
+  run git -C "$dir" checkout -q --detach "$DEV"
+  [ "$DRY_RUN" -eq 1 ] || did "$(basename "$dir") -> ${DEV:0:7}"
+  if [ -f "$dir/pnpm-lock.yaml" ]; then
+    run sh -c "cd '$dir' && pnpm install --frozen-lockfile && pnpm -r --if-present run db:generate"
+  fi
+}
+
+# A deploy holding an environment's lock (`scripts/deploy`'s `_<env>/.deploy/lock`)
+# is reading that environment's checkout — prod's `scripts/deploy` is the very
+# file it runs. Moving the checkout under it is refused, as the admin's
+# `move-checkout.sh` refuses it: the admin, this script and a hand-typed
+# `rogo-deploy` never race on one environment. Checked for every checkout that
+# moves here BEFORE any of them moves, so a refusal leaves them all where they
+# were. A dry run says what it found and goes on.
+refuse_if_locked() {  # refuse_if_locked <env>
+  local lock="$PRODUCT_DIR/_$1/.deploy/lock" pid
+  [ -d "$lock" ] || return 0
+  pid="$(cat "$lock/pid" 2>/dev/null || true)"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "dry run: $lock is held (pid ${pid:-unknown}) — a real release would be refused"
+    return 0
+  fi
+  refuse "$PRODUCT $1 is locked by a deploy (pid ${pid:-unknown}, $lock) — no deploy checkout was moved"
+}
+
+# The box an environment runs on, when it is not this one: `_<env>/box`, read
+# exactly as `scripts/deploy` reads it. Empty when the environment runs here.
+other_box() {  # other_box <env>
+  local f="$PRODUCT_DIR/_$1/box" b
+  [ -f "$f" ] || return 0
+  b="$(tr -d '[:space:]' <"$f")"
+  # Called in `$(…)`, where a `die` would end only the subshell: the caller dies.
+  [ -n "$b" ] || return 1
+  [ "$b" = "$(hostname -s)" ] || printf '%s\n' "$b"
+}
+
+# move_checkout on another box, over ssh: the checkout at the same path there,
+# the same refusal of a dirty tree, the same install. Then that box's Rogo clone
+# (`<repo>.git`, if Rogo made one) mirrors origin, fetched over the checkout's own
+# `origin` — the transport that box already uses. Whatever makes `ssh <box>` work,
+# and a PATH there with pnpm, is the operator's (as for `rogo-deploy --box`).
+move_remote() {  # move_remote <box> <dir> <branch it follows> <env>
+  local box="$1" dir="$2" branch="$3" env="$4"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "would move $box:$(basename "$dir") to ${DEV:0:7} and refresh its $REPO.git"
+    return 0
+  fi
+  say "$box: $(basename "$dir") -> ${DEV:0:7}"
+  ssh "$box" bash -s -- "$dir" "$branch" "$DEV" "$REPO" "$env" <<'REMOTE' || die "could not move $box:$dir to ${DEV:0:7} — the lines above say why"
+set -euo pipefail
+dir="$1" branch="$2" sha="$3" repo="$4" env="$5"
+[ -d "$dir/.git" ] || { echo "no checkout at $dir on $(hostname -s)" >&2; exit 1; }
+# That box's deploy lock, as refuse_if_locked reads this one's.
+lock="$(dirname "$(dirname "$dir")")/_$env/.deploy/lock"
+if [ -d "$lock" ]; then
+  printf 'rogo: REFUSED %s on %s is locked by a deploy (pid %s, %s) — its checkout was not moved\n' \
+    "$env" "$(hostname -s)" "$(cat "$lock/pid" 2>/dev/null || echo unknown)" "$lock" >&2
+  exit 1
+fi
+dirty="$(git -C "$dir" status --porcelain)"
+[ -z "$dirty" ] || { printf '%s has local changes — resolve that by hand:\n%s\n' "$dir" "$dirty" >&2; exit 1; }
+git -C "$dir" fetch -q origin "$branch"
+if [ "$(git -C "$dir" rev-parse HEAD)" != "$sha" ]; then
+  git -C "$dir" checkout -q --detach "$sha"
+  if [ -f "$dir/pnpm-lock.yaml" ]; then
+    (cd "$dir" && pnpm install --frozen-lockfile && pnpm -r --if-present run db:generate)
+  fi
+fi
+bare="$(dirname "$dir")/$repo.git"
+if [ -d "$bare" ]; then
+  git --git-dir="$bare" -c safe.directory='*' fetch -q --prune \
+    "$(git -C "$dir" remote get-url origin)" '+refs/heads/*:refs/remotes/origin/*'
+fi
+REMOTE
+  did "$box:$(basename "$dir") -> ${DEV:0:7}"
+}
+
+step "5/5: deploy checkouts"
+if [ "$CHECKOUT" -eq 0 ]; then
+  say "skipped (--no-checkout) — deploy will refuse until they are at ${DEV:0:7}"
+else
+  refuse_if_locked prod
+  [ -z "$DEVELOP_DIR" ] || refuse_if_locked develop
+  for name in ${INSTANCES[@]+"${INSTANCES[@]}"}; do refuse_if_locked "$name"; done
+  move_checkout "$PROD_DIR" main
+  [ -z "$DEVELOP_DIR" ] || move_checkout "$DEVELOP_DIR" develop
+  for name in ${INSTANCES[@]+"${INSTANCES[@]}"}; do move_checkout "$PRODUCT_DIR/_repos/$REPO-$name" main; done
+  box="$(other_box prod)" || die "$PRODUCT_DIR/_prod/box is empty — put the box's name in it, or remove it"
+  [ -z "$box" ] || move_remote "$box" "$PROD_DIR" main prod
+  box="$(other_box develop)" || die "$PRODUCT_DIR/_develop/box is empty — put the box's name in it, or remove it"
+  [ -z "$box" ] || move_remote "$box" "$PRODUCT_DIR/_repos/$REPO-develop" develop develop
+  for name in ${INSTANCES[@]+"${INSTANCES[@]}"}; do
+    box="$(other_box "$name")" || die "$PRODUCT_DIR/_$name/box is empty — put the box's name in it, or remove it"
+    [ -z "$box" ] || move_remote "$box" "$PRODUCT_DIR/_repos/$REPO-$name" main "$name"
+  done
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  step "DRY RUN — nothing was changed"
+else
+  step "PASS"
+  say "released ${DEV:0:7}"
+  say "changed: ${DONE:-nothing — everything was already at ${DEV:0:7}}"
+fi
+say "next: rogo-deploy $PRODUCT (and rogo-deploy $PRODUCT develop$(for name in ${INSTANCES[@]+"${INSTANCES[@]}"}; do printf ', rogo-deploy %s %s' "$PRODUCT" "$name"; done))"
+
+}
+
+main "$@"

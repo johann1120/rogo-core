@@ -1,0 +1,212 @@
+{
+  "name": "16-legacy-revise-touches-small-phase",
+  "base": {
+    "summary": ["The change."],
+    "phases": [
+      {
+        "id": "P1",
+        "title": "Deliver P1",
+        "delivers": ["What P1 ships."],
+        "files": [
+          {
+            "path": "db/001-limits.sql",
+            "status": "new"
+          },
+          {
+            "path": "docs/limits.md",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P1",
+            "does": ["Write P1 and its test."],
+            "files": ["db/001-limits.sql", "docs/limits.md"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ],
+        "standaloneReason": "The column must exist before the code that reads it."
+      },
+      {
+        "id": "P2",
+        "title": "Deliver P2",
+        "delivers": ["What P2 ships."],
+        "files": [
+          {
+            "path": "src/a.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a.spec.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a-util.ts",
+            "status": "new"
+          }
+        ],
+        "after": [
+          {
+            "phaseId": "P3",
+            "why": "Builds on P3."
+          }
+        ],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P2",
+            "does": ["Write P2 and its test."],
+            "files": ["src/a.ts", "src/a.spec.ts", "src/a-util.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "title": "Deliver P3",
+        "delivers": ["What P3 ships."],
+        "files": [
+          {
+            "path": "src/b.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/b.spec.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/b-util.ts",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P3",
+            "does": ["Write P3 and its test."],
+            "files": ["src/b.ts", "src/b.spec.ts", "src/b-util.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ]
+      }
+    ],
+    "documentConformance": []
+  },
+  "plan": {
+    "summary": ["The change."],
+    "phases": [
+      {
+        "id": "P1",
+        "title": "Add the limit column",
+        "delivers": ["What P1 ships."],
+        "files": [
+          {
+            "path": "db/001-limits.sql",
+            "status": "new"
+          },
+          {
+            "path": "docs/limits.md",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P1",
+            "does": ["Write P1 and its test."],
+            "files": ["db/001-limits.sql", "docs/limits.md"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ],
+        "standaloneReason": "The column must exist before the code that reads it."
+      },
+      {
+        "id": "P2",
+        "title": "Deliver P2",
+        "delivers": ["What P2 ships."],
+        "files": [
+          {
+            "path": "src/a.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a.spec.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/a-util.ts",
+            "status": "new"
+          }
+        ],
+        "after": [
+          {
+            "phaseId": "P3",
+            "why": "Builds on P3."
+          }
+        ],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P2",
+            "does": ["Write P2 and its test."],
+            "files": ["src/a.ts", "src/a.spec.ts", "src/a-util.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "title": "Deliver P3",
+        "delivers": ["What P3 ships."],
+        "files": [
+          {
+            "path": "src/b.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/b.spec.ts",
+            "status": "new"
+          },
+          {
+            "path": "src/b-util.ts",
+            "status": "new"
+          }
+        ],
+        "after": [],
+        "beyondCode": [],
+        "satisfies": ["R1"],
+        "steps": [
+          {
+            "id": "S1",
+            "title": "Write P3",
+            "does": ["Write P3 and its test."],
+            "files": ["src/b.ts", "src/b.spec.ts", "src/b-util.ts"],
+            "doneMeans": ["Its checks pass."],
+            "after": []
+          }
+        ]
+      }
+    ],
+    "documentConformance": []
+  },
+  "expected": ["split_unreasoned", "phase_too_small"]
+}

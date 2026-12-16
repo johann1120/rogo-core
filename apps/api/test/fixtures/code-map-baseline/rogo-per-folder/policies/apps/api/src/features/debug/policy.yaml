@@ -1,0 +1,24 @@
+# Defines `when-a-run-goes-wrong`. Every folder in this area is at depth 5, and
+# `features/debug` sorts first alphabetically.
+functionalArea: when-a-run-goes-wrong
+name: When a run goes wrong
+purpose: >
+  The operator's view of a run that stalled - diagnostics, triage, invariants,
+  fault injection and notifications. FROZEN
+  (architecture-review Phase 13): kept running, no new work.
+features:
+  - "Operator diagnostics and triage for a run that stalled"
+  - "Invariants the system checks about itself, and what it does when one breaks"
+  - "Fault injection and the regression pipeline"
+# FROZEN (architecture-review Phase 13): kept running, receives no new work,
+# and nothing outside these folders may import from it (the
+# `frozen-features-not-imported` depcruise rule).
+#
+# `maturity: deprecated` is repeated on every folder of this area on purpose —
+# these five fields resolve per FOLDER, never per area — and it REMOVES the L1
+# design-triage discount, which needs `mature`. So a change to frozen code gets
+# MORE design review than it would today, not less. That is deliberate: frozen
+# code is code nobody should be touching, so a change here deserves a look.
+# `risk` stays low: that is about blast radius, not about process.
+maturity: deprecated
+risk: low

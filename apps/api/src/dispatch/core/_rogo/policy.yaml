@@ -1,0 +1,15 @@
+functionalAreas: [dispatcher]
+# Evidence: it starts work unattended when switched on (`act.ts`, the one list, and the rule
+# `dispatcher-acts-only-on-its-list`); off by default, capped per hour, claimed once per start.
+# ports/: DispatchStore.port.ts is medium for the same reason; the other ports alone would be low,
+#   but one folder carries one risk and the higher is kept.
+risk: medium
+files:
+  admission.ts: { functionalAreas: [start-admission] }
+  ports/CapabilityMap.port.ts: { functionalAreas: [capabilities] }
+  ports/StartAdmission.port.ts: { functionalAreas: [start-admission] }
+  ports/WorkInFlight.port.ts: { functionalAreas: [in-flight] }
+  ports/WorkSignal.port.ts: { functionalAreas: [in-flight] }
+  ports/RequestProgress.port.ts: { functionalAreas: [product-site] }
+  ports/__fakes__/FakeRequestProgress.ts: { functionalAreas: [product-site] }
+  product-progress/: { functionalAreas: [product-site] }

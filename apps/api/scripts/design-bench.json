@@ -1,0 +1,80 @@
+{
+  "description": "The design bench's fixed scenarios (_plans/design-review-rework/design-levels-adoption.md 0.3): each run from its seed at `seedBoundary` and stopped after `stopAfter`; a run whose triage depth is not `expectedDepth` is flagged and left out of the medians. The verdict (_plans/post-deploy-bench.md 2.1, 2.2) is judged on `budgets`: the hard rules alone, and each relative rule's median per scenario against the newest earlier green run with the same comparison key (suite, this file's version, the model profile, the scenarios).",
+  "suite": "design",
+  "seedBoundary": "design_triage",
+  "stopAfter": "detailed_design",
+  "wake": ["cr_intake"],
+  "models": {
+    "gpt": {
+      "producer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium",
+      "reviewer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium",
+      "repin": [
+        "solution_architect",
+        "design_review_l1",
+        "design_review_l2",
+        "design_review_l3",
+        "detailed_design",
+        "detailed_design_review_l1",
+        "detailed_design_review_l2",
+        "detailed_design_review_l3"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "rogo-mvp-test/ledgerly-payments",
+      "expectedDepth": "full"
+    },
+    {
+      "scenario": "rogo-mvp-test/new-area-proposed",
+      "expectedDepth": "minimal"
+    },
+    {
+      "scenario": "rogo-mvp-test/readme-status",
+      "expectedDepth": "minimal"
+    },
+    {
+      "scenario": "rogo-mvp-test/invoice-reminders",
+      "expectedDepth": "full"
+    }
+  ],
+  "budgets": [
+    {
+      "rule": "hard.scenarios-completed"
+    },
+    {
+      "rule": "hard.depth-matched"
+    },
+    {
+      "rule": "hard.seed-accepted"
+    },
+    {
+      "rule": "relative.median",
+      "metric": "costUsd",
+      "maxIncreasePct": 25
+    },
+    {
+      "rule": "relative.median",
+      "metric": "designWallMin",
+      "maxIncreasePct": 30
+    },
+    {
+      "rule": "relative.median",
+      "metric": "saRounds",
+      "maxIncreasePct": 50,
+      "zeroSlack": 1
+    },
+    {
+      "rule": "relative.median",
+      "metric": "ddRounds",
+      "maxIncreasePct": 50,
+      "zeroSlack": 1
+    },
+    {
+      "rule": "relative.median",
+      "metric": "rejectedSubmits",
+      "maxIncreasePct": 50,
+      "zeroSlack": 2
+    }
+  ]
+}

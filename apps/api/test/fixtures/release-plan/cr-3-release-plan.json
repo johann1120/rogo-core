@@ -1,0 +1,329 @@
+{
+  "phases": [
+    {
+      "id": "server-core",
+      "after": [],
+      "files": [
+        { "path": "server/amounts/balance.ts", "status": "new" },
+        { "path": "server/invoices/store.ts", "status": "existing" },
+        { "path": "server/invoices/getting-paid/routes.ts", "status": "existing" },
+        { "path": "server/invoices/getting-paid/getting-paid.test.ts", "status": "existing" },
+        { "path": "server/invoices/routes.ts", "status": "existing" },
+        { "path": "server/errors/http.ts", "status": "existing" },
+        { "path": "server/dashboard/routes.ts", "status": "existing" },
+        { "path": "server/dashboard/dashboard.test.ts", "status": "existing" },
+        { "path": "src/invoices/api.ts", "status": "existing" }
+      ],
+      "steps": [
+        {
+          "id": "sc-1",
+          "does": [
+            "Create server/amounts/balance.ts exporting paymentTotal(inv), summing the payment amounts, and invoiceBalance(inv) as the invoice total minus that sum, rounded via Math.round(x * 100) / 100, reading payments as inv.payments ?? [].",
+            "Import only the Invoice type from the store, as total.ts does, so no runtime import cycle appears."
+          ],
+          "after": [],
+          "files": ["server/amounts/balance.ts"],
+          "title": "Add the cents-rounded balance helper",
+          "doneMeans": [
+            "npm run typecheck passes with balance.ts in place.",
+            "A search of server/ finds no second total-minus-payments computation, so the helper is the single definition."
+          ]
+        },
+        {
+          "id": "sc-2",
+          "does": [
+            "Add a Payment type of { id, amount, paidAt, note? } and an optional payments array to the Invoice interface in server/invoices/store.ts, leaving load() and persist() untouched.",
+            "Add addPayment(id, { amount, paidAt, note? }): find the invoice and return undefined for an unknown id, push the payment with a newId(\"pay\") id, set status to paid only when invoiceBalance() rounds to zero cents, call persist() once and return the record.",
+            "Roll back on persist failure: if persist() throws, remove the appended payment, restore the previous status and let the error surface instead of a recorded payment."
+          ],
+          "after": ["sc-1"],
+          "files": ["server/invoices/store.ts"],
+          "title": "Add payments to the Invoice type and addPayment()",
+          "doneMeans": [
+            "addPayment is the only function writing invoice.payments, and updateInvoice keeps its current signature and body.",
+            "A failed persist leaves the in-memory record exactly as it was before the call."
+          ]
+        },
+        {
+          "id": "sc-3",
+          "does": [
+            "Add conflict(res, message) to server/errors/http.ts answering 409 with the same { error } JSON body shape as badRequest, unauthorized and notFound."
+          ],
+          "after": [],
+          "files": ["server/errors/http.ts"],
+          "title": "Add the conflict 409 helper",
+          "doneMeans": [
+            "conflict() sets a 409 status and a lowercase-sentence { error } body matching the other helpers."
+          ]
+        },
+        {
+          "id": "sc-4",
+          "does": [
+            "Add the same Payment interface, an optional payments field and an optional computed balance field to the web Invoice in src/invoices/api.ts, so the detail read and the 201 body type-check against both mirrors."
+          ],
+          "after": ["sc-2"],
+          "files": ["src/invoices/api.ts"],
+          "title": "Mirror payments and balance in the web types",
+          "doneMeans": [
+            "npm run typecheck passes with both mirrors carrying payments, and nothing under src/ imports from server/."
+          ]
+        },
+        {
+          "id": "sc-5",
+          "does": [
+            "Register POST /api/invoices/:id/payments on the getting-paid Router behind requireAuth, reading only amount, paidAt and note from the body and ignoring any client-supplied id or payments array.",
+            "Answer in order: 404 for an unknown invoice; 400 when amount is not a finite number above zero cents, when paidAt is not a parseable string, or when note is not a string within 500 characters; 400 when the amount in cents exceeds the current balance in cents; 409 via conflict() for a draft invoice.",
+            "On success, call addPayment() once and return 201 with the full read shape: stored fields, payments, total, balance and the embedded client."
+          ],
+          "after": ["sc-1", "sc-2", "sc-3"],
+          "files": ["server/invoices/getting-paid/routes.ts"],
+          "title": "Add the POST payment route",
+          "doneMeans": [
+            "The payment id always comes from newId(\"pay\"), and omitted or empty paidAt is stored as now with accepted dates and timestamps stored as ISO strings."
+          ]
+        },
+        {
+          "id": "sc-6",
+          "does": [
+            "Extend the GET /api/invoices/:id projection in server/invoices/routes.ts with payments: inv.payments ?? [] and balance: invoiceBalance(inv) alongside total and client.",
+            "Destructure payments out of the GET /api/invoices list projection so it never carries them, keeping that response otherwise unchanged."
+          ],
+          "after": ["sc-1"],
+          "files": ["server/invoices/routes.ts"],
+          "title": "Project payments and balance on the reads",
+          "doneMeans": [
+            "An invoice stored without the payments key reads as payments [] and balance equal to its total.",
+            "After a payment is recorded, the list response for that invoice carries no payments key while the detail read does."
+          ]
+        },
+        {
+          "id": "sc-7",
+          "does": [
+            "Change server/dashboard/routes.ts to accumulate outstanding with invoiceBalance(inv) instead of invoiceTotal(inv) over the same isOutstanding() set, leaving count and byStatus as they are.",
+            "Extend server/dashboard/dashboard.test.ts with a case that records a payment on inv_1002 and asserts outstanding drops to 5510 instead of 6010."
+          ],
+          "after": ["sc-1"],
+          "files": ["server/dashboard/routes.ts", "server/dashboard/dashboard.test.ts"],
+          "title": "Sum balances on the dashboard",
+          "doneMeans": [
+            "With inv_1002 part-paid 500 and inv_1003 untouched, /api/summary reports outstanding 5510 while count and byStatus are unchanged."
+          ]
+        },
+        {
+          "id": "sc-8",
+          "does": [
+            "Add the named cases to server/invoices/getting-paid/getting-paid.test.ts: a 'records a payment and returns 201 with the invoice' happy path on inv_1002 with balance 2140 and status sent, a 400 over-payment, a 400 for amount 0, a 409 on draft inv_1004 with nothing persisted, and a full payment returning 201 with status paid and balance 0.",
+            "Add the 401-without-token case, the 404-unknown-id case, and a case asserting an omitted paidAt lands within one minute of the request time."
+          ],
+          "after": ["sc-5", "sc-6"],
+          "files": ["server/invoices/getting-paid/getting-paid.test.ts"],
+          "title": "Write the R4 contract cases",
+          "doneMeans": [
+            "npm test passes with every R4 scenario named in a case while the file's two existing PATCH cases still run."
+          ]
+        },
+        {
+          "id": "sc-9",
+          "does": [
+            "Add a case posting a non-string note and a note over 500 characters asserting 400 with nothing stored, and a case asserting the invoice list carries no payments key after a payment is recorded.",
+            "Add the paidAt cases: a YYYY-MM-DD date and a full ISO timestamp both stored as ISO strings, and an unparseable value returning 400 with an { error } body and nothing recorded."
+          ],
+          "after": ["sc-8"],
+          "files": ["server/invoices/getting-paid/getting-paid.test.ts"],
+          "title": "Write the must-fix and format cases",
+          "doneMeans": [
+            "cond-note-validation and cond-list-omits-payments each have their named case, and the D6 paidAt cases assert their statuses.",
+            "npm test is green with the new cases."
+          ]
+        },
+        {
+          "id": "sc-10",
+          "does": [
+            "Add the integer-cents cases: a 3 × 0.10 invoice paid in three 0.10 payments reading 0.20 after the first and paid after the third, plus a payment one cent above the remaining balance returning 400.",
+            "Add a case where a payment then a status PATCH keeps the payments and balance intact, and a case where a stored record without the payments key reads as fully unpaid and gains no key after an unrelated mutation.",
+            "Add the persist-failure case: force persist() to throw and assert the response is not 201, no payment is recorded and the record keeps its previous status."
+          ],
+          "after": ["sc-9", "sc-7"],
+          "files": ["server/invoices/getting-paid/getting-paid.test.ts"],
+          "title": "Write the float and persistence cases",
+          "doneMeans": [
+            "D3, D4 and D5 each have their named case, and cond-persist-rollback has its named case.",
+            "npm test is green with the whole suite."
+          ]
+        }
+      ],
+      "title": "Payments API, balance helper and store mutation",
+      "delivers": [
+        "An optional payments list on the Invoice record, in both type mirrors, plus a single invoiceBalance() helper feeding the detail read, the guard, the flip and the dashboard",
+        "POST /api/invoices/:id/payments behind requireAuth: 404, 400 (amount, paidAt, note) and 409-draft validation, an integer-cents guard, the auto-paid flip and a 201 in the full read shape",
+        "GET /api/invoices/:id returns payments and balance while the list projection carries no payments",
+        "addPayment() as the sole writer of payments, one persist per call, with rollback on a failed persist",
+        "Dashboard outstanding summed from balances over the same sent and overdue set",
+        "Named Supertest cases beside the route for R4's four scenarios, the 401 and 404 cases and the must-fix and decision cases"
+      ],
+      "satisfies": ["R1", "R2", "R3", "R4", "R5", "D1", "D2", "D3", "D4", "D5", "D6"],
+      "beyondCode": [
+        "Design-review must_fix: note validation (cond-note-validation) with the named 400 case.",
+        "Design-review must_fix: list projection omits payments (cond-1 / cond-list-omits-payments) with the list test.",
+        "Design-review must_fix: persist-failure rollback in addPayment (cond-persist-rollback) with a named test.",
+        "No migration and no seed change: payments absence normalised at the read edge; data/seed.json unchanged (R5-AC2); the float cases are built in-test.",
+        "Rollout note: reverting the code leaves payments and paid flips in data/db.json (one-way door) — no data reshaping is available as rollback."
+      ]
+    },
+    {
+      "id": "web-ui",
+      "after": [
+        {
+          "why": "recordPayment() posts to the POST route server-core creates, the page renders payments and balance only server-core's detail read adds, and the web type mirror must agree with server-core's server Invoice in the same change (arch.layering) — none of it can be built or typechecked without the endpoint existing.",
+          "phaseId": "server-core"
+        }
+      ],
+      "files": [
+        { "path": "src/invoices/getting-paid/RecordPaymentForm.tsx", "status": "new" },
+        { "path": "src/invoices/getting-paid/api.ts", "status": "existing" },
+        { "path": "src/invoices/InvoiceDetailPage.tsx", "status": "existing" }
+      ],
+      "steps": [
+        {
+          "id": "wu-1",
+          "does": [
+            "Add recordPayment(id, { amount, paidAt?, note? }) to src/invoices/getting-paid/api.ts posting to /api/invoices/:id/payments through the shared request() with a typed Invoice return.",
+            "Let a non-2xx response become the Error carrying the server's { error } sentence, the way the existing calls in this file already do."
+          ],
+          "after": [],
+          "files": ["src/invoices/getting-paid/api.ts"],
+          "title": "Add recordPayment to the area api",
+          "doneMeans": [
+            "recordPayment posts the JSON body with the bearer header via request() and returns the typed Invoice."
+          ]
+        },
+        {
+          "id": "wu-2",
+          "does": [
+            "Create src/invoices/getting-paid/RecordPaymentForm.tsx taking the invoice and an onChanged callback, owning amount, date and note in local state.",
+            "Show a failed save through <ErrorText> without clearing the fields, disable submit while a request is in flight, and call recordPayment() then onChanged() on success.",
+            "Render nothing for a draft invoice, reusing the existing card, label and .error styles."
+          ],
+          "after": ["wu-1"],
+          "files": ["src/invoices/getting-paid/RecordPaymentForm.tsx"],
+          "title": "Build the RecordPaymentForm component",
+          "doneMeans": [
+            "A failed save keeps amount, date and note in the fields with the server's sentence visible above the submit button.",
+            "A double-click records at most one payment because the submit button is disabled while the request is in flight."
+          ]
+        },
+        {
+          "id": "wu-3",
+          "does": [
+            "Add a Payments card to src/invoices/InvoiceDetailPage.tsx listing each payment's amount through money(), its date, and its note when present, with an empty-state row when there are none.",
+            "Add a Balance row under the total row and mount RecordPaymentForm, passing the page's existing reload() as onChanged."
+          ],
+          "after": ["wu-2"],
+          "files": ["src/invoices/InvoiceDetailPage.tsx"],
+          "title": "Show payments and balance on the detail page",
+          "doneMeans": [
+            "After a payment, the balance, the status and the payments list all come from the re-read invoice, and the form appears for a sent invoice but not for a draft one."
+          ]
+        },
+        {
+          "id": "wu-4",
+          "does": [
+            "Run npm run typecheck over the web additions, then walk the running app: record 500 with a note on INV-0002, submit 99999 to see the inline error with fields kept, and confirm the dashboard reads 5,510.00."
+          ],
+          "after": ["wu-3"],
+          "files": [],
+          "title": "Verify the manual R3 walk",
+          "doneMeans": [
+            "npm run typecheck passes with the page and form in place.",
+            "The recorded payment is visible with its amount, date and note, and the balance and dashboard figures read as expected."
+          ]
+        }
+      ],
+      "title": "Read and record payments on the detail page",
+      "delivers": [
+        "recordPayment() in the getting-paid area's api.ts posting through the shared request() with a typed Invoice return",
+        "A RecordPaymentForm (amount, date, note) with inline server errors, typed values kept on failure and an in-flight submit guard",
+        "The detail page lists payments, shows the cents-rounded balance and offers the form, refreshing through the existing reload()"
+      ],
+      "satisfies": ["R3", "R5"],
+      "beyondCode": [
+        "Manual R3 verification walk: record 500 on INV-0002 with a note, submit 99999 to see the inline error with fields kept, dashboard reads 5,510.00.",
+        "No new folder or styles: the form reuses src/invoices/getting-paid/ and the existing card/label/.error classes; no new _rogo/policy.yaml is owed."
+      ]
+    },
+    {
+      "id": "closeout",
+      "after": [
+        {
+          "why": "There is no full diff to review until the server half — routes, mutation, tests — has landed; the boundary check has nothing to measure against before it.",
+          "phaseId": "server-core"
+        },
+        {
+          "why": "The typecheck gate covers src/, so the web form, page and api additions must exist before the whole-diff review can pass.",
+          "phaseId": "web-ui"
+        }
+      ],
+      "files": [],
+      "steps": [
+        {
+          "id": "co-1",
+          "does": [
+            "Run npm test and npm run typecheck on the finished diff and fix whatever fails, leaving both green."
+          ],
+          "after": [],
+          "files": [],
+          "title": "Run the full gates",
+          "doneMeans": [
+            "npm test is green including the two existing PATCH cases and every named payment case, and npm run typecheck exits clean."
+          ]
+        },
+        {
+          "id": "co-2",
+          "does": [
+            "Walk the diff against checklist.pr-review: package.json and data/seed.json unchanged, only server/ and src/ touched, README, husky, CI and _rogo/ untouched, data/db.json never in the diff, and fixture rows fictional.",
+            "Confirm the three design-review conditions are discharged: note validation with its 400 case, the list projection omitting payments with its list test, and the persist-failure rollback with its named test."
+          ],
+          "after": ["co-1"],
+          "files": [],
+          "title": "Walk the checklist and the boundary",
+          "doneMeans": [
+            "Every checklist.pr-review item is satisfied by the diff or explicitly called out.",
+            "Each must-fix condition points at a named case in the route's test file."
+          ]
+        }
+      ],
+      "title": "Gates, boundary and condition verification",
+      "delivers": [
+        "npm test and npm run typecheck both pass on the finished diff, the two existing PATCH cases among them",
+        "The boundary holds: package.json and data/seed.json unchanged, only server/ and src/ touched, README, CI and _rogo/ untouched, data/db.json never in the diff",
+        "The three design-review must-fix conditions verified in place with their named tests"
+      ],
+      "satisfies": ["R4", "R5"],
+      "beyondCode": [
+        "Final checklist.pr-review gate over the finished diff: tests, types, dependencies, auth, area map, docs, data and scope items all checked",
+        "Surface the triage's carried questions to the requester: zero-balance 400, paid invoices with a balance on the dashboard, and the 500-character note cap"
+      ]
+    }
+  ],
+  "summary": [
+    "Invoices gain an append-only payments list and a cents-rounded balance computed by one helper every reader calls.",
+    "The new POST route records payments with 401, 404, 400 and 409 validation and the auto-paid flip, tested beside the route.",
+    "The detail page lists payments, shows the balance and offers a record-payment form that keeps typed values on failure.",
+    "Dashboard outstanding becomes the sum of balances, with no seed, dependency or README changes."
+  ],
+  "deviations": [],
+  "documentConformance": [
+    {
+      "reason": "Every phase that touches server/ carries its test work in the same phase: server-core names the 201, 400, 409, 401 and 404 cases plus the review must-fix and decision cases beside the route, and updates the dashboard case, both in that phase.",
+      "status": "holds",
+      "locator": "records a payment and returns 201 with the invoice",
+      "documentId": "rule.api-change-has-test"
+    },
+    {
+      "reason": "No step introduces a package dependency; no phase lists a build file, and closeout verifies package.json is unchanged in the diff.",
+      "status": "holds",
+      "locator": "package.json",
+      "documentId": "rule.no-new-dependencies"
+    }
+  ]
+}

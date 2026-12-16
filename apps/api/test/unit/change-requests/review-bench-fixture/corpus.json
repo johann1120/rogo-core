@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "designs": [
+    {
+      "id": "syn-dd1",
+      "cr": "CR-901",
+      "repo": "synthetic",
+      "cycle": 1,
+      "branch": "origin/feature/cr-901-synthetic",
+      "commit": "1111111111111111111111111111111111111111",
+      "stepPath": "_rogo/change-requests/CR-901-synthetic/steps/default-cr-4--detailed_design/cycle-1",
+      "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files": {
+        "design": "designs/syn-dd1/detailed-design.md",
+        "result": "designs/syn-dd1/result.json"
+      }
+    },
+    {
+      "id": "syn-dd2",
+      "cr": "CR-902",
+      "repo": "synthetic",
+      "cycle": 2,
+      "branch": "origin/feature/cr-902-synthetic",
+      "commit": "2222222222222222222222222222222222222222",
+      "stepPath": "_rogo/change-requests/CR-902-synthetic/steps/default-cr-5--detailed_design/cycle-2",
+      "baseSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "files": {
+        "design": "designs/syn-dd2/detailed-design.md",
+        "result": "designs/syn-dd2/result.json"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "syn1-r1-c1",
+      "cr": "CR-901",
+      "gate": "detailed_design_review_l3",
+      "round": 1,
+      "commentId": "c1",
+      "obligation": "doc.a#1",
+      "designId": "syn-dd1",
+      "text": "The log event lacks the fields the design says it carries.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "fields",
+      "claimIds": ["syn-dd1-k1"],
+      "evidence": "src/a.ts:3"
+    },
+    {
+      "id": "syn1-r1-c2",
+      "cr": "CR-901",
+      "gate": "detailed_design_review_l3",
+      "round": 1,
+      "commentId": "c2",
+      "obligation": "doc.a#2",
+      "designId": "syn-dd1",
+      "text": "The write runs after the emit, not before.",
+      "class": "V",
+      "origin": "round1",
+      "mappedKind": null,
+      "claimIds": ["syn-dd1-k2"]
+    },
+    {
+      "id": "syn1-r1-c3",
+      "cr": "CR-901",
+      "gate": "detailed_design_review_l3",
+      "round": 1,
+      "commentId": "c3",
+      "obligation": null,
+      "designId": "syn-dd1",
+      "text": "The bound is too small for the aggregate.",
+      "class": "D",
+      "origin": "round1",
+      "claimIds": []
+    },
+    {
+      "id": "syn2-r2-c1",
+      "cr": "CR-902",
+      "gate": "detailed_design_review_l3",
+      "round": 2,
+      "commentId": "c1",
+      "obligation": "doc.b#1",
+      "designId": "syn-dd2",
+      "text": "A failed migration is not re-applied.",
+      "class": "K",
+      "origin": "new_from_fix",
+      "claimIds": ["syn-dd2-k1"]
+    }
+  ]
+}

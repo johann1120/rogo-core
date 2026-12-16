@@ -1,0 +1,491 @@
+{
+  "id": "4242df80-e1d4-4952-a6d7-8c9afdf16c17",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "design_triage",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {},
+    "activityType": "design_triage",
+    "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47"
+  },
+  "outputData": {
+    "depth": "full",
+    "shape": "structured",
+    "payload": {
+      "rigor": {
+        "readings": [
+          {
+            "area": "grok",
+            "rigor": "full"
+          },
+          {
+            "area": "harnesses",
+            "rigor": "full"
+          }
+        ],
+        "judgedWithoutDeclaredClass": false
+      },
+      "risks": [
+        {
+          "kind": "coupling",
+          "risk": "Filtering requests before pricing changes result positions. An incorrect merge attaches one request's price to another, and an overly broad preservation predicate changes other harnesses' charging behavior.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts"
+        },
+        {
+          "kind": "other",
+          "risk": "The current spec exercises session totals with an empty turns array. Turn schema, token inclusion and tick representation need real fixture evidence before their mapping can be trusted.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts"
+        },
+        {
+          "kind": "migration",
+          "risk": "Grok begins filing request rows and reported estimated costs in existing storage. Reverting the producer leaves these historical facts in place and must not rewrite them.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts"
+        },
+        {
+          "kind": "coupling",
+          "risk": "Hosted recording and headless finalization both use priceRun. Preserving estimates must work in both callers, including failure paths with partial requests.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts"
+        }
+      ],
+      "request": {
+        "restated": [
+          "Record one model request per Grok usage.json turn and preserve its non-zero reported cost as estimated USD.",
+          "Use existing subscription pricing for turns with zero or missing ticks.",
+          "Prove the reader against a scrubbed four-turn usage.json from a local Grok run."
+        ]
+      },
+      "verdict": {
+        "depth": "full",
+        "reason": [
+          "The adapters and shared pricing inherit a binding full-design floor from apps/api/src/agent-execution/infrastructure/agents/_rogo/policy.yaml.",
+          "Criterion 2 applies: price-run.ts needs an explicit preservation predicate and failure policy when merging reported prices with fallback prices.",
+          "Criterion 3 applies: newly filed request rows and estimated costs survive a code revert, although the existing stored shape can accommodate them."
+        ],
+        "confidence": "high"
+      },
+      "decisions": [
+        {
+          "slug": "cr-16-reported-grok-cost-is-estimated",
+          "tags": ["pricing"],
+          "areas": ["grok", "harnesses"],
+          "title": "Preserve reported Grok estimates",
+          "context": "R2 and intake D7/ED3 settle the meaning of non-zero costUsdTicks on a subscription run.",
+          "decision": "Keep a valid non-zero turn report at 10^10 ticks per USD with costSource estimated. Zero or missing ticks use existing subscription fallback pricing.",
+          "consequences": "Reported values survive rate changes and remain persisted estimates. A code revert does not remove historical prices.",
+          "reversibility": "one_way"
+        },
+        {
+          "slug": "cr-16-reuse-recorded-session-boundary",
+          "tags": ["boundary"],
+          "areas": ["grok", "harnesses"],
+          "title": "Reuse the recorded session boundary",
+          "context": "The Grok launch profile already implements recordedSession, and shared ACP consumers already carry its request list.",
+          "decision": "Keep Grok parsing in its adapter and expose requests beside usage through recordedSession. Express price preservation in shared pricing without branching on a harness id.",
+          "consequences": "No new session driver or rate source is needed. The design must account for both existing recording callers and document the harness checklist.",
+          "reversibility": "two_way"
+        }
+      ],
+      "mustCover": [
+        {
+          "id": "turn-mapping",
+          "point": "Specify the observed turn schema, stable request and prompt indices, model attribution, cached versus uncached tokens, and timing fields. Keep unsupported facts null rather than inventing model intervals.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts"
+        },
+        {
+          "id": "reader-failures",
+          "point": "Define missing, malformed and partial file/turn handling, numeric validation and safe tick conversion. Reconcile valid turn totals with session totals without synthesizing requests or silently claiming complete pricing.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts"
+        },
+        {
+          "id": "recorded-boundary",
+          "point": "Return usage and requests together through recordedSession, including requests when totals are unavailable. Reuse shared ACP recording in headless and hosted paths and retain the declared lack of resume support.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts"
+        },
+        {
+          "id": "price-preservation",
+          "point": "Define which subscription request prices qualify for preservation, their source, and zero/missing/invalid handling. Price only the remaining requests and merge by original position without changing API-key or unauthenticated behavior.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts"
+        },
+        {
+          "id": "pricing-failures",
+          "point": "Settle all-reported, mixed and unpriced batches when the pricer is absent, throws, or returns incomplete results. Preserve reported estimates and retain runCostOf's complete-sum or whole-run fallback semantics.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts"
+        },
+        {
+          "id": "persistence",
+          "point": "Trace reported prices through headless and feature-run recording into request/session costs. Preserve accepted best-effort persistence and null timing policies, and state rollback behavior for already filed rows without backfill or repricing.",
+          "location": "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts"
+        },
+        {
+          "id": "harness-checklist",
+          "point": "Answer all 12 items with evidence: five parts, id set, shared/own split, launch fields, config, state, box requirements, modes, costs, failure logs/alerts, tests and release gates. Identify affected headless rig seeds.",
+          "location": "_rogo/checklists/harness-change.md"
+        },
+        {
+          "id": "proof-and-scope",
+          "point": "Specify the real scrubbed fixture and four-request token reconciliation, 1.2 USD preservation with/without rates, mixed fallback and failure tests, and fake ACP hosted/headless coverage. Amend the functional area list for every shared type, fixture and test touched.",
+          "location": "apps/api/test/unit/agent-execution/grok-harness.spec.ts"
+        }
+      ],
+      "questions": {
+        "forDesign": [
+          {
+            "id": "fixture-evidence",
+            "location": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+            "question": "What does the pinned runtime's local four-turn usage.json actually contain for model, prompt identity, timestamps, token inclusion and costUsdTicks, and which fields remain unavailable?"
+          },
+          {
+            "id": "price-validity",
+            "location": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+            "question": "What exact harness-neutral predicate preserves a subscription report, and how are preserved prices retained if fallback pricing is unavailable or fails?"
+          },
+          {
+            "id": "mapped-tests",
+            "location": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/areas.md",
+            "question": "Which additional areas must be listed for ACP test changes, ModelRequest documentation and the real fixture under the current per-file policies?"
+          }
+        ],
+        "forRequester": []
+      },
+      "scopeProposal": null,
+      "requiredAnalyses": [
+        {
+          "kind": "failure_modes",
+          "reason": "Malformed or incomplete usage and fallback-pricer failure can silently discard a reported estimate or turn a partial sum into an apparent total. Cover these paths while retaining dm-15-trace-persistence-best-effort's accepted partial persistence states.",
+          "target": "Grok usage reader → priceRun → headless and hosted request/session persistence"
+        }
+      ]
+    },
+    "summary": "Design triage: full design (high confidence), L3, one-way door",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/triage.md",
+      "_rogo/decisions/dm-16-cr-16-reported-grok-cost-is-estimated.md",
+      "_rogo/decisions/dm-16-cr-16-reuse-recorded-session-boundary.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/documents-profile.json"
+    ],
+    "contractId": "design_triage@1",
+    "oneWayDoor": true,
+    "rigorFloor": "full",
+    "assuranceLevel": 3,
+    "adoptedAssumptions": [],
+    "assuranceLevelPinned": false
+  },
+  "errorMessage": null,
+  "correlationId": "f0684bf1-aede-4cbb-85cd-fecb3f317094",
+  "deliveredSha": "aceb3a0846ba473ebac453d612f352557ae4b083",
+  "startedAt": "2026-11-05T01:20:24.073Z",
+  "completedAt": "2026-11-05T01:21:50.925Z",
+  "createdAt": "2026-11-05T01:20:24.139Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "b6cab06dc01d1f8db0de6355fa79ada64d691c3b",
+  "timing": {
+    "contextMs": 2844,
+    "deliverMs": 1360,
+    "agentLoopMs": 83775
+  },
+  "caps": {
+    "budget": {
+      "tokens": 4,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-1--design_triage",
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "fresh",
+    "scopes": [
+      {
+        "id": "arch.code-harness",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "subscriptions", "traces"]
+      },
+      {
+        "id": "check.harness-change",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "paths": ["apps/api/src/agent-execution/infrastructure/agents/harnesses"],
+        "excludePaths": [],
+        "functionalAreas": ["acp", "codex", "grok", "dsh"]
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "paths": [
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/features",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/models/features",
+          "apps/api/src/organization/features",
+          "apps/api/src/dispatch/features",
+          "apps/api/src/work-tracking/features",
+          "apps/api/src/platform/features/client-events",
+          "apps/api/src/platform/features/debug",
+          "apps/api/src/platform/features/diagnostics",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/platform/features/notifications",
+          "apps/api/src/platform/features/operator",
+          "apps/api/src/platform/features/reliability",
+          "apps/api/src/platform/features/settings",
+          "apps/api/src/platform/features/system-status",
+          "apps/api/src/platform/features/triage",
+          "apps/api/src/change-requests/features",
+          "apps/api/src/governance/features",
+          "apps/api/src/agent-execution/features",
+          "apps/api/src/shared/features"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "change-requests",
+          "agent-execution",
+          "work-items",
+          "systems",
+          "in-flight",
+          "middleware",
+          "work-order"
+        ]
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "apps/api/Dockerfile",
+          "apps/api/Dockerfile.dev",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "paths": [
+          "harness-runtimes",
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "scripts/harness-runtimes.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.code-harness",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "models", "agents", "assignments", "traces"]
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.code-harness",
+        "digest": "318ab4fe",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.harness-change",
+        "digest": "52858488",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "digest": "170b118d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "digest": "73999b9c",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "digest": "4bf82394",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "0de7c2b9",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "digest": "81b91968",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "digest": "903577d3",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.code-harness",
+        "digest": "b6aa92db",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "a57ac28abf983e7b"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-05T01:21:52.283Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "2797a5a6-74ca-4404-851f-77f2b512eaed",
+  "runId": "823bcfc3-2664-4c14-9111-ecbc77c94360",
+  "seatKey": "main",
+  "seatKind": "single"
+}

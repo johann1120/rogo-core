@@ -1,0 +1,211 @@
+{
+  "rigor": {
+    "readings": [
+      {
+        "area": "getting-paid",
+        "rigor": null
+      },
+      {
+        "area": "dashboard",
+        "rigor": null
+      },
+      {
+        "area": "invoicing",
+        "rigor": null
+      },
+      {
+        "area": "amounts",
+        "rigor": null
+      },
+      {
+        "area": "keeping-your-data",
+        "rigor": null
+      },
+      {
+        "area": "when-something-goes-wrong",
+        "rigor": null
+      }
+    ],
+    "judgedWithoutDeclaredClass": true
+  },
+  "risks": [
+    {
+      "kind": "migration",
+      "risk": "Invoices already in a live data/db.json carry no payments key: any code path that assumes the field — server or web — crashes on a pre-change file or treats it as corrupted. The key must stay optional end to end and persist() must not rewrite the file with the key forced absent-or-present.",
+      "location": "server/store/db.ts (persist/load), server/invoices/store.ts, data/db.json"
+    },
+    {
+      "kind": "coupling",
+      "risk": "updateInvoice() rewrites the record via Object.assign and is the function the status PATCH already uses; routing payment recording or the auto-paid flip through it with a partial object, or doing two separate persists, can silently drop the payments array.",
+      "location": "server/invoices/store.ts (updateInvoice)"
+    },
+    {
+      "kind": "other",
+      "risk": "The amount-vs-balance check and the balance-is-zero test are float comparisons; if they use the unrounded difference or a different basis than the rendered balance, an over-payment persists or the auto-paid flip is missed (R2-AC9 invariant).",
+      "location": "server/amounts/total.ts (balance basis), server/invoices/getting-paid/routes.ts"
+    }
+  ],
+  "request": {
+    "restated": [
+      "Invoices gain a payments list of { id, amount, paidAt, note? } plus a derived balance — invoice total minus the sum of payments, rounded to cents — backwards-compatibly: a data/db.json written before this change, without the field, must still load, with absent meaning no payments.",
+      "A new POST /api/invoices/:id/payments records a payment: amount must be greater than 0 and at most the current balance (else a 400 with an actionable message), a draft invoice refuses with 409, paidAt defaults to now, and the success response is 201 with the invoice.",
+      "GET /api/invoices/:id returns the invoice with its payments and balance, and the invoice's status becomes paid when its balance reaches 0 after a payment.",
+      "The invoice detail page lists the payments and shows the balance, and offers a 'Record payment' form (amount, date, note) whose server errors appear inline while the typed values stay in the form for retry.",
+      "The dashboard's outstanding total becomes the sum of the invoices' balances instead of the sum of their totals.",
+      "API tests for the new endpoint — happy path, over-payment, draft refusal, auto-transition to paid — live in server/invoices/getting-paid/getting-paid.test.ts; the change is confined to server/, src/ and at most data/seed.json, with no new dependencies and no README or CI changes."
+    ]
+  },
+  "verdict": {
+    "depth": "full",
+    "reason": [
+      "Criterion (1) persisted shape: R1 adds an optional payments array to the Invoice record, which lands in data/db.json — invoices written before this change exist on disk without the field and must load unchanged, which is exactly the stored-shape change a minimal verdict is told not to be.",
+      "Criterion (3) reversibility: server/store/db.ts itself calls a stored-shape change a one-way door (persist() comment, ref.known-limitations) — one JSON file, no migration — so once payments are recorded, reverting the commit no longer undoes the change.",
+      "Criterion (2) alternative approaches: where balance is computed, its rounding basis, how the auto-paid flip triggers, and how the payment mutation preserves the array each have at least two viable routes, and a later reader needs the rejected options on record.",
+      "Criterion (2) blast radius: six classified areas move at once across server and web, with a new published endpoint (POST /api/invoices/:id/payments); a short design would leave the backwards-compatibility obligation with no written record of what was weighed."
+    ],
+    "confidence": "high"
+  },
+  "decisions": [
+    {
+      "slug": "payments-inline-on-invoice",
+      "tags": ["data-model", "backwards-compat"],
+      "areas": ["keeping-your-data", "invoicing"],
+      "title": "Payments stored inline on the invoice record",
+      "context": "R1 puts the payments list on the invoice; persistence is one JSON file per install (server/store/db.ts) with no migration, and the request requires a pre-change db.json to load unchanged. The sibling records (clients, invoices) already coexist in the same file (data/seed.json).",
+      "decision": "Store payments as an optional payments array directly on the Invoice record ({id, amount, paidAt, note?}); an absent key means no payments — no sibling collection and no separate data file.",
+      "consequences": "Old db.json files keep loading; only invoices that receive a payment grow the shape; removing the feature later needs the data reshaped, not just a revert, so this is the one-way door of the change.",
+      "reversibility": "one_way"
+    },
+    {
+      "slug": "balance-computed-at-read-edge",
+      "tags": ["api-contract"],
+      "areas": ["amounts", "invoicing", "dashboard"],
+      "title": "Balance derived at the read edge, never stored",
+      "context": "std.api-conventions: computed fields are added at the edge and the store never stores one; the repo's tests assert invoiceTotal()'s exact totals (ref.known-limitations), so the rounding must not touch totals.",
+      "decision": "balance = round(invoice total minus the sum of payment amounts, 2) computed on each read — the detail route, the payment endpoint and the dashboard call one shared helper — while invoiceTotal() and its exact-total tests stay as they are.",
+      "consequences": "No computed field exists in stored data to migrate or invalidate; float noise stays confined to the read edge; the existing amount and total tests are untouched.",
+      "reversibility": "two_way"
+    },
+    {
+      "slug": "auto-paid-at-zero-balance",
+      "tags": ["status-vocabulary"],
+      "areas": ["getting-paid"],
+      "title": "Status flips to paid only when balance reaches zero",
+      "context": "R2: when the balance reaches 0 the invoice becomes paid. Intake settled that a paid invoice with remaining balance may still accept payments and only drafts are refused, so the flip is a payment consequence, not a new transition rule.",
+      "decision": "In the same store mutation that records the payment, set status to paid when the resulting balance rounds to exactly 0 — one persist, no second write, and no general status-transition guard added.",
+      "consequences": "Partial payments leave the invoice sent or overdue; invoices already marked paid by earlier runs keep their status; the flip cannot be partially undone with a revert.",
+      "reversibility": "two_way"
+    },
+    {
+      "slug": "conflict-409-helper",
+      "tags": ["error-handling"],
+      "areas": ["when-something-goes-wrong", "getting-paid"],
+      "title": "Draft refusal is a 409 from a new conflict() helper",
+      "context": "server/errors/http.ts is the one place that decides how failures are spoken ({error: lowercase sentence}) and today has only badRequest, unauthorized and notFound.",
+      "decision": "Add conflict(res, message) to server/errors/http.ts; the draft check calls it after the 404 and input-validation checks so a draft with a bad amount still gets a 400.",
+      "consequences": "The draft refusal carries the same body shape as every other failure; error wording stays in one file; the helper is unused until this route, so it is trivially removed in a revert.",
+      "reversibility": "two_way"
+    },
+    {
+      "slug": "layering-folders-hold",
+      "tags": ["layering", "arch.layering"],
+      "areas": ["getting-paid", "invoicing"],
+      "title": "New code lands in the named areas' folders",
+      "context": "arch.layering must hold (blocking): each area's store.ts owns its records and routes.ts its HTTP, the web reaches the server only through its area's api.ts via request(), and a record change lands in both type mirrors in the same change.",
+      "decision": "The POST route goes in server/invoices/getting-paid/routes.ts beside the PATCH it mirrors; the payment mutation lives in server/invoices/store.ts which owns the Invoice; the Payment shape and updated Invoice change together in server/invoices/store.ts and src/invoices/api.ts; the Record payment form is a component under src/invoices/getting-paid/ that calls the area's api.ts.",
+      "consequences": "No new folder (so no new policy.yaml is owed), no cross-area imports, tests stay beside the route, and the two Invoice mirrors cannot drift apart.",
+      "reversibility": "two_way"
+    }
+  ],
+  "mustCover": [
+    {
+      "id": "MC1",
+      "point": "Backwards-compatible load: an invoice persisted without a payments key loads unchanged and reads as having no payments; persist() must not force the key onto pre-change invoices in data/db.json.",
+      "location": "server/store/db.ts (load/persist), server/invoices/store.ts, data/db.json"
+    },
+    {
+      "id": "MC2",
+      "point": "The payments array lands on the Invoice type in server/invoices/store.ts and its mirror in src/invoices/api.ts in the same change (arch.layering), with the computed balance field added to the web mirror only.",
+      "location": "server/invoices/store.ts, src/invoices/api.ts"
+    },
+    {
+      "id": "MC3",
+      "point": "One balance derivation (round total minus sum of payments to 2) that the detail read, the amount-vs-balance check, the auto-paid test and the dashboard all call, with invoiceTotal() and its exact-total tests untouched.",
+      "location": "server/amounts/total.ts (sibling helper), server/invoices/getting-paid/routes.ts, server/dashboard/routes.ts"
+    },
+    {
+      "id": "MC4",
+      "point": "The POST endpoint's contract: 404 unknown id; 400 for amount not > 0, amount above the balance, invalid paidAt (actionable lowercase-sentence {error} via server/errors/http.ts helpers); 409 for a draft invoice; 201 with the invoice in the full read shape.",
+      "location": "server/invoices/getting-paid/routes.ts, server/errors/http.ts"
+    },
+    {
+      "id": "MC5",
+      "point": "Recording a payment and the auto-paid status flip are one store mutation with one persist(), and no code path (including updateInvoice's Object.assign patch) can drop the payments array from the record.",
+      "location": "server/invoices/store.ts"
+    },
+    {
+      "id": "MC6",
+      "point": "GET /api/invoices/:id gains payments and balance in its response while the list endpoint and its response stay unchanged (out of scope).",
+      "location": "server/invoices/routes.ts"
+    },
+    {
+      "id": "MC7",
+      "point": "Dashboard outstanding becomes the sum of balances over sent+overdue invoices; isOutstanding() and the status vocabulary are unchanged.",
+      "location": "server/dashboard/routes.ts, server/invoices/getting-paid/outstanding.ts"
+    },
+    {
+      "id": "MC8",
+      "point": "Web: a Record payment form component under src/invoices/getting-paid/ (amount, date, note) calling the area's api.ts, the detail page lists payments and shows the balance, and a failed save shows the server's message inline while typed values are kept.",
+      "location": "src/invoices/InvoiceDetailPage.tsx, src/invoices/getting-paid/, src/errors/ErrorText.tsx"
+    },
+    {
+      "id": "MC9",
+      "point": "Named test cases in the route's test file: 201 happy path, 400 over-payment, 400 amount 0, 409 draft, auto-transition to paid at balance 0, 401 without token, 404 unknown id.",
+      "location": "server/invoices/getting-paid/getting-paid.test.ts"
+    }
+  ],
+  "questions": {
+    "forDesign": [
+      {
+        "id": "qd1",
+        "location": "server/amounts/total.ts, server/invoices/getting-paid/routes.ts",
+        "question": "Which module owns the balance derivation — a helper beside invoiceTotal() in server/amounts/ or one in the getting-paid folder — and what one signature do the detail read, the payment check, the dashboard and the auto-paid test all call it with?"
+      },
+      {
+        "id": "qd2",
+        "location": "server/invoices/getting-paid/routes.ts",
+        "question": "Define the auto-paid trigger exactly: 'balance after rounding is 0' vs 'sum of payments >= total' vs 'amount === balance' — and show the rule still holds under float arithmetic for the 3x0.10 total 0.30 minus pay 0.10 case."
+      },
+      {
+        "id": "qd3",
+        "location": "server/invoices/getting-paid/routes.ts",
+        "question": "Confirm the status PATCH route keeps accepting any transition (known limitation, out of scope) — the new payment flip must not add a general transition guard behind it."
+      }
+    ],
+    "forRequester": [
+      {
+        "id": "fr1",
+        "context": "The request only says '201 with the invoice'; the detail page already reads invoice.total and invoice.client.",
+        "blocking": false,
+        "question": "Confirm the 201 body from POST /api/invoices/:id/payments is the full invoice read shape — stored fields, computed total and balance, embedded client — so the detail page can update in place.",
+        "assumptionIfUnanswered": "Design proceeds on the full GET /api/invoices/:id shape, computed fields included, with the embedded client."
+      },
+      {
+        "id": "fr2",
+        "context": "R2 fixes the field name and the default-to-now rule but not the wire shape; the record's other dates are ISO strings.",
+        "blocking": false,
+        "question": "What shape should the API accept for paidAt — a date (YYYY-MM-DD) as the form sends, a full ISO timestamp, or both?",
+        "assumptionIfUnanswered": "Both date and timestamp are accepted and stored as an ISO string, like issuedAt/dueAt; an invalid value is a 400."
+      },
+      {
+        "id": "fr3",
+        "context": "R4 names exactly four scenarios; the blocking auth rule names a fifth.",
+        "blocking": false,
+        "question": "Is R4's list of four test cases a minimum — is the 401-without-token case that rule.auth-on-every-route requires for every new route in scope?",
+        "assumptionIfUnanswered": "R4 is a minimum list; the 401-without-token case is included in the named test set."
+      }
+    ]
+  },
+  "scopeProposal": null,
+  "requiredAnalyses": []
+}

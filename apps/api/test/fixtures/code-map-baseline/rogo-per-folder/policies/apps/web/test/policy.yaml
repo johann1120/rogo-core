@@ -1,0 +1,19 @@
+# Defines `proving-rogo-works`. At depth 3 it is the shallowest folder naming
+# the id — every api test folder is `apps/api/test/<x>/` at depth 4.
+#
+# The api's test SUBFOLDERS carry this area, and `apps/api/test/` itself
+# deliberately does not: a policy file there would swallow `test/fixtures/`,
+# which is 3.1M chars of captured Temporal histories that no person and no agent
+# ever reads. `functionalArea` inherits downward and no field reverses it, so
+# where the file sits is the only lever there is.
+functionalArea: proving-rogo-works
+name: Proving Rogo works
+purpose: >
+  Rogo's own test suites and the fixtures they run against - the fast gate with
+  no Docker, the full gate against an isolated stack, and the workflow replay
+  that stops an edit wedging a change request already in flight.
+features:
+  - "The fast gate - typecheck, lint and unit tests, with no Docker"
+  - "The full gate - an isolated stack, seeded, with the e2e suites run against it"
+  - "Replaying recorded workflow histories, so an edit cannot wedge a running change"
+  - "Port contracts - every adapter and its fake answering the same questions"

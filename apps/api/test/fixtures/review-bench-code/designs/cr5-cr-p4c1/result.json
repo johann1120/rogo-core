@@ -1,0 +1,1587 @@
+{
+  "verdict": "approve",
+  "findings": [
+    {
+      "id": "f1",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "line": 393,
+      "quote": "await this.ownerMessage(ticketId, message);",
+      "finding": [
+        "With K3 and K5 blocked, every tab sends over the socket, so a failed transcript append now silently drops the owner's typed message: the agent never gets it and the composer shows no error.",
+        "recordOwnerTurn rethrows the append failure. handleClientMessage catches it and only logs client_message_failed on the server, and nothing goes back to the room or the socket.",
+        "useSession.send adds an optimistic seq-0 row and emits user_message with no acknowledgement or timeout, so the row stays pending until a reload discards it.",
+        "Before this change the same failure logged owner_echo_failed and still steered the agent, as the remaining echoOwnerTurn comment says.",
+        "design.md:176 rightly prescribes fail-closed for a socket send, but pairs it with the HTTP route, whose 4xx/5xx returns text and files to the composer (design.md:150). Shipping the fail-closed half without any refusal signal leaves the owner with nothing."
+      ],
+      "category": "correctness",
+      "severity": "major",
+      "verification": "static_confirmed",
+      "evidence": [
+        "Read the code: AgentSessionBridge.ts:597–605 records before sendMessage and rethrows, :429–441 only logs, and useSession.ts:356–396 has no ack, error state or timeout.",
+        "The spec 'a stale socket message does not steer when its append fails' asserts the drop (send not called, no owner.text emitted) and nothing client-visible."
+      ],
+      "toHold": "Keep fail-closed as design.md:176 says, and add a client-visible refusal on the socket path (for example a room event carrying the clientId, so the composer marks the row failed and keeps the text). Add a spec that asserts the signal.",
+      "confidence": "high"
+    },
+    {
+      "id": "f2",
+      "file": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "line": 597,
+      "quote": "this.turnFor(ticketId).next();",
+      "finding": [
+        "A failed owner.text append still advances the turn cursor, so agent events relayed afterwards are stamped with a turn that has no owner message, and a retry opens yet another turn.",
+        "TurnClock.next() mutates the cursor before recordOwnerTurn's append at :598 can throw, and nothing rolls it back.",
+        "Thread.tsx:166 marks a reply only when an earlier owner turn shares its turnId, so the agent's continuing reply loses its reply marking."
+      ],
+      "category": "correctness",
+      "severity": "minor",
+      "verification": "static_confirmed",
+      "evidence": [
+        "session-event-envelope.ts:29–33: next() increments turn and reassigns id unconditionally, and record() stamps with current().",
+        "m2 reported a fault injection producing owner.text at t1 and the continuing agent.text at t2 after a refused send."
+      ],
+      "toHold": "Advance the cursor only after the append succeeds (stamp with the next id and commit it on success), and assert the turnId in the failure/retry spec.",
+      "confidence": "medium"
+    },
+    {
+      "id": "f3",
+      "file": "_docs/conversations.md",
+      "line": 342,
+      "quote": "Phase 4 is blocked by missing earlier-phase implementations, not by a refused",
+      "finding": [
+        "Phase 4 delivers none of its three Delivers: no HTTP message route, no shared Conversation view and no hosted-step shared-tool composition.",
+        "K1, K3, K4 and K5 have no diff. K2 lands only a text-only local queue, without turn rows, attachmentIds, retry dedup or delivery receipts.",
+        "The blocker is upstream: ConversationTurns, ConversationTurnStore and Conversation.tsx are absent, so the doer cannot close this within the phase's files. The doer discloses this, and a person must re-plan.",
+        "The phase's completion gates, pnpm check:all (required for infrastructure/agents edits) and e2e:smoke, have not run (conversations.md:461). They stay owed when the phase completes, not now."
+      ],
+      "category": "design_fit",
+      "severity": "major",
+      "verification": "static_confirmed",
+      "evidence": [
+        "The working tree changes only AgentSessionBridge.ts, its spec and _docs/conversations.md (plus Rogo's plan.yaml).",
+        "The doc itself records K1–K5 as blocked and check:all and e2e:smoke as not run (conversations.md:342–347, :461–467)."
+      ],
+      "toHold": "A person re-plans phase 1's missing turn service and Conversation base, then phase 4's K1–K5 on top of them. Until then, phase 4 is recorded as blocked, and check:all and e2e:smoke run when it completes.",
+      "confidence": "high",
+      "outOfScope": true
+    }
+  ],
+  "suppressedNitCount": 0,
+  "summary": [
+    "Approve the K2 socket subset, but with one major catch: while every tab still sends over the socket, a failed transcript append now drops the owner's typed message with no visible refusal (f1).",
+    "The subset itself is correct and tested: typed messages are recorded before they steer, they share one per-ticket queue with card answers, and card answers keep their logged best-effort echo.",
+    "Criteria 1–2 fail for most of the phase: K1, K3, K4 and K5 have no code or test because phase 1's turn service and Conversation view are missing, filed out of scope as f3 together with the still-owed check:all and e2e:smoke.",
+    "Criterion 3 passes: the typed append error propagates on purpose to client_message_failed. Criterion 4 holds for today's hosts, and the doc (conversations.md:498) leaves bounded delivery to the missing turn service.",
+    "Criteria 5–7 pass: the queue reuses the repo's inline promise-chain idiom, only the planned bridge, spec and doc change, and the K2 writer-revert list matches the diff.",
+    "m2's dispute of check.harness-change#12 does not stand: the item asks the change to state its gates, and conversations.md item 12 does. CLAUDE.md runs check:all when a phase completes, and this phase is blocked, not complete.",
+    "A failed owner.text append still advances the turn cursor, which leaves an orphan turn id (f2, minor)."
+  ],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states the five parts are unchanged, and the diff adds no id, declaration, catalog entry, runtime or adapter.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states harnessIdSchema is unchanged, and no schema file is in the diff.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The bridge compares, switches on or enumerates no harness id, as the section states.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no ACP harness, launch profile or session runner is added, and the bridge sits above every host."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no harness settings file or per-run document is touched."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no provider route or child environment handling changes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: only an in-memory promise map is added, and it is cleared when each message settles."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no harness-runtimes/ or harness-root.ts change."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: SessionToolHttpHost is untouched."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no host's awaitOwnerAnswer changes, and the bridge only orders its calls."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no submit gate or tool handler changes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no registration or environment gate changes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: resume and worktree binding are untouched."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the bridge relays hosted sessions only, and no headless path changes."
+    },
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "New identifiers (ownerMessage, ownerMessages, withOwnerMessageLock, recordOwnerTurn) never say 'area', and no screen text is added.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "obligationId": "rule.harness-config-per-run#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 5 states no settings file is tracked, mounted or copied, and the diff has none.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The bridge has no harness id comparison, switch or enumeration.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "obligationId": "rule.harness-state-under-data-dir#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 6 states only transient in-memory promises are added, and the code matches.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "rule.run-record-read-only-by-analysis",
+      "obligationId": "rule.run-record-read-only-by-analysis#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The bridge imports neither RunRecordReader nor RunRecordCatalog.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "rule.audit-emit-never-fails-step",
+      "obligationId": "rule.audit-emit-never-fails-step#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The named test exists at audit-emitter.spec.ts:156, and the bridge adds no audit emission.",
+      "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed"
+    },
+    {
+      "documentId": "rule.log-through-getlogger",
+      "obligationId": "rule.log-through-getlogger#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Both warnings use the injected loggerFactory, and no pino(), base logger or console call is added.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 1 states all five parts are unchanged, and the diff confirms it.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 2 states harnessIdSchema is unchanged.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 3 places owner admission in the bridge above every host, and no acp/ or per-harness file changes.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 4 states every launch-profile field is unchanged.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 5 states no env variable or settings file is added, and none is.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 6 states only transient per-ticket promises and no mount.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 7 states nothing for box, compose or deploy, and none of those files changes.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 8 names auto_session as exercised, and the specs drive auto_session tickets.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 9 states metering is unchanged and unpriced stays NULL.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 10 names client_message_failed and owner_echo_failed, which the code logs at :432 and :677.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 11 names the bridge cases, which exist in agent-session-bridge.spec.ts:431–535, and no ACP code changes.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "Item 12 states check:all is necessary before completion, cr:test is the release gate and the headless path is untouched (no stale seed). The item asks for that statement, and it is accurate against the diff.",
+      "locator": "_docs/conversations.md#Phase 4 harness impact"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime folder in the diff."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime workspace changes."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no install.sh changes."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no install or verify command changes."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: harness-root.ts is untouched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime is bumped."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts is touched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: command() is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: env(run, parent) is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: files(run) is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: configOptions are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: toolNames are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: resume and close are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: stateDir and provider are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no shared ACP behaviour changes, so no fake-agent case is owed."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime folder changes."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no harness runtime or launch behaviour changes, so no new smoke run is owed."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states both warnings use the injected getLogger factory, and the code adds no other logger.",
+      "locator": "_docs/conversations.md#Phase 4 observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The section states no audit fact is emitted, and the bridge has no getAuditEmitter call.",
+      "locator": "_docs/conversations.md#Phase 4 review evidence boundaries"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: packages/audit-events is not in the diff."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Alloy or label changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Grafana database access changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no span or trace export changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no provisioning file changes."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no retention setting changes."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object is created."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object to label."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no script or compose file is added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no preview image is involved."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The existing dotted warn lines carry structured {ticketId, kind, error} only.",
+      "locator": "_docs/conversations.md#Phase 4 observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "client_message and the canonical session event stay the key moments, and no new event name is added.",
+      "locator": "_docs/conversations.md#Phase 4 observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "The warnings carry no message text, file name or token.",
+      "locator": "_docs/conversations.md#Phase 4 observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no span or attribute is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no metric is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit fact is added."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no label changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no dashboard or alert changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no terminal log access path changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "developer",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no listener or port changes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 1 names each of the five parts and what it gains, or that it is left alone.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 2 states harnessIdSchema is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Copying is gated by a declared capability, and nothing branches on a harness id.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Files and folders"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Items 3–4 keep shared work in harnesses/acp/ and leave launch-profile fields unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 5 states no settings file and leaves files(run) unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: item 5 adds no environment variable or provider route."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 6 states nothing goes under $DATA_DIR/harness/<id>/ and adds no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: item 1 leaves runtime folders alone."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 3 routes shared tools through SessionToolHttpHost, one path and token per session.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 resolves ask_person pending on close the same way on every host.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "show_sketch's handler checks its input and throws each issue back to the model.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Sketches"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 1 says the new capability gates no registration.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The step-sessions bullet keeps cwd and resume unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Per chat"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: item 8 leaves headless unchanged."
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 1 is answered per part.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 2 states the id set is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 3 puts all shared work in harnesses/acp/ and nothing in harnesses/dsh/.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 4 states launch-profile fields are unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 5 states no env variable or settings file, with files(run) unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 6 states no harness state and no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 7 states nothing for box, compose or deploy.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 8 names auto_session as exercised and headless and user_session as unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 9 states hosted dsh stays not priced (NULL) and that the unpriced counter rises.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 10 names the hosted failure lines and says harness.run.error is headless-only.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 names the AcpSession fake-agent cases and the harness:smoke --hosted-read expectation.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 12 states check:all is necessary, cr:test is the gate and no seed goes stale.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: runtime folders are left alone."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime workspace is touched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no install.sh is touched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: install and verify commands are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: harness-root.ts discovery is untouched."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime is bumped."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts is added or edited."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: command() is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: env() is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: files(run) is unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: configOptions are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: toolNames are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: resume and close are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: stateDir and provider are unchanged."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 names the AcpSession fake-agent cases for the new shared behaviour.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: runtime folders are left alone."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Item 11 names harness:smoke --hosted-read as the real run.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Only structured getLogger lines are named.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit fact is added."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: packages/audit-events is untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The section states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: Grafana's database access is untouched."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no new span."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no dashboard or alert is provisioned."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no retention setting is touched."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The section uses dotted getLogger events with structured fields only.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the new lines are turn-service lines, and session lifecycle keeps its names."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The lines carry no file names or message text.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no new span."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no new metric."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no new audit fact."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The section states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md#Observability"
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no new dashboard."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no terminal access path changes."
+    },
+    {
+      "documentId": "std.telemetry-conventions",
+      "obligationId": "std.telemetry-conventions#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: Harness impact item 7 adds nothing to box or compose, so no port is added."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the design creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object to label."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the release script and read check create no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no preview image is involved."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "HarnessCapabilities is the one part the plan extends, and the id set is imported from api-schemas.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line states harnessIdSchema is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:201"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line keeps the work in harnesses/acp/ and nothing in harnesses/dsh/.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no harness is added and no launch-profile.ts is in any phase."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no harness settings file is in any phase."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase touches provider routes."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line states nothing goes under $DATA_DIR/harness/<id>/ and adds no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:205"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase lists a harness-runtimes/ path."
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line routes shared tools through SessionToolHttpHost.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line keeps ask_person's pending result identical on every host.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:210"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line has the show_sketch handler check its input and throw each issue back.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:188"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line says the capability gates no registration.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:200"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line keeps cwd and resume unchanged for step sessions.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:176"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line leaves headless unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:207"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 1 is answered per part.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:200"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 2 is answered: the id set is unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:201"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 3 is answered: shared work goes in harnesses/acp/.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:202"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 4 is answered: launch-profile fields are unchanged.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:203"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 5 is answered: no env variable or settings file.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:204"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 6 is answered: no harness state and no mount.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:205"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 7 is answered: nothing for box, compose or deploy.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:206"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 8 is answered: auto_session exercised.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:207"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 9 is answered: not priced stays NULL.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:208"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 10 is answered: the hosted failure lines are named.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:209"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 11 is answered: fake-agent cases and the hosted-read smoke.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:210"
+    },
+    {
+      "documentId": "check.harness-change",
+      "obligationId": "check.harness-change#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "Item 12 is answered: check:all necessary, cr:test the gate, no stale seed.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:211"
+    },
+    {
+      "documentId": "rule.functional-area-in-full",
+      "obligationId": "rule.functional-area-in-full#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line says functional_areas in full, and phase 4's new identifiers never say 'area'.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:184"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase lists a harness-runtimes/ path."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime workspace file in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no install.sh in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no install or verify command file in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: harness-root.ts is in no phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime pin in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#9",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#10",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#11",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#12",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#13",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no launch-profile.ts in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#15",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The AcpSession spec imports the scripted FakeAcpAgent at the cited line.",
+      "locator": "apps/api/test/unit/agent-execution/acp-session.spec.ts:33"
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#16",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no runtime folder in any phase."
+    },
+    {
+      "documentId": "std.harness-runtimes-and-launch-profiles",
+      "obligationId": "std.harness-runtimes-and-launch-profiles#17",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The harness:smoke script exists at the cited path.",
+      "locator": "apps/api/scripts/harness-smoke.ts"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line lists only structured getLogger lines.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: the plan emits no audit fact."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no audit-events file in any phase."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "The line states no new label.",
+      "locator": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/design/design.md:215"
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Grafana or docker/ path in any phase."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#6",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no tracing file and no span."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#7",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no provisioning file in any phase."
+    },
+    {
+      "documentId": "arch.observability-framework",
+      "obligationId": "arch.observability-framework#8",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no retention setting in any phase."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#1",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Dockerfile, compose file or docker run in any phase."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#2",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no phase creates a Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#3",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no Docker object to remove."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#4",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: conversation-release.ts creates no Docker object."
+    },
+    {
+      "documentId": "std.docker-objects-in-a-change-request",
+      "obligationId": "std.docker-objects-in-a-change-request#5",
+      "activityType": "release_planner",
+      "assessment": "confirmed",
+      "reason": "not_applicable stands: no image build file in any phase."
+    }
+  ],
+  "coverage": {
+    "checked": [
+      "Read AgentSessionBridge.ts owner paths (handleClientMessage, ownerMessage, withOwnerMessageLock, handleOwnerMessage, recordOwnerTurn, echoOwnerTurn)",
+      "Read the new bridge spec cases for append failure, concurrent typed admission, card echo failure and card/typed ordering",
+      "Read useSession.send and appendEvents: optimistic row, no ack, and owner.answer echo reconciles by clientId",
+      "Read TurnClock.next/current and Thread.tsx:166 reply marking by turnId",
+      "Read design.md Base conversation, Shared turn path, Per chat, Harness impact and Observability against the diff",
+      "Read conversations.md Phase 4 sections, including harness impact item 12 and verification",
+      "Read SocketIOAgentSessionTransport.emit: a plain room broadcast, so a throw after append (m2's fan-out question) is improbable",
+      "Opened every producer locator: doc headings, design.md lines/headings, audit-emitter.spec.ts:156, acp-session.spec.ts:33, harness-smoke.ts"
+    ],
+    "notChecked": [
+      "Did not run check:all or e2e:smoke",
+      "Did not reproduce f1 in a browser with a failing log",
+      "Did not independently re-read AcpSession/ClaudeSdkInteractiveSession send paths; relied on m1 for criterion 4",
+      "If emit ever throws in recordOwnerTurn, the question is already marked answered but never delivered; left unraised because the production emit is a plain broadcast"
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "Confirmed: no turn rows, attachmentIds, retry dedup or HTTP receipts. That makes the phase incomplete, not the landed code wrong. Filed as f3, out of scope, for a person to re-plan."
+      },
+      {
+        "index": 2,
+        "text": "Agreed: the local queue holds across delivery with no deadline or fence. Today's hosts return without awaiting a turn, so it cannot hang now. Bounded, fenced delivery stays the turn service's job (conversations.md:498)."
+      },
+      {
+        "index": 3,
+        "text": "Agreed and carried in f3: check:all and e2e:smoke are owed when the phase completes. That is a completion gate, not a failure of check.harness-change#12, whose answer states the gates correctly."
+      }
+    ]
+  },
+  "readyCheck": [
+    {
+      "ref": "f1",
+      "outcome": "changed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts:393 — await this.ownerMessage(ticketId, message); — the evidence holds, and the spec 'a stale socket message does not steer when its append fails' asserts the silent drop. toHold no longer offers reverting to log-and-steer, which design.md:176 rejected. It now asks only for a client-visible refusal beside the designed fail-closed path."
+    },
+    {
+      "ref": "f2",
+      "outcome": "confirmed",
+      "proof": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts:597 — this.turnFor(ticketId).next(); — the cursor advances before the append at :598, which may throw. Thread.tsx:166 matches replies by equal turnId, and the doer's doc does not address the cursor."
+    },
+    {
+      "ref": "f3",
+      "outcome": "confirmed",
+      "proof": "_docs/conversations.md:342 — Phase 4 is blocked by missing earlier-phase implementations, not by a refused — the doer discloses the gap but does not resolve it. It is out of scope and non-blocking because the fix needs a re-plan upstream."
+    }
+  ]
+}

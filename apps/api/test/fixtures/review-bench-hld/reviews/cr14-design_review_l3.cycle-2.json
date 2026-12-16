@@ -1,0 +1,246 @@
+{
+  "verdict": "approve",
+  "revisionId": 2,
+  "conditions": [],
+  "comments": [],
+  "mustAnswer": [],
+  "documentConformance": [],
+  "upstreamConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Components and Harness impact confine the agent-side change to the existing pricing folder and composition root. No harness, sixth harness part, adapter, runtime, capability or catalog edit is proposed.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "execution-profile.ts imports and re-exports HarnessId from the shared schemas and checks every harnessIdSchema member against CAPABILITIES at import. The design leaves that schema and declaration unchanged and introduces no second id set.",
+      "locator": "apps/api/src/agent-execution/core/domain/execution-profile.ts"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The needed-model selection uses subscription auth and the declared usdMetered capability. Harness impact explicitly forbids new comparisons, switches or enumerations of harness ids, including in the composition root.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact leaves all of harnesses/ and every launch profile untouched. Existing wiring constructs AcpSessionRunner and AcpHeadlessRunner from launch profiles for spawned harnesses, and the pricing port introduces no driver.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact adds no native configuration, environment variable, tracked settings or mount. The new snapshot is models-owned pricing data read by the rate adapter rather than configuration supplied to a harness.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#6",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The subscription step reads rates through a models core port without reading a route or credential. Harness impact adds no provider variable or parsing site and preserves the existing route and child-environment handling.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#7",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact introduces no retained harness state or harness writes. The persistent addition is a models-schema override table, and no harness data folder or container-state policy changes.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#8",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "No runtime workspace, lockfile, installation, import, mount or discovery edit is proposed. The cited harness-root.ts implements the existing marker walk, which this pricing change preserves.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#9",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "SessionToolHttpHost binds loopback, mints random paths and tokens per registration, compares bearer tokens with timingSafeEqual, returns 404 on refusal and deletes registrations on unregister. Wiring shares one host, and this design changes neither host nor registrations.",
+      "locator": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#10",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact leaves every session host and owner-question path unchanged. Pricing runs on recorded requests and adds no answer handling, so it does not alter the parked ask or its close/reclaim behavior.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#11",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact adds or edits no session tool handler, submit gate or hook seam. The new administration operations are authenticated HTTP routes, and pricing does not introduce a tool interception path.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#12",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "registerModelCreators iterates declaredHarnessIds and each declaration's modes without an environment condition. Harness impact leaves registration unchanged, and the composition-root component only injects the rates port.",
+      "locator": "apps/api/src/infrastructure/wiring.ts:3769"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#13",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design preserves session/worktree binding and prices only the current drive's requests. Its resume handling retains history exclusion and usage subtraction rather than adding a new resume path or extending a session's lifetime.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Live, final and resumed pricing"
+    },
+    {
+      "documentId": "arch.code-harness",
+      "obligationId": "arch.code-harness#14",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact changes no assignment, execution profile or mode and introduces no Claude Code headless path. This confirms preservation by CR-14, rather than asserting that the repository's existing Claude headless profiles are absent.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "obligationId": "rule.acp-launch-profile-only#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact excludes all changes under harnesses/, including shared ACP and per-harness folders. The component gaining behavior is the existing request pricer outside that folder, so no per-harness session or runner is added.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "obligationId": "rule.actor-from-req-actor#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Overrides and administration explicitly derives the editor through actorOf(req) and rejects actor fields supplied in the body. This matches the verified actor middleware and the existing Providers attribution helper.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Overrides and administration"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "obligationId": "rule.harness-config-per-run#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The design introduces no harness-native configuration or settings file. The pricing snapshot stays behind the models port and is neither handed to a harness nor tracked, mounted or copied as harness configuration.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "obligationId": "rule.harness-id-not-branched#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact explicitly rules out id comparisons, switches and enumerations throughout this change. Catalog model selection instead reads subscription auth and the existing usdMetered capability.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "obligationId": "rule.harness-state-under-data-dir#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact adds no retained harness state, host path, mount or volume. Overrides are database state owned by models, and the existing harness state directories are unchanged.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.session-tool-host-per-session-token",
+      "obligationId": "rule.session-tool-host-per-session-token#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Harness impact leaves session tools and their host unchanged. The existing host uses per-registration random secrets, constant-time bearer comparison and unregister cleanup, and the new administration routes do not use that surface.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#1",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "P6 now explicitly publishes its wire schema through the barrel mapped to domain-kernel, and both area lists include that touched area. The remaining component, caller, shared-type and baseline-test placements match the existing folder policies.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#2",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Every entry is existing, with no new or amended area. The declared providers purpose already includes request pricing and the Providers admin page, so the rate capability does not rename or duplicate an area.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#3",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "No new functional area is proposed. The components extend declared capabilities, including providers for rate administration and harnesses for request pricing, so no new parent or capability folder is owed at this altitude.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#4",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "The list introduces no new or amended rigor or sensitivity floor. Pricing remains under the existing agents folder's full-rigor policy, and no component proposes lowering it.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "obligationId": "check.functional-area-list#5",
+      "activityType": "solution_architect",
+      "assessment": "confirmed",
+      "reason": "Every component is assigned to listed existing areas, including P6's barrel publication. The acp and agents entries explicitly explain their baseline-only involvement through unusedReason rather than implying runtime edits.",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+    }
+  ],
+  "questions": [],
+  "coverage": {
+    "checked": [
+      "All 25 producer answers against their cited design sections and relevant existing code.",
+      "Revised P6 and both functional-area lists against schema publication conventions and folder policies.",
+      "Harness declarations, catalog selection, ACP launch contract, registration and session-tool isolation.",
+      "Verified actor attribution and the separation of pricing data from harness configuration and state.",
+      "Prior-cycle weakest points against pricing order, final pricing, resume subtraction and current request extraction."
+    ],
+    "notChecked": [
+      "Implementation and executable tests, which belong to later stages.",
+      "Live rate-source availability, snapshot values and detailed failure analyses."
+    ],
+    "weakestPointResponses": [
+      {
+        "index": 1,
+        "text": "Pricing order applies model rates before route lookup for a priceable subscription request. Only a request that cannot use model rates falls through to the existing route behavior."
+      },
+      {
+        "index": 2,
+        "text": "baselines.ts still reads cost.usd without splitting estimates, as acknowledged. Current Codex and Grok recordedSession implementations return empty request lists, and the design assigns the reader split to C4 before C2/C3 estimates arrive."
+      },
+      {
+        "index": 3,
+        "text": "Subscription auth plus the declared usdMetered capability selects the three named catalog models without a harness-id branch. The proposed coverage spec makes a future matching catalog model require a snapshot row."
+      },
+      {
+        "index": 4,
+        "text": "CD6 and Rollout and rollback explicitly retain persisted estimates after a code revert. Snapshot replacement can change future prices, while the irreversible stored effect is acknowledged by the pricing decision."
+      },
+      {
+        "index": 5,
+        "text": "The existing pricer lives under agents/pricing/, outside harnesses/. Components and Harness impact leave drivers, per-harness adapters, launch profiles and runtimes untouched, so the rates port adds no harness part."
+      }
+    ]
+  }
+}

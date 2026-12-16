@@ -1,0 +1,13 @@
+# The `organization` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [organization]
+files:
+  components/: { functionalAreas: [org-tree] }
+  # A System's hooks on the Systems page — register, test, redeliver, the last delivery and its
+  # failures.
+  components/systems/: { functionalAreas: [systems] }
+  components/tenant/: { functionalAreas: [tenant] }
+  lib/: { functionalAreas: [sign-in] }
+  lib/systemHooksClient.ts: { functionalAreas: [systems] }
+  lib/systemsClient.spec.ts: { functionalAreas: [systems] }
+  lib/systemsClient.ts: { functionalAreas: [systems] }

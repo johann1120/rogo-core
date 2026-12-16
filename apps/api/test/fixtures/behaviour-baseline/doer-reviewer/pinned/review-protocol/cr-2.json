@@ -1,0 +1,528 @@
+{
+  "request_intake.c1": {
+    "contractId": "request_intake@1",
+    "protocol": null
+  },
+  "design_triage.c1": {
+    "contractId": "design_triage@1",
+    "protocol": null
+  },
+  "solution_architect.c1": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Declutter the shared detail column in apps/web/src/components/cr-detail, which covers Steps, Graph and Focus at once, with no api, schema or stored-shape change.",
+        "rejected": [
+          "Leave the detail column as it is",
+          "Uncontrolled disclosure remounted per outcome",
+          "Persist each entry's open state",
+          "Fold the duplicates instead of removing them"
+        ],
+        "reason": "Leave the detail column as it is: The owner asked for the clutter to go and answered every intake question, and the change is cheap and reversible. Today's layout already makes the person scroll past settled redos to reach the step's own content. Uncontrolled disclosure remounted per outcome: Remounting on an outcome change throws away keyboard focus and replays the arrival animation, for behaviour the controlled Disclosure gives without a remount. It changes the shared Disclosure for one caller, while the controlled mode this needs already exists and is guarded. Persist each entry's open stat"
+      },
+      {
+        "choice": "Redo entry open state follows its outcome: Each RedoEntry renders a controlled Disclosure. It is open per the person's last toggle when that toggle was made under the entry's current outcome; otherwise it is open exactly when the outcome is null (waiting), failed or update_conflicted. The toggle and",
+        "rejected": [],
+        "reason": "RedoHistory renders every entry open. Entries are keyed by request id and the list is re-read by useRedoRequests whenever the CR moves, so an entry already on screen can change outcome live (waiting to applied, update_conflicted, failed or superseded). A native uncontrolled details keeps whatever the DOM had, so a collapsed entry that turns conflicted would hide its resolve and Redo… buttons. Disclosure already supports controlled open + onToggle with a guard against Chromium's mount-time toggle event."
+      },
+      {
+        "choice": "Runs list only where the cycle picker hides: SummaryBody shows 'Runs (n)' only when records.length > 1 and cycleOptions yields fewer than two options. Each CycleOption carries the earlier records of its cycle it replaced, and the chip tooltip names its headline, its start time and each replaced run'",
+        "rejected": [],
+        "reason": "SummaryBody lists every record as 'state · attempt N · start time' whenever there is more than one, under CyclePicker chips for the same records. cycleOptions merges two records of the same cycle into one chip (the later replaces the earlier) and the picker hides itself below two options, so dropping the list unconditionally would make an earlier same-cycle run, or every run of a step whose records share one cycle, vanish. The chip title is a string attribute rendered on the server too, where the timezone is UTC."
+      },
+      {
+        "choice": "The control bar's Redo is the page's only Redo: Delete RedoStepButton.tsx and its render in SummaryBody; the control bar's Redo is the one Redo for the step on screen. Port the card-redo specs to the header before deleting.",
+        "rejected": [],
+        "reason": "RedoStepButton renders at the card's foot for the latest run's step and phase; the control bar's redo-selected-step is built from the same shown step, the phase of its latest run (same record order) and the same targetOf. The card hides its button on an earlier cycle and when the step has no target; the header then still offers the latest run's target or a plain 'Redo…'. ActivityDetailPanel is only rendered by CrLiveView, whose header holds the control bar in every view."
+      },
+      {
+        "choice": "Hide empty usage, keep the footer's diagnostics: SessionFooter omits its tokens and cost text only when tokensInput and tokensOutput are 0 and apiCostUsd is null, keeps model, the subscription run line and follow-ups in the same row, and renders no row when none of the four is left. PanelHeader prin",
+        "rejected": [],
+        "reason": "SessionFooter renders whenever the record has a session: model, the subscription run line (fallback, look-only writes thrown away), tokens, cost and follow-up checks in one row. apiCostUsd null means not priced and 0 means free. PanelHeader always prints 'attempt N'. Triage asked where diagnostics stay when empty usage is hidden (QD2)."
+      },
+      {
+        "choice": "Browser check reads the change request page: Add checkChangeRequestPage to scripts/prod-browser-check.mjs after the New request step: open the first change request on the list, wait for the step card, and print a 'change request page:' FAIL line for each regression, then screenshot change-request.pn",
+        "rejected": [],
+        "reason": "check.observability-design item 7 asks for the signal that shows this change failing in production. None of its regressions throws: a card that offers Redo again, Runs beside the picker, an empty usage line or a conflicted redo drawn folded render normally. CR-1's review refused a local spec as that signal, and the accepted dm-1 added a read-only step to scripts/prod-browser-check.mjs for the same reason."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "mapProposal",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative _lead",
+      "component RedoHistory entries as disclosures",
+      "component Cycle picker options and tooltip",
+      "component Hydration-safe local time helpers",
+      "component Step card summary and footer (ActivityDetailPanel)",
+      "component Step card header line (PanelHeader)",
+      "component RedoStepButton",
+      "component cr-detail unit specs",
+      "component Production browser check: change request page",
+      "decision DD-1",
+      "decision DD-2",
+      "decision DD-3",
+      "decision DD-4",
+      "decision DD-5",
+      "alternative ALT-0",
+      "alternative ALT-1",
+      "alternative ALT-2",
+      "alternative ALT-3"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "design_review_l1.c1": {
+    "contractId": "design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "design#components",
+        "text": "Keep the header Redo reachable while lifecycle signals are pending before removing the card button. CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request. Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests.",
+        "blocking": true,
+        "kind": "must_fix"
+      },
+      {
+        "id": "c2",
+        "anchor": "risks#risk-register",
+        "text": "Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded. The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions. Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered.",
+        "blocking": true,
+        "kind": "must_fix"
+      },
+      {
+        "id": "c3",
+        "anchor": "design#observability",
+        "text": "Correct the architect's observability conformance locator to cite the design containing the eight checklist answers. The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check. The checklist's designer instruction explicitly requires citing the Observability section of the design.",
+        "blocking": true,
+        "kind": "must_fix"
+      }
+    ],
+    "attestations": [],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "design#components",
+          "text": "Keep the header Redo reachable while lifecycle signals are pending before removing the card button. CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request. Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests.",
+          "blocking": true,
+          "kind": "must_fix"
+        },
+        {
+          "id": "c2",
+          "anchor": "risks#risk-register",
+          "text": "Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded. The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions. Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered.",
+          "blocking": true,
+          "kind": "must_fix"
+        },
+        {
+          "id": "c3",
+          "anchor": "design#observability",
+          "text": "Correct the architect's observability conformance locator to cite the design containing the eight checklist answers. The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check. The checklist's designer instruction explicitly requires citing the Observability section of the design.",
+          "blocking": true,
+          "kind": "must_fix"
+        }
+      ],
+      "verdict": "revise"
+    }
+  },
+  "solution_architect.c2": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Declutter the shared detail column in apps/web/src/components/cr-detail, covering Steps, Graph and Focus at once, with no api, schema or stored-shape change.",
+        "rejected": [
+          "Leave the detail column as it is",
+          "Uncontrolled disclosure remounted per outcome",
+          "Persist each entry's open state",
+          "Fold the duplicates instead of removing them",
+          "Keep native toggling, stamp the outcome on press"
+        ],
+        "reason": "Leave the detail column as it is: The owner asked for the clutter to go and answered every intake question, and the change is cheap and reversible. Today's layout already makes the person scroll past settled redos to reach the step's own content. Uncontrolled disclosure remounted per outcome: Remounting on an outcome change throws away keyboard focus and replays the arrival animation, for behaviour the click-bound controlled entry gives without a remount. It changes the shared Disclosure for one caller, while the controlled mode this needs already exists and is guarded. Persist each entry's op"
+      },
+      {
+        "choice": "Redo entry open state follows its outcome: Each RedoEntry renders a controlled Disclosure. It is open per the person's last choice when that choice was made under the entry's current outcome, otherwise open exactly when the outcome is null (waiting), failed or update_conflicted. The choice and its o",
+        "rejected": [],
+        "reason": "RedoHistory renders every entry open. Entries are keyed by request id and re-read by useRedoRequests whenever the change request moves, so an entry on screen can change outcome live: waiting to applied, update_conflicted, failed or superseded. An uncontrolled details keeps whatever the DOM had, so a folded entry that turns conflicted would hide its resolve and Redo… buttons. Disclosure's controlled mode drops toggle events that restate its open prop."
+      },
+      {
+        "choice": "A redo entry fold is bound to the outcome at the click: Take the person's choice from the summary's click, through an onClick Disclosure passes to its details: it cancels the native toggle and stores { open: !open, outcome } from the render the click landed on. A toggle event never records a click; ",
+        "rejected": [],
+        "reason": "Review cycle 1 refused to accept RISK-1. The native toggle event is queued as a later task, so a re-read landing between a person's fold click and that event would record the fold against the new outcome and leave a just-conflicted redo folded. React writes a details element's open attribute only when the prop changes, so in that window the DOM can also disagree with the prop."
+      },
+      {
+        "choice": "Runs list only where the cycle picker hides: SummaryBody shows 'Runs (n)' only when records.length > 1 and cycleOptions yields fewer than two options. Each CycleOption carries the earlier records of its cycle it replaced, and the chip tooltip names its headline, its start time and each replaced run.",
+        "rejected": [],
+        "reason": "SummaryBody lists every record as 'state · attempt N · start time' whenever there is more than one, under CyclePicker chips for the same records. cycleOptions merges two records of the same cycle into one chip and the picker hides itself below two options, so dropping the list unconditionally would make an earlier same-cycle run, or every run of a step whose records share one cycle, vanish. The chip title is a string attribute rendered on the server too, where the timezone is UTC."
+      },
+      {
+        "choice": "The control bar's Redo is the page's only Redo: Delete RedoStepButton and its render in SummaryBody. CrControlBar builds its Redo button once and renders it in the controls row and in the pending row, beside 'Pausing…', 'Resuming…' or 'Cancelling…', which still hides every lifecycle control. Port th",
+        "rejected": [],
+        "reason": "RedoStepButton renders at the card's foot for the latest run's step and phase. The control bar's redo-selected-step is built from the same shown step, latest-run phase and targetOf, and shows wherever redo is offered. But while a pause, resume or cancel signal is pending, CrControlBar's busy row replaces every control with its pending label, so in that window the card held the page's only Redo. R3-AC2 needs a header Redo whenever the change request is not over."
+      },
+      {
+        "choice": "Hide empty usage, keep the footer's diagnostics: SessionFooter omits its tokens and cost text only when tokensInput and tokensOutput are 0 and apiCostUsd is null, keeps model, the subscription run line and follow-ups in the same row, and renders no row when none of the four is left. PanelHeader prin",
+        "rejected": [],
+        "reason": "SessionFooter renders whenever the record has a session: model, the subscription run line (fallback, look-only writes thrown away), tokens, cost and follow-up checks in one row. apiCostUsd null means not priced and 0 means free. PanelHeader always prints 'attempt N'. Triage asked where diagnostics stay when empty usage is hidden (QD2)."
+      },
+      {
+        "choice": "Browser check reads the change request page: Add checkChangeRequestPage to scripts/prod-browser-check.mjs after the New request step: open the first change request on the list, wait for the step card, and print a 'change request page:' FAIL line for each regression, then screenshot change-request.pn",
+        "rejected": [],
+        "reason": "check.observability-design item 7 asks for the signal that shows this change failing in production. None of its regressions throws: a card that offers Redo again, Runs beside the picker, an empty usage line or a conflicted redo drawn folded render normally. CR-1's review refused a local spec as that signal, and the accepted dm-1 added a read-only step to scripts/prod-browser-check.mjs for the same reason."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "mapProposal",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative _lead",
+      "component RedoHistory entries as disclosures",
+      "component Cycle picker options and tooltip",
+      "component Hydration-safe local time helpers",
+      "component Step card summary and footer (ActivityDetailPanel)",
+      "component Step card header line (PanelHeader)",
+      "component Control bar Redo kept beside a pending signal (CrControlBar)",
+      "component RedoStepButton",
+      "component cr-detail unit specs",
+      "component Production browser check: change request page",
+      "decision DD-1",
+      "decision DD-6",
+      "decision DD-2",
+      "decision DD-3",
+      "decision DD-4",
+      "decision DD-5",
+      "alternative ALT-0",
+      "alternative ALT-1",
+      "alternative ALT-2",
+      "alternative ALT-3",
+      "alternative ALT-4"
+    ],
+    "whatChangedSinceBefore": [
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "derivedRequirements",
+      "risks",
+      "assumptions",
+      "documentConformance",
+      "mustCoverEcho",
+      "narrative _lead",
+      "component RedoHistory entries as disclosures",
+      "component Control bar Redo kept beside a pending signal (CrControlBar)",
+      "component RedoStepButton",
+      "component cr-detail unit specs",
+      "component Production browser check: change request page",
+      "decision DD-1",
+      "decision DD-6",
+      "decision DD-2",
+      "decision DD-3",
+      "alternative ALT-1",
+      "alternative ALT-3",
+      "alternative ALT-4"
+    ]
+  },
+  "design_review_l1.c2": {
+    "contractId": "design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "traceability#verification",
+        "text": "Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.",
+        "blocking": true,
+        "kind": "must_fix"
+      },
+      {
+        "id": "c2",
+        "anchor": "design#components",
+        "text": "Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.",
+        "blocking": false,
+        "kind": "suggestion"
+      }
+    ],
+    "attestations": [],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "traceability#verification",
+          "text": "Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.",
+          "blocking": true,
+          "kind": "must_fix"
+        },
+        {
+          "id": "c2",
+          "anchor": "design#components",
+          "text": "Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.",
+          "blocking": false,
+          "kind": "suggestion"
+        }
+      ],
+      "verdict": "approve_with_conditions"
+    }
+  },
+  "release_planner.c1": {
+    "contractId": "release_plan@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [],
+    "parts": [
+      "redo-history",
+      "redo-history.S1",
+      "redo-history.S2",
+      "redo-history.S3",
+      "redo-history.S4",
+      "step-card",
+      "step-card.T1",
+      "step-card.T2",
+      "step-card.T3",
+      "step-card.T4",
+      "step-card.T5",
+      "step-card.T6",
+      "step-card.T7",
+      "step-card.T8",
+      "summary"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "plan_review_l1.c1": {
+    "contractId": "plan_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "step-card",
+        "text": "Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.",
+        "blocking": true,
+        "kind": "must_fix"
+      },
+      {
+        "id": "c2",
+        "anchor": null,
+        "text": "Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires.",
+        "blocking": true,
+        "kind": "must_fix"
+      }
+    ],
+    "attestations": [],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "step-card",
+          "text": "Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.",
+          "blocking": true,
+          "kind": "must_fix"
+        },
+        {
+          "id": "c2",
+          "anchor": null,
+          "text": "Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires.",
+          "blocking": true,
+          "kind": "must_fix"
+        }
+      ],
+      "verdict": "revise"
+    }
+  },
+  "release_planner.c2": {
+    "contractId": "release_plan@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [],
+    "parts": [
+      "redo-history",
+      "redo-history.S1",
+      "redo-history.S2",
+      "redo-history.S3",
+      "redo-history.S4",
+      "redo-history.S5",
+      "step-card",
+      "step-card.T1",
+      "step-card.T2",
+      "step-card.T3",
+      "step-card.T4",
+      "step-card.T5",
+      "step-card.T6",
+      "step-card.T7",
+      "step-card.T8",
+      "step-card.T9",
+      "step-card.T10",
+      "summary"
+    ],
+    "whatChangedSinceBefore": [
+      "redo-history",
+      "step-card",
+      "redo-history.S3",
+      "redo-history.S5",
+      "step-card.T2",
+      "step-card.T4",
+      "step-card.T5",
+      "step-card.T6",
+      "step-card.T7",
+      "step-card.T9",
+      "step-card.T10",
+      "summary"
+    ]
+  },
+  "plan_review_l1.c2": {
+    "contractId": "plan_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "redo-history",
+        "text": "Make S5 and step-card T9 require a green e2e:smoke result after any fix. plan.yaml currently allows phase completion when the first failure is diagnosed and fixed without explicitly requiring verification of that fix, whereas T10 explicitly requires a rerun.",
+        "blocking": false,
+        "kind": "suggestion"
+      }
+    ],
+    "attestations": [],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "redo-history",
+          "text": "Make S5 and step-card T9 require a green e2e:smoke result after any fix. plan.yaml currently allows phase completion when the first failure is diagnosed and fixed without explicitly requiring verification of that fix, whereas T10 explicitly requires a rerun.",
+          "blocking": false,
+          "kind": "suggestion"
+        }
+      ],
+      "verdict": "approve"
+    }
+  },
+  "developer.p1-c1": {
+    "contractId": "developer@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [],
+    "parts": [
+      "apps/web/src/components/cr-detail/RedoHistory.tsx",
+      "apps/web/src/components/cr-detail/RedoHistory.spec.tsx"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "code_review_l1.p1-c1": {
+    "contractId": "code_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": [],
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "cr_reviewer.c1": {
+    "contractId": "cr_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "i1",
+        "anchor": null,
+        "text": "The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy. It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1. CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587). While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read. This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one.",
+        "blocking": false
+      },
+      {
+        "id": "i2",
+        "anchor": null,
+        "text": "Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser. Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231). Someone should run the check by hand on a dev stack serving this branch, around the merge.",
+        "blocking": false
+      },
+      {
+        "id": "i3",
+        "anchor": null,
+        "text": "None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8). All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it.",
+        "blocking": false
+      },
+      {
+        "id": "i4",
+        "anchor": null,
+        "text": "The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok. A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust.",
+        "blocking": false
+      },
+      {
+        "id": "i5",
+        "anchor": null,
+        "text": "The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card. RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it.",
+        "blocking": false
+      }
+    ],
+    "attestations": [],
+    "questions": [],
+    "closedRows": null,
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "i1",
+          "blocking": false
+        },
+        {
+          "id": "i2",
+          "blocking": false
+        },
+        {
+          "id": "i3",
+          "blocking": false
+        },
+        {
+          "id": "i4",
+          "blocking": false
+        },
+        {
+          "id": "i5",
+          "blocking": false
+        }
+      ],
+      "verdict": "approved"
+    }
+  }
+}

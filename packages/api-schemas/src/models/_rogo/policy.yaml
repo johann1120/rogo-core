@@ -1,0 +1,7 @@
+# The `models` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [models]
+files:
+  model-uses.ts: { functionalAreas: [model-uses] }
+  provider.ts: { functionalAreas: [providers] }
+  subscription.ts: { functionalAreas: [subscriptions] }

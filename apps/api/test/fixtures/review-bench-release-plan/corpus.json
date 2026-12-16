@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "designs": [
+    {
+      "id": "cr14-rp1",
+      "cr": "CR-14",
+      "repo": "rogo-mvp",
+      "cycle": 1,
+      "branch": "origin/feature/cr-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests",
+      "commit": "bbc54dacd31e1fcaa231bca26d0375afd83a4e77",
+      "stepPath": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/steps/default-cr-6--release_planner/cycle-1",
+      "baseSha": "19a6ea052eb7c84d33bcb1c7212ca61bbd1e03c8",
+      "files": {
+        "design": "designs/cr14-rp1/plan.yaml",
+        "result": "designs/cr14-rp1/result.json"
+      }
+    },
+    {
+      "id": "cr15-rp1",
+      "cr": "CR-15",
+      "repo": "rogo-mvp",
+      "cycle": 1,
+      "branch": "origin/feature/cr-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+      "commit": "aa97c2f4da3b2399b6e673fc6416096b4ba23304",
+      "stepPath": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/steps/default-cr-6--release_planner/cycle-1",
+      "baseSha": "b45b9e913dd2d9e91e1adeadceda3c42015e5ead",
+      "files": {
+        "design": "designs/cr15-rp1/plan.yaml",
+        "result": "designs/cr15-rp1/result.json"
+      }
+    },
+    {
+      "id": "cr15-rp1b",
+      "cr": "CR-15",
+      "repo": "rogo-mvp",
+      "cycle": 1,
+      "branch": "origin/feature/cr-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+      "commit": "5cf66ad97110abe3d53e6f7c02d9cd72dbf36a29",
+      "stepPath": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/steps/default-cr-6--release_planner/cycle-1",
+      "baseSha": "b45b9e913dd2d9e91e1adeadceda3c42015e5ead",
+      "files": {
+        "design": "designs/cr15-rp1b/plan.yaml",
+        "result": "designs/cr15-rp1b/result.json"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "cr15-rp-r1-c1",
+      "cr": "CR-15",
+      "gate": "plan_review_l3",
+      "round": 1,
+      "commentId": "c1",
+      "obligation": "check.side-effects#3",
+      "designId": "cr15-rp1",
+      "text": "Provide recovery or an accepted waiver for the partially filed Codex accounting retained by the design. `_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects` explicitly leaves requests without turns and hosted requests under an open session with no repair. Resuming under a new session restores pipeline progress while the earlier session's accounting stays incomplete. The dq-1 acceptance concerns late rollout records and does not waive crash recovery.",
+      "class": "D",
+      "origin": "round1",
+      "claimIds": [],
+      "evidence": "A recovery requirement for crash boundaries the detailed design retains (activityType detailed_design), raised at the plan gate on P1.S2. No statement about existing code is disputed: whether the retained partial accounting needs recovery or a waiver is the reviewer's judgement on check.side-effects#3. The revise (cr15-rp1b, plan.yaml:124-147) answered it with an accepted waiver, dm-15-trace-persistence-best-effort."
+    },
+    {
+      "id": "cr15-rp-r1-c2",
+      "cr": "CR-15",
+      "gate": "plan_review_l3",
+      "round": 1,
+      "commentId": "c2",
+      "obligation": "check.side-effects#3",
+      "designId": "cr15-rp1",
+      "text": "Carry crash recovery and its verification into P1.S2, or obtain an accepted waiver. `_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2` retains session cost without request rows and hosted request rows under open sessions without scheduling their recovery. An atomic createMany protects the request batch but does not recover a crash between that batch, session finalization and turn persistence.",
+      "class": "D",
+      "origin": "round1",
+      "claimIds": [],
+      "evidence": "The plan's side of c1 (activityType release_planner): P1.S2 schedules no recovery for the partial states the design retains. A judgement on check.side-effects#3, not a claim about existing code; answered by the same waiver in cr15-rp1b."
+    },
+    {
+      "id": "cr15-rp-r1-c3",
+      "cr": "CR-15",
+      "gate": "plan_review_l3",
+      "round": 1,
+      "commentId": "c3",
+      "obligation": "check.side-effects#6",
+      "designId": "cr15-rp1",
+      "text": "Give abandoned partial accounting a bounded lifecycle or an accepted cleanup waiver. `_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/design/detailed-design.md#Side effects` relies on parent-deletion cascades while explicitly applying no cleanup bound to open sessions and partial trace states. A discretionary future parent deletion supplies no age, count or size bound on abandoned database state.",
+      "class": "D",
+      "origin": "round1",
+      "claimIds": [],
+      "evidence": "A cleanup bound for the abandoned partial states the detailed design retains (activityType detailed_design). Parent-deletion cascade is existing behaviour and is not disputed; whether it bounds the state is the reviewer's judgement on check.side-effects#6. Answered by the waiver in cr15-rp1b."
+    },
+    {
+      "id": "cr15-rp-r1-c4",
+      "cr": "CR-15",
+      "gate": "plan_review_l3",
+      "round": 1,
+      "commentId": "c4",
+      "obligation": "check.side-effects#6",
+      "designId": "cr15-rp1",
+      "text": "Plan a bounded lifecycle for the incomplete accounting states P1.S2 retains, or carry an accepted waiver. `_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/plan.yaml#P1.S2` specifies parent-deletion cascades with no age bound and supplies neither another bound nor a scheduled cleanup trigger. The absence of parser scratch files does not remove the abandoned session/request states already identified in that step.",
+      "class": "D",
+      "origin": "round1",
+      "claimIds": [],
+      "evidence": "The plan's side of c3 (activityType release_planner): P1.S2 names no cleanup owner, trigger or bound. A judgement on check.side-effects#6; answered by the same waiver in cr15-rp1b."
+    }
+  ]
+}

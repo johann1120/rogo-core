@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Work Items page — reads at customer level (baseline) > a project filter narrows the list only 1`] = `
+[
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=todo,in_progress&projectId=00000000-0000-4000-8000-00000000f001",
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=todo,in_progress,done,canceled",
+  "/api/work-items/choices?customerId=00000000-0000-4000-8000-00000000c001",
+  "/api/functional-areas?repositoryIds=00000000-0000-4000-8000-00000000e001",
+]
+`;
+
+exports[`Work Items page — reads at customer level (baseline) > a status and a type filter narrow the list only 1`] = `
+[
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=done&kind=bug,epic&q=login",
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=todo,in_progress,done,canceled",
+  "/api/work-items/choices?customerId=00000000-0000-4000-8000-00000000c001",
+  "/api/functional-areas?repositoryIds=00000000-0000-4000-8000-00000000e001",
+]
+`;
+
+exports[`Work Items page — reads at customer level (baseline) > no filter: the open list, every work item, the choices, the areas 1`] = `
+[
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=todo,in_progress",
+  "/api/work-items?customerId=00000000-0000-4000-8000-00000000c001&status=todo,in_progress,done,canceled",
+  "/api/work-items/choices?customerId=00000000-0000-4000-8000-00000000c001",
+  "/api/functional-areas?repositoryIds=00000000-0000-4000-8000-00000000e001",
+]
+`;

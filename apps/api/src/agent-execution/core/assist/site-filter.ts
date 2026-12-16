@@ -1,0 +1,275 @@
+import type { SessionEvent } from '@rogo/api-schemas';
+import type {
+  SiteAnswer,
+  SiteConversationEvent,
+  SiteConversationState,
+  SiteProposalOutcome,
+  SiteQuestion,
+} from '@rogo/site-api';
+import { z } from 'zod';
+import { ASSIST_PURPOSE } from './feature.js';
+import { onSiteList } from './site-tools.js';
+
+export const APPROVED_ACT_PREFIX = 'approved:';
+
+type Of<K extends SessionEvent['kind']> = Extract<SessionEvent, { kind: K }>;
+type Builder<K extends SessionEvent['kind']> = (event: Of<K>) => SiteConversationEvent | null;
+
+export const SITE_IMAGE_EVENT = 'site.image';
+export const siteImagePayloadSchema = z.object({
+  fileId: z.uuid(),
+  label: z.string().trim().max(200),
+});
+
+const FENCED = /^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gm;
+
+export function withoutCodeBlocks(text: string): string {
+  return text
+    .replaceAll(FENCED, '')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function field(record: unknown, name: string): unknown {
+  if (record === null || typeof record !== 'object') return undefined;
+  return new Map(Object.entries(record)).get(name);
+}
+
+type Words = (args: Record<string, unknown>) => string;
+
+const quoted = (value: unknown, otherwise: string): string => {
+  const said = text(value);
+  return said === null ? otherwise : `“${said.slice(0, 200)}”`;
+};
+
+const WORK_NOUNS = new Map<string, string>([
+  ['request', 'request'],
+  ['bug', 'bug'],
+  ['epic', 'request'],
+  ['tech_debt', 'request'],
+]);
+
+const PROPOSAL_WORDS: ReadonlyMap<string, Words> = new Map<string, Words>([
+  ['area_create', (args) => `Add the area ${quoted(args['title'], 'with no name')}`],
+  ['area_rename', (args) => `Rename an area to ${quoted(args['title'], 'a new name')}`],
+  ['area_reparent', () => 'Move an area to another place in the tree'],
+  ['area_archive', (args) => (args['archived'] === false ? 'Restore an area' : 'Archive an area')],
+  [
+    'product_work_create',
+    (args) => {
+      const draft = field(args, 'draft') ?? args;
+      const noun = WORK_NOUNS.get(String(field(draft, 'kind'))) ?? 'request';
+      return `Create the ${noun} ${quoted(field(draft, 'title'), 'with no title')}`;
+    },
+  ],
+  ['idea_capture', (args) => `Capture the idea ${quoted(args['title'], 'with no title')}`],
+  ['idea_edit', (args) => `Rename an idea to ${quoted(args['title'], 'a new title')}`],
+  ['note_add', () => 'Add a note'],
+]);
+
+const STATES: ReadonlyMap<string, SiteConversationState> = new Map<string, SiteConversationState>([
+  ['started', 'thinking'],
+  ['thinking', 'thinking'],
+  ['streaming', 'thinking'],
+  ['received', 'thinking'],
+  ['reopening', 'thinking'],
+  ['resumed', 'thinking'],
+  ['waiting_owner', 'waiting_for_you'],
+  ['idle', 'waiting_for_you'],
+  ['paused', 'waiting_for_you'],
+  ['error', 'waiting_for_you'],
+  ['ended', 'waiting_for_you'],
+]);
+
+const OUTCOMES: ReadonlyMap<string, SiteProposalOutcome> = new Map<string, SiteProposalOutcome>([
+  ['approved', 'accepted'],
+  ['rejected', 'dismissed'],
+  ['withdrawn', 'dismissed'],
+  ['expired', 'expired'],
+  ['failed', 'failed'],
+]);
+
+function questionOf(stored: Record<string, unknown>): SiteQuestion | null {
+  const id = text(stored['id']);
+  const asked = text(stored['question']);
+  if (id === null || asked === null) return null;
+  const options = Array.isArray(stored['options']) ? (stored['options'] as unknown[]) : [];
+  const choices = options.flatMap((option) => {
+    const choiceId = text(field(option, 'id'));
+    const label = text(field(option, 'label'));
+    return choiceId === null || label === null ? [] : [{ id: choiceId, label }];
+  });
+  return { id, text: asked, choices };
+}
+
+function answerOf(stored: {
+  questionId: string;
+  optionId?: string | undefined;
+  text?: string | undefined;
+}): SiteAnswer {
+  return {
+    questionId: stored.questionId,
+    ...(stored.optionId !== undefined && { choiceId: stored.optionId }),
+    ...(stored.text !== undefined && { text: stored.text }),
+  };
+}
+
+export function proposalIdOfAct(refId: string): string | null {
+  return refId.startsWith(APPROVED_ACT_PREFIX) ? refId.slice(APPROVED_ACT_PREFIX.length) : null;
+}
+
+const message: Builder<'owner.text'> = (event) => ({
+  type: 'message',
+  seq: event.seq,
+  at: event.ts,
+  id: event.id,
+  text: event.text,
+  ...(event.clientId !== undefined && { clientId: event.clientId }),
+});
+
+const answer: Builder<'agent.text'> = (event) => {
+  if (event.state === 'streaming') return null;
+  const said = withoutCodeBlocks(event.text);
+  if (said === '') return null;
+  return { type: 'answer', seq: event.seq, at: event.ts, id: event.refId, text: said };
+};
+
+const image: Builder<'purpose.event'> = (event) => {
+  if (event.purpose !== ASSIST_PURPOSE || event.name !== SITE_IMAGE_EVENT) return null;
+  const payload = siteImagePayloadSchema.safeParse(event.payload);
+  if (!payload.success) return null;
+  return {
+    type: 'image',
+    seq: event.seq,
+    at: event.ts,
+    id: event.id,
+    fileId: payload.data.fileId,
+    label: payload.data.label,
+  };
+};
+
+const question: Builder<'agent.questions'> = (event) => {
+  if (event.status !== 'asked') return null;
+  const questions = event.questions.flatMap((stored) => {
+    const built = questionOf(stored);
+    return built === null ? [] : [built];
+  });
+  if (questions.length === 0) return null;
+  return { type: 'question', seq: event.seq, at: event.ts, id: event.refId, questions };
+};
+
+const answered: Builder<'owner.answer'> = (event) => ({
+  type: 'question.answered',
+  seq: event.seq,
+  at: event.ts,
+  id: event.questionBatchId,
+  answers: event.answers.map((stored) => answerOf(stored)),
+  complete: !event.partial,
+});
+
+const proposal: Builder<'approval.requested'> = (event) => {
+  const words = PROPOSAL_WORDS.get(event.tool);
+  if (words === undefined) return null;
+  return {
+    type: 'proposal',
+    seq: event.seq,
+    at: event.ts,
+    id: event.requestId,
+    summary: words(event.args),
+    reason: withoutCodeBlocks(event.reason),
+    ...(event.preview !== undefined && {
+      before: event.preview.before,
+      after: event.preview.after,
+    }),
+  };
+};
+
+const decided: Builder<'approval.decided'> = (event) => {
+  const outcome = OUTCOMES.get(event.status);
+  if (outcome === undefined) return null;
+  return { type: 'proposal.decided', seq: event.seq, at: event.ts, id: event.refId, outcome };
+};
+
+const completed: Builder<'act.completed'> = (event) => {
+  if (event.undoOf !== undefined) {
+    const undone = proposalIdOfAct(event.undoOf);
+    if (undone === null) return null;
+    return {
+      type: 'proposal.decided',
+      seq: event.seq,
+      at: event.ts,
+      id: undone,
+      outcome: 'undone',
+    };
+  }
+  const id = proposalIdOfAct(event.refId);
+  if (id === null || event.undo === undefined || !PROPOSAL_WORDS.has(event.tool)) return null;
+  if (!onSiteList(event.toolset, event.undo.tool)) return null;
+  return { type: 'proposal.undoable', seq: event.seq, at: event.ts, id };
+};
+
+const status: Builder<'session.status'> = (event) => {
+  const state = STATES.get(event.status);
+  if (state === undefined) return null;
+  return { type: 'state', seq: event.seq, at: event.ts, state };
+};
+
+const working: Builder<'tool.started'> = (event) => ({
+  type: 'state',
+  seq: event.seq,
+  at: event.ts,
+  state: 'working',
+});
+
+const BUILDERS = {
+  'owner.text': message,
+  'agent.text': answer,
+  'agent.questions': question,
+  'owner.answer': answered,
+  'approval.requested': proposal,
+  'approval.decided': decided,
+  'act.completed': completed,
+  'session.status': status,
+  'tool.started': working,
+  'purpose.event': image,
+} satisfies { [K in SessionEvent['kind']]?: Builder<K> };
+
+type AnyBuilder = (event: SessionEvent) => SiteConversationEvent | null;
+
+const BUILDER_OF = new Map<string, AnyBuilder>(Object.entries(BUILDERS) as [string, AnyBuilder][]);
+
+export const SITE_EVENT_KINDS: readonly string[] = [...BUILDER_OF.keys()];
+
+function built(event: SessionEvent): SiteConversationEvent | null {
+  const builder = BUILDER_OF.get(event.kind);
+  if (builder === undefined || event.seq === 0) return null;
+  return builder(event);
+}
+
+export function siteEventsOf(stored: readonly SessionEvent[]): SiteConversationEvent[] {
+  const out: SiteConversationEvent[] = [];
+  let state: SiteConversationState | null = null;
+  for (const event of stored) {
+    const next = built(event);
+    if (next === null) continue;
+    if (next.type === 'state') {
+      if (next.state === state) continue;
+      state = next.state;
+    }
+    out.push(next);
+  }
+  return out;
+}
+
+export function siteStateOf(
+  stored: readonly SessionEvent[],
+  closed: boolean,
+): SiteConversationState {
+  if (closed) return 'ended';
+  const last = siteEventsOf(stored).findLast((event) => event.type === 'state');
+  return last?.type === 'state' ? last.state : 'waiting_for_you';
+}

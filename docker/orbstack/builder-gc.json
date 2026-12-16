@@ -1,0 +1,13 @@
+{
+  "builder": {
+    "gc": {
+      "enabled": true,
+      "policy": [
+        { "filter": ["type=source.local"], "maxUsedSpace": "512MB" },
+        { "filter": ["type=source.git.checkout"], "maxUsedSpace": "512MB" },
+        { "all": true, "filter": ["until=720h"] },
+        { "all": true, "reservedSpace": "10GB", "maxUsedSpace": "25GB" }
+      ]
+    }
+  }
+}

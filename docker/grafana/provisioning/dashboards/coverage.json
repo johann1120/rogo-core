@@ -1,0 +1,383 @@
+{
+  "uid": "coverage",
+  "title": "Coverage",
+  "description": "Do we need more _rogo/ documents? (design-review-convergence 7.10) Across the audited runs in the time range (audit@4 on, latest audit per record): code the runs changed that no must/explain obligation of a document scoped to it reached, review findings no obligation covers grouped by area and concern (a group recurring across runs is a candidate rule), dead obligations and level drift. pnpm documents:coverage prints the same, and with --catalog checks it against the catalog as it is now. run-audit views only.",
+  "tags": ["audit", "rogo", "run-audit", "coverage"],
+  "editable": false,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "utc",
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Stack",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/^Rogo/",
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Coverage",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT count(DISTINCT change_request_id) AS \"runs\",\n       count(DISTINCT key) FILTER (WHERE kind = 'area' AND uncovered) AS \"uncovered areas\",\n       count(DISTINCT key) FILTER (WHERE kind = 'path' AND uncovered) AS \"uncovered files\",\n       count(*) FILTER (WHERE kind = 'off_list') AS \"off-list findings\",\n       count(*) FILTER (WHERE kind = 'refused') AS \"refused off-list\"\nFROM run_insights.v_coverage WHERE $__timeFilter(sealed_at)"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Uncovered areas",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS area, count(DISTINCT change_request_id) AS runs,\n       string_agg(DISTINCT 'CR-' || cr_number, ', ') AS \"change requests\", max(source) AS source\nFROM run_insights.v_coverage\nWHERE kind = 'area' AND uncovered AND $__timeFilter(sealed_at)\nGROUP BY key ORDER BY runs DESC, key"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Areas a run was classified into or changed that no must/explain obligation of a document scoped to them reached. Matched by id: a document on a parent area is credited by pnpm documents:coverage --catalog, not here."
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Uncovered files",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS file, area, count(DISTINCT change_request_id) AS runs,\n       string_agg(DISTINCT 'CR-' || cr_number, ', ') AS \"change requests\"\nFROM run_insights.v_coverage\nWHERE kind = 'path' AND uncovered AND $__timeFilter(sealed_at)\nGROUP BY key, area ORDER BY runs DESC, key"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Off-list findings by area and concern — a recurring group is a candidate rule",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT coalesce(area, '(no area)') AS area, coalesce(concern, '(no concern)') AS concern,\n       count(*) FILTER (WHERE kind = 'off_list') AS findings, count(*) FILTER (WHERE kind = 'refused') AS refused,\n       count(DISTINCT change_request_id) AS runs,\n       CASE WHEN count(DISTINCT change_request_id) >= 2 AND count(*) >= 3 THEN 'candidate rule' ELSE '' END AS candidate,\n       string_agg(DISTINCT weight, ', ') AS weights\nFROM run_insights.v_coverage\nWHERE kind IN ('off_list', 'refused') AND $__timeFilter(sealed_at)\nGROUP BY area, concern ORDER BY runs DESC, findings DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Questions, suggestions and kept blocking findings that name no obligation, and blocking findings the gate refused for naming none (blocking_finding_off_list) or naming one not disputed (blocking_finding_not_disputed). Candidate: in 2 or more runs, 3 or more findings."
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Off-list findings",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sealed_at, cr_number AS \"CR\", change_request_id, activity_type AS reviewer, kind, weight, area, concern, detail\nFROM run_insights.v_coverage\nWHERE kind IN ('off_list', 'refused') AND $__timeFilter(sealed_at)\nORDER BY sealed_at DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "change_request_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Run audit",
+                    "url": "/d/run-audit/run-audit?var-ds=${ds}&var-changeRequestId=${__data.fields.change_request_id}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Dead obligations — always not applicable, never disputed",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT obligation_id, max(level) AS level, sum(runs)::int AS runs, sum(not_applicable)::int AS \"not applicable\"\nFROM run_insights.v_obligation_stats\nWHERE level IN ('must', 'explain')\nGROUP BY obligation_id\nHAVING sum(runs) >= 3 AND sum(not_applicable) = sum(runs) AND sum(disputes) = 0\nORDER BY runs DESC, obligation_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Owed obligations given in 3 or more runs and answered not_applicable every time, never disputed. An obligation never given at all is listed by pnpm documents:coverage --catalog."
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Level drift — explain obligations never or often disputed",
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT obligation_id, sum(runs)::int AS runs, sum(disputes)::int AS disputes,\n       CASE WHEN sum(disputes) = 0 THEN 'never disputed: a guideline?' ELSE 'often disputed: a must?' END AS drift\nFROM run_insights.v_obligation_stats\nWHERE level = 'explain'\nGROUP BY obligation_id\nHAVING sum(runs) >= 3 AND (sum(disputes) = 0 OR sum(disputes)::float / sum(runs) >= 0.5)\nORDER BY disputes DESC, obligation_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# The `run-insights` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [run-insights]
+files:
+  components/run-audit/: { functionalAreas: [run-audit] }
+  # The change request's Retrospectives page — cards, findings, decisions, the follow-up thread,
+  # the offer.
+  components/run-retrospectives/: { functionalAreas: [run-retrospectives] }
+  hooks/useRetrospectivesLive.ts: { functionalAreas: [run-retrospectives] }
+  lib/: { functionalAreas: [run-retrospectives] }
+  lib/grafanaLinks.ts: { functionalAreas: [run-record] }
+  lib/runAuditClient.ts: { functionalAreas: [run-audit] }

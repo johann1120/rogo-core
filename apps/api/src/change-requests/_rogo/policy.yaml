@@ -1,0 +1,173 @@
+# The `change-requests` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   core/activities/integration-review/ — The review across shipped phases.
+#   core/activities/preview-deploy/ — The preview deployment.
+#   core/activities/solution-architect/ — The architect who writes the design.
+#   core/activities/verification/ — The verification of what the developer submitted.
+#   core/preview-leases/ — Giving a preview lease back, and stopping a preview.
+#   core/timing/ — A change request's timing report, for `pnpm cr:timing` and the `cr_timing` tool.
+#   features/activities/ — The activity routes a step is driven through.
+#   features/agent-interface/, core/agent-interface/ — The MCP tools and signals an agent acts on change requests through.
+#   features/design-review/ — The design-stage routes.
+#   features/dev-seeds/ — The dev-only seeding routes the tests drive.
+#   features/intake/ — The file drop New request attaches a file with.
+#   features/preview-leases/ — The operator's release of a stuck preview lease.
+#   infrastructure/data/prisma/cr-intake/ — The intake store in the Postgres schema `change_requests`.
+#   infrastructure/git/cr-intake/ — The read-only checkouts an intake's analyst reads, each repository at its pinned commit.
+functionalAreas: [change-requests]
+files:
+  core/: { functionalAreas: [activities] }
+  core/activities/closing/definitions.ts: { functionalAreas: [review-and-ship] }
+  # Review of the change's diff.
+  core/activities/code-review/: { functionalAreas: [review-and-ship] }
+  core/activities/cr-intake/definition.ts: { functionalAreas: [cr-intake] }
+  # The reviewer agent.
+  core/activities/cr-reviewer/: { functionalAreas: [review-and-ship] }
+  # The review of the design.
+  core/activities/design-review/: { functionalAreas: [design-review] }
+  # How much design this change needs.
+  core/activities/design-triage/: { functionalAreas: [solution-design] }
+  # The developer activity.
+  core/activities/developer/: { functionalAreas: [implementation] }
+  core/activities/integration-review/definition.ts: { functionalAreas: [review-and-ship] }
+  core/activities/merge-resolution/definition.ts: { functionalAreas: [base-conflicts] }
+  # Splitting the design into phases.
+  core/activities/phase-planner/: { functionalAreas: [planning] }
+  # The review of the plan.
+  core/activities/plan-review/: { functionalAreas: [planning] }
+  # How much planning this change needs.
+  core/activities/planning-triage/: { functionalAreas: [planning] }
+  core/activities/preview-deploy/definition.ts: { functionalAreas: [review-and-ship] }
+  # What ships together.
+  core/activities/release-plan/: { functionalAreas: [planning] }
+  # The request_intake activity definition and its deliverable.
+  core/activities/request-intake/: { functionalAreas: [assessment] }
+  core/activities/solution-architect/definition.ts: { functionalAreas: [solution-design] }
+  # The design deliverable and its gate.
+  core/activities/solution-design/: { functionalAreas: [solution-design] }
+  core/activities/verification/definitions.ts: { functionalAreas: [implementation] }
+  # The leftover reaper: what an over change request left behind, and when it may go.
+  core/cleanup/: { functionalAreas: [workflow] }
+  # The CR's own records through the CR store (one-cr-store 6.3, 6.4).
+  core/cr-store-facts/base-conflicts.ts: { functionalAreas: [base-conflicts] }
+  core/cr-store-facts/decision-actions.ts: { functionalAreas: [decide] }
+  core/cr-store-facts/redos.ts: { functionalAreas: [redo] }
+  # The plan through the CR store (one-cr-store 9.2).
+  core/deliverables/plan-file-store.ts: { functionalAreas: [planning] }
+  core/design-review/: { functionalAreas: [design-review] }
+  core/domain/adopted-assumptions.ts: { functionalAreas: [design] }
+  core/domain/assurance-level.ts: { functionalAreas: [design] }
+  core/domain/base-conflict.ts: { functionalAreas: [base-conflicts] }
+  core/domain/cancellation.ts: { functionalAreas: [workflow] }
+  core/domain/context-requirement-schema.ts: { functionalAreas: [execution] }
+  core/domain/cr-areas.ts: { functionalAreas: [cr-page] }
+  core/domain/cr-transitions.ts: { functionalAreas: [workflow] }
+  core/domain/cross-phase-oracle.ts: { functionalAreas: [planning] }
+  core/domain/definition-snapshot.ts: { functionalAreas: [workflow] }
+  core/domain/deploy-file.ts: { functionalAreas: [review-and-ship] }
+  core/domain/false-success-guard.ts: { functionalAreas: [execution] }
+  core/domain/github-slug.ts: { functionalAreas: [review-and-ship] }
+  core/domain/github.ts: { functionalAreas: [human-loop] }
+  core/domain/high-level-design-mermaid.ts: { functionalAreas: [solution-design] }
+  core/domain/high-level-design.ts: { functionalAreas: [solution-design] }
+  core/domain/inputs.ts: { functionalAreas: [cr-page] }
+  core/domain/inputs/: { functionalAreas: [cr-page] }
+  core/domain/park.ts: { functionalAreas: [workflow] }
+  core/domain/phase-changes.ts: { functionalAreas: [cr-page] }
+  core/domain/phase-transitions.ts: { functionalAreas: [workflow] }
+  core/domain/plan-reports.ts: { functionalAreas: [planning] }
+  core/domain/preview-slot.ts: { functionalAreas: [review-and-ship] }
+  core/domain/repo-env.ts: { functionalAreas: [implementation] }
+  core/domain/review-lenses.ts: { functionalAreas: [design-review] }
+  core/domain/run-owner.ts: { functionalAreas: [execution] }
+  core/domain/snapshot.ts: { functionalAreas: [cr-page] }
+  core/domain/submit-evidence.ts: { functionalAreas: [execution] }
+  core/domain/workflow-config-schemas.ts: { functionalAreas: [workflow] }
+  core/domain/workflow-id.ts: { functionalAreas: [temporal] }
+  core/domain/workflow.ts: { functionalAreas: [workflow] }
+  core/domain/worktree-layout.ts: { functionalAreas: [implementation] }
+  # The round-by-round history a producer and its reviewers are given inside a
+  # gate cycle — part of the context an agent runs with.
+  core/gate-history/: { functionalAreas: [gate-history] }
+  # The rules for when a step must ask a person.
+  core/human-loop/: { functionalAreas: [human-loop] }
+  core/ports/AssurancePinResolver.port.ts: { functionalAreas: [design] }
+  core/ports/BaseConflicts.port.ts: { functionalAreas: [base-conflicts] }
+  core/ports/BaseMoves.port.ts: { functionalAreas: [base-conflicts] }
+  core/ports/ChangeIntegrator.port.ts: { functionalAreas: [review-and-ship] }
+  core/ports/ChangeRequestGateway.port.ts: { functionalAreas: [workflow] }
+  core/ports/ChangeRequestService.port.ts: { functionalAreas: [cr-page] }
+  core/ports/ContextGatherer.port.ts: { functionalAreas: [execution] }
+  core/ports/CrChangeNotifier.port.ts: { functionalAreas: [live-view] }
+  core/ports/CrCleanupReader.port.ts: { functionalAreas: [workflow] }
+  core/ports/CrDockerObjects.port.ts: { functionalAreas: [workflow] }
+  core/ports/CrHistoryBuilder.port.ts: { functionalAreas: [gate-history] }
+  core/ports/CrSnapshotService.port.ts: { functionalAreas: [cr-page] }
+  core/ports/FeatureHeadlessRuns.port.ts: { functionalAreas: [execution] }
+  core/ports/IntakesInFlight.port.ts: { functionalAreas: [cr-intake] }
+  core/ports/PhaseService.port.ts: { functionalAreas: [planning] }
+  core/ports/PhaseSynthesizer.port.ts: { functionalAreas: [planning] }
+  core/ports/PipelineView.port.ts: { functionalAreas: [pipeline-view] }
+  core/ports/PlanFileStore.port.ts: { functionalAreas: [planning] }
+  core/ports/PreviewDeployer.port.ts: { functionalAreas: [review-and-ship] }
+  core/ports/PreviewLeaseStore.port.ts: { functionalAreas: [review-and-ship] }
+  core/ports/PromptResolver.port.ts: { functionalAreas: [execution] }
+  core/ports/RedoRequests.port.ts: { functionalAreas: [redo] }
+  core/ports/ScopeContextResolver.port.ts: { functionalAreas: [workflow] }
+  core/ports/SeedService.port.ts: { functionalAreas: [cr-test-rig] }
+  core/ports/Unblock.port.ts: { functionalAreas: [workflow] }
+  core/ports/VerificationRunner.port.ts: { functionalAreas: [implementation] }
+  core/ports/WorkflowDefinitionService.port.ts: { functionalAreas: [workflow] }
+  # In-memory twins of the leftover reaper's ports.
+  core/ports/__fakes__/: { functionalAreas: [workflow] }
+  # How many previews run at once: giving a lease back, and stopping a preview.
+  core/preview-leases/: { functionalAreas: [review-and-ship] }
+  # Finding the tickets and sessions that stalled.
+  core/reconcile/: { functionalAreas: [human-loop] }
+  # What a seeded stack contains.
+  core/seeds/: { functionalAreas: [cr-test-rig] }
+  # A change request's timing report, shared by `pnpm cr:timing` and the `cr_timing` tool.
+  core/timing/: { functionalAreas: [agent-interface] }
+  features/: { functionalAreas: [cr-page] }
+  features/activities/activities.routes.ts: { functionalAreas: [activities] }
+  features/base-conflict.ts: { functionalAreas: [base-conflicts] }
+  features/control.ts: { functionalAreas: [controls] }
+  # The routes a person and the harnesses reach change request intake through.
+  features/cr-intake/: { functionalAreas: [cr-intake] }
+  features/design-review/design-review.routes.ts: { functionalAreas: [design-review] }
+  features/dev-change-requests.routes.ts: { functionalAreas: [cr-test-rig] }
+  features/dev-seeds/dev-seeds.routes.ts: { functionalAreas: [cr-test-rig] }
+  features/dispatcher-control.ts: { functionalAreas: [controls] }
+  # The GitHub App, its webhooks and the pull request routes.
+  features/github/: { functionalAreas: [human-loop] }
+  features/intake/draft-from-attachment.routes.ts: { functionalAreas: [assessment] }
+  features/override-review.ts: { functionalAreas: [review-and-ship] }
+  features/park-suggestion.routes.ts: { functionalAreas: [controls] }
+  # The operator's release of a stuck preview lease.
+  features/preview-leases/: { functionalAreas: [review-and-ship] }
+  infrastructure/data/prisma/: { functionalAreas: [activities] }
+  infrastructure/data/prisma/PrismaAssurancePinResolver.ts: { functionalAreas: [design] }
+  infrastructure/data/prisma/PrismaChangeRequestService.ts: { functionalAreas: [cr-page] }
+  infrastructure/data/prisma/PrismaCrChangeNotifier.ts: { functionalAreas: [live-view] }
+  infrastructure/data/prisma/PrismaCrCleanupReader.ts: { functionalAreas: [workflow] }
+  infrastructure/data/prisma/PrismaCrSnapshotService.ts: { functionalAreas: [cr-page] }
+  infrastructure/data/prisma/PrismaCrStoreLeases.ts: { functionalAreas: [review-and-ship] }
+  infrastructure/data/prisma/PrismaCrTiming.ts: { functionalAreas: [agent-interface] }
+  infrastructure/data/prisma/PrismaDecisionLog.ts: { functionalAreas: [decide] }
+  infrastructure/data/prisma/PrismaParkFacts.ts: { functionalAreas: [workflow] }
+  infrastructure/data/prisma/PrismaPipelineFacts.ts: { functionalAreas: [pipeline-view] }
+  infrastructure/data/prisma/PrismaScopeContextResolver.ts: { functionalAreas: [workflow] }
+  infrastructure/data/prisma/cr-intake/PrismaIntakeStore.ts: { functionalAreas: [cr-intake] }
+  # The docker CLI: a change request's labelled Docker objects, listed and removed.
+  infrastructure/docker/: { functionalAreas: [workflow] }
+  infrastructure/events/DecisionsConsumer.ts: { functionalAreas: [decide] }
+  infrastructure/events/base-conflicts/propose-loop.ts: { functionalAreas: [base-conflicts] }
+  infrastructure/git/: { functionalAreas: [review-and-ship] }
+  infrastructure/git/ChildProcessVerificationRunner.ts: { functionalAreas: [implementation] }
+  infrastructure/git/GitBaseMoves.ts: { functionalAreas: [base-conflicts] }
+  infrastructure/git/cr-intake/ReadOnlyCheckouts.ts: { functionalAreas: [cr-intake] }
+  infrastructure/git/repo-env.ts: { functionalAreas: [implementation] }
+  # Writing a seeded stack out.
+  infrastructure/seeds/: { functionalAreas: [cr-test-rig] }

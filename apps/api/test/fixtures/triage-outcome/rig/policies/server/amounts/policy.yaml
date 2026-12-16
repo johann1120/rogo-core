@@ -1,0 +1,11 @@
+functionalArea: amounts
+name: Amounts and currency
+crossCutting: true
+purpose: How money on an invoice is computed and shown.
+features:
+  - A line's amount is its quantity times its unit price
+  - An invoice's total is the sum of its lines
+  - Money shown as US dollars
+# Floating-point arithmetic (README, Known limitations); the tests assert exact
+# totals, so a rounding change breaks them.
+risk: medium

@@ -1,0 +1,7 @@
+# The `platform` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [platform]
+files:
+  # The Settings admin page: every declared setting at a scope, from its descriptor
+  # (_plans/settings-registry/settings-registry.md, 4.2).
+  settings/: { functionalAreas: [settings-screen] }

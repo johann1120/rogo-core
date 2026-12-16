@@ -1,0 +1,19 @@
+# Defines `serving-bots`. The compiler picks the shallowest folder naming an id, alphabetically
+# first at equal depth: `apps/api/src/core/bot-hooks` sorts before its features, infrastructure and
+# web folders.
+functionalArea: serving-bots
+name: Serving bots
+purpose: >
+  What a customer's bot (a System) gets from Rogo besides its routes: signed hooks that say a run
+  record was sealed, an audit written, a retrospective finished or a question answered, for its own
+  customer only, pushed with retries and kept in an outbox; and one MCP toolset at `/api/mcp` over
+  the run services and the work items, each tool through the same service and customer guard as
+  its route. A bot files work only on a person's approval, recorded with the approver.
+features:
+  - "Hook subscriptions per System: URL, event types, a secret shown once; test and redeliver"
+  - "One delivery per subscription of the event's customer, signed, retried with backoff, given up after 24 h"
+  - "The bots' MCP toolset: runs, audits, run questions, retrospectives, work items, proposals, decisions"
+# Evidence: hooks carry a customer's events to a URL outside Rogo and the toolset lets a machine
+# token read runs and file work (`arch.bot-integration`, `rule.bot-hooks-signed-and-scoped`,
+# `rule.bot-files-only-on-approval`); a mistake sends one customer's events to another's bot.
+risk: medium

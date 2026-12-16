@@ -1,0 +1,30 @@
+functionalAreas: [run-analysis]
+# bench/: Evidence: the bench measures what the design steps cost and decides a verdict promotion reads
+#   (_plans/post-deploy-bench.md); a rule that drifts silently passes a regression or blocks a
+#   release. Pure framework over ports, fenced by `bench-core-imports-no-adapter` and
+#   `bench-framework-imports-no-entry` (.dependency-cruiser.cjs).
+# bot-hooks/: Evidence: hooks carry a customer's events to a URL outside Rogo and the toolset lets a machine
+#   token read runs and file work (`arch.bot-integration`, `rule.bot-hooks-signed-and-scoped`,
+#   `rule.bot-files-only-on-approval`); a mistake sends one customer's events to another's bot.
+# improvement-suggestions/: Evidence: a model reads every customer's open findings through the retrospective
+#   and analysis services and answers the operator's top improvements (`arch.improvement-suggestions`);
+#   it files nothing, but a run stored under one customer would leak every customer's findings to it.
+# run-analysis/: Evidence: models read every transcript and the run's code (`rule.run-analysis-read-only`,
+#   `rule.analysis-on-subscriptions-only`); it changes nothing, but leaks across customers if a
+#   cross-run tool is not scoped.
+# run-audit/: Evidence: the audit reads every customer's records through the analysis service and decides
+#   what an alert says about a run (`arch.run-audit`); it changes nothing, but a check that drifts
+#   silently mis-reports every run after it.
+# run-record/: Evidence: it copies every transcript and commit of a run into permanent storage
+#   (`rule.run-record-immutable`, `rule.recording-off-the-step-path`); a failure must never fail
+#   a step, and a wrong capture is frozen for good.
+# run-retrospectives/: Evidence: models read every transcript of the customer's runs through the analysis service,
+#   and an accept files a work item in the customer's backlog (`rule.retrospectives-never-file-work`).
+risk: medium
+files:
+  bench/: { functionalAreas: [run-audit] }
+  bot-hooks/: { functionalAreas: [bot-hooks] }
+  improvement-suggestions/: { functionalAreas: [improvement-suggestions] }
+  run-audit/: { functionalAreas: [run-audit] }
+  run-record/: { functionalAreas: [run-record] }
+  run-retrospectives/: { functionalAreas: [run-retrospectives] }

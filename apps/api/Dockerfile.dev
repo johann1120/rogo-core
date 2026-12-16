@@ -1,0 +1,201 @@
+FROM node:24.22.2-slim
+WORKDIR /app
+
+# git: SimpleGitService shells out for clone/worktree/branch ops.
+# openssh-client: future-proofing for ssh remote support; tiny.
+# rsync: preview-deploy ships a CR's worktree to a REMOTE preview target over
+# rsync+ssh (apps/api/scripts/preview/deploy-ssh.sh).
+# curl: fetches the static docker CLI below.
+# procps: `ps`, `pkill`, `kill` — reading and signalling the process tree (the worker's node, the
+# rogo-leash supervisor, a harness child) by hand in local's and e2e's containers. 01's by-hand
+# run could not run its leash step without them. The dev image only; the built image stays lean.
+# Switched off Alpine (musl) to glibc — Temporal's @temporalio/core-bridge
+# ships glibc-only native bindings and fails to load on musl with
+# `Error relocating ... __register_atfork: symbol not found` (Phase 5).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git openssh-client rsync ca-certificates curl procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# The local/develop worker verifies governed browser checks too. Browser
+# binaries remain per-worktree versions in its writable verification cache.
+COPY scripts/install-browser-dependencies.sh /usr/local/bin/install-browser-dependencies
+RUN bash /usr/local/bin/install-browser-dependencies
+
+# docker CLI (client only, no daemon) — preview-deploy's LOCAL variant
+# (apps/api/scripts/preview/deploy-local.sh) talks to the docker socket
+# bind-mounted from whichever host the worker itself runs on, same posture as
+# promtail's read-only socket mount elsewhere in docker-compose.yml. Static
+# binary, not the apt package, so no second daemon/systemd unit comes along;
+# arch-detected so the same Dockerfile builds on x86_64 boxes and on mac02
+# (arm64, the prod box today) — production-deploy.md's portability rule.
+ARG DOCKER_CLI_VERSION=27.3.1
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         amd64) docker_arch=x86_64 ;; \
+         arm64) docker_arch=aarch64 ;; \
+         *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL "https://download.docker.com/linux/static/stable/${docker_arch}/docker-${DOCKER_CLI_VERSION}.tgz" \
+       | tar -xz -C /usr/local/bin --strip-components=1 docker/docker
+
+# The compose and buildx CLI plugins: Rogo's Docker standard
+# (_rogo/standards/docker-objects-in-a-change-request.md) tells an agent working a
+# CR to use `docker buildx build` and `docker compose … down`, and a target repo's
+# preview script may run either; `leftover-reaper-docker.e2e.spec.ts` builds a
+# compose project. buildx is also what BuildKit cache mounts need.
+# Static binaries from the projects' own releases, in the system plugin dir the
+# docker CLI searches for every user. Inert where no socket is mounted, as above.
+ARG DOCKER_COMPOSE_VERSION=2.39.2
+ARG DOCKER_BUILDX_VERSION=0.26.1
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         amd64) compose_arch=x86_64 ;; \
+         arm64) compose_arch=aarch64 ;; \
+         *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
+       esac \
+    && mkdir -p /usr/local/lib/docker/cli-plugins \
+    && curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
+       "https://github.com/docker/compose/releases/download/v${DOCKER_COMPOSE_VERSION}/docker-compose-linux-${compose_arch}" \
+    && curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-buildx \
+       "https://github.com/docker/buildx/releases/download/v${DOCKER_BUILDX_VERSION}/buildx-v${DOCKER_BUILDX_VERSION}.linux-${arch}" \
+    && chmod +x /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx
+
+RUN corepack enable
+
+# Run as non-root. Claude Code refuses `--dangerously-skip-permissions`
+# (the headless agent's bypassPermissions mode) when running as root, and
+# there is no env override — see anthropics/claude-code#9184. node:24.22.2-slim
+# ships a `node` user (uid 1000). /app is handed to it while still empty and
+# everything below is built AS node, so no layer rewrites /app just to change
+# its owner (a `chown -R /app` stored the whole tree a second time).
+#
+# The root-only work is done here, first:
+# - the git-data and source mountpoints. A freshly-created named volume
+#   inherits the image mountpoint's ownership, which is why `source_data`'s
+#   mountpoint (`/data/rogo/source`, SOURCE_ROOT's default) has to exist: Docker
+#   creates a missing one root-owned, and the api's first `mkdir` under it
+#   fails with EACCES.
+# - preview-deploy's LOCAL variant needs `node` to reach the bind-mounted host
+#   docker socket (docker-compose.override.yml, worker only). On this dev
+#   setup (OrbStack) the socket is root:root — group 0 — inside the container,
+#   so joining that group is enough; still uid 1000, not root, so Claude
+#   Code's `--dangerously-skip-permissions` refusal above is unaffected.
+#   NOT portable as-is: a real Linux docker install (not mac02's OrbStack) owns the socket
+#   root:docker on a host-specific GID, not group 0 — that needs the
+#   entrypoint to align dynamically at container start, follow-up before this
+#   ships to a real box.
+# - the `dsh` wrapper on PATH, for a person debugging inside the container
+#   (`dsh --profile rogo --dump-config`); pnpm's shim resolves its target
+#   relative to $0, so a symlink would not do. It points at the harness
+#   install below and needs nothing from it to be written.
+RUN chown node:node /app \
+    && mkdir -p /data/rogo/source && chown -R node:node /data/rogo \
+    && usermod -aG root node \
+    && printf '#!/bin/sh\nexec /app/harness-runtimes/dsh/node_modules/.bin/dsh "$@"\n' > /usr/local/bin/dsh \
+    && chmod +x /usr/local/bin/dsh
+USER node
+
+# ── Layer order: what is expensive depends only on what changes it ──────────
+# The harness install and the workspace install are the two multi-GB layers.
+# They come first and see only their own inputs, so a schema, package-source
+# or fixture edit — or a CR worktree that differs from the clone in nothing
+# else — reuses them from the build cache instead of re-installing. Local and
+# e2e build separate images from different trees (e2e builds from CR
+# worktrees, so a shared tag would let one replace the image local runs on),
+# and with this order they share these layers whenever the lockfile and
+# harness-runtimes/ agree.
+
+# ── Harness runtimes — every folder under harness-runtimes/ (its README) ────
+# A runtime's node_modules carry platform-native binaries (node-pty, koffi,
+# sharp), so the HOST install is never mounted: the folder is copied and
+# installed here, for linux. It is NOT bind-mounted either — a change under
+# harness-runtimes/ needs a rebuild. The api finds it by walking up from its
+# own file (harness-root.ts). Each runtime is its own pnpm workspace with its
+# own lockfile, so this needs nothing from the workspace below. The `dsh`
+# wrapper on PATH was written above.
+#
+# The pnpm store (and pnpm's metadata cache) live in a BuildKit cache mount, not
+# in a layer. pnpm 11 reads its settings only from `pnpm_config_*`, and the
+# variable is scoped to the RUN — never `ENV`, which would reach the worker and
+# every agent's `pnpm install`. The id says who writes it: `pnpm-node`, owned
+# by uid 1000 because these installs run as node; the prod builder's root
+# store is `pnpm-glibc` and the web's is `pnpm-musl` (pnpm's side-effects cache
+# is not keyed by libc).
+COPY --chown=node:node scripts/harness-runtimes.sh ./scripts/harness-runtimes.sh
+COPY --chown=node:node harness-runtimes ./harness-runtimes
+RUN --mount=type=cache,id=pnpm-node,target=/pnpm,uid=1000,gid=1000 \
+    pnpm_config_store_dir=/pnpm/store pnpm_config_cache_dir=/pnpm/cache \
+    scripts/harness-runtimes.sh install
+
+# ── Workspace install: manifests and the lockfile only ──────────────────────
+# The workspace root, the api and every workspace package's package.json (a new
+# package under packages/ needs its line here) — not the web: the install is
+# `--filter @rogo/api...`, the api and the packages it depends on, with their
+# devDependencies (the entrypoint runs `prisma` and `tsx`).
+COPY --chown=node:node pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY --chown=node:node packages/api-schemas/package.json ./packages/api-schemas/
+COPY --chown=node:node packages/audit-events/package.json ./packages/audit-events/
+COPY --chown=node:node packages/site-api/package.json ./packages/site-api/
+COPY --chown=node:node packages/eslint-config/package.json ./packages/eslint-config/
+COPY --chown=node:node packages/typescript-config/package.json ./packages/typescript-config/
+COPY --chown=node:node apps/api/package.json ./apps/api/
+RUN --mount=type=cache,id=pnpm-node,target=/pnpm,uid=1000,gid=1000 \
+    sed -i '/^supportedArchitectures:/,$d' pnpm-workspace.yaml && \
+    pnpm_config_store_dir=/pnpm/store pnpm_config_cache_dir=/pnpm/cache \
+    pnpm install --frozen-lockfile --filter @rogo/api...
+
+# ── What changes often: package sources and the schema ──────────────────────
+# Source files of the api itself come via bind mount at runtime — no COPY of
+# src/.
+COPY --chown=node:node packages ./packages
+COPY --chown=node:node apps/api/prisma ./apps/api/prisma
+COPY --chown=node:node apps/api/prisma.config.ts ./apps/api/
+# Build workspace packages whose `main` resolves to dist/. The COPY above may
+# bring in a locally-built dist/, but the build step guarantees it's present
+# and current regardless of host state.
+RUN pnpm --filter @rogo/api-schemas build && pnpm --filter @rogo/audit-events build && pnpm --filter @rogo/site-api build
+
+# Generate the Prisma client at image-build time so the runtime mount of src/
+# doesn't have to wait for it.
+RUN cd apps/api && pnpm exec prisma generate
+
+# The one boot sequence: migrate → generate → seed → exec CMD, as `node`.
+# See apps/api/docker-entrypoint.sh.
+COPY --chown=node:node --chmod=755 apps/api/docker-entrypoint.sh ./apps/api/docker-entrypoint.sh
+
+# SOURCE_ROOT's mountpoint as THIS box sets it. `source_data` is mounted at
+# `${ROGO_SOURCE_ROOT:-/data/rogo/source}`, and a box's `.env` sets
+# ROGO_SOURCE_ROOT (mac02: /Users/johann/_source) — for the e2e stack too,
+# since compose reads `.env` for every project. /data/rogo/source above is then
+# not the mountpoint: Docker creates the real one root-owned, a fresh volume
+# takes that, and every clone under it fails with EACCES (a fresh e2e stack's
+# sample-repo: an unreadable code map, so every CR start is refused 409
+# `code_map_invalid`). The compose build passes the same value here. Last, and
+# alone in its layer, so the args never invalidate the installs above.
+#
+# DATA_DIR is the data bind's mountpoint (`${ROGO_DATA_DIR}`), and on a box it
+# sits INSIDE the source volume: `<SOURCE_ROOT>/<customer>/<product>/_<env>/data`
+# (_docs/repo-management.md, R4/R5). Docker creates every folder between the
+# volume's root and that mountpoint itself, root-owned (`shyfox`, `shyfox/rogo`,
+# `shyfox/rogo/_local`), so a fresh volume refuses every clone whose clonePath
+# starts with the same customer: EACCES on `mkdir <SOURCE_ROOT>/shyfox/<repo>`,
+# `functional_areas.compile_failed`, the code map `invalid`, CR starts 409. The
+# image makes those folders node-owned instead and a fresh volume copies them,
+# ownership included. A DATA_DIR outside SOURCE_ROOT (the defaults) adds nothing.
+ARG SOURCE_ROOT=/data/rogo/source
+ARG DATA_DIR=/data/rogo
+USER root
+RUN src="${SOURCE_ROOT%/}" && mkdir -p "$src" && chown node:node "$src" \
+    && case "$DATA_DIR" in "$src"/?*) \
+         d="${DATA_DIR%/}" && mkdir -p "$d" \
+         && while [ "$d" != "$src" ] && [ "$d" != / ]; do chown node:node "$d"; d="$(dirname "$d")"; done ;; \
+       esac
+USER node
+
+EXPOSE 4500 9229
+ENTRYPOINT ["/app/apps/api/docker-entrypoint.sh"]
+# `tsx watch` exec'd directly (the `dev` script without pnpm in front): pnpm as the container's
+# main process exits on SIGTERM without waiting for its script, so the api never ran its shutdown
+# (parking hosted sessions, releasing their leases; 01-session-resume.md, Decision 7). tsx watch
+# relays the signal to the api and gives it 5 s before its own SIGKILL.
+CMD ["sh", "-c", "cd apps/api && exec node_modules/.bin/tsx watch src/index.ts"]

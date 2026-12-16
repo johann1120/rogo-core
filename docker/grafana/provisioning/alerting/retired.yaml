@@ -1,0 +1,25 @@
+# Alert rules retired with rogo-admin (_plans/cr-retro/run-audit-service.md, 6.3). File
+# provisioning never removes a rule whose file went away, so each is named here to be deleted
+# from every Grafana that loaded it. Their replacements are in run-audit.yaml. Keep the list:
+# a Grafana restored from an old volume would otherwise bring them back.
+apiVersion: 1
+
+deleteRules:
+  # alerting/audit.yaml — the admin's landing and reconciliation.
+  - orgId: 1
+    uid: audit-quarantine
+  - orgId: 1
+    uid: audit-stuck
+  - orgId: 1
+    uid: audit-missing
+  - orgId: 1
+    uid: audit-silent
+  - orgId: 1
+    uid: audit-unprojected
+  # alerting/retrospectives.yaml — the v1 retrospective machinery.
+  - orgId: 1
+    uid: retro-abandoned
+  - orgId: 1
+    uid: retro-unposted
+  - orgId: 1
+    uid: retro-door-refused

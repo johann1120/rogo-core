@@ -1,0 +1,143 @@
+{
+  "//": "pnpm check's stages, run concurrently by scripts/check.sh once @rogo/api-schemas and @rogo/audit-events are built. `after` orders a stage behind others (they need not pass). `coverage` names the stage that stands in for this one under `check.sh --coverage` (check:all). `report` names the JSON report a test stage writes; its counts go into the stage's pass record. `reads` names the gitignored files a stage reads (their content joins its key alone; settings-registry-env-declarations.spec.ts reads docker-compose.override.yml). `quick` marks the stages `pnpm check:quick` (`check.sh --quick`) runs between phases; the rest run only in `pnpm check`, at the end of a plan. `docker` marks a stage that needs Docker (e2e:smoke, what a change request's local_verification runs as browser-smoke): where Docker does not answer (a change request's Linux worker) or ROGO_GATE_NO_E2E=1, check.sh leaves it out and says so. e2e:smoke waits for every other stage: the e2e stack's image build beside eslint, `next build` and vitest forks starved them (eslint exit 137). `inputs` narrows a stage's inputs key to those paths plus the root config (scripts/gate-inputs.sh); a stage without it is keyed on the whole tree. _plans/faster-check-gates.md. test:web and test:replay run after test:api: the three heavy test stages side by side starve each other where the tree is slow to read (a change request's Linux worker, its worktree bind-mounted from the host: there they took 4-10x as long and timed out), and test:api is the stage the gate waits on anyway.",
+  "stages": {
+    "typecheck": {
+      "run": "pnpm -r typecheck",
+      "quick": true
+    },
+    "lint": {
+      "run": "scripts/lint.sh",
+      "quick": true
+    },
+    "knip": {
+      "run": "pnpm knip"
+    },
+    "depcruise": {
+      "run": "pnpm depcruise"
+    },
+    "harnesses:verify": {
+      "run": "pnpm harnesses:verify"
+    },
+    "schema:refs": {
+      "run": "pnpm --filter @rogo/api schema:refs -- --check"
+    },
+    "test:api": {
+      "report": "api",
+      "run": "pnpm --filter @rogo/api test",
+      "coverage": "coverage:api",
+      "reads": ["docker-compose.override.yml"],
+      "quick": true
+    },
+    "test:web": {
+      "run": "pnpm --filter @rogo/web test",
+      "after": ["test:api"],
+      "report": "web",
+      "coverage": "coverage:web",
+      "inputs": [
+        "apps/web",
+        "apps/api/test/fixtures/prior-outputs",
+        "apps/api/test/fixtures/obligation-baseline"
+      ],
+      "quick": true
+    },
+    "test:api-schemas": {
+      "report": "api-schemas",
+      "run": "pnpm --filter @rogo/api-schemas test",
+      "quick": true
+    },
+    "test:audit-events": {
+      "report": "audit-events",
+      "run": "pnpm --filter @rogo/audit-events test",
+      "quick": true
+    },
+    "test:site-api": {
+      "report": "site-api",
+      "run": "pnpm --filter @rogo/site-api test",
+      "inputs": ["packages/site-api"],
+      "quick": true
+    },
+    "site-api:compat": {
+      "run": "pnpm --filter @rogo/site-api compat",
+      "inputs": ["packages/site-api"],
+      "quick": true
+    },
+    "site-api:recorded-client": {
+      "run": "pnpm --filter @rogo/api exec vitest run --project default test/integration/site-recorded-client.int.spec.ts",
+      "quick": true
+    },
+    "test:replay": {
+      "run": "pnpm --filter @rogo/api test:replay",
+      "after": ["test:api"],
+      "report": "replay",
+      "inputs": [
+        "apps/api/src",
+        "apps/api/test/replay",
+        "apps/api/test/fixtures/histories",
+        "apps/api/test/_helpers",
+        "apps/api/vitest.config.ts",
+        "apps/api/package.json",
+        "apps/api/tsconfig.json"
+      ]
+    },
+    "test:deploy": {
+      "run": "pnpm test:deploy",
+      "inputs": [
+        "scripts",
+        "_rogo/deploy.sh",
+        ".gitignore",
+        "docker-compose.yml",
+        "docker-compose.prod.yml",
+        "docker-compose.develop.yml",
+        "docker-compose.copy.yml",
+        "docker-compose.copy-local.yml",
+        ".env.example",
+        ".env.prod.example",
+        "apps/api/src/change-requests/infrastructure/temporal/workflows/version.ts",
+        "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/claude-project-slug.ts"
+      ]
+    },
+    "test:eslint-rules": {
+      "run": "pnpm test:eslint-rules",
+      "inputs": ["eslint-rules"],
+      "quick": true
+    },
+    "build": {
+      "run": "pnpm -r --filter '!./packages/*' build",
+      "after": ["typecheck", "lint"]
+    },
+    "e2e:smoke": {
+      "run": "scripts/e2e-stack.sh up && scripts/e2e-stack.sh seed && scripts/e2e-stack.sh wait && scripts/e2e-stack.sh test --smoke",
+      "after": [
+        "typecheck",
+        "lint",
+        "knip",
+        "depcruise",
+        "harnesses:verify",
+        "schema:refs",
+        "test:api",
+        "test:web",
+        "test:api-schemas",
+        "test:audit-events",
+        "test:site-api",
+        "site-api:compat",
+        "site-api:recorded-client",
+        "test:replay",
+        "test:deploy",
+        "test:eslint-rules",
+        "build"
+      ],
+      "docker": true
+    }
+  },
+  "variants": {
+    "coverage:api": {
+      "report": "api-coverage",
+      "run": "pnpm --filter @rogo/api test:coverage",
+      "reads": ["docker-compose.override.yml"]
+    },
+    "coverage:web": {
+      "report": "web-coverage",
+      "run": "pnpm --filter @rogo/web test:coverage"
+    }
+  }
+}

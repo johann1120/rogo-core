@@ -1,0 +1,119 @@
+# The run audit's alert rules (_plans/cr-retro/run-audit-service.md, 4.4), over this stack's
+# run audit's views in `run_insights` (datasource `rogo-postgres`, role `grafana_rogo_ro`). Each is one SQL number
+# (A) → last value (B) → greater than 0 (C), every minute. Keyed on `sealed_at` with rebuilds left
+# out, so `pnpm run-audit:rebuild` never re-fires an old failure. No contact point is provisioned:
+# routing is the operator's, as for the other rules. Develop's copy, on develop's datasource, is
+# docker/grafana/develop/alerting/run-audit-develop.yaml. A redone CR seals a final record per run
+# that ended; the views read each CR's latest (v_latest_audits, _plans/one-redo-always-available.md
+# 1.8), so a rule fires once per latest record, never again for a run a redo replaced.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: run-audit
+    folder: Audit
+    interval: 1m
+    rules:
+      - uid: run-audit-blocking
+        title: A run failed a blocking audit check
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical, component: run-audit }
+        annotations:
+          summary: A run sealed in the last 15 minutes has a blocking failure in its latest audit (a document unanswered, missing, not checked, disputed or unattested; an obligation unanswered, unattested or disputed at seal, a list attested under another digest, a blocking finding on no disputed obligation; a review loop at its maximum, a suspected false pass, an errored check or an incomplete audit). Open the Run audit dashboard on its CR.
+        data:
+          - refId: A
+            datasourceUid: rogo-postgres
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              rawQuery: true
+              editorMode: code
+              format: time_series
+              rawSql: SELECT now() AS time, count(*) AS value FROM run_insights.v_latest_audits WHERE NOT rebuild AND sealed_at > now() - interval '15 minutes' AND (blocking_failed > 0 OR NOT complete)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+      - uid: run-audit-overdue
+        title: A run audit is overdue
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning, component: run-audit }
+        annotations:
+          summary: An audit claim is still pending 15 minutes after it was taken, or a final record sealed over 15 minutes ago has no audit (run_insights.v_audit_overdue). The api's logs say why (pnpm logs grep run_audit).
+        data:
+          - refId: A
+            datasourceUid: rogo-postgres
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              rawQuery: true
+              editorMode: code
+              format: time_series
+              rawSql: SELECT now() AS time, count(*) AS value FROM run_insights.v_audit_overdue
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+      - uid: run-capture-gaps
+        title: A run record has unexpected gaps
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning, component: run-audit }
+        annotations:
+          summary: A run record sealed in the last hour lists a gap the recorder did not expect (record.gaps@1 failed; run_insights.v_capture_gaps). Expected gaps — Null and system transcripts, a person's own session, logs past Loki's retention — never fire this.
+        data:
+          - refId: A
+            datasourceUid: rogo-postgres
+            relativeTimeRange: { from: 3600, to: 0 }
+            model:
+              refId: A
+              rawQuery: true
+              editorMode: code
+              format: time_series
+              rawSql: SELECT now() AS time, count(*) AS value FROM run_insights.v_capture_gaps WHERE NOT rebuild AND sealed_at > now() - interval '1 hour'
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+
+      - uid: run-audit-ledger-mismatch
+        title: A review attested another obligation list than its producer stamped
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical, component: run-audit }
+        annotations:
+          summary: A run sealed in the last 15 minutes failed obligations.ledger_mismatch@1 — a review attested a producer's obligation list under a digest the producer's record did not stamp (design-review-convergence 7.9). The doer's and the reviewer's lists are one list by construction, so this must never happen; it is a defect in Rogo, not in the run. Open the Run audit dashboard on its CR (Obligations × attempts, "digest matches").
+        data:
+          - refId: A
+            datasourceUid: rogo-postgres
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              rawQuery: true
+              editorMode: code
+              format: time_series
+              rawSql: SELECT now() AS time, count(*) AS value FROM run_insights.v_check_results WHERE NOT rebuild AND sealed_at > now() - interval '15 minutes' AND check_id LIKE 'obligations.ledger_mismatch@%' AND status = 'fail'
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }

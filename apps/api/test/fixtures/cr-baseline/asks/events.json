@@ -1,0 +1,187 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "stop-set:00000000-0000-4000-8000-000000000070:g0",
+        "changeRequestId": "00000000-0000-4000-8000-000000000070",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "stopSet",
+          "version": 1,
+          "generation": 0,
+          "opId": "stop-set:00000000-0000-4000-8000-000000000070:g0"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000070",
+        "changeRequestId": "00000000-0000-4000-8000-000000000070",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "draft",
+          "toStatus": "blocked",
+          "status": "blocked",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 1,
+          "park": {
+            "id": "cb000001-0000-4000-8000-000000000801",
+            "kind": "ask_wait",
+            "cause": {
+              "kind": "person",
+              "code": "ask"
+            },
+            "reasonRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000401"
+            },
+            "stepKey": "cr/default-cr-2",
+            "cycle": 1,
+            "recordIds": [],
+            "since": "2026-10-01T08:20:00.000Z",
+            "allowedInputs": ["ask_answer", "redo"],
+            "sourceRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000401"
+            }
+          },
+          "position": {
+            "crStepKey": "cr/default-cr-2",
+            "crStepIndex": 2,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "solution_architect",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "asked the person"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000070",
+        "changeRequestId": "00000000-0000-4000-8000-000000000070",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "blocked",
+          "toStatus": "blocked",
+          "status": "blocked",
+          "previousParkId": "cb000001-0000-4000-8000-000000000801",
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 2,
+          "park": {
+            "id": "cb000001-0000-4000-8000-000000000801",
+            "kind": "ask_wait",
+            "cause": {
+              "kind": "person",
+              "code": "ask"
+            },
+            "reasonRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000401"
+            },
+            "stepKey": "cr/default-cr-2",
+            "cycle": 1,
+            "recordIds": [],
+            "since": "2026-10-01T08:20:00.000Z",
+            "allowedInputs": ["ask_answer", "redo"],
+            "sourceRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000401"
+            }
+          },
+          "position": {
+            "crStepKey": "cr/default-cr-2",
+            "crStepIndex": 2,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "solution_architect",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "ask answered"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000070",
+        "changeRequestId": "00000000-0000-4000-8000-000000000070",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "blocked",
+          "toStatus": "blocked",
+          "status": "blocked",
+          "previousParkId": "cb000001-0000-4000-8000-000000000801",
+          "appliedInputs": [
+            {
+              "id": "cb000001-0000-4000-8000-000000000811",
+              "source": {
+                "kind": "ask",
+                "id": "cb000001-0000-4000-8000-000000000401"
+              },
+              "generation": 0,
+              "parkId": "cb000001-0000-4000-8000-000000000801",
+              "position": {
+                "stepKey": "cr/default-cr-2",
+                "cycle": 1,
+                "seq": 2
+              },
+              "kind": "ask_answer",
+              "askId": "cb000001-0000-4000-8000-000000000401"
+            }
+          ],
+          "generation": 0,
+          "seq": 3,
+          "park": {
+            "id": "cb000001-0000-4000-8000-000000000802",
+            "kind": "ask_wait",
+            "cause": {
+              "kind": "person",
+              "code": "ask"
+            },
+            "reasonRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000402"
+            },
+            "stepKey": "cr/default-cr-4",
+            "cycle": 1,
+            "recordIds": [],
+            "since": "2026-10-01T09:10:00.000Z",
+            "allowedInputs": ["ask_answer", "redo"],
+            "sourceRef": {
+              "kind": "ask",
+              "id": "cb000001-0000-4000-8000-000000000402"
+            }
+          },
+          "position": {
+            "crStepKey": "cr/default-cr-4",
+            "crStepIndex": 4,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "detailed_design",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "asked the person"
+        }
+      }
+    ]
+  }
+}

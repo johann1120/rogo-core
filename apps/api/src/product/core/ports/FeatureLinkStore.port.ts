@@ -1,0 +1,39 @@
+import type { FeatureLink, ProductWorkLink, ProductWrite } from '../domain/types.js';
+export interface FeatureLinkWrite extends ProductWrite {
+  context?: unknown;
+  workItemId: string;
+  featureId: string | null;
+  baseVersion: number;
+}
+export interface ProductAreaLinkWrite extends ProductWrite {
+  context?: unknown;
+  workItemId: string;
+  productId: string;
+  projectId: string;
+  areaIds: string[];
+  baseVersion: number;
+}
+export interface IFeatureLinkStore {
+  getAreas(customerId: string, workItemId: string): Promise<ProductWorkLink | null>;
+  ofProduct(customerId: string, productId: string): Promise<ProductWorkLink[]>;
+  replaceAreas(input: ProductAreaLinkWrite): Promise<ProductWorkLink>;
+  dropMissingAreas(customerId: string, workItemId: string): Promise<void>;
+
+  get(customerId: string, workItemId: string): Promise<FeatureLink | null>;
+  ofFeature(customerId: string, featureId: string): Promise<FeatureLink[]>;
+  all(customerId: string): Promise<FeatureLink[]>;
+  set(input: FeatureLinkWrite): Promise<FeatureLink>;
+  // Read-repair of a deleted work item: retains the monotonic version tombstone.
+  dropMissing(customerId: string, workItemId: string): Promise<void>;
+}
+let implementation: IFeatureLinkStore | undefined;
+export function registerFeatureLinkStore(port: IFeatureLinkStore): void {
+  implementation = port;
+}
+export function getFeatureLinkStore(): IFeatureLinkStore {
+  if (!implementation) throw new Error('IFeatureLinkStore not wired');
+  return implementation;
+}
+export function resetFeatureLinkStore(): void {
+  implementation = undefined;
+}

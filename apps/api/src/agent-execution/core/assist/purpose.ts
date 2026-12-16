@@ -1,0 +1,75 @@
+// Ask as a purpose of the base conversation (_plans/intake-reruns-and-ask-about-intake.md, 4.4):
+// one purpose, `assist`, for every start. A person asks about a subject (or about nothing in
+// particular), and the model may ask to act — every act a card. What it adds to the base:
+//
+// - its row (`find`, the base store's row filtered on its purpose), and 12's rules for it: a
+//   Requester opens and writes (it spends model calls), and who reads and joins is the kind's own
+//   (`AskStartKind.read`: a CR Ask under `cr.view`, an intake Ask under `work.view`), read off the
+//   conversation's `type` by the rule's scope function. A System, a step or a service never writes;
+// - its key prefix, `assist:`, and the CR assistant's `cr-assist:` as a legacy one (decision 1: a
+//   conversation opened before keeps its key, its hosted resume anchor and its transcript);
+// - the turn's text: the words as they are, the current time before them, queued behind the turn in
+//   progress;
+// - `reopen`: its session opened again with the message as the first prompt;
+// - its toolsets: every tool a person may be offered (`personTools`, 4.5). Each reaches the model
+//   only if the opener holds its permission (12), and each act is a card the clicker approves with
+//   their own grants;
+// - its workspace: the start's code (`AskStartKind.codeOf`), while it is the conversation's
+//   customer's — read with Read, Grep and Glob, nothing else.
+
+import type { Permission } from '../../../shared/core/domain/permission.js';
+import { sessionSubjectPlace } from '../ports/ConversationAccess.port.js';
+import type {
+  ConversationPurpose,
+  ConversationScope,
+  PurposeAccess,
+} from '../ports/ConversationPurposes.port.js';
+import type { ConversationView } from '../ports/Conversations.port.js';
+import type { AskService } from './AskService.js';
+import { askAccessPolicy } from './access-policy.js';
+import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature.js';
+import { personTools } from './person-tools.js';
+import { SITE_IMAGE_EVENT, siteImagePayloadSchema } from './site-filter.js';
+import { type AskStarts, askRefOf } from './starts.js';
+
+// 12's purpose rules: open and write `work.edit`; read and join the kind's permission (`cr.view`
+// for a kind the registry does not know, as the CR assistant's always was).
+export function assistAccess(starts: AskStarts): PurposeAccess {
+  const readOf = (scope: ConversationScope): Permission =>
+    starts.byType(scope.type)?.read ?? 'cr.view';
+  return {
+    async subjectPlace(scope) {
+      if (!scope.customerId) return null;
+      const ref = askRefOf(scope.ref);
+      const kind = starts.byType(scope.type);
+      if (!kind || (ref && ref.kind !== kind.kind)) return null;
+      if (!kind.hasSubject) return { customerId: scope.customerId };
+      if (!kind.subjectArg || !ref?.subjectId) return null;
+      return sessionSubjectPlace(scope.customerId, kind.subjectArg, ref.subjectId);
+    },
+    open: 'work.edit',
+    read: readOf,
+    write: 'work.edit',
+    join: readOf,
+    others: { code: 'PERSON_ONLY', message: 'Only a person talks to an Ask.' },
+  };
+}
+
+export function buildAssistPurpose(service: AskService): ConversationPurpose {
+  return {
+    id: ASSIST_PURPOSE,
+    keyPrefix: ASSIST_FEATURE,
+    legacyKeyPrefixes: [ASSIST_LEGACY_FEATURE],
+    find: (id: string): Promise<ConversationView | null> => service.conversationOf(id),
+    access: assistAccess(service.starts),
+    toolsets: (conv) => askAccessPolicy(conv.askAccess).tools ?? personTools(),
+    // The start's code: after the customer check, the base checks it out, mounts it and releases it.
+    workspace: (conv) => service.workspaceOf(conv),
+    events: { [SITE_IMAGE_EVENT]: siteImagePayloadSchema },
+    defaultPriority: 'next',
+    // The words as they are, the current time before them; the echo, written before this, stays
+    // the person's own words.
+    turnText: (_conv, input) => Promise.resolve(service.timed(input.text)),
+    reopen: (conv, firstMessage, by) => service.reopen(conv.id, firstMessage, by),
+  };
+}

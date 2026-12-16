@@ -1,0 +1,78 @@
+# The `platform` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   core/agent-approvals/, features/agent-approvals/ — An agent's request to act, held for a person's approval.
+#   core/agent-signals/ — The signal outbox every agent interface writes its signals to.
+#   features/agent-interface/editor*.ts, features/mcp/editor/ — The editor way in: the person route
+#     `POST /api/agent-tools/mcp`, its allow-list, and the `rogo-mcp` bridge a person's own Claude Code
+#     or Codex runs (_plans/mvp-rework/14-skills-for-my-sessions.md, 3.3-3.4).
+#   core/deployment/, features/deployment/, infrastructure/data/disk/deployment/ — Which instance
+#     this is and how its running build compares with rogo-admin's images: `GET /api/deployment`,
+#     read from the snapshot file the admin writes onto the box, never from the admin.
+#   core/health/ — What "healthy" means, which the deploy gate asks.
+#   features/settings/ — The settings routes at `/api/settings`, where a person lists, sets and resets the overrides of
+#     declared settings per scope and reads their history (_plans/settings-registry/settings-registry.md,
+#     4.1).
+#   features/system-status/ — Whether this system can process work at all.
+functionalAreas: [platform]
+files:
+  features/middleware/people.ts: { functionalAreas: [middleware, people-and-grants] }
+  features/middleware/route-decision.ts: { functionalAreas: [middleware, people-and-grants] }
+  features/middleware/route-access.ts: { functionalAreas: [middleware, people-and-grants] }
+  core/ports/SubjectCustomers.port.ts: { functionalAreas: [agent-toolsets, people-and-grants] }
+  core/: { functionalAreas: [health-and-status] }
+  # The audit facts core emits for the CR retrospective.
+  core/audit/: { functionalAreas: [audit] }
+  # The instance and its images, read from the snapshot rogo-admin writes onto the box
+  # (_plans/deploy-instances.md, 3.2-3.3).
+  core/deployment/: { functionalAreas: [deploy] }
+  core/domain/invariants.ts: { functionalAreas: [reliability] }
+  core/domain/notification.ts: { functionalAreas: [notifications] }
+  core/domain/remediation.ts: { functionalAreas: [diagnostics] }
+  core/domain/settings/: { functionalAreas: [registry] }
+  core/ports/AuditEmitter.port.ts: { functionalAreas: [audit] }
+  core/ports/EmbeddingProvider.port.ts: { functionalAreas: [similarity] }
+  core/ports/FlightRecorder.port.ts: { functionalAreas: [telemetry] }
+  core/ports/FrozenSettings.port.ts: { functionalAreas: [registry] }
+  core/ports/NotificationService.port.ts: { functionalAreas: [notifications] }
+  core/ports/Remediation.port.ts: { functionalAreas: [diagnostics] }
+  core/ports/RemediationProposalStore.port.ts: { functionalAreas: [diagnostics] }
+  core/ports/SettingOverrides.port.ts: { functionalAreas: [overrides] }
+  core/ports/Settings.port.ts: { functionalAreas: [overrides] }
+  core/ports/SimilarityIndex.port.ts: { functionalAreas: [similarity] }
+  # The settings registry's reader: every process resolves a declared setting through it, and every
+  # override is saved and reset through it (_plans/settings-registry/settings-registry.md, 2.2).
+  core/settings/: { functionalAreas: [overrides] }
+  features/: { functionalAreas: [diagnostics] }
+  features/client-events/client-events.routes.ts: { functionalAreas: [telemetry] }
+  features/deployment/: { functionalAreas: [deploy] }
+  features/health/handler.ts: { functionalAreas: [health-and-status] }
+  features/agent-interface/editor-tools.ts: { functionalAreas: [agent-toolsets] }
+  features/agent-interface/editor.routes.ts: { functionalAreas: [agent-toolsets] }
+  features/mcp/editor/: { functionalAreas: [agent-toolsets] }
+  features/middleware/: { functionalAreas: [middleware] }
+  features/middleware/faultInjection.ts: { functionalAreas: [reliability] }
+  features/middleware/healthAuth.ts: { functionalAreas: [health-and-status] }
+  features/settings/settings.routes.ts: { functionalAreas: [overrides] }
+  features/system-status/system-status.routes.ts: { functionalAreas: [health-and-status] }
+  infrastructure/: { functionalAreas: [telemetry] }
+  infrastructure/data/disk/deployment/: { functionalAreas: [deploy] }
+  infrastructure/data/prisma/: { functionalAreas: [health-and-status] }
+  infrastructure/data/prisma/PrismaApprovalRequests.ts: { functionalAreas: [agent-approvals] }
+  infrastructure/data/prisma/PrismaSignalOutbox.ts: { functionalAreas: [agent-signals] }
+  infrastructure/data/prisma/PrismaFrozenSettings.ts: { functionalAreas: [registry] }
+  infrastructure/data/prisma/PrismaSettingOverrides.ts: { functionalAreas: [overrides] }
+  infrastructure/data/similarity/: { functionalAreas: [similarity] }
+  infrastructure/observability/PinoAuditEmitter.ts: { functionalAreas: [audit] }
+  core/runtime-diagnostics/: { functionalAreas: [telemetry] }
+  features/runtime-diagnostics/: { functionalAreas: [telemetry] }
+  infrastructure/observability/NodeRuntimeSource.ts: { functionalAreas: [telemetry] }
+  infrastructure/data/prisma/PostgresRuntimeDiagnosticsSource.ts: { functionalAreas: [telemetry] }
+  core/site-settings/: { functionalAreas: [product-site] }
+  core/ports/SiteSettingsStore.port.ts: { functionalAreas: [product-site] }
+  core/ports/__fakes__/FakeSiteSettingsStore.ts: { functionalAreas: [product-site] }
+  features/site-settings/: { functionalAreas: [product-site] }
+  features/middleware/site-stream.ts: { functionalAreas: [product-site] }
+  infrastructure/data/prisma/PrismaSiteSettingsStore.ts: { functionalAreas: [product-site] }
+  infrastructure/site/: { functionalAreas: [product-site] }

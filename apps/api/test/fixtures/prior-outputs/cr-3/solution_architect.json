@@ -1,0 +1,1423 @@
+{
+  "depth": "full",
+  "payload": {
+    "depth": "full",
+    "goals": [
+      "An invoice carries an append-only payments list that a pre-change data/db.json can load unchanged",
+      "One endpoint records a payment, refuses bad amounts and draft invoices, and moves the invoice to paid at a zero balance",
+      "The dashboard's outstanding number is what is still owed, not what was billed",
+      "A person can read payments and record one on the invoice detail page, and a failed save costs them nothing they typed",
+      "Every new behaviour is named by a test case that npm test runs"
+    ],
+    "risks": [
+      {
+        "id": "pre-change-data-file",
+        "risk": "A data/db.json written before this change is loaded by the new code: if any path assumes the payments key exists — server or web — a live install breaks on startup or shows an empty balance where a figure belongs.",
+        "owner": "operator",
+        "trigger": "Starting the server against a pre-change data/db.json errors, or a saved invoice that never received a payment grows a payments key.",
+        "accepted": false,
+        "severity": "medium",
+        "mitigation": "load() and persist() are untouched, absence is normalised at the read edge (payments: []), and D5 tests both the unpaid read and the key staying absent after another mutation."
+      },
+      {
+        "id": "stored-shape-one-way-door",
+        "risk": "Once any payment is recorded, the new key exists in real data, so reverting the commit no longer undoes the change — reading payments back needs the code or the file reshaped by hand.",
+        "owner": "requester",
+        "trigger": "A follow-up request wants payments stored elsewhere, editable, voidable, or removed altogether.",
+        "accepted": true,
+        "severity": "high",
+        "mitigation": "The key stays optional and append-only, so a later request can add editing or deletion without reshaping what is already written."
+      },
+      {
+        "id": "concurrent-persist-loss",
+        "risk": "persist() rewrites the one file whole with no locking, so two processes or two open browsers recording payments at the same time can lose one of them.",
+        "owner": "operator",
+        "trigger": "Ledgerly is run with more than one server process, or two people record payments between reloads.",
+        "accepted": true,
+        "severity": "medium",
+        "mitigation": "Unchanged from every existing mutation and named in ref.known-limitations; Ledgerly runs as a single process for one person."
+      },
+      {
+        "id": "sub-cent-rounding-residue",
+        "risk": "Comparing in rounded cents means an input like 0.001 reads as 0 and is rejected, and a payment differing from the balance by under half a cent closes the invoice, so stored payments can sum to slightly more or less than the raw total.",
+        "owner": "design",
+        "trigger": "A case shows a displayed balance disagreeing with the amount the endpoint accepted or rejected.",
+        "accepted": true,
+        "severity": "low",
+        "mitigation": "The residue is bounded below half a cent and is the basis the response displays, so what a person is shown is what the guard enforced; D2 keeps every comparison on that one basis."
+      },
+      {
+        "id": "paid-invoice-hides-remaining-balance",
+        "risk": "isOutstanding() counts only sent and overdue, so an invoice marked paid by hand while a balance remains drops out of the dashboard's outstanding total even though the money is still owed.",
+        "owner": "requester",
+        "trigger": "The dashboard understates what is owed because an invoice was marked paid before it was paid in full.",
+        "accepted": true,
+        "severity": "medium",
+        "mitigation": "Out of this request's scope: scope.md keeps isOutstanding() and the status rules unchanged, and the detail page shows the true balance. Worth a separate request if marking paid early is common."
+      },
+      {
+        "id": "duplicate-payment-on-resubmit",
+        "risk": "With no idempotency key, a submit clicked twice on a slow connection records two identical payments.",
+        "owner": "design",
+        "trigger": "A payments list shows two identical rows for one real payment.",
+        "accepted": false,
+        "severity": "low",
+        "mitigation": "The form disables its submit button while the request is in flight and reloads the invoice after each success; the residual case is a retry after a lost response, which the payments list then shows."
+      },
+      {
+        "id": "malformed-body-default-error",
+        "risk": "A request body that is not valid JSON makes express's body parser throw before the route runs, so the reply is express's default 400 HTML page rather than the { error } shape every other failure uses.",
+        "owner": "design",
+        "trigger": "A client posts a malformed body and gets HTML where every other failure is JSON.",
+        "accepted": true,
+        "severity": "low",
+        "mitigation": "Pre-existing for POST /api/invoices and out of scope here; normalising it means an app-level error handler touching every area."
+      },
+      {
+        "id": "no-payment-audit-trail",
+        "risk": "A payment row carries amount, paidAt and note but no author or created-at, so a disputed entry cannot be traced to whoever recorded it.",
+        "owner": "requester",
+        "trigger": "More than one person uses Ledgerly and a payment record is disputed.",
+        "accepted": true,
+        "severity": "low",
+        "mitigation": "The app has one hardcoded user (ref.known-limitations), so an author field would be a constant; real auth is a separate request."
+      },
+      {
+        "id": "paidat-client-supplied",
+        "risk": "paidAt is accepted from the client, so a backdated or future-dated payment is stored as typed and the list is no longer a record of when money arrived.",
+        "owner": "requester",
+        "trigger": "Payment dates need to be trusted for anything beyond the person's own bookkeeping.",
+        "accepted": true,
+        "severity": "low",
+        "mitigation": "The request defines paidAt as a form field defaulting to now, so the person's date is the intended value; issuedAt stays server-assigned."
+      },
+      {
+        "id": "payments-file-growth",
+        "risk": "Payments are append-only and the whole file is rewritten on every save, so many small payments on one invoice grow every write for the rest of the file's life.",
+        "owner": "operator",
+        "trigger": "A save becomes visibly slow, or data/db.json grows large enough to make restarts sluggish.",
+        "accepted": true,
+        "severity": "low",
+        "mitigation": "Each payment must exceed zero and the running total is capped by the invoice's balance, which bounds the array by the person's own money; the whole-file rewrite is the existing persistence model."
+      }
+    ],
+    "context": [
+      "An invoice record is id, number, clientId, status, issuedAt, dueAt, lines and optional notes — nothing about money collected (server/invoices/store.ts:9-18), and no payments concept exists anywhere under server/ or src/.",
+      "Persistence is one JSON file rewritten whole by persist(), with no version field and no migration (server/store/db.ts:30-35), so an already-running data/db.json holds invoices that have no payments key at all.",
+      "Computed fields are added at the read edge today: GET /api/invoices/:id spreads the stored record plus total and the embedded client (server/invoices/routes.ts:25), while invoiceTotal() sums lines as floats (server/amounts/total.ts:6).",
+      "The dashboard's outstanding figure adds invoiceTotal() over the isOutstanding() statuses (server/dashboard/routes.ts:16), and server/dashboard/dashboard.test.ts:19 asserts that sum exactly.",
+      "The getting-paid router holds only PATCH /api/invoices/:id, which passes status and notes into updateInvoice() and accepts any transition (server/invoices/getting-paid/routes.ts:9-14).",
+      "The detail page renders client, dates, notes and the line-item table with a total row (src/invoices/InvoiceDetailPage.tsx:44-71) and owns reload(), which re-reads the invoice through src/invoices/api.ts.",
+      "server/errors/http.ts is the one place failures are worded — badRequest, unauthorized, notFound — and there is no 409 helper yet.",
+      "Blocking rules frame the change: requireAuth on every new route, a named Supertest case beside the route, no new dependencies, fictional fixtures, and a status vocabulary that lives in four places."
+    ],
+    "analyses": {
+      "strideRows": [
+        {
+          "threat": "spoofing",
+          "element": "POST /api/invoices/:id/payments",
+          "scenario": "A caller with no bearer token posts a payment to move a client's invoice to paid.",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "requireAuth is the middleware argument on the registration, exactly as on the PATCH beside it, and a named 401 case sits in the area's test file (R2-AC6)."
+          }
+        },
+        {
+          "threat": "tampering",
+          "element": "POST /api/invoices/:id/payments",
+          "scenario": "A client sends id: \"pay_1\" or a whole payments array in the body, planting ids or replacing the list in one request.",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "The route destructures only amount, paidAt and note, assigns the id with newId(\"pay\") in the store, and never accepts an array; addPayment() is the sole writer of payments."
+          }
+        },
+        {
+          "threat": "repudiation",
+          "element": "Payment record",
+          "scenario": "A payment row is disputed and the record shows amount, paidAt and note but nobody can say who entered it or when.",
+          "resolution": {
+            "kind": "accepted_risk",
+            "riskId": "no-payment-audit-trail"
+          }
+        },
+        {
+          "threat": "tampering",
+          "element": "Payment record",
+          "scenario": "A user backdates paidAt to a past month to make a period look collected, and the list presents it as fact.",
+          "resolution": {
+            "kind": "accepted_risk",
+            "riskId": "paidat-client-supplied"
+          }
+        },
+        {
+          "threat": "info_disclosure",
+          "element": "Invoice list read",
+          "scenario": "Payment data becomes reachable through the list endpoint a client renders on every navigation, exposing what each client has paid in one response.",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "The list projection is explicitly unchanged: payments and balance appear only on the single-invoice read and the 201 body, both behind requireAuth."
+          }
+        },
+        {
+          "threat": "elevation",
+          "element": "POST /api/invoices/:id/payments",
+          "scenario": "A client bypasses the web UI, which hides the form for drafts, and records a payment against a draft or an over-payment to force the paid status.",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "Both are server-side checks in the route: 409 for draft and the integer-cents balance guard for the amount, so hiding the form is convenience, not the control."
+          }
+        },
+        {
+          "threat": "dos",
+          "element": "data/db.json with an appended payments array",
+          "scenario": "A client loops 0.01 payments against one invoice, and every save rewrites a growing single file for the rest of its life.",
+          "resolution": {
+            "kind": "accepted_risk",
+            "riskId": "payments-file-growth"
+          }
+        }
+      ],
+      "capacityMath": [
+        {
+          "inputs": [
+            {
+              "name": "largest payable balance on the seed",
+              "value": "2640 dollars = 264000 cents",
+              "source": {
+                "line": 46,
+                "path": "data/seed.json",
+                "justification": "inv_1002's single line is quantity 24 at unitPrice 110, the largest invoice a payment test can address."
+              }
+            },
+            {
+              "name": "MAX_SAFE_INTEGER",
+              "value": "9007199254740991",
+              "source": {
+                "line": 4,
+                "path": "server/amounts/total.ts",
+                "justification": "The file's comment records that money is handled as float doubles, so integer-exact arithmetic is the only safe comparison basis."
+              }
+            }
+          ],
+          "result": "exact — 264,000 « 9.0e15",
+          "formula": "cents(x) = Math.round(x * 100); reject when cents(amount) > cents(balance). Exactness holds while cents(amount) < Number.MAX_SAFE_INTEGER.",
+          "headroom": "the cents basis stays exact up to roughly $90 trillion on one invoice",
+          "quantity": "Precision of the payment guard"
+        },
+        {
+          "inputs": [
+            {
+              "name": "sent invoice balance",
+              "value": "2640 − 500 = 2140",
+              "source": {
+                "line": 39,
+                "path": "data/seed.json",
+                "justification": "inv_1002 is the sent invoice the payment cases target."
+              }
+            },
+            {
+              "name": "overdue invoice balance",
+              "value": "3370",
+              "source": {
+                "line": 58,
+                "path": "data/seed.json",
+                "justification": "inv_1003 is overdue with lines 32 × 85 plus 650 and receives no payment in the scenario."
+              }
+            },
+            {
+              "name": "isOutstanding() set",
+              "value": "sent, overdue",
+              "source": {
+                "line": 7,
+                "path": "server/invoices/getting-paid/outstanding.ts",
+                "justification": "The function returns true for sent or overdue, unchanged by this design."
+              }
+            }
+          ],
+          "result": "5510 (6010 before the payment)",
+          "formula": "outstanding = Σ invoiceBalance(inv) over isOutstanding(inv.status)",
+          "headroom": "matches R3-AC3 exactly; paid and draft invoices contribute nothing",
+          "quantity": "Dashboard outstanding after one partial payment"
+        },
+        {
+          "inputs": [
+            {
+              "name": "raw total of a 3 × 0.10 invoice",
+              "value": "0.30000000000000004",
+              "source": {
+                "line": 6,
+                "path": "server/amounts/total.ts",
+                "justification": "invoiceTotal() is a plain reduce of quantity × unitPrice over floats, which produces this residue for 3 × 0.10."
+              }
+            },
+            {
+              "name": "raw balance after three 0.10 payments",
+              "value": "2.78e-17",
+              "source": {
+                "line": 16,
+                "path": "server/invoices/store.ts",
+                "justification": "lines is the array invoiceTotal sums, the figure those payments are subtracted from."
+              }
+            }
+          ],
+          "result": "≤ $0.005 per invoice, and 0 at the flip",
+          "formula": "residue = |rawBalance − invoiceBalance(inv)|; the flip fires on Math.round(rawBalance * 100) === 0",
+          "headroom": "float noise can never keep a fully paid invoice open on status",
+          "quantity": "Rounding residue at the auto-paid boundary"
+        }
+      ],
+      "failureMatrix": [
+        {
+          "mode": "error",
+          "behavior": "The record is appended in memory, writeFileSync throws on a full or read-only disk, and the request dies as a 500 while the next restart loses the payment.",
+          "dependency": "server/store/db.ts persist()",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "addPayment() persists before returning and the route answers 201 only after persist() returns, so a failed write is never reported as a recorded payment; the web shows the failure and keeps the typed amount."
+          }
+        },
+        {
+          "mode": "timeout",
+          "behavior": "The synchronous whole-file write blocks the single process, so the request hangs rather than failing.",
+          "dependency": "server/store/db.ts persist()",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "Unchanged from every existing mutation: one small JSON file, written before the response, so a slow disk stalls the process rather than half-applying a payment."
+          }
+        },
+        {
+          "mode": "partial_failure",
+          "behavior": "Two processes each append a payment and each rewrite the whole file, so the later write silently drops the earlier payment.",
+          "dependency": "server/store/db.ts persist()",
+          "resolution": {
+            "kind": "accepted_risk",
+            "riskId": "concurrent-persist-loss"
+          }
+        },
+        {
+          "mode": "error",
+          "behavior": "A malformed body throws before the route runs, and express's default handler answers 400 with HTML instead of the { error } shape every other failure uses.",
+          "dependency": "express.json() body parser",
+          "resolution": {
+            "kind": "accepted_risk",
+            "riskId": "malformed-body-default-error"
+          }
+        },
+        {
+          "mode": "partial_failure",
+          "behavior": "A body arrives with amount present but note omitted, or with extra keys, and the route must neither invent a note nor accept planted fields.",
+          "dependency": "express.json() body parser",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "note is optional in the stored payment and omitted rather than written as undefined, and only the three named keys are read from req.body ?? {}."
+          }
+        },
+        {
+          "mode": "timeout",
+          "behavior": "A client opens the request and stops sending bytes, so the handler never runs and the payment is never half-recorded.",
+          "dependency": "express.json() body parser",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "No new exposure: every store mutation happens after the body is fully parsed, so nothing is written until validation is complete — the same as POST /api/invoices today."
+          }
+        },
+        {
+          "mode": "error",
+          "behavior": "An unrounded subtraction on a 3 × 0.10 invoice leaves 2.78e-17, so the balance never reads 0 and the invoice never becomes paid.",
+          "dependency": "float arithmetic in invoiceBalance()",
+          "resolution": {
+            "kind": "derived_requirement",
+            "requirementId": "D2"
+          }
+        },
+        {
+          "mode": "partial_failure",
+          "behavior": "A guard comparing raw floats can accept an amount that leaves a residue the response then shows as a zero balance over a non-zero stored remainder.",
+          "dependency": "float arithmetic in invoiceBalance()",
+          "resolution": {
+            "kind": "derived_requirement",
+            "requirementId": "D3"
+          }
+        },
+        {
+          "mode": "timeout",
+          "behavior": "The arithmetic is a bounded reduce over one invoice's lines and payments; it cannot stall independently of the file write.",
+          "dependency": "float arithmetic in invoiceBalance()",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "No async work in the derivation: paymentTotal() and invoiceTotal() are synchronous reduces over arrays whose size is bounded by the invoice's own balance."
+          }
+        },
+        {
+          "mode": "error",
+          "behavior": "The id matches no invoice and the mutation would create an orphan payment.",
+          "dependency": "server/invoices/store.ts getInvoice()",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "The route calls getInvoice() first and answers notFound() before any validation or store write, and addPayment() re-checks and returns undefined rather than creating a record."
+          }
+        },
+        {
+          "mode": "partial_failure",
+          "behavior": "The invoice is found but its stored record predates the change and carries no payments key at all.",
+          "dependency": "server/invoices/store.ts getInvoice()",
+          "resolution": {
+            "kind": "derived_requirement",
+            "requirementId": "D5"
+          }
+        },
+        {
+          "mode": "timeout",
+          "behavior": "The read is a find over the already-parsed in-memory array, so it cannot time out; the first read of the process pays the file parse.",
+          "dependency": "server/invoices/store.ts getInvoice()",
+          "resolution": {
+            "kind": "mitigation",
+            "text": "load() caches the parsed db at module level, so only the first request in a process reads the file; unchanged by this design."
+          }
+        }
+      ]
+    },
+    "approach": {
+      "summary": [
+        "The Invoice record gains an optional payments array of { id, amount, paidAt, note? }; balance stays off the record and is computed on every read by invoiceBalance() in server/amounts/balance.ts.",
+        "One new endpoint, POST /api/invoices/:id/payments, sits in the getting-paid router beside the PATCH it mirrors and behind requireAuth: it validates, then calls one store mutation that appends the payment, flips the status at a zero balance and persists once.",
+        "GET /api/invoices/:id gains payments and balance in its projection; the list read keeps its current shape and carries neither.",
+        "The dashboard's outstanding figure becomes the sum of invoiceBalance() over the same sent-and-overdue set, so isOutstanding() and the four-place status vocabulary are untouched.",
+        "On the web, a RecordPaymentForm component under src/invoices/getting-paid/ posts through that folder's api.ts, and the detail page lists payments and the balance, refreshing through its existing reload().",
+        "Every behaviour gets a named case in server/invoices/getting-paid/getting-paid.test.ts: R4's four, the 401 the auth rule demands, and the rounding, format and backwards-compatibility cases these decisions oblige."
+      ],
+      "diagrams": [
+        {
+          "title": "Recording one payment",
+          "mermaid": "sequenceDiagram\n    participant F as RecordPaymentForm (src/invoices/getting-paid/)\n    participant R as POST /api/invoices/:id/payments (getting-paid/routes.ts)\n    participant B as server/amounts/balance.ts\n    participant S as addPayment() in server/invoices/store.ts\n    participant D as server/store/db.ts persist()\n    F->>R: { amount, paidAt?, note? } + bearer token\n    R->>R: requireAuth -> 401 unauthorized(res)\n    R->>S: getInvoice(id) -> 404 notFound(res)\n    R->>R: amount > 0 and paidAt parses -> 400\n    R->>B: invoiceBalance(inv)\n    R->>R: cents(amount) > cents(balance) -> 400\n    R->>R: status is draft -> 409 conflict(res, msg)\n    R->>S: addPayment(id, { amount, paidAt, note })\n    S->>S: push newId(pay) payment\n    S->>B: invoiceBalance(updated)\n    S->>S: status = paid when cents(balance) === 0\n    S->>D: persist() once\n    S-->>R: updated Invoice\n    R-->>F: 201 { ...stored, payments, total, balance, client }\n    F->>F: onChanged() -> reload() -> GET /api/invoices/:id"
+        }
+      ],
+      "narrative": "Payments become part of the invoice the record already is. `Invoice` gains `payments?: Payment[]` where a `Payment` is `{ id, amount, paidAt, note? }`, the id assigned server-side by `newId(\"pay\")`. Nothing computed is stored: the balance is `invoiceTotal(inv)` minus the sum of the payment amounts, rounded to cents, produced by one helper so the four readers — the detail read, the payment endpoint's guard, the auto-paid check and the dashboard sum — see the same number. `invoiceTotal()` and the tests that assert its exact totals are not touched, which keeps the repo's float limitation exactly where it is today.\n\nBackwards compatibility is a property of where absence is handled, not of a migration. `load()` and `persist()` stay untouched, the stored key is created only by the payment mutation, and every read projects `payments: inv.payments ?? []` alongside `balance`. A pre-change `data/db.json` therefore loads, reads as fully unpaid with `balance == total`, and cannot gain the key by being saved for any other reason. Two tests pin that pair of promises.\n\nThe endpoint is the only new public surface. The route reads `{ amount, paidAt?, note? }` and nothing else, so a client cannot send its own id or a whole payments array. Order is fixed: `requireAuth`, then 404 for an unknown invoice, then input validation (amount a finite number above 0, paidAt parseable, amount no greater than the remaining balance), then the draft refusal as a 409 from a new `conflict()` helper, then the mutation. Both comparisons happen in integer cents — `Math.round(x * 100)` — which is what makes the invariant and the flip survive a `3 × 0.10` invoice whose raw total is 0.30000000000000004: the residue under half a cent closes the invoice instead of leaving it at 2.78e-17 unpaid, and no over-payment slips past the guard.\n\nOne store mutation does the work: `addPayment(id, payment)` pushes, applies the paid flip, calls `persist()` once and returns the record. `updateInvoice()` and the PATCH route are unchanged, and because that route only ever passes `status` and `notes`, the payments array cannot be dropped through the shared `Object.assign` path — a claim that carries a test rather than an assumption.\n\nOn the web, the money story stays at the read edge too: `src/invoices/api.ts` mirrors the record change and adds the two computed fields, `src/invoices/getting-paid/api.ts` gains `recordPayment()` over the shared `request()`, and a new `RecordPaymentForm.tsx` owns its three inputs locally, shows the server's sentence through `<ErrorText>` without clearing what was typed, and calls the page's `reload()` on success. Existing `card`, `table`, `label` and `.error` classes cover the layout, so `src/ui/styles.css` does not change and no badge styling is disturbed. No new folder appears, so no new `_rogo/policy.yaml` is owed and `server/app.ts` needs no new mount — `gettingPaidRoutes()` is already wired."
+    },
+    "nonGoals": [
+      "Deleting, editing or voiding a recorded payment",
+      "Storing balance on the record or changing invoiceTotal() and its exact-total tests",
+      "Changing PATCH /api/invoices/:id or adding a general status-transition guard (paid back to draft stays possible)",
+      "Flipping sent invoices to overdue on the due date",
+      "Payments or balance on the invoice list endpoint, or new columns on InvoicesPage",
+      "New dependencies, README or CI changes, and seed payments in data/seed.json"
+    ],
+    "decisions": [
+      {
+        "id": "dm-3-balance-helper-in-amounts",
+        "slug": "balance-helper-in-amounts",
+        "tags": ["api-contract", "rounding"],
+        "areas": ["amounts", "invoicing", "getting-paid", "dashboard"],
+        "title": "invoiceBalance() lives beside invoiceTotal() in server/amounts/",
+        "context": "Triage question qd1: four readers need one number — the detail read, the payment endpoint's guard and 201 body, the dashboard's outstanding sum (server/dashboard/routes.ts:16 sums invoiceTotal today) and the auto-paid check. server/amounts/total.ts computes money from the Invoice type via a type-only import, and the amounts area's policy claims \"how money on an invoice is computed\". std.api-conventions forbids storing a computed field.",
+        "decision": "Add server/amounts/balance.ts exporting paymentTotal(inv) and invoiceBalance(inv) = Math.round((invoiceTotal(inv) − paymentTotal(inv)) * 100) / 100, reading payments as inv.payments ?? []. It imports the Invoice type only, as total.ts does. invoiceTotal() and its tests are not touched.",
+        "consequences": "One rounding rule in one place, so the balance a person is shown and the balance the guard compares cannot disagree. The amounts area owns money maths, so getting-paid and dashboard import server/amounts/ the way server/dashboard/routes.ts already does. The type-only import means no runtime cycle between invoices/store.ts and amounts/balance.ts. The cost is a second file in the amounts area for a five-line function.",
+        "reversibility": "two_way",
+        "derivedRequirements": [
+          {
+            "id": "D1",
+            "rationale": "Four readers of one derived figure drift the moment one of them rounds differently, and R1-AC2 and R3-AC4 both depend on a single basis.",
+            "statement": [
+              "Every balance reported to a client — the detail read, the payment endpoint's 201 body, the dashboard's outstanding sum and the auto-paid check — comes from invoiceBalance() in server/amounts/balance.ts.",
+              "No second module computes total minus payments anywhere under server/ or src/."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dm-3-guard-and-flip-in-integer-cents",
+        "slug": "guard-and-flip-in-integer-cents",
+        "tags": ["rounding", "status-vocabulary", "invariants"],
+        "areas": ["amounts", "getting-paid"],
+        "title": "Over-payment guard and auto-paid flip both compare integer cents",
+        "context": "Triage question qd2: the flip can be defined as \"rounded balance is 0\", \"sum of payments >= total\" or \"amount === balance\". Money is float by design (ref.known-limitations) and a 3 × 0.10 line set sums to 0.30000000000000004, so subtracting three 0.10 payments leaves 2.78e-17 — an unrounded comparison would never say zero and R2's flip would be missed. R2-AC9 says a negative balance can never be persisted.",
+        "decision": "Both checks work in integer cents, cents(x) = Math.round(x * 100). The route rejects with 400 when cents(amount) > cents(invoiceBalance(inv)). After the payment is appended, the status becomes paid when cents(the new invoiceBalance()) is 0. No epsilon and no raw float comparison anywhere.",
+        "consequences": "The guard and the flip read the identical number the response shows, so a person is never told a balance they cannot pay to zero. Float residue under half a cent closes the invoice instead of leaving it at 2.78e-17. The trade: sub-cent inputs round for the comparison, so 0.001 reads as 0 and is rejected, and a payment that differs from the balance by less than half a cent is treated as exact.",
+        "reversibility": "two_way",
+        "derivedRequirements": [
+          {
+            "id": "D2",
+            "rationale": "The invariant R2-AC9 and the flip in R2 both depend on a stated comparison basis; with floats unrounded this is the triage's named failure.",
+            "statement": [
+              "The amount-vs-balance guard and the auto-paid check compare Math.round(x * 100) integers, never raw float differences and never an epsilon."
+            ]
+          },
+          {
+            "id": "D3",
+            "rationale": "These are the cases raw float arithmetic gets wrong, and no seed row exercises them — the seed's totals are whole numbers.",
+            "statement": [
+              "A test pays a 3 × 0.10 invoice (invoiceTotal() = 0.30000000000000004) in three 0.10 payments and asserts the balance reads 0.20 after the first and the status is paid after the third.",
+              "A test asserts a payment one cent above the remaining balance returns 400 and records no payment."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dm-3-payments-absent-normalized-at-read",
+        "slug": "payments-absent-normalized-at-read",
+        "tags": ["backwards-compat", "api-contract", "persistence"],
+        "areas": ["keeping-your-data", "invoicing"],
+        "title": "Absent payments are normalised at the read edge, not in load()",
+        "context": "MC1: a live data/db.json holds invoices with no payments key, and persist() rewrites the whole file with no version field and no migration (server/store/db.ts:30-35, ref.known-limitations). R1-AC3 requires such a record to load and read as fully unpaid. Web code would otherwise have to handle payments being undefined on every render.",
+        "decision": "load() and persist() stay untouched. The stored payments key is optional and is created only by addPayment(). Every read projection spreads the record and sets payments: inv.payments ?? [] plus the computed balance, so the wire always carries an array; balance is never written back to the record.",
+        "consequences": "Pre-change files load and read as fully unpaid with balance equal to total, and saving an invoice that never got a payment cannot add the key. The web mirror types payments and balance as optional because the list endpoint keeps its old projection, so only the detail read and the 201 body carry them. The cost: reads spread an array per invoice, which is noise at this scale.",
+        "reversibility": "two_way",
+        "derivedRequirements": [
+          {
+            "id": "D5",
+            "rationale": "R1-AC3 is an invariant over a file shape no current test touches; without a case the backwards-compatibility promise is unverified.",
+            "statement": [
+              "A test reads an invoice whose stored record has no payments key and asserts the response carries payments as an empty array and balance equal to its total.",
+              "A test asserts that after an unrelated mutation of that invoice, the in-memory record from getInvoice() still has no own payments key."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dm-3-add-payment-single-mutation",
+        "slug": "add-payment-single-mutation",
+        "tags": ["layering", "persistence", "coupling"],
+        "areas": ["invoicing", "getting-paid"],
+        "title": "addPayment() is a store mutation; the route never edits the array",
+        "context": "MC5: updateInvoice() Object.assigns a Partial<Invoice> and persists (server/invoices/store.ts:35-41), and it is the function the PATCH route already calls. If the route built the array and pushed it through updateInvoice, or persisted twice, the payments list could be dropped or written half-done. arch.layering says the area's store owns every read and write of its record and that each mutation calls persist().",
+        "decision": "Add addPayment(id, { amount, paidAt, note? }) to server/invoices/store.ts: find the invoice, push the payment with newId(\"pay\"), apply the paid flip from invoiceBalance(), call persist() once, return the record (undefined when the id is unknown). The POST route calls it and never assembles the array; updateInvoice stays exactly as it is.",
+        "consequences": "One persist per recorded payment and one writer of the payments array. The PATCH route still passes only status and notes, so it cannot clobber payments — but that is a property of a shared Object.assign path, so it gets a test rather than an assumption. Cost: the store now imports the balance helper, which is fine because that import is type-erased in the helper's own direction.",
+        "reversibility": "two_way",
+        "derivedRequirements": [
+          {
+            "id": "D4",
+            "rationale": "updateInvoice's Object.assign path is the coupling risk the triage named; one case proves the shared mutation cannot drop the array.",
+            "statement": [
+              "A test records a payment and then PATCHes the invoice's status, and asserts the payments array and the balance survive the PATCH unchanged."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dm-3-paidat-accepts-date-or-timestamp",
+        "slug": "paidat-accepts-date-or-timestamp",
+        "tags": ["api-contract"],
+        "areas": ["getting-paid", "invoicing"],
+        "title": "paidAt accepts a date or a timestamp and is stored as ISO",
+        "context": "Intake question fr2: the request fixes the field name and the default (now) but not the wire shape. Every other date on the record is an ISO timestamp (data/seed.json:31-32), the web's date input yields YYYY-MM-DD, and src/invoices/raising/NewInvoicePage.tsx:34 already converts one with new Date(value).toISOString().",
+        "decision": "The endpoint accepts any string Date.parse can read — a YYYY-MM-DD date or a full ISO timestamp — and stores new Date(value).toISOString(). An omitted or empty paidAt defaults to now. A non-string or an unparseable string is a 400 with an actionable lowercase sentence.",
+        "consequences": "The form's date input and an API client's timestamp both work, and the stored shape matches issuedAt/dueAt so the detail page keeps displaying dates with slice(0, 10). A date-only value lands at UTC midnight, which is the same calendar day the person typed. Cost: the API is permissive about formats, so each acceptance needs its own case (D6).",
+        "reversibility": "two_way",
+        "derivedRequirements": [
+          {
+            "id": "D6",
+            "rationale": "rule.api-change-has-test covers what a route accepts and rejects, and neither format case is in R4's list of four.",
+            "statement": [
+              "A test posts a YYYY-MM-DD paidAt and a full ISO paidAt and asserts both come back stored as ISO timestamp strings.",
+              "A test posts an unparseable paidAt and asserts 400 with an { error } body and that no payment was recorded."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dm-3-record-payment-form-local-state",
+        "slug": "record-payment-form-local-state",
+        "tags": ["web", "state", "std.web-conventions"],
+        "areas": ["getting-paid", "when-something-goes-wrong"],
+        "title": "Record payment form keeps local state and re-reads on success",
+        "context": "MC8: a failed save must show the server's sentence inline and keep the typed amount, date and note (std.web-conventions; src/invoices/raising/NewInvoicePage.tsx:39-41 shows the pattern). src/invoices/InvoiceDetailPage.tsx:13-16 already owns a reload() that re-reads the invoice through the area's api.ts.",
+        "decision": "A new src/invoices/getting-paid/RecordPaymentForm.tsx owns amount, date and note in local useState, posts through recordPayment() in that folder's api.ts, renders failures through <ErrorText> without clearing the fields, and calls the page's existing reload() on success instead of writing the 201 body into state. The form is not rendered for a draft invoice.",
+        "consequences": "Balance, the paid badge and the payments list all come from one read path, so they cannot disagree after a payment; the cost is one extra GET per recorded payment. Hiding the form for drafts is a convenience only — the server's 409 stays the control. A component owning its own fields means the page cannot prefill or reset it, which nothing asks for.",
+        "reversibility": "two_way",
+        "derivedRequirements": []
+      }
+    ],
+    "components": [
+      {
+        "name": "Invoice.payments on the stored record",
+        "areas": ["invoicing", "keeping-your-data"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 9,
+            "path": "server/invoices/store.ts",
+            "justification": "The Invoice interface today holds id, number, clientId, status, issuedAt, dueAt, lines and optional notes, with no payments field."
+          },
+          {
+            "line": 30,
+            "path": "server/store/db.ts",
+            "justification": "The comment above persist() states that rewriting the whole file is why a stored-shape change is a one-way door."
+          },
+          {
+            "line": 39,
+            "path": "data/seed.json",
+            "justification": "inv_1002 is a stored invoice with no payments key, the shape that must keep loading and read as fully unpaid."
+          }
+        ],
+        "satisfies": ["R1", "D5", "R5"],
+        "responsibility": [
+          "Gains an optional payments array whose entries are { id, amount, paidAt, note? }, so an invoice that has never been paid keeps the record shape it has today.",
+          "Keeps every computed field off the record: balance is never a property of the stored Invoice.",
+          "Is the server half of the type pair that must change in one commit with src/invoices/api.ts."
+        ]
+      },
+      {
+        "name": "Payment type in the web mirror",
+        "areas": ["invoicing"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 4,
+            "path": "src/invoices/api.ts",
+            "justification": "The file comment states it mirrors Invoice and InvoiceLine from server/invoices/store.ts plus the fields the API computes at the edge."
+          },
+          {
+            "line": 12,
+            "path": "src/invoices/api.ts",
+            "justification": "The web Invoice already carries the stored fields plus the computed total and an optional client, so balance joins the same pattern."
+          }
+        ],
+        "satisfies": ["R1"],
+        "responsibility": [
+          "Adds a Payment interface and an optional payments field to the web Invoice, matching the server record in the same change.",
+          "Adds the computed balance as an optional field, because only the detail read and the 201 body carry it — the list projection does not.",
+          "Stays a duplicated wire type: nothing under src/ imports from server/."
+        ]
+      },
+      {
+        "name": "invoiceBalance() in server/amounts/",
+        "areas": ["amounts"],
+        "change": "new",
+        "citations": [
+          {
+            "line": 1,
+            "path": "server/amounts/total.ts",
+            "justification": "The existing amounts module imports the Invoice type only and sums lines as floats, the pattern balance.ts follows to avoid a runtime cycle with the store."
+          },
+          {
+            "line": 16,
+            "path": "server/dashboard/routes.ts",
+            "justification": "The dashboard adds invoiceTotal(inv) per outstanding invoice, the call site that becomes invoiceBalance(inv)."
+          }
+        ],
+        "satisfies": ["R1", "D1", "D2"],
+        "responsibility": [
+          "Exports paymentTotal(inv), summing the payment amounts with the payments key read as possibly absent.",
+          "Exports invoiceBalance(inv) as invoiceTotal(inv) minus paymentTotal(inv), rounded to two decimals via Math.round(x * 100) / 100.",
+          "Is the single definition of the balance that the detail read, the payment endpoint, the auto-paid check and the dashboard all call.",
+          "Leaves invoiceTotal() and its exact-total assertions alone."
+        ]
+      },
+      {
+        "name": "addPayment() store mutation",
+        "areas": ["invoicing", "getting-paid"],
+        "change": "new",
+        "citations": [
+          {
+            "line": 35,
+            "path": "server/invoices/store.ts",
+            "justification": "updateInvoice() Object.assigns a Partial<Invoice> onto the found record and persists, the shared path the new mutation avoids so payments cannot be clobbered."
+          },
+          {
+            "line": 42,
+            "path": "server/store/db.ts",
+            "justification": "newId(prefix) is the repo's only id generator, producing opaque prefixed strings."
+          }
+        ],
+        "satisfies": ["R2", "D2", "D4"],
+        "responsibility": [
+          "Finds the invoice by id, returning undefined when there is none, so the route can answer 404 before touching anything.",
+          "Appends the payment with an id from newId(\"pay\") and a paidAt the route already normalised.",
+          "Sets status to paid in the same mutation when the balance after appending rounds to zero cents, and only then.",
+          "Calls persist() exactly once, after both the append and the status flip.",
+          "Is the only writer of the payments array; updateInvoice() keeps its current signature and body."
+        ]
+      },
+      {
+        "name": "POST /api/invoices/:id/payments",
+        "areas": ["getting-paid"],
+        "change": "new",
+        "citations": [
+          {
+            "line": 9,
+            "path": "server/invoices/getting-paid/routes.ts",
+            "justification": "The PATCH route in this file is registered with requireAuth and builds a Partial<Invoice> from status and notes, the shape the new POST follows."
+          },
+          {
+            "line": 12,
+            "path": "server/auth/auth.ts",
+            "justification": "requireAuth is the middleware that compares the bearer header and answers unauthorized() when it does not match."
+          },
+          {
+            "line": 23,
+            "path": "server/app.ts",
+            "justification": "gettingPaidRoutes() is already mounted after the invoice readers, so the new POST is reachable without wiring changes."
+          }
+        ],
+        "satisfies": ["R2", "D6", "R5"],
+        "responsibility": [
+          "Registers on the existing getting-paid Router behind requireAuth, beside the PATCH it mirrors, so server/app.ts gains no new mount.",
+          "Reads only amount, paidAt and note from req.body ?? {}, ignoring any client-supplied id or payments array.",
+          "Validates in order: 404 unknown invoice, 400 amount not a finite number above 0, 400 paidAt not parseable, 400 amount above the remaining balance in integer cents, 409 draft.",
+          "Normalises an omitted or empty paidAt to now and an accepted date or timestamp to an ISO string.",
+          "Calls addPayment() once and responds 201 with the full read shape: stored fields, payments, total, balance and the embedded client."
+        ]
+      },
+      {
+        "name": "Single-invoice read gains payments and balance",
+        "areas": ["invoicing"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 25,
+            "path": "server/invoices/routes.ts",
+            "justification": "The detail read already spreads the record and adds total via invoiceTotal() plus the embedded client at the edge."
+          },
+          {
+            "line": 16,
+            "path": "server/invoices/routes.ts",
+            "justification": "The list read maps each invoice to the spread record plus total; this design leaves that line untouched."
+          }
+        ],
+        "satisfies": ["R1", "R2", "D5"],
+        "responsibility": [
+          "Projects payments: inv.payments ?? [] and balance: invoiceBalance(inv) onto the detail response beside the existing total and client.",
+          "Answers a read of an invoice stored without the payments key with an empty array and a balance equal to total.",
+          "Leaves GET /api/invoices and its projection unchanged, so the list still returns stored fields plus total only."
+        ]
+      },
+      {
+        "name": "conflict() 409 helper",
+        "areas": ["when-something-goes-wrong"],
+        "change": "new",
+        "citations": [
+          {
+            "line": 6,
+            "path": "server/errors/http.ts",
+            "justification": "badRequest, unauthorized and notFound each set a 4xx status and a JSON { error } body; conflict() follows the same two-line shape."
+          }
+        ],
+        "satisfies": ["R2"],
+        "responsibility": [
+          "Adds conflict(res, message) to server/errors/http.ts, answering 409 with the same { error: \"<lowercase sentence>\" } body as the other helpers.",
+          "Keeps the wording of the draft refusal in the one file that decides how failures are spoken."
+        ]
+      },
+      {
+        "name": "Dashboard outstanding sums balances",
+        "areas": ["dashboard"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 16,
+            "path": "server/dashboard/routes.ts",
+            "justification": "The loop adds invoiceTotal(inv) for each outstanding invoice, the single expression this change replaces."
+          },
+          {
+            "line": 7,
+            "path": "server/invoices/getting-paid/outstanding.ts",
+            "justification": "isOutstanding() returns true for sent or overdue and stays as it is, per the status-vocabulary rule."
+          },
+          {
+            "line": 28,
+            "path": "src/dashboard/DashboardPage.tsx",
+            "justification": "The stat is labelled \"Outstanding (sent + overdue)\", which remains accurate once the sum is over balances."
+          }
+        ],
+        "satisfies": ["R3", "D1"],
+        "responsibility": [
+          "Adds invoiceBalance(inv) instead of invoiceTotal(inv) while accumulating outstanding over the same isOutstanding() set.",
+          "Leaves isOutstanding(), the status vocabulary and the response fields unchanged, so the \"Outstanding (sent + overdue)\" label still describes what it computes.",
+          "Keeps count and byStatus exactly as they are."
+        ]
+      },
+      {
+        "name": "recordPayment() web API call",
+        "areas": ["getting-paid"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 4,
+            "path": "src/invoices/getting-paid/api.ts",
+            "justification": "setInvoiceStatus in this file already calls request() with a method and JSON body and types the Invoice it gets back."
+          },
+          {
+            "line": 4,
+            "path": "src/errors/errorFromResponse.ts",
+            "justification": "A failed response becomes an Error carrying the server's error field, which is the text the form must show."
+          }
+        ],
+        "satisfies": ["R3"],
+        "responsibility": [
+          "Adds recordPayment(id, { amount, paidAt?, note? }) to the getting-paid area's api.ts, returning the typed Invoice.",
+          "Posts through the shared request(), so the bearer header, JSON encoding and 401 redirect stay in one place.",
+          "Turns a non-2xx response into the Error whose message is the server's { error } sentence."
+        ]
+      },
+      {
+        "name": "RecordPaymentForm component",
+        "areas": ["getting-paid", "when-something-goes-wrong"],
+        "change": "new",
+        "citations": [
+          {
+            "line": 6,
+            "path": "src/invoices/getting-paid/StatusActions.tsx",
+            "justification": "The existing component in this folder takes an invoice and an onChanged callback and awaits its api call before reloading, the pattern this form follows."
+          },
+          {
+            "line": 39,
+            "path": "src/invoices/raising/NewInvoicePage.tsx",
+            "justification": "The existing form catches a failed save, calls setError(String(err)) and leaves its typed fields untouched, rendering through ErrorText."
+          },
+          {
+            "line": 35,
+            "path": "src/ui/styles.css",
+            "justification": "label, input, .card, table and .error already exist, so the form needs no new styling."
+          }
+        ],
+        "satisfies": ["R3"],
+        "responsibility": [
+          "Lives in src/invoices/getting-paid/ beside StatusActions and takes the invoice plus an onChanged callback from the detail page.",
+          "Keeps amount, date and note in local useState and never clears them when the save fails, so a retry costs nothing typed.",
+          "Renders the failure through <ErrorText error={...} /> above the submit button, using the existing .error class.",
+          "Calls recordPayment() then onChanged() on success, letting the page's reload() refresh balance, status and the payments list from the server.",
+          "Disables its submit button while a request is in flight, and renders nothing for a draft invoice."
+        ]
+      },
+      {
+        "name": "InvoiceDetailPage payments and balance",
+        "areas": ["invoicing"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 13,
+            "path": "src/invoices/InvoiceDetailPage.tsx",
+            "justification": "The page already owns reload(), which re-reads the invoice through getInvoice() and sets state — the callback the form needs."
+          },
+          {
+            "line": 67,
+            "path": "src/invoices/InvoiceDetailPage.tsx",
+            "justification": "The line-item table ends in a total row rendered with money(invoice.total), where the balance row joins."
+          }
+        ],
+        "satisfies": ["R3"],
+        "responsibility": [
+          "Renders a Payments card listing each payment's money(amount), paidAt.slice(0, 10) and note when present, with an empty-state row when there are none.",
+          "Adds a Balance row under the total row, shown through money(), read from the invoice the page already holds.",
+          "Mounts RecordPaymentForm under the payments card and passes the page's existing reload() as onChanged.",
+          "Keeps loading, error and money rendering on the paths the page already uses."
+        ]
+      },
+      {
+        "name": "getting-paid API test cases",
+        "areas": ["getting-paid"],
+        "change": "modified",
+        "citations": [
+          {
+            "line": 14,
+            "path": "server/invoices/getting-paid/getting-paid.test.ts",
+            "justification": "The file holds two PATCH cases built on createApp() with the DEMO_TOKEN header and resetForTests(), the harness every new case reuses."
+          },
+          {
+            "line": 19,
+            "path": "server/dashboard/dashboard.test.ts",
+            "justification": "The dashboard case asserts the exact outstanding sum, the test this change updates to a sum of balances."
+          }
+        ],
+        "satisfies": ["R4", "D3", "D4", "D5", "D6"],
+        "responsibility": [
+          "Gains the four named cases R4 requires: 201 happy path on inv_1002, 400 over-payment, 409 draft on inv_1004, and the auto-transition to paid at a zero balance.",
+          "Gains the 401-without-token and 404-unknown-id cases the auth and api-convention rules demand for a new route.",
+          "Gains the cases the decisions oblige: paidAt in both accepted formats and an unparseable one, the 3 × 0.10 invoice paid in three payments, a one-cent over-payment, a payment surviving a later status PATCH, and a record with no payments key reading as fully unpaid.",
+          "Keeps each case built through createApp() with resetForTests() in beforeEach, so nothing touches data/db.json.",
+          "Builds the float case in-test — POST /api/invoices then a status PATCH to sent — rather than adding a seed row."
+        ]
+      }
+    ],
+    "assumptions": {
+      "none": false,
+      "items": [
+        {
+          "assumption": "The 201 body is the full GET /api/invoices/:id read shape: stored fields, payments, total, balance and the embedded client.",
+          "insteadOfAsking": "Intake's fr1 (non-blocking): the detail page already reads invoice.total and invoice.client, so a thinner body would force a second request."
+        },
+        {
+          "assumption": "paidAt accepts a YYYY-MM-DD date or a full ISO timestamp, is stored as an ISO string, and an unparseable value is a 400.",
+          "insteadOfAsking": "Intake's fr2 (non-blocking): every other date on the record is an ISO timestamp in data/seed.json and the web already converts date inputs that way."
+        },
+        {
+          "assumption": "R4's four scenarios are a minimum: the 401-without-token case the blocking auth rule demands is in scope, as are the cases these decisions oblige.",
+          "insteadOfAsking": "Intake's fr3 (non-blocking); rule.api-change-has-test would reject the route without them anyway."
+        },
+        {
+          "assumption": "No invoice status is added, renamed or removed — paid is only newly reachable by an automatic path — so none of the four places that define the status set is in this change's file list.",
+          "insteadOfAsking": "The request names no new status and the four badge classes already exist in src/ui/styles.css."
+        },
+        {
+          "assumption": "A payment against an invoice whose balance is already 0 is a 400 for exceeding the remaining balance of 0, not a 409.",
+          "insteadOfAsking": "Intake settled that only draft is a state conflict, so a zero balance is an amount the guard rejects."
+        },
+        {
+          "assumption": "One server process serves the file, as today, so no locking or atomic write is introduced.",
+          "insteadOfAsking": "ref.known-limitations lists the absence of locking as deliberate and the request says nothing about concurrency."
+        }
+      ]
+    },
+    "mapProposal": [],
+    "alternatives": [
+      {
+        "id": "alt-do-nothing",
+        "title": "Leave manual Mark paid alone",
+        "approach": [
+          "No payments concept: the person presses Mark paid on the detail page when the money arrives, as StatusActions.tsx already offers.",
+          "The invoice keeps one status and no amounts collected, and the dashboard keeps summing invoiceTotal() over sent and overdue.",
+          "Partial payments stay invisible: either the invoice is paid or it still shows its whole total as outstanding.",
+          "The person records what they actually received in the invoice notes field, which the PATCH route already edits."
+        ],
+        "tradeoffs": {
+          "cons": [
+            "Part-payment is the case the request exists for, and this leaves it with nowhere to go.",
+            "Notes text is the only record of money received, so no amount can be summed or audited.",
+            "Nothing can move an invoice to paid on the evidence of payments, so outstanding stays wrong until the person remembers to click."
+          ],
+          "pros": [
+            "Zero new stored shape, so no one-way door and no backwards-compatibility obligation.",
+            "No new endpoint, no new web component and no new test surface.",
+            "The dashboard's meaning stays exactly what its label says today."
+          ]
+        },
+        "isDoNothing": true,
+        "whyRejected": [
+          "R1 to R3 ask for a payment list, a derived balance and a form; nothing here delivers them.",
+          "The absence of a payment record is the defect, not a cost this design was trying to avoid."
+        ]
+      },
+      {
+        "id": "alt-sibling-collection",
+        "title": "Payments as a top-level collection in the db",
+        "approach": [
+          "Db gains a payments array beside clients and invoices, each row carrying an invoiceId foreign key.",
+          "server/invoices/store.ts reads and writes it, or a new server/payments folder with its own policy.yaml owns that record.",
+          "The detail read filters the collection by invoiceId to project payments, and the dashboard filters it to subtract what has come in.",
+          "addPayment() pushes onto that array, so the Invoice record and its web mirror stay exactly as they are."
+        ],
+        "tradeoffs": {
+          "cons": [
+            "A larger stored-shape change: a new top-level key every existing reader must tolerate being absent, which is the same compatibility problem moved one level up.",
+            "Every balance read, the guard and the dashboard now join two collections instead of reading one record, in a repo with no query layer.",
+            "It adds a folder and a functional area to a code map the request did not ask to grow."
+          ],
+          "pros": [
+            "The invoice record's stored shape is untouched, so a pre-change db.json is genuinely unchanged.",
+            "A payment gets its own id and can later be edited, voided or refunded without restructuring anything.",
+            "Reporting across all payments needs no walk of every invoice."
+          ]
+        },
+        "isDoNothing": false,
+        "whyRejected": [
+          "The request states the invoice carries payments[], and an invoice is one JSON record here — filtering a sibling array per read costs more than the optional field it avoids.",
+          "It does not dodge the one-way door: a new top-level key is at least as much of a stored shape as a nested optional one.",
+          "The new folder would need its own area in the map, and nothing there claims payments today."
+        ]
+      },
+      {
+        "id": "alt-stored-balance",
+        "title": "Store the balance on the invoice",
+        "approach": [
+          "Invoice gains payments plus a stored balance number, written by the store on every mutation.",
+          "addPayment() appends the payment and sets balance to total minus amount in one persist(); the dashboard sums the stored balance directly.",
+          "The detail read stops computing anything and returns what is stored, the way it returns status and dueAt.",
+          "A guard in the store rejects an amount that would drive the stored balance below zero."
+        ],
+        "tradeoffs": {
+          "cons": [
+            "std.api-conventions forbids the store holding a computed field, and every other money figure here is derived at the edge.",
+            "Invoices written before the change have no balance, so a backfill becomes part of a change whose whole compatibility story was absent-means-none.",
+            "Any later change to line items or totals silently invalidates the stored figure, and nothing recomputes it."
+          ],
+          "pros": [
+            "Reads get cheaper and dumber: the dashboard's outstanding sum is one reduce with no recomputation.",
+            "The number shown at write time is the number stored, so no two code paths can disagree afterwards.",
+            "A later list endpoint could show balance without touching every invoice's lines."
+          ]
+        },
+        "isDoNothing": false,
+        "whyRejected": [
+          "It trades a two-line helper for a migration and a denormalised field that can drift from its own lines.",
+          "The rounding rule it saves still has to live in exactly one place, so the saved complexity is nominal."
+        ]
+      },
+      {
+        "id": "alt-route-side-mutation",
+        "title": "Assemble the payments array in the route and PATCH it",
+        "approach": [
+          "No new store function: the route calls getInvoice(), builds a new array from the record plus the payment, and passes it to updateInvoice().",
+          "The status flip is a second updateInvoice() call when the new balance is zero, or the same patch with both fields set.",
+          "The existing 404 and Object.assign behaviour in updateInvoice() does the record writing.",
+          "The web and the tests see the same responses as the chosen design."
+        ],
+        "tradeoffs": {
+          "cons": [
+            "arch.layering puts every write of a record in its area's store, so a route assembling a stored array is a rejected pattern, not a shortcut.",
+            "Two updateInvoice() calls means two whole-file writes for one logical payment, and the second can fail leaving a paid invoice with a balance.",
+            "Passing payments through a Partial patch makes the field droppable by whatever route reuses updateInvoice() next — the coupling the triage named."
+          ],
+          "pros": [
+            "Fewest new symbols in the repo: one route, no store export, no signature to document.",
+            "The PATCH route's shape is already familiar, so the diff reads like a sibling of it.",
+            "Nothing changes in server/invoices/store.ts beyond the type."
+          ]
+        },
+        "isDoNothing": false,
+        "whyRejected": [
+          "It moves the record's invariant out of the only function allowed to write the record.",
+          "It buys nothing the single store mutation does not already provide, and costs a second persist on the flip path."
+        ]
+      },
+      {
+        "id": "alt-web-computed-balance",
+        "title": "Send payments only and let the web compute the balance",
+        "approach": [
+          "The detail response carries payments but no balance; src/invoices/api.ts or the page computes total minus the sum, rounding locally.",
+          "The over-payment guard moves into the form, which compares what was typed against the locally computed balance, and the server re-checks.",
+          "The dashboard keeps summing invoiceTotal() server-side, since the list endpoint carries no payments to subtract.",
+          "Rounding then exists twice: once in TypeScript for the browser, once in the store's guard."
+        ],
+        "tradeoffs": {
+          "cons": [
+            "R1-AC2 and R2-AC9 become unenforceable: a client-side guard is advice, and a stored balance could still go negative.",
+            "R3's dashboard change is server-side work regardless, so the summing logic exists twice by necessity rather than once.",
+            "Two rounding implementations drift the first time someone touches one of them, which is what D1 exists to prevent."
+          ],
+          "pros": [
+            "The API response gains one field instead of two, and the list endpoint needs nothing.",
+            "The form can reject a bad amount before any round trip, so the person sees it sooner.",
+            "Fewer server-side helpers: no amounts/balance.ts and no new import from the dashboard."
+          ]
+        },
+        "isDoNothing": false,
+        "whyRejected": [
+          "The request asks for the balance as a property of the invoice, and only the server can be the authority on whether a payment exceeds what is left.",
+          "R3's dashboard change means the derivation is server-side anyway, so the read should hand out the same number."
+        ]
+      }
+    ],
+    "notAddressed": [],
+    "verification": [
+      {
+        "shape": "example",
+        "method": "test",
+        "strategy": "Cases in server/invoices/getting-paid/getting-paid.test.ts: inv_1002 (total 2640) with one 500 payment reports balance 2140; an invoice built in-test as 3 × 0.10 reads 0.20 after one 0.10 payment; an invoice with no payments key reads balance equal to total.",
+        "requirementId": "R1"
+      },
+      {
+        "shape": "protocol",
+        "method": "test",
+        "strategy": "The route's named cases walk the whole contract through createApp(): 201 with the full read shape, 400 for amount 0, negative, above balance or an unparseable paidAt, 409 draft with nothing persisted, 401 without the token, 404 unknown id, paidAt defaulted to now within a minute, and status paid at a zero balance.",
+        "requirementId": "R2"
+      },
+      {
+        "shape": "example",
+        "method": "demonstration",
+        "strategy": "Manual walk of the running app: sign in, open INV-0002, record 500 with a note and see the row with money(amount), the date and the balance; then submit 99999 and see the server's sentence inline with 99999, the date and the note still in the fields; the dashboard reads 5,510.00 against 6,010.00 before the payment.",
+        "requirementId": "R3"
+      },
+      {
+        "shape": "invariant",
+        "method": "test",
+        "strategy": "npm test passes with a named case for each of R4's four scenarios plus the 401 and 404 cases, and the file's two existing PATCH cases still run.",
+        "requirementId": "R4"
+      },
+      {
+        "shape": "invariant",
+        "method": "inspection",
+        "strategy": "The diff is walked against the boundary: files only under server/ and src/, data/seed.json absent from it, package.json dependencies unchanged, README, husky, deploy.yaml and _rogo/ untouched, and data/db.json never in the diff.",
+        "requirementId": "R5"
+      },
+      {
+        "shape": "invariant",
+        "method": "inspection",
+        "strategy": "Search server/ for a total-minus-payments computation: the only definition is invoiceBalance() in server/amounts/balance.ts, and the detail read, the POST route, addPayment() and server/dashboard/routes.ts all import it.",
+        "requirementId": "D1"
+      },
+      {
+        "shape": "invariant",
+        "method": "analysis",
+        "strategy": "Read the guard and the flip: both take Math.round(x * 100) integers, no raw subtraction is compared and no epsilon appears; checked against the residues the float case produces (0.19999999999999998 becomes 20 cents, 2.78e-17 becomes 0).",
+        "requirementId": "D2"
+      },
+      {
+        "shape": "example",
+        "method": "test",
+        "strategy": "An in-test invoice of 3 × 0.10 raised via POST /api/invoices and marked sent is paid three times at 0.10: 0.20 after the first and still sent, status paid with balance 0 after the third; one cent above a remaining balance returns 400.",
+        "requirementId": "D3"
+      },
+      {
+        "shape": "invariant",
+        "method": "test",
+        "strategy": "Record a 500 payment on inv_1002, then PATCH its status to overdue, and assert the response and the record from getInvoice() still carry one payment and balance 2140.",
+        "requirementId": "D4"
+      },
+      {
+        "shape": "example",
+        "method": "test",
+        "strategy": "GET /api/invoices/inv_1001 (no payments key in the seed) asserts payments [] and balance equal to its total 4520; then PATCH its notes and assert the in-memory record still has no own payments key.",
+        "requirementId": "D5"
+      },
+      {
+        "shape": "example",
+        "method": "test",
+        "strategy": "POST paidAt \"2026-08-15\" and paidAt \"2026-08-15T10:00:00.000Z\" and assert both come back as ISO timestamp strings on the same calendar day; POST paidAt \"last tuesday\" and assert 400 with an { error } body and no payment recorded.",
+        "requirementId": "D6"
+      }
+    ],
+    "mustCoverEcho": [
+      {
+        "id": "MC1",
+        "item": "Backwards-compatible load: an invoice persisted without a payments key loads unchanged and reads as having no payments; persist() must not force the key onto pre-change invoices.",
+        "where": "Decision dm-3-payments-absent-normalized-at-read; components \"Invoice.payments on the stored record\" and \"Single-invoice read gains payments and balance\"; D5"
+      },
+      {
+        "id": "MC2",
+        "item": "The payments array lands on the Invoice type in server/invoices/store.ts and its mirror in src/invoices/api.ts in the same change, with the computed balance added to the web mirror only.",
+        "where": "Components \"Invoice.payments on the stored record\" and \"Payment type in the web mirror\"; data model \"Web mirror fields\""
+      },
+      {
+        "id": "MC3",
+        "item": "One balance derivation (round total minus payments to 2) that the detail read, the amount check, the auto-paid test and the dashboard all call, with invoiceTotal() and its exact-total tests untouched.",
+        "where": "Decision dm-3-balance-helper-in-amounts; component \"invoiceBalance() in server/amounts/\"; D1"
+      },
+      {
+        "id": "MC4",
+        "item": "The POST endpoint's contract: 404 unknown id; 400 for amount not > 0, amount above the balance, invalid paidAt, as { error } bodies; 409 for a draft invoice; 201 with the invoice in the full read shape.",
+        "where": "Interface change and component \"POST /api/invoices/:id/payments\"; decision dm-3-guard-and-flip-in-integer-cents; R2 verification"
+      },
+      {
+        "id": "MC5",
+        "item": "Recording a payment and the auto-paid flip are one store mutation with one persist(), and no code path can drop the payments array from the record.",
+        "where": "Decision dm-3-add-payment-single-mutation; component \"addPayment() store mutation\"; D4"
+      },
+      {
+        "id": "MC6",
+        "item": "GET /api/invoices/:id gains payments and balance while the list endpoint and its response stay unchanged.",
+        "where": "Component \"Single-invoice read gains payments and balance\"; interface changes for the two GET routes; nonGoals"
+      },
+      {
+        "id": "MC7",
+        "item": "Dashboard outstanding becomes the sum of balances over sent+overdue invoices; isOutstanding() and the status vocabulary are unchanged.",
+        "where": "Component \"Dashboard outstanding sums balances\"; interface change \"GET /api/summary\"; conformance row for rule.status-vocabulary-in-sync"
+      },
+      {
+        "id": "MC8",
+        "item": "Web: a Record payment form under src/invoices/getting-paid/ (amount, date, note) calling the area's api.ts, the detail page lists payments and shows the balance, and a failed save shows the server's message with typed values kept.",
+        "where": "Decision dm-3-record-payment-form-local-state; components \"RecordPaymentForm component\", \"InvoiceDetailPage payments and balance\", \"recordPayment() web API call\""
+      },
+      {
+        "id": "MC9",
+        "item": "Named test cases in the route's test file: 201 happy path, 400 over-payment, 400 amount 0, 409 draft, auto-transition to paid, 401 without token, 404 unknown id.",
+        "where": "Component \"getting-paid API test cases\"; R4 verification; D3, D5 and D6 add the float, persistence and format cases"
+      }
+    ],
+    "openQuestions": [
+      {
+        "owner": "requester",
+        "blocking": false,
+        "question": "Is a payment against an invoice whose balance is already 0 best answered 400 (amount exceeds the remaining balance of 0) as designed, or 409 because the invoice state forbids it?",
+        "requirementId": "R2"
+      },
+      {
+        "owner": "requester",
+        "blocking": false,
+        "question": "R4 names four scenarios; this design adds the auth rule's 401 case plus the rounding, format and persistence cases the decisions oblige. Should any of those extras be dropped?",
+        "requirementId": "R4"
+      },
+      {
+        "owner": "requester",
+        "blocking": false,
+        "question": "Should a paid invoice with a remaining balance still count as outstanding on the dashboard? This design leaves isOutstanding() alone, so it does not — see the paid-invoice-hides-remaining-balance risk.",
+        "requirementId": "R3"
+      }
+    ],
+    "dataModelChanges": [
+      {
+        "name": "Invoice.payments?: Payment[]",
+        "change": "Optional array on the stored record, entries { id: string; amount: number; paidAt: string; note?: string }. Absent means no payments; only addPayment() creates the key. balance is not a stored field.",
+        "citations": [
+          {
+            "line": 9,
+            "path": "server/invoices/store.ts",
+            "justification": "The Invoice interface is the record's whole stored shape and gains the optional field here."
+          },
+          {
+            "line": 22,
+            "path": "server/store/db.ts",
+            "justification": "load() JSON.parses data/db.json straight into Db, so a record without the new key must read as valid and unpaid."
+          }
+        ]
+      },
+      {
+        "name": "Persisted files written before the change",
+        "change": "No migration and no backfill: an existing data/db.json keeps its invoices key-free until one receives a payment, and a save caused by any other mutation does not add the key.",
+        "citations": [
+          {
+            "line": 33,
+            "path": "server/store/db.ts",
+            "justification": "persist() writes the in-memory object as it stands, so nothing rewrites a record's fields and an absent key stays absent."
+          }
+        ]
+      },
+      {
+        "name": "Web mirror fields",
+        "change": "src/invoices/api.ts gains interface Payment and, on Invoice, payments?: Payment[] and balance?: number alongside the existing total and optional client.",
+        "citations": [
+          {
+            "line": 12,
+            "path": "src/invoices/api.ts",
+            "justification": "The web Invoice duplicates the server record plus edge-computed fields, which is where the optional payments and balance belong."
+          }
+        ]
+      },
+      {
+        "name": "data/seed.json",
+        "change": "Unchanged. Every test row is built in-test or already exists (inv_1002 sent, inv_1004 draft), so no fixture with a real-looking identity is added.",
+        "citations": [
+          {
+            "line": 63,
+            "path": "data/seed.json",
+            "justification": "inv_1004 is the draft row the 409 case uses, and the seed's emails all sit on .example domains."
+          }
+        ]
+      }
+    ],
+    "interfaceChanges": [
+      {
+        "name": "POST /api/invoices/:id/payments",
+        "change": "New. Body { amount, paidAt?, note? }. 201 with the full read shape: stored fields plus payments, total, balance and the embedded client. 401 without a token; 404 unknown id; 400 for a non-numeric or non-positive amount, an amount above the remaining balance, or an unparseable paidAt; 409 for a draft invoice.",
+        "citations": [
+          {
+            "line": 9,
+            "path": "server/invoices/getting-paid/routes.ts",
+            "justification": "The route joins the PATCH in this file, which is registered with requireAuth and answers notFound() for an unknown id."
+          },
+          {
+            "line": 14,
+            "path": "server/errors/http.ts",
+            "justification": "notFound shows the { error } body shape every failure case above follows."
+          }
+        ]
+      },
+      {
+        "name": "GET /api/invoices/:id",
+        "change": "Response gains payments (an array, empty when the stored record has no key) and balance (a cents-rounded number). Stored fields, total and the embedded client are unchanged, and the status union is unchanged.",
+        "citations": [
+          {
+            "line": 25,
+            "path": "server/invoices/routes.ts",
+            "justification": "The projection line that spreads the record and adds total and client is where payments and balance join."
+          }
+        ]
+      },
+      {
+        "name": "GET /api/invoices",
+        "change": "Unchanged by design: no payments, no balance, the same spread-record-plus-total mapping, so InvoicesPage needs nothing.",
+        "citations": [
+          {
+            "line": 16,
+            "path": "server/invoices/routes.ts",
+            "justification": "The list maps each invoice to the spread record plus total, and this change does not touch that expression."
+          }
+        ]
+      },
+      {
+        "name": "PATCH /api/invoices/:id",
+        "change": "Unchanged. It still accepts any status value and copies only status and notes, which is why it can neither write nor erase payments; no transition guard is added behind the payment flip.",
+        "citations": [
+          {
+            "line": 11,
+            "path": "server/invoices/getting-paid/routes.ts",
+            "justification": "The route builds a Partial<Invoice> from status and notes only, and a comment notes that any transition is accepted."
+          }
+        ]
+      },
+      {
+        "name": "GET /api/summary",
+        "change": "Response fields unchanged; the outstanding number is now the sum of balances over sent and overdue invoices instead of the sum of their totals.",
+        "citations": [
+          {
+            "line": 18,
+            "path": "server/dashboard/routes.ts",
+            "justification": "The route responds with count, byStatus and outstanding, the same three fields this change recomputes."
+          }
+        ]
+      },
+      {
+        "name": "recordPayment() in src/invoices/getting-paid/api.ts",
+        "change": "New exported function posting to /api/invoices/:id/payments with a JSON body and a typed Invoice return, calling the shared request().",
+        "citations": [
+          {
+            "line": 4,
+            "path": "src/invoices/getting-paid/api.ts",
+            "justification": "setInvoiceStatus in the same file is the exact shape this addition copies: request() with a method, a JSON body and an Invoice return type."
+          }
+        ]
+      }
+    ],
+    "derivedRequirements": [
+      {
+        "id": "D1",
+        "rationale": "Four readers of one derived figure drift the moment one of them rounds differently, and R1-AC2 and R3-AC4 both depend on a single basis.",
+        "statement": [
+          "Every balance reported to a client — the detail read, the payment endpoint's 201 body, the dashboard's outstanding sum and the auto-paid check — comes from invoiceBalance() in server/amounts/balance.ts.",
+          "No second module computes total minus payments anywhere under server/ or src/."
+        ],
+        "fromDecisionId": "dm-3-balance-helper-in-amounts"
+      },
+      {
+        "id": "D2",
+        "rationale": "The invariant R2-AC9 and the flip in R2 both depend on a stated comparison basis; with floats, an unrounded comparison is the failure the triage named.",
+        "statement": [
+          "The amount-vs-balance guard and the auto-paid check compare Math.round(x * 100) integers, never raw float differences and never an epsilon."
+        ],
+        "fromDecisionId": "dm-3-guard-and-flip-in-integer-cents"
+      },
+      {
+        "id": "D3",
+        "rationale": "These are the cases raw float arithmetic gets wrong, and no seed row exercises them — every seeded total is a whole number.",
+        "statement": [
+          "A test pays a 3 × 0.10 invoice (invoiceTotal() = 0.30000000000000004) in three 0.10 payments and asserts the balance reads 0.20 after the first and the status is paid after the third.",
+          "A test asserts a payment one cent above the remaining balance returns 400 and records no payment."
+        ],
+        "fromDecisionId": "dm-3-guard-and-flip-in-integer-cents"
+      },
+      {
+        "id": "D4",
+        "rationale": "updateInvoice's Object.assign path is the coupling risk the triage named; one case proves the shared mutation cannot drop the array.",
+        "statement": [
+          "A test records a payment and then PATCHes the invoice's status, and asserts the payments array and the balance survive the PATCH unchanged."
+        ],
+        "fromDecisionId": "dm-3-add-payment-single-mutation"
+      },
+      {
+        "id": "D5",
+        "rationale": "R1-AC3 is an invariant over a file shape no current test touches; without a case the backwards-compatibility promise is unverified.",
+        "statement": [
+          "A test reads an invoice whose stored record has no payments key and asserts the response carries payments as an empty array and balance equal to its total.",
+          "A test asserts that after an unrelated mutation of that invoice, the in-memory record from getInvoice() still has no own payments key."
+        ],
+        "fromDecisionId": "dm-3-payments-absent-normalized-at-read"
+      },
+      {
+        "id": "D6",
+        "rationale": "rule.api-change-has-test covers what a route accepts and rejects, and neither format case is in R4's list of four.",
+        "statement": [
+          "A test posts a YYYY-MM-DD paidAt and a full ISO paidAt and asserts both come back stored as ISO timestamp strings.",
+          "A test posts an unparseable paidAt and asserts 400 with an { error } body and no payment recorded."
+        ],
+        "fromDecisionId": "dm-3-paidat-accepts-date-or-timestamp"
+      }
+    ],
+    "documentConformance": [
+      {
+        "reason": "Every new piece sits in its layer and its area folder: the endpoint is a route in the getting-paid routes.ts calling store functions, the record write is a store function in server/invoices/store.ts, the web call goes through that folder's api.ts and the shared request(), the record change lands in both type mirrors in one commit, and no new folder is created — so no new _rogo/policy.yaml is owed and nothing under src/ imports from server/.",
+        "status": "holds",
+        "locator": "server/invoices/getting-paid/routes.ts",
+        "documentId": "arch.layering"
+      },
+      {
+        "reason": "POST /api/invoices/:id/payments is designed as router.post(..., requireAuth, ...) in the getting-paid router, the same middleware the PATCH beside it uses, with a named 401 case in the area's test file. No unauthenticated route is added.",
+        "status": "holds",
+        "locator": "server/auth/auth.ts",
+        "documentId": "rule.auth-on-every-route"
+      },
+      {
+        "reason": "Every behaviour change is named by a case in server/invoices/getting-paid/getting-paid.test.ts, built through createApp() with resetForTests(): the four R4 scenarios, the auth and 404 cases, and the cases D3-D6 oblige. The dashboard sum change keeps its case in server/dashboard/dashboard.test.ts.",
+        "status": "holds",
+        "locator": "records a payment and returns 201 with the invoice",
+        "documentId": "rule.api-change-has-test"
+      },
+      {
+        "reason": "The set stays draft|sent|paid|overdue: no status is added, renamed or removed, so all four places hold the same union — the Invoice.status field on line 13 of this file, its mirror in src/invoices/api.ts, the badge classes in src/ui/styles.css, and isOutstanding() — and none of the four is in this change's file list. Only the trigger that reaches paid changes.",
+        "status": "holds",
+        "locator": "server/invoices/store.ts",
+        "documentId": "rule.status-vocabulary-in-sync"
+      },
+      {
+        "reason": "The seed is unchanged and the float cases are built in-test rather than as new fixture rows; existing rows keep their invented identities on .example domains.",
+        "status": "holds",
+        "locator": "data/seed.json",
+        "documentId": "rule.fixture-data-fictional"
+      },
+      {
+        "reason": "Rounding is Math.round, ids come from newId(), dates from Date.parse and toISOString, and the form reuses existing CSS classes — package.json gains nothing in either dependency block.",
+        "status": "holds",
+        "locator": "package.json",
+        "documentId": "rule.no-new-dependencies"
+      }
+    ]
+  },
+  "summary": "Solution design (full): 12 component(s), 6 decision(s)",
+  "degraded": false,
+  "oneWayDoor": false,
+  "proposedAreas": [],
+  "renderedDocuments": {
+    "risks.md": "## Risk register\n\n## Threat model (STRIDE)\n\n## Failure matrix\n\n## Capacity math",
+    "design.md": "## Context\n\n## Goals\n\n## Non-goals\n\n## Approach\n\n## Components\n\n## Map proposal\n\n## Interface changes\n\n## Data model changes\n\n## Assumptions",
+    "decisions.md": "## One-way doors\n\n## Two-way doors",
+    "alternatives.md": "## Do nothing\n\n## Alternatives considered",
+    "traceability.md": "## Coverage\n\n## Not addressed\n\n## Verification\n\n## Impact neighbors",
+    "open-questions.md": "## Open questions",
+    "review-summary.md": "## Summary\n\n## Coverage state\n\n## Must read\n\n## Audit trail\n\n## What changed\n\n## Critic findings"
+  },
+  "unmappedComponents": 0,
+  "documentConformance": [
+    {
+      "reason": "Every new piece sits in its layer and its area folder: the endpoint is a route in the getting-paid routes.ts calling store functions, the record write is a store function in server/invoices/store.ts, the web call goes through that folder's api.ts and the shared request(), the record change lands in both type mirrors in one commit, and no new folder is created — so no new _rogo/policy.yaml is owed and nothing under src/ imports from server/.",
+      "status": "holds",
+      "locator": "server/invoices/getting-paid/routes.ts",
+      "evidence": "cite_file",
+      "severity": "blocking",
+      "verified": "checked",
+      "documentId": "arch.layering"
+    },
+    {
+      "reason": "POST /api/invoices/:id/payments is designed as router.post(..., requireAuth, ...) in the getting-paid router, the same middleware the PATCH beside it uses, with a named 401 case in the area's test file. No unauthenticated route is added.",
+      "status": "holds",
+      "locator": "server/auth/auth.ts",
+      "evidence": "cite_file",
+      "severity": "blocking",
+      "verified": "checked",
+      "documentId": "rule.auth-on-every-route"
+    },
+    {
+      "reason": "Every behaviour change is named by a case in server/invoices/getting-paid/getting-paid.test.ts, built through createApp() with resetForTests(): the four R4 scenarios, the auth and 404 cases, and the cases D3-D6 oblige. The dashboard sum change keeps its case in server/dashboard/dashboard.test.ts.",
+      "status": "holds",
+      "locator": "records a payment and returns 201 with the invoice",
+      "evidence": "name_test",
+      "severity": "blocking",
+      "verified": "not_checked",
+      "documentId": "rule.api-change-has-test"
+    },
+    {
+      "reason": "The set stays draft|sent|paid|overdue: no status is added, renamed or removed, so all four places hold the same union — the Invoice.status field on line 13 of this file, its mirror in src/invoices/api.ts, the badge classes in src/ui/styles.css, and isOutstanding() — and none of the four is in this change's file list. Only the trigger that reaches paid changes.",
+      "status": "holds",
+      "locator": "server/invoices/store.ts",
+      "evidence": "cite_file",
+      "severity": "blocking",
+      "verified": "checked",
+      "documentId": "rule.status-vocabulary-in-sync"
+    },
+    {
+      "reason": "The seed is unchanged and the float cases are built in-test rather than as new fixture rows; existing rows keep their invented identities on .example domains.",
+      "status": "holds",
+      "locator": "data/seed.json",
+      "evidence": "cite_file",
+      "severity": "blocking",
+      "verified": "checked",
+      "documentId": "rule.fixture-data-fictional"
+    },
+    {
+      "reason": "Rounding is Math.round, ids come from newId(), dates from Date.parse and toISOString, and the form reuses existing CSS classes — package.json gains nothing in either dependency block.",
+      "status": "holds",
+      "locator": "package.json",
+      "evidence": "cite_file",
+      "severity": "blocking",
+      "verified": "checked",
+      "documentId": "rule.no-new-dependencies"
+    }
+  ]
+}

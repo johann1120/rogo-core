@@ -1,0 +1,44 @@
+# The develop-logs overlay for local (_plans/local-and-dev-stack-split.md,
+# Phase 2). Mounts docker/alloy/develop.alloy beside base.alloy in local's Alloy,
+# so the develop environment's three containers (docker-compose.develop.yml —
+# project `rogo-develop`, which has no Loki or Alloy of its own) are tailed
+# into local's Loki.
+#
+# Applied to local's project ONLY, by listing it in the dev clone's gitignored
+# `.env`:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml:docker-compose.develop-logs.yml
+#   DEVELOP_COMPOSE_PROJECT=rogo-develop
+#
+# then `docker compose up -d alloy`. Never part of prod's or e2e's compose
+# command: on a box with no develop environment the filter would match
+# nothing, which Alloy tolerates, but the dependency is local's alone — develop's
+# observability rests on local being up and on this line in a file
+# nothing in the repo can see (`_docs/environments.md` says so).
+#
+# Alloy has no conditionals; the set of mounted files IS the switch — the same
+# device the audit overlay used before it was retired.
+#
+# Grafana gets develop's run audit the same way (_plans/cr-retro/run-audit-service.md, 4.2,
+# 4.4): develop's datasource and alert rules, each mounted over an empty placeholder of the same
+# name in the read-only provisioning folder (a mount needs a file to land on there). Develop's
+# database is on local's Postgres cluster, so the role and its password are local's. `DEVELOP_COMPOSE_PROJECT` is required,
+# never defaulted: base.alloy's own `COMPOSE_PROJECT` is local's project, and a
+# hard-coded name here would be the Promtail-era bug (a collector pointed at
+# the wrong project) in a new file.
+
+services:
+  alloy:
+    volumes:
+      - ./docker/alloy/develop.alloy:/etc/rogo-alloy/develop.alloy:ro
+    environment:
+      DEVELOP_COMPOSE_PROJECT: "${DEVELOP_COMPOSE_PROJECT:?must be set - the develop environment's compose project, rogo-develop}"
+
+  grafana:
+    volumes:
+      - ./docker/grafana/develop/datasources/rogo-develop-postgres.yaml:/etc/grafana/provisioning/datasources/rogo-develop-postgres.yaml:ro
+      - ./docker/grafana/develop/alerting/run-audit-develop.yaml:/etc/grafana/provisioning/alerting/run-audit-develop.yaml:ro
+
+  prometheus:
+    volumes:
+      - ./docker/prometheus/develop-targets.yml:/etc/prometheus/targets/develop.yml:ro

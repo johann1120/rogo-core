@@ -1,0 +1,24 @@
+# `pnpm lint` and typecheck side by side (each prints its own errors), then the prisma checks.
+# The lint is scripts/lint.sh itself — biome, eslint in one process per tree on the content-keyed
+# caches under `.check-all/lint-cache/`, then the repo's own lints — so the hook and `pnpm check`
+# share one warm cache, and no single eslint process holds the whole repo's TypeScript programs
+# (one `eslint .` ran out of its 8 GB heap). The cold lint that catches a stale cache is the build
+# box's and check:all's.
+# Each check writes its own status to a file: `wait <pid>` loses a finished job's status under
+# macOS's /bin/sh (bash 3.2, "pid … is not a child of this shell").
+status=$(mktemp -d)
+{ scripts/lint.sh && echo 0 || echo 1; } >"$status/lint.out" 2>&1 &
+{ pnpm typecheck && echo 0 || echo 1; } >"$status/typecheck.out" 2>&1 &
+wait
+failed=0
+for check in lint typecheck; do
+  if [ "$(tail -n 1 "$status/$check.out")" != 0 ]; then
+    echo "pre-commit: $check failed" >&2
+    sed '$d' "$status/$check.out" >&2
+    failed=1
+  fi
+done
+rm -rf "$status"
+[ $failed -eq 0 ] || exit 1
+pnpm --filter @rogo/api exec prisma format --check
+pnpm --filter @rogo/api exec prisma validate

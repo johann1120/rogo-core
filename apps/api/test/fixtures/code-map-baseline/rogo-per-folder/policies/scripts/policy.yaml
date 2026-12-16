@@ -1,0 +1,15 @@
+# Defines `running-and-deploying-rogo`. At depth 1 it is the shallowest folder
+# naming the id. `crossCutting` is an AREA-level field, taken from the definer,
+# so it belongs here and nowhere else.
+functionalArea: running-and-deploying-rogo
+name: Running and deploying Rogo
+purpose: >
+  Running Rogo itself. Bringing a stack up, seeding it, checking it is healthy,
+  deploying a commit to a box and rolling it back, and reading what the running
+  system is doing from the terminal.
+features:
+  - "Bringing a stack up, seeding it, and checking that it is healthy"
+  - "Deploying a commit to a box, verifying it, and rolling it back"
+  - "Reading logs, traces and the audit record from the terminal"
+  - "Driving a full pipeline test against the real rig"
+crossCutting: true

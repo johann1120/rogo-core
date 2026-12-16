@@ -1,0 +1,1120 @@
+{
+  "gates": [
+    {
+      "key": "default-cr-3",
+      "label": "Design review",
+      "step": {
+        "id": "default-cr-3",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Design review",
+          "onBlock": "notify_human",
+          "maxCycles": 3,
+          "levelSource": 1,
+          "onExhausted": "block",
+          "discountable": true,
+          "statusOnEntry": "design_review",
+          "approvalPolicy": "all",
+          "validatorsByLevel": {
+            "1": ["design_review_l1"],
+            "2": [
+              "design_review_l2",
+              "design_review_security",
+              "design_review_ops",
+              "design_review_cost"
+            ],
+            "3": [
+              "design_review_l3",
+              "design_review_security",
+              "design_review_ops",
+              "design_review_cost"
+            ]
+          },
+          "producerActivityType": "solution_architect",
+          "validatorActivityTypes": [
+            "design_review_cost",
+            "design_review_l1",
+            "design_review_l2",
+            "design_review_l3",
+            "design_review_ops",
+            "design_review_security"
+          ]
+        },
+        "stepIndex": 3,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": null,
+      "cycles": 2
+    },
+    {
+      "key": "default-cr-6",
+      "label": "Plan review",
+      "step": {
+        "id": "default-cr-6",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Plan review",
+          "onBlock": "notify_human",
+          "maxCycles": 3,
+          "levelSource": 1,
+          "onExhausted": "block",
+          "statusOnEntry": "plan_review",
+          "approvalPolicy": "all",
+          "validatorsByLevel": {
+            "1": ["plan_review_l1"],
+            "2": ["plan_review_l2"],
+            "3": ["plan_review_l3"]
+          },
+          "producerActivityType": "release_planner",
+          "validatorActivityTypes": ["plan_review_l1", "plan_review_l2", "plan_review_l3"]
+        },
+        "stepIndex": 6,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": null,
+      "cycles": 2
+    },
+    {
+      "key": "default-cr-8",
+      "label": "Final review (merge gate)",
+      "step": {
+        "id": "default-cr-8",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Final review (merge gate)",
+          "onBlock": "notify_human",
+          "maxCycles": 1,
+          "onExhausted": "block",
+          "statusOnEntry": "final_review",
+          "approvalPolicy": "all",
+          "producerActivityType": "cr_reviewer",
+          "validatorActivityTypes": ["cr_reviewer"]
+        },
+        "stepIndex": 8,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": null,
+      "cycles": 1
+    },
+    {
+      "key": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+      "label": "Phase 1 · Code review",
+      "step": {
+        "id": "default-phase-2",
+        "kind": "gate_cycle",
+        "config": {
+          "label": "Code review",
+          "onBlock": "notify_human",
+          "maxCycles": 3,
+          "onExhausted": "block",
+          "approvalPolicy": "all",
+          "validatorsByLevel": {
+            "1": ["code_review_l1", "local_verification"],
+            "2": ["code_review_l2", "local_verification"],
+            "3": ["code_review_l3", "local_verification"]
+          },
+          "producerActivityType": "developer",
+          "validatorActivityTypes": [
+            "code_review_l1",
+            "code_review_l2",
+            "code_review_l3",
+            "local_verification"
+          ]
+        },
+        "stepIndex": 2,
+        "activityType": null,
+        "nextStepIndex": null
+      },
+      "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+      "cycles": 1
+    }
+  ],
+  "cycles": [
+    {
+      "gate": "default-cr-3",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "default-cr-3",
+          "label": "Design review",
+          "step": {
+            "id": "default-cr-3",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Design review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "discountable": true,
+              "statusOnEntry": "design_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["design_review_l1"],
+                "2": [
+                  "design_review_l2",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ],
+                "3": [
+                  "design_review_l3",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ]
+              },
+              "producerActivityType": "solution_architect",
+              "validatorActivityTypes": [
+                "design_review_cost",
+                "design_review_l1",
+                "design_review_l2",
+                "design_review_l3",
+                "design_review_ops",
+                "design_review_security"
+              ]
+            },
+            "stepIndex": 3,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 2
+        },
+        "cycle": 1,
+        "maxCycles": null,
+        "budget": null,
+        "counts": {
+          "refusedSubmits": 1,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 1,
+          "reasonlessConfirms": 2
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "c886c3e0-bc19-5f6d-83de-5d9311a51781"
+          },
+          "nodeId": "default-cr-2",
+          "activityType": "solution_architect",
+          "title": "solution architect",
+          "agent": null,
+          "model": "claude-opus-5-5",
+          "duration": "14m40s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "76fd298e4fdc043b2847911a199fc720e0cfad9c",
+              "by": null,
+              "at": "2026-10-09T22:23:27.799Z"
+            }
+          },
+          "refusals": [
+            {
+              "n": 1,
+              "kind": "gate",
+              "codes": [],
+              "issues": [],
+              "text": "documentConformance row for check.observability-design cites \"_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md\", which does not exist in the repository. Cite a real path, then re-submit."
+            }
+          ],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 3,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 3,
+            "attempts": 3,
+            "refused": 1,
+            "afterCheck": 1
+          },
+          "panel": null,
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "blocking",
+          "entries": [
+            {
+              "activityType": "design_review_l1",
+              "label": "design review l1",
+              "nodeId": "default-cr-3",
+              "record": {
+                "record": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b"
+              },
+              "verdict": {
+                "label": "revision requested",
+                "chip": "bg-warning/15 text-warning",
+                "severity": "blocking"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": null,
+                "refused": 0,
+                "afterCheck": null
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-3",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "blocking",
+          "decision": "revise",
+          "nextCycle": 2,
+          "disputes": 1,
+          "disputedObligations": 1,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": {
+          "stage": "validators",
+          "tone": "warning"
+        },
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    },
+    {
+      "gate": "default-cr-3",
+      "cycle": 2,
+      "model": {
+        "gate": {
+          "key": "default-cr-3",
+          "label": "Design review",
+          "step": {
+            "id": "default-cr-3",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Design review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "discountable": true,
+              "statusOnEntry": "design_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["design_review_l1"],
+                "2": [
+                  "design_review_l2",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ],
+                "3": [
+                  "design_review_l3",
+                  "design_review_security",
+                  "design_review_ops",
+                  "design_review_cost"
+                ]
+              },
+              "producerActivityType": "solution_architect",
+              "validatorActivityTypes": [
+                "design_review_cost",
+                "design_review_l1",
+                "design_review_l2",
+                "design_review_l3",
+                "design_review_ops",
+                "design_review_security"
+              ]
+            },
+            "stepIndex": 3,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 2
+        },
+        "cycle": 2,
+        "maxCycles": 3,
+        "budget": {
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 3,
+          "baseRoundAllowance": 3,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 0,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 3
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "6ba31df7-88f1-5f75-b38b-6d8d4626f11c"
+          },
+          "nodeId": "default-cr-3",
+          "activityType": "solution_architect",
+          "title": "solution architect",
+          "agent": null,
+          "model": "claude-opus-5-5",
+          "duration": "10m14s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "2881c2fb60c4558a06e2192e9f4895f4769a7339",
+              "by": null,
+              "at": "2026-10-09T22:35:20.353Z"
+            }
+          },
+          "refusals": [],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 1,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 1,
+            "attempts": 1,
+            "refused": 0,
+            "afterCheck": 0
+          },
+          "panel": null,
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "passed",
+          "entries": [
+            {
+              "activityType": "design_review_l1",
+              "label": "design review l1",
+              "nodeId": "default-cr-3",
+              "record": {
+                "record": "e561fffa-5bb5-5ca2-adae-5ce251fb4394"
+              },
+              "verdict": {
+                "label": "approved with conditions",
+                "chip": "bg-info/15 text-info",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": null,
+                "refused": 0,
+                "afterCheck": null
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-3",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "passed",
+          "decision": "approved",
+          "nextCycle": null,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": null,
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    },
+    {
+      "gate": "default-cr-6",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "default-cr-6",
+          "label": "Plan review",
+          "step": {
+            "id": "default-cr-6",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Plan review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "statusOnEntry": "plan_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["plan_review_l1"],
+                "2": ["plan_review_l2"],
+                "3": ["plan_review_l3"]
+              },
+              "producerActivityType": "release_planner",
+              "validatorActivityTypes": ["plan_review_l1", "plan_review_l2", "plan_review_l3"]
+            },
+            "stepIndex": 6,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 2
+        },
+        "cycle": 1,
+        "maxCycles": null,
+        "budget": null,
+        "counts": {
+          "refusedSubmits": 0,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 1
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "3b7fdf3f-40eb-5c33-8311-e44b39565f0f"
+          },
+          "nodeId": "default-cr-5",
+          "activityType": "release_planner",
+          "title": "release planner",
+          "agent": null,
+          "model": "claude-sonnet-5-5",
+          "duration": "1m2s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "55e4ebe8f4d56d1969b7b40a1831160d5ac0928b",
+              "by": null,
+              "at": "2026-10-09T22:39:04.126Z"
+            }
+          },
+          "refusals": [],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 1,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 1,
+            "attempts": 1,
+            "refused": 0,
+            "afterCheck": 0
+          },
+          "panel": null,
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "blocking",
+          "entries": [
+            {
+              "activityType": "plan_review_l1",
+              "label": "plan review l1",
+              "nodeId": "default-cr-6",
+              "record": {
+                "record": "4ae491d7-6e4d-5703-9f86-47d00db5ce3b"
+              },
+              "verdict": {
+                "label": "revision requested",
+                "chip": "bg-warning/15 text-warning",
+                "severity": "blocking"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": null,
+                "refused": 0,
+                "afterCheck": null
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-6",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "blocking",
+          "decision": "revise",
+          "nextCycle": 2,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": {
+          "stage": "validators",
+          "tone": "warning"
+        },
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    },
+    {
+      "gate": "default-cr-6",
+      "cycle": 2,
+      "model": {
+        "gate": {
+          "key": "default-cr-6",
+          "label": "Plan review",
+          "step": {
+            "id": "default-cr-6",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Plan review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "levelSource": 1,
+              "onExhausted": "block",
+              "statusOnEntry": "plan_review",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["plan_review_l1"],
+                "2": ["plan_review_l2"],
+                "3": ["plan_review_l3"]
+              },
+              "producerActivityType": "release_planner",
+              "validatorActivityTypes": ["plan_review_l1", "plan_review_l2", "plan_review_l3"]
+            },
+            "stepIndex": 6,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 2
+        },
+        "cycle": 2,
+        "maxCycles": 3,
+        "budget": {
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 3,
+          "baseRoundAllowance": 3,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 0,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 1
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "8c774d3b-4d1e-52ab-9ddc-b528bc2c8632"
+          },
+          "nodeId": "default-cr-6",
+          "activityType": "release_planner",
+          "title": "release planner",
+          "agent": null,
+          "model": "claude-sonnet-5-5",
+          "duration": "1m1s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "c95501f8f05cb10df5dfd1b396e5798012e6ecf1",
+              "by": null,
+              "at": "2026-10-09T22:41:18.001Z"
+            }
+          },
+          "refusals": [],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 1,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 1,
+            "attempts": 1,
+            "refused": 0,
+            "afterCheck": 0
+          },
+          "panel": null,
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "passed",
+          "entries": [
+            {
+              "activityType": "plan_review_l1",
+              "label": "plan review l1",
+              "nodeId": "default-cr-6",
+              "record": {
+                "record": "427b14e6-d789-5a34-b134-301d3dc51536"
+              },
+              "verdict": {
+                "label": "approved",
+                "chip": "bg-success/15 text-success",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": null,
+                "refused": 0,
+                "afterCheck": null
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-6",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "passed",
+          "decision": "approved",
+          "nextCycle": null,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": null,
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    },
+    {
+      "gate": "default-cr-8",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "default-cr-8",
+          "label": "Final review (merge gate)",
+          "step": {
+            "id": "default-cr-8",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Final review (merge gate)",
+              "onBlock": "notify_human",
+              "maxCycles": 1,
+              "onExhausted": "block",
+              "statusOnEntry": "final_review",
+              "approvalPolicy": "all",
+              "producerActivityType": "cr_reviewer",
+              "validatorActivityTypes": ["cr_reviewer"]
+            },
+            "stepIndex": 8,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": null,
+          "cycles": 1
+        },
+        "cycle": 1,
+        "maxCycles": 1,
+        "budget": {
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 1,
+          "baseRoundAllowance": 1,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 0,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 0
+        },
+        "doer": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-8",
+          "activityType": "cr_reviewer",
+          "title": "cr reviewer",
+          "agent": null,
+          "model": null,
+          "duration": null,
+          "state": null,
+          "refusals": [],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": null,
+          "accepted": false,
+          "submits": {
+            "delivered": false,
+            "accepted": null,
+            "attempts": null,
+            "refused": 0,
+            "afterCheck": null
+          },
+          "panel": null,
+          "producerReviews": true
+        },
+        "validators": {
+          "outcome": "passed",
+          "entries": [
+            {
+              "activityType": "cr_reviewer",
+              "label": "cr reviewer",
+              "nodeId": "default-cr-8",
+              "record": {
+                "record": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8"
+              },
+              "verdict": {
+                "label": "approved",
+                "chip": "bg-success/15 text-success",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": 1,
+                "refused": 0,
+                "afterCheck": 0
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "default-cr-8",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "passed",
+          "decision": "approved",
+          "nextCycle": null,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": null,
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    },
+    {
+      "gate": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+      "cycle": 1,
+      "model": {
+        "gate": {
+          "key": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+          "label": "Phase 1 · Code review",
+          "step": {
+            "id": "default-phase-2",
+            "kind": "gate_cycle",
+            "config": {
+              "label": "Code review",
+              "onBlock": "notify_human",
+              "maxCycles": 3,
+              "onExhausted": "block",
+              "approvalPolicy": "all",
+              "validatorsByLevel": {
+                "1": ["code_review_l1", "local_verification"],
+                "2": ["code_review_l2", "local_verification"],
+                "3": ["code_review_l3", "local_verification"]
+              },
+              "producerActivityType": "developer",
+              "validatorActivityTypes": [
+                "code_review_l1",
+                "code_review_l2",
+                "code_review_l3",
+                "local_verification"
+              ]
+            },
+            "stepIndex": 2,
+            "activityType": null,
+            "nextStepIndex": null
+          },
+          "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+          "cycles": 1
+        },
+        "cycle": 1,
+        "maxCycles": 3,
+        "budget": {
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 3,
+          "baseRoundAllowance": 3,
+          "checkFailures": 0,
+          "checkAllowance": 5
+        },
+        "counts": {
+          "refusedSubmits": 0,
+          "reviewerRefusedSubmits": 0,
+          "judged": 0,
+          "fixed": 0,
+          "answered": 0,
+          "carried": 0,
+          "disputes": 0,
+          "reasonlessConfirms": 0
+        },
+        "doer": {
+          "outcome": "passed",
+          "record": {
+            "record": "e4304e98-3c15-5f32-a31f-6a521a6a0ea9"
+          },
+          "nodeId": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-1",
+          "activityType": "developer",
+          "title": "developer",
+          "agent": null,
+          "model": "gpt-6.1-sol",
+          "duration": "26m28s",
+          "state": {
+            "kind": "done",
+            "label": "done",
+            "reasons": [],
+            "receipt": {
+              "sha": "814a669b4b7418fa4680af7a8c6da68dff5af872",
+              "by": null,
+              "at": "2026-10-09T23:08:35.987Z"
+            }
+          },
+          "refusals": [],
+          "readyChecks": [],
+          "judgeRounds": [],
+          "judgeCarried": [],
+          "revised": null,
+          "acceptedSubmit": 1,
+          "accepted": true,
+          "submits": {
+            "delivered": true,
+            "accepted": 1,
+            "attempts": null,
+            "refused": 0,
+            "afterCheck": null
+          },
+          "panel": null,
+          "producerReviews": false
+        },
+        "validators": {
+          "outcome": "blocking",
+          "entries": [
+            {
+              "activityType": "code_review_l1",
+              "label": "code review l1",
+              "nodeId": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+              "record": {
+                "record": "b0a18508-f5a8-57c8-998f-1e73d653066d"
+              },
+              "verdict": {
+                "label": "approved",
+                "chip": "bg-success/15 text-success",
+                "severity": "pass"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": true,
+                "accepted": 1,
+                "attempts": 1,
+                "refused": 0,
+                "afterCheck": 0
+              }
+            },
+            {
+              "activityType": "local_verification",
+              "label": "local verification",
+              "nodeId": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+              "record": null,
+              "verdict": {
+                "label": "no result",
+                "chip": "bg-destructive/15 text-destructive",
+                "severity": "blocking"
+              },
+              "provisional": false,
+              "panel": null,
+              "refusals": [],
+              "submits": {
+                "delivered": false,
+                "accepted": null,
+                "attempts": null,
+                "refused": 0,
+                "afterCheck": null
+              }
+            }
+          ]
+        },
+        "answers": {
+          "outcome": "none",
+          "record": null,
+          "nodeId": "phase-624a4c42-dc5e-4dc8-b80b-c1525aefd1b0-default-phase-2",
+          "questions": 0,
+          "answered": 0,
+          "askers": []
+        },
+        "reruns": {
+          "outcome": "none",
+          "entries": []
+        },
+        "decision": {
+          "outcome": "blocking",
+          "decision": "revise",
+          "nextCycle": 2,
+          "disputes": 0,
+          "disputedObligations": 0,
+          "override": null,
+          "passedOnExhaustion": false
+        },
+        "deciding": {
+          "stage": "validators",
+          "tone": "warning"
+        },
+        "failedList": null,
+        "obligationTitles": {}
+      }
+    }
+  ],
+  "records": {
+    "request_intake.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_triage.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_review_l1.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "solution_architect.c2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "design_review_l1.c2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "release_planner.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "plan_review_l1.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "release_planner.c2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "plan_review_l1.c2": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "developer.p1-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "code_review_l1.p1-c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    },
+    "cr_reviewer.c1": {
+      "roundFailedList": null,
+      "failedListInInput": null,
+      "failedListInOutput": null
+    }
+  }
+}

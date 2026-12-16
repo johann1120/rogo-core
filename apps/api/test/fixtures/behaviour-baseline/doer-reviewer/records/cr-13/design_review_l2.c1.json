@@ -1,0 +1,987 @@
+{
+  "id": "b52073a2-6300-4579-8b3c-a173dc67e0cc",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "design_review_l2",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-3--design_review_l2/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 1,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 5,
+        "baseRoundAllowance": 5
+      },
+      "assuranceLevel": 2
+    },
+    "activityType": "design_review_l2",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "approve",
+      "comments": [],
+      "coverage": {
+        "checked": [
+          "All 27 attested obligations against the design's governance boundaries and functional areas.",
+          "Assessment area list and web policy mappings for pane, primitives, browser tests and save-hook placement.",
+          "Submission and leave-dialog ownership in WorkItemPane, shared AssistedField and useUnsavedGuard.",
+          "Design decisions, alternatives, risks and requirement coverage."
+        ],
+        "notChecked": [
+          "Implementation, runtime behavior and browser scrolling proof belong to detailed design and implementation verification."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The pane-rooted search and stable Accept marker are explicit design contracts, including confirmation mode and disappearing targets; they require no additional functional area.",
+            "index": 1
+          },
+          {
+            "text": "Keeping revealed fields open is an explicit, reversible assumption within the pane area and does not change any attested governance boundary.",
+            "index": 2
+          },
+          {
+            "text": "Closing the narrow dialog before resolving focus is specified, with focus restoration accounted for; browser verification is assigned downstream.",
+            "index": 3
+          },
+          {
+            "text": "The list explains both extra entries: work-tracking owns the allocated browser test and base-conflicts receives the shared style. The e2e work-items subfolder maps to work-items-screen, so detailed placement must respect the chosen work-tracking allocation.",
+            "index": 4
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "No order writes are designed: the Governance boundaries section restricts this change to browser form controls.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#1"
+        },
+        {
+          "reason": "The Governance boundaries section distinguishes the local pending-suggestion gate from chain readiness and adds no readiness derivation.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#2"
+        },
+        {
+          "reason": "The design creates a work item through its existing save action and introduces no linked change-request start.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#3"
+        },
+        {
+          "reason": "No start claim or admission is introduced by the browser components.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#4"
+        },
+        {
+          "reason": "No change-request start or carried requirements write is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#5"
+        },
+        {
+          "reason": "The design adds or edits no API route, so caller middleware and route authentication are outside this change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#6"
+        },
+        {
+          "reason": "No API route or machine access policy changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#7"
+        },
+        {
+          "reason": "Basis and landed-work calculations are explicitly outside the browser-only scope.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#8"
+        },
+        {
+          "reason": "The local form gate does not derive or modify the overlap hold or permissions.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#9"
+        },
+        {
+          "reason": "Merge recognition is outside the browser-only scope.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#10"
+        },
+        {
+          "reason": "No Dispatcher findings or records are added.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#11"
+        },
+        {
+          "reason": "No Dispatcher judgement or its limits are modified.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#12"
+        },
+        {
+          "reason": "No unattended Dispatcher action is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#13"
+        },
+        {
+          "reason": "No Dispatcher dependencies or ports change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#14"
+        },
+        {
+          "reason": "No redo path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#15"
+        },
+        {
+          "reason": "Shared Accept styling preserves conflict draft acceptance and separate approval; server conflict detection, storage and apply do not change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#16"
+        },
+        {
+          "reason": "No Epic rework or plan approval changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#17"
+        },
+        {
+          "reason": "No capability grouping or targeting changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#18"
+        },
+        {
+          "reason": "No Dispatcher evaluation or acting lock changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#19"
+        },
+        {
+          "reason": "No start or release admission changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#20"
+        },
+        {
+          "reason": "No workflow or stop-point changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#21"
+        },
+        {
+          "reason": "Governance boundaries retain the signed-in person's existing Create action and introduce no System filing, proposal or approval path.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "solution_architect",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "The area list covers pane components, shared AssistedField in primitives, the browser spec allocated to work-tracking, and its base-conflicts consumer. No shared type changes are designed; the cited policies map form-assist to primitives and the e2e work-tracking root to work-tracking.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "All entries are existing areas; no new or renamed area is proposed.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new area is proposed, so capability and child-folder requirements do not apply.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "No new or amended entry sets a rigor or sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Every component names pane or primitives; the two additional entries explicitly explain their browser-test and shared-consumer roles rather than claiming component code lands there.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#5"
+        }
+      ]
+    },
+    "summary": "Approved (revision 1).",
+    "comments": "Approved (revision 1).",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/review.md"
+    ],
+    "contractId": "design_review@1",
+    "failedList": [],
+    "attestedLedgers": {
+      "solution_architect": "2bfe77899ec3d79a"
+    },
+    "structuredVerdict": {
+      "verdict": "approve",
+      "comments": [],
+      "coverage": {
+        "checked": [
+          "All 27 attested obligations against the design's governance boundaries and functional areas.",
+          "Assessment area list and web policy mappings for pane, primitives, browser tests and save-hook placement.",
+          "Submission and leave-dialog ownership in WorkItemPane, shared AssistedField and useUnsavedGuard.",
+          "Design decisions, alternatives, risks and requirement coverage."
+        ],
+        "notChecked": [
+          "Implementation, runtime behavior and browser scrolling proof belong to detailed design and implementation verification."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The pane-rooted search and stable Accept marker are explicit design contracts, including confirmation mode and disappearing targets; they require no additional functional area.",
+            "index": 1
+          },
+          {
+            "text": "Keeping revealed fields open is an explicit, reversible assumption within the pane area and does not change any attested governance boundary.",
+            "index": 2
+          },
+          {
+            "text": "Closing the narrow dialog before resolving focus is specified, with focus restoration accounted for; browser verification is assigned downstream.",
+            "index": 3
+          },
+          {
+            "text": "The list explains both extra entries: work-tracking owns the allocated browser test and base-conflicts receives the shared style. The e2e work-items subfolder maps to work-items-screen, so detailed placement must respect the chosen work-tracking allocation.",
+            "index": 4
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "No order writes are designed: the Governance boundaries section restricts this change to browser form controls.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#1"
+        },
+        {
+          "reason": "The Governance boundaries section distinguishes the local pending-suggestion gate from chain readiness and adds no readiness derivation.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#2"
+        },
+        {
+          "reason": "The design creates a work item through its existing save action and introduces no linked change-request start.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#3"
+        },
+        {
+          "reason": "No start claim or admission is introduced by the browser components.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#4"
+        },
+        {
+          "reason": "No change-request start or carried requirements write is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#5"
+        },
+        {
+          "reason": "The design adds or edits no API route, so caller middleware and route authentication are outside this change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#6"
+        },
+        {
+          "reason": "No API route or machine access policy changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#7"
+        },
+        {
+          "reason": "Basis and landed-work calculations are explicitly outside the browser-only scope.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#8"
+        },
+        {
+          "reason": "The local form gate does not derive or modify the overlap hold or permissions.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#9"
+        },
+        {
+          "reason": "Merge recognition is outside the browser-only scope.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#10"
+        },
+        {
+          "reason": "No Dispatcher findings or records are added.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#11"
+        },
+        {
+          "reason": "No Dispatcher judgement or its limits are modified.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#12"
+        },
+        {
+          "reason": "No unattended Dispatcher action is introduced.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#13"
+        },
+        {
+          "reason": "No Dispatcher dependencies or ports change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#14"
+        },
+        {
+          "reason": "No redo path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#15"
+        },
+        {
+          "reason": "Shared Accept styling preserves conflict draft acceptance and separate approval; server conflict detection, storage and apply do not change.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#16"
+        },
+        {
+          "reason": "No Epic rework or plan approval changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#17"
+        },
+        {
+          "reason": "No capability grouping or targeting changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#18"
+        },
+        {
+          "reason": "No Dispatcher evaluation or acting lock changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#19"
+        },
+        {
+          "reason": "No start or release admission changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#20"
+        },
+        {
+          "reason": "No workflow or stop-point changes are designed.",
+          "assessment": "confirmed",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "activityType": "solution_architect",
+          "obligationId": "arch.work-chains-and-dispatcher#21"
+        },
+        {
+          "reason": "Governance boundaries retain the signed-in person's existing Create action and introduce no System filing, proposal or approval path.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "solution_architect",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "The area list covers pane components, shared AssistedField in primitives, the browser spec allocated to work-tracking, and its base-conflicts consumer. No shared type changes are designed; the cited policies map form-assist to primitives and the e2e work-tracking root to work-tracking.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "All entries are existing areas; no new or renamed area is proposed.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new area is proposed, so capability and child-folder requirements do not apply.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "No new or amended entry sets a rigor or sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Every component names pane or primitives; the two additional entries explicitly explain their browser-test and shared-consumer roles rather than claiming component code lands there.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "solution_architect",
+          "obligationId": "check.functional-area-list#5"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [],
+    "upstreamConformance": [
+      {
+        "reason": "No order writes are designed: the Governance boundaries section restricts this change to browser form controls.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#1"
+      },
+      {
+        "reason": "The Governance boundaries section distinguishes the local pending-suggestion gate from chain readiness and adds no readiness derivation.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#2"
+      },
+      {
+        "reason": "The design creates a work item through its existing save action and introduces no linked change-request start.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#3"
+      },
+      {
+        "reason": "No start claim or admission is introduced by the browser components.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#4"
+      },
+      {
+        "reason": "No change-request start or carried requirements write is introduced.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#5"
+      },
+      {
+        "reason": "The design adds or edits no API route, so caller middleware and route authentication are outside this change.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#6"
+      },
+      {
+        "reason": "No API route or machine access policy changes are designed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#7"
+      },
+      {
+        "reason": "Basis and landed-work calculations are explicitly outside the browser-only scope.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#8"
+      },
+      {
+        "reason": "The local form gate does not derive or modify the overlap hold or permissions.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#9"
+      },
+      {
+        "reason": "Merge recognition is outside the browser-only scope.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#10"
+      },
+      {
+        "reason": "No Dispatcher findings or records are added.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#11"
+      },
+      {
+        "reason": "No Dispatcher judgement or its limits are modified.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#12"
+      },
+      {
+        "reason": "No unattended Dispatcher action is introduced.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#13"
+      },
+      {
+        "reason": "No Dispatcher dependencies or ports change.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#14"
+      },
+      {
+        "reason": "No redo path changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#15"
+      },
+      {
+        "reason": "Shared Accept styling preserves conflict draft acceptance and separate approval; server conflict detection, storage and apply do not change.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#16"
+      },
+      {
+        "reason": "No Epic rework or plan approval changes are designed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#17"
+      },
+      {
+        "reason": "No capability grouping or targeting changes are designed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#18"
+      },
+      {
+        "reason": "No Dispatcher evaluation or acting lock changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#19"
+      },
+      {
+        "reason": "No start or release admission changes are designed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#20"
+      },
+      {
+        "reason": "No workflow or stop-point changes are designed.",
+        "assessment": "confirmed",
+        "documentId": "arch.work-chains-and-dispatcher",
+        "activityType": "solution_architect",
+        "obligationId": "arch.work-chains-and-dispatcher#21"
+      },
+      {
+        "reason": "Governance boundaries retain the signed-in person's existing Create action and introduce no System filing, proposal or approval path.",
+        "assessment": "confirmed",
+        "documentId": "rule.bot-files-only-on-approval",
+        "activityType": "solution_architect",
+        "obligationId": "rule.bot-files-only-on-approval#1"
+      },
+      {
+        "reason": "The area list covers pane components, shared AssistedField in primitives, the browser spec allocated to work-tracking, and its base-conflicts consumer. No shared type changes are designed; the cited policies map form-assist to primitives and the e2e work-tracking root to work-tracking.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#1"
+      },
+      {
+        "reason": "All entries are existing areas; no new or renamed area is proposed.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#2"
+      },
+      {
+        "reason": "No new area is proposed, so capability and child-folder requirements do not apply.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#3"
+      },
+      {
+        "reason": "No new or amended entry sets a rigor or sensitivity floor.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#4"
+      },
+      {
+        "reason": "Every component names pane or primitives; the two additional entries explicitly explain their browser-test and shared-consumer roles rather than claiming component code lands there.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#5"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "5111948091ce800557a5cbbdf91a870f24960e1d",
+  "startedAt": "2026-11-03T02:32:57.740Z",
+  "completedAt": "2026-11-03T02:33:55.950Z",
+  "createdAt": "2026-11-03T02:32:57.743Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "be0cd6f35d01c2d33917147f6d14c8079f4439f1",
+  "timing": {
+    "contextMs": 381,
+    "deliverMs": 1886,
+    "agentLoopMs": 57812
+  },
+  "caps": {
+    "budget": {
+      "tokens": 4,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-3--design_review_l2",
+    "stepKey": "default-cr-3--design_review_l2/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/capabilities",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/CapabilityMap.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatcherControl.port.ts",
+          "apps/api/src/dispatch/core/ports/WorkInFlight.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts",
+          "apps/api/src/change-requests/core/pipeline/start-change-request.ts",
+          "apps/api/src/change-requests/core/pipeline/release-change-request.ts",
+          "apps/api/src/change-requests/infrastructure/temporal/workflows/stop-point.ts",
+          "apps/api/src/change-requests/core/pipeline/carried-section.ts",
+          "apps/api/src/change-requests/core/pipeline/base-conflict",
+          "apps/api/src/change-requests/core/ports/BaseConflicts.port.ts",
+          "apps/api/src/change-requests/core/ports/BaseMoves.port.ts",
+          "apps/api/src/change-requests/core/cr-intake/gate/rework.ts",
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/platform/features/middleware/systems.ts",
+          "apps/api/src/organization/core/identity",
+          "packages/api-schemas/src/work-tracking/work-items/order.ts",
+          "packages/api-schemas/src/dispatch/report.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "work-tracking",
+          "dispatch",
+          "overlap",
+          "design-currency",
+          "base-conflicts",
+          "organization",
+          "middleware",
+          "pipeline-view",
+          "cr-intake"
+        ]
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "paths": [
+          "apps/api/src/run-insights/features/bot-tools",
+          "apps/api/src/run-insights/core/run-retrospectives",
+          "apps/api/src/run-insights/features/run-retrospectives",
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/work-tracking/features/work-items"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["work-tracking", "run-retrospectives", "bot-hooks"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "digest": "046841d6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "digest": "31627cf5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "d4edf913",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "digest": "d9539510",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "00c1c871",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "fb229fe6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T02:33:57.836Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "f1469a83-b269-454a-a0fe-79dd35e4ff66",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

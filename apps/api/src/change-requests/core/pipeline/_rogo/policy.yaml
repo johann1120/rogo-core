@@ -1,0 +1,15 @@
+functionalAreas: [workflow]
+# Evidence: a change to the command sequence wedges every in-flight change
+# request — which is why `pnpm test:replay`, `wf.patched` and WORKFLOW_VERSION
+# exist at all (CLAUDE.md, "Workflow code edits"). The same labels are repeated
+# on `infrastructure/temporal/`, because these five fields resolve per FOLDER,
+# never per area.
+sensitivity: human-required
+rigor: full
+risk: high
+files:
+  PhaseSynthesizer.ts: { functionalAreas: [planning] }
+  base-conflict/: { functionalAreas: [base-conflicts] }
+  in-flight/: { functionalAreas: [pipeline-view] }
+  intake-result-writer.ts: { functionalAreas: [assessment] }
+  redo/: { functionalAreas: [redo] }

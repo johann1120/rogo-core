@@ -1,0 +1,14 @@
+# The reliability reporting.
+functionalAreas: [reliability]
+# FROZEN (architecture-review Phase 13): kept running, receives no new work,
+# and nothing outside these folders may import from it (the
+# `frozen-features-not-imported` depcruise rule).
+#
+# `maturity: deprecated` is repeated on every folder of this area on purpose —
+# these five fields resolve per FOLDER, never per area — and it REMOVES the L1
+# design-triage discount, which needs `mature`. So a change to frozen code gets
+# MORE design review than it would today, not less. That is deliberate: frozen
+# code is code nobody should be touching, so a change here deserves a look.
+# `risk` stays low: that is about blast radius, not about process.
+maturity: deprecated
+risk: low

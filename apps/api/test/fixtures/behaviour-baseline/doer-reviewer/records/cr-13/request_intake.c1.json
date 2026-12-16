@@ -1,0 +1,586 @@
+{
+  "id": "65b7631b-ea3f-4b60-ae5f-e2fc530b2f6c",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "request_intake",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 1,
+  "inputData": {
+    "origin": "cr-intake:9919b8ea-d7e9-4529-a110-734234561542:C1"
+  },
+  "outputData": {
+    "kind": "change",
+    "areas": [
+      {
+        "area": "pane",
+        "role": "primary",
+        "reason": "The new-item footer and its Create button live in the work item pane.",
+        "status": "existing"
+      },
+      {
+        "area": "web-ui-kit",
+        "role": "touched",
+        "reason": "Shared AssistedField under apps/web/src/shared/components/form-assist gets the restyled Accept, which the merge-conflict tool also uses.",
+        "status": "existing"
+      }
+    ],
+    "shape": "structured",
+    "payload": {
+      "areas": [
+        {
+          "area": "pane",
+          "role": "primary",
+          "reason": "The new-item footer and its Create button live in the work item pane.",
+          "status": "existing"
+        },
+        {
+          "area": "web-ui-kit",
+          "role": "touched",
+          "reason": "Shared AssistedField under apps/web/src/shared/components/form-assist gets the restyled Accept, which the merge-conflict tool also uses.",
+          "status": "existing"
+        }
+      ],
+      "scope": {
+        "in": [
+          "NewFooter in PaneFooter.tsx: disabled state, count note and jump button",
+          "WorkItemPane.tsx: pass pendingFields to the footer and block the shortcuts",
+          "AssistedField.tsx: primary-style Accept, and a way to focus it",
+          "Unit specs for the footer, the pane and AssistedField"
+        ],
+        "out": [
+          "The stored work item's SaveBar, which does not change",
+          "Disabling Create for empty required fields before the click: DW5 and DW6 keep the click-time check (decision D2)",
+          "Changes to how Assist makes suggestions"
+        ]
+      },
+      "smells": [
+        {
+          "code": "ambiguous",
+          "where": "What's needed, first bullet",
+          "excerpt": "until every suggestion is accepted (or dismissed) and the form is ready",
+          "suggestedRewrite": "Disable Create while any suggestion is waiting. Required fields are still checked when Create is clicked, as today."
+        },
+        {
+          "code": "vague_term",
+          "where": "DW4",
+          "excerpt": "stands out more than it does today",
+          "suggestedRewrite": "Accept uses the primary button style, and Dismiss stays a ghost button."
+        }
+      ],
+      "request": {
+        "kind": "change",
+        "restated": [
+          "In the New work item pane, Create must stay disabled while any Assist suggestion is still waiting, and the footer must say why.",
+          "Today a waiting suggestion replaces the field with the suggested value (AssistedField.tsx:76-82), so the draft's own value, often an empty title, is hidden.",
+          "Clicking Create then fails checkDraft, and usePaneSave tries to focus an input that is not rendered (usePaneSave.ts:145-147), which is why nothing visibly happens.",
+          "useFormAssist already exposes pendingFields, but NewFooter only disables Create while saving (PaneFooter.tsx:158).",
+          "The Accept button is a ghost button on a muted text line (AssistedField.tsx:83-96).",
+          "AssistedField is shared with the merge-conflict tool (MergeConflictTool.tsx:576), so a restyled Accept shows there too."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of RQ-17.",
+          "One web-only change request in rogo-mvp covers all six Done-when lines: the New work item footer and the shared Assist field."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "A waiting suggestion hides the input, so checkDraft fails and focusing the missing input does nothing",
+          "reason": "AssistedField renders the suggested value in place of the field, and usePaneSave focuses by id.",
+          "source": "code",
+          "decision": "Why Create seems to do nothing today",
+          "location": "apps/web/src/shared/components/form-assist/AssistedField.tsx:76"
+        },
+        {
+          "id": "D2",
+          "chosen": "Only waiting suggestions (and saving) disable Create; required fields stay checked on click",
+          "reason": "DW6 asks that Create work as today without suggestions, and today required fields are checked on click.",
+          "source": "default",
+          "decision": "What 'form is ready' means for disabling Create"
+        },
+        {
+          "id": "D3",
+          "chosen": "Topmost in the form",
+          "reason": "pendingFields is in proposal order, but a person reads the form top to bottom.",
+          "source": "default",
+          "decision": "Order used to pick the first waiting field"
+        },
+        {
+          "id": "D4",
+          "chosen": "That field's Accept button",
+          "reason": "While a suggestion is waiting, the field shows the suggested value rather than an input.",
+          "source": "default",
+          "decision": "What gets focus when jumping to a waiting field"
+        },
+        {
+          "id": "D5",
+          "chosen": "In shared AssistedField, so the merge-conflict tool gets it too",
+          "reason": "There is one component and the style stays consistent; the open question lets the requester opt out.",
+          "source": "default",
+          "decision": "Where the Accept restyle lives"
+        },
+        {
+          "id": "D6",
+          "chosen": "Mod+Enter and Mod+S do not submit",
+          "reason": "Otherwise the shortcuts would get around the disabled button.",
+          "source": "default",
+          "decision": "Keyboard shortcuts while suggestions are waiting"
+        }
+      ],
+      "constraints": [
+        {
+          "why": [
+            "AssistedField is shared with MergeConflictTool.tsx and checked by ConflictPane.spec.tsx."
+          ],
+          "constraint": "The Accept restyle must not break the merge-conflict tool, which uses the same AssistedField."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "Create disabled while suggestions wait",
+          "statement": [
+            "In the New work item pane, the Create button is disabled while at least one field has an Assist suggestion that is neither accepted nor dismissed.",
+            "The Mod+Enter and Mod+S shortcuts do not submit a new work item while a suggestion is waiting."
+          ],
+          "derivedFrom": "DW1",
+          "currentBehavior": {
+            "citation": "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx:158",
+            "description": "Create is disabled only while saving. Clicking it with a waiting suggestion fails validation without anything visible."
+          },
+          "proposedBehavior": {
+            "citation": "apps/web/src/shared/components/form-assist/useFormAssist.ts:35",
+            "description": "Create is disabled while saving or while pendingFields is non-empty."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "Given a new Request whose title and description each have a waiting suggestion, the 'Create request' button is disabled."
+            },
+            {
+              "id": "R1-AC2",
+              "shape": "invariant",
+              "criterion": "While pendingFields is non-empty, pressing Mod+Enter never sends a create request to the api."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "Footer counts waiting suggestions",
+          "statement": [
+            "While Create is disabled because suggestions are waiting, the new work item footer shows the count next to Create, as 'N suggestions to accept or dismiss' (singular for one)."
+          ],
+          "derivedFrom": "DW2",
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "With 2 waiting suggestions, the footer reads '2 suggestions to accept or dismiss'."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "example",
+              "criterion": "With 1 waiting suggestion, the footer reads '1 suggestion to accept or dismiss'."
+            },
+            {
+              "id": "R2-AC3",
+              "shape": "invariant",
+              "criterion": "With no waiting suggestions, the footer never shows the note."
+            }
+          ]
+        },
+        {
+          "id": "R3",
+          "type": "functional",
+          "title": "Note jumps to first waiting field",
+          "statement": [
+            "The footer note is a button that scrolls the form to the topmost field with a waiting suggestion and puts focus on that field's Accept button."
+          ],
+          "derivedFrom": "DW3",
+          "acceptanceCriteria": [
+            {
+              "id": "R3-AC1",
+              "shape": "example",
+              "criterion": "Given waiting suggestions on Description and Done when, clicking the note scrolls Description into view, and its Accept button has focus."
+            }
+          ]
+        },
+        {
+          "id": "R4",
+          "type": "functional",
+          "title": "Accept stands out on waiting suggestions",
+          "statement": [
+            "On a field with a waiting suggestion, Accept is a primary-style button, while Dismiss and Show current stay ghost buttons."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/web/src/shared/components/form-assist/AssistedField.tsx:87",
+            "description": "Accept is a ghost button in a muted text-xs line, styled the same as Dismiss."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R4-AC1",
+              "shape": "example",
+              "criterion": "On a title with a waiting suggestion, Accept renders with the default (primary) Button variant, and Dismiss renders as ghost."
+            }
+          ]
+        },
+        {
+          "id": "R5",
+          "type": "functional",
+          "title": "Create works once suggestions are settled",
+          "statement": [
+            "Once no suggestion is waiting, Create is enabled and creates the work item.",
+            "With no suggestions at all, Create behaves exactly as it does today, including the click-time checks of required fields."
+          ],
+          "derivedFrom": "DW5, DW6",
+          "acceptanceCriteria": [
+            {
+              "id": "R5-AC1",
+              "shape": "example",
+              "criterion": "Given one waiting title suggestion, accepting it enables Create, and clicking Create creates the work item with the accepted title."
+            },
+            {
+              "id": "R5-AC2",
+              "shape": "example",
+              "criterion": "With no suggestions and an empty title, clicking Create shows the title error and focuses the title, as today."
+            }
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "requester",
+          "blocking": false,
+          "question": "Should the primary-style Accept also show in the merge-conflict tool, or only in the work item pane?"
+        }
+      ]
+    },
+    "summary": "Request intake: proceed — 5 requirement(s), kind change",
+    "verdict": "proceed",
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/requirements.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/decisions.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/facts.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/scope.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/areas.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/open-questions.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/assessment/constraints.md"
+    ],
+    "factSheet": {
+      "crSlug": "new-work-item-block-create-while-assist-suggestions-are-waiting-",
+      "crTitle": "New work item: block Create while Assist suggestions are waiting, and say so",
+      "crNumber": 13,
+      "pathTokens": [
+        {
+          "token": "PaneFooter.tsx",
+          "exists": false
+        }
+      ],
+      "priorCrDocs": [
+        "CR-1-header-tenant-switcher-stop-showing-the-customer-name-on-product",
+        "CR-12-review-follow-ups-get-a-model-written-plain-title-and-summary-ra",
+        "CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-",
+        "CR-2-declutter-the-change-request-page-s-step-card-and-redo-history",
+        "CR-3-size-pages-from-the-shared-layout-so-they-fit-the-browser-window",
+        "CR-6-model-uses-move-the-page-intro-behind-a-help-button-beside-the-h",
+        "CR-8-add-end-as-the-last-line-of-readme-md",
+        "CR-9-proposals-open-in-a-list-and-detail-dialog-from-a-header-count"
+      ],
+      "worktreePath": "/srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-13-new-work-item-block-create-while-assist-suggestions-are-waiting-",
+      "testFileCount": 1858,
+      "testFramework": "@playwright/test",
+      "repositoryName": "rogo-mvp",
+      "ownerSelectedAreas": ["pane", "web-ui-kit"],
+      "topLevelFileCounts": {
+        ".": 29,
+        "apps": 5007,
+        "_docs": 83,
+        "_rogo": 1915,
+        ".codex": 1,
+        ".husky": 1,
+        "docker": 37,
+        "skills": 8,
+        ".claude": 2,
+        "scripts": 62,
+        "packages": 234,
+        "eslint-rules": 7,
+        "harness-runtimes": 19
+      }
+    },
+    "submitted": {
+      "areas": [
+        {
+          "area": "pane",
+          "role": "primary",
+          "reason": "The new-item footer and its Create button live in the work item pane.",
+          "status": "existing"
+        },
+        {
+          "area": "web-ui-kit",
+          "role": "touched",
+          "reason": "Shared AssistedField under apps/web/src/shared/components/form-assist gets the restyled Accept, which the merge-conflict tool also uses.",
+          "status": "existing"
+        }
+      ],
+      "scope": {
+        "in": [
+          "NewFooter in PaneFooter.tsx: disabled state, count note and jump button",
+          "WorkItemPane.tsx: pass pendingFields to the footer and block the shortcuts",
+          "AssistedField.tsx: primary-style Accept, and a way to focus it",
+          "Unit specs for the footer, the pane and AssistedField"
+        ],
+        "out": [
+          "The stored work item's SaveBar, which does not change",
+          "Disabling Create for empty required fields before the click: DW5 and DW6 keep the click-time check (decision D2)",
+          "Changes to how Assist makes suggestions"
+        ]
+      },
+      "smells": [
+        {
+          "code": "ambiguous",
+          "where": "What's needed, first bullet",
+          "excerpt": "until every suggestion is accepted (or dismissed) and the form is ready",
+          "suggestedRewrite": "Disable Create while any suggestion is waiting. Required fields are still checked when Create is clicked, as today."
+        },
+        {
+          "code": "vague_term",
+          "where": "DW4",
+          "excerpt": "stands out more than it does today",
+          "suggestedRewrite": "Accept uses the primary button style, and Dismiss stays a ghost button."
+        }
+      ],
+      "request": {
+        "kind": "change",
+        "restated": [
+          "In the New work item pane, Create must stay disabled while any Assist suggestion is still waiting, and the footer must say why.",
+          "Today a waiting suggestion replaces the field with the suggested value (AssistedField.tsx:76-82), so the draft's own value, often an empty title, is hidden.",
+          "Clicking Create then fails checkDraft, and usePaneSave tries to focus an input that is not rendered (usePaneSave.ts:145-147), which is why nothing visibly happens.",
+          "useFormAssist already exposes pendingFields, but NewFooter only disables Create while saving (PaneFooter.tsx:158).",
+          "The Accept button is a ghost button on a muted text line (AssistedField.tsx:83-96).",
+          "AssistedField is shared with the merge-conflict tool (MergeConflictTool.tsx:576), so a restyled Accept shows there too."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of RQ-17.",
+          "One web-only change request in rogo-mvp covers all six Done-when lines: the New work item footer and the shared Assist field."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "A waiting suggestion hides the input, so checkDraft fails and focusing the missing input does nothing",
+          "reason": "AssistedField renders the suggested value in place of the field, and usePaneSave focuses by id.",
+          "source": "code",
+          "decision": "Why Create seems to do nothing today",
+          "location": "apps/web/src/shared/components/form-assist/AssistedField.tsx:76"
+        },
+        {
+          "id": "D2",
+          "chosen": "Only waiting suggestions (and saving) disable Create; required fields stay checked on click",
+          "reason": "DW6 asks that Create work as today without suggestions, and today required fields are checked on click.",
+          "source": "default",
+          "decision": "What 'form is ready' means for disabling Create"
+        },
+        {
+          "id": "D3",
+          "chosen": "Topmost in the form",
+          "reason": "pendingFields is in proposal order, but a person reads the form top to bottom.",
+          "source": "default",
+          "decision": "Order used to pick the first waiting field"
+        },
+        {
+          "id": "D4",
+          "chosen": "That field's Accept button",
+          "reason": "While a suggestion is waiting, the field shows the suggested value rather than an input.",
+          "source": "default",
+          "decision": "What gets focus when jumping to a waiting field"
+        },
+        {
+          "id": "D5",
+          "chosen": "In shared AssistedField, so the merge-conflict tool gets it too",
+          "reason": "There is one component and the style stays consistent; the open question lets the requester opt out.",
+          "source": "default",
+          "decision": "Where the Accept restyle lives"
+        },
+        {
+          "id": "D6",
+          "chosen": "Mod+Enter and Mod+S do not submit",
+          "reason": "Otherwise the shortcuts would get around the disabled button.",
+          "source": "default",
+          "decision": "Keyboard shortcuts while suggestions are waiting"
+        }
+      ],
+      "constraints": [
+        {
+          "why": [
+            "AssistedField is shared with MergeConflictTool.tsx and checked by ConflictPane.spec.tsx."
+          ],
+          "constraint": "The Accept restyle must not break the merge-conflict tool, which uses the same AssistedField."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "Create disabled while suggestions wait",
+          "statement": [
+            "In the New work item pane, the Create button is disabled while at least one field has an Assist suggestion that is neither accepted nor dismissed.",
+            "The Mod+Enter and Mod+S shortcuts do not submit a new work item while a suggestion is waiting."
+          ],
+          "derivedFrom": "DW1",
+          "currentBehavior": {
+            "citation": "apps/web/src/work-tracking/features/work-items/PaneFooter.tsx:158",
+            "description": "Create is disabled only while saving. Clicking it with a waiting suggestion fails validation without anything visible."
+          },
+          "proposedBehavior": {
+            "citation": "apps/web/src/shared/components/form-assist/useFormAssist.ts:35",
+            "description": "Create is disabled while saving or while pendingFields is non-empty."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "Given a new Request whose title and description each have a waiting suggestion, the 'Create request' button is disabled."
+            },
+            {
+              "id": "R1-AC2",
+              "shape": "invariant",
+              "criterion": "While pendingFields is non-empty, pressing Mod+Enter never sends a create request to the api."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "Footer counts waiting suggestions",
+          "statement": [
+            "While Create is disabled because suggestions are waiting, the new work item footer shows the count next to Create, as 'N suggestions to accept or dismiss' (singular for one)."
+          ],
+          "derivedFrom": "DW2",
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "With 2 waiting suggestions, the footer reads '2 suggestions to accept or dismiss'."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "example",
+              "criterion": "With 1 waiting suggestion, the footer reads '1 suggestion to accept or dismiss'."
+            },
+            {
+              "id": "R2-AC3",
+              "shape": "invariant",
+              "criterion": "With no waiting suggestions, the footer never shows the note."
+            }
+          ]
+        },
+        {
+          "id": "R3",
+          "type": "functional",
+          "title": "Note jumps to first waiting field",
+          "statement": [
+            "The footer note is a button that scrolls the form to the topmost field with a waiting suggestion and puts focus on that field's Accept button."
+          ],
+          "derivedFrom": "DW3",
+          "acceptanceCriteria": [
+            {
+              "id": "R3-AC1",
+              "shape": "example",
+              "criterion": "Given waiting suggestions on Description and Done when, clicking the note scrolls Description into view, and its Accept button has focus."
+            }
+          ]
+        },
+        {
+          "id": "R4",
+          "type": "functional",
+          "title": "Accept stands out on waiting suggestions",
+          "statement": [
+            "On a field with a waiting suggestion, Accept is a primary-style button, while Dismiss and Show current stay ghost buttons."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/web/src/shared/components/form-assist/AssistedField.tsx:87",
+            "description": "Accept is a ghost button in a muted text-xs line, styled the same as Dismiss."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R4-AC1",
+              "shape": "example",
+              "criterion": "On a title with a waiting suggestion, Accept renders with the default (primary) Button variant, and Dismiss renders as ghost."
+            }
+          ]
+        },
+        {
+          "id": "R5",
+          "type": "functional",
+          "title": "Create works once suggestions are settled",
+          "statement": [
+            "Once no suggestion is waiting, Create is enabled and creates the work item.",
+            "With no suggestions at all, Create behaves exactly as it does today, including the click-time checks of required fields."
+          ],
+          "derivedFrom": "DW5, DW6",
+          "acceptanceCriteria": [
+            {
+              "id": "R5-AC1",
+              "shape": "example",
+              "criterion": "Given one waiting title suggestion, accepting it enables Create, and clicking Create creates the work item with the accepted title."
+            },
+            {
+              "id": "R5-AC2",
+              "shape": "example",
+              "criterion": "With no suggestions and an empty title, clicking Create shows the title error and focuses the title, as today."
+            }
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "requester",
+          "blocking": false,
+          "question": "Should the primary-style Accept also show in the merge-conflict tool, or only in the work item pane?"
+        }
+      ]
+    },
+    "contractId": "request_intake@1",
+    "openQuestions": 1,
+    "requirementIds": ["R1", "R2", "R3", "R4", "R5"]
+  },
+  "errorMessage": null,
+  "correlationId": null,
+  "deliveredSha": "1b1a1bece240dfad94a450fda4894c6c42302293",
+  "startedAt": "2026-11-03T02:18:51.693Z",
+  "completedAt": "2026-11-03T02:18:51.693Z",
+  "createdAt": "2026-11-03T02:18:51.694Z",
+  "submitAttempts": null,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": null,
+  "headAtStart": null,
+  "timing": null,
+  "caps": null,
+  "trigger": null,
+  "documentsDelivered": null,
+  "deploySha": null,
+  "taskQueue": null,
+  "captureReadyAt": "2026-11-03T02:18:54.096Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

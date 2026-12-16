@@ -1,0 +1,93 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`gate history in the prompt > design gate — a design reviewer in cycle 2, no Now 1`] = `
+"## Gate history — attempt 2
+
+Every earlier round of this gate (Design review), oldest first: what the producer delivered and what each reviewer decided. These are digests of the submitted results, not the sessions — the full outputs are in \`_rogo/change-requests/CR-1-readme/steps/\`.
+
+### Cycle 1 (latest)
+solution_architect: Change the summary string in place.
+  Components: Summary formatter (modified)
+design_review_l1: REVISE
+  - [must_fix] design#approach
+    The retry has no bound.
+    Name the bound and where it is enforced."
+`;
+
+exports[`gate history in the prompt > phase gate — a code reviewer in cycle 1 is told the verification that ran before it 1`] = `
+"## Gate history — attempt 1
+
+The first round of this gate (Code review): there is no earlier round. What the gate has already established about the work you are reviewing, from its own records:
+
+### Verification — this round (cycle 1), run before you (from its result, not from any report)
+local_verification: pass
+  $ npm run typecheck (exit 0)
+  $ npm run test (exit 0)
+  These checks already passed on the worktree you are reviewing. Do not run them again to confirm it; run a check only to establish a finding of your own.
+
+### Now — uncommitted in this phase (from git, not from any report)
+  M README.md     +2 −0
+  M biome.json    +1 −0
+  M package.json  +1 −1"
+`;
+
+exports[`gate history in the prompt > phase gate — a code reviewer in cycle 2 sees round 1 in full, and Now 1`] = `
+"## Gate history — attempt 2
+
+Every earlier round of this gate (Code review), oldest first: what the producer delivered and what each reviewer decided. These are digests of the submitted results, not the sessions — the full outputs are in \`_rogo/change-requests/CR-1-readme/steps/\`.
+
+### Cycle 1 (latest)
+developer: Added the README line.
+  Reported: README.md, package.json
+local_verification: pass
+code_review_l2: REVISE
+  - [major] package.json:33 (design_fit, static_confirmed)
+    The pretest hook is out of scope.
+    Drop the hunk.
+
+### Verification — this round (cycle 2), run before you (from its result, not from any report)
+local_verification: pass
+  The repository's checks already passed on the worktree you are reviewing. Do not run them again to confirm it; run a check only to establish a finding of your own.
+
+### Now — uncommitted in this phase (from git, not from any report)
+  M README.md     +2 −0
+  M biome.json    +1 −0
+  M package.json  +1 −1"
+`;
+
+exports[`gate history in the prompt > phase gate — the round-3 developer: history of both rounds, the newest comments once, and Now 1`] = `
+"## Gate history — attempt 3
+
+Every earlier round of this gate (Code review), oldest first: what the producer delivered and what each reviewer decided. These are digests of the submitted results, not the sessions — the full outputs are in \`_rogo/change-requests/CR-1-readme/steps/\`.
+
+### Cycle 1
+developer: Added the README line.
+  Reported: README.md, package.json
+local_verification: pass
+code_review_l2: REVISE
+  - [major] package.json:33 — The pretest hook is out of scope.
+
+### Cycle 2 (latest — the Review Comments below are the ask, verbatim)
+developer: Dropped the hunk from the report.
+  Reported: README.md, biome.json
+local_verification: pass
+code_review_l2: REVISE
+  - [major] package.json:33 — package.json still carries the pretest hook.
+
+### Now — uncommitted in this phase (from git, not from any report)
+  M README.md     +2 −0
+  M biome.json    +1 −0
+  M package.json  +1 −1"
+`;
+
+exports[`gate history in the prompt > plan gate — the release planner in cycle 2 1`] = `
+"## Gate history — attempt 2
+
+Every earlier round of this gate (Plan review), oldest first: what the producer delivered and what each reviewer decided. These are digests of the submitted results, not the sessions — the full outputs are in \`_rogo/change-requests/CR-1-readme/steps/\`.
+
+### Cycle 1 (latest — the Review Comments below are the ask, verbatim)
+release_planner: Change the summary wording at its single call site and pin it with a test.
+  Phases: P1 Deliver the whole change in one phase
+plan_review_l1: REVISE
+  - [must_fix] P1 — P1 cannot be verified alone."
+`;

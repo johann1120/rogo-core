@@ -1,0 +1,10 @@
+functionalAreas: [documents]
+# Evidence: every target repository authors `_rogo/` against these schemas, so a
+# shape change breaks repositories outside this one — that is what
+# contractSurface means.
+contractSurface: true
+risk: medium
+files:
+  _rogo/policy.yaml: { functionalAreas: [code-map] }
+  code-map-driven-governance/: { functionalAreas: [code-map] }
+  design-decision-driven-governance/: { functionalAreas: [design-decisions] }

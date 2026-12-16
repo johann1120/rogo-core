@@ -1,0 +1,68 @@
+{
+  "mcpServers": {
+    "rogo-local": {
+      "command": "pnpm",
+      "args": [
+        "--silent",
+        "--filter",
+        "@rogo/api",
+        "exec",
+        "tsx",
+        "src/platform/features/mcp/editor/cli.ts",
+        "serve",
+        "--env",
+        "local",
+        "--client",
+        "claude_code"
+      ]
+    },
+    "rogo-local-auth": {
+      "command": "pnpm",
+      "args": [
+        "--silent",
+        "--filter",
+        "@rogo/api",
+        "exec",
+        "tsx",
+        "src/platform/features/mcp/editor/cli.ts",
+        "serve",
+        "--env",
+        "local-auth",
+        "--client",
+        "claude_code"
+      ]
+    },
+    "rogo-develop": {
+      "command": "pnpm",
+      "args": [
+        "--silent",
+        "--filter",
+        "@rogo/api",
+        "exec",
+        "tsx",
+        "src/platform/features/mcp/editor/cli.ts",
+        "serve",
+        "--env",
+        "develop",
+        "--client",
+        "claude_code"
+      ]
+    },
+    "rogo-prod": {
+      "command": "pnpm",
+      "args": [
+        "--silent",
+        "--filter",
+        "@rogo/api",
+        "exec",
+        "tsx",
+        "src/platform/features/mcp/editor/cli.ts",
+        "serve",
+        "--env",
+        "prod",
+        "--client",
+        "claude_code"
+      ]
+    }
+  }
+}

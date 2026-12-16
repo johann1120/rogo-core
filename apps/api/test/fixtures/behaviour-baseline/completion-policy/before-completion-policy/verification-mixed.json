@@ -1,0 +1,75 @@
+{
+  "source": {
+    "delivery": "cr-23-shaped-readme-only",
+    "plan": "P1/S1: README.md",
+    "tree": "readme-one-line",
+    "generation": 1
+  },
+  "disposition": "phase-2",
+  "input": {
+    "packageManager": "pnpm",
+    "checks": [
+      {
+        "name": "check",
+        "command": "pnpm check",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "src/unrelated.ts: diagnostic suggestion",
+        "environmentFailure": "immutable base lacks the executable"
+      },
+      {
+        "name": "lint",
+        "command": "pnpm lint",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "README.md: lint failure"
+      }
+    ]
+  },
+  "completion": {
+    "checkId": "developer.repo-checks-pass",
+    "message": "The repository's own checks fail on your change:\n\n$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion\n\n$ pnpm lint (exit 1)\nREADME.md: lint failure\n\nFix these in the worktree and run the failing commands yourself until they pass. Then call `submit_file_changes` again so the report lists every file you changed."
+  },
+  "managed": {
+    "status": "success",
+    "outputData": {
+      "shape": "system_result",
+      "summary": "verification failed",
+      "decision": "rejected",
+      "comments": "$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion\n\n$ pnpm lint (exit 1)\nREADME.md: lint failure",
+      "packageManager": "pnpm",
+      "checks": [
+        {
+          "name": "check",
+          "command": "pnpm check",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "src/unrelated.ts: diagnostic suggestion",
+          "environmentFailure": "immutable base lacks the executable"
+        },
+        {
+          "name": "lint",
+          "command": "pnpm lint",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "README.md: lint failure"
+        }
+      ]
+    },
+    "artifacts": []
+  },
+  "invocations": [
+    {
+      "consumer": "completion",
+      "options": {
+        "timeoutMs": 300000
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "changeRequestId": "cr-23-shaped"
+      }
+    }
+  ]
+}

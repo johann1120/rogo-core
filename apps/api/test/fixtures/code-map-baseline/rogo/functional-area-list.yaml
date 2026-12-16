@@ -1,0 +1,610 @@
+# Rogo's functional areas: the one central list (skills/rogo-code-map/schema.md).
+# Every functional area is defined here: id, name, purpose, parent. A folder's
+# _rogo/policy.yaml only points at these ids and sets the rules for touching its code.
+# A renamed or split id stays under `formerly`, so an old id still resolves.
+functionalAreas:
+  - id: work-tracking
+    name: Work tracking
+    purpose: Work items from Initiative to Bug, their order and readiness, the Work Items screen, attachments and the assistant conversation about a target.
+    formerly: [deciding-what-to-build]
+  - id: work-items
+    name: Work items
+    purpose: Adding, editing and deleting Initiatives, Epics, Requests, Bugs and Tech debt, with their numbers, links, proposals and stores.
+    parent: work-tracking
+    formerly: [epic-promotion, tracking-the-work, work-item-numbers, work-item-records]
+  - id: model-aids
+    name: Work item model aids
+    purpose: Model aids beside a work item, such as similar work and suggested functional areas.
+    parent: work-items
+    formerly: [work-item-model-aids]
+  - id: work-order
+    name: Work order and readiness
+    purpose: The order work runs in, what comes after what and whether an item is ready, and a work item's change requests in that order.
+    parent: work-tracking
+    formerly: [comes-after-and-readiness, epic-change-request-order, work-item-change-request-section]
+  - id: work-items-screen
+    name: The Work Items screen
+    purpose: The browser screen for work items and work-item proposals, its list and its editing pane.
+    parent: work-tracking
+    formerly: [the-work-items-screen, who-a-change-belongs-to, work-item-proposals]
+  - id: work-items-list
+    name: Work items list
+    purpose: One list of a customer's work items and bot proposals, grouped by kind, with its toolbar and filters.
+    parent: work-items-screen
+    formerly: [work-item-list]
+  - id: pane
+    name: Work item pane
+    purpose: Adding and editing a work item beside the list, with its properties, text, attachments, related items, order and assistant.
+    parent: work-items-screen
+    formerly: [proposal-and-assistant-panels, work-item-editor, work-item-org-path]
+  - id: attachments
+    name: Attachments
+    purpose: Files pasted, dropped or picked into a text field, checked, stored once per customer, linked to their owner, read back behind auth and swept when unlinked.
+    parent: work-tracking
+    formerly: [attachment-api, attachment-links, attachment-paste-drop, attachment-sweep]
+  - id: target-chat
+    name: Target chat
+    purpose: A conversation with the assistant about a target such as a form or a work item, its proposals checked against the target field by field.
+    parent: work-tracking
+    formerly: [form-and-work-item-targets, idle-conversation-cleanup, talking-to-a-target, target-conversation-start, target-proposal-checks]
+  - id: change-requests
+    name: Change requests
+    purpose: A change request from intake to merge, through design, planning, implementation and review, run as a durable workflow and shown on its page.
+    formerly: [keeping-a-change-moving, running-a-change]
+  - id: intake
+    name: Intake
+    purpose: Turning a work item into the change requests that do it, with the analyst's assessment and the gates on its proposals.
+    parent: change-requests
+  - id: cr-intake
+    name: Change request intake
+    purpose: The intake analyst's conversation on a work item, its proposals, versions and approval, which creates, links and starts the change requests.
+    parent: intake
+    formerly: [change-request-origin, epic-plan-proposal-gate, epic-plan-rework, epic-plan-view, intake-conversation-views, intake-proposal-approval, intake-proposal-gate, intake-record, intake-start, intakes-in-flight, keeping-a-change-moving, planning-an-epic, shaping-change-requests]
+  - id: assessment
+    name: Intake assessment
+    purpose: The analyst's assessment of a request, its functional-area classification and the assessment gate.
+    parent: intake
+    formerly: [analyst-assessment, assessment-gate, filing-a-request, functional-area-classification, request-draft-from-file, the-intake-assessment]
+  - id: design
+    name: Design
+    purpose: Designing a change, from triage and depth to the solution design and its review, with adopted assumptions and assurance levels.
+    parent: change-requests
+    formerly: [adopted-design-assumptions]
+  - id: solution-design
+    name: Solution design
+    purpose: Design triage, the solution design and the solution architect step, with the high-level design and its diagrams on the change request page.
+    parent: design
+    formerly: [design-depth-and-assurance, designing-the-change, designing-the-solution, solution-architect-step, solution-design-step]
+  - id: design-review
+    name: Design review
+    purpose: Reviewing a design at levels L1 to L3 and in the browser, with lenses, redlines and dispositions.
+    parent: design
+    formerly: [design-review-levels, design-review-redline, designing-the-change, reviewing-the-design]
+  - id: planning
+    name: Planning
+    purpose: Slicing an accepted design into phases, the release plan, plan review, cross-phase checks and the plan progress on the page.
+    parent: change-requests
+    formerly: [change-request-stage-strip, cross-phase-consistency-check, keeping-a-change-moving, phase-plan-rendering, plan-progress-panel, plan-review-step, planning-the-work, planning-triage-step, release-plan-step]
+  - id: implementation
+    name: Implementation
+    purpose: The developer step implementing a phase in a worktree, and the verification step running the repository's own gates.
+    parent: change-requests
+    formerly: [change-request-worktrees, developer-and-verification-panels, phase-implementation-agent, verification-step, writing-the-code]
+  - id: review-and-ship
+    name: Review and ship
+    purpose: Code review, refutation, the whole-change reviewer, preview deploys, integration review and closing with a pull request.
+    parent: change-requests
+    formerly: [code-review-levels, designing-the-change, phase-commit-and-pull-request, preview-and-integration-review, review-finding-refutation, review-gate-override, reviewing-and-shipping, whole-change-reviewer]
+  - id: base-conflicts
+    name: Base conflicts
+    purpose: Checking that a change still merges into its moving target branch, and resolving conflicts with model proposals and a person's decision.
+    parent: review-and-ship
+    formerly: [applied-conflict-resolution, branch-merge-check, conflict-hunk-proposals, keeping-a-change-moving, merge-conflicts, merge-resolution-step-panel, target-branch-base-moves]
+  - id: workflow
+    name: Change workflow
+    purpose: The change request's state machine and pipeline, what runs next and why a change parked, cancelled or blocked.
+    parent: change-requests
+    formerly: [change-request-start-gateway, gate-cycle-round-budget, next-step-and-blockers]
+  - id: temporal
+    name: Temporal workflows
+    purpose: The Temporal workflows and activities that run a change request durably, and their recorded histories.
+    parent: workflow
+    formerly: [durable-temporal-workflow, keeping-a-change-moving, the-change-workflow, workflow-history-replay, workflow-version-task-queues]
+  - id: pipeline-view
+    name: Pipeline view
+    purpose: The facts the pipeline reads about change requests in flight.
+    parent: workflow
+    formerly: [keeping-a-change-moving, line-positions-and-waits, watching-it-happen, watching-the-work, your-turn-and-stuck-queues]
+  - id: redo
+    name: Redo
+    purpose: Redoing a step from a chosen point, with a preview of what resets and the history of redo requests.
+    parent: workflow
+    formerly: [keeping-a-change-moving, redo-request-history, redo-with-reset-preview, redoing-a-step]
+  - id: human-loop
+    name: Human loop
+    purpose: Waiting for a person, reconciling what they did in git and on GitHub, and the GitHub webhook routes.
+    parent: workflow
+    formerly: [being-asked-while-it-runs, github-app-and-webhooks, structured-step-finalization, waiting-for-a-person]
+  - id: activities
+    name: Activities
+    purpose: The catalog of step activities, their records, outputs, panels, deliverables and documents, and the Activities admin page.
+    parent: change-requests
+    formerly: [activity-definition-contract, activity-deliverable-spec, activity-records-and-prior-outputs, step-documents-and-files]
+  - id: structured-contract
+    name: Structured contract
+    purpose: The typed contract every step's output must meet, with rejection hints and shape repair.
+    parent: activities
+    formerly: [rejection-hint-and-shape-repair, step-contracts, typed-output-contract]
+  - id: gate-history
+    name: Gate history
+    purpose: The history of gate rounds that every producer and reviewer step opens with.
+    parent: activities
+    formerly: [gate-round-history]
+  - id: execution
+    name: Step execution
+    purpose: "Running a step's agent: gathering its context, resolving its prompt, parsing its output and guarding against false success."
+    parent: activities
+    formerly: [executing-a-step, step-agent-execution, step-agent-tools]
+  - id: cr-page
+    name: Change request page
+    purpose: The change request routes, record and snapshot, and its page in the browser with list, live view and controls.
+    parent: change-requests
+    formerly: [change-request-problem-banner, change-request-record-and-snapshot]
+  - id: cr-list
+    name: Change request list
+    purpose: The list of change requests with its table and filters.
+    parent: cr-page
+    formerly: [change-request-list-and-page]
+  - id: live-view
+    name: Live view
+    purpose: "The live view of a change request: the step rail, the workflow diagram, the detail panel and the live snapshot."
+    parent: cr-page
+    formerly: [change-request-live-view]
+  - id: controls
+    name: Change request controls
+    purpose: Starting, cancelling, pausing, resuming and parking a change request from its page.
+    parent: cr-page
+    formerly: [change-request-controls]
+  - id: cr-test-rig
+    name: The cr:test rig
+    purpose: The test rig that drives change requests through the real pipeline, with scenarios, seeds and the regression pipeline.
+    parent: change-requests
+    formerly: [cr-drive-smoke, cr-test-scenario-runs, cr-test-seeds, live-intake-runs, regression-pipeline, running-and-deploying-rogo, the-cr-test-rig]
+  - id: decide
+    name: Decide
+    purpose: Questions answered by a decision model, logged with their purpose, and the actions taken on them.
+    parent: change-requests
+    formerly: [choice-score-yes-no-questions, deciding-with-a-model, decision-answer-log, decision-labels-and-thresholds, watching-it-happen]
+  - id: park-triage
+    name: Park triage
+    purpose: The suggestion beside a parked change request, and the one automatic resume of a park that failed on its own.
+    parent: decide
+    formerly: [automatic-park-resume, decision-model-pilots, park-triage-suggestion, the-act-switches, the-agent-loop-checks, the-gate-comment-ledger]
+  - id: gate-ledger
+    name: Gate ledger
+    purpose: A gate's items still open from earlier rounds, judged against each new delivery.
+    parent: decide
+    formerly: [still-open-gate-items]
+  - id: agent-loop
+    name: Agent loop checks
+    purpose: Judging a headless run's commands and file writes, and telling a turn that did not deliver from a provider error.
+    parent: decide
+    formerly: [command-and-write-judging, provider-error-detection]
+  - id: agent-execution
+    name: Agent execution
+    purpose: "The agents that run steps: their definitions, execution profiles, code harnesses, sessions, interactive tickets, assignments and traces."
+  - id: agents
+    name: Agents
+    purpose: Agent definitions, their configuration and budgets, the agent factory and the Agents admin page.
+    parent: agent-execution
+    formerly: [agents-and-activities-pages, code-harnesses]
+  - id: execution-profiles
+    name: Execution profiles
+    purpose: The profile catalog that sets each step's mode, harness, model, effort and caps.
+    parent: agent-execution
+    formerly: [execution-profile-catalog, step-session-modes]
+  - id: harnesses
+    name: Code harnesses
+    purpose: The code harnesses an agent runs in, their launch profiles, runtimes and model request pricing.
+    parent: agent-execution
+    formerly: [model-request-pricing]
+  - id: acp
+    name: ACP harness base
+    purpose: The shared Agent Client Protocol session and headless runner that every ACP harness uses.
+    parent: harnesses
+    formerly: [acp-harnesses]
+  - id: claude-code
+    name: Claude Code harness
+    purpose: Claude Code on its own SDK, headless and as a hosted session.
+    parent: harnesses
+    formerly: [claude-code-harness]
+  - id: dsh
+    name: dsh harness
+    purpose: The DeepSeek Harness launch profile and its pinned runtime.
+    parent: harnesses
+    formerly: [pinned-harness-runtimes]
+  - id: codex
+    name: Codex harness
+    purpose: The Codex launch profile and its pinned runtime.
+    parent: harnesses
+  - id: grok
+    name: Grok harness
+    purpose: The Grok launch profile and its pinned runtime.
+    parent: harnesses
+  - id: record-replay
+    name: Record and replay harness
+    purpose: Recording a harness run and replaying it without a model.
+    parent: harnesses
+    formerly: [harness-record-replay]
+  - id: sessions
+    name: Agent sessions
+    purpose: Hosted and user sessions with an agent, their event log, replay and the session pages in the browser.
+    parent: agent-execution
+    formerly: [agent-output-streaming, answering-a-live-session, being-asked-while-it-runs, dead-session-detection, live-session-answering, session-event-replay, user-session-own-editor]
+  - id: interactive-tickets
+    name: Interactive tickets
+    purpose: Tickets that ask a person to answer a step, their doneness derived from git, deep links and the editor's unix account.
+    parent: agent-execution
+    formerly: [editor-unix-accounts, git-derived-ticket-doneness, ticket-deep-link, ticket-projection-rebuild]
+  - id: assignments
+    name: Step assignments
+    purpose: Assigning an agent to a step per repository or per change request, and resolving the effective agent.
+    parent: agent-execution
+    formerly: [step-agent-assignments]
+  - id: traces
+    name: Agent traces
+    purpose: Every turn, tool call and token of an agent run, redacted and retained, with its evaluation lanes.
+    parent: agent-execution
+    formerly: [agent-behaviour-drift-report, agent-trace, golden-trace-judge]
+  - id: dispatch
+    name: Dispatch
+    purpose: Deciding what runs next across a customer's work, admitting starts, showing work in flight and grouping repositories into capabilities.
+    formerly: [coordinating-work-in-flight]
+  - id: dispatcher
+    name: Dispatcher
+    purpose: The Dispatcher that finds runnable drafts, overlaps and out-of-date work, starts them on its own and reports its marks.
+    parent: dispatch
+    formerly: [dispatcher-auto-start, dispatcher-report-and-marks, dispatching-the-work, next-runnable-drafts, out-of-date-judgement, overlap-detection, watching-it-happen]
+  - id: start-admission
+    name: Start admission
+    purpose: Whether a change request may start now, holds and refusals, and the reason shown when it may not.
+    parent: dispatch
+  - id: in-flight
+    name: Work in flight
+    purpose: "The Dashboard: the line of change requests, your turn and stuck, live refresh and functional areas touched by open work."
+    parent: dispatch
+    formerly: [dashboard-functional-areas, dashboard-line, dashboard-live-refresh, dashboard-your-turn-and-stuck, the-dashboard-screen]
+  - id: capabilities
+    name: Capabilities
+    purpose: Capabilities that group functional areas across a customer's repositories, their suggestions and the Capabilities page.
+    parent: dispatch
+    formerly: [capabilities-across-repositories, capabilities-page, capability-per-map-branch, capability-suggestions, customer-capabilities, grouping-functional-areas]
+  - id: governance
+    name: Governance
+    purpose: "What a target repository authors to govern Rogo: its code map, its control documents, its design decisions and co-change history."
+    formerly: [the-repositorys-rules]
+  - id: code-map
+    name: Code map
+    purpose: The functional-area list and folder policies, their compiler, lint and labels, read scope, scope verdicts and the /rogo-* skills.
+    parent: governance
+    formerly: [code-map-format, code-map-lint-and-skills, commit-scope-verdict, functional-area-correction, functional-area-index, map-proposal-promotion, telling-rogo-your-rules, the-code-map, tooling-exclusion-check]
+  - id: documents
+    name: Control documents
+    purpose: The repository's control documents, selected and delivered into a step's prompt, and their lint.
+    parent: governance
+    formerly: [conformance-and-attestation-rules, control-document-delivery, control-documents-and-decisions, designing-the-change, documents-lint-and-skill, telling-rogo-your-rules]
+  - id: design-decisions
+    name: Design decisions
+    purpose: Design decisions recorded under _rogo/decisions/ and read back as decision memory.
+    parent: governance
+    formerly: [design-decision-records]
+  - id: co-change
+    name: Co-change history
+    purpose: Files that historically changed together, read from git log as advice to a design.
+    parent: governance
+    formerly: [historical-co-change-input]
+  - id: models
+    name: Models
+    purpose: The model providers and subscriptions Rogo calls, which model answers each purpose, and asking a model a question.
+    formerly: [models-and-decisions]
+  - id: providers
+    name: Model providers
+    purpose: Provider routes and keys, presets, model discovery and probing, request pricing and the Providers admin page.
+    parent: models
+    formerly: [provider-model-discovery, provider-route-check, provider-routes-and-keys, providers-and-subscriptions-pages]
+  - id: subscriptions
+    name: Subscriptions
+    purpose: Subscriptions with their logins, slots, usage and fallback chains, and the Subscriptions admin page.
+    parent: models
+    formerly: [subscription-slots-and-fallbacks]
+  - id: model-uses
+    name: Model uses
+    purpose: Which model answers each purpose and what happens when it cannot, with the Model uses admin page.
+    parent: models
+    formerly: [model-uses-admin-page, model-uses-catalog]
+  - id: ask
+    name: Ask a model
+    purpose: Asking a model a question or for suggestions beside a form, with what each question cost and how it went.
+    parent: models
+    formerly: [asking-a-model, form-field-suggestions, question-cost-and-outcome]
+  - id: run-insights
+    name: Run insights
+    purpose: "The record of each run and what is learned from it: audits, analysis, retrospectives and the hooks and tools bots use."
+    formerly: [learning-from-runs]
+  - id: run-record
+    name: Run record
+    purpose: Capturing each attempt and sealing a change request's final record, stored by digest, with snapshots of unfinished runs.
+    parent: run-insights
+    formerly: [attempt-capture, digest-part-store, final-record-sealing, in-flight-record-snapshot, recording-runs]
+  - id: run-audit
+    name: Run audit
+    purpose: Checks over a run's record for documents, gates, steps, cost and gaps, with the Run audit panel and dashboards.
+    parent: run-insights
+    formerly: [auditing-runs, cost-failover-and-gap-checks, document-audit-checks, evidence-plane, gate-and-step-audit-checks, run-audit-panel-and-dashboards]
+  - id: run-analysis
+    name: Run analysis
+    purpose: Rule checks and model questions over a run's record and code, conversations about a run and the kinds registry.
+    parent: run-insights
+    formerly: [analysing-runs, read-only-code-checkouts, run-conversations, run-kinds-registry, run-questions, run-rule-checks]
+  - id: run-retrospectives
+    name: Run retrospectives
+    purpose: Retrospectives after a change request ends, automatic or manual, with follow-up questions and proposals people accept.
+    parent: run-insights
+    formerly: [automatic-retrospectives, bot-proposal-acceptance, looking-back-on-runs, manual-retrospectives, retrospective-follow-ups]
+  - id: bot-hooks
+    name: Bot hooks and tools
+    purpose: Hook subscriptions with signed deliveries to bots, and the MCP toolsets bots and operators call.
+    parent: run-insights
+    formerly: [bot-change-feed, bot-mcp-toolset, hook-subscriptions, ops-mcp-toolset, serving-bots, signed-hook-delivery]
+  - id: organization
+    name: Organization
+    purpose: "Who the work belongs to and who is calling: the org tree, the tenant picked in the header, signing in and registered systems."
+  - id: org-tree
+    name: Org tree
+    purpose: Clients, customers, products, projects, repositories and people, and the org admin pages.
+    parent: organization
+    formerly: [org-tree-records, target-repository-onboarding]
+  - id: tenant
+    name: Tenant picker
+    purpose: Picking the client and the customer once, in the header.
+    parent: organization
+    formerly: [header-tenant-picker, tenants-and-choices]
+  - id: sign-in
+    name: Sign-in
+    purpose: Signing in, the access token and resolving a verified token to the person or system calling.
+    parent: organization
+    formerly: [sign-in-and-dev-bypass, token-caller-resolution]
+  - id: systems
+    name: Registered systems
+    purpose: Systems that may call the api, added and deactivated by an admin, with default deny on routes that do not allow them.
+    parent: organization
+    formerly: [registered-systems, system-default-deny, who-is-calling]
+  - id: platform
+    name: Platform
+    purpose: "Running and operating Rogo itself: deploys, observability, health, settings, the database, middleware, reliability, frozen surfaces, dev tooling and project docs."
+    formerly: [operating-rogo]
+  - id: deploy
+    name: Deploy
+    purpose: Deploying, verifying and rolling back a box, preview stacks, releases and the production front-door check.
+    parent: platform
+    formerly: [deploy-and-rollback, deploying-rogo, preview-stack, production-front-door-check, running-and-deploying-rogo, working-in-your-repo]
+  - id: observability
+    name: Observability
+    purpose: "Telemetry and audit facts: logs, traces and metrics, and the facts every step emits."
+    parent: platform
+    formerly: [running-and-deploying-rogo, watching-it-happen]
+  - id: telemetry
+    name: Telemetry
+    purpose: Correlated logs, traces and metrics shipped to Loki, Tempo and Prometheus with Grafana dashboards, browser error reporting and pnpm logs.
+    parent: observability
+    formerly: [browser-error-reporting, correlation-id-logging, distributed-tracing, grafana-read-only-role, log-shipping-and-dashboards, rate-error-latency-metrics, terminal-log-reading]
+  - id: audit
+    name: Audit facts
+    purpose: The audit facts every attempt, ticket, document delivery and gate decision emits, their fixtures and the event log archive.
+    parent: observability
+    formerly: [audit-fact-emission, audit-fact-fixtures, audit-facts, evidence-plane, pnpm-logs-audit]
+  - id: health-and-status
+    name: Health and status
+    purpose: Liveness, the readiness checks, GET /api/system-status and the banner that says what is not ready.
+    parent: platform
+    formerly: [outage-line, readiness-banner, readiness-checks, readiness-work-guard, running-and-deploying-rogo, system-status, system-status-endpoint]
+  - id: settings
+    name: Settings
+    purpose: "The tunable settings: their registry, scoped overrides and the Settings admin page."
+    parent: platform
+  - id: registry
+    name: Settings registry
+    purpose: The registry of every setting with its default, scope and environment declaration, and the frozen settings.
+    parent: settings
+  - id: overrides
+    name: Setting overrides
+    purpose: Overrides of a setting per scope, cached and read through the settings service.
+    parent: settings
+    formerly: [tunable-settings]
+  - id: settings-screen
+    name: Settings screen
+    purpose: The Settings admin page in the browser.
+    parent: settings
+  - id: database
+    name: Database
+    purpose: The Prisma schema assembled per functional area, its migrations and the seed of a recreatable stack.
+    parent: platform
+    formerly: [disk-documents-and-artifacts, prisma-schema-assembly]
+  - id: migrations
+    name: Migrations
+    purpose: The Prisma migrations applied on every container start.
+    parent: database
+    formerly: [keeping-your-data, model-providers, startup-migrations, who-does-each-step]
+  - id: seed
+    name: Seed
+    purpose: Seeding a recreatable stack, each functional area seeding its own rows.
+    parent: database
+    formerly: [recreatable-stack-seeding]
+  - id: middleware
+    name: HTTP middleware
+    purpose: "The api's request middleware: auth, validation, errors, correlation ids and limits."
+    parent: platform
+  - id: reliability
+    name: Reliability
+    purpose: Fault injection, invariants and their monitor workflow, game days and the reliability agent.
+    parent: platform
+    formerly: [fault-injection-drills, invariant-monitor-workflow]
+  - id: frozen-surfaces
+    name: Frozen surfaces
+    purpose: "Features kept running with no new work: notifications, operator diagnostics and triage, and the pgvector similarity index."
+    parent: platform
+    formerly: [when-a-run-goes-wrong, who-a-change-belongs-to]
+  - id: notifications
+    name: Notifications
+    purpose: The notification inbox and its bell (frozen).
+    parent: frozen-surfaces
+    formerly: [notification-inbox]
+  - id: diagnostics
+    name: Operator diagnostics
+    purpose: Operator diagnostics, triage, debug routes, remediation proposals and the ops MCP endpoint (frozen).
+    parent: frozen-surfaces
+    formerly: [operator-diagnostics]
+  - id: similarity
+    name: Similarity index
+    purpose: The pgvector similarity index, its embeddings and backfill (frozen).
+    parent: frozen-surfaces
+    formerly: [pgvector-similarity-index, similar-request-search]
+  - id: dev-tooling
+    name: Dev tooling
+    purpose: The repository's scripts, Docker files, git hooks, agent skills and api scripts used to develop and operate Rogo.
+    parent: platform
+    formerly: [dev-stack-slots, fast-check-gate, full-e2e-gate]
+  - id: agent-skills
+    name: Agent skills
+    purpose: The Claude Code and Codex skills and settings under .claude/ and .agents/.
+    parent: dev-tooling
+    formerly: [rig-operator-skills]
+  - id: api-scripts
+    name: Api scripts
+    purpose: The api package's operator and developer scripts, such as cr:timing, logs and assessments.
+    parent: dev-tooling
+    formerly: [change-request-timing]
+  - id: project-docs
+    name: Project docs
+    purpose: The project's documentation under _docs/ and Rogo's own governance files under _rogo/.
+    parent: platform
+  - id: change-request-records
+    name: Change request records
+    purpose: The records each change request Rogo ran on itself left under _rogo/change-requests/.
+    parent: project-docs
+  - id: decisions
+    name: Recorded decisions
+    purpose: Rogo's own design decisions under _rogo/decisions/.
+    parent: project-docs
+  - id: control-documents
+    name: Rogo's control documents
+    purpose: Rogo's own rules, standards, architecture, checklists and reference documents under _rogo/.
+    parent: project-docs
+  - id: shared
+    name: Shared code
+    purpose: The kernel and plumbing every domain shares (domain types, data, events, git, http and Temporal plumbing, the web kit, test harness and build configs); changes there are reported, never held.
+    crossCutting: true
+  - id: domain-kernel
+    name: Domain kernel
+    purpose: The domain types, errors, problems, slugs and wire schemas every domain uses.
+    parent: shared
+  - id: data-plumbing
+    name: Data plumbing
+    purpose: The database port and Prisma adapter, cursors and mappers shared by every store.
+    parent: shared
+  - id: events-plumbing
+    name: Events plumbing
+    purpose: The event log, publisher, Redis streams consumers and realtime broadcast shared by every domain.
+    parent: shared
+    formerly: [change-request-page-fanout, event-bus-and-archive, live-updates, reconnect-catch-up, watching-it-happen]
+  - id: git-plumbing
+    name: Git plumbing
+    purpose: The git service and GitHub App auth every domain uses for branches, commits and pushes.
+    parent: shared
+    formerly: [git-branch-commit-push]
+  - id: http-plumbing
+    name: HTTP plumbing
+    purpose: The helpers every feature router shares.
+    parent: shared
+  - id: web-ui-kit
+    name: Web UI kit
+    purpose: The design-system primitives, data views and admin shell every screen is built from.
+    parent: shared
+  - id: primitives
+    name: UI primitives
+    purpose: Buttons, fields, pills, the logo and the other primitives under components/ui, with the design system and form assist.
+    parent: web-ui-kit
+    formerly: [design-system-primitives, theme-and-status-colors]
+  - id: data-views
+    name: Data views
+    purpose: The shared tables and data views of the web app.
+    parent: web-ui-kit
+    formerly: [the-app-shell]
+  - id: admin-shell
+    name: Admin shell
+    purpose: The shell the admin pages share.
+    parent: web-ui-kit
+    formerly: [signed-in-layout-and-home]
+  - id: web-lib
+    name: Web lib
+    purpose: "The web app's shared client helpers and hooks: the api client, sockets, status colors, formatting and url state."
+    parent: shared
+  - id: test-harness
+    name: Test harness
+    purpose: The shared test kits, fixtures and suites, and the specs that cut across domains.
+    parent: shared
+  - id: api-test-kit
+    name: Api test kit
+    purpose: The api's test helpers, fixtures, port fakes and e2e setup.
+    parent: test-harness
+  - id: suites
+    name: Test suites
+    purpose: The integration, live, port-contract, replay and simulation suites.
+    parent: test-harness
+    formerly: [history-replay-gate, port-contract-tests, proving-rogo-works, running-and-deploying-rogo, when-a-run-goes-wrong]
+  - id: web-test-kit
+    name: Web test kit
+    purpose: The web e2e helpers, setup and the shell-level specs.
+    parent: test-harness
+  - id: cross-domain-specs
+    name: Cross-domain specs
+    purpose: Specs that exercise several domains at once, such as the workflow end to end.
+    parent: test-harness
+  - id: build-config
+    name: Build config
+    purpose: The shared ESLint and TypeScript configs.
+    parent: shared
+    formerly: [shared-configs-and-file-moves]
+  - id: temporal-plumbing
+    name: Temporal plumbing
+    purpose: The Temporal client, worker plumbing and workflow engine port shared by every workflow.
+    parent: shared
+hubs:
+  - apps/api/src/core/activities/activity-types.ts
+  - apps/api/src/core/activities/index.ts
+  - apps/api/src/infrastructure/temporal/workflows/index.ts
+  - apps/api/src/infrastructure/temporal/activities/index.ts
+  - apps/api/src/infrastructure/events/startConsumers.ts
+  - apps/api/src/infrastructure/events/setupConsumerGroups.ts
+  - apps/api/src/infrastructure/data/prisma/mappers.ts
+  - apps/api/src/infrastructure/data/prisma/PrismaCrSnapshotService.ts
+  - apps/api/src/middleware/validate.ts
+  - apps/api/src/middleware/errors.ts
+  - apps/api/src/infrastructure/agents/execution/activity-executor.ts
+  - apps/api/src/infrastructure/agents/execution/context-gatherer.ts
+  - apps/api/src/core/structured-contract/engine.ts
+  - apps/api/src/infrastructure/git/SimpleGitService.ts
+  - apps/api/src/features/change-requests/change-requests.routes.ts
+  - apps/api/src/infrastructure/agents/sessions/AgentSessionService.ts
+  - apps/api/prisma/schema.prisma
+  - apps/api/prisma/seed.ts
+  - apps/api/test/integration/_setup.ts
+  - apps/web/src/lib/status.ts
+  - apps/web/src/lib/snapshotTypes.ts
+  - apps/web/src/lib/snapshotTypes/activities.ts
+  - apps/web/src/lib/snapshotTypes/change-request.ts
+  - apps/web/src/lib/snapshotTypes/phases.ts
+  - apps/web/src/lib/snapshotTypes/tickets.ts
+  - apps/web/src/lib/snapshotTypes/workflow.ts
+  - apps/web/src/components/cr-detail/CrLiveView.tsx
+  - apps/web/src/components/cr-detail/ActivityDetailPanel.tsx

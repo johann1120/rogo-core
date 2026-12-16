@@ -1,0 +1,284 @@
+{
+  "depth": "full",
+  "context": [
+    "The sample library exposes one arithmetic operation and prints a summary line.",
+    "The request adds a second operation alongside it."
+  ],
+  "goals": ["Expose a second arithmetic operation", "Keep the printed summary format stable"],
+  "nonGoals": ["Reworking the printing layer"],
+  "approach": {
+    "summary": ["Add the operation beside the existing one and reuse the current formatter."],
+    "narrative": "The existing entry point already dispatches by operation name, so the new operation is registered next to the current one and reuses the same result formatter. Nothing about the printed shape changes, which keeps existing callers working.",
+    "diagrams": [
+      {
+        "title": "Call path",
+        "mermaid": "flowchart LR\n  caller --> entry[entry point] --> op[operation] --> fmt[formatter]"
+      }
+    ]
+  },
+  "components": [
+    {
+      "key": "P1",
+      "name": "Arithmetic entry point",
+      "kind": "api",
+      "change": "modified",
+      "responsibility": ["Dispatch a named operation and hand the result to the formatter."],
+      "satisfies": ["R1", "D1"],
+      "areas": ["unmapped"],
+      "citations": [
+        {
+          "path": "README.md",
+          "line": 1,
+          "justification": "Exports the arithmetic entry point callers use."
+        }
+      ]
+    },
+    {
+      "key": "P2",
+      "name": "Second operation",
+      "kind": "service",
+      "change": "new",
+      "responsibility": ["Compute the second operation and return its result unformatted."],
+      "satisfies": ["R1"],
+      "areas": ["unmapped"],
+      "citations": [
+        {
+          "path": "README.md",
+          "justification": "Lists the operations the library offers today."
+        }
+      ]
+    }
+  ],
+  "highLevel": {
+    "profile": {
+      "shape": "feature",
+      "scale": "medium"
+    },
+    "headline": "The library gains a second arithmetic operation, dispatched by the existing entry point and printed through the shared formatter.",
+    "views": [
+      {
+        "kind": "change_map",
+        "title": "Where the second operation lands",
+        "why": "The new operation sits behind the entry point callers already use.",
+        "components": [
+          {
+            "key": "P1",
+            "change": "changed"
+          },
+          {
+            "key": "P2",
+            "change": "new"
+          }
+        ],
+        "links": [
+          {
+            "from": "P1",
+            "to": "P2",
+            "label": "dispatches by name",
+            "change": "new"
+          }
+        ]
+      }
+    ]
+  },
+  "mapProposal": [],
+  "interfaceChanges": [
+    {
+      "name": "entry point",
+      "change": "Accepts one additional operation name.",
+      "citations": [
+        {
+          "path": "README.md",
+          "justification": "Declares the accepted operation names."
+        }
+      ]
+    }
+  ],
+  "dataModelChanges": [],
+  "decisions": [
+    {
+      "id": "dd-1",
+      "slug": "reuse-existing-formatter",
+      "title": "Reuse the existing result formatter",
+      "context": "A second formatter would let the two operations print differently over time.",
+      "decision": "The new operation formats its result through the existing formatter.",
+      "consequences": "Both operations stay visually identical; a future per-operation format needs this decision revisited.",
+      "reversibility": "one_way",
+      "areas": [],
+      "tags": [],
+      "derivedRequirements": [
+        {
+          "id": "D1",
+          "statement": ["Every arithmetic operation renders through the shared formatter."],
+          "rationale": "The decision to reuse the formatter only holds if nothing bypasses it."
+        }
+      ]
+    }
+  ],
+  "derivedRequirements": [
+    {
+      "id": "D1",
+      "statement": ["Every arithmetic operation renders through the shared formatter."],
+      "rationale": "The decision to reuse the formatter only holds if nothing bypasses it.",
+      "fromDecisionId": "dd-1"
+    }
+  ],
+  "alternatives": [
+    {
+      "id": "alt-0",
+      "title": "Do nothing",
+      "isDoNothing": true,
+      "approach": [
+        "Leave the library with a single operation.",
+        "Callers compute the second one themselves, as they do today."
+      ],
+      "tradeoffs": {
+        "pros": ["No change to ship, no compatibility risk at all"],
+        "cons": ["Every caller repeats the same arithmetic and formats it differently"]
+      },
+      "whyRejected": ["The duplication across callers is exactly what the request asks to remove."]
+    },
+    {
+      "id": "alt-1",
+      "title": "Second operation beside the first",
+      "isDoNothing": false,
+      "approach": [
+        "Register the new operation next to the existing one in the same entry point.",
+        "Format both results through the shared formatter."
+      ],
+      "tradeoffs": {
+        "pros": ["One dispatch path to reason about", "No change to the printed shape"],
+        "cons": ["The two operations are coupled to one formatter"]
+      },
+      "whyRejected": ["Not rejected in substance — this is the recommended approach."]
+    },
+    {
+      "id": "alt-2",
+      "title": "A separate module per operation",
+      "isDoNothing": false,
+      "approach": [
+        "Give the new operation its own module with its own formatter.",
+        "The existing entry point stays untouched.",
+        "Callers import whichever module they need."
+      ],
+      "tradeoffs": {
+        "pros": ["The operations evolve independently"],
+        "cons": ["Two printing paths drift apart", "Callers must know which module to import"]
+      },
+      "whyRejected": [
+        "Two printing paths is the drift the shared formatter decision exists to stop."
+      ]
+    }
+  ],
+  "analyses": {
+    "strideRows": [
+      {
+        "element": "Arithmetic entry point",
+        "threat": "tampering",
+        "scenario": "A caller passes an operation name that is not registered.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "The entry point rejects unknown operation names before dispatching."
+        }
+      }
+    ],
+    "failureMatrix": [
+      {
+        "dependency": "formatter",
+        "mode": "timeout",
+        "behavior": "The formatter is a pure function in-process; it cannot time out.",
+        "resolution": {
+          "kind": "mitigation",
+          "text": "No remote call is involved."
+        }
+      },
+      {
+        "dependency": "formatter",
+        "mode": "error",
+        "behavior": "A formatting error propagates to the caller unchanged.",
+        "resolution": {
+          "kind": "accepted_risk",
+          "riskId": "RISK-1"
+        }
+      },
+      {
+        "dependency": "formatter",
+        "mode": "partial_failure",
+        "behavior": "A partially formatted result is never emitted — formatting is all or nothing.",
+        "resolution": {
+          "kind": "derived_requirement",
+          "requirementId": "D1"
+        }
+      }
+    ],
+    "capacityMath": [
+      {
+        "quantity": "operations per call",
+        "formula": "operations = calls × 1",
+        "inputs": [
+          {
+            "name": "calls",
+            "value": "1",
+            "source": {
+              "path": "README.md",
+              "justification": "Each entry-point invocation dispatches exactly one operation."
+            }
+          }
+        ],
+        "result": "1 operation per call",
+        "headroom": "No batching, so there is nothing to saturate."
+      }
+    ]
+  },
+  "risks": [
+    {
+      "id": "RISK-1",
+      "risk": "A formatting error now surfaces from two operations rather than one.",
+      "severity": "low",
+      "accepted": true,
+      "owner": "design",
+      "trigger": "A caller reports an unformatted result from either operation."
+    }
+  ],
+  "assumptions": {
+    "none": false,
+    "items": [
+      {
+        "assumption": "The new operation appears in the printed summary like the existing one.",
+        "insteadOfAsking": "Should the new operation appear in the printed summary?"
+      }
+    ]
+  },
+  "verification": [
+    {
+      "requirementId": "R1",
+      "method": "test",
+      "shape": "example",
+      "strategy": "A test calls the new operation and asserts the returned value."
+    },
+    {
+      "requirementId": "D1",
+      "method": "inspection",
+      "shape": "invariant",
+      "strategy": "No operation constructs its own output string; the formatter is the only writer."
+    }
+  ],
+  "openQuestions": [],
+  "notAddressed": [
+    {
+      "id": "R2",
+      "reason": "Out of scope for this change — the printed wording is unchanged."
+    }
+  ],
+  "documentConformance": [],
+  "mustCoverEcho": [
+    {
+      "item": "How the new operation is exposed",
+      "where": "design.md#components"
+    },
+    {
+      "item": "How results are formatted for printing",
+      "where": "design.md#approach"
+    }
+  ]
+}

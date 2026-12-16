@@ -1,0 +1,2159 @@
+#!/usr/bin/env bash
+# setup-repo — set a repository up inside a product folder that already exists.
+#
+#   setup-repo <target-folder> <git-url> <name> [flags]
+#
+# READ scripts/setup-repo/README.md FIRST — which Rogo (--govern) and which URL decide
+# where the repo shows up and whether a change request ends in a PR.
+#
+# The product folder is made first, by hand or by whatever made it; this script
+# does not create products. It takes that folder and puts a repo into it the way
+# `_docs/repo-management.md` says, wires it into the Rogo stacks on this box
+# that govern it, then tells you what is left that a script has no business
+# deciding.
+#
+#   <target-folder>/
+#     _repos/<name>/              the edit repo — a person's clone; runs `local`
+#     _repos/<name>-<env>/        one deploy checkout per DEPLOYED environment, detached
+#     _local/{data,backups}                  local is not deployed: no builds/, no _local/.env
+#     _local/<name>/.env           the repo's own env file — the ONLY one anyone edits.
+#                                  Copied to _repos/<name>/<--env-path> here (step 4c),
+#                                  and by Rogo into each CR worktree at the same path
+#     _local/backups/<name>/       what step 4c replaced in the clone, when it differed
+#     _develop/{data,backups,builds}/ + .env
+#     _prod/{data,backups,builds}/    + .env
+#
+#   and, for every Rogo stack named by --govern (REQUIRED — no default):
+#     $SOURCE_ROOT/ports.md            one row: this repo's 20-port preview block
+#     Rogo's bind file for that stack   the `_repos` bind on its api and worker, and the
+#                                       `_local/<name>` bind (read-only) when that exists
+#     that stack's api and worker       recreated when the bind is not mounted yet
+#     that stack's database             the org tree + repository row (register-repo.ts)
+#
+# All three environment folders are created whatever `--envs` says (R6). A
+# product folder that varies in shape is one that has to be inspected instead of
+# known — and the absence of `_local/` and `_develop/` went unnoticed on a real
+# product for weeks here, because nothing fails until the first deploy.
+#
+# ── running it more than once ───────────────────────────────────────────────
+#
+# IT IS SAFE TO RE-RUN, always, with no flag. Every run converges on the same
+# target state: what is missing is created, what already exists is reported and
+# left exactly as it is. That is the point — this script gets edited, and an
+# edit you cannot re-run against a real product folder is an edit you cannot
+# test.
+#
+# `--reset` is the other half: clear everything this script sets up — the
+# clones, the environment folders (and the repo's `_local/<name>/.env` in
+# them), the env skeletons, the ports row, the bind lines, the repository
+# row — and set it up again, so the create path itself
+# can be tested from zero. The loop is: run, fix the script, `--reset`, run.
+# It stops at anything a re-run cannot restore (uncommitted work, a deployed
+# checkout, an .env with values in it, a repository row with change requests);
+# `--force` overrides, `--dry-run` shows the list first.
+#
+# What neither a re-run nor a reset touches:
+#   <name>.git, <name>-worktrees   Rogo's. `change_requests.worktree_path` rows
+#                                  point into them. Reported, never deleted.
+#
+# A deploy checkout that already exists is LEFT ALONE by a plain re-run even
+# when it looks wrong: it sits detached at a deployed SHA, and moving it to
+# origin/<branch> behind the operator's back would change what the next deploy
+# builds. A checkout in a bad state is reported as a FAIL for a person to
+# resolve, or cleared with --reset.
+#
+# What it does NOT do, and why each is a decision rather than mechanics:
+#
+#   .env VALUES            secrets and box facts. The skeletons are written (the
+#                          environments', and the repo's `_local/<name>/.env`,
+#                          step 4b); the values are the operator's, and an
+#                          existing file is never overwritten.
+#   restart PROD           a bind line takes effect when the api and worker are
+#                          recreated. Local and develop are recreated here (step
+#                          6b), from the files they were started with; prod —
+#                          `_prod`, or a named production instance (ROGO_ENV=prod
+#                          in its `_<name>/.env`) — is the operator's, and waits
+#                          for its next deploy.
+#   <name>.git, -worktrees ROGO makes these, on the first change request.
+#                          Pre-creating them is called out as a mistake in the
+#                          spec (§7.2.8).
+#   _rogo/, deploy.sh      the repo's own content — `/rogo-setup` drafts it.
+#                          (`deploy.yaml`'s PREVIEW_PORT_BASE is printed, so it
+#                          matches the block registered here.)
+#   GitHub App, the deploy outward-facing, and the operator's.
+#
+# Everything past that is judgement and stays in `_docs/repo-management.md`
+# §7.2–7.5, where this script's closing TODO points.
+#
+# Spec: `_docs/repo-management.md` (§2 the tree, §6 the binds, §7 the
+# procedure, §8 preflight).
+#
+# The whole body is wrapped in `main "$@"` for the same reason `scripts/deploy`
+# is: this file lives in a checkout that `git checkout` and `git worktree`
+# rewrite underneath a running bash, and bash reads a script incrementally.
+
+set -euo pipefail
+
+main() {
+
+PROG="$(basename "$0")"
+
+# SOURCE_ROOT, derived, never typed (R1). This file is
+# `$SOURCE_ROOT/<customer>/<product>/_repos/<repo>/scripts/setup-repo/setup-repo`, so the
+# root is six directories up from its RESOLVED path — the same rule
+# `scripts/deploy` uses, deliberately, so the two can never disagree about
+# where the box keeps its source.
+#
+# The same walk gives the product this script belongs to — Rogo's own — which
+# is where the bind files live (§6: a governed product's `_repos` is a line in
+# ROGO's `docker-compose.override.yml` / `_<env>/mounts.yml`, never its own).
+SELF="$(readlink -f "$0")"
+ROGO_REPO="$(cd "$(dirname "$SELF")/../.." && pwd)"
+ROGO_PRODUCT_DIR="$(cd "$ROGO_REPO/../.." && pwd)"
+SOURCE_ROOT="${SOURCE_ROOT:-$(cd "$ROGO_PRODUCT_DIR/../.." && pwd)}"
+PORTS_FILE="$SOURCE_ROOT/ports.md"
+
+# Every product folder has all three (R6). `--envs` says which ones get a
+# DEPLOY CHECKOUT and an `.env`, not which folders exist.
+ALL_ENVS=(local develop prod)
+
+# One repo's previews live in one block of this many ports — the SAME number
+# as PREVIEW_BLOCK_SIZE in `apps/api/src/change-requests/core/domain/preview-slot.ts`, where
+# the slot inside the block is derived. Bases are spaced a block apart, from
+# the floor, and the first free one is taken.
+PREVIEW_BLOCK_SIZE=20
+PREVIEW_BLOCK_FLOOR=5180
+
+usage() {
+  cat <<USAGE
+Usage:
+  $PROG <target-folder> <git-url> <name> --govern <stacks> [flags]
+
+Read scripts/setup-repo/README.md first: --govern prod for a real product repo,
+local,develop ONLY for rogo-mvp-test; an ssh URL means no PR (branch pushed).
+
+Sets a repository up inside a product folder that already exists: the
+environment folders, the edit repo, one deploy checkout per deployed
+environment, an env skeleton for each — and, for every Rogo stack on this box
+that governs it, the preview block in ports.md, the _repos bind and the
+repository row. Source root: $SOURCE_ROOT
+
+SAFE TO RE-RUN. Every run creates what is missing and leaves what exists
+alone; an .env is never overwritten. To start over, --reset.
+
+A change request's checks run with the repo's _local/<name>/.env, copied into
+the worktree at --env-path; its keys are made empty here, the values are yours.
+
+Arguments:
+  <target-folder>   the product folder, e.g. $SOURCE_ROOT/shyfox/rogo-mvp-test
+                    it must already exist — this script does not make products
+  <git-url>         the URL ROGO clones with — it becomes the row's repoUrl. Either
+                    https://github.com/… (Rogo's GitHub App: a token per operation, PRs
+                    opened for you) or an ssh URL, host aliases included
+                    (git@github-acme:org/repo.git: the box's ~/.ssh key, no App, no PR —
+                    Rogo pushes the branch)
+  <name>            the repo's folder name, e.g. rogo-mvp-test
+
+Flags:
+  --envs a,b,c            environments to make deployable (default: local,develop,prod)
+                          'local' is never a deploy checkout — it runs the edit repo
+  --edit-remote <url>     what the clones THIS script makes use — the edit repo and the deploy
+                          checkouts, i.e. the person's and the deployer's own git access, e.g.
+                          an ssh alias (default: <git-url>, fine for a public repo)
+  --branch-for <e>=<b>    override the branch an environment follows
+                          (default: prod=main, every other environment = its own name)
+  --govern a,b            REQUIRED. Which Rogo stacks on THIS box run change requests
+                          against the repo — each gets the _repos bind and the row:
+                            prod            a real product repo: the Rogo people use
+                            local,develop   Rogo's OWN test stacks — only for a repo that
+                                            exists to test Rogo (e.g. rogo-mvp-test)
+                            none            folders and clones only; no Rogo stack
+                            prod-mac04      a named instance of Rogo on this box: its
+                                            _prod-mac04/.env names its role (ROGO_ENV)
+                                            and compose project (ROGO_PROJECT)
+                          No default: which Rogo works on a repo is a decision, and a
+                          default once put three customer repos on the test stacks.
+  --default-branch <b>    the branch every CR's feature/cr-<n>-<slug> is cut from and its PR
+                          goes back into; Rogo reads _rogo/ at its tip (default: develop)
+  --env-path <path>       where in a CR worktree the repo reads its env file — Rogo copies
+                          _local/<name>/.env there before every check run, e.g. service/.env
+                          (default: the row's current envPath, else .env). Relative to the
+                          repo root, normalized: no leading /, no .. or . segment, no //, no
+                          trailing /, no backslash. Recorded as the row's
+                          settings.verification.envPath; a re-run without it keeps the row's
+  --client <name>         the org tree's client (default: the existing row's, else the
+                          customer folder's name)
+  --project <name>        the org tree's project (default: the existing row's, else the
+                          repo name). A re-run adopts the client and project of the row
+                          that already owns the clone path, so these matter the first time
+                          only; one that differs from the row's is refused (--reset moves it)
+  --preview-only         reserve the preview block on this host. Use with --govern none
+                         when the governing Rogo is on another host.
+  --preview-base <port>   the preview block's first port (default: the row already in
+                          ports.md, else the next free $PREVIEW_BLOCK_SIZE-port block from $PREVIEW_BLOCK_FLOOR)
+  --reset                 clear everything this script sets up — clones, environment
+                          folders, env skeletons, ports row, bind lines, repository row —
+                          then set it up again. Stops at uncommitted work, a deployed
+                          checkout, an .env with values in it, or a row with change
+                          requests. Never touches Rogo's .git / -worktrees
+  --force                 with --reset: delete those anyway (an .env is not recoverable;
+                          a row's change requests go with it)
+  --dry-run               print every step, run none of them
+
+Examples:
+  $PROG $SOURCE_ROOT/ncr/nexus git@github-ncratleos:org/nexus-pipeline.git nexus-pipeline --client soltech --project pipeline --envs local --govern prod --env-path service/.env
+  $PROG $SOURCE_ROOT/shyfox/rogo-mvp-test git@github.com:you/rogo-mvp-test.git rogo-mvp-test --envs local --govern local,develop
+  $PROG ../../acme/widgets https://github.com/acme/widgets.git widgets --reset --dry-run
+USAGE
+}
+
+# Progress goes to STDERR, always — stdout is reserved for the closing TODO
+# list, so `setup-repo … > next-steps.md` is a useful thing to type.
+say()  { printf '%s: %s\n' "$PROG" "$*" >&2; }
+# `stat` has no portable spelling: GNU takes -c, BSD (macOS) takes -f.
+file_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null; }
+die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+step() { printf '\n%s: ── %s\n' "$PROG" "$*" >&2; }
+
+# In a dry run every side effect goes through this, so "what would it do" is
+# the same list as "what it does" — not a second description that drifts.
+run() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '%s: would run: %s\n' "$PROG" "$*" >&2
+    return 0
+  fi
+  "$@"
+}
+
+# The same rule as `slugify` in `core/domain/slug.ts`: lowercase, runs of
+# non-alphanumerics collapse to one '-', no leading or trailing '-'. It is
+# repeated here rather than shared because this script must run on a box with
+# no node, and the rule is three substitutions.
+slugify() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-//; s/-$//'
+}
+
+# ── arguments ───────────────────────────────────────────────────────────────
+
+TARGET=""
+ORIGIN=""
+REPO=""
+DRY_RUN=0
+RESET=0
+FORCE=0
+ENVS=()
+GOVERN=()
+GOVERN_SET=0
+DEFAULT_BRANCH=develop
+CLIENT=""
+CLIENT_SET=0
+PROJECT=""
+PROJECT_SET=0
+# Per governing stack: the client and project of the row that already owns
+# the clone path ("the tree that owns the clone path", below). Empty for a
+# stack with no row yet, which takes the flags or their defaults.
+declare -A CLIENT_OF=() PROJECT_OF=()
+EDIT_REMOTE=""
+PREVIEW_BASE=""
+PREVIEW_ONLY=0
+ENV_PATH=""
+ENV_PATH_SET=0
+declare -A BRANCH_FOR=()
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "")        usage >&2; exit 2 ;;
+esac
+
+POSITIONAL=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --envs)
+      [ -n "${2:-}" ] || die "--envs needs a value, e.g. --envs local,develop,prod"
+      IFS=',' read -r -a ENVS <<<"$2"
+      shift 2 ;;
+    --govern)
+      [ -n "${2:-}" ] || die "--govern needs a value, e.g. --govern local,develop (or none)"
+      GOVERN_SET=1
+      if [ "$2" = none ]; then GOVERN=(); else IFS=',' read -r -a GOVERN <<<"$2"; fi
+      shift 2 ;;
+    --branch-for)
+      [ -n "${2:-}" ] || die "--branch-for needs <env>=<branch>"
+      case "$2" in
+        *=*) BRANCH_FOR["${2%%=*}"]="${2#*=}" ;;
+        *)   die "--branch-for wants <env>=<branch>, got '$2'" ;;
+      esac
+      shift 2 ;;
+    --default-branch)
+      [ -n "${2:-}" ] || die "--default-branch needs a branch name"
+      DEFAULT_BRANCH="$2"; shift 2 ;;
+    --env-path)
+      [ -n "${2:-}" ] || die "--env-path needs a path inside the repo, e.g. --env-path service/.env"
+      ENV_PATH="$2"; ENV_PATH_SET=1; shift 2 ;;
+    --edit-remote)
+      [ -n "${2:-}" ] || die "--edit-remote needs a git url"
+      EDIT_REMOTE="$2"; shift 2 ;;
+    --client)
+      [ -n "${2:-}" ] || die "--client needs a name"
+      CLIENT="$2"; CLIENT_SET=1; shift 2 ;;
+    --project)
+      [ -n "${2:-}" ] || die "--project needs a name"
+      PROJECT="$2"; PROJECT_SET=1; shift 2 ;;
+    --preview-only) PREVIEW_ONLY=1; shift ;;
+    --preview-base)
+      case "${2:-}" in
+        ''|*[!0-9]*) die "--preview-base needs a port number" ;;
+      esac
+      PREVIEW_BASE="$2"; shift 2 ;;
+    --reset)     RESET=1; shift ;;
+    --force)     FORCE=1; shift ;;
+    --dry-run)   DRY_RUN=1; shift ;;
+    -h|--help)   usage; exit 0 ;;
+    -*)          die "unknown flag: $1" ;;
+    *)           POSITIONAL+=("$1"); shift ;;
+  esac
+done
+
+[ ${#POSITIONAL[@]} -eq 3 ] \
+  || die "expected <target-folder> <git-url> <name>, got ${#POSITIONAL[@]} argument(s) — try: $PROG --help"
+TARGET="${POSITIONAL[0]}"
+ORIGIN="${POSITIONAL[1]}"
+REPO="${POSITIONAL[2]}"
+
+[ ${#ENVS[@]} -gt 0 ] || ENVS=("${ALL_ENVS[@]}")
+[ "$GOVERN_SET" -eq 1 ] || die "--govern is required: prod for a real product repo, local,develop for a repo that tests Rogo, none for neither — see --help"
+if [ "$PREVIEW_ONLY" -eq 1 ] && { [ "${#GOVERN[@]}" -ne 0 ] || [ "$RESET" -eq 1 ] || [ "$FORCE" -eq 1 ]; }; then
+  die "--preview-only requires --govern none and cannot reset or force"
+fi
+
+# ── validation ──────────────────────────────────────────────────────────────
+
+# The product folder is made FIRST — that is the division of labour this script
+# is built around. Refusing rather than creating it keeps "which products exist
+# on this box" a deliberate act, not a side effect of a typo in a path.
+[ -d "$TARGET" ] || die "$TARGET does not exist — make the product folder first: mkdir -p '$TARGET'"
+PRODUCT_DIR="$(cd "$TARGET" && pwd)"
+
+[ -n "$ORIGIN" ] || die "the git url is empty"
+# Two URLs for one repo, and the split is deliberate: Rogo clones with the
+# App's installation token, which `needsAuth`/`isGitHubRepo` grant to
+# `github.com` https URLs only — that is the row's `repoUrl`. A person clones
+# with their own key, often through an ssh host alias; the box's deployer
+# fetches the same way. A private repo cannot be cloned here over plain https,
+# so the clones this script makes take the person's URL.
+[ -n "$EDIT_REMOTE" ] || EDIT_REMOTE="$ORIGIN"
+
+# The repo's folder name ends up inside a path a DATABASE ROW has to match:
+# `clonePath` is `slugify(customer)/slugify(product)/_repos/slugify(repo)`, and
+# a row pointing at a folder that does not exist was a live bug on this box
+# (`ncr-alteos/nexus` in a row, `soltech/ncr` on disk). Refused here, where it
+# costs nothing, rather than discovered when an agent cannot find its worktree.
+want="$(slugify "$REPO")"
+[ -n "$REPO" ] || die "the name is empty"
+[ "$REPO" = "$want" ] || die "the name '$REPO' is not a slug — use '$want', or the repository row's clonePath will not match the folder"
+# `_local/services/` holds the runtime of a repo run from its edit clone
+# (repo-management §1a, C), so a repo named `services` would share it as its
+# `_local/<repo>/`.
+[ "$REPO" != services ] || die "the name 'services' is reserved — _local/services/ is where a service run from its edit clone keeps its runtime (repo-management §2)"
+
+for env in "${ENVS[@]}"; do
+  s="$(slugify "$env")"
+  [ "$env" = "$s" ] || die "the environment name '$env' is not a slug — use '$s'"
+done
+for env in "${GOVERN[@]}"; do
+  s="$(slugify "$env")"
+  [ "$env" = "$s" ] || die "the governing stack name '$env' is not a slug — use '$s'"
+done
+
+# `envPath` is a WRITE target inside every CR worktree, so it must name a file
+# in the worktree and nothing else — the same rule as `envPathRefusal` in
+# `apps/api/src/change-requests/core/domain/repo-env.ts`, which refuses a bad one at placement.
+# Refused here too, where it costs nothing. (A symlinked parent is the one
+# escape a string cannot show; Rogo checks that on disk, and R12 forbids it.)
+env_path_refusal() {  # env_path_refusal <path>  -> prints why, exit 0; exit 1 when fine
+  case "$1" in
+    '')       printf 'is empty' ;;
+    *\\*)     printf 'has a backslash' ;;
+    /*)       printf 'is absolute — it is relative to the repo root' ;;
+    */)       printf 'names a directory — name the file, e.g. service/.env' ;;
+    ..|../*|*/../*|*/..) printf 'has a .. segment — it must stay inside the worktree' ;;
+    .|./*|*/./*|*/.|*//*) printf 'is not normalized — no . segment, no //' ;;
+    *)        return 1 ;;
+  esac
+}
+if [ "$ENV_PATH_SET" -eq 1 ] && why="$(env_path_refusal "$ENV_PATH")"; then
+  die "--env-path '$ENV_PATH' $why"
+fi
+
+EDIT_REPO="$PRODUCT_DIR/_repos/$REPO"
+
+# The `<customer>/<product>` address, for the clonePath, the bind lines and
+# the ports row. Derived from where the target sits under SOURCE_ROOT — never
+# typed, never guessed from the repo name.
+PRODUCT=""
+case "$PRODUCT_DIR/" in
+  "$SOURCE_ROOT"/*)
+    rel="${PRODUCT_DIR#"$SOURCE_ROOT"/}"
+    case "$rel" in
+      */*/*) say "NOTE: $rel is deeper than <customer>/<product> under the source root — the address below may be wrong" ;;
+      */*)   PRODUCT="$rel" ;;
+      *)     say "NOTE: $rel is a customer folder, not a product — expected <customer>/<product>" ;;
+    esac ;;
+  *)
+    say "NOTE: $PRODUCT_DIR is outside the source root ($SOURCE_ROOT)."
+    say "      Folders will be made, but Rogo cannot govern a repo it has no bind for (R1/R11)." ;;
+esac
+CUSTOMER="${PRODUCT%%/*}"
+PRODUCT_NAME="${PRODUCT#*/}"
+[ -n "$CLIENT" ] || CLIENT="$CUSTOMER"
+[ -n "$PROJECT" ] || PROJECT="$REPO"
+CLONE_PATH="$PRODUCT/_repos/$REPO"
+
+# Governing needs the address: the bind line and clonePath are made of it.
+if [ -z "$PRODUCT" ] && [ ${#GOVERN[@]} -gt 0 ]; then
+  say "NOTE: no <customer>/<product> address — nothing will be registered with any Rogo stack (--govern none to silence this)"
+  GOVERN=()
+fi
+
+# The folder names ARE the org names, so `composeClonePath` from the names and
+# the path passed explicitly agree (R2). A customer or product folder that is
+# not a slug cannot be registered — it is the nexus bug in a new coat.
+for part in "$CUSTOMER" "$PRODUCT_NAME"; do
+  [ -z "$part" ] || [ "$part" = "$(slugify "$part")" ] \
+    || die "the folder name '$part' is not a slug, and clonePath is made of the org NAMES — rename the folder"
+done
+
+# Which branch an environment follows is CONVENTION, not configuration, and it
+# is the same convention `scripts/deploy` applies: prod is `main`, every other
+# environment is its own name. `--branch-for` overrides it.
+branch_of() {
+  if [ -n "${BRANCH_FOR[$1]:-}" ]; then printf '%s' "${BRANCH_FOR[$1]}"; return; fi
+  # The branch follows the ROLE (R8): a named production instance — `_prod-2/`
+  # whose `.env` says ROGO_ENV=prod — follows main, as prod does. One key, read
+  # by name; on a first run, before that `.env` exists, pass --branch-for.
+  local role=""
+  [ -f "$PRODUCT_DIR/_$1/.env" ] && role="$(sed -n 's/^ROGO_ENV=//p' "$PRODUCT_DIR/_$1/.env" | tail -n1)"
+  case "${role:-$1}" in
+    prod) printf 'main' ;;
+    *)    printf '%s' "$1" ;;
+  esac
+}
+
+# A checkout `_repos/<x>-<env>` that is really a LONGER instance's — beside an
+# `_eu-prod/` folder, `_repos/<repo>-eu-prod` matches `*-prod` but is eu-prod's —
+# is never <env>'s (the rule `scripts/deploy` applies).
+belongs_to_longer_instance() {  # belongs_to_longer_instance <checkout basename> <env>
+  local d other
+  for d in "$PRODUCT_DIR"/_*/; do
+    other="$(basename "$d")"; other="${other#_}"
+    [ "$other" != "$2" ] || continue
+    case "$other" in *"-$2") ;; *) continue ;; esac
+    case "$1" in *"-$other") return 0 ;; esac
+  done
+  return 1
+}
+
+# `local` runs the edit repo itself — there is no `<repo>-local`, and no
+# `_local/.env` (the edit repo carries local's, because `docker compose` and
+# `npm` read `.env` from the directory they run in and local has no deployer to
+# hand them a path; `_local/<repo>/.env` is a different file — step 4b). Every
+# OTHER named environment is deployed.
+DEPLOYED=()
+for env in "${ENVS[@]}"; do
+  [ "$env" = local ] && continue
+  DEPLOYED+=("$env")
+done
+
+say "target:       $PRODUCT_DIR${PRODUCT:+   ($PRODUCT)}"
+say "repo:         $REPO  <-  $ORIGIN$( [ "$EDIT_REMOTE" != "$ORIGIN" ] && printf '   (clones here use %s)' "$EDIT_REMOTE" )"
+say "environments: ${ENVS[*]}   (deployed: ${DEPLOYED[*]:-none})"
+say "governed by:  ${GOVERN[*]:-no Rogo stack}   (defaultBranch $DEFAULT_BRANCH)"
+[ "$DRY_RUN" -eq 1 ] && say "DRY RUN — nothing will be written"
+
+# ── the governing Rogo stacks ───────────────────────────────────────────────
+#
+# Where each stack keeps its bind lines and how its api and worker are
+# addressed. Local is Rogo's edit repo — its binds sit in the gitignored
+# `docker-compose.override.yml`, and `docker compose` run THERE resolves the
+# clone's own `.env`, so no project name is typed. A deployed stack has its
+# binds in Rogo's `_<env>/mounts.yml` and is addressed by container name
+# (`docker exec`, not `docker compose exec` — the latter wants every `${VAR:?}`
+# of the deploy compose file, the same reason `scripts/cr-exec.sh` gives).
+#
+# A deployed stack is an INSTANCE, named by its folder — `prod`, `develop`, or a
+# named one such as `prod-mac04` (_plans/deploy-instances.md) — and its names
+# come from that folder's `.env`, read the way the recipe reads them
+# (`_rogo/deploy.sh`): the ROLE from `ROGO_ENV` (else the folder's name, as
+# `scripts/deploy` falls back), the compose project from `ROGO_PROJECT` (else
+# the role's default — `rogo` for prod, `rogo-develop` for develop), and the
+# services from the role — `api`/`worker` for prod, `api-develop`/
+# `worker-develop` for develop. So `_prod-mac04/` with `ROGO_ENV=prod` and
+# `ROGO_PROJECT=rogo-prod-mac04` is `rogo-prod-mac04-api-1`, and prod and
+# develop resolve exactly as they always have (`_docs/environments.md`).
+
+govern_file() {  # govern_file <env>
+  case "$1" in
+    local) printf '%s/docker-compose.override.yml' "$ROGO_REPO" ;;
+    *)     printf '%s/_%s/mounts.yml' "$ROGO_PRODUCT_DIR" "$1" ;;
+  esac
+}
+
+# One key of a deployed stack's own `.env` (`_<env>/.env` beside its
+# mounts.yml), by name — never sourced: that file is the stack's secrets.
+# A missing file or key is the default.
+stack_key() {  # stack_key <env> <NAME> [default]
+  local f="$ROGO_PRODUCT_DIR/_$1/.env" v=""
+  [ -f "$f" ] && v="$(sed -n "s/^$2=//p" "$f" | tail -n1 || true)"
+  printf '%s' "${v:-${3:-}}"
+}
+
+# The stack's role: `local` for the edit clone's stack, else `ROGO_ENV` in its
+# `.env`, else its name.
+stack_role() {  # stack_role <env>
+  if [ "$1" = local ]; then printf 'local'; return; fi
+  stack_key "$1" ROGO_ENV "$1"
+}
+
+# Its compose project (deployed stacks only).
+stack_project() {  # stack_project <env>
+  case "$(stack_role "$1")" in
+    prod) stack_key "$1" ROGO_PROJECT rogo ;;
+    *)    stack_key "$1" ROGO_PROJECT "rogo-$1" ;;
+  esac
+}
+
+# The service's name, from the role: `api` for local and prod (a named prod
+# instance included), `api-develop` for develop — the name its bind file keys
+# the service by, too.
+govern_service() {  # govern_service <env> <api|worker>
+  case "$(stack_role "$1")" in
+    local|prod) printf '%s' "$2" ;;
+    *)          printf '%s-%s' "$2" "$(stack_role "$1")" ;;
+  esac
+}
+
+stack_container() {  # stack_container <env> <api|worker>   (deployed stacks only)
+  printf '%s-%s-1' "$(stack_project "$1")" "$(govern_service "$1" "$2")"
+}
+
+# Prod's role is never recreated here — `_prod` or a named prod instance: its
+# binds take on its own next deploy.
+is_prod_role() {  # is_prod_role <env>
+  [ "$(stack_role "$1")" = prod ]
+}
+
+# The deploy that makes a stack's binds take, as typed: the product, then the
+# instance unless it is `prod` (`scripts/deploy`'s default).
+deploy_command() {  # deploy_command <env>
+  printf 'rogo-deploy %s%s' "${ROGO_PRODUCT_DIR#"$SOURCE_ROOT"/}" "$( [ "$1" = prod ] || printf ' %s' "$1")"
+}
+
+# A governing stack whose names cannot be resolved is refused here, before
+# anything is written, with the recipe's own rule (`_rogo/deploy.sh`): a role
+# other than prod or develop, a develop-role folder not named develop, a
+# named prod instance without its own ROGO_PROJECT, or one that claims prod's.
+# Its containers would otherwise be looked for under names they do not have,
+# and every step that needs them would report the stack down.
+for env in "${GOVERN[@]}"; do
+  [ "$env" != local ] || continue
+  g_role="$(stack_role "$env")"
+  case "$g_role" in
+    prod)
+      if [ "$env" != prod ]; then
+        g_project="$(stack_key "$env" ROGO_PROJECT)"
+        [ -n "$g_project" ] \
+          || die "--govern $env: _$env/.env is a production instance (ROGO_ENV=prod) not named prod, and names no ROGO_PROJECT — its compose project, which its containers are named after"
+        [ "$g_project" != rogo ] \
+          || die "--govern $env: _$env/.env sets ROGO_PROJECT=rogo — that is prod's own compose project"
+      fi ;;
+    develop)
+      [ "$env" = develop ] \
+        || die "--govern $env: _$env/.env sets ROGO_ENV=develop, but a develop-role instance must be the folder _develop (_rogo/deploy.sh)" ;;
+    *)
+      if [ -f "$ROGO_PRODUCT_DIR/_$env/.env" ]; then
+        die "--govern $env: _$env/.env sets ROGO_ENV=$g_role — a Rogo stack's role is prod or develop"
+      fi
+      die "--govern $env: ${ROGO_PRODUCT_DIR#"$SOURCE_ROOT"/}/_$env/.env does not exist, so nothing says which Rogo '$env' is — create it first (ROGO_ENV=prod and ROGO_PROJECT for a named production instance), or use local, develop or prod" ;;
+  esac
+done
+
+# The container id of a stack's service, empty when it is not running.
+stack_running() {  # stack_running <env> <api|worker>
+  local id=""
+  if [ "$1" = local ]; then
+    id="$(cd "$ROGO_REPO" && docker compose ps -q --status running "$2" 2>/dev/null || true)"
+  else
+    local c; c="$(stack_container "$1" "$2")"
+    [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null || true)" = true ] && id="$c"
+  fi
+  printf '%s' "$id"
+}
+
+# Run something inside a stack's api container. Stdout is the command's.
+api_exec() {  # api_exec <env> <cmd...>
+  local env="$1"; shift
+  if [ "$env" = local ]; then
+    (cd "$ROGO_REPO" && docker compose exec -T -e NODE_OPTIONS= api "$@")
+  else
+    # `-u node`: the built image starts as root (its entrypoint drops to node).
+    docker exec -i -u node -e NODE_OPTIONS= "$(stack_container "$env" api)" "$@"
+  fi
+}
+
+# `register-repo.ts` with this repo's identity — the customer and product are
+# the folder names, the path is passed explicitly, both by design (R2). The
+# client and project appear in no path: they are the row's own when one owns
+# the clone path, else the flags or their defaults.
+register_repo() {  # register_repo <env> <register|show|remove> [extra...]
+  local env="$1" cmd="$2"; shift 2
+  api_exec "$env" pnpm --filter @rogo/api exec tsx scripts/register-repo.ts "$cmd" \
+    --client "${CLIENT_OF[$env]:-$CLIENT}" --customer "$CUSTOMER" --product "$PRODUCT_NAME" \
+    --project "${PROJECT_OF[$env]:-$PROJECT}" --repo "$REPO" "$@"
+}
+
+# What a failed register-repo.ts run means, in one line. A deployed stack runs
+# a BUILT image at a SHA: until Rogo is deployed there from a commit that
+# carries the script, the container has no `scripts/register-repo.ts` — the
+# deploy is what puts it there, and the row is registered on the re-run.
+register_failure() {  # register_failure <env> <output>
+  case "$2" in
+    *ERR_MODULE_NOT_FOUND*register-repo.ts*)
+      printf "its image predates register-repo.ts — deploy Rogo there (deploy %s %s), then re-run" "${ROGO_PRODUCT_DIR#"$SOURCE_ROOT"/}" "$1" ;;
+    *) printf '%s' "$2" | grep -v '^\s*at \|^$\|^undefined$\|ERR_PNPM' | tail -n1 ;;
+  esac
+}
+
+# The row's allowDirectMerge, read — or with <false>, set — straight through
+# Prisma inside the api container. For a stack whose image predates
+# register-repo.ts's `--direct-merge` (a deployed SHA from before it), so the
+# setting never waits on a deploy. Keyed by clonePath, which this script owns.
+repo_direct_merge() {  # repo_direct_merge <env> [false]
+  # Built as a plain string: a `}` inside `${2:+…}` would end the expansion.
+  local update=""
+  [ -n "${2:-}" ] && update="await p.repository.updateMany({ where, data: { allowDirectMerge: $2 } });"
+  api_exec "$1" pnpm --silent --filter @rogo/api exec tsx -e "
+    import('@prisma/client').then(async ({ PrismaClient }) => {
+      const { PrismaPg } = await import('@prisma/adapter-pg');
+      const p = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+      const where = { clonePath: '$CLONE_PATH' };
+      $update
+      const r = await p.repository.findFirst({ where, select: { allowDirectMerge: true } });
+      console.log(r ? String(r.allowDirectMerge) : 'absent');
+      await p.\$disconnect();
+    });" 2>&1 | tail -n1
+}
+
+# The row's settings.verification.envPath, read — or with <path>, set — the
+# same way, for an image whose register-repo.ts predates `--env-path`. Merged
+# into `settings.verification`: its other keys are kept. The path is already
+# validated (no backslash), so escaping `'` is all the JS literal needs.
+# Prints the value, `(default)` or `absent` — or nothing when the read failed.
+repo_env_path() {  # repo_env_path <env> [path]
+  local update="" lit
+  if [ -n "${2:-}" ]; then
+    lit="$(printf '%s' "$2" | sed "s/'/\\\\'/g")"
+    update="if (r) {
+        const o = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+        const s = o(r.settings);
+        await p.repository.update({ where: { id: r.id }, data: { settings: { ...s, verification: { ...o(s.verification), envPath: '$lit' } } } });
+        r = await p.repository.findFirst({ where, select: { id: true, settings: true } });
+      }"
+  fi
+  api_exec "$1" pnpm --silent --filter @rogo/api exec tsx -e "
+    import('@prisma/client').then(async ({ PrismaClient }) => {
+      const { PrismaPg } = await import('@prisma/adapter-pg');
+      const p = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+      const where = { clonePath: '$CLONE_PATH' };
+      let r = await p.repository.findFirst({ where, select: { id: true, settings: true } });
+      $update
+      const e = r && r.settings && r.settings.verification && r.settings.verification.envPath;
+      console.log('envPath=' + (r ? (typeof e === 'string' ? e : '(default)') : 'absent'));
+      await p.\$disconnect();
+    });" 2>&1 | tail -n1 | sed -n 's/^envPath=//p'
+}
+
+# Every repository row on the clone path, with its tree, read the same way:
+# one `owner<TAB>client<TAB>customer<TAB>product<TAB>project<TAB>repo` line per
+# row, then `owners<TAB><count>`. No `owners` line means the read failed.
+repo_owners() {  # repo_owners <env>
+  api_exec "$1" pnpm --silent --filter @rogo/api exec tsx -e "
+    import('@prisma/client').then(async ({ PrismaClient }) => {
+      const { PrismaPg } = await import('@prisma/adapter-pg');
+      const p = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+      const rows = await p.repository.findMany({
+        where: { clonePath: '$CLONE_PATH' },
+        include: { project: { include: { product: { include: { customer: { include: { client: true } } } } } } },
+        orderBy: { createdAt: 'asc' },
+      });
+      for (const r of rows) {
+        const pj = r.project, pr = pj.product, cu = pr.customer;
+        console.log(['owner', cu.client.name, cu.name, pr.name, pj.name, r.name].join('\t'));
+      }
+      console.log('owners\t' + rows.length);
+      await p.\$disconnect();
+    });" 2>&1
+}
+
+BIND_LINE="\${ROGO_SOURCE_ROOT}/$PRODUCT/_repos:\${ROGO_SOURCE_ROOT}/$PRODUCT/_repos"
+
+# The repo's CR-check env file (step 4b), read-only: Rogo copies it into each
+# CR worktree and never writes it. Host path == container path, like `_repos`
+# (R4). The folder, not the file — a file bind pins the inode, and an editor
+# that saves by rename would leave the container reading the old one.
+LOCAL_ENV_DIR="$PRODUCT_DIR/_local/$REPO"
+LOCAL_ENV="$LOCAL_ENV_DIR/.env"
+ENV_BIND_LINE="\${ROGO_SOURCE_ROOT}/$PRODUCT/_local/$REPO:\${ROGO_SOURCE_ROOT}/$PRODUCT/_local/$REPO:ro"
+
+SSH_BIND_LINE='${HOME}/.ssh:/home/node/.ssh:ro'
+
+bind_present() {  # bind_present <file> <service> [line]
+  [ -f "$1" ] || return 1
+  awk -v svc="$2" -v bind="      - ${3:-$BIND_LINE}" '
+    $0 ~ "^  " svc ":[ \t]*$"                      { inblk = 1; next }
+    inblk && $0 !~ /^    / && $0 ~ /[^[:space:]]/   { inblk = 0 }
+    inblk && $0 == bind                             { found = 1 }
+    END { exit found ? 0 : 1 }' "$1"
+}
+
+# Insert the bind as the first item of the service's `volumes:`, adding the
+# key when the block has none. The file is rewritten through a temp file in
+# the same directory, so a failure half-way leaves the original untouched.
+bind_add() {  # bind_add <file> <service> [line]
+  local tmp; tmp="$(mktemp "$1.XXXXXX")"
+  # A block ends at the next line indented by fewer than four spaces — the
+  # next service, a top-level key, or a comment at either level.
+  awk -v svc="$2" -v bind="      - ${3:-$BIND_LINE}" '
+    $0 ~ "^  " svc ":[ \t]*$"                      { inblk = 1; print; next }
+    inblk && $0 !~ /^    / && $0 ~ /[^[:space:]]/   { if (!done) { print "    volumes:"; print bind; done = 1 }; inblk = 0 }
+    inblk && !done && /^    volumes:[ \t]*$/       { print; print bind; done = 1; next }
+    { print }
+    END { if (inblk && !done) { print "    volumes:"; print bind } }' "$1" > "$tmp"
+  mv "$tmp" "$1"
+}
+
+# Drop every copy of this repo's binds — `_repos` and `_local/<repo>` — then
+# any `volumes:` key left with no items: compose rejects an empty list, and
+# the key may be one this script added.
+bind_remove() {  # bind_remove <file>
+  local tmp; tmp="$(mktemp "$1.XXXXXX")"
+  grep -vxF -e "      - $BIND_LINE" -e "      - $ENV_BIND_LINE" "$1" | awk '
+    held != ""              { if ($0 ~ /^      - /) print held; held = "" }
+    /^    volumes:[ \t]*$/ { held = $0; next }
+    { print }' > "$tmp"
+  mv "$tmp" "$1"
+}
+
+# ── ports.md ────────────────────────────────────────────────────────────────
+#
+# Every port a repo can bind is registered in the box's `$SOURCE_ROOT/ports.md`
+# (§7.2.8). A preview binds a real host port like anything else, so the block
+# is written down BEFORE the first change request — and it is this script that
+# writes it, because "next free block" is arithmetic over that file and
+# nothing a person should do by eye.
+#
+# "Taken" is every 4–5 digit number and every `a–b` range anywhere in the file,
+# with this product's own row set aside. Over-cautious on purpose (a year in a
+# comment counts): a false collision costs one block; a missed one costs a
+# stack.
+
+# The dash between a block's ports is an en dash (–) or a hyphen, matched as `(–|-)`: a
+# bracket `[–-]` matches bytes under a C locale (an ssh session from the admin's container
+# carries no LANG), never the en dash's three, and the script would not see its own row.
+PORTS_SECTION='## Rogo previews'
+
+ports_own_row() {  # this repo's row, if any
+  [ -f "$PORTS_FILE" ] || return 0
+  grep -E "^\| *[0-9]+(–|-)[0-9]+ *\| *$PRODUCT/$REPO *\|" "$PORTS_FILE" || true
+}
+
+ports_own_base() {
+  ports_own_row | sed -nE 's/^\| *([0-9]+)(–|-).*/\1/p' | head -n1
+}
+
+# Does [base, base+size-1] hit anything in the file other than our own row?
+ports_block_clashes() {  # ports_block_clashes <base>  -> prints the first clash, exit 0; exit 1 when free
+  local base="$1" top=$(( $1 + PREVIEW_BLOCK_SIZE - 1 )) n a b
+  [ -f "$PORTS_FILE" ] || return 1
+  local others; others="$(grep -vE "^\| *[0-9]+(–|-)[0-9]+ *\| *$PRODUCT/$REPO *\|" "$PORTS_FILE" || true)"
+  while read -r a b; do
+    [ -n "$a" ] || continue
+    if [ "$a" -le "$top" ] && [ "$b" -ge "$base" ]; then printf '%s–%s' "$a" "$b"; return 0; fi
+  done < <(printf '%s\n' "$others" | grep -oE '[0-9]{4,5}(–|-)[0-9]{4,5}' | sed -E 's/(–|-)/ /')
+  while read -r n; do
+    [ -n "$n" ] || continue
+    if [ "$n" -ge "$base" ] && [ "$n" -le "$top" ]; then printf '%s' "$n"; return 0; fi
+  done < <(printf '%s\n' "$others" | grep -oE '[0-9]{4,5}' )
+  return 1
+}
+
+ports_next_free() {
+  local base="$PREVIEW_BLOCK_FLOOR"
+  while ports_block_clashes "$base" >/dev/null; do
+    base=$(( base + PREVIEW_BLOCK_SIZE ))
+    [ "$base" -lt 65000 ] || die "no free $PREVIEW_BLOCK_SIZE-port block above $PREVIEW_BLOCK_FLOOR in $PORTS_FILE"
+  done
+  printf '%s' "$base"
+}
+
+ports_add_row() {  # ports_add_row <base>
+  local base="$1" top=$(( $1 + PREVIEW_BLOCK_SIZE - 1 ))
+  if ! grep -qxF "$PORTS_SECTION" "$PORTS_FILE" 2>/dev/null; then
+    cat >> "$PORTS_FILE" <<SECTION
+
+$PORTS_SECTION
+One block of $PREVIEW_BLOCK_SIZE ports per repo Rogo governs (\`PREVIEW_BLOCK_SIZE\` in
+\`apps/api/src/change-requests/core/domain/preview-slot.ts\`); \`PREVIEW_PORT_BASE\` in that repo's
+\`_rogo/deploy.yaml\` is the block's first port, and each open change request takes one
+port inside it. Rows are written by \`scripts/setup-repo/setup-repo\`, which takes the next free
+block — do not hand-pick one.
+
+| Block | Repo | Notes |
+|-------|------|-------|
+SECTION
+  fi
+  local row tmp
+  row="$(printf '| %s–%s | %s | PREVIEW_PORT_BASE=%s |' "$base" "$top" "$PRODUCT/$REPO" "$base")"
+  tmp="$(mktemp "$PORTS_FILE.XXXXXX")"
+  cp -p "$PORTS_FILE" "$tmp"
+  awk -v heading="$PORTS_SECTION" -v row="$row" '
+    $0 == heading { preview = 1 }
+    preview && /^\|/ { table = 1 }
+    preview && table && !/^\|/ { print row; preview = 0; inserted = 1 }
+    { print }
+    END { if (!inserted) print row }
+  ' "$PORTS_FILE" > "$tmp"
+  mv "$tmp" "$PORTS_FILE"
+}
+
+ports_remove_row() {
+  local tmp; tmp="$(mktemp "$PORTS_FILE.XXXXXX")"
+  grep -vE "^\| *[0-9]+(–|-)[0-9]+ *\| *$PRODUCT/$REPO *\|" "$PORTS_FILE" > "$tmp" || true
+  mv "$tmp" "$PORTS_FILE"
+}
+
+
+# Both normal setup and a dedicated preview host use the same collision check.
+# A subshell releases the registry lock even when validation of a block fails.
+allocate_preview_block() (
+  local own clash lock="${PORTS_FILE}.lock"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    mkdir "$lock" || die "cannot lock $PORTS_FILE; another setup may be allocating a port block"
+    trap 'rmdir "$lock"' EXIT
+  fi
+  if [ -z "$(ports_own_row)" ] && [ -f "$PORTS_FILE" ] \
+     && grep -qE "^\| *[0-9]+(–|-)[0-9]+ *\| *$PRODUCT *\|" "$PORTS_FILE"; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      say "  would rename the product-wide row for $PRODUCT to $PRODUCT/$REPO"
+    else
+      tmp="$(mktemp "$PORTS_FILE.XXXXXX")"
+      sed -E "s#^(\| *[0-9]+(–|-)[0-9]+ *\| *)$PRODUCT( *\|)#\1$PRODUCT/$REPO\3#" "$PORTS_FILE" > "$tmp"
+      mv "$tmp" "$PORTS_FILE"
+      say "  renamed the product-wide row for $PRODUCT to $PRODUCT/$REPO"
+    fi
+  fi
+  own="$(ports_own_base)"
+  if [ -n "$own" ]; then
+    if [ -n "$PREVIEW_BASE" ] && [ "$PREVIEW_BASE" != "$own" ]; then
+      die "ports.md already registers $PRODUCT/$REPO at $own–$((own + PREVIEW_BLOCK_SIZE - 1)); --preview-base $PREVIEW_BASE disagrees. --reset to reallocate"
+    fi
+    PREVIEW_BASE="$own"
+    say "  exists  $(ports_own_row)"
+  else
+    if [ -n "$PREVIEW_BASE" ]; then
+      clash="$(ports_block_clashes "$PREVIEW_BASE" || true)"
+      [ -z "$clash" ] || die "--preview-base $PREVIEW_BASE: the block $PREVIEW_BASE–$((PREVIEW_BASE + PREVIEW_BLOCK_SIZE - 1)) collides with $clash in $PORTS_FILE"
+    else
+      PREVIEW_BASE="$(ports_next_free)"
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+      say "  would add | $PREVIEW_BASE–$((PREVIEW_BASE + PREVIEW_BLOCK_SIZE - 1)) | $PRODUCT/$REPO | PREVIEW_PORT_BASE=$PREVIEW_BASE |"
+    else
+      ports_add_row "$PREVIEW_BASE"
+      say "  added   $(ports_own_row)"
+    fi
+  fi
+  clash="$(ports_block_clashes "$PREVIEW_BASE" || true)"
+  [ -z "$clash" ] || die "preview block $PREVIEW_BASE collides with $clash in $PORTS_FILE"
+  printf '%s\n' "$PREVIEW_BASE"
+)
+
+if [ "$PREVIEW_ONLY" -eq 1 ]; then
+  [ -n "$PRODUCT" ] || die "--preview-only requires a product under $SOURCE_ROOT"
+  step "preview block ($PORTS_FILE)"
+  PREVIEW_BASE="$(allocate_preview_block)"
+  printf 'PREVIEW_PORT_BASE=%s\n' "$PREVIEW_BASE"
+  exit 0
+fi
+
+# ── what must already be true ───────────────────────────────────────────────
+#
+# Printed, not checked. Every item here lives in GitHub's UI and is the
+# operator's: this script has no credential for any of it, and a script that
+# half-configures someone's GitHub App is worse than one that says what to do.
+#
+# It is printed BEFORE the work rather than after, because the first two are
+# what make the clones below possible at all — a repo outside the App
+# installation has no token, and `git clone` fails on the first line.
+
+# owner/repo out of the origin, for https and for ssh — including an ssh host
+# ALIAS (`git@github-johann1120:owner/repo.git`), which is how a box with more
+# than one GitHub identity addresses them.
+GH_SLUG=""
+case "$ORIGIN" in
+  https://github.com/*) GH_SLUG="${ORIGIN#https://github.com/}" ;;
+  git@github*:*)        GH_SLUG="${ORIGIN#*:}" ;;
+esac
+GH_SLUG="${GH_SLUG%.git}"
+GH_SLUG="${GH_SLUG%/}"
+
+# How Rogo reaches the origin — the same split `isGitHubRepo` makes in
+# `infrastructure/git/IntegratorResolver.ts`: https://github.com/ and
+# git@github.com: are the App's (token, PRs); any other ssh URL, a host alias
+# included, goes through the box's own ~/.ssh as-is and gets no PR.
+case "$ORIGIN" in
+  https://github.com/*|git@github.com:*) ORIGIN_KIND=app ;;
+  git@*:*|ssh://*)                        ORIGIN_KIND=ssh ;;
+  *)                                      ORIGIN_KIND=local ;;
+esac
+
+if [ "$ORIGIN_KIND" = ssh ]; then
+  step "before this can work — $ORIGIN, over ssh"
+  cat >&2 <<EOT
+  1. This box's ~/.ssh reaches it: the host alias is in ~/.ssh/config with a key
+     that can read and push the repo. Rogo's api and worker mount ~/.ssh
+     read-only and use it as-is — no GitHub App is involved.
+
+  2. At the end of a change request Rogo opens NO pull request for an ssh URL:
+     it pushes the feature branch and stops. The row is registered with
+     allowDirectMerge off, so it never merges into the target branch itself.
+     A PR is opened by a person.
+
+  (1) is verified below, in each governing stack's api container.
+EOT
+elif [ -n "$GH_SLUG" ]; then
+  step "before this can work — github.com/$GH_SLUG (yours to do, in GitHub)"
+  cat >&2 <<EOT
+  1. The repo is in the Rogo GitHub App's INSTALLATION.
+     Per repo, and required: Rogo mints an installation token for every git
+     operation, so a repo outside it makes the clones below fail outright.
+
+  2. The App's WEBHOOK points at the stack that will govern this repo, with
+     'push' subscribed and the same secret as the stack's GITHUB_WEBHOOK_SECRET.
+     Per STACK, not per repo — an App has exactly one webhook URL. If the App is
+     already wired to the right stack, adding the repo in (1) is all this repo
+     needs. The webhook only wakes a parked CR early; a timer covers a missed
+     delivery, so a wrong URL is a slow pipeline, not a broken one.
+
+  3. That stack's public ingress exists — 'tailscale funnel status' shows the
+     path the App's webhook URL names.
+
+  (1) is verified below, in each governing stack's api container, once the row
+  exists there; (2) is: check-github-webhook.ts --expect-url <funnel URL>.
+EOT
+fi
+
+# The branch the repository row will name must exist on origin before
+# anything is made: Rogo branches every CR from it and reads `_rogo/` at its
+# tip FROM THE REMOTE, so a row naming a branch that was never pushed is a
+# pipeline that fails on its first CR. Checked here, where it costs nothing.
+if [ ${#GOVERN[@]} -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+  git ls-remote --exit-code --heads "$EDIT_REMOTE" "$DEFAULT_BRANCH" >/dev/null 2>&1 \
+    || die "origin has no branch '$DEFAULT_BRANCH' — push it first (Rogo reads the remote), or pass --default-branch <one that exists>"
+fi
+
+# ── the tree that owns the clone path ───────────────────────────────────────
+#
+# `register-repo.ts` upserts by NAME, and nothing makes `clonePath` unique, so
+# a re-run that resolves to another client or project registers a SECOND row
+# on the same path. Then the clonePath-keyed helpers above act on whichever
+# row comes back first, and CR numbers — counted per repository — collide on
+# `cr-<n>-…` worktrees in the one bare clone. Client and project appear in no
+# path, so the disk cannot say which they were; the row that owns the path
+# can. Decided once, here, before the first `register_repo` call — every later
+# one (show, remove, register, verify) goes through its answer:
+#
+#   no row                        the flags, else their defaults
+#   one row, the folder's         its client and project are adopted; a
+#     customer/product/repo       --client/--project that differs is refused
+#                                 (--reset moves the row instead)
+#   one row naming other names    refused — the names and the disk disagree (§7.2)
+#   two or more rows              refused, listed — the duplicate this prevents
+#
+# Read-only, so it runs under --dry-run too. A stack whose api is not running
+# is skipped, as the repository row step skips it.
+
+declare -A MOVE_CLIENT_OF=() MOVE_PROJECT_OF=()
+for env in "${GOVERN[@]}"; do
+  [ -n "$(stack_running "$env" api)" ] || continue
+  out="$(repo_owners "$env" || true)"
+  count="$(printf '%s\n' "$out" | sed -n $'s/^owners\t//p')"
+  [ -n "$count" ] \
+    || die "$env: cannot read which rows own $CLONE_PATH — $(printf '%s\n' "$out" | grep -v '^\s*at \|^$' | tail -n1)"
+  owners="$(printf '%s\n' "$out" | sed -n $'s/^owner\t//p' | tr '\t' '/')"
+  case "$count" in
+    0)
+      say "tree:         $CLIENT/$CUSTOMER/$PRODUCT_NAME/$PROJECT/$REPO   ($env: no row owns $CLONE_PATH yet)"
+      continue ;;
+    1) ;;
+    *)
+      die "$CLONE_PATH has $count repository rows in $env — one path, one row; remove the wrong ones (register-repo.ts remove), then re-run:"$'\n'"$(printf '%s\n' "$owners" | sed 's/^/  /')" ;;
+  esac
+  IFS=/ read -r o_client o_customer o_product o_project o_repo <<<"$owners"
+  if [ "$o_customer" != "$CUSTOMER" ] || [ "$o_product" != "$PRODUCT_NAME" ] || [ "$o_repo" != "$REPO" ]; then
+    die "$CLONE_PATH is registered in $env as $owners — the folder says $CUSTOMER/$PRODUCT_NAME/…/$REPO; the names and the disk must agree (§7.2), settle that first"
+  fi
+  CLIENT_OF[$env]="$o_client"
+  PROJECT_OF[$env]="$o_project"
+  want_client="$o_client";   [ "$CLIENT_SET" -eq 1 ] && want_client="$CLIENT"
+  want_project="$o_project"; [ "$PROJECT_SET" -eq 1 ] && want_project="$PROJECT"
+  if [ "$want_client" = "$o_client" ] && [ "$want_project" = "$o_project" ]; then
+    say "tree:         $owners   ($env: the row that owns $CLONE_PATH)"
+  elif [ "$RESET" -eq 1 ]; then
+    MOVE_CLIENT_OF[$env]="$want_client"
+    MOVE_PROJECT_OF[$env]="$want_project"
+    say "tree:         $owners   ($env: the row that owns $CLONE_PATH — --reset moves it to $want_client/$CUSTOMER/$PRODUCT_NAME/$want_project/$REPO)"
+  else
+    die "$CLONE_PATH is registered in $env as $owners — pass --client $o_client --project $o_project, or move it with --reset"
+  fi
+done
+
+# ── envPath, when --env-path is not given ───────────────────────────────────
+#
+# Where Rogo places `_local/<repo>/.env` in a CR worktree is a fact about the
+# repo, recorded on its row — so a re-run without the flag KEEPS the row's
+# value rather than resetting it to `.env` (nexus-pipeline's is `service/.env`,
+# and a re-run that forgot the flag would silently move its file). Read from
+# every running governing stack; two rows naming different paths is a
+# disagreement this script will not settle by guessing — pass --env-path.
+# A row naming none, no row yet, or no stack reachable: `.env`, and the row is
+# left as it is (Rogo's default is `.env` too).
+
+ENV_PATH_FROM=flag
+if [ "$ENV_PATH_SET" -eq 0 ]; then
+  ENV_PATH_FROM=""
+  reached=0
+  for env in "${GOVERN[@]}"; do
+    [ -n "$(stack_running "$env" api)" ] || continue
+    row="$(register_repo "$env" show 2>&1 || true)"
+    case "$row" in
+      *$'\t'absent) reached=1; continue ;;
+      *$'\t'changeRequests=*) reached=1 ;;
+      *) say "NOTE: $env: cannot read the repository row — $(register_failure "$env" "$row")"; continue ;;
+    esac
+    ep="$(printf '%s\n' "$row" | awk -F'\t' '{ for (i = 1; i <= NF; i++) if ($i ~ /^envPath=/) { sub(/^envPath=/, "", $i); print $i; exit } }')"
+    [ -n "$ep" ] || ep="$(repo_env_path "$env")"   # an image from before --env-path
+    case "$ep" in '(default)'|absent) continue ;; esac
+    if [ -z "$ep" ] || env_path_refusal "$ep" >/dev/null; then
+      say "NOTE: $env: the row's envPath could not be read (got: $ep) — ignored"
+      continue
+    fi
+    if [ -n "$ENV_PATH_FROM" ] && [ "$ep" != "$ENV_PATH" ]; then
+      die "the rows disagree on envPath: '$ENV_PATH' in $ENV_PATH_FROM, '$ep' in $env — pass --env-path <the right one> to set both"
+    fi
+    [ -n "$ENV_PATH_FROM" ] || { ENV_PATH="$ep"; ENV_PATH_FROM="$env"; }
+  done
+  if [ -n "$ENV_PATH_FROM" ]; then
+    say "envPath:      $ENV_PATH   (the row in $ENV_PATH_FROM — --env-path to change it)"
+  else
+    ENV_PATH=.env
+    if [ ${#GOVERN[@]} -gt 0 ] && [ "$reached" -eq 0 ]; then
+      say "envPath:      .env   (no governing api reachable to read the row — pass --env-path if the repo reads another)"
+    else
+      say "envPath:      .env   (no row names one — --env-path to set it)"
+    fi
+  fi
+else
+  say "envPath:      $ENV_PATH   (--env-path)"
+fi
+
+# Passed to register-repo.ts only when it says something: an explicit flag, or
+# the row's own value carried forward. A row naming none is left naming none.
+ENV_PATH_ARGS=()
+[ -z "$ENV_PATH_FROM" ] || ENV_PATH_ARGS=(--env-path "$ENV_PATH")
+
+# ── 0. --reset ──────────────────────────────────────────────────────────────
+#
+# Clear everything this script sets up, then set it up again — so an edit to
+# the script can be tested from zero against a real product folder.
+#
+# "Everything" is everything the script creates: the clones, the three
+# environment folders and the env skeletons in them, the ports row, the bind
+# lines, the repository row in each governing stack. Not Rogo's bare clone or
+# its CR worktrees — those are Rogo's, and `change_requests.worktree_path`
+# rows point into them, so removing them here would leave a database talking
+# about paths that are gone. They are reported instead, with the command.
+#
+# Four things stop it, each because a re-run cannot bring back what it would
+# delete, and `--force` overrides all four:
+#
+#   uncommitted work in a checkout   `git clone` does not restore it
+#   .deploy/current in a checkout    an environment is RUNNING that SHA, and
+#                                    that file is also the rollback target
+#   an .env with a value in it       secrets — `_<env>/.env`, and every
+#                                    `_<env>/<repo>/.env` (`_local/<repo>/.env`,
+#                                    step 4b), other repos' of the product too,
+#                                    and `_<env>/services/<repo>/.env` (a
+#                                    service run from its edit clone):
+#                                    the whole `_local/` goes. A skeleton the
+#                                    script wrote has no values, so the common
+#                                    case is free
+#   a row with change requests       `onDelete: Cascade` takes them all
+#
+# `--dry-run --reset` prints the whole list and deletes nothing. Use it first.
+
+if [ "$RESET" -eq 1 ]; then
+  step "reset — clear everything this script sets up"
+
+  # Rogo's, never ours. Reported so "clear everything" is not a half-truth.
+  for leftover in "$PRODUCT_DIR/_repos/$REPO.git" "$PRODUCT_DIR/_repos/$REPO-worktrees"; do
+    [ -e "$leftover" ] || continue
+    say "  kept    _repos/$(basename "$leftover") — Rogo's, and change_request rows point into it"
+    say "          to clear it too: finish or cancel every CR first, then rm -rf '$leftover'"
+  done
+
+  # Every environment folder, not only the ones --envs names: a leftover
+  # `_staging/` from an earlier run is exactly the state a reset exists to
+  # remove.
+  targets=()
+  [ -e "$EDIT_REPO" ] && targets+=("$EDIT_REPO")
+  for dir in "$PRODUCT_DIR/_repos/$REPO"-*; do
+    [ -d "$dir" ] || continue
+    case "$dir" in
+      "$PRODUCT_DIR/_repos/$REPO.git"|"$PRODUCT_DIR/_repos/$REPO-worktrees") continue ;;
+    esac
+    targets+=("$dir")
+  done
+  for dir in "$PRODUCT_DIR"/_*; do
+    [ -d "$dir" ] || continue
+    [ "$dir" = "$PRODUCT_DIR/_repos" ] && continue
+    targets+=("$dir")
+  done
+
+  # TWO PASSES, and the order is the whole point. Checking and deleting in
+  # one loop half-destroys the product folder before it refuses: the first
+  # few entries are already gone when the fourth one blocks, which leaves a
+  # state that is neither the old one nor the new one. Everything is
+  # inspected first — folders AND rows; nothing is removed unless all of it
+  # may be.
+  blocked=0
+  for dir in "${targets[@]}"; do
+    short="${dir#"$PRODUCT_DIR"/}"
+    stop=""
+
+    if [ -d "$dir/.git" ] && [ -n "$(git -C "$dir" status --porcelain 2>/dev/null || true)" ]; then
+      stop="has uncommitted changes"
+    elif [ -f "$dir/.deploy/current" ]; then
+      stop="has .deploy/current — an environment is deployed from it"
+    else
+      for f in "$dir/.env" "$dir"/*/.env "$dir"/services/*/.env "$dir/$ENV_PATH"; do
+        # The clone's copy of _local/<repo>/.env (step 4c) is a copy, not the
+        # secrets' home: it blocks only when it DIFFERS from its source.
+        if [ "$f" = "$EDIT_REPO/$ENV_PATH" ] && [ -f "$PRODUCT_DIR/_local/$REPO/.env" ] \
+           && cmp -s "$PRODUCT_DIR/_local/$REPO/.env" "$f"; then
+          continue
+        fi
+        if [ -f "$f" ] && grep -qE '^[A-Za-z_][A-Za-z0-9_]*=.+' "$f" 2>/dev/null; then
+          stop="holds ${f#"$dir"/} with values in it — those are secrets"
+          break
+        fi
+      done
+    fi
+
+    [ -n "$stop" ] || continue
+    if [ "$FORCE" -eq 1 ]; then
+      say "  FORCED  $short $stop"
+    else
+      say "  BLOCKED $short $stop"
+      blocked=1
+    fi
+  done
+
+  # The rows: a stack that is down keeps its row (a re-run converges on it
+  # anyway); a row with change requests blocks, because they go with it.
+  declare -A ROW_OF=()
+  for env in "${GOVERN[@]}"; do
+    if [ -z "$(stack_running "$env" api)" ]; then
+      say "  kept    row in $env — its api is not running; the next run updates it in place"
+      continue
+    fi
+    row="$(register_repo "$env" show 2>&1 || true)"
+    case "$row" in
+      *$'\t'absent) continue ;;
+      *$'\t'changeRequests=*) ;;
+      *) say "  kept    row in $env — $(register_failure "$env" "$row")"; continue ;;
+    esac
+    ROW_OF[$env]="$row"
+    crs="$(printf '%s' "$row" | sed -nE 's/.*changeRequests=([0-9]+).*/\1/p')"
+    if [ "${crs:-0}" -gt 0 ]; then
+      if [ "$FORCE" -eq 1 ]; then say "  FORCED  row in $env has $crs change request(s) — they go with it"
+      else say "  BLOCKED row in $env has $crs change request(s) — they would be deleted with it"; blocked=1; fi
+    fi
+  done
+
+  [ "$blocked" -eq 0 ] \
+    || die "reset blocked, NOTHING removed — resolve the above, or pass --force to delete it anyway (a filled-in .env is not recoverable)"
+
+  for env in "${!ROW_OF[@]}"; do
+    if [ "$DRY_RUN" -eq 1 ]; then say "  remove  row in $env"; continue; fi
+    out="$(register_repo "$env" remove $( [ "$FORCE" -eq 1 ] && printf -- '--force' ) 2>&1 || true)"
+    say "  removed row in $env — $out"
+  done
+
+  # A row this reset moves (a --client/--project that differs from the row's,
+  # see "the tree that owns the clone path") was found and removed under its
+  # old names; from here on it is registered under the new ones.
+  for env in "${!MOVE_CLIENT_OF[@]}"; do
+    CLIENT_OF[$env]="${MOVE_CLIENT_OF[$env]}"
+    PROJECT_OF[$env]="${MOVE_PROJECT_OF[$env]}"
+  done
+
+  # Every bind file Rogo has on this box, not only the stacks --govern names
+  # now — a line left in a stack this run no longer governs is exactly the
+  # state a reset exists to remove (the same rule as the `_*` folders above).
+  for file in "$(govern_file local)" "$ROGO_PRODUCT_DIR"/_*/mounts.yml; do
+    [ -f "$file" ] || continue
+    which=""
+    grep -qxF "      - $BIND_LINE" "$file" && which="_repos"
+    grep -qxF "      - $ENV_BIND_LINE" "$file" && which="${which:+$which, }_local/$REPO"
+    [ -n "$which" ] || continue
+    if [ "$DRY_RUN" -eq 1 ]; then say "  remove  bind lines ($which) from ${file#"$SOURCE_ROOT"/}"; continue; fi
+    bind_remove "$file"
+    say "  removed bind lines ($which) from ${file#"$SOURCE_ROOT"/}"
+  done
+
+  if [ -n "$PRODUCT" ] && [ -n "$(ports_own_row)" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then say "  remove  ports.md row: $(ports_own_row)"
+    else ports_remove_row; say "  removed ports.md row for $PRODUCT/$REPO"; fi
+  fi
+
+  if [ ${#targets[@]} -eq 0 ]; then
+    say "  no folders to remove"
+  fi
+  for dir in "${targets[@]}"; do
+    short="${dir#"$PRODUCT_DIR"/}"
+    if [ "$DRY_RUN" -eq 1 ]; then
+      say "  remove  $short"
+    else
+      rm -rf "$dir"
+      say "  removed $short"
+    fi
+  done
+fi
+
+# ── 1. the environment folders (R6) ─────────────────────────────────────────
+#
+# All three, always, whatever --envs says. `_local/` gets no `builds/`: local
+# is not deployed, so nothing is ever built for it.
+
+step "environment folders"
+
+make_dir() {
+  if [ -d "$1" ]; then say "  exists  ${1#"$PRODUCT_DIR"/}"; return; fi
+  if [ "$DRY_RUN" -eq 1 ]; then say "  create  ${1#"$PRODUCT_DIR"/}"; return; fi
+  mkdir -p "$1"
+  say "  created ${1#"$PRODUCT_DIR"/}"
+}
+
+make_dir "$PRODUCT_DIR/_repos"
+for env in "${ALL_ENVS[@]}"; do
+  make_dir "$PRODUCT_DIR/_$env/data"
+  make_dir "$PRODUCT_DIR/_$env/backups"
+  [ "$env" = local ] || make_dir "$PRODUCT_DIR/_$env/builds"
+done
+# An environment named on --envs that is not one of the usual three still gets
+# the full shape — a third environment is two folders and no code.
+for env in "${DEPLOYED[@]}"; do
+  case " ${ALL_ENVS[*]} " in *" $env "*) continue ;; esac
+  make_dir "$PRODUCT_DIR/_$env/data"
+  make_dir "$PRODUCT_DIR/_$env/backups"
+  make_dir "$PRODUCT_DIR/_$env/builds"
+done
+
+# ── 2. the edit repo ────────────────────────────────────────────────────────
+#
+# The clone a person opens, on the origin's default branch. It runs `local`.
+
+step "the edit repo"
+
+if [ -d "$EDIT_REPO/.git" ]; then
+  say "  exists  _repos/$REPO"
+elif [ -e "$EDIT_REPO" ]; then
+  die "$EDIT_REPO exists and is not a git checkout"
+else
+  run git clone "$EDIT_REMOTE" "$EDIT_REPO"
+  [ "$DRY_RUN" -eq 1 ] || say "  cloned  _repos/$REPO"
+fi
+
+# ── 3. one deploy checkout per deployed environment ─────────────────────────
+#
+# Detached at `origin/<branch>`, because that is the state the deployer
+# requires: its recipe refuses to build unless the checkout IS the SHA being
+# deployed, so the gate tests the tree that ships.
+
+step "deploy checkouts"
+
+for env in "${DEPLOYED[@]}"; do
+  dir="$PRODUCT_DIR/_repos/$REPO-$env"
+  branch="$(branch_of "$env")"
+
+  if [ -d "$dir/.git" ]; then
+    say "  exists  _repos/$REPO-$env"
+    continue
+  fi
+  [ -e "$dir" ] && die "$dir exists and is not a git checkout"
+
+  # Checked against the ORIGIN, not the local clone, and before cloning: a
+  # typo'd branch would otherwise leave a checkout sitting on the wrong SHA.
+  if [ "$DRY_RUN" -eq 0 ]; then
+    git ls-remote --exit-code --heads "$EDIT_REMOTE" "$branch" >/dev/null 2>&1 \
+      || die "origin has no branch '$branch' for environment '$env' — create it, or pass --branch-for $env=<branch>, then just re-run (what is already made is kept)"
+  fi
+
+  run git clone "$EDIT_REMOTE" "$dir"
+  run git -C "$dir" checkout --detach "origin/$branch"
+  [ "$DRY_RUN" -eq 1 ] || say "  cloned  _repos/$REPO-$env   detached at origin/$branch"
+done
+
+# ── 4. the env skeletons ────────────────────────────────────────────────────
+#
+# Mode 600, beside the environment, never in a checkout and never mounted: the
+# container runs as uid 1000 and a headless agent runs arbitrary repo code, so
+# a 600 file under a mounted tree is readable by it (R11/R14).
+#
+# An existing .env is NEVER overwritten — there is no flag for it. Losing an
+# environment's secrets to a re-run is not a thing this script can do.
+
+step "env skeletons"
+
+for env in "${DEPLOYED[@]}"; do
+  envfile="$PRODUCT_DIR/_$env/.env"
+  if [ -e "$envfile" ]; then
+    say "  exists  _$env/.env — left untouched"
+    continue
+  fi
+
+  # The repo's own committed example, when it has one, is the better skeleton:
+  # it names the keys that product's recipe and app actually read. Otherwise a
+  # stub with the one key the DEPLOYER itself refuses to run without.
+  example=""
+  for candidate in ".env.$env.example" ".env.prod.example" ".env.example"; do
+    [ -f "$EDIT_REPO/$candidate" ] && { example="$candidate"; break; }
+  done
+
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "  would write _$env/.env (600)${example:+ from $example}"
+    continue
+  fi
+
+  {
+    printf '# %s — %s environment. Mode 600. Never committed, never mounted, never sourced.\n' "${PRODUCT:-$REPO}" "$env"
+    printf '# Keys the DEPLOYER reads by name:\n'
+    printf '#   PUBLIC_HOST            required — it refuses without one\n'
+    printf '#   DEPLOY_DUMP_SERVICE    optional — the compose service to dump before a deploy\n'
+    printf '# Everything else here is read by this product'"'"'s own _rogo/deploy.sh and its app.\n'
+    printf '# NEVER put these here — the deployer derives every one, so a value is dead:\n'
+    printf '#   DEPLOY_ROOT DATA_ROOT REPO BRANCH RECIPE PUBLIC_URL PROD_ENV_FILE ROGO_*\n'
+    printf '\n'
+    if [ -n "$example" ]; then
+      printf '# ── keys from %s ────────────────────────────────────\n' "$example"
+      # Keys only, values blanked: an example file's value is a placeholder,
+      # and a placeholder that looks like a setting is worse than an empty one.
+      # De-duplicated, and PUBLIC_HOST dropped here because it is emitted
+      # below — a key twice in an env file is §8.1's silent failure, where the
+      # LAST occurrence wins and the first one reads like the setting.
+      sed -E 's/^([A-Z_][A-Z0-9_]*)=.*/\1=/' "$EDIT_REPO/$example" \
+        | awk '!/^PUBLIC_HOST=/ && (!/^[A-Z_][A-Z0-9_]*=/ || !seen[$0]++)'
+      printf '\n'
+    fi
+    printf 'PUBLIC_HOST=\n'
+  } > "$envfile"
+  chmod 600 "$envfile"
+  say "  wrote   _$env/.env (600)${example:+, keys from $example}"
+done
+
+# ── 4b. the repo's env file for change requests: _local/<repo>/.env ─────────
+#
+# A change request's checks (install, lint, typecheck, test) run in its CR
+# worktree with the repo's own env file and NOTHING of Rogo's environment
+# (_plans/governed-repo-secrets.md). That file lives HERE — `_local/<repo>/`,
+# one folder per repo, never at the product root; the clone holds a copy (4c) — and
+# Rogo copies it into the worktree at `--env-path` (the row's
+# `settings.verification.envPath`) before every check run, and puts its keys in
+# the checks' environment. That is how `npm ci` gets a registry token: npm
+# reads `${NPM_TOKEN}` in `.npmrc` from the environment, never from a file.
+# This script never writes a repo's variable into a Rogo stack's env file; the
+# only Rogo files it touches are the bind files (step 6).
+#
+# Created when missing, every value EMPTY, with the required keys from the
+# clone's root `.env.checks.example`, or, only when that file is absent, its
+# own `<envPath>` file. Union every mandatory `${VAR}` its `.npmrc` reads.
+# An intentionally empty dedicated example does not fall back to app keys.
+# Only names are extracted: example/clone values are never copied or printed.
+# An existing canonical file is NEVER touched, not even to add a key — verify
+# names what it lacks.
+#
+# Written even when the clone does not ignore `<envPath>`: this file sits
+# outside the clone, where nothing commits it. Rogo refuses to place it in such
+# a worktree (the CR's commit would take it), and verify FAILs until the repo
+# ignores it.
+
+step "the repo's env file for change requests (_local/$REPO/.env)"
+
+# npm expands `${VAR}` in .npmrc. `${VAR?}` is its optional form — empty is
+# fine there — so only the plain form counts as a key the install needs.
+npmrc_keys() {
+  local names status
+  { [ -e "$EDIT_REPO/.npmrc" ] || [ -L "$EDIT_REPO/.npmrc" ]; } || return 0
+  [ -f "$EDIT_REPO/.npmrc" ] && [ -r "$EDIT_REPO/.npmrc" ] || return 2
+  # grep's no-match status means no required keys; any read error must survive.
+  names="$(grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*\}' "$EDIT_REPO/.npmrc")" || {
+    status=$?
+    [ "$status" -eq 1 ] || return "$status"
+  }
+  [ -n "$names" ] || return 0
+  printf '%s\n' "$names" | sed -E 's/^\$\{([A-Za-z0-9_]+)\}$/\1/' | awk '!seen[$0]++'
+}
+# Only names leave this extractor; values in either source stay private.
+env_file_keys() {  # env_file_keys <file>
+  { [ -e "$1" ] || [ -L "$1" ]; } || return 0
+  [ -f "$1" ] && [ -r "$1" ] || return 2
+  sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\2/p' \
+    "$1" | awk '!seen[$0]++'
+}
+clone_env_keys() { env_file_keys "$EDIT_REPO/$ENV_PATH"; }
+env_path_ignored() { git -C "$EDIT_REPO" check-ignore -q -- "$ENV_PATH" 2>/dev/null; }
+# Set = the LAST assignment has a nonblank value, quotes/comments aside.
+# Do not source the file: values are data, never shell commands.
+local_env_set() {  # local_env_set <key>
+  awk -v key="$1" '
+    { line = $0; sub(/^[[:space:]]*(export[[:space:]]+)?/, "", line) }
+    line ~ "^" key "[[:space:]]*=" {
+      sub(/^[^=]*=[[:space:]]*/, "", line)
+      quote = substr(line, 1, 1)
+      if (quote == "\"" || quote == "\047") {
+        line = substr(line, 2)
+        end = index(line, quote)
+        if (end) line = substr(line, 1, end - 1)
+      } else sub(/#.*/, "", line)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+      set = length(line) > 0
+    }
+    END { exit !set }
+  ' "$LOCAL_ENV"
+}
+
+NPMRC_KEYS=()
+SOURCE_ENV_KEYS=()
+KEY_SOURCE="$ENV_PATH"
+DEDICATED_KEYS=0
+ENV_SOURCE_EXISTS=0
+if [ -d "$EDIT_REPO/.git" ]; then
+  # A process substitution hides extractor failures from mapfile/set -e.
+  # Capture its status first: unreadable sources must never become "none needed".
+  KEY_NAMES="$(npmrc_keys)" || die "cannot read required keys from _repos/$REPO/.npmrc — check its type and permissions"
+  if [ -n "$KEY_NAMES" ]; then mapfile -t NPMRC_KEYS <<< "$KEY_NAMES"; fi
+  if [ -e "$EDIT_REPO/.env.checks.example" ] || [ -L "$EDIT_REPO/.env.checks.example" ]; then
+    KEY_SOURCE=".env.checks.example"
+    DEDICATED_KEYS=1
+  fi
+  [ ! -f "$EDIT_REPO/$KEY_SOURCE" ] || ENV_SOURCE_EXISTS=1
+  KEY_NAMES="$(env_file_keys "$EDIT_REPO/$KEY_SOURCE")" || die "cannot read required keys from _repos/$REPO/$KEY_SOURCE — check its type and permissions"
+  if [ -n "$KEY_NAMES" ]; then mapfile -t SOURCE_ENV_KEYS <<< "$KEY_NAMES"; fi
+fi
+# A duplicate is §8.1's silent failure, where the LAST occurrence wins.
+NPMRC_ONLY_KEYS=()
+for key in "${NPMRC_KEYS[@]}"; do
+  case " ${SOURCE_ENV_KEYS[*]} " in *" $key "*) continue ;; esac
+  NPMRC_ONLY_KEYS+=("$key")
+done
+LOCAL_ENV_KEYS=("${SOURCE_ENV_KEYS[@]}" "${NPMRC_ONLY_KEYS[@]}")
+# Keep the old comment-only envPath skeleton behaviour for fallback repos.
+NEEDS_LOCAL_ENV=0
+if [ ${#LOCAL_ENV_KEYS[@]} -gt 0 ] || { [ "$DEDICATED_KEYS" -eq 0 ] && [ "$ENV_SOURCE_EXISTS" -eq 1 ]; }; then
+  NEEDS_LOCAL_ENV=1
+fi
+
+LOCAL_ENV_PLANNED=0
+LOCAL_ENV_WRITTEN=0
+if [ -e "$LOCAL_ENV" ]; then
+  say "  exists  _local/$REPO/.env — left untouched"
+elif [ ! -d "$EDIT_REPO/.git" ]; then
+  LOCAL_ENV_PLANNED=1
+  say "  would write _local/$REPO/.env (600) — required keys from .env.checks.example (else $ENV_PATH) and .npmrc, once cloned"
+elif [ "$NEEDS_LOCAL_ENV" -eq 0 ]; then
+  say "  none    _repos/$REPO requires no keys ($KEY_SOURCE and mandatory .npmrc expansions) — nothing for the checks' environment"
+elif [ "$DRY_RUN" -eq 1 ]; then
+  LOCAL_ENV_PLANNED=1
+  say "  would write _local/$REPO/.env (600), empty: ${LOCAL_ENV_KEYS[*]:-no keys}"
+else
+  mkdir -p "$LOCAL_ENV_DIR"
+  (umask 077; : > "$LOCAL_ENV")
+  {
+    printf '# %s — the repo'"'"'s own variables for a change request'"'"'s checks. Mode 600.\n' "$REPO"
+    printf '# Rogo copies this file into every CR worktree at %s before each check run, and\n' "$ENV_PATH"
+    printf '# runs install, lint, typecheck and test with its keys and nothing of Rogo'"'"'s.\n'
+    printf '# THIS is the file to edit. setup-repo copies it to %s where that target is a checks file;\n' "$ENV_PATH"
+    printf '# a repo'"'"'s variable never goes in a Rogo stack'"'"'s env file.\n'
+    if [ ${#SOURCE_ENV_KEYS[@]} -gt 0 ]; then
+      printf '\n# ── required keys from _repos/%s/%s — fill checks-only values ──\n' "$REPO" "$KEY_SOURCE"
+      printf '%s=\n' "${SOURCE_ENV_KEYS[@]}"
+    fi
+    if [ ${#NPMRC_ONLY_KEYS[@]} -gt 0 ]; then
+      printf '\n# ── read by the repo'"'"'s .npmrc — the install fails without them ──\n'
+      printf '%s=\n' "${NPMRC_ONLY_KEYS[@]}"
+    fi
+  } > "$LOCAL_ENV"
+  chmod 600 "$LOCAL_ENV"
+  LOCAL_ENV_WRITTEN=1
+  say "  wrote   _local/$REPO/.env (600), empty: ${LOCAL_ENV_KEYS[*]:-no keys}"
+fi
+
+# Step 6 binds the folder only when there is one: a bind to a path that does
+# not exist makes compose create it root-owned (§6).
+WANT_ENV_BIND=0
+{ [ -d "$LOCAL_ENV_DIR" ] || [ "$LOCAL_ENV_PLANNED" -eq 1 ]; } && WANT_ENV_BIND=1
+
+# ── 4c. the edit clone's copy: _repos/<repo>/<envPath> ──────────────────────
+#
+# `_local/<repo>/.env` is the ONLY file anyone edits. Every other one is a copy:
+# Rogo copies it into CR and dev worktrees; the edit clone — which Rogo never
+# writes (R3.1) — gets its copy here, at `<envPath>`, mode 600, on every run,
+# so the person's local run and a CR's checks read the same values.
+#
+# Only where git ignores `<envPath>` in the clone (one `git add .` would push
+# it otherwise), and only into a folder the clone has. A clone file that
+# DIFFERS is backed up first — to `_local/backups/<repo>/`, outside the clone,
+# where no `git add .` sees it — then replaced. Identical is left alone.
+#
+# Nothing is copied from a `_local/<repo>/.env` that names no key. Nor from
+# a skeleton this run just wrote over a clone file already there — its values
+# would be replaced by empties before anyone had a chance to move them across.
+# A dedicated checks example may intentionally exclude the app/stack keys.
+# If an existing clone file names any such key, it is a separate environment,
+# not a checks copy: leave it byte-for-byte alone on EVERY run.
+
+step "the edit clone's copy (_repos/$REPO/$ENV_PATH)"
+
+CLONE_ENV="$EDIT_REPO/$ENV_PATH"
+# Names a key = at least one `KEY=` line, empty or not; comments don't count.
+local_env_has_keys() {
+  grep -qE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=' "$LOCAL_ENV" 2>/dev/null
+}
+# The same bytes — compared, never printed.
+clone_env_matches() { [ -f "$CLONE_ENV" ] && cmp -s "$LOCAL_ENV" "$CLONE_ENV"; }
+
+# Why nothing is copied, when that is by design (verify skips its row with it).
+CLONE_COPY_SKIP=""
+if [ ! -f "$LOCAL_ENV" ]; then
+  CLONE_COPY_SKIP="there is no _local/$REPO/.env"
+elif ! local_env_has_keys; then
+  CLONE_COPY_SKIP="_local/$REPO/.env names no key, so the clone's $ENV_PATH is not a copy of it"
+elif [ "$DEDICATED_KEYS" -eq 1 ] && [ -f "$CLONE_ENV" ]; then
+  CLONE_KEY_NAMES="$(clone_env_keys)" || die "cannot read the clone's $ENV_PATH keys — cannot safely decide whether it is a checks copy"
+  if [ -n "$CLONE_KEY_NAMES" ]; then
+    while IFS= read -r key; do
+      case " ${LOCAL_ENV_KEYS[*]} " in *" $key "*) continue ;; esac
+      CLONE_COPY_SKIP="the clone's $ENV_PATH has app/stack keys outside .env.checks.example and mandatory .npmrc keys; it is a separate env file"
+      break
+    done <<< "$CLONE_KEY_NAMES"
+  fi
+fi
+
+if [ -n "$CLONE_COPY_SKIP" ]; then
+  if [ "$LOCAL_ENV_PLANNED" -eq 1 ]; then say "  would copy _local/$REPO/.env here once it is written"
+  else say "  skip    $CLONE_COPY_SKIP — _repos/$REPO/$ENV_PATH left as it is"; fi
+elif [ ! -d "$EDIT_REPO/.git" ]; then
+  say "  would copy _local/$REPO/.env to _repos/$REPO/$ENV_PATH once it is cloned"
+elif [ ! -d "$(dirname "$CLONE_ENV")" ]; then
+  say "  NOT copied — _repos/$REPO has no ${ENV_PATH%/*}/ (check --env-path)"
+elif ! env_path_ignored; then
+  say "  NOT copied — git does not ignore $ENV_PATH in _repos/$REPO (verify FAILs until it does)"
+elif clone_env_matches; then
+  perms="$(file_mode "$CLONE_ENV" || true)"
+  if [ "$perms" = 600 ]; then say "  exists  _repos/$REPO/$ENV_PATH — matches _local/$REPO/.env"
+  else run chmod 600 "$CLONE_ENV"; say "  exists  _repos/$REPO/$ENV_PATH — matches _local/$REPO/.env; mode $perms -> 600"; fi
+elif [ "$LOCAL_ENV_WRITTEN" -eq 1 ] && [ -f "$CLONE_ENV" ]; then
+  say "  NOT copied — _local/$REPO/.env was only just written, with empty values, and _repos/$REPO/$ENV_PATH"
+  say "          already exists: move its values into _local/$REPO/.env, then re-run to copy it back"
+else
+  backup_name="${ENV_PATH//\//__}.$(date +%Y%m%d-%H%M%S)"
+  backup_dir="$PRODUCT_DIR/_local/backups/$REPO"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    if [ -e "$CLONE_ENV" ]; then say "  would back up _repos/$REPO/$ENV_PATH (it differs) to _local/backups/$REPO/$backup_name, then replace it"
+    else say "  would copy _local/$REPO/.env to _repos/$REPO/$ENV_PATH (600)"; fi
+  else
+    if [ -e "$CLONE_ENV" ]; then
+      (umask 077; mkdir -p "$backup_dir"; cp "$CLONE_ENV" "$backup_dir/$backup_name")
+      chmod 600 "$backup_dir/$backup_name"
+      say "  backed up _repos/$REPO/$ENV_PATH (it differed) to _local/backups/$REPO/$backup_name"
+    fi
+    # Through a temp file beside it, so a failure half-way leaves the old one.
+    tmp="$(mktemp "$CLONE_ENV.XXXXXX")"
+    cat "$LOCAL_ENV" > "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$CLONE_ENV"
+    say "  copied  _local/$REPO/.env to _repos/$REPO/$ENV_PATH (600)"
+  fi
+fi
+
+# From here on a step that cannot finish is a failure of the run — counted,
+# reported at the end, and the exit code says so. Everything made before it
+# is kept: the fix is to resolve it and re-run.
+fails=0
+
+# ── 5. the preview block, in ports.md ───────────────────────────────────────
+#
+# One row, one block, per REPO, before the first change request. An existing
+# row wins over everything (the block is in use); `--preview-base` must be
+# free; else the next free block from the floor.
+#
+# Rows were once keyed by product (`| … | soltech/ncr | …`), which handed every
+# repo of a product the same block. Such a row is taken over by the first repo
+# of that product this script runs on — its block may already be in its
+# deploy.yaml — and every other repo gets its own.
+
+step "preview block ($PORTS_FILE)"
+
+if [ ${#GOVERN[@]} -eq 0 ]; then
+  say "  skipped — no governing stack, so no previews"
+else
+  PREVIEW_BASE="$(allocate_preview_block)"
+fi
+
+# ── 6. the _repos and _local/<repo> binds, per governing stack ──────────────
+#
+# `_repos`, never the repo folder (the bare clone and worktrees are siblings
+# inside it); `${ROGO_SOURCE_ROOT}` literally, never the root (R1); never the
+# root itself, which would hand a container every product on the box and every
+# mode-600 `.env` beside them (R11). The folder exists by now (step 1), so
+# compose will not create it root-owned.
+#
+# And `_local/<repo>`, read-only, when step 4b made it: the one folder of an
+# environment's that R11 lets a Rogo container see, because Rogo copies the
+# file in it into the repo's CR worktrees. Never `_local/` itself — that is
+# local's `data/` and every other repo's file. The cost is stated in R11: every
+# governed repo's file is readable by every CR's agent in that container, as
+# their worktree copies already are under the `_repos` mount.
+
+step "the _repos bind$( [ "$WANT_ENV_BIND" -eq 1 ] && printf ' and the _local/%s bind' "$REPO")"
+
+# add_bind <file> <service> <line> <label> — one line, reported the same way.
+add_bind() {
+  if bind_present "$1" "$2" "$3"; then
+    say "  exists  $short  $2  $4"
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    say "  would add to $short  $2: $3"
+  else
+    bind_add "$1" "$2" "$3"
+    say "  added   $short  $2  $4"
+  fi
+}
+
+for env in "${GOVERN[@]}"; do
+  file="$(govern_file "$env")"
+  short="${file#"$SOURCE_ROOT"/}"
+  if [ ! -f "$file" ]; then
+    say "  FAIL    $short does not exist — this box has no $env Rogo stack (drop it from --govern, or bring the stack up first)"
+    fails=$((fails + 1))
+    continue
+  fi
+  for role in api worker; do
+    svc="$(govern_service "$env" "$role")"
+    if ! grep -qE "^  $svc:" "$file"; then
+      say "  FAIL    $short has no service '$svc' — cannot place the bind"
+      fails=$((fails + 1))
+      continue
+    fi
+    add_bind "$file" "$svc" "$BIND_LINE" "_repos"
+    if [ "$WANT_ENV_BIND" -eq 1 ]; then
+      add_bind "$file" "$svc" "$ENV_BIND_LINE" "_local/$REPO (ro)"
+    fi
+    # An ssh origin clones with the box's own key. Local's base compose
+    # already mounts ~/.ssh; a deployed stack's compose drops it, so it goes
+    # in that stack's box file beside the _repos bind — the box's fact, like
+    # which products it governs. Never removed by --reset: other repos use it.
+    if [ "$ORIGIN_KIND" = ssh ] && [ "$env" != local ]; then
+      # shellcheck disable=SC2088  # a label, printed as-is
+      add_bind "$file" "$svc" "$SSH_BIND_LINE" "~/.ssh"
+    fi
+  done
+done
+
+# ── 6b. make the bind take ──────────────────────────────────────────────────
+#
+# A bind line is read when a container is CREATED, so the running api and
+# worker do not have it until they are recreated — and until then the row
+# (step 7) and the GitHub check (step 8) run in a container that cannot see
+# the product. Recreated here, for local and develop, only when the bind is
+# not mounted yet: a re-run with everything in place restarts nothing.
+#
+# A deployed stack is recreated from exactly what its deploy started it with —
+# the project, working dir, compose files and env files are compose's own
+# labels on the running container — plus the bind file, with `--no-build`, so
+# the image and every setting stay the deployed ones. A prod-role stack is
+# never touched here — `_prod`, or a named production instance such as
+# `_prod-mac04` (ROGO_ENV=prod): it waits for its own next deploy.
+#
+# An in-flight change request survives it: Temporal retries the activity the
+# worker was running.
+
+# Is <path> (default <product>/_repos) mounted in this container?
+bind_mounted() {  # bind_mounted <container-id> [path]
+  docker inspect "$1" --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' 2>/dev/null \
+    | grep -qxF "${2:-$PRODUCT_DIR/_repos}"
+}
+# Every bind this run wants, mounted in this container.
+binds_mounted() {  # binds_mounted <container-id>
+  bind_mounted "$1" || return 1
+  [ "$WANT_ENV_BIND" -eq 0 ] || bind_mounted "$1" "$LOCAL_ENV_DIR"
+}
+
+stack_recreate() {  # stack_recreate <env>
+  local env="$1" api worker
+  api="$(govern_service "$env" api)"; worker="$(govern_service "$env" worker)"
+  if [ "$env" = local ]; then
+    (cd "$ROGO_REPO" && docker compose up -d --no-deps --wait --wait-timeout 300 "$api" "$worker")
+    return
+  fi
+  local c label project wd files envfiles bindfile f
+  c="$(stack_container "$env" api)"
+  label() { docker inspect "$c" --format "{{index .Config.Labels \"com.docker.compose.$1\"}}"; }
+  project="$(label project)"; wd="$(label project.working_dir)"
+  files="$(label project.config_files)"; envfiles="$(label project.environment_file)"
+  [ -n "$project" ] && [ -n "$files" ] || { say "  FAIL    $env: $c carries no compose labels — cannot recreate it"; return 1; }
+  bindfile="$(govern_file "$env")"
+  case ",$files," in *",$bindfile,"*) ;; *) files="$files,$bindfile" ;; esac
+  local -a args=(-p "$project" --project-directory "$wd")
+  IFS=',' read -r -a fs <<<"$files";    for f in "${fs[@]}"; do args+=(-f "$f"); done
+  IFS=',' read -r -a es <<<"$envfiles"; for f in "${es[@]}"; do [ -n "$f" ] && args+=(--env-file "$f"); done
+  docker compose "${args[@]}" up -d --no-deps --no-build --wait --wait-timeout 300 "$api" "$worker"
+}
+
+step "make the bind take"
+
+for env in "${GOVERN[@]}"; do
+  aid="$(stack_running "$env" api)"; wid="$(stack_running "$env" worker)"
+  if [ -z "$aid" ] || [ -z "$wid" ]; then
+    say "  skip    $env: api/worker not running — the bind takes when the stack comes up"
+    continue
+  fi
+  ssh_ok=1
+  if [ "$ORIGIN_KIND" = ssh ]; then
+    for id in "$aid" "$wid"; do
+      docker inspect "$id" --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 2>/dev/null \
+        | grep -qx '/home/node/.ssh' || ssh_ok=0
+    done
+  fi
+  if binds_mounted "$aid" && binds_mounted "$wid" && [ "$ssh_ok" -eq 1 ]; then
+    say "  ok      $env: api and worker already see $PRODUCT/_repos$( [ "$WANT_ENV_BIND" -eq 1 ] && printf ' and _local/%s' "$REPO")"
+    continue
+  fi
+  if is_prod_role "$env"; then
+    say "  pending $env: not recreated here — $(deploy_command "$env") makes the bind take"
+    continue
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "  would recreate $env: api and worker, for the $PRODUCT binds"
+    continue
+  fi
+  say "  recreate $env: api and worker, for the $PRODUCT binds"
+  if out="$(stack_recreate "$env" 2>&1)"; then
+    say "  done    $env"
+  else
+    say "  FAIL    $env: recreate failed — $(printf '%s' "$out" | tail -n1)"
+    fails=$((fails + 1))
+  fi
+done
+
+# ── 7. the repository row, per governing stack ──────────────────────────────
+#
+# The org tree `client → customer → product → project → repository` and the
+# three fields Rogo reads — `repoUrl`, `defaultBranch`, `clonePath` — set on
+# every run. The customer and product are the FOLDER names, so `clonePath`
+# derived from the names and the path passed explicitly say the same thing
+# (R2); the client and project are the ones "the tree that owns the clone
+# path" settled. Runs inside the stack's api container, where the database and
+# the Prisma client are.
+
+step "the repository row"
+
+for env in "${GOVERN[@]}"; do
+  if [ -z "$(stack_running "$env" api)" ]; then
+    say "  FAIL    $env: its api container is not running — bring the stack up and re-run (everything else is kept)"
+    fails=$((fails + 1))
+    continue
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "  would register in $env: ${CLIENT_OF[$env]:-$CLIENT}/$CUSTOMER/$PRODUCT_NAME/${PROJECT_OF[$env]:-$PROJECT}/$REPO  defaultBranch=$DEFAULT_BRANCH clonePath=$CLONE_PATH envPath=$( [ ${#ENV_PATH_ARGS[@]} -gt 0 ] && printf '%s' "$ENV_PATH" || printf 'left as the row has it')"
+    continue
+  fi
+  # An ssh origin gets no PR (IntegratorResolver), so a CR there must stop at
+  # pushing its branch: allowDirectMerge off, or close-cr would merge into the
+  # target branch and push it to the customer's origin.
+  merge_flag=()
+  [ "$ORIGIN_KIND" = ssh ] && merge_flag=(--direct-merge off)
+  # Where Rogo places `_local/<repo>/.env` in a CR worktree (step 4b): the
+  # flag's, or the row's carried forward (see "envPath" above).
+  out="$(register_repo "$env" register --url "$ORIGIN" --default-branch "$DEFAULT_BRANCH" --clone-path "$CLONE_PATH" "${merge_flag[@]}" "${ENV_PATH_ARGS[@]}" 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qE "Unknown option '--(direct-merge|env-path)'"; then
+    # An image from before a flag: register without them, set each directly.
+    out="$(register_repo "$env" register --url "$ORIGIN" --default-branch "$DEFAULT_BRANCH" --clone-path "$CLONE_PATH" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      [ ${#merge_flag[@]} -eq 0 ] || out="$out	allowDirectMerge=$(repo_direct_merge "$env" false)"
+      [ ${#ENV_PATH_ARGS[@]} -eq 0 ] || out="$out	envPath=$(repo_env_path "$env" "$ENV_PATH")"
+    fi
+  fi
+  if [ "$rc" -eq 0 ]; then
+    say "  set     $env: $out"
+  else
+    say "  FAIL    $env: $(register_failure "$env" "$out")"
+    fails=$((fails + 1))
+  fi
+done
+
+# ── 8. verify ───────────────────────────────────────────────────────────────
+#
+# The §7.6 and §8 rows that can be checked from here. Anything that needs a
+# running container is checked when it is running and reported as pending
+# otherwise — step 6b recreated local and develop; a prod-role stack waits for
+# its deploy.
+
+step "verify"
+
+check() {  # check <description> <passed 0|1> [detail]
+  if [ "$2" -eq 0 ]; then
+    printf '  ok    %s\n' "$1" >&2
+  else
+    printf '  FAIL  %s%s\n' "$1" "${3:+ — $3}" >&2
+    fails=$((fails + 1))
+  fi
+}
+# A check written as a command — `ok_if "<what>" "<detail>" [ … ]` — because
+# under `set -e` a bare failing `[ … ]` on its own line is a failing command
+# and ENDS THE SCRIPT before its FAIL is printed. The first run whose tree was
+# wrong stopped dead after "no symlinks", with no "done" and no TODO list.
+ok_if() {  # ok_if <description> <detail-on-failure> <command...>
+  local desc="$1" detail="$2"; shift 2
+  if "$@"; then check "$desc" 0; else check "$desc" 1 "$detail"; fi
+}
+pending() { printf '  ..    %s — %s\n' "$1" "$2" >&2; }
+skipped() { printf '  --    %s — skipped: %s\n' "$1" "$2" >&2; }
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  say "  skipped — dry run"
+else
+  # R6, plus named instance folders: beyond the four, a folder `_<name>/` is
+  # allowed only as an instance — a name of the instance shape that this run
+  # deploys (--envs) or that holds its own `.env` (_plans/deploy-instances.md 1.3).
+  shape="$(cd "$PRODUCT_DIR" && ls -d _* 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
+  base_shape="" extra_bad=""
+  for f in $shape; do
+    case "$f" in
+      _develop|_local|_prod|_repos) base_shape="$base_shape $f" ;;
+      *) n="${f#_}"
+         if printf '%s' "$n" | grep -qE '^[a-z][a-z0-9-]{0,30}$' &&
+            { case " ${DEPLOYED[*]:-} " in *" $n "*) true ;; *) [ -f "$PRODUCT_DIR/$f/.env" ] ;; esac; }; then :
+         else extra_bad="$extra_bad $f"; fi ;;
+    esac
+  done
+  tree_ok() { [ "${base_shape# }" = "_develop _local _prod _repos" ] && [ -z "$extra_bad" ]; }
+  ok_if "the tree is _develop _local _prod _repos, plus named instance folders (R6)" "got: $shape${extra_bad:+ — not an instance:$extra_bad}" tree_ok
+
+  ok_if "the edit repo is a checkout" "" [ -d "$EDIT_REPO/.git" ]
+
+  # Step 4b: every required checks/registry key must have a value. Names the
+  # file and the key — never a value.
+  if [ -d "$EDIT_REPO/.git" ]; then
+    if [ -f "$LOCAL_ENV" ]; then
+      check "_local/$REPO/.env exists (Rogo copies it into CR worktrees at $ENV_PATH)" 0
+      perms="$(file_mode "$LOCAL_ENV" || true)"
+      ok_if "_local/$REPO/.env is mode 600" "is $perms" [ "$perms" = 600 ]
+      for key in "${LOCAL_ENV_KEYS[@]}"; do
+        ok_if "_local/$REPO/.env sets required key $key" "$key is empty or missing in $LOCAL_ENV — the repo's checks need it ($KEY_SOURCE and mandatory .npmrc keys)" local_env_set "$key"
+      done
+      ok_if "$ENV_PATH is gitignored in _repos/$REPO (Rogo places the file there only then)" "add '$ENV_PATH' to $REPO's .gitignore and push it — until then Rogo refuses to place the file" env_path_ignored
+      case "$ENV_PATH" in
+        */*) ok_if "_repos/$REPO has ${ENV_PATH%/*}/ (the folder Rogo places $ENV_PATH in)" "no such folder in the clone — check --env-path" [ -d "$EDIT_REPO/${ENV_PATH%/*}" ] ;;
+      esac
+      # Step 4c: the clone's file is a copy of this one, byte for byte.
+      if [ -n "$CLONE_COPY_SKIP" ]; then
+        skipped "_repos/$REPO/$ENV_PATH is a copy of _local/$REPO/.env" "$CLONE_COPY_SKIP"
+      elif [ ! -f "$CLONE_ENV" ]; then
+        why="missing — re-run to copy"
+        env_path_ignored || why="missing — not copied while git does not ignore $ENV_PATH there"
+        [ -d "$(dirname "$CLONE_ENV")" ] || why="missing — the clone has no ${ENV_PATH%/*}/"
+        check "_repos/$REPO/$ENV_PATH is a copy of _local/$REPO/.env" 1 "$why"
+      else
+        ok_if "_repos/$REPO/$ENV_PATH is a copy of _local/$REPO/.env" "differs — re-run to copy (the clone's file is backed up first)" clone_env_matches
+      fi
+    elif [ "$NEEDS_LOCAL_ENV" -eq 1 ]; then
+      check "_local/$REPO/.env exists (Rogo copies it into CR worktrees at $ENV_PATH)" 1 "missing — step 4b writes it; re-run"
+    else
+      check "_local/$REPO/.env not needed — $KEY_SOURCE and mandatory .npmrc expansions require no keys" 0
+    fi
+  fi
+
+  for env in "${DEPLOYED[@]}"; do
+    n=0
+    # A service's running checkout (`_repos/<svc>-<env>` beside `_<env>/services/<svc>/`,
+    # rogo-admin's) is never a deploy checkout (R7), so it is not counted.
+    for c in "$PRODUCT_DIR/_repos/"*"-$env"; do
+      [ -d "$c" ] || continue
+      c_repo="$(basename "$c")"
+      [ -d "$PRODUCT_DIR/_$env/services/${c_repo%-"$env"}" ] && continue
+      belongs_to_longer_instance "$c_repo" "$env" && continue
+      n=$((n + 1))
+    done
+    ok_if "exactly one _repos/*-$env (R7)" "found $n" [ "$n" -eq 1 ]
+
+    head_state="$(git -C "$PRODUCT_DIR/_repos/$REPO-$env" symbolic-ref -q HEAD || true)"
+    ok_if "_repos/$REPO-$env is detached" "on $head_state" [ -z "$head_state" ]
+
+    perms="$(file_mode "$PRODUCT_DIR/_$env/.env" || true)"; perms="${perms:-missing}"
+    ok_if "_$env/.env is mode 600" "is $perms" [ "$perms" = 600 ]
+
+    # §8.1 — a duplicate key is the preflight failure that costs a deploy: the
+    # LAST occurrence wins silently, so the one you read at the top is not the
+    # one in force. Checked here because this script writes the file.
+    dupes="$(grep -oE '^[A-Z_][A-Z0-9_]*=' "$PRODUCT_DIR/_$env/.env" 2>/dev/null | sort | uniq -d | tr -d '=' | tr '\n' ' ')"
+    ok_if "_$env/.env has no duplicate keys (§8.1)" "${dupes% }" [ -z "$dupes" ]
+  done
+
+  ok_if "no symlinks (R12)" "" [ -z "$(find "$PRODUCT_DIR" -maxdepth 3 -type l -print -quit)" ]
+
+  # §7.6, row 2: `_repos` holds the edit repo, Rogo's two, and one checkout
+  # per DEPLOYED environment — nothing else. A `<repo>-<env>` for an
+  # environment this run does not deploy, or an `.env` beside one, is a
+  # deploy that was abandoned without being taken down (the rig's `_prod`,
+  # once). Reported here; `--reset` clears it, and refuses while it is live.
+  # An `_<env>/.env` is the product's, not this repo's: a product may hold
+  # governed-only repos (§1a, B or C) beside its one deployed repo (R7), so
+  # it is a stray only when no repo of the product has `_repos/*-<env>`.
+  stray=""
+  for c in "$PRODUCT_DIR/_repos/$REPO"-*; do
+    [ -d "$c" ] || continue
+    [ "$c" = "$PRODUCT_DIR/_repos/$REPO-worktrees" ] && continue
+    e="${c##*/$REPO-}"
+    case " ${DEPLOYED[*]:-} " in *" $e "*) ;; *) stray="$stray _repos/$REPO-$e" ;; esac
+  done
+  for d in "$PRODUCT_DIR"/_*/.env; do
+    [ -f "$d" ] || continue
+    e="$(basename "$(dirname "$d")")"; e="${e#_}"
+    case " ${DEPLOYED[*]:-} " in *" $e "*) continue ;; esac
+    owned=0
+    for c in "$PRODUCT_DIR/_repos/"*"-$e"; do
+      [ -d "$c" ] || continue
+      c_repo="$(basename "$c")"
+      [ -d "$PRODUCT_DIR/_$e/services/${c_repo%-"$e"}" ] && continue
+      belongs_to_longer_instance "$c_repo" "$e" && continue
+      owned=1; break
+    done
+    [ "$owned" -eq 1 ] || stray="$stray _$e/.env"
+  done
+  ok_if "no checkout or .env for an environment this repo does not deploy (§7.6)" "found:${stray} — a leftover deploy; take it down, then --reset clears it" [ -z "$stray" ]
+
+  # The deployer refuses a dirty checkout, and its own records are written INTO
+  # it — so a repo without this line fails its very FIRST deploy, on the folder
+  # the deployer itself just created. It has happened.
+  if [ ${#DEPLOYED[@]} -eq 0 ]; then
+    :
+  elif [ -f "$EDIT_REPO/.gitignore" ] && grep -qx '\.deploy/' "$EDIT_REPO/.gitignore"; then
+    check ".deploy/ is gitignored (R10)" 0
+  else
+    check ".deploy/ is gitignored (R10)" 1 "add '.deploy/' to $REPO's .gitignore, or the first deploy fails"
+  fi
+
+  if [ ${#GOVERN[@]} -gt 0 ]; then
+    own="$(ports_own_base)"
+    ok_if "ports.md registers one preview block for $PRODUCT/$REPO (§5)" "no row" [ -n "$own" ]
+    if [ -n "$own" ]; then
+      clash="$(ports_block_clashes "$own" || true)"
+      ok_if "the block $own–$((own + PREVIEW_BLOCK_SIZE - 1)) collides with nothing else registered" "hits $clash" [ -z "$clash" ]
+    fi
+  fi
+
+  for env in "${GOVERN[@]}"; do
+    file="$(govern_file "$env")"
+    short="${file#"$SOURCE_ROOT"/}"
+    ok=0
+    for role in api worker; do
+      bind_present "$file" "$(govern_service "$env" "$role")" || ok=1
+    done
+    check "$env: the _repos bind is in $short, api and worker (§6)" $ok
+    if [ "$WANT_ENV_BIND" -eq 1 ]; then
+      ok=0
+      for role in api worker; do
+        bind_present "$file" "$(govern_service "$env" "$role")" "$ENV_BIND_LINE" || ok=1
+      done
+      check "$env: the _local/$REPO bind (read-only) is in $short, api and worker (§6)" $ok
+    fi
+
+    # Has the bind TAKEN? Only a running worker can say. Step 6b made it take
+    # for local and develop; a prod-role stack takes it on its next deploy.
+    wid="$(stack_running "$env" worker)"
+    take="$( [ "$env" = local ] && printf 'docker compose up -d api worker  (in %s)' "$ROGO_REPO" || printf 'deploy %s%s' "${ROGO_PRODUCT_DIR#"$SOURCE_ROOT"/}" "$( [ "$env" = prod ] || printf ' %s' "$env")")"
+    mounted=0
+    if [ -z "$wid" ]; then
+      pending "$env: worker sees $PRODUCT/_repos (R11)" "its worker is not running"
+    elif bind_mounted "$wid"; then
+      mounted=1
+      # R11 as amended: `_repos`, and under `_local/` only repos' env folders —
+      # never local's data/ or backups/. Rogo's own product is the one
+      # exception (§7.6): the stack mounts its own `_<env>/data` at the same
+      # path (R4), so `_<env>` holding `data` alone is that stack's DATA_DIR.
+      own=""
+      [ "$PRODUCT_DIR" = "$ROGO_PRODUCT_DIR" ] && own="_$env"
+      seen="$(docker exec "$wid" ls "$PRODUCT_DIR" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+      seen_local=""
+      r11=0
+      [ -n "$seen" ] || r11=1
+      for d in $seen; do
+        case "$d" in
+          _repos) ;;
+          _local)
+            bad="$(docker exec "$wid" ls -A "$PRODUCT_DIR/_local" 2>/dev/null | grep -xE 'data|backups|\.env' || true)"
+            [ "$own" = _local ] && bad="$(printf '%s\n' "$bad" | grep -vx data || true)"
+            seen_local="$(printf '%s' "$bad" | tr '\n' ' ' | sed 's/ $//')"
+            [ -z "$seen_local" ] || r11=1 ;;
+          "$own")
+            [ -z "$(docker exec "$wid" ls -A "$PRODUCT_DIR/$d" 2>/dev/null | grep -vx data || true)" ] || r11=1 ;;
+          *) r11=1 ;;
+        esac
+      done
+      check "$env: worker sees $PRODUCT/_repos and _local/<repo> folders, nothing else of it (R11)" "$r11" "sees: ${seen:-nothing}${seen_local:+ (_local/: $seen_local)}"
+    else
+      pending "$env: worker sees $PRODUCT/_repos (R11)" "bind not mounted yet — $take"
+    fi
+
+    # The file Rogo copies into CR worktrees, readable where the copy runs.
+    if [ -f "$LOCAL_ENV" ]; then
+      if [ -z "$wid" ]; then
+        pending "$env: worker can read _local/$REPO/.env" "its worker is not running"
+      elif bind_mounted "$wid" "$LOCAL_ENV_DIR"; then
+        ok_if "$env: worker can read _local/$REPO/.env (it copies it into CR worktrees)" "unreadable to the container's user — check its owner and mode" docker exec -u node "$wid" test -r "$LOCAL_ENV"
+      else
+        pending "$env: worker can read _local/$REPO/.env" "the _local/$REPO bind is not mounted yet — $take"
+      fi
+    fi
+
+    if [ -z "$(stack_running "$env" api)" ]; then
+      pending "$env: repository row" "its api is not running"
+      continue
+    fi
+    row="$(register_repo "$env" show 2>&1 || true)"
+    case "$row" in
+      *$'\t'"defaultBranch=$DEFAULT_BRANCH"$'\t'"clonePath=$CLONE_PATH"$'\t'"repoUrl=$ORIGIN"$'\t'*)
+        check "$env: repository row — defaultBranch=$DEFAULT_BRANCH clonePath=$CLONE_PATH (§7.2)" 0 ;;
+      *)
+        check "$env: repository row — defaultBranch=$DEFAULT_BRANCH clonePath=$CLONE_PATH (§7.2)" 1 "$(register_failure "$env" "$row")" ;;
+    esac
+
+    # Where Rogo places _local/<repo>/.env in a CR worktree. `show` prints it
+    # from an image that knows `--env-path`; an older one is read directly.
+    ep="$(printf '%s\n' "$row" | awk -F'\t' '{ for (i = 1; i <= NF; i++) if ($i ~ /^envPath=/) { sub(/^envPath=/, "", $i); print $i; exit } }')"
+    [ -n "$ep" ] || ep="$(repo_env_path "$env")"
+    [ -n "$ep" ] || ep="unreadable"
+    [ "$ep" = "(default)" ] && ep=.env
+    ok_if "$env: the row's envPath is $ENV_PATH (settings.verification.envPath)" "is $ep — re-run with --env-path $ENV_PATH" [ "$ep" = "$ENV_PATH" ]
+
+    if [ "$ORIGIN_KIND" = ssh ]; then
+      dm="$(repo_direct_merge "$env")"
+      ok_if "$env: allowDirectMerge is off — a CR stops at pushing its branch (ssh origin, no PR)" "is $dm" [ "$dm" = false ]
+    fi
+
+    # Until the bind is mounted (prod: until its deploy) the container cannot
+    # see the product, so the ssh and fetch checks would only report that.
+    if [ "$mounted" -eq 0 ]; then
+      pending "$env: ~/.ssh and the origin fetch" "checked once the bind is mounted — re-run after it is"
+      continue
+    fi
+
+    # An ssh origin needs the box's keys inside the container. Local's base
+    # compose mounts ~/.ssh; a deployed stack's file may not.
+    if [ "$ORIGIN_KIND" = ssh ]; then
+      if docker inspect "$(stack_running "$env" api)" --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 2>/dev/null | grep -qx '/home/node/.ssh'; then
+        check "$env: api mounts ~/.ssh (the ssh origin's key)" 0
+      else
+        check "$env: api mounts ~/.ssh (the ssh origin's key)" 1 "not mounted — step 6 puts it in $(govern_file "$env" | sed "s#^$SOURCE_ROOT/##"); re-run once the stack is up"
+      fi
+    fi
+
+    # (1) of the list above: the origin is reachable — a minted token, or the
+    # box's ssh key — and the fetch works.
+    if [ -n "$GH_SLUG" ] || [ "$ORIGIN_KIND" = ssh ]; then
+      if out="$(api_exec "$env" pnpm --filter @rogo/api exec tsx scripts/check-github-fetch.ts --repo "$REPO" 2>&1)"; then
+        check "$env: check-github-fetch.ts --repo $REPO" 0
+      else
+        # The script prints its verdict as JSON; the error inside it is the
+        # line worth showing, not pnpm's "command failed" that follows.
+        why="$(printf '%s' "$out" | grep -oE 'remote: [^\\]*|fatal: [^\\]*' | head -n1 || true)"
+        [ -n "$why" ] || why="$(printf '%s' "$out" | grep -oE '"error": "[^\\"]*' | head -n1 | sed 's/^"error": "//' || true)"
+        check "$env: check-github-fetch.ts --repo $REPO" 1 "${why:-$(printf '%s' "$out" | grep -v 'ERR_PNPM\|^undefined$\|^\s*at ' | tail -n1)}"
+      fi
+    fi
+  done
+fi
+
+# ── 9. what is left for a person ────────────────────────────────────────────
+
+step "done"
+[ "$fails" -eq 0 ] || say "$fails check(s) FAILED above — fix them before going on"
+
+ADDRESS="${PRODUCT:-<customer>/<product>}"
+
+cat <<EOT
+
+Next, for $REPO in $PRODUCT_DIR — none of this is mechanical, so none of it is
+done here. Full procedure: _docs/repo-management.md §7.2–7.6.
+
+1. Env values (§5, §7.4.2)
+$(for env in "${DEPLOYED[@]}"; do printf '     %s/_%s/.env — PUBLIC_HOST at minimum, then whatever %s reads\n' "$PRODUCT_DIR" "$env" "$REPO"; done)
+   Box facts (hostnames, provider URLs) belong ONLY here. Nowhere else may name a box.
+
+2. The repo's env file for change requests (§5, §7.2.11)
+     $LOCAL_ENV — mode 600, the ONLY copy you edit.
+     This script copies it to $EDIT_REPO/$ENV_PATH when it is a checks file
+     (separate app/stack files stay untouched; re-run after an edit); Rogo
+     copies it into each CR worktree at $ENV_PATH before every check run, and runs the checks
+     with its keys and nothing of Rogo's. Values are yours.$( [ "$WANT_ENV_BIND" -eq 1 ] || printf '\n     None made: %s and mandatory .npmrc expansions require no keys. Make it (mode 600)\n     if the checks need variables, then re-run so it gets its bind.' "$KEY_SOURCE")${LOCAL_ENV_KEYS[*]:+
+     Required ($KEY_SOURCE and mandatory .npmrc keys): ${LOCAL_ENV_KEYS[*]} — verify FAILs while one is empty.}
+
+3. Governed by Rogo (§7.2) — ${GOVERN[*]:-no stack named; --govern to change that}
+     a. The bind: local and develop were recreated with it (step 6b).$(for env in "${GOVERN[@]}"; do
+    if is_prod_role "$env"; then printf '\n          %s takes it on its next deploy: %s' "$env" "$(deploy_command "$env")"; fi
+  done)
+     b. _rogo/ on '$DEFAULT_BRANCH', ON ORIGIN — Rogo reads it from the remote, so a change not
+        pushed is not a change: code map + control documents (/rogo-setup drafts them), and
+        _rogo/deploy.yaml for previews with exactly this block:
+          env:
+            PREVIEW_PORT_BASE: "${PREVIEW_BASE:-<see ports.md>}"
+        No box name in it (R16) — the host comes from the stack's ROGO_PREVIEW_URL_HOST.
+     c. The branch '$DEFAULT_BRANCH' exists on origin. Rogo makes every other branch it uses.
+$(if [ "$ORIGIN_KIND" = app ]; then printf '%s\n%s' "     d. GitHub — the three items printed at the top; (1) was checked above, (2) is:" "          check-github-webhook.ts --expect-url <funnel URL>   (in the governing api container)"
+  elif [ "$ORIGIN_KIND" = ssh ]; then printf '%s' "     d. ssh origin — no App, no webhook, no PR: a CR pushes its branch and stops (allowDirectMerge off)."
+  else printf '%s' "     d. local origin — nothing to do in GitHub."; fi)
+     e. assuranceLevelPin, if this repo wants one — SQL only, per repo.
+     f. Do NOT create _repos/$REPO.git or _repos/$REPO-worktrees — Rogo does, on the first CR.
+
+4. If the repo is DEPLOYED (§7.4, §7.5)
+     a. _rogo/deploy.sh on the branch each environment follows. It MUST define
+        preflight build migrate up verify; MAY define status logs smoke browser-check.
+     b. '.deploy/' in the repo's .gitignore (R10).
+     c. Whatever the recipe's preflight needs in each deploy checkout — dependencies,
+        a generated client — installed there, in that tree.
+     d. Register the app's ports in \$SOURCE_ROOT/ports.md before taking them (the preview
+        block is already there).
+     e. Run the §8 preflight list, then:
+$(for env in "${DEPLOYED[@]}"; do
+    if [ "$env" = prod ]; then printf '          deploy %s --dry-run   &&   deploy %s\n' "$ADDRESS" "$ADDRESS"
+    else printf '          deploy %s %s --dry-run   &&   deploy %s %s\n' "$ADDRESS" "$env" "$ADDRESS" "$env"; fi
+  done)
+
+5. Re-run this script whenever — it is safe, and turns any pending check into ok or FAIL.
+EOT
+
+[ "$fails" -eq 0 ] || exit 1
+
+}
+
+main "$@"

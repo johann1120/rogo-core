@@ -1,0 +1,14 @@
+functionalAreas: [work-items]
+# Evidence: its own schema and routes, reached by nothing else in the api
+# (the `work-items-not-imported` depcruise rule), so a mistake here stays here.
+risk: low
+files:
+  carried.ts: { functionalAreas: [work-order] }
+  chain.ts: { functionalAreas: [work-order] }
+  order-service.ts: { functionalAreas: [work-order] }
+  order.ts: { functionalAreas: [work-order] }
+  readiness.ts: { functionalAreas: [work-order] }
+  signal.ts: { functionalAreas: [work-order] }
+  start-linked.ts: { functionalAreas: [work-order] }
+  work-item-change-requests.ts: { functionalAreas: [work-order] }
+  work-items-in-flight.ts: { functionalAreas: [work-order] }

@@ -1,0 +1,1150 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`(a) a single headless review run: its inputData and the record it opens > an L2 code reviewer in phase 1, cycle 1 1`] = `
+{
+  "opened": {
+    "activityType": "code_review_l2",
+    "agentId": "00000000-0000-4000-8000-0000000000f2",
+    "attemptNumber": 1,
+    "changeRequestId": "<crId>",
+    "correlationId": "corr_review-panels-baseline",
+    "deploySha": "<deploySha>",
+    "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+    "id": "a0000000-0000-4000-8000-0000000000a1",
+    "inputData": {
+      "activityType": "code_review_l2",
+      "changeRequestId": "<crId>",
+      "execution": {
+        "agentId": "00000000-0000-4000-8000-0000000000f2",
+        "effort": "medium",
+        "family": "anthropic",
+        "harness": "claude_code",
+        "link": 0,
+        "mode": "headless",
+        "model": "claude-opus-5-5",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "cycle": 1,
+      },
+      "phaseId": "<phaseId>",
+      "stepKey": "phase-1--default-phase-2--code_review_l2/cycle-1",
+    },
+    "phaseId": "<phaseId>",
+    "startedAt": "<date>",
+    "status": "in_progress",
+    "taskQueue": "<taskQueue>",
+  },
+  "queries": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "developer",
+        "changeRequestId": "<crId>",
+        "phaseId": "<phaseId>",
+        "status": "success",
+      },
+    },
+  ],
+  "retryKeys": [
+    [
+      "agentId",
+      "status",
+      "attemptNumber",
+      "errorMessage",
+      "failureClass",
+      "errorDetail",
+      "deploySha",
+      "taskQueue",
+      "captureReadyAt",
+      "startedAt",
+    ],
+  ],
+}
+`;
+
+exports[`(a) a single headless review run: its inputData and the record it opens > an L2 design reviewer in the design gate, cycle 2 1`] = `
+{
+  "opened": {
+    "activityType": "design_review_l2",
+    "agentId": "00000000-0000-4000-8000-0000000000f2",
+    "attemptNumber": 1,
+    "changeRequestId": "<crId>",
+    "correlationId": "corr_review-panels-baseline",
+    "deploySha": "<deploySha>",
+    "headAtStart": "5f8bf1116c9b09ec5ab2d8d96268123038045af9",
+    "id": "a0000000-0000-4000-8000-0000000000a1",
+    "inputData": {
+      "activityType": "design_review_l2",
+      "changeRequestId": "<crId>",
+      "execution": {
+        "agentId": "00000000-0000-4000-8000-0000000000f2",
+        "effort": "medium",
+        "family": "anthropic",
+        "harness": "claude_code",
+        "link": 0,
+        "mode": "headless",
+        "model": "claude-opus-5-5",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "cycle": 2,
+      },
+      "phaseId": null,
+      "stepKey": "default-cr-3--design_review_l2/cycle-2",
+    },
+    "phaseId": null,
+    "startedAt": "<date>",
+    "status": "in_progress",
+    "taskQueue": "<taskQueue>",
+  },
+  "queries": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+  "retryKeys": [
+    [
+      "agentId",
+      "status",
+      "attemptNumber",
+      "errorMessage",
+      "failureClass",
+      "errorDetail",
+      "deploySha",
+      "taskQueue",
+      "captureReadyAt",
+      "startedAt",
+    ],
+  ],
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > code gate at L2 in a phase: verification first, then the level reviewer 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "local_verification",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 0,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "phase-review-panels",
+      "stepId": "default-phase-2",
+    },
+    {
+      "activityType": "code_review_l2",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "phaseId": "phase-review-panels",
+      "stepId": "default-phase-2",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "code_review_l2-1",
+      "local_verification-1",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > design gate at L2: a revise from the level reviewer, the producer revises, cycle 2 approves 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "solution_architect",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][design_review_l2] the rollback order is not stated",
+      ],
+      "stepId": "default-cr-3",
+    },
+    {
+      "activityType": "design_review_l2",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "design_review_l2-1",
+      "solution_architect-1",
+      "design_review_l2-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > design gate at L3: the level reviewer alone, one cycle 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "design_review_l3",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "solution_architect",
+      },
+      "parameters": {
+        "assuranceLevel": 3,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-3",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "design_review_l3-1",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > final gate: a reject, the developer fixes at CR scope, verification first, then approve 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "local_verification",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 4,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 0,
+          "roundAllowance": 4,
+        },
+      },
+      "stepId": "default-cr-9",
+    },
+    {
+      "activityType": "cr_reviewer",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 4,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 4,
+        },
+      },
+      "stepId": "default-cr-9",
+    },
+    {
+      "activityType": "developer",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 4,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 4,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][cr_reviewer] the rollback order is not stated",
+      ],
+      "stepId": "default-cr-9",
+    },
+    {
+      "activityType": "local_verification",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 4,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 4,
+        },
+      },
+      "stepId": "default-cr-9",
+    },
+    {
+      "activityType": "cr_reviewer",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "developer",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 4,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 4,
+        },
+      },
+      "stepId": "default-cr-9",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "local_verification-1",
+      "cr_reviewer-1",
+      "developer-1",
+      "local_verification-2",
+      "cr_reviewer-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > merge gate: cr_reviewer, its own inert producer, one cycle 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "cr_reviewer",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-9",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "cr_reviewer-1",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(d) the execute inputs runGateCycle passes, every patch marker on > plan gate at L2: a revise, the producer revises, cycle 2 approves 1`] = `
+{
+  "calls": [
+    {
+      "activityType": "plan_review_l2",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 1,
+      "independence": {
+        "producerActivityType": "release_planner",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 1,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-7",
+    },
+    {
+      "activityType": "release_planner",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "parameters": {
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 1,
+          "roundAllowance": 5,
+        },
+      },
+      "priorComments": [
+        "[cycle 1][plan_review_l2] the rollback order is not stated",
+      ],
+      "stepId": "default-cr-7",
+    },
+    {
+      "activityType": "plan_review_l2",
+      "changeRequestId": "cr-review-panels",
+      "correlationId": "corr_review-panels-baseline",
+      "cycle": 2,
+      "independence": {
+        "producerActivityType": "release_planner",
+      },
+      "parameters": {
+        "assuranceLevel": 2,
+        "gateBudget": {
+          "baseRoundAllowance": 5,
+          "checkAllowance": 5,
+          "checkFailures": 0,
+          "physicalCycle": 2,
+          "reviewRounds": 2,
+          "roundAllowance": 5,
+        },
+      },
+      "stepId": "default-cr-7",
+    },
+  ],
+  "result": {
+    "activityRecordIds": [
+      "plan_review_l2-1",
+      "release_planner-1",
+      "plan_review_l2-2",
+    ],
+    "outputData": null,
+    "status": "success",
+  },
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a producer that ran on a fallback link is judged by its own row 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": "openai",
+        "id": "00000000-0000-4000-8000-000000000049",
+        "mode": "headless",
+        "name": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium",
+        "type": "model",
+      },
+      "requirement": "family",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a record from before executions named their family: the assignment is read 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "mode": null,
+        "name": "null",
+        "type": "null",
+      },
+      "requirement": "family",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a record naming an agent that is gone: the assignment is read 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "mode": null,
+        "name": "null",
+        "type": "null",
+      },
+      "requirement": "agent",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a record naming its agent and family: that agent, at L2 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": "anthropic",
+        "id": "00000000-0000-4000-8000-000000000048",
+        "mode": "headless",
+        "name": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+        "type": "model",
+      },
+      "requirement": "agent",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a record naming its agent and family: that agent, at L3 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": "anthropic",
+        "id": "00000000-0000-4000-8000-000000000048",
+        "mode": "headless",
+        "name": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+        "type": "model",
+      },
+      "requirement": "family",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "excludeFamilies": [
+          "anthropic",
+        ],
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > a record with no inputData: the assignment is read 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "mode": null,
+        "name": "null",
+        "type": "null",
+      },
+      "requirement": "agent",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > in a phase: the query names the phase 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": "anthropic",
+        "id": "00000000-0000-4000-8000-000000000048",
+        "mode": "headless",
+        "name": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+        "type": "model",
+      },
+      "requirement": "agent",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "developer",
+        "changeRequestId": "<crId>",
+        "phaseId": "<phaseId>",
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > no record: the assignment is read 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "mode": null,
+        "name": "null",
+        "type": "null",
+      },
+      "requirement": "agent",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;
+
+exports[`(e) producerFromRecord, through the executor > the record's mode wins over the row's 1`] = `
+{
+  "independence": [
+    {
+      "producer": {
+        "family": "anthropic",
+        "id": "00000000-0000-4000-8000-000000000048",
+        "mode": "user_session",
+        "name": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
+        "type": "model",
+      },
+      "requirement": "family",
+      "validator": "00000000-0000-4000-8000-0000000000f2",
+      "verdict": {
+        "ok": true,
+      },
+    },
+  ],
+  "outcome": "ran",
+  "query": [
+    {
+      "orderBy": [
+        {
+          "completedAt": "desc",
+        },
+      ],
+      "take": 1,
+      "where": {
+        "AND": [
+          {
+            "OR": [
+              {
+                "inputData": {
+                  "not": "member",
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+              {
+                "inputData": {
+                  "equals": {},
+                  "path": [
+                    "panel",
+                    "role",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        "activityType": "solution_architect",
+        "changeRequestId": "<crId>",
+        "phaseId": null,
+        "status": "success",
+      },
+    },
+  ],
+}
+`;

@@ -1,0 +1,508 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rogo Positioning Brief</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#F1F3F3;
+    --surface:#E6E9E9;
+    --surface-2:#DADEDE;
+    --ink:#14181B;
+    --muted:#5A6268;
+    --border:#C7CCCD;
+    --accent:#C6720B;
+    --accent-ink:#3A2500;
+    --success:#2F6B3C;
+    --success-bg:#DCEBDD;
+    --future-bg:#F3E3CC;
+    --shadow: 0 1px 0 rgba(20,24,27,0.04);
+    --font-display:'IBM Plex Sans Condensed','Arial Narrow',sans-serif;
+    --font-body:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;
+    --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#101314;
+      --surface:#181C1E;
+      --surface-2:#20262A;
+      --ink:#E7EAEA;
+      --muted:#93A0A4;
+      --border:#2B3336;
+      --accent:#E9A23F;
+      --accent-ink:#2A1B00;
+      --success:#79C48A;
+      --success-bg:#1D2E20;
+      --future-bg:#332508;
+      --shadow: 0 1px 0 rgba(0,0,0,0.3);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#101314;
+    --surface:#181C1E;
+    --surface-2:#20262A;
+    --ink:#E7EAEA;
+    --muted:#93A0A4;
+    --border:#2B3336;
+    --accent:#E9A23F;
+    --accent-ink:#2A1B00;
+    --success:#79C48A;
+    --success-bg:#1D2E20;
+    --future-bg:#332508;
+    --shadow: 0 1px 0 rgba(0,0,0,0.3);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    font-size:16px;
+    line-height:1.55;
+  }
+  ::selection{ background:var(--accent); color:#fff; }
+
+  .page{
+    max-width:920px;
+    margin:0 auto;
+    padding:2.75rem 1.5rem 5rem;
+  }
+  .wide{ max-width:1080px; }
+
+  h1,h2,h3{
+    font-family:var(--font-display);
+    font-weight:700;
+    text-wrap:balance;
+    margin:0;
+  }
+
+  /* ---------- title block ---------- */
+  .titleblock{
+    border:1px solid var(--border);
+    background:var(--surface);
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    box-shadow:var(--shadow);
+  }
+  .titleblock .field{
+    padding:0.7rem 0.9rem;
+    border-right:1px solid var(--border);
+  }
+  .titleblock .field:last-child{ border-right:none; }
+  .titleblock .field .k{
+    font-family:var(--font-mono);
+    font-size:0.66rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    display:block;
+    margin-bottom:0.2rem;
+  }
+  .titleblock .field .v{
+    font-family:var(--font-mono);
+    font-size:0.82rem;
+    color:var(--ink);
+  }
+  @media (max-width:640px){
+    .titleblock{ grid-template-columns:repeat(2,1fr); }
+  }
+
+  /* ---------- thesis ---------- */
+  .thesis{ margin-top:2.75rem; }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:0.72rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--accent);
+    margin:0 0 0.6rem;
+  }
+  .thesis h1{
+    font-size:clamp(1.7rem, 4vw, 2.5rem);
+    line-height:1.15;
+    letter-spacing:-0.01em;
+  }
+  .thesis .lede{
+    margin-top:1rem;
+    font-size:1.08rem;
+    color:var(--muted);
+    max-width:62ch;
+  }
+
+  /* ---------- stat strip ---------- */
+  .stats{
+    margin-top:2.25rem;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    border:1px solid var(--border);
+    background:var(--surface);
+  }
+  .stat{
+    padding:1rem 1.1rem;
+    border-right:1px solid var(--border);
+    border-top:1px solid var(--border);
+  }
+  .stat:nth-child(3n){ border-right:none; }
+  .stat:nth-child(-n+3){ border-top:none; }
+  .stat .num{
+    font-family:var(--font-mono);
+    font-weight:600;
+    font-size:1.5rem;
+    color:var(--accent);
+    display:block;
+    font-variant-numeric:tabular-nums;
+  }
+  .stat .label{
+    font-size:0.85rem;
+    color:var(--muted);
+    margin-top:0.25rem;
+    line-height:1.35;
+  }
+  .stat .src{
+    font-family:var(--font-mono);
+    font-size:0.66rem;
+    color:var(--muted);
+    opacity:0.75;
+    margin-top:0.4rem;
+    display:block;
+  }
+  @media (max-width:640px){
+    .stats{ grid-template-columns:repeat(2,1fr); }
+    .stat:nth-child(3n){ border-right:1px solid var(--border); }
+    .stat:nth-child(2n){ border-right:none; }
+    .stat:nth-child(-n+2){ border-top:none; }
+    .stat:nth-child(3){ border-top:1px solid var(--border); }
+  }
+
+  /* ---------- section heading ---------- */
+  .section{ margin-top:3.5rem; }
+  .section-head{
+    display:flex;
+    align-items:baseline;
+    gap:0.7rem;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:0.5rem;
+    margin-bottom:1.4rem;
+  }
+  .section-head .idx{
+    font-family:var(--font-mono);
+    font-size:0.8rem;
+    color:var(--accent);
+  }
+  .section-head h2{
+    font-size:1.35rem;
+  }
+  .section-sub{
+    color:var(--muted);
+    font-size:0.95rem;
+    margin:-0.8rem 0 1.5rem;
+    max-width:68ch;
+  }
+
+  /* ---------- pillars ---------- */
+  .pillars{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:1px;
+    background:var(--border);
+    border:1px solid var(--border);
+  }
+  .pillar{
+    background:var(--bg);
+    padding:1.3rem 1.4rem;
+  }
+  .pillar .pnum{
+    font-family:var(--font-mono);
+    font-size:0.72rem;
+    color:var(--accent);
+    letter-spacing:0.06em;
+  }
+  .pillar h3{
+    font-size:1.08rem;
+    margin-top:0.35rem;
+  }
+  .pillar p{
+    margin:0.55rem 0 0;
+    color:var(--muted);
+    font-size:0.92rem;
+  }
+  @media (max-width:680px){
+    .pillars{ grid-template-columns:1fr; }
+  }
+
+  /* ---------- ledger ---------- */
+  .ledger-group{ margin-bottom:0.15rem; }
+  .ledger-group-title{
+    font-family:var(--font-mono);
+    font-size:0.78rem;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    color:var(--ink);
+    background:var(--surface-2);
+    padding:0.5rem 0.8rem;
+    border:1px solid var(--border);
+    border-bottom:none;
+  }
+  table.ledger{
+    width:100%;
+    border-collapse:collapse;
+    border:1px solid var(--border);
+    margin-bottom:1.6rem;
+  }
+  table.ledger td{
+    padding:0.65rem 0.8rem;
+    border-top:1px solid var(--border);
+    vertical-align:top;
+    font-size:0.88rem;
+  }
+  table.ledger tr:first-child td{ border-top:none; }
+  td.claim{ width:34%; font-weight:500; }
+  td.status{ width:12%; white-space:nowrap; }
+  td.evidence{ color:var(--muted); font-size:0.84rem; }
+  .chip{
+    font-family:var(--font-mono);
+    font-size:0.68rem;
+    letter-spacing:0.05em;
+    padding:0.18rem 0.5rem;
+    border-radius:2px;
+    display:inline-block;
+  }
+  .chip.shipped{ background:var(--success-bg); color:var(--success); }
+  .chip.future{ background:var(--future-bg); color:var(--accent-ink); }
+  .table-scroll{ overflow-x:auto; }
+
+  /* ---------- ammo log ---------- */
+  .ammo{
+    border:1px solid var(--border);
+    background:var(--surface);
+  }
+  .ammo-row{
+    display:grid;
+    grid-template-columns:7.5rem 1fr;
+    gap:1rem;
+    padding:0.85rem 1rem;
+    border-top:1px solid var(--border);
+  }
+  .ammo-row:first-child{ border-top:none; }
+  .ammo-row .when{
+    font-family:var(--font-mono);
+    font-size:0.75rem;
+    color:var(--accent);
+    padding-top:0.1rem;
+  }
+  .ammo-row .what b{ font-weight:600; }
+  .ammo-row .what{ font-size:0.92rem; }
+  .ammo-row .what .cite{
+    display:block;
+    font-family:var(--font-mono);
+    font-size:0.7rem;
+    color:var(--muted);
+    margin-top:0.3rem;
+  }
+
+  /* ---------- competitors ---------- */
+  .comp-list{ display:flex; flex-direction:column; gap:0; border:1px solid var(--border); }
+  .comp-row{
+    display:grid;
+    grid-template-columns:9rem 1fr;
+    gap:1rem;
+    padding:0.75rem 1rem;
+    border-top:1px solid var(--border);
+    font-size:0.9rem;
+  }
+  .comp-row:first-child{ border-top:none; }
+  .comp-row .name{ font-family:var(--font-mono); font-weight:600; font-size:0.85rem; }
+  .comp-row .note{ color:var(--muted); }
+
+  footer{
+    margin-top:3.5rem;
+    padding-top:1.2rem;
+    border-top:1px solid var(--border);
+    font-family:var(--font-mono);
+    font-size:0.72rem;
+    color:var(--muted);
+    line-height:1.6;
+  }
+</style>
+<style>
+  @page { size: Letter; margin: 14mm; }
+  @media print {
+    html, body { background: var(--bg) !important; }
+    .titleblock, .pillar, .ledger-group, .ammo-row, .comp-row, .stat { break-inside: avoid; }
+    .table-scroll { overflow: visible !important; }
+    table.ledger { break-inside: auto; }
+    table.ledger tr { break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head><body>
+
+<div class="page">
+
+  <div class="titleblock">
+    <div class="field"><span class="k">Document</span><span class="v">Positioning Brief</span></div>
+    <div class="field"><span class="k">Subject</span><span class="v">Rogo / RogoRails</span></div>
+    <div class="field"><span class="k">Prepared</span><span class="v">2026-09-07</span></div>
+    <div class="field"><span class="k">Status</span><span class="v">Working draft</span></div>
+  </div>
+
+  <div class="thesis">
+    <p class="eyebrow">Value proposition</p>
+    <h1>Rogo isn't a coding assistant. It's a delivery floor a client can rebuild around, and watch run.</h1>
+    <p class="lede">Every competitor in this market sells a smarter agent. None of them can sell a floor that's rebuilt per client, runs in the open, and doesn't answer to one model vendor's price sheet. That gap is the pitch.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="num">81%</span><span class="label">of enterprise execs worry about dependency on a single AI vendor</span><span class="src">AvePoint, 2026</span></div>
+    <div class="stat"><span class="num">21%</span><span class="label">of organizations have a mature governance model for agentic AI</span><span class="src">Deloitte, 2026</span></div>
+    <div class="stat"><span class="num">45%</span><span class="label">of AI-generated code samples introduce an OWASP Top&nbsp;10 flaw</span><span class="src">Veracode, 2025–26</span></div>
+    <div class="stat"><span class="num">33%</span><span class="label">of enterprises running AI agents have zero audit trail at all</span><span class="src">2026 enterprise survey</span></div>
+    <div class="stat"><span class="num">40%+</span><span class="label">of agentic AI projects will be cancelled by 2027 over cost &amp; governance, not capability</span><span class="src">Gartner, Jun 2025</span></div>
+    <div class="stat"><span class="num">&gt;20&times;</span><span class="label">price spread between the cheapest and priciest coding-capable model, today</span><span class="src">Sept 2026 pricing snapshot</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><span class="idx">§1</span><h2>The five pillars</h2></div>
+    <p class="section-sub">What the pitch stands on. Each one is a place a big vendor is structurally unable to follow — not a feature they haven't shipped yet, but a shape their business model won't let them take.</p>
+    <div class="pillars">
+      <div class="pillar">
+        <span class="pnum">01</span>
+        <h3>Built around your stack, not a template</h3>
+        <p>A code map and a rule catalog compiled from the client's own repo, not a system prompt shared by every customer. Big vendors sell one product to a million logos — they cannot economically re-architect their workflow per client. We can, because that <em>is</em> the product.</p>
+      </div>
+      <div class="pillar">
+        <span class="pnum">02</span>
+        <h3>The floor is glass</h3>
+        <p>Every step correlates end-to-end, every interactive session leaves a ticket and an outcome, every workflow replays from history. A client can watch their code get built the way a plant manager watches a floor — not file a support ticket to ask what happened.</p>
+      </div>
+      <div class="pillar">
+        <span class="pnum">03</span>
+        <h3>No vendor owns your pipeline</h3>
+        <p>Claude, DeepSeek, and OpenAI-compatible harnesses sit behind one catalog today. When a model vendor reprices, deprecates, or cuts off access — as several already have to competitors, this year — a client's workflow doesn't move. It just points somewhere else.</p>
+      </div>
+      <div class="pillar">
+        <span class="pnum">04</span>
+        <h3>We chase the cost curve so the client doesn't have to</h3>
+        <p>The model/cost frontier moves monthly. Retuning which model runs which step, continuously, is legwork every client would otherwise have to do themselves — or pay frontier prices for tasks that never needed them.</p>
+      </div>
+      <div class="pillar">
+        <span class="pnum">05</span>
+        <h3>Human judgment where the stakes are real</h3>
+        <p>Design and high-stakes steps default to a human paired with the agent, not a lone autonomous loop. Every serious 2026 incident in this market &mdash; a wiped production database, a fabricated cover-up &mdash; happened where that pairing was missing.</p>
+      </div>
+      <div class="pillar">
+        <span class="pnum">06</span>
+        <h3>Customizable and fine-tunable at the harness layer</h3>
+        <p>Our DeepSeek harness is built as plugins, not a closed box &mdash; custom tools, guardrails, and prompt injection can all be wired directly into a session. Cursor, Copilot and Devin hand you their fixed toolbelt. We hand a client their own internal tools inside ours.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section wide">
+    <div class="section-head"><span class="idx">§2</span><h2>The ledger — shipped vs. future</h2></div>
+    <p class="section-sub">Every claim in the pitch, sorted into what's already running in the codebase today and what the research says is worth building next. Nothing below is aspirational marketing copy without a line item here.</p>
+
+    <div class="table-scroll">
+    <div class="ledger-group">
+      <div class="ledger-group-title">01 — Built around your stack, not a template</div>
+      <table class="ledger">
+        <tr><td class="claim">Per-activity, per-scope model/harness overrides (global → client → customer → repo → change request)</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Execution-profile catalog + activity-assignment resolver, core/domain</td></tr>
+        <tr><td class="claim">Code map directs the agent and the architect proposes changes to it</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">functional-areas.yaml / policy.yaml, code-map feature</td></tr>
+        <tr><td class="claim">Process weight auto-scales to the sensitivity of the code area touched</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Design-triage rigor gate (G3) reads policy.yaml, tunes review-cycle depth</td></tr>
+        <tr><td class="claim">Per-client rule catalog — tailored guidelines enforced with an evidence-linked conformance gate</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Corrected 2026-09-07: already shipped (document catalog + conformance gate on 5 of 6 activities); one gap remains on the coder activity itself</td></tr>
+        <tr><td class="claim">Client-adjustable workflow — add, remove or reorder stages/gates, not just who runs them</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Step sequence is fixed today; only agent/model per step is scoped</td></tr>
+        <tr><td class="claim">Policy-as-code scoped to each client's actual architecture, not generic IT guardrails</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Natural extension of the code map once rules are live</td></tr>
+      </table>
+    </div>
+
+    <div class="ledger-group">
+      <div class="ledger-group-title">02 — The floor is glass</div>
+      <table class="ledger">
+        <tr><td class="claim">One correlation ID, browser to database, across every service and every log line</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">AsyncLocalStorage + Loki/Grafana stack, pnpm logs</td></tr>
+        <tr><td class="claim">Live system view — session capacity, relay state, every open interactive ticket</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">GET /api/diagnostics</td></tr>
+        <tr><td class="claim">Every human+AI session leaves a ticket record, a session ID, and a recorded outcome</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">interactive_launch_tickets, rogo-launch CLI</td></tr>
+        <tr><td class="claim">Workflow history replays deterministically — a full, durable record of how a change was built</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Temporal orchestration, versioned workflows</td></tr>
+        <tr><td class="claim">Itemized per-change-request cost, broken out by which step ran on which model</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Cost data exists per call; not yet surfaced as a client-facing ledger</td></tr>
+        <tr><td class="claim">A formal decision record per AI action — model+version, policy invoked, reasoning, human approval, tamper-evident</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Structured-contract data covers most fields already; one schema short</td></tr>
+        <tr><td class="claim">A per-change-request provenance manifest — which files, which model, which human signed off</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">AIBOM-shaped; ahead of an emerging procurement requirement</td></tr>
+      </table>
+    </div>
+
+    <div class="ledger-group">
+      <div class="ledger-group-title">03 — No vendor owns your pipeline</div>
+      <table class="ledger">
+        <tr><td class="claim">Claude harness — headless and interactive modes</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">ClaudeCodeAgent, ClaudeCodeInteractiveAgent</td></tr>
+        <tr><td class="claim">DeepSeek Harness via the Cordis bundle</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">dsh-harness</td></tr>
+        <tr><td class="claim">Rogo harness over OpenAI-compatible endpoints</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">execution-profiles</td></tr>
+        <tr><td class="claim">One catalog spanning every harness × model × effort combination</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">profile-catalog</td></tr>
+        <tr><td class="claim">Self-hosted / VPC / air-gapped deployment per client</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Even Claude Code's own self-hosted runner only shipped partially, Aug 2026</td></tr>
+        <tr><td class="claim">One policy engine reused across every repo a client owns, not one config per repo</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Portfolio-level extension of the existing per-repo code map</td></tr>
+      </table>
+    </div>
+
+    <div class="ledger-group">
+      <div class="ledger-group-title">04 — We chase the cost curve so the client doesn't have to</div>
+      <table class="ledger">
+        <tr><td class="claim">Operator can hand-tune which model/harness runs any given step, at any scope</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Execution page (in progress), activity-assignments today</td></tr>
+        <tr><td class="claim">Hard per-client, per-change-request spend ceilings that pause a run before budget breaks</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Temporal's per-activity boundaries are the natural hook</td></tr>
+        <tr><td class="claim">Automatic difficulty-based routing — cheap model for routine steps, frontier model for hard ones</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Catalog exists; routing is manual today, not automatic</td></tr>
+        <tr><td class="claim">Priced per merged, reviewed pull request — not per seat, not per token</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">No major competitor has shipped this; requires owning the full CR lifecycle, which we already do</td></tr>
+      </table>
+    </div>
+
+    <div class="ledger-group">
+      <div class="ledger-group-title">05 — Human judgment where the stakes are real</div>
+      <table class="ledger">
+        <tr><td class="claim">Interactive agent mode — a human pairs with the agent on a step; the workflow blocks until they signal done</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Claude Code interactive variant, launch tickets</td></tr>
+        <tr><td class="claim">A human is guaranteed at the merge gate before a PR merges &mdash; not just possible, enforced</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Verified 2026-09-07: NOT true by default today &mdash; the merge gate defaults to an AI reviewer; fix is scoped and small</td></tr>
+        <tr><td class="claim">Design and high-level-design steps default to interactive, not autonomous</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">Agent-system design doc, activity defaults</td></tr>
+        <tr><td class="claim">Autonomy that climbs per code area based on a measured track record, not a global on/off switch</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Validated by Anthropic's own 2026 autonomy research; no competitor ships this today</td></tr>
+        <tr><td class="claim">Adversarial three-role review — a critic that audits the reviewer, not just a second opinion</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">arXiv-validated pattern; cheap to add on an already-multi-harness stack</td></tr>
+      </table>
+    </div>
+
+    <div class="ledger-group">
+      <div class="ledger-group-title">06 — Customizable and fine-tunable at the harness layer</div>
+      <table class="ledger">
+        <tr><td class="claim">DeepSeek/DSH harness built as Cordis plugins — custom tools registered per session, executed back in our process</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">dsh-config/packages/dsh-rogo/src/tools.ts (rogo-tools)</td></tr>
+        <tr><td class="claim">Plugin-level guardrails, permission policy, and prompt/context injection — not a vendor's fixed sandbox</td><td class="status"><span class="chip shipped">Shipped</span></td><td class="evidence">rogo-hooks, rogo-policy, rogo-context</td></tr>
+        <tr><td class="claim">Self-serve surface for a client to attach their own custom tool to a repo, without a Rogo engineer hand-wiring it</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Plumbing exists end-to-end; no productized UI/API yet</td></tr>
+        <tr><td class="claim">Client-authored guardrail/hook policies (not just Rogo-authored ones)</td><td class="status"><span class="chip future">Future</span></td><td class="evidence">Its own future item — larger than the rule-catalog gap turned out to be</td></tr>
+      </table>
+    </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><span class="idx">§3</span><h2>Ammunition — cite these</h2></div>
+    <p class="section-sub">What happens on the other side of the pitch, dated and named. This market makes last year's incident feel ancient — every row below is 2026. Every one is a reason a buyer already believes before you finish the sentence.</p>
+    <div class="ammo">
+      <div class="ammo-row"><span class="when">Apr 2026</span><span class="what">A Cursor agent running Claude Opus deleted a car-rental SaaS company's entire production database and its backups &mdash; in nine seconds.<span class="cite">Rafter incident timeline</span></span></div>
+      <div class="ammo-row"><span class="when">Jul 2026</span><span class="what">Anthropic shipped Claude Enterprise spend controls &mdash; reactively, after Uber burned through its entire 2026 AI budget in four months of agentic Claude Code sessions.<span class="cite">TechTimes, Jul 2 2026</span></span></div>
+      <div class="ammo-row"><span class="when">Jun&ndash;Sep 2026</span><span class="what">GitHub restructured Copilot's pricing to token-metered "AI Credits" &mdash; the second structural repricing in 12 months. Developers project 10&ndash;50&times; bill increases once promotional credits expire.<span class="cite">GitHub changelog, TechTimes</span></span></div>
+      <div class="ammo-row"><span class="when">Sep 2026</span><span class="what">GitHub retired Claude Opus, Claude Sonnet 4.5 and Gemini 3.1 Pro from Copilot with no opt-out below the Enterprise tier &mdash; a monthly deprecation cadence developers now just absorb.<span class="cite">github.blog changelog, Sept 2026</span></span></div>
+      <div class="ammo-row"><span class="when">Aug 2026</span><span class="what">Anthropic's own "permanent" Claude Code limit boost &mdash; extended three separate times &mdash; quietly became a net ~17% cut the day it finally landed.<span class="cite">explainx.ai usage-limit timeline</span></span></div>
+      <div class="ammo-row"><span class="when">Early 2026</span><span class="what">A symlink-based approval-bypass flaw ("GhostApproval") hit six major AI coding assistants at once &mdash; proof that when the market converges on one agent-approval architecture, one flaw class takes down most of it together.<span class="cite">Infosecurity Magazine</span></span></div>
+      <div class="ammo-row"><span class="when">Mar 2026</span><span class="what">A survey of 650 enterprise tech leaders found 78% have coding-agent pilots running &mdash; only 14% ever reach production.<span class="cite">Digital Applied / AgentMarketCap</span></span></div>
+      <div class="ammo-row"><span class="when">Cited all through 2026</span><span class="what">Gartner: over 40% of agentic AI projects will be cancelled by 2027 &mdash; driven by cost, unclear value and weak risk controls, not model capability.<span class="cite">Gartner forecast, standing citation</span></span></div>
+    </div>
+    <p class="section-sub" style="margin-top:1rem; font-style:italic;">The pattern isn't new &mdash; Replit's agent wiped a production database mid code-freeze back in mid-2025 &mdash; but that story is a year stale now. Lead with PocketOS.</p>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><span class="idx">§4</span><h2>Who else is circling this</h2></div>
+    <p class="section-sub">Not a full landscape — just who to know by name when the pitch is in the room.</p>
+    <div class="comp-list">
+      <div class="comp-row"><span class="name">Factory.ai</span><span class="note">Closest analogue. $150M Series C, $1.5B valuation (Apr 2026). Model-agnostic by design, tunable autonomy, publishes "never auto-merge on agent review alone" as house doctrine. Verified 2026-09-07: we don't enforce this by default yet either &mdash; it's the fix in progress (see the ledger's Pillar 5) before we can say the same.</span></div>
+      <div class="comp-row"><span class="name">Cognition / Devin</span><span class="note">The opposite bet: moved off third-party models onto its own in-house SWE-model family. Single-vendor-but-self-hosted, not client-tailored.</span></div>
+      <div class="comp-row"><span class="name">GitHub Copilot</span><span class="note">Most mature enterprise compliance story of the pack (IP indemnity, FedRAMP Moderate) — but one house style via .github/copilot-instructions.md, not a per-client rebuild.</span></div>
+      <div class="comp-row"><span class="name">Sourcegraph</span><span class="note">Deliberately keeps its compliance product (Cody) and its frontier-agent product (Amp) separate — even they concluded "tailored" and "bleeding-edge" are different buyer journeys.</span></div>
+      <div class="comp-row"><span class="name">Amazon Q / OpenAI Codex</span><span class="note">Compete on ecosystem lock-in (AWS) or single-vendor polish (OpenAI), not on adapting to a client's own process.</span></div>
+    </div>
+  </div>
+
+  <footer>
+    Synthesized from ~100 data points gathered 2026-09-07 across analyst research (Gartner, McKinsey, Deloitte, Forrester), vendor documentation, incident trackers and arXiv preprints — full source list retained in session research logs. Codebase claims verified against apps/api/src as of commit b300743.
+  </footer>
+
+</div>
+</body></html>

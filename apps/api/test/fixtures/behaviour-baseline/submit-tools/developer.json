@@ -1,0 +1,2142 @@
+{
+  "activityType": "developer",
+  "contractId": "developer@1",
+  "run": {
+    "serverName": "rogo_developer",
+    "submitTool": "mcp__rogo_developer__submit_file_changes",
+    "tools": [
+      {
+        "name": "submit_file_changes",
+        "description": "Submit the file changes you made. Make the changes with your file tools FIRST — this call reports them, it does not apply them. THIS CALL is the deliverable: chat prose is discarded, and the change summary the reviewer reads is rendered from this payload. List every file you created, modified or deleted. summary: a list of facts, one sentence each, the first its summary of what the phase now does; a per-file summary is its summary and up to three facts. steps: every step of this phase with its final status — 'done', or 'blocked' with the reason in note. deferredSpecs (optional): the spec files you added or changed that your sandbox cannot run — an e2e or browser spec that needs Docker or a running stack; verification runs them after you deliver, and a failure comes back to you. Never list a spec you could run here, nor one outside your diff. deviations (optional): design or plan guidance your code departs from, each with what it does instead and why — your code review sees them; never refused, never a send-back to design. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "summary": {
+              "minItems": 1,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "description": "What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."
+            },
+            "fileChanges": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "filePath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "operation": {
+                    "type": "string",
+                    "enum": ["create", "modify", "delete"]
+                  },
+                  "isTest": {
+                    "type": "boolean"
+                  },
+                  "summary": {
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "description": "What changed in this file and why, one fact per entry — a line a reviewer can hold against the diff. Never facts joined with semicolons into one entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."
+                  }
+                },
+                "required": ["filePath", "operation", "isTest", "summary"]
+              }
+            },
+            "steps": {
+              "description": "Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["done", "blocked"]
+                  },
+                  "note": {
+                    "description": "One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.",
+                    "type": "string"
+                  }
+                },
+                "required": ["step", "status"]
+              }
+            },
+            "deferredSpecs": {
+              "description": "Spec files you added or changed in this phase that your sandbox cannot run (an e2e or browser spec that needs Docker or a running stack), repository-relative. Verification runs them after you deliver; a failure comes back to you. Each must be in your diff and be a spec file by the repository's spec patterns. Omit when every spec you wrote ran here.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "deviations": {
+              "description": "Design or plan guidance your code departs from — an interface's shape, a mechanic, an error path, where code lives — each with what it does instead and why. Your code review and the person see them; a deviation is never refused and never sends the design back. Omit when the code follows the guidance. Never a requirement: a requirement that must hold still holds.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "guidance": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."
+                  },
+                  "instead": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "What the code does instead, in one sentence."
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "Why — what in the code made the guidance wrong or unworkable here."
+                  }
+                },
+                "required": ["guidance", "instead", "why"]
+              }
+            },
+            "documentConformance": {
+              "description": "One row per repository document under \"Obligations you answer\": holds with an answer per obligation in items, not_applicable with a reason, or waived citing an accepted decision.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["holds", "not_applicable", "waived"]
+                  },
+                  "locator": {
+                    "description": "Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "decisionId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "description": "One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["holds", "not_applicable", "not_followed"],
+                          "description": "holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."
+                        },
+                        "locator": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "locators": {
+                          "description": "Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.",
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["n", "status"]
+                    }
+                  }
+                },
+                "required": ["documentId", "status"]
+              }
+            },
+            "replies": {
+              "description": "Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "threadId": {
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$",
+                    "description": "A retired review thread id (`T1`, `T2`, …). Leave every thread field out."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["fixed", "disagree", "clarified"],
+                    "description": "How a past delivery answered a retired review thread."
+                  },
+                  "anchor": {
+                    "description": "Where a past fixed reply put the fix.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "description": "A past disagree reply's reason.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "text": {
+                    "description": "A past clarified reply's text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["threadId", "kind"]
+              }
+            },
+            "weakestPoints": {
+              "description": "Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "answers": {
+              "description": "Answers to the reviewer questions you were asked, by question id.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The id of the reviewer question you answer."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["questionId", "text"]
+              }
+            },
+            "readyCheck": {
+              "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["confirmed", "changed"],
+                    "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
+                  },
+                  "proof": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
+                  }
+                },
+                "required": ["ref", "outcome", "proof"]
+              }
+            },
+            "decisions": {
+              "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "What you chose."
+                  },
+                  "rejected": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "The options you did not take, one per entry."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the choice beats them."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["choice", "rejected", "reason"]
+              }
+            },
+            "assumptions": {
+              "description": "Up to five things you assumed rather than checked, one line each.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          },
+          "required": ["summary", "fileChanges"]
+        }
+      },
+      {
+        "name": "report_step",
+        "description": "Optional live progress on the phase plan, shown on the page while you work: `started` before you begin a step, then `done` when its doneMeans hold, or `blocked` with the reason if it cannot be done, in the order plan.yaml gives the steps. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. Not required: the final status of every step goes in submit_file_changes `steps`, and that is all the submit needs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "status": {
+              "type": "string",
+              "enum": ["started", "done", "blocked"]
+            },
+            "note": {
+              "description": "One line: what you did differently from the plan, or — when blocked — why. plan.yaml keeps 300 characters; a longer note is cut at a sentence.",
+              "type": "string"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": ["step", "status"]
+        }
+      },
+      {
+        "name": "write_functional_area",
+        "description": "Write a new or amended functional area from the change request's functional area list into the code map — the central list `_rogo/functional-area-list.yaml` and the folder's `_rogo/policy.yaml` that points at it (or the older format's folder policy). Call it in the phase whose createsFunctionalAreas names it, never write a map file by hand, then list every file it reports in submit_file_changes fileChanges. Calling it again for one already written changes nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A new or amended functional area on the change request’s functional area list."
+            }
+          },
+          "required": ["functionalAreaId"]
+        }
+      },
+      {
+        "name": "add_touched_functional_area",
+        "description": "Record that this change has to reach into a declared functional area the change request's functional area list does not name — a shared type, a caller, a test — as a touched entry with the reason. Use it before submitting when the gate names such a reach, or move the change.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A functional area the code map declares, which this change reaches into."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600,
+              "description": "Why the change has to reach there — the shared type, the caller, the test."
+            }
+          },
+          "required": ["functionalAreaId", "reason"]
+        }
+      },
+      {
+        "name": "settle_functional_area",
+        "description": "Settle an existing entry of the change request's functional area list that no changed code file lands in — what the final review's functional_area_listed_unused names: keep it with unusedReason (why it is listed anyway), or take it off with dropReason. Give exactly one. Editing areas.md, detailed-design.md or _rogo/functional-area-list.yaml does not settle it. A new or amended entry is the design's: set needsDesignChange instead.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "An existing functional area on the change request’s list that no changed code lands in."
+            },
+            "unusedReason": {
+              "description": "Keep the entry: why it is on the list though no changed code file lands in it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "dropReason": {
+              "description": "Take the entry off the list: why the change does not belong there.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "required": ["functionalAreaId"]
+        }
+      },
+      {
+        "name": "run_check",
+        "description": "Have Rogo run one of the repository's checks in this worktree and read its result — you never compose a command. `check`: `completion` (the whole set the submit runs; a pass on an unchanged tree is reused by the submit), `typecheck` (after the repository's preparation; `package` for one workspace package folder), `prepare` (code generation and builds alone), `lint` (the whole repository, or `files`), `test`, `spec` (the spec `files` you name) or `stage` (one gate stage by `stage` name). A check that outlasts this call goes on in the background: it answers with an id for `check_status`, and edits through Rogo wait until it ends. A partial run (one spec, one package, some files) is information only.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "string",
+              "enum": ["completion", "typecheck", "prepare", "lint", "test", "spec", "stage"]
+            },
+            "files": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "package": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "stage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": ["check"]
+        }
+      },
+      {
+        "name": "check_status",
+        "description": "A check `run_check` started, by its id: waits for it to end within this call, then answers its state (running, passed, failed, skipped, unavailable, tree_changed, aborted) and result. Still running: call it again later — it waits on its own, so do not call it in a loop.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "required": ["id"]
+        }
+      },
+      {
+        "name": "check_results",
+        "description": "Rogo's last check in this run as data, or one by `id` — the submit's own completion check included: each command passed, failed (its exit), timed out, not run or failed on the environment, its failing tests named and its output tail with colour codes stripped; `tree_changed` when the tree changed while it ran (reported, never reused).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      },
+      {
+        "name": "check_environment",
+        "description": "What this sandbox has for checks: its platform, node_modules and the platform they were installed for, the tools on its PATH, the services it reaches, the limit each command is held to and how long one call waits — and the checks this repository offers by name (its gate stages, its preparation, its file commands). Runs nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "base_checks",
+        "description": "What the repository's checks found on this change request's base before any code was written (passed, red with each failing check, unavailable, running, not run) — and, for the last check you ran, which failing commands already failed on the base (the red is the base's) and which passed there (the red is the change's).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "answer_ready_check",
+        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "acceptedDigest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The digest the turn names."
+            },
+            "readyCheck": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "One `{ ref, outcome, proof }` per item the turn asked."
+            }
+          },
+          "required": ["acceptedDigest", "readyCheck"]
+        }
+      },
+      {
+        "name": "changes",
+        "description": "What this change request changed, from git, in a scope: `cr` (against its base, the default), `phase` (the running phase), `since_review` (since the tree the last review judged) or `target_since_base` (what landed on the target branch since the change began). `files` are the change, authored governance included; `records` are Rogo's own generated records, never part of the change. Untracked files are included. Use `diff` for a file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "diff",
+        "description": "What changed, from git: with no `path`, every changed file and its counts; with `path`, that file's unified diff, paged by hunk. Name a `scope` (the change against its base by default), or `from` / `to` refs; `to` absent is the working tree, untracked files included.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "file_at",
+        "description": "One file as it was at a ref — a commit, the change's base, a branch tip — with numbered lines, paged. Null content: the file is not there at that ref.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "ref": {
+              "description": "A sha or ref; absent, the start of `scope`.",
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "history",
+        "description": "The commits of a range, newest first: a `scope` (the change by default) or `from` / `to` refs. With `sha`, that one commit: its files and counts, and with `path` its diff of that file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "sha": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "restore_file",
+        "description": "Put one of this phase's files back as it was when the phase started — an earlier phase's commit stays — or remove it if it was not there then; in place of `git checkout`. Refused for Rogo's records and for a file outside this phase's files.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "edit_files",
+        "description": "Exact-match replacements over several of this phase's files, all applied or none: each `old` must occur once in its file (or set `all`), as the earlier edits of the call leave it. A miss names each edit that missed and writes nothing. Refused for Rogo's records, for a file outside the phase, and while a check runs on the tree.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "edits": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "old": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "new": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["path", "old", "new"]
+              }
+            }
+          },
+          "required": ["edits"]
+        }
+      },
+      {
+        "name": "format_files",
+        "description": "Run the repository's fix commands (`settings.verification.fixCommands`: a formatter, a lint --fix) on the files this phase changed, Rogo's records left out. It writes the tree, held like a check; call check_status with its id if it is still running.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "phase_steps",
+        "description": "Your plan phase's steps as the plan file holds them now — what each does, its files, its doneMeans, its status and note — and the status and note each earlier attempt of this phase submitted for it.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      }
+    ]
+  },
+  "reviseRun": {
+    "serverName": "rogo_developer",
+    "submitTool": "mcp__rogo_developer__submit_file_changes",
+    "tools": [
+      {
+        "name": "submit_file_changes",
+        "description": "THIS RUN IS A REVISE: submit your edits to your previous work, not the whole payload — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the file changes you made. Make the changes with your file tools FIRST — this call reports them, it does not apply them. THIS CALL is the deliverable: chat prose is discarded, and the change summary the reviewer reads is rendered from this payload. List every file you created, modified or deleted. summary: a list of facts, one sentence each, the first its summary of what the phase now does; a per-file summary is its summary and up to three facts. steps: every step of this phase with its final status — 'done', or 'blocked' with the reason in note. deferredSpecs (optional): the spec files you added or changed that your sandbox cannot run — an e2e or browser spec that needs Docker or a running stack; verification runs them after you deliver, and a failure comes back to you. Never list a spec you could run here, nor one outside your diff. deviations (optional): design or plan guidance your code departs from, each with what it does instead and why — your code review sees them; never refused, never a send-back to design. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "object",
+              "properties": {
+                "recordId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "digest": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": ["recordId", "digest"],
+              "description": "The base you edit, exactly as \"Your previous work\" names it. A stale one is refused."
+            },
+            "edits": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "replace"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
+                      },
+                      "value": {
+                        "description": "The part's whole new value, in the shape the full payload schema gives it."
+                      }
+                    },
+                    "required": ["op", "part", "value"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "insert"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The new part (`component P4`, `narrative rollback`)."
+                      },
+                      "value": {
+                        "description": "The new part's value, in the full payload schema's shape."
+                      },
+                      "after": {
+                        "description": "The part it goes after; absent: at the end of its list.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["op", "part", "value"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "delete"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
+                      }
+                    },
+                    "required": ["op", "part"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "op": {
+                        "type": "string",
+                        "const": "order"
+                      },
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The list reordered (`components`, `decisions`, `alternatives`, `narrative`)."
+                      },
+                      "order": {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "description": "Every part of that list, in the new order."
+                      }
+                    },
+                    "required": ["op", "part", "order"]
+                  }
+                ]
+              },
+              "description": "Your edits to the previous work, by part. Every edit you make in this run, each time you submit: a resubmission is merged onto the same base, never onto your last submit."
+            },
+            "fixes": {
+              "default": [],
+              "description": "One row for EVERY part you change, in bounds or not: the failed entries it fixes and why. A change with no row naming a failed entry is refused. A part outside the failed entries’ bounds is marked changed and shown to your reviewer, who reviews it.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The edited part."
+                  },
+                  "entries": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "The failed entry ids this edit fixes, exactly as \"Failed entry ids\" lists them."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "Why this part had to change to fix them — one or two sentences."
+                  }
+                },
+                "required": ["part", "entries", "reason"]
+              }
+            },
+            "summary": {
+              "description": "The phase's summary, only when the fix changes what the phase does — it replaces the previous one whole; absent, the previous one stands.",
+              "minItems": 1,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              }
+            },
+            "steps": {
+              "description": "Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["done", "blocked"]
+                  },
+                  "note": {
+                    "description": "One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.",
+                    "type": "string"
+                  }
+                },
+                "required": ["step", "status"]
+              }
+            },
+            "deferredSpecs": {
+              "description": "Only when the list changes — it replaces your previous work's deferredSpecs whole; absent, the previous list stands. Spec files your sandbox cannot run, each in your diff and a spec file by the repository's spec patterns.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "deviations": {
+              "description": "Only when the list changes — it replaces your previous work's deviations whole; absent, the previous list stands. Design or plan guidance your code departs from, each with what it does instead and why; never refused, never a send-back to design.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "guidance": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."
+                  },
+                  "instead": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "What the code does instead, in one sentence."
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "Why — what in the code made the guidance wrong or unworkable here."
+                  }
+                },
+                "required": ["guidance", "instead", "why"]
+              }
+            },
+            "documentConformance": {
+              "description": "Only the answer rows you change — a row by documentId, its items by n; every other answer carries from your previous work unchanged.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["holds", "not_applicable", "waived"]
+                  },
+                  "locator": {
+                    "description": "Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "decisionId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "description": "One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["holds", "not_applicable", "not_followed"],
+                          "description": "holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."
+                        },
+                        "locator": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "locators": {
+                          "description": "Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.",
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["n", "status"]
+                    }
+                  }
+                },
+                "required": ["documentId", "status"]
+              }
+            },
+            "needsDesignChange": {
+              "description": "Set it only when the fix cannot be made without changing the design: say which design decision stands in the way and why. The change request then parks for a person, and nothing else in this submit is applied. Omit it whenever the fix can be made in the code.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "replies": {
+              "description": "Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "threadId": {
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$",
+                    "description": "A retired review thread id (`T1`, `T2`, …). Leave every thread field out."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["fixed", "disagree", "clarified"],
+                    "description": "How a past delivery answered a retired review thread."
+                  },
+                  "anchor": {
+                    "description": "Where a past fixed reply put the fix.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "description": "A past disagree reply's reason.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "text": {
+                    "description": "A past clarified reply's text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["threadId", "kind"]
+              }
+            },
+            "weakestPoints": {
+              "description": "Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "answers": {
+              "description": "Answers to the reviewer questions you were asked, by question id.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The id of the reviewer question you answer."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["questionId", "text"]
+              }
+            },
+            "readyCheck": {
+              "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["confirmed", "changed"],
+                    "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
+                  },
+                  "proof": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
+                  }
+                },
+                "required": ["ref", "outcome", "proof"]
+              }
+            },
+            "decisions": {
+              "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "What you chose."
+                  },
+                  "rejected": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "The options you did not take, one per entry."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the choice beats them."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["choice", "rejected", "reason"]
+              }
+            },
+            "assumptions": {
+              "description": "Up to five things you assumed rather than checked, one line each.",
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One line, at most 200 characters."
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          },
+          "required": ["base", "edits"]
+        }
+      },
+      {
+        "name": "report_step",
+        "description": "Optional live progress on the phase plan, shown on the page while you work: `started` before you begin a step, then `done` when its doneMeans hold, or `blocked` with the reason if it cannot be done, in the order plan.yaml gives the steps. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. Not required: the final status of every step goes in submit_file_changes `steps`, and that is all the submit needs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "status": {
+              "type": "string",
+              "enum": ["started", "done", "blocked"]
+            },
+            "note": {
+              "description": "One line: what you did differently from the plan, or — when blocked — why. plan.yaml keeps 300 characters; a longer note is cut at a sentence.",
+              "type": "string"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": ["step", "status"]
+        }
+      },
+      {
+        "name": "write_functional_area",
+        "description": "Write a new or amended functional area from the change request's functional area list into the code map — the central list `_rogo/functional-area-list.yaml` and the folder's `_rogo/policy.yaml` that points at it (or the older format's folder policy). Call it in the phase whose createsFunctionalAreas names it, never write a map file by hand, then list every file it reports in submit_file_changes fileChanges. Calling it again for one already written changes nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A new or amended functional area on the change request’s functional area list."
+            }
+          },
+          "required": ["functionalAreaId"]
+        }
+      },
+      {
+        "name": "add_touched_functional_area",
+        "description": "Record that this change has to reach into a declared functional area the change request's functional area list does not name — a shared type, a caller, a test — as a touched entry with the reason. Use it before submitting when the gate names such a reach, or move the change.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A functional area the code map declares, which this change reaches into."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600,
+              "description": "Why the change has to reach there — the shared type, the caller, the test."
+            }
+          },
+          "required": ["functionalAreaId", "reason"]
+        }
+      },
+      {
+        "name": "settle_functional_area",
+        "description": "Settle an existing entry of the change request's functional area list that no changed code file lands in — what the final review's functional_area_listed_unused names: keep it with unusedReason (why it is listed anyway), or take it off with dropReason. Give exactly one. Editing areas.md, detailed-design.md or _rogo/functional-area-list.yaml does not settle it. A new or amended entry is the design's: set needsDesignChange instead.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "functionalAreaId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "An existing functional area on the change request’s list that no changed code lands in."
+            },
+            "unusedReason": {
+              "description": "Keep the entry: why it is on the list though no changed code file lands in it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "dropReason": {
+              "description": "Take the entry off the list: why the change does not belong there.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "required": ["functionalAreaId"]
+        }
+      },
+      {
+        "name": "run_check",
+        "description": "Have Rogo run one of the repository's checks in this worktree and read its result — you never compose a command. `check`: `completion` (the whole set the submit runs; a pass on an unchanged tree is reused by the submit), `typecheck` (after the repository's preparation; `package` for one workspace package folder), `prepare` (code generation and builds alone), `lint` (the whole repository, or `files`), `test`, `spec` (the spec `files` you name) or `stage` (one gate stage by `stage` name). A check that outlasts this call goes on in the background: it answers with an id for `check_status`, and edits through Rogo wait until it ends. A partial run (one spec, one package, some files) is information only.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "string",
+              "enum": ["completion", "typecheck", "prepare", "lint", "test", "spec", "stage"]
+            },
+            "files": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "package": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "stage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": ["check"]
+        }
+      },
+      {
+        "name": "check_status",
+        "description": "A check `run_check` started, by its id: waits for it to end within this call, then answers its state (running, passed, failed, skipped, unavailable, tree_changed, aborted) and result. Still running: call it again later — it waits on its own, so do not call it in a loop.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "required": ["id"]
+        }
+      },
+      {
+        "name": "check_results",
+        "description": "Rogo's last check in this run as data, or one by `id` — the submit's own completion check included: each command passed, failed (its exit), timed out, not run or failed on the environment, its failing tests named and its output tail with colour codes stripped; `tree_changed` when the tree changed while it ran (reported, never reused).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      },
+      {
+        "name": "check_environment",
+        "description": "What this sandbox has for checks: its platform, node_modules and the platform they were installed for, the tools on its PATH, the services it reaches, the limit each command is held to and how long one call waits — and the checks this repository offers by name (its gate stages, its preparation, its file commands). Runs nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "base_checks",
+        "description": "What the repository's checks found on this change request's base before any code was written (passed, red with each failing check, unavailable, running, not run) — and, for the last check you ran, which failing commands already failed on the base (the red is the base's) and which passed there (the red is the change's).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "answer_ready_check",
+        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "acceptedDigest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The digest the turn names."
+            },
+            "readyCheck": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "One `{ ref, outcome, proof }` per item the turn asked."
+            }
+          },
+          "required": ["acceptedDigest", "readyCheck"]
+        }
+      },
+      {
+        "name": "changes",
+        "description": "What this change request changed, from git, in a scope: `cr` (against its base, the default), `phase` (the running phase), `since_review` (since the tree the last review judged) or `target_since_base` (what landed on the target branch since the change began). `files` are the change, authored governance included; `records` are Rogo's own generated records, never part of the change. Untracked files are included. Use `diff` for a file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "diff",
+        "description": "What changed, from git: with no `path`, every changed file and its counts; with `path`, that file's unified diff, paged by hunk. Name a `scope` (the change against its base by default), or `from` / `to` refs; `to` absent is the working tree, untracked files included.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "file_at",
+        "description": "One file as it was at a ref — a commit, the change's base, a branch tip — with numbered lines, paged. Null content: the file is not there at that ref.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "ref": {
+              "description": "A sha or ref; absent, the start of `scope`.",
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "history",
+        "description": "The commits of a range, newest first: a `scope` (the change by default) or `from` / `to` refs. With `sha`, that one commit: its files and counts, and with `path` its diff of that file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "sha": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "restore_file",
+        "description": "Put one of this phase's files back as it was when the phase started — an earlier phase's commit stays — or remove it if it was not there then; in place of `git checkout`. Refused for Rogo's records and for a file outside this phase's files.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "edit_files",
+        "description": "Exact-match replacements over several of this phase's files, all applied or none: each `old` must occur once in its file (or set `all`), as the earlier edits of the call leave it. A miss names each edit that missed and writes nothing. Refused for Rogo's records, for a file outside the phase, and while a check runs on the tree.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "edits": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "old": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "new": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["path", "old", "new"]
+              }
+            }
+          },
+          "required": ["edits"]
+        }
+      },
+      {
+        "name": "format_files",
+        "description": "Run the repository's fix commands (`settings.verification.fixCommands`: a formatter, a lint --fix) on the files this phase changed, Rogo's records left out. It writes the tree, held like a check; call check_status with its id if it is still running.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "phase_steps",
+        "description": "Your plan phase's steps as the plan file holds them now — what each does, its files, its doneMeans, its status and note — and the status and note each earlier attempt of this phase submitted for it.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      }
+    ]
+  }
+}

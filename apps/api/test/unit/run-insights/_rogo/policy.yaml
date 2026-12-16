@@ -1,0 +1,28 @@
+# The `run-insights` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [run-insights]
+files:
+  bench/: { functionalAreas: [run-audit] }
+  __snapshots__/review-panels-run-audit-baseline.spec.ts.snap: { functionalAreas: [run-audit] }
+  analysis-kinds.spec.ts: { functionalAreas: [run-analysis] }
+  announcing-analyses.spec.ts: { functionalAreas: [run-analysis] }
+  ask-about-runs.spec.ts: { functionalAreas: [run-analysis] }
+  bot-hooks.spec.ts: { functionalAreas: [bot-hooks] }
+  git-run-checkouts.spec.ts: { functionalAreas: [run-analysis] }
+  loki-run-log-source.spec.ts: { functionalAreas: [run-record] }
+  model-analyst.spec.ts: { functionalAreas: [run-analysis] }
+  record-tools.spec.ts: { functionalAreas: [run-analysis] }
+  review-panels-run-audit-audit2.spec.ts: { functionalAreas: [run-audit] }
+  review-panels-run-audit-baseline.spec.ts: { functionalAreas: [run-audit] }
+  review-panels-run-audit-folds.spec.ts: { functionalAreas: [run-audit] }
+  run-analysis-service.spec.ts: { functionalAreas: [run-analysis] }
+  run-audit-check-sets.spec.ts: { functionalAreas: [run-audit] }
+  run-audit-document-checks.spec.ts: { functionalAreas: [run-audit] }
+  run-audit-row-checks.spec.ts: { functionalAreas: [run-audit] }
+  run-audit-run-checks.spec.ts: { functionalAreas: [run-audit] }
+  run-audit-service.spec.ts: { functionalAreas: [run-audit] }
+  run-recorder.spec.ts: { functionalAreas: [run-record] }
+  run-retrospective-follow-ups.spec.ts: { functionalAreas: [run-retrospectives] }
+  run-retrospective-service.spec.ts: { functionalAreas: [run-retrospectives] }
+  run-retrospective-types.spec.ts: { functionalAreas: [run-retrospectives] }
+  temporal-analysis-launcher.spec.ts: { functionalAreas: [run-analysis] }

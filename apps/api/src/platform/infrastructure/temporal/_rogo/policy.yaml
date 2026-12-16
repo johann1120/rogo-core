@@ -1,0 +1,11 @@
+functionalAreas: [health-and-status]
+# Evidence: Temporal adapters — CLAUDE.md's release gate names `infrastructure/temporal/`, so a
+# change here ships only after `pnpm cr:test` reports PASS, and a workflow edit that changes the
+# command sequence wedges every in-flight change request ("Workflow code edits"). The same labels
+# as apps/api/src/shared/infrastructure/temporal/.
+sensitivity: human-required
+rigor: full
+risk: high
+files:
+  invariantMonitorSchedule.ts: { functionalAreas: [reliability] }
+  workflows/invariant-monitor-workflow.ts: { functionalAreas: [reliability] }

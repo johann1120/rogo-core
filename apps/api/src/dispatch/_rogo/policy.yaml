@@ -1,0 +1,19 @@
+# The `dispatch` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   features/capabilities/ — The routes at `/api/capabilities`.
+#   features/in-flight/ — The Dashboard's routes at `/api/in-flight`.
+#   infrastructure/data/prisma/ — The Dispatcher's store, schema `dispatch`, and the lock around its acting.
+#   infrastructure/data/prisma/capabilities/ — Its store, schema `dispatch`.
+functionalAreas: [dispatch]
+files:
+  # The Dispatcher's routes at `/api/dispatch`.
+  features/: { functionalAreas: [dispatcher] }
+  features/capabilities/capabilities.routes.ts: { functionalAreas: [capabilities] }
+  features/in-flight/in-flight.routes.ts: { functionalAreas: [in-flight] }
+  infrastructure/: { functionalAreas: [dispatcher] }
+  infrastructure/data/prisma/PrismaStartAdmission.ts: { functionalAreas: [start-admission] }
+  infrastructure/data/prisma/admission-decision.ts: { functionalAreas: [start-admission] }
+  infrastructure/data/prisma/capabilities/PrismaCapabilityStore.ts: { functionalAreas: [capabilities] }
+  infrastructure/events/RedisWorkSignal.ts: { functionalAreas: [in-flight] }

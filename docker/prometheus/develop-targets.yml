@@ -1,0 +1,9 @@
+# Mounted only by docker-compose.develop-logs.yml. Both processes share local's network.
+- targets: ['api-develop:4502']
+  labels:
+    stack: rogo-develop
+    process: api
+- targets: ['worker-develop:4501']
+  labels:
+    stack: rogo-develop
+    process: worker

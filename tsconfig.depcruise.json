@@ -1,0 +1,10 @@
+{
+  "//": "Resolution shim for dependency-cruiser only (pnpm depcruise). depcruise parses tsconfigs relative to the repo root, so apps/web/tsconfig.json (package-relative include/paths) can't be passed directly; this mirrors its '@/*' alias with root-relative paths. Not used by tsc.",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["apps/web/src/*"]
+    }
+  },
+  "include": ["apps/web/**/*.ts", "apps/web/**/*.tsx"]
+}

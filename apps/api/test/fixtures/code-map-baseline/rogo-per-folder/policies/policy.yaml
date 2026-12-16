@@ -1,0 +1,37 @@
+# Repo-wide defaults. Deliberately NO functionalArea here: a root area would
+# claim every folder, so nothing could ever be unclaimed, and a new capability
+# in a new folder would silently become "the app". Each area declares itself
+# in the folder that holds its code.
+#
+# ── What is UNCLAIMED on purpose ──────────────────────────────────────────
+#
+# These are contracts every area shares. Claiming one for a single area would
+# be false, and there is no field that says "unclaimed on purpose" — the schema
+# is a plain object and an unknown key is stripped silently — so this list can
+# only be a comment. `pnpm code-map:lint . --unclaimed` will keep printing
+# these paths every run; that is expected, and unclaimed files do not affect
+# the lint's exit code.
+#
+#   apps/api/src/core/ports/ (+ __fakes__/)   every port and its fake
+#   apps/api/src/core/domain/                 the shared domain types
+#   apps/api/src/core/deliverables/           the per-activity deliverable specs,
+#                                             shared by all five pipeline stages
+#   packages/api-schemas/src/                 the wire schemas both apps compile against
+#   apps/web/src/components/ui/               the design-system primitives
+#   apps/api/src/features/_shared/            cross-feature helpers
+#   apps/api/src/infrastructure/wiring.ts     the composition root
+#   apps/api/src/features/index.ts            the router mount
+#   apps/api/test/fixtures/                   captured Temporal histories and other
+#                                             fixture data; 3.1M chars nothing reads
+#   apps/web/src/components/*.tsx (loose)     a policy file governs a FOLDER, so a
+#                                             single file at this level cannot be
+#                                             claimed; the one that matters,
+#                                             CrLiveView.tsx, moves into cr-detail/
+#   root configs, _docs/, _rogo/              configuration and prose
+#   harness-runtimes/                         a harness's pinned runtime. It belongs to
+#                                             who-does-each-step, but declaring the area
+#                                             there would move its definition to depth 1,
+#                                             away from core/assignments/ — see that
+#                                             folder's own policy.yaml for the reasoning
+risk: low
+maturity: mature

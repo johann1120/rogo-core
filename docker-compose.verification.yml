@@ -1,0 +1,115 @@
+# Managed browser verification only: applied after base + e2e. API/worker use
+# their CR's baked image, their checks file, and one fresh private data volume.
+# No governing product/source/SSH/prompt/socket mounts are inherited by them.
+x-verification-labels: &verification-labels
+  rogo.stack: "${ROGO_E2E_STACK:?managed verification owning stack is required}"
+  rogo.repo-id: "${ROGO_E2E_REPOSITORY_ID:?managed repository is required}"
+  rogo.cr-id: "${ROGO_E2E_CR_ID:?managed change request is required}"
+  rogo.verify-run: "${ROGO_E2E_RUN_ID:?managed verification run is required}"
+  rogo.activity-record-id: "${ROGO_E2E_ACTIVITY_RECORD_ID:?managed attempt is required}"
+  rogo.verify-project: "${COMPOSE_PROJECT_NAME:?managed project is required}"
+
+services:
+  api:
+    # Match the dev image's exec user: fixture helpers create files as node.
+    user: node
+    build:
+      dockerfile: "${ROGO_E2E_API_DOCKERFILE:?protected managed API Dockerfile is required}"
+      labels: *verification-labels
+    env_file: !override ["${ROGO_E2E_CHECKS_ENV_FILE:?managed checks env file is required}"]
+    command: ["node", "apps/api/dist/src/index.js"]
+    volumes: !override ["git_data:/data/rogo"]
+    develop: !reset null
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: ""
+      PORT: "4500"
+      AUTH_BYPASS: "true"
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+      DATA_DIR: /data/rogo
+      SOURCE_ROOT: /data/rogo/source
+      PROMPT_ROOT: /app/_docs/prompts
+      ROGO_STACK: "${COMPOSE_PROJECT_NAME}"
+    labels: *verification-labels
+  worker:
+    user: node
+    env_file: !override ["${ROGO_E2E_CHECKS_ENV_FILE:?managed checks env file is required}"]
+    command: ["node", "apps/api/dist/src/worker.js"]
+    volumes: !override ["git_data:/data/rogo"]
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: ""
+      PORT: "4500"
+      WEB_ORIGIN: "http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_WEB_PORT}"
+      AUTH_BYPASS: "true"
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+      DATA_DIR: /data/rogo
+      SOURCE_ROOT: /data/rogo/source
+      PROMPT_ROOT: /app/_docs/prompts
+      ROGO_STACK: "${COMPOSE_PROJECT_NAME}"
+    labels: *verification-labels
+  web:
+    build:
+      dockerfile: "${ROGO_E2E_WEB_DOCKERFILE:?protected managed web Dockerfile is required}"
+      labels: *verification-labels
+    env_file: !override ["${ROGO_E2E_CHECKS_ENV_FILE:?managed checks env file is required}"]
+    environment:
+      # Inert SDK configuration for bypassed test sessions; never deployment credentials.
+      AUTH0_DOMAIN: auth.example.invalid
+      AUTH0_CLIENT_ID: verification-client
+      AUTH0_CLIENT_SECRET: verification-client-secret
+      AUTH0_SECRET: "1111111111111111111111111111111111111111111111111111111111111111"
+      APP_BASE_URL: "http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_WEB_PORT}"
+      AUTH_BYPASS: "true"
+    labels: *verification-labels
+  postgres:
+    labels: *verification-labels
+  redis:
+    labels: *verification-labels
+  temporal-schema-setup:
+    labels: *verification-labels
+  temporal:
+    labels: *verification-labels
+  temporal-bootstrap:
+    labels: *verification-labels
+  temporal-ui:
+    labels: *verification-labels
+  loki:
+    labels: *verification-labels
+  alloy:
+    # This infrastructure-only read-only socket reads this project's logs;
+    # the application containers above receive no Docker socket.
+    labels: *verification-labels
+  tempo:
+    labels: *verification-labels
+  prometheus:
+    labels: *verification-labels
+  grafana:
+    labels: *verification-labels
+
+networks:
+  rogo:
+    labels: *verification-labels
+volumes:
+  pg_data:
+    labels: *verification-labels
+  redis_data:
+    labels: *verification-labels
+  web_next_cache:
+    labels: *verification-labels
+  git_data:
+    labels: *verification-labels
+  source_data:
+    labels: *verification-labels
+  loki_data:
+    labels: *verification-labels
+  alloy_data:
+    labels: *verification-labels
+  grafana_data:
+    labels: *verification-labels
+  tempo_data:
+    labels: *verification-labels
+  prometheus_data:
+    labels: *verification-labels

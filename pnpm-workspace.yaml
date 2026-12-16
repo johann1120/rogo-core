@@ -1,0 +1,46 @@
+# `engines.node` in package.json is a requirement, not a hint: an install on an older Node
+# (one without the 2026-10-21 security fixes, below 24.22.1) is refused.
+engineStrict: true
+packages:
+  - 'apps/*'
+  - 'packages/*'
+allowBuilds:
+  '@prisma/engines': true
+  '@swc/core': true
+  esbuild: true
+  prisma: true
+  protobufjs: true
+  sharp: true
+  unrs-resolver: true
+minimumReleaseAgeExclude:
+  - '@typescript-eslint/eslint-plugin@8.60.0'
+  - '@typescript-eslint/parser@8.60.0'
+  - '@typescript-eslint/project-service@8.60.0'
+  - '@typescript-eslint/scope-manager@8.60.0'
+  - '@typescript-eslint/tsconfig-utils@8.60.0'
+  - '@typescript-eslint/type-utils@8.60.0'
+  - '@typescript-eslint/types@8.60.0'
+  - '@typescript-eslint/typescript-estree@8.60.0'
+  - '@typescript-eslint/utils@8.60.0'
+  - '@typescript-eslint/visitor-keys@8.60.0'
+  - typescript-eslint@8.60.0
+  - '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.281'
+  - '@anthropic-ai/claude-agent-sdk@0.3.281'
+# Both platforms' native builds (esbuild, biome, swc, oxc, rolldown, sharp, the Claude Code
+# binary): one checkout's node_modules runs on the macOS host and in a Linux container alike —
+# a CR worktree is installed by whichever side gets there first and used by both. `libc`: the
+# worker is Debian, so a Linux install skips the musl builds; pnpm checks libc on Linux only, so
+# a macOS install takes them as well. An existing node_modules is not topped up by a plain
+# `pnpm install` ("Already up to date"): remove it and install once.
+# Keep this block LAST: every Dockerfile cuts it (`sed '/^supportedArchitectures:/,$d'`) before
+# its install, so an image carries its own platform's binaries only.
+supportedArchitectures:
+  os: [current, linux, darwin]
+  libc: [glibc]

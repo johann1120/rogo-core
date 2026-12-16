@@ -1,0 +1,23 @@
+# Pre-provisioned Loki datasource so Grafana boots ready to query.
+
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    uid: loki
+    url: http://loki:3100
+    isDefault: true
+    editable: false
+    jsonData:
+      maxLines: 1000
+      # I1 — log → trace: every JSON log line carries "correlationId":"corr_…",
+      # which we also stamp as a span attribute. This derived field turns that
+      # into a one-click jump to the matching Tempo trace(s) via TraceQL.
+      derivedFields:
+        - name: traceByCorrelationId
+          matcherRegex: '"correlationId":"(corr_[^"]+)"'
+          datasourceUid: tempo
+          url: '{ .correlationId = "$${__value.raw}" }'
+          urlDisplayLabel: 'View trace'

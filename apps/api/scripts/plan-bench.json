@@ -1,0 +1,50 @@
+{
+  "description": "The planning bench's fixed scenarios (_plans/design-review-rework/plan-review-on-the-shared-doer-reviewer-base.md 0.6, 7.1): each run from its seed at `seedBoundary` — the designs run too, on the same input every run — and stopped once `stopAfter` (Plan review, the planner's review gate) has settled, before implementation; the CR is then cancelled. A failed drive is measured as a partial run, summed apart from the completed ones. The verdict is judged on `budgets`: the hard rules alone (a hand-off refusal, or evidence of one that is unavailable, fails the scenario), and each relative rule's median per scenario against the run named by `--reference <run-id>` only (`reference: explicit`): `pnpm design:bench -- --suite planning --label after --reference <before-run-id>`.",
+  "suite": "planning",
+  "seedBoundary": "design_triage",
+  "stopAfter": "plan_review",
+  "wake": ["cr_intake"],
+  "reference": "explicit",
+  "scenarios": [
+    {
+      "scenario": "rogo-mvp-test/ledgerly-payments",
+      "expectedDepth": "full"
+    },
+    {
+      "scenario": "rogo-mvp-test/invoice-reminders",
+      "expectedDepth": "full"
+    },
+    {
+      "scenario": "rogo-mvp-test/readme-status",
+      "expectedDepth": "minimal"
+    },
+    {
+      "scenario": "rogo-mvp-test/new-area-proposed",
+      "expectedDepth": "minimal"
+    }
+  ],
+  "budgets": [
+    {
+      "rule": "hard.scenarios-completed"
+    },
+    {
+      "rule": "hard.no-handoff-refusal"
+    },
+    {
+      "rule": "relative.median",
+      "metric": "totalCostUsd",
+      "maxIncreasePct": 25
+    },
+    {
+      "rule": "relative.median",
+      "metric": "planCostUsd",
+      "maxIncreasePct": 30
+    },
+    {
+      "rule": "relative.median",
+      "metric": "planRounds",
+      "maxIncreasePct": 50,
+      "zeroSlack": 1
+    }
+  ]
+}

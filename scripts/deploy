@@ -1,0 +1,761 @@
+#!/usr/bin/env bash
+# deploy — one deployer, a recipe per repo, boxes that describe themselves.
+#
+#   rogo-deploy <customer>/<product> [env] [flags]              deploy (the default command)
+#   rogo-deploy <command> <customer>/<product> [env] [flags]    rogo-deploy rollback status logs smoke browser-check
+#
+# A product is a FOLDER, and that folder is the whole address (D6):
+#
+#   $SOURCE_ROOT/<customer>/<product>/
+#     _repos/<repo>-<env>/     the deploy checkout — detached at the deployed SHA, records in .deploy/
+#     _<env>/                  the environment — .env (secrets, mode 600), data/, backups/, builds/, mounts.yml
+#
+# `rogo-deploy shyfox/rogo` means its `prod` environment: checkout `_repos/*-prod`,
+# environment `_prod/`. `rogo-deploy shyfox/rogo develop` is `_repos/*-develop` and
+# `_develop/`. Adding an environment is adding those two folders and nothing
+# else (R2.5) — no registry, no config root, no entry anywhere. A named
+# instance is one more such pair: `rogo-deploy shyfox/rogo prod-2` is
+# `_repos/*-prod-2` and `_prod-2/`, its role (`ROGO_ENV`) read from its `.env`.
+#
+# Nothing deploy-related lives outside the product folder (D2). There is no
+# `~/deploy/`: what a box is, is the folders on it.
+#
+# SOURCE_ROOT is ONE value per box and is never typed (D7). This script derives
+# it from its own resolved path — it lives at
+# `$SOURCE_ROOT/<customer>/<product>/_repos/<repo>/scripts/deploy`, so the root
+# is five levels up — and `SOURCE_ROOT` in the environment only overrides.
+#
+# It runs ON the box it deploys to. There is no ssh in the local path, no bare
+# repo and no push: the code arrives by `git worktree add` from the checkout
+# that is already on this machine. `--box <name>` is the only remote form, and
+# it is nothing but `ssh <name> rogo-deploy …` — ops makes `ssh <name>` work,
+# never this file. An environment that moved to another box says so in
+# `_<env>/box`, which turns every command for it into that same `--box`.
+#
+# What it knows: SHAs, worktrees, hook order, records, rollback, pruning.
+# What it does NOT know: compose, migrations, health checks, or anything else
+# about any product. That lives in the product's own recipe, read from the
+# BUILD WORKTREE at the deployed SHA — so a recipe change ships with the commit
+# that needs it, and a rollback gets the old recipe back.
+#
+#   <repo>/_rogo/deploy.sh   preflight  build  migrate  up  verify
+#
+# The environment's `.env` is the one file the deployer does not read: it is
+# the product's own env and secrets, mode 600, and only its PATH is handed to
+# the recipe. `PUBLIC_HOST` is the exception — the deployer prints it, so it
+# reads that one key and nothing else.
+#
+# Plans: _plans/repo-managment/ (the layout and D2/D6/D7/D8) and
+# _plans/deploy-per-repo-recipes.md (the recipe contract).
+#
+# The whole body is wrapped in `main "$@"` so bash never executes a
+# half-replaced file: this script lives in a checkout that `git worktree` and
+# `git checkout` rewrite underneath it (D8).
+
+set -euo pipefail
+
+# Everything below is inside `main` and the file ends with `main "$@"` (D8):
+# this script lives in a checkout that `git checkout` and `git worktree` rewrite
+# underneath a running bash, and bash reads a script incrementally. Wrapped, it
+# is parsed whole before a single line of it runs.
+main() {
+
+PROG="$(basename "$0")"
+
+# SOURCE_ROOT, derived, never typed (D7). This file is
+# `$SOURCE_ROOT/<customer>/<product>/_repos/<repo>/scripts/deploy`, so the root
+# is five directories up from its RESOLVED path. `~/bin/rogo-deploy` is a two-line
+# wrapper that `exec`s the prod checkout's copy (D8) — never a symlink, this
+# project uses none — so `$0` is already the real file; `readlink -f` only
+# guards a caller that reaches it some other way.
+# The environment only overrides, for a box that keeps its source somewhere this
+# rule cannot see.
+SELF="$(readlink -f "$0")"
+SOURCE_ROOT="${SOURCE_ROOT:-$(cd "$(dirname "$SELF")/../../../../.." && pwd)}"
+
+usage() {
+  cat <<EOF
+Usage:
+  $PROG <customer>/<product> [env] [flags]           deploy it to this box (env: prod)
+  $PROG <command> <customer>/<product> [env] [flags]
+
+Commands:
+  deploy         build, migrate, up, verify — then record the SHA
+  rollback       re-deploy the previously recorded SHA
+  status         what is recorded and what is running
+  logs           the product's logs (delegated to its recipe)
+  smoke          the product's smoke check (delegated to its recipe)
+  browser-check  the product's browser check (delegated to its recipe)
+
+Flags:
+  --sha <sha>    deploy this commit instead of origin/<BRANCH>
+  --box <name>   run the same command on another box over ssh
+                 (implied by <customer>/<product>/_<env>/box, which names the box
+                 an environment moved to)
+  --dry-run      print every step, run none of them
+  --force        pass FORCE=1 to the recipe (it decides what that overrides)
+  --no-check     pass NO_CHECK=1 to the recipe (skips its own test gate)
+  --rebuild      pass REBUILD=1 to the recipe (build the images here even when
+                 they exist or a checked build could be pulled)
+
+The product folder IS the configuration (source root: $SOURCE_ROOT):
+  <customer>/<product>/_repos/<repo>-<env>/     the deploy checkout (+ .deploy/ records)
+  <customer>/<product>/_<env>/.env              its env and secrets, mode 600
+  <customer>/<product>/_<env>/{data,backups,builds}/
+  <customer>/<product>/_<env>/mounts.yml        optional, read by the recipe
+
+Examples:
+  $PROG shyfox/rogo                  deploy rogo's prod environment
+  $PROG shyfox/rogo develop          deploy rogo's develop environment
+  $PROG shyfox/rogo prod-2           deploy the named instance _prod-2/ (ROGO_ENV=prod in its .env)
+  $PROG status shyfox/rogo develop   what develop has recorded, and what is running
+EOF
+}
+
+# Progress goes to STDERR, always. Stdout is reserved for a command's actual
+# output (`status`), and for values this script captures from its own helpers —
+# `resolve_sha` is read with $( ), so one stray progress line on stdout would
+# end up inside the SHA.
+say()  { printf '%s: %s\n' "$PROG" "$*" >&2; }
+# `stat` has no portable spelling: GNU takes -c, BSD (macOS) takes -f. The box
+# is whichever box holds the environment today, so ask GNU first and fall back.
+file_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1" 2>/dev/null; }
+die()  { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+# A refusal: nothing was changed, because this box or this commit cannot be
+# deployed as asked. The same line as die, then the one `rogo: REFUSED <reason>`
+# line the admin reads to tell a refused deploy from a failed one — the format
+# of the lock's refusals below, the recipe's preflight's and `move-checkout.sh`'s.
+refuse() { printf '%s: %s\n' "$PROG" "$*" >&2; printf 'rogo: REFUSED %s\n' "$*" >&2; exit 1; }
+step() { printf '\n%s: ── %s\n' "$PROG" "$*" >&2; }
+
+# In a dry run every side effect goes through this, so "what would it do" is
+# the same list as "what it does" — not a second description that drifts.
+run() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '%s: would run: %s\n' "$PROG" "$*" >&2
+    return 0
+  fi
+  "$@"
+}
+
+# ── arguments ───────────────────────────────────────────────────────────────
+
+COMMAND=deploy
+PRODUCT=""
+ENVIRONMENT=""
+SHA_ARG=""
+BOX=""
+DRY_RUN=0
+FORCE=0
+NO_CHECK=0
+REBUILD=0
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "")        usage >&2; exit 2 ;;
+  deploy|rollback|status|logs|smoke|browser-check) COMMAND="$1"; shift ;;
+esac
+
+# The first non-flag word left is the product, addressed as `<customer>/<product>`
+# — the folder, which is the whole address (D6). A bare `rogo-deploy shyfox/rogo`
+# therefore means the deploy command, the common case, which should not need
+# saying twice.
+[ $# -gt 0 ] || die "which product? try: $PROG --help"
+PRODUCT="$1"; shift
+case "$PRODUCT" in
+  */*/*) die "'$PRODUCT' has too many parts — a product is <customer>/<product>" ;;
+  */*)   : ;;
+  *)     die "'$PRODUCT' is not a product — say <customer>/<product>, e.g. shyfox/rogo" ;;
+esac
+PRODUCT_DIR="$SOURCE_ROOT/$PRODUCT"
+
+# The environment: a second bare word that NAMES AN ENVIRONMENT FOLDER of this
+# product, or nothing, meaning prod. The folder test is what keeps
+# `rogo-deploy logs shyfox/rogo errors` working — `errors` is not an environment
+# folder, so it stays a recipe argument.
+if [ $# -gt 0 ] && [ -d "$PRODUCT_DIR/_$1" ]; then
+  ENVIRONMENT="$1"; shift
+fi
+ENVIRONMENT="${ENVIRONMENT:-prod}"
+# An environment is an INSTANCE of the product, named by its folder: `prod`,
+# `develop`, or a named instance such as `prod-2` (_plans/deploy-instances.md).
+# The name reaches compose projects, checkout names and the containers, so it is
+# held to the one shape the admin's inventory allows.
+printf '%s' "$ENVIRONMENT" | grep -qE '^[a-z][a-z0-9-]{0,30}$' \
+  || die "'$ENVIRONMENT' is not an instance name — lowercase letters, digits and '-', starting with a letter"
+
+# Anything that is not one of this script's own flags belongs to the product:
+# `rogo-deploy logs rogo errors --since=1h` is the recipe's `logs` being asked for
+# errors in the last hour, and the deployer has no business knowing what that
+# means. Collected and handed to the delegated hook verbatim.
+RECIPE_ARGS=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --sha)     SHA_ARG="${2:-}"; [ -n "$SHA_ARG" ] || die "--sha needs a value"; shift 2 ;;
+    --box)     BOX="${2:-}";     [ -n "$BOX" ]     || die "--box needs a value"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --force)   FORCE=1; shift ;;
+    --no-check) NO_CHECK=1; shift ;;
+    --rebuild) REBUILD=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; RECIPE_ARGS+=("$@"); break ;;
+    *) RECIPE_ARGS+=("$1"); shift ;;
+  esac
+done
+
+# …except for the commands that take none. A stray word there is a typo, and
+# silently ignoring it would deploy something the operator did not ask for.
+case "$COMMAND" in
+  deploy|rollback|status)
+    [ ${#RECIPE_ARGS[@]} -eq 0 ] || die "unexpected argument: ${RECIPE_ARGS[0]}" ;;
+esac
+
+# ── an environment that lives on another box ────────────────────────────────
+#
+# `_<env>/box` names the box that runs this environment when it is not this one
+# — one word, e.g. `mac03`. With it, every command for that environment goes
+# there, exactly as `--box` would: the operator keeps working on this box and
+# never has to remember where prod moved, and a plain deploy here cannot start a
+# second copy of an environment that already runs elsewhere. An explicit `--box`
+# still wins. A file naming this very box means "runs here", so every
+# environment can say where it lives and moving one is a one-word edit.
+BOX_FILE="$PRODUCT_DIR/_$ENVIRONMENT/box"
+if [ -z "$BOX" ] && [ -f "$BOX_FILE" ]; then
+  BOX="$(tr -d '[:space:]' <"$BOX_FILE")"
+  [ -n "$BOX" ] || refuse "$BOX_FILE is empty — put the box's name in it, or remove it to run '$ENVIRONMENT' here"
+  if [ "$BOX" = "$(hostname -s)" ]; then
+    # Never ssh to itself: it would find the same file and loop.
+    BOX=""
+  else
+    say "$PRODUCT $ENVIRONMENT runs on $BOX ($BOX_FILE)"
+  fi
+fi
+
+# ── remote is one flag, and nothing more ────────────────────────────────────
+#
+# Deliberately not a code path of its own: the same command runs on the far box
+# by the same rules. Whatever makes `ssh <name>` work — a config stanza, a key,
+# an agent — is the operator's, so no user, host or key ever appears here.
+if [ -n "$BOX" ]; then
+  # What the admin hands this deploy in the environment (the instance, and the
+  # images its agent pulled or it pushed) goes along, when it was handed over at all.
+  remote_env=()
+  for k in ROGO_INSTANCE_ID ROGO_INSTANCE_NAME ROGO_API_IMAGE_REF ROGO_WEB_IMAGE_REF \
+           ROGO_API_IMAGE_ID ROGO_WEB_IMAGE_ID; do
+    [ -z "${!k:-}" ] || remote_env+=("$k=${!k}")
+  done
+  remote_args=("$COMMAND" "$PRODUCT" "$ENVIRONMENT")
+  [ ${#RECIPE_ARGS[@]} -gt 0 ] && remote_args+=("${RECIPE_ARGS[@]}")
+  [ -n "$SHA_ARG" ] && remote_args+=(--sha "$SHA_ARG")
+  [ "$FORCE" -eq 1 ] && remote_args+=(--force)
+  [ "$NO_CHECK" -eq 1 ] && remote_args+=(--no-check)
+  [ "$REBUILD" -eq 1 ] && remote_args+=(--rebuild)
+  [ "$DRY_RUN" -eq 1 ] && remote_args+=(--dry-run)
+  if [ ${#remote_env[@]} -gt 0 ]; then
+    say "on box $BOX: ${remote_env[*]} rogo-deploy ${remote_args[*]}"
+    exec ssh "$BOX" env "${remote_env[@]}" rogo-deploy "${remote_args[@]}"
+  fi
+  say "on box $BOX: rogo-deploy ${remote_args[*]}"
+  exec ssh "$BOX" rogo-deploy "${remote_args[@]}"
+fi
+
+# ── the product on this box ─────────────────────────────────────────────────
+#
+# Every path is derived from the product folder and the environment name. There
+# is no configuration file naming any of them (D2): a box is what its folders
+# are, so a second box needs the same folders and nothing else.
+
+ENV_DIR="$PRODUCT_DIR/_$ENVIRONMENT"
+ENV_FILE="$ENV_DIR/.env"
+
+[ -d "$PRODUCT_DIR" ] || refuse "$PRODUCT_DIR is missing — this box does not hold '$PRODUCT'"
+[ -d "$PRODUCT_DIR/_repos" ] || refuse "$PRODUCT_DIR/_repos is missing — that is where a product's repositories live"
+[ -d "$ENV_DIR" ] || refuse "$ENV_DIR is missing — this box does not run '$PRODUCT' in '$ENVIRONMENT'"
+
+# The deploy checkout is the one `_repos/*-<env>` whose repo has no
+# `_<env>/services/<repo>/`. A repo with that folder is a service the operator
+# runs from a checkout of its own (rogo-admin's `_repos/rogo-admin-prod`), and
+# its running checkout is never the deployer's (R7). Exactly one remains: two
+# would make "which checkout is this environment's" a guess.
+#
+# Nor is a checkout that belongs to a LONGER instance name ending in this one:
+# `_repos/rogo-mvp-eu-prod` matches `*-prod`, but beside an `_eu-prod/` folder it
+# is eu-prod's checkout, never prod's.
+belongs_to_longer_instance() {  # belongs_to_longer_instance <checkout basename>
+  local d other
+  for d in "$PRODUCT_DIR"/_*/; do
+    other="$(basename "$d")"; other="${other#_}"
+    [ "$other" != "$ENVIRONMENT" ] || continue
+    case "$other" in *"-$ENVIRONMENT") ;; *) continue ;; esac
+    case "$1" in *"-$other") return 0 ;; esac
+  done
+  return 1
+}
+REPO_DIR=""
+for candidate in "$PRODUCT_DIR/_repos/"*"-$ENVIRONMENT"; do
+  [ -d "$candidate" ] || continue
+  candidate_repo="$(basename "$candidate")"
+  [ -d "$ENV_DIR/services/${candidate_repo%-"$ENVIRONMENT"}" ] && continue
+  belongs_to_longer_instance "$candidate_repo" && continue
+  [ -z "$REPO_DIR" ] || refuse "two deploy checkouts for '$ENVIRONMENT' in $PRODUCT_DIR/_repos — a product has exactly one"
+  REPO_DIR="$candidate"
+done
+[ -n "$REPO_DIR" ] || refuse "no deploy checkout at $PRODUCT_DIR/_repos/*-$ENVIRONMENT — clone one, detached, and try again"
+REPO="$(basename "$REPO_DIR")"
+[ -d "$REPO_DIR/.git" ] || refuse "$REPO_DIR is not a git checkout"
+
+
+# The recipe is convention too, and it is read from the deployed SHA, never
+# from here (`_rogo/` is already "how this repo wants to be handled").
+RECIPE=_rogo/deploy.sh
+
+# Records live with the checkout they describe; everything the environment
+# accumulates at runtime lives under the environment folder, never beside a
+# checkout — a build worktree or a dump in a repo folder gets walked by repo
+# tooling, and eslint has died on one before.
+RECORD_DIR="$REPO_DIR/.deploy"
+# DATA_ROOT is the ENVIRONMENT FOLDER, not the data directory inside it. That is
+# what it has always meant to a recipe (`ROGO_DATA_DIR="$DATA_ROOT/data"`), and a
+# rollback deliberately runs the OLD recipe from the old SHA — so changing what
+# this word means would point a rolled-back stack at a directory one level off.
+DATA_ROOT="$ENV_DIR"
+BUILD_ROOT="$ENV_DIR/builds"
+BACKUP_DIR="$ENV_DIR/backups"
+
+# The environment's own env file is the product's, mode 600, and the deployer
+# hands the recipe its PATH — never its contents. PUBLIC_HOST is the one key it
+# reads for itself, because it prints where the thing now lives; it is read with
+# a grep rather than by sourcing, so nothing else in that file can reach this
+# script's environment.
+SECRETS_FILE="$ENV_FILE"
+case "$COMMAND" in
+  deploy|rollback|smoke|browser-check)
+    [ -f "$ENV_FILE" ] || refuse "$ENV_FILE is missing — the environment's env and secrets live there, mode 600"
+    perms="$(file_mode "$ENV_FILE")"
+    [ "$perms" = "600" ] || say "WARNING: $ENV_FILE is mode $perms, expected 600"
+    ;;
+esac
+# One key out of it, by name. A missing file or a missing key is an empty
+# string, never a failure — `status` must work on an environment that is not
+# configured yet, and `set -e` would otherwise kill the script on the sed.
+env_key() {  # env_key <NAME> [default]
+  local v=""
+  if [ -f "$ENV_FILE" ]; then
+    v="$(sed -n "s/^$1=//p" "$ENV_FILE" | tail -n1 || true)"
+  fi
+  printf '%s' "${v:-${2:-}}"
+}
+
+PUBLIC_HOST="$(env_key PUBLIC_HOST "(no PUBLIC_HOST in $ENV_FILE)")"
+
+# Which branch an environment follows is CONVENTION, not configuration: it
+# follows the instance's ROLE (`ROGO_ENV` in its `.env`, else the folder's name).
+# A production instance — `_prod`, or `_prod-2` with ROGO_ENV=prod — follows
+# `main`; every other environment follows the branch named after it. `--sha`
+# overrides it, which is how anything else gets deployed (the admin always passes one).
+ROLE="$(env_key ROGO_ENV "$ENVIRONMENT")"
+case "$ROLE" in
+  prod) BRANCH=main ;;
+  *)    BRANCH="$ENVIRONMENT" ;;
+esac
+
+# The box facts a recipe reads from its shell first: exported here from `.env`
+# (when the shell has none), so an OLDER recipe — which took `ROGO_PROJECT` and
+# its origins from the deployer's shell alone — still composes a named instance
+# into its own project on a rollback, never `_prod`'s `rogo`. Not derived here:
+# an older compose file publishes its fixed ports, and the origins must match it.
+for k in ROGO_PROJECT ROGO_API_ORIGIN ROGO_WEB_ORIGIN_LOCAL ROGO_LOKI_URL \
+         PROD_PROXY_PORT PROD_POSTGRES_PORT PROD_REDIS_PORT PROD_TEMPORAL_PORT \
+         PROD_TEMPORAL_UI_PORT PROD_LOKI_PORT PROD_TEMPO_PORT PROD_TEMPO_OTLP_HTTP_PORT \
+         PROD_TEMPO_OTLP_GRPC_PORT PROD_PROMETHEUS_PORT PROD_GRAFANA_PORT; do
+  [ -n "${!k:-}" ] && continue
+  v="$(env_key "$k")"
+  [ -z "$v" ] || export "$k=$v"
+done
+unset k v
+
+# The instance, for the containers (`environment:` in the compose files), the way
+# DEPLOY_SHA reaches them. The admin hands both over; a hand-typed deploy knows
+# the name — it is the folder — and leaves the id empty.
+ROGO_INSTANCE_ID="${ROGO_INSTANCE_ID:-}"
+ROGO_INSTANCE_NAME="${ROGO_INSTANCE_NAME:-$ENVIRONMENT}"
+
+# What the pre-deploy dump takes, when the environment wants one. Read from the
+# env file for the same reason PUBLIC_HOST is: it is the product's fact, and a
+# dump nobody asked for is not taken.
+DUMP_SERVICE="$(env_key DEPLOY_DUMP_SERVICE)"
+DUMP_USER="$(env_key DEPLOY_DUMP_USER)"
+DUMP_DB="$(env_key DEPLOY_DUMP_DB)"
+
+# ── records ─────────────────────────────────────────────────────────────────
+
+record_read() {   # record_read <current|previous> ; echoes the SHA or nothing
+  local file="$RECORD_DIR/$1"
+  [ -f "$file" ] || return 0
+  # shellcheck disable=SC1090
+  ( SHA_CURRENT=""; . "$file"; printf '%s' "$SHA_CURRENT" )
+}
+
+record_write() {  # record_write <sha> — rotates current into previous first
+  [ "$DRY_RUN" -eq 1 ] && { printf '%s: would record SHA_CURRENT=%s\n' "$PROG" "$1" >&2; return 0; }
+  mkdir -p "$RECORD_DIR"
+  [ -f "$RECORD_DIR/current" ] && cp "$RECORD_DIR/current" "$RECORD_DIR/previous"
+  {
+    printf 'SHA_CURRENT=%s\n' "$1"
+    printf 'AT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$RECORD_DIR/current"
+}
+
+# ── the build worktree ──────────────────────────────────────────────────────
+#
+# A detached worktree of exactly this SHA, never the checkout's working tree —
+# that belongs to whoever is working on the box and is on whatever branch they
+# left it.
+prepare_worktree() {  # prepare_worktree <sha> ; sets BUILD_DIR
+  BUILD_DIR="$BUILD_ROOT/$1"
+  run mkdir -p "$BUILD_ROOT"
+  run git -C "$REPO_DIR" worktree prune
+  if [ -d "$BUILD_DIR" ]; then
+    run git -C "$BUILD_DIR" checkout -q --detach "$1"
+  else
+    run git -C "$REPO_DIR" worktree add -q --detach "$BUILD_DIR" "$1"
+  fi
+}
+
+# Keep the current and the previous build (rollback re-ups the previous one),
+# drop every other. A box that deploys often otherwise fills up with worktrees
+# nothing will ever check out again.
+prune_builds() {  # prune_builds <keep> <keep>
+  [ -d "$BUILD_ROOT" ] || return 0
+  local keep_a="${1:-}" keep_b="${2:-}" dir sha
+  for dir in "$BUILD_ROOT"/*/; do
+    dir="${dir%/}"
+    [ -d "$dir" ] || continue
+    sha="${dir##*/}"
+    [ "$sha" = "$keep_a" ] && continue
+    [ "$sha" = "$keep_b" ] && continue
+    run git -C "$REPO_DIR" worktree remove --force "$dir" || true
+  done
+  run git -C "$REPO_DIR" worktree prune
+}
+
+# Keep the newest N pre-deploy dumps, by mtime (their names are SHAs, which do
+# not sort by age), and drop the rest. Never fewer than 2: the dump this deploy
+# just took is the real undo of its migrations, and the one before it is the
+# undo of the deploy a rollback would land on. Only `pre-deploy-*.dump` — the
+# backup sidecar's daily dumps share the folder and are its to keep. It says
+# what it keeps and what it removes, even when it removes nothing, so a deploy
+# log answers "where did that dump go".
+prune_dumps() {
+  if [ ! -d "$BACKUP_DIR" ]; then
+    say "dumps: no $BACKUP_DIR — nothing to prune"
+    return 0
+  fi
+  local keep raw dump n=0 kept=0 removed=0
+  raw="$(env_key DEPLOY_DUMP_KEEP 10)"
+  case "$raw" in
+    ''|*[!0-9]*) say "dumps: DEPLOY_DUMP_KEEP='$raw' is not a whole number — keeping 10"; keep=10 ;;
+    *)           keep=$((10#$raw)) ;;
+  esac
+  if [ "$keep" -lt 2 ]; then
+    say "dumps: DEPLOY_DUMP_KEEP=$keep is below 2 — keeping 2"
+    keep=2
+  fi
+  # `ls -t` is newest first on GNU and BSD alike. The names are
+  # `pre-deploy-<sha>.dump`, so no whitespace reaches the loop.
+  while IFS= read -r dump; do
+    [ -n "$dump" ] || continue
+    n=$((n + 1))
+    if [ "$n" -le "$keep" ]; then
+      say "dumps: keep   ${dump##*/}"
+      kept=$((kept + 1))
+    else
+      say "dumps: remove ${dump##*/}"
+      run rm -f "$dump"
+      removed=$((removed + 1))
+    fi
+  done < <(ls -1t "$BACKUP_DIR"/pre-deploy-*.dump 2>/dev/null || true)
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "dumps: would keep $kept, would remove $removed (newest $keep kept)"
+  else
+    say "dumps: kept $kept, removed $removed (newest $keep kept)"
+  fi
+}
+
+# ── what the recipe is handed ───────────────────────────────────────────────
+#
+# Exported, so a hook is a plain shell function that reads its environment
+# rather than a function with a signature this file would have to keep in step.
+# `.deploy/env` is the same values as a file, for anything the recipe hands to
+# a tool that takes an env-file (compose, mostly).
+export_recipe_env() {  # export_recipe_env <sha>
+  export PRODUCT DEPLOY_ENV="$ENVIRONMENT" DEPLOY_SHA="$1" REPO_DIR BUILD_DIR BUILD_ROOT
+  export SOURCE_ROOT PRODUCT_DIR ENV_DIR ENV_FILE
+  export DATA_ROOT PUBLIC_HOST BACKUP_DIR SECRETS_FILE RECORD_DIR
+  export DEPLOY_PREVIOUS_SHA FORCE NO_CHECK REBUILD DRY_RUN DEPLOY_ROLLBACK
+  export ROGO_INSTANCE_ID ROGO_INSTANCE_NAME
+  # The admin's passed build, pulled onto this box by its agent or pushed into its
+  # `docker load` (then with each image's ID): passed through untouched, only when
+  # it was handed over (_rogo/deploy.sh, images_resolve).
+  [ -z "${ROGO_API_IMAGE_REF:-}" ] || export ROGO_API_IMAGE_REF
+  [ -z "${ROGO_WEB_IMAGE_REF:-}" ] || export ROGO_WEB_IMAGE_REF
+  [ -z "${ROGO_API_IMAGE_ID:-}" ] || export ROGO_API_IMAGE_ID
+  [ -z "${ROGO_WEB_IMAGE_ID:-}" ] || export ROGO_WEB_IMAGE_ID
+  [ "$DRY_RUN" -eq 1 ] && return 0
+  mkdir -p "$RECORD_DIR"
+  {
+    printf 'DEPLOY_SHA=%s\n' "$1"
+    printf 'DEPLOY_ENV=%s\n' "$ENVIRONMENT"
+    printf 'PUBLIC_HOST=%s\n' "$PUBLIC_HOST"
+    printf 'BACKUP_DIR=%s\n' "$BACKUP_DIR"
+    printf 'DATA_ROOT=%s\n' "$DATA_ROOT"
+    printf 'SECRETS_FILE=%s\n' "$SECRETS_FILE"
+    printf 'SOURCE_ROOT=%s\n' "$SOURCE_ROOT"
+    printf 'ENV_DIR=%s\n' "$ENV_DIR"
+    printf 'ROGO_INSTANCE_ID=%s\n' "$ROGO_INSTANCE_ID"
+    printf 'ROGO_INSTANCE_NAME=%s\n' "$ROGO_INSTANCE_NAME"
+  } > "$RECORD_DIR/env"
+}
+
+load_recipe() {
+  # A dry run never created the worktree, so the recipe is checked in the SHA's
+  # TREE instead and not sourced — sourcing it would run its top-level code
+  # against a build directory that does not exist. The check still catches the
+  # thing worth catching: a commit that carries no recipe.
+  if [ "$DRY_RUN" -eq 1 ]; then
+    git -C "$REPO_DIR" cat-file -e "$DEPLOY_SHA:$RECIPE" 2>/dev/null \
+      || refuse "$REPO does not carry $RECIPE at $DEPLOY_SHA — a product that wants deploying writes one"
+    say "recipe $RECIPE present at $DEPLOY_SHA (not sourced in a dry run)"
+    return 0
+  fi
+  local recipe="$BUILD_DIR/$RECIPE"
+  [ -f "$recipe" ] || refuse "$REPO does not carry $RECIPE at $DEPLOY_SHA — a product that wants deploying writes one"
+  # shellcheck disable=SC1090
+  . "$recipe"
+  local hook
+  for hook in preflight build migrate up verify; do
+    declare -F "$hook" >/dev/null || refuse "$RECIPE at $DEPLOY_SHA defines no $hook()"
+  done
+}
+
+hook() {  # hook <name> — runs it, or says it would
+  step "$1"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '%s: would run %s() from %s\n' "$PROG" "$1" "$RECIPE" >&2
+    return 0
+  fi
+  "$1"
+}
+
+# The database dump the deployer takes before letting a recipe migrate. It is
+# here rather than in a hook because a migration you cannot undo is a property
+# of deploying, not of any one product — but WHAT to dump is the product's, so
+# it is named in the environment's `.env` (DEPLOY_DUMP_*) and skipped when it names nothing.
+pre_migrate_dump() {  # pre_migrate_dump <sha>
+  if [ -z "${DUMP_SERVICE:-}" ]; then
+    say "$ENV_FILE names no DEPLOY_DUMP_SERVICE — no pre-deploy dump"
+    return 0
+  fi
+  if [ -z "$DEPLOY_PREVIOUS_SHA" ]; then
+    say "nothing deployed yet — nothing to dump"
+    return 0
+  fi
+  local out="$BACKUP_DIR/pre-deploy-$1.dump"
+  step "pre-deploy dump -> $out"
+  run mkdir -p "$BACKUP_DIR"
+  run docker compose exec -T "$DUMP_SERVICE" \
+    sh -c "pg_dump -U ${DUMP_USER:-postgres} -d ${DUMP_DB:-postgres} -Fc -f /tmp/pre-deploy-$1.dump"
+  run docker compose cp "$DUMP_SERVICE:/tmp/pre-deploy-$1.dump" "$out"
+  run docker compose exec -T "$DUMP_SERVICE" rm -f "/tmp/pre-deploy-$1.dump"
+}
+
+# ── one deploy at a time, per product and environment ──────────────────────
+#
+# `deploy` and `rollback` hold `_<env>/.deploy/lock` for as long as they run:
+# a directory (`mkdir` is atomic, and macOS has no `flock`) holding the pid of
+# the run that made it, removed on exit. Whoever starts a deploy — the admin,
+# `rogo-release`, a person typing `rogo-deploy` — meets the same lock, so two
+# can never race each other's worktrees, records and `compose up`. Per
+# environment: prod and develop deploy side by side.
+#
+# A held lock refuses. A lock whose pid is no longer running is a deploy that
+# died without cleaning up — that is said, and refused too, never taken over
+# silently: what it left half-done is for a person to look at first.
+# `status`, `logs`, `smoke` and `browser-check` change nothing and never take
+# it; a dry run neither takes it nor waits on it, it says what it found.
+LOCK_DIR="$ENV_DIR/.deploy/lock"
+LOCK_HELD=0
+
+lock_release() {
+  [ "$LOCK_HELD" -eq 1 ] || return 0
+  # Only our own: never a lock another run made after ours was cleared by hand.
+  [ "$(cat "$LOCK_DIR/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK_DIR"
+  LOCK_HELD=0
+}
+
+lock_take() {
+  local pid
+  if [ "$DRY_RUN" -eq 1 ]; then
+    if [ -d "$LOCK_DIR" ]; then
+      pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+      say "dry run: $LOCK_DIR is held (pid ${pid:-unknown}) — a real $COMMAND would be refused"
+    else
+      say "dry run: would take $LOCK_DIR"
+    fi
+    return 0
+  fi
+  mkdir -p "$ENV_DIR/.deploy"
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    printf '%s\n' "$$" >"$LOCK_DIR/pid"
+    LOCK_HELD=1
+    trap lock_release EXIT
+    return 0
+  fi
+  pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+  # `ps -p`, not `kill -0`: a deploy run by another user is still running,
+  # and `kill -0` cannot signal it.
+  if [ -n "$pid" ] && ps -p "$pid" >/dev/null 2>&1; then
+    say "$PRODUCT $ENVIRONMENT is being deployed by pid $pid ($LOCK_DIR) — wait for it to finish"
+    printf 'rogo: REFUSED %s %s is locked by pid %s, still running\n' "$PRODUCT" "$ENVIRONMENT" "$pid" >&2
+  else
+    say "$LOCK_DIR names pid ${pid:-(none)}, which is not running — a deploy died holding it."
+    say "look at what it left (\`$PROG status $PRODUCT $ENVIRONMENT\`), then clear it: rogo-admin clear $ENVIRONMENT (or, with the admin down: rm -r $LOCK_DIR)"
+    printf 'rogo: REFUSED %s %s has a stale lock (pid %s not running) — clear it: rogo-admin clear %s\n' "$PRODUCT" "$ENVIRONMENT" "${pid:-none}" "$ENVIRONMENT" >&2
+  fi
+  exit 1
+}
+
+# ── resolving what to deploy ────────────────────────────────────────────────
+
+resolve_sha() {
+  if [ -n "$SHA_ARG" ]; then
+    git -C "$REPO_DIR" rev-parse --verify -q "$SHA_ARG^{commit}" \
+      || refuse "$SHA_ARG is not a commit in $REPO_DIR"
+    return 0
+  fi
+  say "fetching origin"
+  run git -C "$REPO_DIR" fetch -q origin "$BRANCH"
+  git -C "$REPO_DIR" rev-parse --verify -q "origin/$BRANCH^{commit}" \
+    || refuse "origin/$BRANCH is not a commit in $REPO_DIR"
+}
+
+# ── commands ────────────────────────────────────────────────────────────────
+
+do_release() {  # do_release <sha> — the body shared by deploy and rollback
+  local sha="$1"
+  DEPLOY_PREVIOUS_SHA="$(record_read current)"
+  say "product=$PRODUCT env=$ENVIRONMENT repo=$REPO sha=$sha"
+  say "currently deployed: ${DEPLOY_PREVIOUS_SHA:-(nothing)}"
+
+  prepare_worktree "$sha"
+  export_recipe_env "$sha"
+  load_recipe
+
+  hook preflight
+  hook build
+  pre_migrate_dump "$sha"
+  hook migrate
+  hook up
+
+  # A failing verify leaves the record alone on purpose: `.deploy/current` is
+  # "what is known good", so a deploy that came up wrong must not claim it.
+  # `up` has finished by now, so the new build IS what runs — the banner says
+  # that plainly; "verify failed" alone read as though nothing had changed.
+  if ! hook verify; then
+    step "FAILED at verify — ${sha:0:7} is running, but is NOT recorded as known good"
+    say "running now:  $sha"
+    say "known good:   ${DEPLOY_PREVIOUS_SHA:-(nothing)} — .deploy/current is unchanged"
+    say "why:          the verify lines just above"
+    exit 1
+  fi
+
+  record_write "$sha"
+  prune_builds "$sha" "$DEPLOY_PREVIOUS_SHA"
+  prune_dumps
+  # The recipe's own pruning (images, for Rogo), when it has any. Never one of
+  # the required hooks: a rollback sources the recipe of an older SHA, which
+  # may not define it. After the record, so it keeps what was just deployed;
+  # and a prune that fails never fails a deploy that passed.
+  if declare -F prune >/dev/null; then
+    hook prune || true
+  fi
+  step "PASS"
+  say "sha=$sha"
+  say "host=$PUBLIC_HOST"
+}
+
+cmd_deploy() {
+  local sha; sha="$(resolve_sha)"
+  do_release "$sha"
+}
+
+cmd_rollback() {
+  local prev; prev="$(record_read previous)"
+  [ -n "$prev" ] || refuse "no previous deploy recorded in $RECORD_DIR/previous"
+  local cur; cur="$(record_read current)"
+  say "rolling back $cur -> $prev"
+  # The recipe decides whether going back across its own migrations is safe;
+  # it is the only thing that knows what they were. FORCE is passed through.
+  DEPLOY_ROLLBACK=1
+  do_release "$prev"
+}
+
+cmd_status() {
+  local cur prev
+  cur="$(record_read current)"; prev="$(record_read previous)"
+  printf 'product:  %s (%s)\n' "$PRODUCT" "$REPO"
+  printf 'folder:   %s\n' "$PRODUCT_DIR"
+  printf 'env:      %s\n' "$ENVIRONMENT"
+  printf 'checkout: %s\n' "$REPO_DIR"
+  printf 'current:  %s\n' "${cur:-(nothing recorded)}"
+  printf 'previous: %s\n' "${prev:-(nothing recorded)}"
+  [ -f "$RECORD_DIR/current" ] && grep '^AT=' "$RECORD_DIR/current"
+  printf 'host:     %s\n' "$PUBLIC_HOST"
+  if [ -n "$cur" ] && [ -d "$BUILD_ROOT/$cur" ]; then
+    BUILD_DIR="$BUILD_ROOT/$cur"
+    DEPLOY_PREVIOUS_SHA="$prev"
+    export_recipe_env "$cur"
+    load_recipe
+    declare -F status >/dev/null && { printf '\n'; status; }
+  fi
+}
+
+# logs / smoke / browser-check are the product's, not the deployer's: it knows
+# neither where a product logs nor what "working" looks like for it. They run
+# against the CURRENTLY DEPLOYED build, never a new one.
+cmd_delegate() {  # cmd_delegate <hook name>
+  local cur; cur="$(record_read current)"
+  [ -n "$cur" ] || die "nothing deployed — no $1 to run"
+  [ -d "$BUILD_ROOT/$cur" ] || die "the deployed build $BUILD_ROOT/$cur is gone"
+  BUILD_DIR="$BUILD_ROOT/$cur"
+  DEPLOY_PREVIOUS_SHA="$(record_read previous)"
+  DEPLOY_SHA="$cur"
+  export_recipe_env "$cur"
+  load_recipe
+  declare -F "$1" >/dev/null || die "$RECIPE at $cur defines no $1()"
+  "$1" "${RECIPE_ARGS[@]}"
+}
+
+DEPLOY_PREVIOUS_SHA=""
+BUILD_DIR=""
+# Set for `rollback` only. A recipe that guards going BACKWARDS across its own
+# migrations needs to know the direction; nothing else does.
+DEPLOY_ROLLBACK=""
+
+case "$COMMAND" in
+  deploy|rollback) lock_take ;;
+esac
+
+case "$COMMAND" in
+  deploy)        cmd_deploy ;;
+  rollback)      cmd_rollback ;;
+  status)        cmd_status ;;
+  logs)          cmd_delegate logs ;;
+  smoke)         cmd_delegate smoke ;;
+  browser-check) cmd_delegate browser_check ;;
+  *)             die "unknown command: $COMMAND" ;;
+esac
+}
+
+main "$@"

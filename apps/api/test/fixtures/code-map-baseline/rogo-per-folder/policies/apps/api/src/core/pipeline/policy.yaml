@@ -1,0 +1,21 @@
+# Defines `keeping-a-change-moving`. Shallowest-then-alphabetical at depth 5:
+# `core/pipeline` sorts before `features/activities` and `infrastructure/temporal`.
+functionalArea: keeping-a-change-moving
+name: Keeping a change moving
+purpose: >
+  The pipeline itself. Which step comes next, what a step is waiting for, how a
+  run survives a worker restart, and what the diagram on the change request page
+  is showing you.
+features:
+  - "Running a change request as a durable workflow that survives restarts"
+  - "Knowing which step is next, what it is waiting for, and why a blocked one blocked"
+  - "The workflow diagram and graph on the change request page"
+  - "Retrying, skipping or re-running a step without losing the run"
+# Evidence: a change to the command sequence wedges every in-flight change
+# request — which is why `pnpm test:replay`, `wf.patched` and WORKFLOW_VERSION
+# exist at all (CLAUDE.md, "Workflow code edits"). The same labels are repeated
+# on `infrastructure/temporal/`, because these five fields resolve per FOLDER,
+# never per area.
+sensitivity: human-required
+rigor: full
+risk: high

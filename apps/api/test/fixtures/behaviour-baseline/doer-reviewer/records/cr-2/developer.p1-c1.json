@@ -1,0 +1,204 @@
+{
+  "id": "e4304e98-3c15-5f32-a31f-6a521a6a0ea9",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+  "activityType": "developer",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+    "stepKey": "phase-1--default-phase-1--developer/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {},
+    "activityType": "developer",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "steps": [
+        {
+          "step": "S1",
+          "status": "done"
+        },
+        {
+          "step": "S2",
+          "status": "done"
+        },
+        {
+          "note": "RedoHistory.spec passes alone: 21 tests.",
+          "step": "S3",
+          "status": "done"
+        },
+        {
+          "note": "Develop has no redo entries, so a real live conflict remains unverified; native browser checks with fixtures passed, with evidence in /tmp/cr-2-browser-proof.log and .png.",
+          "step": "S4",
+          "status": "blocked"
+        },
+        {
+          "note": "pnpm check passed 9,115 tests across 775 files and API smoke passed 5 tests; the full web smoke remains incomplete after fixing missing fonts and confirming Activities 3/3; logs are retained under /tmp/cr-2-e2e-smoke*.",
+          "step": "S5",
+          "status": "blocked"
+        }
+      ],
+      "summary": [
+        "Redo history is implemented, while live dev verification and the complete smoke gate remain outstanding.",
+        "Settled entries start folded, and waiting, failed and conflicted entries start open.",
+        "Outcome-bound click choices protect newly conflicted entries from deferred native toggles.",
+        "The colocated RedoHistory spec passes all 21 tests.",
+        "pnpm check passed 9,115 tests across 775 files, including three replay tests, with all compilation and static checks passing.",
+        "API smoke passed five tests across three files, and the Activities spec passed three tests after correcting missing browser fonts.",
+        "Fixture-based native browser verification passed for mouse, Enter, Space, conflict reopening and body actions, with evidence retained under /tmp/cr-2-browser-proof."
+      ],
+      "fileChanges": [
+        {
+          "isTest": false,
+          "summary": [
+            "Redo entries now use controlled disclosures whose expansion choice is bound to the rendered outcome.",
+            "Text-only summaries show number, step, request time and outcome, with data-outcome on each entry.",
+            "All existing details and conflict actions remain in the body.",
+            "Summary clicks cancel native toggles, while body interactions record no choice and no state is persisted."
+          ],
+          "filePath": "apps/web/src/components/cr-detail/RedoHistory.tsx",
+          "operation": "modify"
+        },
+        {
+          "isTest": true,
+          "summary": [
+            "Adds thirteen test cases for fold defaults, lifecycle changes and deferred-toggle races.",
+            "Covers every outcome attribute and text-only summary.",
+            "Checks preserved choices, remount defaults, external toggles and body actions.",
+            "All 21 tests pass when the spec runs alone."
+          ],
+          "filePath": "apps/web/src/components/cr-detail/RedoHistory.spec.tsx",
+          "operation": "modify"
+        }
+      ]
+    },
+    "summary": "2 file(s) changed, 1 test file(s)",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/implementation/changes.md"
+    ],
+    "contractId": "developer@1",
+    "fileChanges": [
+      {
+        "isTest": false,
+        "summary": [
+          "Redo entries now use controlled disclosures whose expansion choice is bound to the rendered outcome.",
+          "Text-only summaries show number, step, request time and outcome, with data-outcome on each entry.",
+          "All existing details and conflict actions remain in the body.",
+          "Summary clicks cancel native toggles, while body interactions record no choice and no state is persisted."
+        ],
+        "filePath": "apps/web/src/components/cr-detail/RedoHistory.tsx",
+        "operation": "modify"
+      },
+      {
+        "isTest": true,
+        "summary": [
+          "Adds thirteen test cases for fold defaults, lifecycle changes and deferred-toggle races.",
+          "Covers every outcome attribute and text-only summary.",
+          "Checks preserved choices, remount defaults, external toggles and body actions.",
+          "All 21 tests pass when the spec runs alone."
+        ],
+        "filePath": "apps/web/src/components/cr-detail/RedoHistory.spec.tsx",
+        "operation": "modify"
+      }
+    ],
+    "touchedAreas": ["change-requests"]
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "814a669b4b7418fa4680af7a8c6da68dff5af872",
+  "startedAt": "2026-10-09T22:42:07.670Z",
+  "completedAt": "2026-10-09T23:08:35.987Z",
+  "createdAt": "2026-10-09T22:42:07.670Z",
+  "submitAttempts": 0,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "a0f3cf4998a04202423a15683e82ad5a3c34e5db",
+  "timing": {
+    "contextMs": 201,
+    "deliverMs": 1973,
+    "agentLoopMs": 1588105
+  },
+  "caps": {
+    "budget": {
+      "tokens": 1266,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 300,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "phase-1--default-phase-1--developer",
+    "stepKey": "phase-1--default-phase-1--developer/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T23:08:37.960Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

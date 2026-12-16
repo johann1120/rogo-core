@@ -1,0 +1,312 @@
+{
+  "detailed design (L3) round 1": {
+    "progress": {
+      "round": 1,
+      "fixed": [],
+      "stillOpen": [],
+      "repeated": [],
+      "new": [
+        {
+          "id": "detailed_design:check.side-effects%233@-~replace%20side%20effects%20item%203's%20claimed%20crash%20recovery%20with%20a%20supported%20reconciliation%20path%2C%20naming%20who%20detects%20the%20missing%20announcement%2C%20what%20reruns%20or%20polls%2C%20and%20what%20it%20finds%3B%20specify%20verification%20at%20the%20completion-to-publication%20boundary",
+          "rowKey": "detailed_design:check.side-effects%233@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#3",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#3",
+          "target": null,
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement."
+        },
+        {
+          "id": "detailed_design:check.side-effects%234@-~give%20each%20hosted%20start%2Ffinish%20and%20audit%2Fpublication%20operation%20its%20actual%20timeout%20or%20explicitly%20justified%20absence%20of%20one%2C%20identify%20the%20activity%20timeout%20setting%20where%20inherited%2C%20and%20describe%20its%20late-write%2Fpublication%20outcome%20separately%20from%20lease%20expiry%20and%20claim%20takeover",
+          "rowKey": "detailed_design:check.side-effects%234@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#4",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#4",
+          "target": null,
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results."
+        },
+        {
+          "id": "detailed_design:check.side-effects%235@-~extend%20side%20effects%20item%205%20with%20an%20ordered%20rollback%2Fmixed-version%20procedure%20that%20drains%20or%20safely%20handles%20pending%20audit%4010%20claims%20before%20audit%409-only%20code%20resumes%20sweeping%2C%20and%20name%20verification%20proving%20unsupported%20claims%20cannot%20strand%20work%20or%20starve%20supported%20audits",
+          "rowKey": "detailed_design:check.side-effects%235@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#5",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#5",
+          "target": null,
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget."
+        }
+      ],
+      "open": [
+        {
+          "id": "detailed_design:check.side-effects%233@-~replace%20side%20effects%20item%203's%20claimed%20crash%20recovery%20with%20a%20supported%20reconciliation%20path%2C%20naming%20who%20detects%20the%20missing%20announcement%2C%20what%20reruns%20or%20polls%2C%20and%20what%20it%20finds%3B%20specify%20verification%20at%20the%20completion-to-publication%20boundary",
+          "rowKey": "detailed_design:check.side-effects%233@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#3",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#3",
+          "target": null,
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement."
+        },
+        {
+          "id": "detailed_design:check.side-effects%234@-~give%20each%20hosted%20start%2Ffinish%20and%20audit%2Fpublication%20operation%20its%20actual%20timeout%20or%20explicitly%20justified%20absence%20of%20one%2C%20identify%20the%20activity%20timeout%20setting%20where%20inherited%2C%20and%20describe%20its%20late-write%2Fpublication%20outcome%20separately%20from%20lease%20expiry%20and%20claim%20takeover",
+          "rowKey": "detailed_design:check.side-effects%234@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#4",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#4",
+          "target": null,
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results."
+        },
+        {
+          "id": "detailed_design:check.side-effects%235@-~extend%20side%20effects%20item%205%20with%20an%20ordered%20rollback%2Fmixed-version%20procedure%20that%20drains%20or%20safely%20handles%20pending%20audit%4010%20claims%20before%20audit%409-only%20code%20resumes%20sweeping%2C%20and%20name%20verification%20proving%20unsupported%20claims%20cannot%20strand%20work%20or%20starve%20supported%20audits",
+          "rowKey": "detailed_design:check.side-effects%235@-",
+          "entryId": "reviewer:detailed_design:check.side-effects#5",
+          "reviewer": "detailed_design_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#5",
+          "target": null,
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget."
+        }
+      ],
+      "handed": 0
+    },
+    "decision": {
+      "kind": "revise",
+      "because": "first_rejection"
+    },
+    "question": null
+  },
+  "phase 1 code (L3) round 1": {
+    "progress": {
+      "round": 1,
+      "fixed": [],
+      "stillOpen": [],
+      "repeated": [],
+      "new": [
+        {
+          "id": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:developer:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts~make%20the%20maximum-position%20comparison%20and%20write%20atomic%20through%20the%20cursor%20abstraction%2C%20or%20fence%20the%20write%20with%20valid%20lease%20ownership%2C%20preserving%20legacy%20synchronization%3B%20prove%20a%20delayed%20older%20writer%20cannot%20overwrite%20a%20newer%20checkpoint",
+          "rowKey": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts",
+          "entryId": "reviewer:developer:check.side-effects#4",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "check.side-effects#4",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "reason": "The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint."
+        },
+        {
+          "id": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:detailed_design:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:release_planner:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "release_planner",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        }
+      ],
+      "open": [
+        {
+          "id": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:developer:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts~make%20the%20maximum-position%20comparison%20and%20write%20atomic%20through%20the%20cursor%20abstraction%2C%20or%20fence%20the%20write%20with%20valid%20lease%20ownership%2C%20preserving%20legacy%20synchronization%3B%20prove%20a%20delayed%20older%20writer%20cannot%20overwrite%20a%20newer%20checkpoint",
+          "rowKey": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts",
+          "entryId": "reviewer:developer:check.side-effects#4",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "check.side-effects#4",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "reason": "The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint."
+        },
+        {
+          "id": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:detailed_design:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:release_planner:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "release_planner",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        }
+      ],
+      "handed": 0
+    },
+    "decision": {
+      "kind": "revise",
+      "because": "first_rejection"
+    },
+    "question": null
+  },
+  "phase 1 code (L3) round 2": {
+    "progress": {
+      "round": 2,
+      "fixed": [
+        {
+          "id": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "developer:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:developer:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts~make%20the%20maximum-position%20comparison%20and%20write%20atomic%20through%20the%20cursor%20abstraction%2C%20or%20fence%20the%20write%20with%20valid%20lease%20ownership%2C%20preserving%20legacy%20synchronization%3B%20prove%20a%20delayed%20older%20writer%20cannot%20overwrite%20a%20newer%20checkpoint",
+          "rowKey": "developer:check.side-effects%234@apps%2Fapi%2Fsrc%2Frun-insights%2Finfrastructure%2Fdata%2Fprisma%2Frun-audit%2FPrismaRunAuditStore.ts",
+          "entryId": "reviewer:developer:check.side-effects#4",
+          "reviewer": "code_review_l3",
+          "producer": "developer",
+          "obligationId": "check.side-effects#4",
+          "target": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
+          "toHold": "Make the maximum-position comparison and write atomic through the cursor abstraction, or fence the write with valid lease ownership, preserving legacy synchronization; prove a delayed older writer cannot overwrite a newer checkpoint.",
+          "reason": "The designed late-pass safeguard does not hold: Prisma reads and compares the cursor before an unconditional separate set, so a pass outliving its lease can overwrite a newer checkpoint."
+        },
+        {
+          "id": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "detailed_design:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:detailed_design:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "detailed_design",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        },
+        {
+          "id": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts~extend%20apps%2Fapi%2Ftest%2Fport-contracts%2Frunauditstore.contract.ts%20with%20an%20overlapping%20delayed-writer%20case%20that%20requires%20the%20maximum%20tuple%20to%20survive%2C%20and%20run%20the%20same%20case%20against%20the%20fake%20and%20postgresql%20adapter",
+          "rowKey": "release_planner:std.solid-in-run-services%233@apps%2Fapi%2Ftest%2Fport-contracts%2FRunAuditStore.contract.ts",
+          "entryId": "reviewer:release_planner:std.solid-in-run-services#3",
+          "reviewer": "code_review_l3",
+          "producer": "release_planner",
+          "obligationId": "std.solid-in-run-services#3",
+          "target": "apps/api/test/port-contracts/RunAuditStore.contract.ts",
+          "toHold": "Extend `apps/api/test/port-contracts/RunAuditStore.contract.ts` with an overlapping delayed-writer case that requires the maximum tuple to survive, and run the same case against the fake and PostgreSQL adapter.",
+          "reason": "The shared RunAuditStore contract tests only sequential cursor saves, although the fake preserves concurrent maximum-position updates and Prisma can overwrite a newer position after a stale read."
+        }
+      ],
+      "stillOpen": [],
+      "repeated": [],
+      "new": [],
+      "open": [],
+      "handed": 4
+    },
+    "decision": {
+      "kind": "closed"
+    },
+    "question": null
+  },
+  "final review (L3) round 2": {
+    "progress": {
+      "round": 2,
+      "fixed": [
+        {
+          "id": "detailed_design:check.side-effects%235@_rogo%2Fchange-requests%2FCR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fdesign%2Fdetailed-design.md%3A153~update%20rogo%2Fchange-requests%2Fcr-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fdesign%2Fdetailed-design.md%20to%20remove%20pending%20audit%4012%20claims%20only%20after%20all%20%4012%20writers%20stop%2C%20preserving%20completed%20claims%2C%20audits%20and%20columns",
+          "rowKey": "detailed_design:check.side-effects%235@_rogo%2Fchange-requests%2FCR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fdesign%2Fdetailed-design.md%3A153",
+          "entryId": "reviewer:detailed_design:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "reviewer": "cr_reviewer",
+          "producer": "detailed_design",
+          "obligationId": "check.side-effects#5",
+          "target": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:153",
+          "toHold": "Update `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md` to remove pending audit@12 claims only after all @12 writers stop, preserving completed claims, audits and columns.",
+          "reason": "The rollback section deletes pending set_version=10 claims, but the merged implementation writes audit@12; pending @12 claims survive rollback to the old sweeper and can repeatedly consume its audit budget."
+        },
+        {
+          "id": "release_planner:check.side-effects%235@_rogo%2Fchange-requests%2FCR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fplan.yaml%3A618~align%20s15%20in%20rogo%2Fchange-requests%2Fcr-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fplan.yaml%20with%20audit%4012%20cleanup%20after%20its%20writers%20stop%2C%20and%20require%20evidence%20that%20rollback%20leaves%20no%20unsupported%20pending%20claims",
+          "rowKey": "release_planner:check.side-effects%235@_rogo%2Fchange-requests%2FCR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-%2Fplan.yaml%3A618",
+          "entryId": "reviewer:release_planner:check.side-effects#5@_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "reviewer": "cr_reviewer",
+          "producer": "release_planner",
+          "obligationId": "check.side-effects#5",
+          "target": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml:618",
+          "toHold": "Align S15 in `_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml` with audit@12 cleanup after its writers stop, and require evidence that rollback leaves no unsupported pending claims.",
+          "reason": "S15 still prescribes removing only pending audit@10 claims, although the final registry introduces audit@12; its prescribed cleanup cannot remove this release's unsupported claims."
+        },
+        {
+          "id": "developer%40phase-1:check.side-effects%235@apps%2Fapi%2Ftest%2Funit%2Frun-insights%2Frun-audit-service.spec.ts%3A607~in%20apps%2Fapi%2Ftest%2Funit%2Frun-insights%2Frun-audit-service.spec.ts%2C%20use%20a%20genuinely%20unsupported%20set%20and%20current_audit_set%20for%20default-set%20expectations%2C%20and%20make%20all%2025%20cases%20pass%20without%20changing%20audit%401-11",
+          "rowKey": "developer%40phase-1:check.side-effects%235@apps%2Fapi%2Ftest%2Funit%2Frun-insights%2Frun-audit-service.spec.ts%3A607",
+          "entryId": "reviewer:developer@phase-1:check.side-effects#5@apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "reviewer": "cr_reviewer",
+          "producer": "developer@phase-1",
+          "obligationId": "check.side-effects#5",
+          "target": "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607",
+          "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
+          "reason": "The claimed unknown-set rollback proof now seeds audit@11, which the merged registry knows, so it fails and no longer tests the stated guarantee; two current-set log/span assertions also still expect audit@10 instead of audit@12."
+        },
+        {
+          "id": "developer:functional-area%3Afunctional_area_listed_unused@_rogo%2Ffunctional-area-list.yaml",
+          "rowKey": "developer:functional-area%3Afunctional_area_listed_unused@_rogo%2Ffunctional-area-list.yaml",
+          "entryId": "reviewer:developer:functional-area:functional_area_listed_unused@_rogo/functional-area-list.yaml",
+          "reviewer": "cr_reviewer",
+          "producer": "developer",
+          "obligationId": "functional-area:functional_area_listed_unused",
+          "target": "_rogo/functional-area-list.yaml",
+          "toHold": null,
+          "reason": "functional_area_listed_unused: No changed code file or folder policy lands in run-record, and the list gives no reason for keeping it."
+        }
+      ],
+      "stillOpen": [],
+      "repeated": [],
+      "new": [],
+      "open": [],
+      "handed": 4
+    },
+    "decision": {
+      "kind": "closed"
+    },
+    "question": null
+  }
+}

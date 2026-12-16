@@ -1,0 +1,22 @@
+# Defines `filing-a-request`. The compiler picks the shallowest folder naming
+# an id, alphabetically first at equal depth: `core/intake` sorts before
+# `features/intake` and both web folders.
+functionalArea: filing-a-request
+name: Filing a request
+purpose: >
+  Turning what somebody asked for into a classified, scoped request the rest of
+  the pipeline can act on. The analyst interview, the assessment it produces,
+  the functional areas the change touches and the rigor every later step
+  inherits from that classification.
+parent: change-requests
+features:
+  - "Describing a change in your own words and being asked what is missing"
+  - "The analyst's assessment - what is being asked, which areas it touches, how big it is"
+  - "Classifying a request against the repository's own functional areas"
+  - "Correcting the classification when the analyst got it wrong"
+  - "Finding requests that look like one already filed"
+# Evidence: this step's classification sets the read scope, the document
+# selection and the design-triage rigor floor for the WHOLE run — every later
+# step reads areas off this activity's output (core/domain/cr-areas.ts).
+rigor: full
+risk: medium

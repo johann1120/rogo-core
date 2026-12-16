@@ -1,0 +1,65 @@
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
+import { DomainError } from '../../../shared/core/domain/errors.js';
+import type { RequestFile, RequestNote, RequestScope } from './RequestReads.port.js';
+
+export interface RequestNoteInput {
+  opId: string;
+  text: string;
+}
+
+export interface RequestUpload {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
+export type RequestWriteRefusal =
+  | 'INVALID_NOTE'
+  | 'OPERATION_REUSED'
+  | 'EMPTY_FILE'
+  | 'FILE_TOO_LARGE'
+  | 'FILE_TYPE'
+  | 'TOO_MANY_FILES'
+  | 'NOT_ORDERABLE'
+  | 'ORDER_LOOP';
+
+export class RequestWriteRefused extends DomainError {
+  constructor(
+    readonly refusal: RequestWriteRefusal,
+    options?: { cause?: unknown },
+  ) {
+    super(refusal, options);
+    this.name = 'RequestWriteRefused';
+  }
+}
+
+export interface RequestWrites {
+  addNote(
+    scope: RequestScope,
+    id: string,
+    by: PersonActor,
+    input: RequestNoteInput,
+  ): Promise<RequestNote | null>;
+  addFile(
+    scope: RequestScope,
+    id: string,
+    by: PersonActor,
+    upload: RequestUpload,
+  ): Promise<RequestFile | null>;
+  putAfter(scope: RequestScope, id: string, afterId: string, by: PersonActor): Promise<boolean>;
+}
+
+let impl: RequestWrites | undefined;
+
+export function registerRequestWrites(port: RequestWrites): void {
+  impl = port;
+}
+
+export function getRequestWrites(): RequestWrites {
+  if (!impl) throw new Error('RequestWrites not wired');
+  return impl;
+}
+
+export function resetRequestWrites(): void {
+  impl = undefined;
+}

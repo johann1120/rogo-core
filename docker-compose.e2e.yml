@@ -1,0 +1,278 @@
+# The isolated e2e stack — host ports overridden so it runs ALONGSIDE the dev stack
+# without touching it (or its database, where the manual rogo-mvp-test rig lives).
+#
+# It runs under its own compose project, `rogo-core-e2e-1` (one stack; _plans/e2e-to-integration-tests.md,
+# Phase 6), so its containers and volumes are namespaced and isolated from the dev stack.
+# `scripts/e2e-stack.sh` drives it (`pnpm e2e:stack:*`, `pnpm e2e:smoke`): it writes a compose env
+# file with the stack's ports and data dir and runs
+#
+#   docker compose -p rogo-core-e2e-1 --env-file .check-all/e2e/1.env \
+#     -f docker-compose.yml -f docker-compose.e2e.yml up -d api worker web temporal-bootstrap
+#
+# Six services run: api, worker, web, postgres, redis, temporal — plus the one-shots
+# temporal-schema-setup and temporal-bootstrap, which run to completion and exit. The
+# observability services (loki, alloy, tempo, prometheus), grafana and temporal-ui are put in the
+# `e2e-off` profile below, which nothing enables: no spec of the kept set reads them, and
+# `depends_on: !override` keeps api and worker from pulling tempo in. Tracing is off
+# (`OTEL_ENABLED: "false"`, or `tracing.ts` would log an export failure per span) and `LOKI_URL`
+# is removed, so the run record's log source reads `available: false` instead of a dead host.
+#
+# `pnpm e2e:stack:up` starts it in TWO commands on purpose: temporal-bootstrap
+# is a one-shot that runs to completion and exits, and `up --wait` treats an
+# exited service as a failure ("container ... exited (0)") — so it is started
+# without --wait. api + worker + web ARE started with `--build --wait` (web is
+# the production build, baked from source — see its service below). `--build` is
+# there because the image bakes node_modules while `apps/api/package.json` is
+# bind-mounted from the host: after any dependency change the two disagree,
+# pnpm decides it must reinstall, tries to purge node_modules, finds no TTY and
+# aborts (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY) — the container exits
+# before one spec runs, and the error names neither the image nor the fix. A
+# cached rebuild costs seconds and keeps the isolated stack on the code it is
+# testing, which is the point of it. `--wait` is there because their entrypoint
+# (apps/api/docker-entrypoint.sh) migrates + generates + seeds before the
+# server starts, so a fresh volume boots on its own — and the seed step's
+# `db:reset` must not drop the schema while those entrypoints are still
+# migrating (that race killed both containers). `pnpm e2e:stack:seed` then creates the fixture repo,
+# `db:reset`s to a known baseline and restarts api + worker (both re-run the
+# entrypoint; it is idempotent). `pnpm e2e:stack:wait` is the step that finally
+# waits on api/worker/web health; `pnpm e2e:smoke` runs the three in that order, then the tests.
+#
+# Only published host ports differ. Internal service DNS (postgres, redis,
+# temporal, api) resolves within THIS project's own network, so all internal
+# URLs (DATABASE_URL, REDIS_URL, TEMPORAL_ADDRESS, API_URL_INTERNAL) are
+# inherited from the base file unchanged.
+#
+# `ports` lists are CONCATENATED when Compose merges files, so each override uses
+# the `!override` tag to REPLACE the base mapping rather than add a colliding one.
+# The host ports are variables: a scoped verification stack (`rogo-v-<id>`, `ROGO_E2E_PORT_BASE`)
+# gets its own block. The defaults are rogo-core-e2e-1's.
+
+name: rogo-core-e2e-1
+
+services:
+  postgres:
+    ports: !override ["127.0.0.1:${E2E_POSTGRES_PORT:-19403}:5432"]
+
+  redis:
+    ports: !override ["127.0.0.1:${E2E_REDIS_PORT:-19404}:6379"]
+
+  temporal:
+    ports: !override ["127.0.0.1:${E2E_TEMPORAL_PORT:-19405}:7233"]
+
+  # Not started: the `e2e-off` profile is never enabled. Their host ports are dropped too, so
+  # even a hand-typed `--profile e2e-off` could not collide with the dev stack's.
+  loki:
+    profiles: [e2e-off]
+    ports: !reset []
+  alloy:
+    profiles: [e2e-off]
+    ports: !reset []
+  tempo:
+    profiles: [e2e-off]
+    ports: !reset []
+  prometheus:
+    profiles: [e2e-off]
+    ports: !reset []
+  grafana:
+    profiles: [e2e-off]
+    ports: !reset []
+  temporal-ui:
+    profiles: [e2e-off]
+    ports: !reset []
+
+  api:
+    # The developer's `.env` is optional here: a build box's fresh checkout has none, and
+    # base's required `env_file: .env` refused the whole boot there. Everything the suites
+    # depend on is set in `environment:` below or in the stack's own env file.
+    env_file: !override [{ path: .env, required: false }]
+    ports: !override ["127.0.0.1:${E2E_API_PORT:-19401}:4500", "127.0.0.1:${E2E_INSPECT_PORT:-19402}:9229"]
+    environment:
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+      # Inert under AUTH_BYPASS; an isolated test stack boots without deployment keys.
+      AUTH0_ISSUER: ${AUTH0_ISSUER:-https://e2e.invalid/}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-https://api.e2e.invalid/}
+      HEALTH_TOKEN: ${HEALTH_TOKEN:-e2e-only-health-token}
+      # The port the ports mapping and the healthcheck expect; the api's own default is 4000, and
+      # only the developer's `.env` said 4500 (a build box has none).
+      PORT: "4500"
+      # CORS + Socket.IO allow-origin. The e2e web is on :19400, so the browser's
+      # client-side fetches and the realtime socket must be allowed from there —
+      # otherwise notification/live-update tests fail cross-origin while
+      # server-rendered pages (internal API_URL_INTERNAL) still pass.
+      WEB_ORIGIN: http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_WEB_PORT:-19400}
+      # JSON logs, as on every stack; `docker logs` is where a failed spec's lines are read
+      # (no Loki here).
+      LOG_PRETTY: "false"
+      # Debug lines too, as on develop (failure-logging-and-diagnosis 7.2).
+      LOG_LEVEL: debug
+      # No tempo in this stack: tracing off, or every span's export fails and is logged
+      # (tracing.ts). And no Loki: the run record's log source and triage read LOKI_URL, and
+      # without it say `available: false` instead of querying a host that is not there.
+      OTEL_ENABLED: "false"
+      LOKI_URL: !reset null
+      # The seed registers `sample-repo` only where this says so: the e2e stack
+      # alone. Not the fixture's existence — a stack started by hand outside
+      # `scripts/e2e-stack.sh` would bind-mount LOCAL's data dir (`.env`'s ROGO_GIT_DATA), so
+      # a fixture built there sits in local's too, and local governs the manual rig alone
+      # (_plans/repo-targets-and-rogo-preview.md). The script's stack keeps the fixture in its
+      # own `git_data` volume.
+      ROGO_SEED_SAMPLE_REPO: "true"
+      # Every hosted session on this api plays a script (ScriptedAgentSessionRunner,
+      # _plans/mvp-rework/02-base-conversation.md B1) instead of calling an SDK, so
+      # the web specs drive real conversations (stream, tools, questions, park and
+      # re-open) deterministically with NO Claude credentials. A spec writes its
+      # script under $DATA_DIR/e2e-scripts/sessions/<sessionKey|feature>.json and
+      # reads what ran from the `.runs.ndjson` beside it. Refused in production.
+      AGENT_SESSION_SCRIPTED: "true"
+      # The e2e pipeline is the all-Null one, and it has to be that way whatever
+      # is in the developer's `.env`.
+      #
+      # The base file's `env_file` passes CLAUDE_CODE_OAUTH_TOKEN
+      # through to every service, and `prisma/seed.ts` flips all 27 pipeline
+      # activities from Null to REAL headless Claude the moment it sees it. The
+      # suites then wait on live models that need credentials the CI box does not
+      # have, and every live-workflow spec times out.
+      #
+      # This did not show up sooner only because `ensureGlobalAssignment` KEEPS an
+      # existing assignment: a stack seeded before the token was in `.env` stayed
+      # Null through every later re-seed, and the whole gate was hermetic by
+      # accident of a stale database. A `db:reset` is all it takes to expose it.
+      #
+      # Blanked, not unset: `Boolean(process.env.X)` is what the seed tests, and ""
+      # is falsy. Real credentials belong to the dev stack and the manual rig.
+      CLAUDE_CODE_OAUTH_TOKEN: ""
+      # The Max plan's API credits (`harnesses.claudeCode.useApiKey`): never spent by a suite.
+      ANTHROPIC_API_KEY: ""
+      # The OpenRouter route, blanked for the same reason: off production every
+      # decide use is seeded on Jev through OpenRouter, with two OpenRouter
+      # fallbacks (_plans/jev/jev-openrouter-and-fallback.md 2.3, 2.5), and the
+      # developer's `.env` has both. Blanked, the `openrouter` row has no URL,
+      # every use abstains `no_route` and writes no row, and nothing a suite
+      # does is sent to OpenRouter. Real credentials belong to the dev stack
+      # and the manual rig.
+      ROGO_PROVIDER_OPENROUTER_URL: ""
+      ROGO_PROVIDER_OPENROUTER_KEY: ""
+      # The other model routes, blanked for the same reason: the developer's
+      # `.env` has Splash's and Ollama's URLs. The seed copies a route's URL
+      # into its provider row once, when the row has none, so a stack seeded
+      # before this keeps the URL until `pnpm e2e:stack:seed` resets the
+      # database. The obligation judge is a Codex run; a spec that needs one
+      # scripts it through `SUBSCRIPTION_STUB` (a `reply` step).
+      ROGO_PROVIDER_SPLASH_URL: ""
+      ROGO_PROVIDER_SPLASH_KEY: ""
+      ROGO_PROVIDER_OLLAMA_URL: ""
+      ROGO_PROVIDER_OLLAMA_KEY: ""
+      # The seed's default harness. Blank = the hermetic Null pipeline. The dsh
+      # runtime is in EVERY image, so its presence can never be what decides
+      # this — the one time an env var was, this stack flipped onto a harness
+      # it cannot reach and every live-workflow spec stalled to its timeout.
+      ROGO_DEFAULT_HARNESS: ""
+      # No subscription agents on the hermetic pipeline, whatever the
+      # developer's `.env` (which the base `env_file` passes through) says.
+      ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
+      # The run record sweeper every 5 s, so a spec waits seconds, not minutes, for a CR's
+      # final record (_plans/cr-retro/run-analysis-service.md, phase 4).
+      RUN_RECORD_SWEEP_INTERVAL_MS: "5000"
+      # The run retrospectives' reconciler every 2 s, for the same reason
+      # (_plans/cr-retro/run-retrospective-service.md, phase 4).
+      RUN_RETROSPECTIVE_RECONCILE_MS: "2000"
+      # The run audit sweeper every 5 s, for the same reason
+      # (_plans/cr-retro/run-audit-service.md, 3.4).
+      RUN_AUDIT_SWEEP_INTERVAL_MS: "5000"
+      # A run record's log window, as on local and develop (_plans/box-disk-maintenance.md, 6.5).
+      RUN_RECORD_LOG_RETENTION_HOURS: "72"
+      # No bot hook dispatcher (_plans/cr-retro/improvement-bot.md, 2.4): no spec here hooks a
+      # bot, and the store's contract writes due deliveries to URLs nobody listens on.
+      BOT_HOOK_DISPATCH_MS: "0"
+      # Who holds what when a spec acts as a dev person (`rogo.devPerson` cookie → `bypass:<sub>`;
+      # _plans/mvp-rework/12-authorize-by-permissions.md, A1): a Viewer, a Requester, an Engineer
+      # and a person holding nothing, on every customer. Every other person (the fixed dev person
+      # included) holds every permission, as today. The fixtures folder is bind-mounted, so the
+      # file on disk is the file read, on every check.
+      ROGO_DEV_GRANTS_FILE: /app/apps/api/test/fixtures/dev-grants.e2e.json
+    # The base's list without tempo, which this stack does not run.
+    depends_on: !override
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      temporal: { condition: service_started }
+
+  # worker: no port override — it publishes no host port, and its env/mounts
+  # come from the base file's anchors, so nothing can collide with the dev
+  # stack. Its log format, tracing and Loki follow the api's.
+  worker:
+    env_file: !override [{ path: .env, required: false }]  # optional, as on api
+    depends_on: !override
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      temporal: { condition: service_started }
+    environment:
+      ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+      ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+      # Inert under AUTH_BYPASS; an isolated test stack boots without deployment keys.
+      AUTH0_ISSUER: ${AUTH0_ISSUER:-https://e2e.invalid/}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-https://api.e2e.invalid/}
+      HEALTH_TOKEN: ${HEALTH_TOKEN:-e2e-only-health-token}
+      # Required by the env schema; without the developer's `.env` (a build box) nothing else
+      # sets it here. The same as the api's.
+      WEB_ORIGIN: http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_WEB_PORT:-19400}
+      LOG_PRETTY: "false"
+      LOG_LEVEL: debug
+      OTEL_ENABLED: "false"
+      LOKI_URL: !reset null
+      # The image's entrypoint seeds here too; the same answer as the api's.
+      ROGO_SEED_SAMPLE_REPO: "true"
+      # Same reason as the api above — activities RUN here, so this is the half
+      # that would actually call a live model.
+      CLAUDE_CODE_OAUTH_TOKEN: ""
+      ANTHROPIC_API_KEY: ""
+      # The OpenRouter route, as the api's above: Decide runs here too.
+      ROGO_PROVIDER_OPENROUTER_URL: ""
+      ROGO_PROVIDER_OPENROUTER_KEY: ""
+      # Splash and Ollama, as the api's above.
+      ROGO_PROVIDER_SPLASH_URL: ""
+      ROGO_PROVIDER_SPLASH_KEY: ""
+      ROGO_PROVIDER_OLLAMA_URL: ""
+      ROGO_PROVIDER_OLLAMA_KEY: ""
+      # The seed's default harness. Blank = the hermetic Null pipeline. The dsh
+      # runtime is in EVERY image, so its presence can never be what decides
+      # this — the one time an env var was, this stack flipped onto a harness
+      # it cannot reach and every live-workflow spec stalled to its timeout.
+      ROGO_DEFAULT_HARNESS: ""
+      ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
+
+  # The production build (`next start` on the built `.next` and the web's
+  # production dependencies only), as develop runs it, not the base's
+  # `next dev`: the dev server keeps every route it has compiled in memory, and
+  # the web suite visits them all — 5+ GB held by an idle stack between runs.
+  # It also means the suite tests the bundle that ships. `e2e:stack:up` builds
+  # it with `--build`, so it is on the code under test; there is no bind mount.
+  web:
+    env_file: !override [{ path: .env, required: false }]  # optional, as on api
+    build:
+      dockerfile: apps/web/Dockerfile        # the base is Dockerfile.dev
+    ports: !override ["127.0.0.1:${E2E_WEB_PORT:-19400}:3500"]
+    # The base mounts source and the dev server's `.next` volume over the
+    # image; the built `.next` must be the one served.
+    volumes: !override []
+    develop: !reset null
+    environment:
+      NODE_OPTIONS: ""
+      # AUTH_BYPASS is refused when the running process says production
+      # (app/(authed)/layout.tsx), and `next start` defaults to it — so this
+      # stack says development whatever the developer's `.env` does. (Why the
+      # image is `next start` and not Next's standalone `server.js`, which
+      # would force production over this: apps/web/Dockerfile's header.)
+      NODE_ENV: development
+      # The Auth0 SDK is built on every request even under AUTH_BYPASS and refuses to start
+      # without these; inert here, as the api's (a build box has no developer `.env`).
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-e2e.invalid}
+      AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-e2e-client}
+      AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET:-e2e-only-client-secret}
+      AUTH0_SECRET: ${AUTH0_SECRET:-e2e-only-session-secret-at-least-32-characters}
+      APP_BASE_URL: http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_WEB_PORT:-19400}
+      # Browser-facing API URL must point at the e2e api (host port 19401), or
+      # client-side calls would leak to the dev api on 4500. Read at run time
+      # (apps/web/src/env.ts), not baked into the image; internal RSC calls use
+      # API_URL_INTERNAL (http://api:4500) and stay inside this network.
+      BROWSER_API_URL: http://${ROGO_E2E_CLIENT_HOST:-localhost}:${E2E_API_PORT:-19401}

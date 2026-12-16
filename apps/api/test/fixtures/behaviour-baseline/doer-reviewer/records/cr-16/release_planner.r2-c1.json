@@ -1,0 +1,3016 @@
+{
+  "id": "98244e5a-2c7f-406e-9e64-7c11656ef92c",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "release_planner",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-6--release_planner/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "detailedDesign": true
+    },
+    "activityType": "release_planner",
+    "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47"
+  },
+  "outputData": {
+    "shape": "structured",
+    "phases": [
+      {
+        "name": "P1 — Record and price Grok turns",
+        "description": "Grok records one request per valid turn while preserving reported estimated prices on subscription runs.; Malformed turn files retain totals without a misleading partial request list.; Headless and hosted regressions prove reported prices reach request rows and nullable session totals.; BC1 supplies real local format and persisted-price evidence before release.; Developer acceptance uses pnpm check, with required browser-smoke and pnpm check:all run by managed verification outside the developer sandbox."
+      }
+    ],
+    "payload": {
+      "claims": [
+        {
+          "id": "k1",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "check"
+          },
+          "expected": {
+            "script": "check"
+          },
+          "locators": ["package.json:45"],
+          "statement": "package.json declares the check script."
+        },
+        {
+          "id": "k2",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "typecheck"
+          },
+          "expected": {
+            "script": "typecheck"
+          },
+          "locators": ["package.json:16"],
+          "statement": "package.json declares the typecheck script."
+        },
+        {
+          "id": "k3",
+          "kind": "command",
+          "subject": {
+            "path": "apps/api/package.json",
+            "symbol": "test"
+          },
+          "expected": {
+            "script": "test"
+          },
+          "locators": ["apps/api/package.json:13"],
+          "statement": "apps/api/package.json declares the test script."
+        },
+        {
+          "id": "k4",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "harness:smoke"
+          },
+          "expected": {
+            "flag": "--harness",
+            "script": "harness:smoke"
+          },
+          "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+          "statement": "package.json declares the harness:smoke script, whose target accepts --harness."
+        },
+        {
+          "id": "k5",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "harness:smoke"
+          },
+          "expected": {
+            "flag": "--model",
+            "script": "harness:smoke"
+          },
+          "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+          "statement": "package.json declares the harness:smoke script, whose target accepts --model."
+        },
+        {
+          "id": "k6",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "harness:smoke"
+          },
+          "expected": {
+            "flag": "--auth",
+            "script": "harness:smoke"
+          },
+          "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+          "statement": "package.json declares the harness:smoke script, whose target accepts --auth."
+        },
+        {
+          "id": "k7",
+          "kind": "command",
+          "subject": {
+            "path": "package.json",
+            "symbol": "check:all"
+          },
+          "expected": {
+            "script": "check:all"
+          },
+          "locators": ["package.json:55"],
+          "statement": "package.json declares the check:all script."
+        },
+        {
+          "id": "k8",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "symbol": "RecordedSession"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:79"
+          ],
+          "statement": "RecordedSession is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts."
+        },
+        {
+          "id": "k9",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "symbol": "recordedSession"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+          ],
+          "statement": "recordedSession is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts."
+        },
+        {
+          "id": "k10",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "symbol": "MAX_STORED_USD"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+          ],
+          "statement": "MAX_STORED_USD is declared in apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts."
+        },
+        {
+          "id": "k11",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "symbol": "roundUsd"
+          },
+          "expected": true,
+          "locators": ["apps/api/src/models/core/domain/request-cost.ts:29"],
+          "statement": "roundUsd is declared in apps/api/src/models/core/domain/request-cost.ts."
+        },
+        {
+          "id": "k12",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "symbol": "runCostOf"
+          },
+          "expected": true,
+          "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+          "statement": "runCostOf is declared in apps/api/src/models/core/domain/request-cost.ts."
+        },
+        {
+          "id": "k13",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+            "symbol": "FeatureRunRecorder.finish"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67"
+          ],
+          "statement": "FeatureRunRecorder.finish is declared in apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts."
+        },
+        {
+          "id": "k15",
+          "kind": "doc_fact",
+          "subject": {
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+          },
+          "expected": "Per-request trace rows and turns are best-effort.",
+          "locators": ["_rogo/decisions/dm-15-trace-persistence-best-effort.md:39"],
+          "statement": "The accepted trace-persistence decision keeps per-request rows and turns best-effort."
+        },
+        {
+          "id": "k17",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+            "symbol": "recordedSessionFor"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+          ],
+          "statement": "recordedSessionFor is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts."
+        },
+        {
+          "id": "k18",
+          "kind": "exists",
+          "subject": {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "symbol": "recordedRequests"
+          },
+          "expected": true,
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+          ],
+          "statement": "recordedRequests is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts."
+        }
+      ],
+      "phases": [
+        {
+          "id": "P1",
+          "after": [],
+          "files": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/test/fixtures/grok/usage-four-turns.json",
+              "status": "new"
+            },
+            {
+              "path": "apps/api/test/unit/agent-execution/grok-harness.spec.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+              "status": "existing"
+            },
+            {
+              "path": "apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+              "status": "existing"
+            }
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "does": [
+                "Implement the subscription merge and merged-total guard in priceRun before enabling the Grok producer.",
+                "Keep finite positive in-range estimated request prices, clear other cost fields, price only the remaining original offsets, and preserve reported prices with absent, throwing or aborted pricers.",
+                "Use the range and rounding helpers and whole-run rule in claim:k10, claim:k11 and claim:k12, demoting fallback estimates before nulling an unsafe session total.",
+                "Update ModelRequest cost comments and add pricing regressions including the reported count and reason-coded overflow warnings through the supplied logger."
+              ],
+              "after": [],
+              "files": [
+                "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+                "apps/api/src/agent-execution/core/domain/agent.ts",
+                "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts"
+              ],
+              "title": "Preserve reported subscription estimates",
+              "doneMeans": [
+                "Pricing specs keep 12e9 ticks' 1.2 USD estimate with rates, without rates and without a pricer, and skip the pricer when every request is reported.",
+                "An interleaved subset with sparse request indices maps short pricer answers by original array offset without changing any non-cost field.",
+                "Absent, throwing and aborted pricing leaves reported prices intact and other requests unpriced, with session cost following the whole-run rule.",
+                "api_key and none clear harness-set prices, while no-reported subscription runs retain prior pricing outcomes.",
+                "Overflow specs demote pricer estimated answers first, retain charged and reported answers, and return an explicit null session cost if still out of range.",
+                "A non-Grok subscription case proves the merge has no harness-id branch.",
+                "agent.requests.priced includes reported, and agent.requests.merged_over_range warns with fallbacks_demoted or reported_over_range and whether the run is routed.",
+                "On a routed merged overflow, demote every fallback estimated answer, including route-rate estimates, while retaining reported estimates.",
+                "Pricing failures warn as agent.requests.pricing_failed, rates-read failures remain visible as pricing.model_rates.read_failed, and reported, estimated and unpriced counts distinguish the retained accounting outcome."
+              ]
+            },
+            {
+              "id": "S2",
+              "does": [
+                "Implement the Grok reader and synthetic four-turn fixture with exhaustive mapping and malformed-input cases.",
+                "Add requestsOfGrokSession and readGrokSession returning claim:k8 through claim:k9, preserving the totals reader and rejecting the whole request list when any turn is malformed.",
+                "Map file order, cache split, model fallback and real timing or response identifiers, converting valid ticks with claim:k11 and claim:k10.",
+                "Emit grok.session_usage.turns_malformed, grok.session_usage.turn_sum_mismatch and grok.session_usage.invalid_cost warnings through getLogger with safe reason codes, indices and token deltas."
+              ],
+              "after": ["S1"],
+              "files": [
+                "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+                "apps/api/test/fixtures/grok/usage-four-turns.json",
+                "apps/api/test/unit/agent-execution/grok-harness.spec.ts"
+              ],
+              "title": "Parse validated Grok turn requests",
+              "doneMeans": [
+                "The fixture and its test are explicitly synthetic, contain four turns and sum exactly to session totals.",
+                "Reader specs assert indices 1..4, prompt 1, provider null, turn model then top-level model then null, and uncached input equal to input minus cached reads.",
+                "Timing fields and response identifiers remain null unless the turn supplies real values.",
+                "Negative, fractional or unsafe token counts and cached reads exceeding input invalidate the entire request list.",
+                "Missing or non-array turns and any malformed turn return totals with no requests and one reason-coded turns_malformed warning.",
+                "Missing, torn or unusable session records return null without failing the agent run.",
+                "Zero or absent ticks remain unpriced, while negative, non-finite, rounded-to-zero and over-range costs cannot become reported estimates.",
+                "Token-sum mismatch retains both totals and requests with a structured delta warning, and invalid ticks do not discard an otherwise valid turn.",
+                "Warnings contain no usage-file contents, credentials or conversation text and add no audit fact, label, metric, panel or alert."
+              ]
+            },
+            {
+              "id": "S3",
+              "does": [
+                "Wire the Grok launch profile to readGrokSession and exercise both shared ACP consumers.",
+                "Keep the per-harness difference in the adapter's recordedSession field, leaving capability declarations, ids, catalog, runtime, profile state and provider configuration unchanged.",
+                "Extend the Grok spec with the real profile over the fake ACP agent for a headless run and a hosted auto_session step-in."
+              ],
+              "after": ["S2"],
+              "files": [
+                "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+                "apps/api/test/unit/agent-execution/grok-harness.spec.ts"
+              ],
+              "title": "Expose requests through recordedSession",
+              "doneMeans": [
+                "Both mode cases return the fixture's four requests in order with costs, model attribution and nullable timing intact.",
+                "The headless and hosted consumers in claim:k17 and claim:k18 require no source changes.",
+                "The adapter adds no independent session implementation, shared-driver harness-id branch, per-run settings file or runtime dependency.",
+                "Missing-record and malformed-turn outcomes continue through the profile without turning missing accounting into a failed run.",
+                "Grok's launch profile remains one file, harnesses/grok/launch-profile.ts, with no user-session launcher added.",
+                "No harness configuration, provider-route parsing, credential isolation, state path, kept state or resume behavior changes.",
+                "No runtime pin, workspace, install script or runtime-location mechanism changes.",
+                "No loopback tool-host authentication, owner-answer waiting, session-close behavior, submit handler, permission hook, registration or environment-gating behavior changes.",
+                "No change-request lifetime or worktree-lifetime behavior changes.",
+                "Assignments, default harness policy and Claude headless profiles are outside this phase."
+              ]
+            },
+            {
+              "id": "S4",
+              "does": [
+                "Add hosted-recorder persistence regressions using FeatureRunRecorder.finish in claim:k13.",
+                "Exercise all-reported, mixed zero-tick, absent-pricer and failed-pricing sessions with request-row prices and session totals checked together.",
+                "Add repeated-finish coverage proving that one recorder never sends a second request batch.",
+                "Keep the best-effort persistence policy of claim:k15, with no retry, deadline, recovery, cleanup or workflow changes."
+              ],
+              "after": ["S1", "S3"],
+              "files": ["apps/api/test/unit/agent-execution/session-usage-writers.spec.ts"],
+              "title": "Prove recorded prices persist once",
+              "doneMeans": [
+                "Hosted writer specs assert reported estimates on model_requests and the matching agent_sessions.api_cost_usd, including null when the run is incompletely priced.",
+                "Zero-tick turns reach fallback subscription pricing rather than becoming free reported requests.",
+                "A repeated finish writes no second request batch.",
+                "Persistence retains the session-plus-request-index identity and never re-sends a request batch within one session.",
+                "A retried activity or resumed run uses a new session and leaves the accepted active-session, missing-request and missing-turn partial states unrepaired.",
+                "Headless deadlines remain the activity start-to-close and heartbeat limits, and late writes remain under the original attempt's session.",
+                "Hosted completion retains its accepted fire-and-forget behavior without a deadline or retry, with persistence failures visible through the existing recorder diagnostics.",
+                "A code revert stops producing new reported estimates while already stored estimated rows remain readable and unchanged until parent deletion, without a new cleanup bound or migration.",
+                "The reader and pricing merge add no write site, and recorder regressions target model_requests and agent_sessions.api_cost_usd through the retained single-batch persistence path."
+              ]
+            },
+            {
+              "id": "S5",
+              "does": [
+                "Complete BC1 with the requester/operator on local before release.",
+                "The requester/operator runs pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription using claim:k4, claim:k5 and claim:k6 and retains scrubbed runtime-version, model, cache-inclusion and costUsdTicks evidence.",
+                "Collect stored request-price evidence from a local hosted Grok session completed through FeatureRunRecorder.finish in claim:k13, correlating its session id with model_requests and agent_sessions.",
+                "Compare the supplied real record with the synthetic mapping and record missing-model or mapping discrepancies as release blockers requiring the approved correction."
+              ],
+              "after": ["S4"],
+              "files": [],
+              "title": "Collect real local Grok evidence",
+              "doneMeans": [
+                "The developer reviews supplied BC1 evidence identifying the local runtime version, selected model, session ids, token fields and whether SuperGrok reports non-zero ticks.",
+                "The stored-row evidence comes from the hosted priced recorder and includes per-request costs, estimated provenance and the session cost rather than treating harness smoke output as persistence proof.",
+                "The evidence distinguishes the smoke session from the recorded hosted session and ties each inspected usage file to its own session id.",
+                "The real mapping agrees with the reader, or discrepancies are corrected and re-tested before release.",
+                "If the real record has no model, attribution remains null and release awaits an architect-approved interface correction supplying the selected run model.",
+                "Local evidence collection uses container exec and creates no Docker objects."
+              ]
+            },
+            {
+              "id": "S6",
+              "does": [
+                "Run the three changed unit spec files, typecheck and pnpm check after completing the code.",
+                "Report actual test counts and gate results, leaving browser-smoke and the full gate to managed verification."
+              ],
+              "after": ["S4"],
+              "files": [],
+              "title": "Run developer verification gates",
+              "doneMeans": [
+                "The changed unit suites pass using the API test runner in claim:k3.",
+                "Typecheck and pnpm check pass using claim:k2 and claim:k1.",
+                "The developer report identifies any incomplete BC1 evidence separately from passing unit tests.",
+                "Managed verification receives the phase for required browser-smoke and the full gate in claim:k7 without claiming either ran in the developer sandbox.",
+                "The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.",
+                "The developer creates no Docker objects and leaves no task-owned containers, volumes, networks or images requiring removal."
+              ]
+            }
+          ],
+          "title": "Record and price Grok turns",
+          "delivers": [
+            "Grok records one request per valid turn while preserving reported estimated prices on subscription runs.",
+            "Malformed turn files retain totals without a misleading partial request list.",
+            "Headless and hosted regressions prove reported prices reach request rows and nullable session totals.",
+            "BC1 supplies real local format and persisted-price evidence before release.",
+            "Developer acceptance uses pnpm check, with required browser-smoke and pnpm check:all run by managed verification outside the developer sandbox."
+          ],
+          "satisfies": ["R1", "R2", "D1", "D2", "D3", "D4"],
+          "beyondCode": [
+            "doc: CR-16 local Grok smoke evidence — One real local Grok run, `pnpm harness:smoke -- --harness grok --model grok/grok-4.6`, recorded with its runtime version, model and stored model_requests rows,"
+          ],
+          "riskiestPart": "Mapping the synthetic fixture to real Grok records, and merging an interleaved priced subset without replacing reported costs or misassigning fallback answers.",
+          "revisitsRisks": ["R1", "R2", "R3", "R4", "R5", "R6"],
+          "addressesConditions": [],
+          "createsFunctionalAreas": []
+        }
+      ],
+      "summary": [
+        "One phase records Grok turns as requests and preserves reported subscription estimates through shared pricing and trace recording.",
+        "Unit regressions cover both ACP modes, subset-position mapping, pricing failures and merged-total overflow.",
+        "The requester/operator supplies real local evidence through BC1 before release because the initial four-turn fixture is synthetic."
+      ],
+      "decisions": [
+        {
+          "choice": "Keep all eight design files in one phase.",
+          "reason": "The producer and preservation rule form one small tested capability, and the work requires no risk-first or stricter-review boundary.",
+          "rejected": ["Separate reader, profile and shared-pricing phases."]
+        },
+        {
+          "choice": "Use a clearly synthetic fixture initially and require BC1 real local evidence before release.",
+          "reason": "The detailed review permits synthetic implementation evidence while assigning real confirmation to the requester/operator and requiring an approved interface correction for missing models.",
+          "rejected": [
+            "Present the synthetic fixture as a captured run.",
+            "Invent a model when the real record omits one."
+          ]
+        },
+        {
+          "choice": "Demote all fallback estimated answers on routed overflow, retaining every reported estimate.",
+          "reason": "This follows the detailed design's conservative guard while preserving the scoped interface; routed model-rate and route-rate estimates cannot be distinguished here.",
+          "rejected": ["Add provenance fields to the pricer contract in this CR."]
+        }
+      ],
+      "deviations": [],
+      "readyCheck": [
+        {
+          "ref": "check.harness-change#14",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Keep the per-harness difference in the adapter's recordedSession field, leaving capability declarations, ids, catalog, runtime, profile state and provider configuration unchanged.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "check.side-effects#8",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4 — \"The reader and pricing merge add no write site, and recorder regressions target model_requests and agent_sessions.api_cost_usd through the retained single-batch persistence path.\" The step also retains session identity and proves repeated finish writes no second batch.",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.observability-design#12",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S2 — \"Emit grok.session_usage.turns_malformed, grok.session_usage.turn_sum_mismatch and grok.session_usage.invalid_cost warnings through getLogger with safe reason codes, indices and token deltas.\" P1.S1 names pricing/rates failure signals and overflow reason codes.",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Keep the per-harness difference in the adapter's recordedSession field, leaving capability declarations, ids, catalog, runtime, profile state and provider configuration unchanged.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Keep the per-harness difference in the adapter's recordedSession field, leaving capability declarations, ids, catalog, runtime, profile state and provider configuration unchanged.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1 — \"A non-Grok subscription case proves the merge has no harness-id branch.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#4",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"The adapter adds no independent session implementation, shared-driver harness-id branch, per-run settings file or runtime dependency.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No harness configuration, provider-route parsing, credential isolation, state path, kept state or resume behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#6",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No harness configuration, provider-route parsing, credential isolation, state path, kept state or resume behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#7",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No harness configuration, provider-route parsing, credential isolation, state path, kept state or resume behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#8",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No runtime pin, workspace, install script or runtime-location mechanism changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#9",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No loopback tool-host authentication, owner-answer waiting, session-close behavior, submit handler, permission hook, registration or environment-gating behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#10",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No loopback tool-host authentication, owner-answer waiting, session-close behavior, submit handler, permission hook, registration or environment-gating behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#11",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No loopback tool-host authentication, owner-answer waiting, session-close behavior, submit handler, permission hook, registration or environment-gating behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#12",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No loopback tool-host authentication, owner-answer waiting, session-close behavior, submit handler, permission hook, registration or environment-gating behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#13",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No change-request lifetime or worktree-lifetime behavior changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#14",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Assignments, default harness policy and Claude headless profiles are outside this phase.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "rule.actor-from-req-actor#1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.harness-runtimes-and-launch-profiles#6",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"No runtime pin, workspace, install script or runtime-location mechanism changes.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.harness-runtimes-and-launch-profiles#7",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Grok's launch profile remains one file, harnesses/grok/launch-profile.ts, with no user-session launcher added.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.harness-runtimes-and-launch-profiles#14",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"Keep the per-harness difference in the adapter's recordedSession field, leaving capability declarations, ids, catalog, runtime, profile state and provider configuration unchanged.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.observability-framework#3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.observability-framework#5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.observability-framework#8",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.docker-objects-in-a-change-request#1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The developer creates no Docker objects and leaves no task-owned containers, volumes, networks or images requiring removal.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.docker-objects-in-a-change-request#2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"Local evidence collection uses container exec and creates no Docker objects.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.docker-objects-in-a-change-request#3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The developer creates no Docker objects and leaves no task-owned containers, volumes, networks or images requiring removal.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.docker-objects-in-a-change-request#4",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "std.docker-objects-in-a-change-request#5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The phase adds no routes, caller-identity handling, audit-event contract, Grafana query, retention setting, run-record deletion change, Docker-creating script, compose file or shared image.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "weakest-1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"The real mapping agrees with the reader, or discrepancies are corrected and re-tested before release.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"If the real record has no model, attribution remains null and release awaits an architect-approved interface correction supplying the selected run model.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1 — \"On a routed merged overflow, demote every fallback estimated answer, including route-rate estimates, while retaining reported estimates.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "claim:k1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"Typecheck and pnpm check pass using claim:k2 and claim:k1.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"Typecheck and pnpm check pass using claim:k2 and claim:k1.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"The changed unit suites pass using the API test runner in claim:k3.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k4",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"The requester/operator runs pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription using claim:k4, claim:k5 and claim:k6 and retains scrubbed runtime-version, model, cache-inclusion and costUsdTicks evidence.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "claim:k5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"The requester/operator runs pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription using claim:k4, claim:k5 and claim:k6 and retains scrubbed runtime-version, model, cache-inclusion and costUsdTicks evidence.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "claim:k6",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S5 — \"The requester/operator runs pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription using claim:k4, claim:k5 and claim:k6 and retains scrubbed runtime-version, model, cache-inclusion and costUsdTicks evidence.\"",
+          "outcome": "changed"
+        },
+        {
+          "ref": "claim:k7",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S6 — \"Managed verification receives the phase for required browser-smoke and the full gate in claim:k7 without claiming either ran in the developer sandbox.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k8",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S2 — \"Add requestsOfGrokSession and readGrokSession returning claim:k8 through claim:k9, preserving the totals reader and rejecting the whole request list when any turn is malformed.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k9",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S2 — \"Add requestsOfGrokSession and readGrokSession returning claim:k8 through claim:k9, preserving the totals reader and rejecting the whole request list when any turn is malformed.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k10",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1 — \"Use the range and rounding helpers and whole-run rule in claim:k10, claim:k11 and claim:k12, demoting fallback estimates before nulling an unsafe session total.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k11",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1 — \"Use the range and rounding helpers and whole-run rule in claim:k10, claim:k11 and claim:k12, demoting fallback estimates before nulling an unsafe session total.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k12",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1 — \"Use the range and rounding helpers and whole-run rule in claim:k10, claim:k11 and claim:k12, demoting fallback estimates before nulling an unsafe session total.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k13",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4 — \"Add hosted-recorder persistence regressions using FeatureRunRecorder.finish in claim:k13.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k14",
+          "proof": "Removed unused claim k14 about withPricedSession; BC1 selects FeatureRunRecorder.finish as its priced persistence path in P1.S5.",
+          "outcome": "changed"
+        },
+        {
+          "ref": "claim:k15",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4 — \"Keep the best-effort persistence policy of claim:k15, with no retry, deadline, recovery, cleanup or workflow changes.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k17",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"The headless and hosted consumers in claim:k17 and claim:k18 require no source changes.\"",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "claim:k18",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3 — \"The headless and hosted consumers in claim:k17 and claim:k18 require no source changes.\"",
+          "outcome": "confirmed"
+        }
+      ],
+      "weakestPoints": [
+        {
+          "text": "BC1 must confirm real turn and cache semantics because the initial fixture is synthetic."
+        },
+        {
+          "text": "Missing per-turn and top-level model fields block zero-tick model-rate pricing until an approved interface correction."
+        },
+        {
+          "text": "The routed overflow guard conservatively demotes every fallback estimate, including route-rate estimates."
+        }
+      ],
+      "documentConformance": [
+        {
+          "items": [
+            {
+              "n": 14,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.harness-change"
+        },
+        {
+          "items": [
+            {
+              "n": 8,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.side-effects"
+        },
+        {
+          "items": [
+            {
+              "n": 12,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S2",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1",
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4"
+              ]
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.observability-design"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+            },
+            {
+              "n": 2,
+              "reason": "No harness-id set or capability declaration changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1",
+              "locators": [
+                "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+              ]
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+            },
+            {
+              "n": 5,
+              "reason": "No harness configuration, settings file or per-run-file behavior changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 6,
+              "reason": "Provider parsing, credential isolation and route selection are outside this change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "reason": "The reader adds no kept state and changes no state path or resume behavior.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "reason": "No runtime, install script, workspace, pin or marker-walk change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 9,
+              "reason": "The loopback tool host and its authentication are not changed.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 10,
+              "reason": "Owner-answer waiting and session close behavior are not changed.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 11,
+              "reason": "No tool handler, submit gate or permission hook changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 12,
+              "reason": "No registration or environment-gating change.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 13,
+              "reason": "No resume or worktree-lifetime behavior changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 14,
+              "reason": "No harness assignment, default policy or Claude profile changes.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.code-harness"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No route or caller-identity handling is added or edited.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.actor-from-req-actor"
+        },
+        {
+          "items": [
+            {
+              "n": 6,
+              "reason": "No runtime version, manifest or lockfile bump is planned.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+            },
+            {
+              "n": 14,
+              "reason": "The profile's stateDir and provider fields are not changed.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "std.harness-runtimes-and-launch-profiles"
+        },
+        {
+          "items": [
+            {
+              "n": 3,
+              "reason": "No audit-event contract or audit emission changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "reason": "No Grafana database access, query or view changes.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "reason": "No retention setting or run-record deletion behavior changes.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.observability-framework"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "This look-only plan creates no Docker object, and its developer steps create none.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 2,
+              "reason": "No Docker object creation or compose changes are planned; local operator smoke uses an existing api container.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "No task-owned Docker object is started or left behind.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "reason": "No Docker-creating script or compose file is added.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "reason": "No shared content-addressed image is introduced.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "std.docker-objects-in-a-change-request"
+        }
+      ]
+    },
+    "summary": "Plan: 1 phase(s), 8 file(s) — all requirements covered",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/planning/current-behaviour.md"
+    ],
+    "contractId": "release_plan@1",
+    "validation": {
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T22:52:05.884Z",
+          "questions": [
+            {
+              "ref": "check.harness-change#14",
+              "level": "must",
+              "obligationId": "check.harness-change#14"
+            },
+            {
+              "ref": "check.side-effects#8",
+              "level": "must",
+              "obligationId": "check.side-effects#8"
+            },
+            {
+              "ref": "check.observability-design#12",
+              "level": "must",
+              "obligationId": "check.observability-design#12"
+            },
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "rule.actor-from-req-actor#1",
+              "level": "non-blocking",
+              "obligationId": "rule.actor-from-req-actor#1"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#6",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#6"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#7",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#7"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#14",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#14"
+            },
+            {
+              "ref": "arch.observability-framework#3",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#3"
+            },
+            {
+              "ref": "arch.observability-framework#5",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#5"
+            },
+            {
+              "ref": "arch.observability-framework#8",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#8"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#1",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#1"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#2",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#2"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#3",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#3"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#4",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#4"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#5",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "claim:k1"
+            },
+            {
+              "ref": "claim:k2"
+            },
+            {
+              "ref": "claim:k3"
+            },
+            {
+              "ref": "claim:k4"
+            },
+            {
+              "ref": "claim:k5"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "claimVerdicts": [
+      {
+        "reads": [
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k1",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "path": "package.json",
+            "text": "\"check\": \"scripts/check.sh\"",
+            "found": "the script is there"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "8414f8ea3bc63a61b621e5a226c37223",
+        "inputsDigest": "6e1a791b5c0d022d6a81eeece860fa20"
+      },
+      {
+        "reads": [
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k2",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "path": "package.json",
+            "text": "\"typecheck\": \"pnpm -r typecheck\"",
+            "found": "the script is there"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "6ddab766aa66106b4eb76eba714f0de1",
+        "inputsDigest": "cd6967213158a7e990ff9cb379afdd68"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/package.json",
+            "digest": "4464c27edb80b658c73193385c0f49e5"
+          },
+          {
+            "path": "apps/package.json",
+            "digest": null
+          },
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k3",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "path": "apps/api/package.json",
+            "text": "\"test\": \"vitest run --project default --project isolated ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/api.json}\"",
+            "found": "the script is there"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "079799fe4aeb71ef1b9bef9146415b3f",
+        "inputsDigest": "919c3806f829ec5d627476a14ebf6663"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "digest": "0193147908b364307f94ce47f52ca6a7"
+          },
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          },
+          {
+            "path": "packages/api/package.json",
+            "digest": null
+          },
+          {
+            "path": "pnpm-workspace.yaml",
+            "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k4",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 30,
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "text": "harness: { type: 'string', default: 'dsh' },",
+            "found": "--harness is parsed"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "89dfb4af2ed9eb1d628090c6e0b82247",
+        "inputsDigest": "59d8bcc442cb645a976277fa3544bb9e"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "digest": "0193147908b364307f94ce47f52ca6a7"
+          },
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          },
+          {
+            "path": "packages/api/package.json",
+            "digest": null
+          },
+          {
+            "path": "pnpm-workspace.yaml",
+            "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k5",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 31,
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "text": "model: { type: 'string' },",
+            "found": "--model is parsed"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "f1754d26fc0c3e2e47388d1266a22886",
+        "inputsDigest": "2147ccb5b10edde51d15a34a7d0fa999"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "digest": "0193147908b364307f94ce47f52ca6a7"
+          },
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          },
+          {
+            "path": "packages/api/package.json",
+            "digest": null
+          },
+          {
+            "path": "pnpm-workspace.yaml",
+            "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k6",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 32,
+            "path": "apps/api/scripts/harness-smoke.ts",
+            "text": "auth: { type: 'string', default: 'none' },",
+            "found": "--auth is parsed"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "d5c974824750721fddbeafbc22ea1e9d",
+        "inputsDigest": "5da6dfc5c9b96309129a6332bbf22684"
+      },
+      {
+        "reads": [
+          {
+            "path": "package.json",
+            "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k7",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "path": "package.json",
+            "text": "\"check:all\": \"scripts/check-all.sh\"",
+            "found": "the script is there"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "5f37e3d547759a8adcdeaab84b73bf45",
+        "inputsDigest": "c9fc5d63ad9b6a1c640a432a0894ca7e"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k8",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 77,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "text": "// What a harness's own session record says about one run",
+            "found": "`RecordedSession` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "80de849ab2c3b5dd1899542e0f4b9e68",
+        "inputsDigest": "d92364c3ea22e0ee40ac35625f8be8a5"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k9",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 146,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+            "text": "recordedSession?(run: { sessionId: string; cwd: string }): Promise<RecordedSession | null>;",
+            "found": "`recordedSession` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "887ccec50aa15926191a1ff89bfaa74a",
+        "inputsDigest": "5297d8b7c39746c1bb4d2a75ae13f6a6"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k10",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 102,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+            "text": "export const MAX_STORED_USD = 9999.999_999_999_9;",
+            "found": "`MAX_STORED_USD` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "3b4ffc5d472fb54148ce681e605e41c1",
+        "inputsDigest": "624198b5288fddf3ef2d741e6424d61e"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k11",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 27,
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "text": "// Ten decimals: the scale of the columns (Decimal(14,10)), and far below a",
+            "found": "`roundUsd` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "94e557efb661ed2d258d872a1739e664",
+        "inputsDigest": "05906267afffc5ed2c480e09b2666f71"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k12",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 69,
+            "path": "apps/api/src/models/core/domain/request-cost.ts",
+            "text": "// What the session row says the run cost, once its requests are priced: the",
+            "found": "`runCostOf` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "ff55e848e0680888eca5789e8b7f914e",
+        "inputsDigest": "0c8eeefc056c47a649ce429d31d5687d"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+            "digest": "46289b4d50d5a165b186b0f2a87ce00c"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k13",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 65,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+            "text": "// Once per time the session was held. `result` is the provider's terminal",
+            "found": "`FeatureRunRecorder.finish` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "44679066cc11647a287928d558316440",
+        "inputsDigest": "b6bf964d2090a654ac1e3cefd01dd62e"
+      },
+      {
+        "reads": [
+          {
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+            "digest": "73bc068afb590798abde1d8306240cba"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k15",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 39,
+            "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+            "text": "Per-request trace rows and turns are best-effort. Exactly these partial states are kept as they are,",
+            "found": "quoted"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "e4fa624428efe18be9f59696ccac4c78",
+        "inputsDigest": "9315b5c8bb5d4880941a44c53d06a62b"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+            "digest": "fdea24cadead992821da7fe8f203f109"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k17",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 1009,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+            "text": "// The harness's own record of the session, read once, AFTER `settle()` has",
+            "found": "`recordedSessionFor` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "8f791340d35196414042793e04c94d95",
+        "inputsDigest": "329efa5eae51e504327b887e6cf4e163"
+      },
+      {
+        "reads": [
+          {
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "digest": "2ac25622f2d52ba972a082395408c433"
+          }
+        ],
+        "method": "deterministic",
+        "claimId": "k18",
+        "verdict": "holds",
+        "evidence": [
+          {
+            "line": 528,
+            "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "text": "// The requests the session sent, from the harness's session record — the",
+            "found": "`recordedRequests` is declared"
+          }
+        ],
+        "verifier": null,
+        "claimDigest": "703006a1c054726c013c7eb74c0d0f04",
+        "inputsDigest": "1ee1cd171dd5c261051a1b90bbdea13e"
+      }
+    ],
+    "toldParameters": {
+      "detailedDesign": true
+    },
+    "obligationLedger": {
+      "digest": "747bfbe15291f339",
+      "obligations": [
+        {
+          "n": 14,
+          "id": "check.harness-change#14",
+          "text": "**Each difference lands in a declaration or a profile.** The design says, for each per-harness difference the change adds, whether it is a field of the capability declaration or of the launch profile.\n  - The answer is the design's \"Harness impact\" section, with the file it lands in.\n  - A behaviour that differs per harness is never a branch on a harness id (`rule.harness-id-not-branched`).",
+          "level": "must",
+          "title": "Each difference lands in a declaration or a profile",
+          "digest": "456c184e",
+          "evidence": "cite_file",
+          "documentId": "check.harness-change",
+          "documentPath": "_rogo/checklists/harness-change.md",
+          "documentTitle": "Every harness change says what it costs outside itself",
+          "answeredInWork": true
+        },
+        {
+          "n": 8,
+          "id": "check.side-effects#8",
+          "text": "**Every new write is safe to retry.** The design names each write the change adds and where it lands, and says why a second attempt changes nothing.\n  - The answer is the design's \"Side effects\" section.\n  - A change to a workflow says how it is versioned: a `wf.patched` id or a `WORKFLOW_VERSION` bump.\n  - A change that writes nothing answers not applicable.",
+          "level": "must",
+          "title": "Every new write is safe to retry",
+          "digest": "8e7f5e70",
+          "evidence": "cite_file",
+          "documentId": "check.side-effects",
+          "documentPath": "_rogo/checklists/side-effects.md",
+          "documentTitle": "Every operation with side effects says how it fails, retries and is undone",
+          "answeredInWork": true
+        },
+        {
+          "n": 12,
+          "id": "check.observability-design#12",
+          "text": "**A failure of the change will be seen.** The design says, for each way the change can fail in production, how that failure will be seen.\n  - The answer is the design's \"Observability\" section.\n  - The signals that carry it, their names and their fields are the code's (items 1–8).\n  - A presentation-only change names the e2e smoke spec that fails naming the regression.",
+          "level": "must",
+          "title": "A failure of the change will be seen",
+          "digest": "abad2fbb",
+          "evidence": "cite_file",
+          "documentId": "check.observability-design",
+          "documentPath": "_rogo/checklists/observability-design.md",
+          "documentTitle": "Every design says how its change will be seen and proven",
+          "answeredInWork": true
+        },
+        {
+          "n": 1,
+          "id": "arch.code-harness#1",
+          "text": "**A harness is five parts and nothing else.**\n  - Its id in `harnessIdSchema` (`packages/api-schemas/src/agent-execution/agent.ts`).\n  - A `HarnessCapabilities` entry (`agent-execution/core/domain/execution-profile.ts`).\n  - Catalog entries (`agent-execution/core/domain/profile-catalog.ts`).\n  - A runtime folder under `harness-runtimes/<id>/`, if it ships one.\n  - An adapter under `agent-execution/infrastructure/agents/harnesses/<id>/`.",
+          "level": "must",
+          "title": "A harness is five parts and nothing else",
+          "digest": "30422e1f",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 2,
+          "id": "arch.code-harness#2",
+          "text": "**The set of harness ids is written once.** It lives in the shared schemas package and core derives its type from it. Every harness has a capability declaration.\n  - The set is in `@rogo/api-schemas`; `HarnessId` in core is inferred from it.\n  - Every member has a capability declaration, asserted at import.\n  - A package never imports from an app, so the derivation never runs the other way.",
+          "level": "must",
+          "title": "The set of harness ids is written once",
+          "digest": "ac9634e9",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 3,
+          "id": "arch.code-harness#3",
+          "text": "**A change names harness ids in two places.** The change names a harness by id only in that harness's own adapter folder and the composition root. Everywhere else it reads the declaration.\n  - The composition root is `infrastructure/wiring.ts`.\n  - Core validates against the declaration.\n  - The executor, engine, seed, web, schemas, compose files and the deploy recipe read the declaration.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A change names harness ids in two places",
+          "digest": "37e3f1ba",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 4,
+          "id": "arch.code-harness#4",
+          "text": "**One shared driver runs every spawned harness.** A new harness brings a launch profile, never a session or headless runner of its own. Claude Code's SDK adapters are the one standing exception.\n  - A spawned harness is driven over ACP by `harnesses/acp/`.\n  - A `LaunchProfile` holds the command, args, env, per-run files, config options, tool-name map, resume and close capabilities, state dir and provider.",
+          "level": "must",
+          "title": "One shared driver runs every spawned harness",
+          "digest": "0600feab",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 5,
+          "id": "arch.code-harness#5",
+          "text": "**Harness configuration is written fresh for each run.** It goes into the run's temp directory and is removed afterwards. No harness settings file is kept anywhere else.\n  - It is written from the profile, the provider map and the run's cwd.\n  - No harness settings file is tracked in this repo, mounted into a container, or edited in place.\n  - To hold: no `files[]` entry adds a tracked harness settings file, or a compose or Dockerfile mount of one; the spec that writes it per run (under `apps/api/test/`) passes at code review.",
+          "level": "judgement",
+          "title": "Harness configuration is written fresh for each run",
+          "digest": "c4af988c",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 6,
+          "id": "arch.code-harness#6",
+          "text": "**Provider routes are read in one place.** A route is a URL and key pair from the environment, parsed once and handed to the adapters. A child process sees only its own route's key.\n  - The variables are `ROGO_PROVIDER_<ID>_URL` and `ROGO_PROVIDER_<ID>_KEY`.\n  - They are parsed in `models/core/domain/providers/route.ts` alone and handed to adapters as a `Providers` map.\n  - An adapter strips every `ROGO_PROVIDER_*_KEY` from a child's environment and sets back only the one its route names.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Provider routes are read in one place",
+          "digest": "d6f811a1",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 7,
+          "id": "arch.code-harness#7",
+          "text": "**A harness keeps only what resume needs.** What it must keep across a container recreation lives in its own data folder, and only what resume needs. Everything else it writes stays inside the container.\n  - The folder is `$DATA_DIR/harness/<id>/`.\n  - To hold: every path the harness keeps is under `$DATA_DIR/harness/<id>/`, as its launch profile (`apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/launch-profile.ts`) names it; why resume needs it is not judged.",
+          "level": "judgement",
+          "title": "A harness keeps only what resume needs",
+          "digest": "1efd1b67",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 8,
+          "id": "arch.code-harness#8",
+          "text": "**A harness runtime stands on its own.** It is installed, never imported and never bind-mounted, and its install reaches nothing outside.\n  - `harness-runtimes/<id>/` is a self-contained pnpm workspace with its own lockfile and its own `allowBuilds`.\n  - `install.sh` reaches no network, provider or credential.\n  - The folder is found by the marker walk in `agent-execution/infrastructure/agents/harness-root.ts`, never by counting directory levels.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A harness runtime stands on its own",
+          "digest": "5e77a13d",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 9,
+          "id": "arch.code-harness#9",
+          "text": "**Session tools are reached over a private loopback door.** Each session has its own secret path and token. Anything else is answered not found.\n  - The host is `SessionToolHttpHost`: loopback HTTP, one listener per process.\n  - One unguessable path and bearer token per session, compared in constant time.\n  - Anything else is answered 404.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Session tools are reached over a private loopback door",
+          "digest": "e8ca260e",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 10,
+          "id": "arch.code-harness#10",
+          "text": "**A question to the owner waits for the answers.** The call blocks and returns the answers. Only closing or reclaiming an idle session while it waits ends it early, and every host does that the same way.\n  - The call is `awaitOwnerAnswer`.\n  - Only a close or idle reclaim while a call is parked resolves it `pending`, with the open question ids.\n  - Every host — `AcpSession`, `ClaudeSdkInteractiveSession`, the fake and the recorded runner — resolves a parked ask the same way.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A question to the owner waits for the answers",
+          "digest": "b74413d0",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 11,
+          "id": "arch.code-harness#11",
+          "text": "**A submit gate lives in its own tool handler.** There is no hook seam before a tool runs: the gate is the first lines of the tool's own handler. A thrown error is what the model sees.\n  - There is no `PreToolUse` seam.\n  - A thrown error is the model-visible `isError` result.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A submit gate lives in its own tool handler",
+          "digest": "460398da",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 12,
+          "id": "arch.code-harness#12",
+          "text": "**Every harness is always registered.** Registration is unconditional; no environment variable gates a harness into existence.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "Every harness is always registered",
+          "digest": "b4fbd330",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 13,
+          "id": "arch.code-harness#13",
+          "text": "**A session resumes only within its change request.** A session resumes only within its change request's lifetime and on the same worktree.\n  - To hold: the spec that keeps it — named in the detailed design's `verification`, under `apps/api/test/` — exists and passes at code review.",
+          "level": "judgement",
+          "title": "A session resumes only within its change request",
+          "digest": "2b500435",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 14,
+          "id": "arch.code-harness#14",
+          "text": "**Headless Claude Code runs only where assigned.** dsh is the default headless harness; Claude Code runs headless only on a step an assignment names one of its headless profiles for.\n  - The default: `globalDefaultPolicy` in `apps/api/src/agent-execution/core/assignments/global-default-policy.ts`.\n  - The profiles: the `headless-claude-*` entries of `apps/api/src/agent-execution/core/domain/profile-catalog.ts`, on the operator's subscription.",
+          "level": "must",
+          "title": "Headless Claude Code runs only where assigned",
+          "digest": "2f93be5c",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 1,
+          "id": "rule.actor-from-req-actor#1",
+          "text": "`platform/features/middleware/actor.ts` turns what auth verified into `req.actor`; every route the change adds or edits reads the caller through `actorOf(req)`, and the change reads `req.auth` nowhere else.",
+          "level": "non-blocking",
+          "title": "Who is calling comes only from the verified actor",
+          "digest": "70d6ca95",
+          "evidence": "cite_file",
+          "documentId": "rule.actor-from-req-actor",
+          "documentPath": "_rogo/rules/actor-from-req-actor.md",
+          "documentTitle": "Who is calling comes only from the verified actor"
+        },
+        {
+          "n": 6,
+          "id": "std.harness-runtimes-and-launch-profiles#6",
+          "text": "**A bump is its own change.** A new version goes through its own steps, ending at the release gate.\n  - The steps: new version, new lockfile, `pnpm harnesses:verify`, an image rebuild, `pnpm harness:smoke -- --harness <id>`, then the release gate.\n  - If a bump breaks the ACP boundary, the answer is to stay on the pin and treat the bump as its own spike.",
+          "level": "explain",
+          "title": "A bump is its own change",
+          "digest": "6a810b7c",
+          "evidence": "cite_file",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "documentPath": "_rogo/standards/harness-runtimes-and-launch-profiles.md",
+          "documentTitle": "Harness runtimes and launch profiles"
+        },
+        {
+          "n": 7,
+          "id": "std.harness-runtimes-and-launch-profiles#7",
+          "text": "**One file per harness.** A harness's launch profile is one file, with its user-session launcher beside it and nothing else.\n  - The file is `harnesses/<id>/launch-profile.ts`, implementing `LaunchProfile` from `harnesses/acp/launch-profile.ts`.",
+          "level": "explain",
+          "title": "One file per harness",
+          "digest": "58d0da17",
+          "evidence": "cite_file",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "documentPath": "_rogo/standards/harness-runtimes-and-launch-profiles.md",
+          "documentTitle": "Harness runtimes and launch profiles"
+        },
+        {
+          "n": 14,
+          "id": "std.harness-runtimes-and-launch-profiles#14",
+          "text": "**State lives in the harness's own data folder.** The profile names its state folder and the route its tokens came through.\n  - `stateDir(dataDir)` returns `<dataDir>/harness/<id>`.\n  - `provider` names the route the tokens came through, or null when the harness owns its model access.",
+          "level": "explain",
+          "title": "State lives in the harness's own data folder",
+          "digest": "48a300d4",
+          "evidence": "cite_file",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "documentPath": "_rogo/standards/harness-runtimes-and-launch-profiles.md",
+          "documentTitle": "Harness runtimes and launch profiles"
+        },
+        {
+          "n": 3,
+          "id": "arch.observability-framework#3",
+          "text": "**The audit contract only grows.** A change to an event adds a fixture line beside the existing ones and bumps the package version. Facts leave the pipeline only as log lines on stdout.\n  - The contract is `packages/audit-events`.\n  - Fixtures are never edited or deleted.",
+          "level": "explain",
+          "title": "The audit contract only grows",
+          "digest": "cbccf327",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 5,
+          "id": "arch.observability-framework#5",
+          "text": "**Grafana reads only the run audit's views.** It reads Rogo's database only as its own role, through those views.\n  - The role is `grafana_rogo_ro`.\n  - The views are the run audit's views in `run_insights`.\n  - Rule: `rule.grafana-reads-run-audit-only`.",
+          "level": "explain",
+          "title": "Grafana reads only the run audit's views",
+          "digest": "ffaf7fdb",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 8,
+          "id": "arch.observability-framework#8",
+          "text": "**Retention is set per stack.** Logs and traces are kept equally long in Loki and Tempo, always. The run record is kept, and purged only through its own function.\n  - 30 days on prod.\n  - 72 h on local, develop and e2e.",
+          "level": "explain",
+          "title": "Retention is set per stack",
+          "digest": "f42cb873",
+          "evidence": "cite_file",
+          "documentId": "arch.observability-framework",
+          "documentPath": "_rogo/architecture/observability-framework.md",
+          "documentTitle": "The observability framework, the run record and its audit"
+        },
+        {
+          "n": 1,
+          "id": "std.docker-objects-in-a-change-request#1",
+          "text": "**Name it for its change request.** Every Docker object you create carries the CR number and its purpose in its name.\n  - The form is `rogo-cr<N>-<purpose>`, where `<N>` is the CR number: `rogo-cr12-web-check`, `rogo-cr12-gate`.\n  - Never a bare `web`, `test`, or `cr12-…`.",
+          "level": "explain",
+          "title": "Name it for its change request",
+          "digest": "3293c410",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 2,
+          "id": "std.docker-objects-in-a-change-request#2",
+          "text": "**Label it with its stack and change request.** Every way of creating an object carries the labels, in a command and in a compose file alike.\n  - Where: on `docker run`, `docker build` / `docker buildx build`, `docker volume create`, `docker network create`, and under `labels:` (services, `build:`, volumes and networks) in any compose file.\n  - `rogo.stack` is **required** and is always `$ROGO_STACK` from your environment — never typed out, never another stack's.\n  - `rogo.cr` is the CR number.\n  - `rogo.cr-id` and `rogo.repo-id` are the CR's and the repository's ids. Set them when they are in front of you (in your environment or the ticket); leave them off when they are not.\n  - Never guess or copy one from another CR — a wrong id makes the object someone else's.",
+          "level": "explain",
+          "title": "Label it with its stack and change request",
+          "digest": "65c176dd",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 3,
+          "id": "std.docker-objects-in-a-change-request#3",
+          "text": "**Remove what you started before you submit.** You remove it yourself, and you remove only what you started.\n  - With `docker rm -f`, `docker rmi`, `docker volume rm`, `docker network rm`, or `docker compose -p <project> down --volumes --rmi local`.\n  - Never remove an object by a name pattern.\n  - Never touch an object without this stack's `rogo.stack` label.",
+          "level": "explain",
+          "title": "Remove what you started before you submit",
+          "digest": "411164fd",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 4,
+          "id": "std.docker-objects-in-a-change-request#4",
+          "text": "**Scripts a change adds label the same way.** A script or compose file a change adds that creates Docker objects labels them the same way, reading the values from the environment Rogo gives it.\n  - The worked examples: `apps/api/scripts/preview/deploy-local.sh` and `stop-local.sh`.",
+          "level": "explain",
+          "title": "Scripts a change adds label the same way",
+          "digest": "0b28a1b4",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        },
+        {
+          "n": 5,
+          "id": "std.docker-objects-in-a-change-request#5",
+          "text": "**The one exception: an image shared across CRs.** An image tagged by its content serves every CR built from the same inputs, so it carries no labels.\n  - Tagged by its content means a hash over its build's inputs.\n  - It carries no `rogo.*` labels: a per-CR label would make the CR that built it treat it as its leftover while another CR still runs it.\n  - The script's own `stop` removes such an image once no container uses it.\n  - The containers, volumes and networks that use it are labelled as above.",
+          "level": "explain",
+          "title": "The one exception: an image shared across CRs",
+          "digest": "84b0ad5d",
+          "evidence": "cite_file",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "documentPath": "_rogo/standards/docker-objects-in-a-change-request.md",
+          "documentTitle": "Docker objects in a change request"
+        }
+      ]
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [],
+        "replies": [],
+        "results": []
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T22:52:05.884Z",
+          "questions": [
+            {
+              "ref": "check.harness-change#14",
+              "level": "must",
+              "obligationId": "check.harness-change#14"
+            },
+            {
+              "ref": "check.side-effects#8",
+              "level": "must",
+              "obligationId": "check.side-effects#8"
+            },
+            {
+              "ref": "check.observability-design#12",
+              "level": "must",
+              "obligationId": "check.observability-design#12"
+            },
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "judgement",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "rule.actor-from-req-actor#1",
+              "level": "non-blocking",
+              "obligationId": "rule.actor-from-req-actor#1"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#6",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#6"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#7",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#7"
+            },
+            {
+              "ref": "std.harness-runtimes-and-launch-profiles#14",
+              "level": "explain",
+              "obligationId": "std.harness-runtimes-and-launch-profiles#14"
+            },
+            {
+              "ref": "arch.observability-framework#3",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#3"
+            },
+            {
+              "ref": "arch.observability-framework#5",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#5"
+            },
+            {
+              "ref": "arch.observability-framework#8",
+              "level": "explain",
+              "obligationId": "arch.observability-framework#8"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#1",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#1"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#2",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#2"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#3",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#3"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#4",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#4"
+            },
+            {
+              "ref": "std.docker-objects-in-a-change-request#5",
+              "level": "explain",
+              "obligationId": "std.docker-objects-in-a-change-request#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "claim:k1"
+            },
+            {
+              "ref": "claim:k2"
+            },
+            {
+              "ref": "claim:k3"
+            },
+            {
+              "ref": "claim:k4"
+            },
+            {
+              "ref": "claim:k5"
+            }
+          ]
+        }
+      ],
+      "claimVerdicts": [
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k1",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "path": "package.json",
+              "text": "\"check\": \"scripts/check.sh\"",
+              "found": "the script is there"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "8414f8ea3bc63a61b621e5a226c37223",
+          "inputsDigest": "6e1a791b5c0d022d6a81eeece860fa20"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k2",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "path": "package.json",
+              "text": "\"typecheck\": \"pnpm -r typecheck\"",
+              "found": "the script is there"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "6ddab766aa66106b4eb76eba714f0de1",
+          "inputsDigest": "cd6967213158a7e990ff9cb379afdd68"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/package.json",
+              "digest": "4464c27edb80b658c73193385c0f49e5"
+            },
+            {
+              "path": "apps/package.json",
+              "digest": null
+            },
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k3",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "path": "apps/api/package.json",
+              "text": "\"test\": \"vitest run --project default --project isolated ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/api.json}\"",
+              "found": "the script is there"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "079799fe4aeb71ef1b9bef9146415b3f",
+          "inputsDigest": "919c3806f829ec5d627476a14ebf6663"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "digest": "0193147908b364307f94ce47f52ca6a7"
+            },
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            },
+            {
+              "path": "packages/api/package.json",
+              "digest": null
+            },
+            {
+              "path": "pnpm-workspace.yaml",
+              "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k4",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 30,
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "text": "harness: { type: 'string', default: 'dsh' },",
+              "found": "--harness is parsed"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "89dfb4af2ed9eb1d628090c6e0b82247",
+          "inputsDigest": "59d8bcc442cb645a976277fa3544bb9e"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "digest": "0193147908b364307f94ce47f52ca6a7"
+            },
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            },
+            {
+              "path": "packages/api/package.json",
+              "digest": null
+            },
+            {
+              "path": "pnpm-workspace.yaml",
+              "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k5",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 31,
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "text": "model: { type: 'string' },",
+              "found": "--model is parsed"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "f1754d26fc0c3e2e47388d1266a22886",
+          "inputsDigest": "2147ccb5b10edde51d15a34a7d0fa999"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "digest": "0193147908b364307f94ce47f52ca6a7"
+            },
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            },
+            {
+              "path": "packages/api/package.json",
+              "digest": null
+            },
+            {
+              "path": "pnpm-workspace.yaml",
+              "digest": "de37797d4dc756b4b9bb18c9cdbe4550"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k6",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 32,
+              "path": "apps/api/scripts/harness-smoke.ts",
+              "text": "auth: { type: 'string', default: 'none' },",
+              "found": "--auth is parsed"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "d5c974824750721fddbeafbc22ea1e9d",
+          "inputsDigest": "5da6dfc5c9b96309129a6332bbf22684"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "package.json",
+              "digest": "d8f217c6e70d2dd2e614abc94c8472a9"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k7",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "path": "package.json",
+              "text": "\"check:all\": \"scripts/check-all.sh\"",
+              "found": "the script is there"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "5f37e3d547759a8adcdeaab84b73bf45",
+          "inputsDigest": "c9fc5d63ad9b6a1c640a432a0894ca7e"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k8",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 77,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "text": "// What a harness's own session record says about one run",
+              "found": "`RecordedSession` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "80de849ab2c3b5dd1899542e0f4b9e68",
+          "inputsDigest": "d92364c3ea22e0ee40ac35625f8be8a5"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "digest": "fbe86f13f04c94294ec4ac0b3038fb23"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k9",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 146,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+              "text": "recordedSession?(run: { sessionId: string; cwd: string }): Promise<RecordedSession | null>;",
+              "found": "`recordedSession` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "887ccec50aa15926191a1ff89bfaa74a",
+          "inputsDigest": "5297d8b7c39746c1bb4d2a75ae13f6a6"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "digest": "2cb2e8d0bde9934cb9b8a8f704c67cb0"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k10",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 102,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+              "text": "export const MAX_STORED_USD = 9999.999_999_999_9;",
+              "found": "`MAX_STORED_USD` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "3b4ffc5d472fb54148ce681e605e41c1",
+          "inputsDigest": "624198b5288fddf3ef2d741e6424d61e"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k11",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 27,
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "text": "// Ten decimals: the scale of the columns (Decimal(14,10)), and far below a",
+              "found": "`roundUsd` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "94e557efb661ed2d258d872a1739e664",
+          "inputsDigest": "05906267afffc5ed2c480e09b2666f71"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "digest": "1f308c3f681b4fcaa4353522e9c91b3e"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k12",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 69,
+              "path": "apps/api/src/models/core/domain/request-cost.ts",
+              "text": "// What the session row says the run cost, once its requests are priced: the",
+              "found": "`runCostOf` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "ff55e848e0680888eca5789e8b7f914e",
+          "inputsDigest": "0c8eeefc056c47a649ce429d31d5687d"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+              "digest": "46289b4d50d5a165b186b0f2a87ce00c"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k13",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 65,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+              "text": "// Once per time the session was held. `result` is the provider's terminal",
+              "found": "`FeatureRunRecorder.finish` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "44679066cc11647a287928d558316440",
+          "inputsDigest": "b6bf964d2090a654ac1e3cefd01dd62e"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+              "digest": "73bc068afb590798abde1d8306240cba"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k15",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 39,
+              "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md",
+              "text": "Per-request trace rows and turns are best-effort. Exactly these partial states are kept as they are,",
+              "found": "quoted"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "e4fa624428efe18be9f59696ccac4c78",
+          "inputsDigest": "9315b5c8bb5d4880941a44c53d06a62b"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+              "digest": "fdea24cadead992821da7fe8f203f109"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k17",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 1009,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+              "text": "// The harness's own record of the session, read once, AFTER `settle()` has",
+              "found": "`recordedSessionFor` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "8f791340d35196414042793e04c94d95",
+          "inputsDigest": "329efa5eae51e504327b887e6cf4e163"
+        },
+        {
+          "at": "2026-11-08T22:53:21.885Z",
+          "reads": [
+            {
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+              "digest": "2ac25622f2d52ba972a082395408c433"
+            }
+          ],
+          "round": 1,
+          "method": "deterministic",
+          "claimId": "k18",
+          "verdict": "holds",
+          "evidence": [
+            {
+              "line": 528,
+              "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+              "text": "// The requests the session sent, from the harness's session record — the",
+              "found": "`recordedRequests` is declared"
+            }
+          ],
+          "verifier": null,
+          "claimDigest": "703006a1c054726c013c7eb74c0d0f04",
+          "inputsDigest": "1ee1cd171dd5c261051a1b90bbdea13e"
+        }
+      ],
+      "activityRecordId": "98244e5a-2c7f-406e-9e64-7c11656ef92c",
+      "droppedFollowUps": []
+    },
+    "documentConformance": [
+      {
+        "items": [
+          {
+            "n": 14,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "dependencies", "process"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.harness-change"
+      },
+      {
+        "items": [
+          {
+            "n": 8,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["reliability", "persistence", "resilience"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.side-effects"
+      },
+      {
+        "items": [
+          {
+            "n": 12,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S2",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1",
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S4"
+            ],
+            "verified": "checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["observability", "logging", "audit"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3",
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "reason": "No harness-id set or capability declaration changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S1",
+            "locators": [
+              "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3"
+            ],
+            "verified": "checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "reason": "No harness configuration, settings file or per-run-file behavior changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 6,
+            "reason": "Provider parsing, credential isolation and route selection are outside this change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "reason": "The reader adds no kept state and changes no state path or resume behavior.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "reason": "No runtime, install script, workspace, pin or marker-walk change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 9,
+            "reason": "The loopback tool host and its authentication are not changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 10,
+            "reason": "Owner-answer waiting and session close behavior are not changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 11,
+            "reason": "No tool handler, submit gate or permission hook changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 12,
+            "reason": "No registration or environment-gating change.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 13,
+            "reason": "No resume or worktree-lifetime behavior changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 14,
+            "reason": "No harness assignment, default policy or Claude profile changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "dependencies", "integration", "secrets"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "arch.code-harness"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No route or caller-identity handling is added or edited.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["security", "architecture"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.actor-from-req-actor"
+      },
+      {
+        "items": [
+          {
+            "n": 6,
+            "reason": "No runtime version, manifest or lockfile bump is planned.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/plan.yaml#P1.S3",
+            "verified": "checked"
+          },
+          {
+            "n": 14,
+            "reason": "The profile's stateDir and provider fields are not changed.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["conventions", "dependencies", "architecture", "state", "testing"],
+        "evidence": "cite_file",
+        "severity": "advisory",
+        "verified": "checked",
+        "documentId": "std.harness-runtimes-and-launch-profiles"
+      },
+      {
+        "items": [
+          {
+            "n": 3,
+            "reason": "No audit-event contract or audit emission changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "reason": "No Grafana database access, query or view changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "reason": "No retention setting or run-record deletion behavior changes.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["observability", "logging", "audit", "architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "advisory",
+        "verified": "not_checked",
+        "documentId": "arch.observability-framework"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "This look-only plan creates no Docker object, and its developer steps create none.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 2,
+            "reason": "No Docker object creation or compose changes are planned; local operator smoke uses an existing api container.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "No task-owned Docker object is started or left behind.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "reason": "No Docker-creating script or compose file is added.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "reason": "No shared content-addressed image is introduced.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": false,
+        "status": "holds",
+        "concerns": ["conventions", "naming", "reliability", "process"],
+        "evidence": "cite_file",
+        "severity": "advisory",
+        "verified": "not_checked",
+        "documentId": "std.docker-objects-in-a-change-request"
+      }
+    ],
+    "uncoveredRequirementIds": []
+  },
+  "errorMessage": null,
+  "correlationId": "f0684bf1-aede-4cbb-85cd-fecb3f317094",
+  "deliveredSha": "320dd73a37834421d1b1b4b581ba476f9e9aade5",
+  "startedAt": "2026-11-08T22:47:59.702Z",
+  "completedAt": "2026-11-08T22:53:23.069Z",
+  "createdAt": "2026-11-08T22:47:59.705Z",
+  "submitAttempts": 3,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [
+    {
+      "kind": "gate",
+      "codes": ["claim_refuted"],
+      "issues": []
+    }
+  ],
+  "headAtStart": "641eea2d969a60883e2dfa954b2ad7fb14742e93",
+  "timing": {
+    "contextMs": 901,
+    "deliverMs": 1606,
+    "agentLoopMs": 322445
+  },
+  "caps": {
+    "budget": {
+      "tokens": 8,
+      "costUsd": 0.4588732,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-6--release_planner",
+    "stepKey": "default-cr-6--release_planner/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "check.harness-change",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.code-harness",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "subscriptions", "traces"]
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "paths": [
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/features",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/models/features",
+          "apps/api/src/organization/features",
+          "apps/api/src/dispatch/features",
+          "apps/api/src/work-tracking/features",
+          "apps/api/src/platform/features/client-events",
+          "apps/api/src/platform/features/debug",
+          "apps/api/src/platform/features/diagnostics",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/platform/features/notifications",
+          "apps/api/src/platform/features/operator",
+          "apps/api/src/platform/features/reliability",
+          "apps/api/src/platform/features/settings",
+          "apps/api/src/platform/features/system-status",
+          "apps/api/src/platform/features/triage",
+          "apps/api/src/change-requests/features",
+          "apps/api/src/governance/features",
+          "apps/api/src/agent-execution/features",
+          "apps/api/src/shared/features"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "change-requests",
+          "agent-execution",
+          "work-items",
+          "systems",
+          "in-flight",
+          "middleware",
+          "work-order"
+        ]
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "paths": [
+          "harness-runtimes",
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "scripts/harness-runtimes.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.code-harness",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "models", "agents", "assignments", "traces"]
+      }
+    ],
+    "delivered": [
+      {
+        "id": "check.harness-change",
+        "digest": "de54faff",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "01f5859d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "e4a675c5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.code-harness",
+        "digest": "4dfe6961",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "digest": "73999b9c",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "digest": "6bcd2578",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "1757c0f4",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.code-harness",
+        "digest": "b6aa92db",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "d1022f22ef9e9e5a"
+  },
+  "deploySha": "94c469bdb9ff83ff0fc1838b1bf3597b46799cda",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-08T22:53:24.674Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "1d136430-b4d9-4e38-97f2-e339e2645c3c",
+  "runId": "ad1fd1a0-1d7d-475d-8ded-f96a179fe1d2",
+  "seatKey": "main",
+  "seatKind": "single"
+}

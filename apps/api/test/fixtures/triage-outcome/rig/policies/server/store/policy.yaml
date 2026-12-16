@@ -1,0 +1,8 @@
+# Joins the area defined in data/_rogo/policy.yaml: this folder is the code
+# that reads and writes data/db.json.
+functionalArea: keeping-your-data
+# db.ts rewrites data/db.json whole on every save with no version field and no
+# migration (ref.known-limitations); a shape change silently breaks every
+# existing data file, so a person merges it.
+sensitivity: human-required
+risk: medium

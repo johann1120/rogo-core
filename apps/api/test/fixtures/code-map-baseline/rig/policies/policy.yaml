@@ -1,0 +1,13 @@
+# Ledgerly code map — repo-wide defaults.
+#
+# Deliberately NO functionalArea here. A root area would claim every folder,
+# so nothing could ever be unclaimed, and a new capability dropped into a new
+# folder would silently become "the app" instead of getting its own area.
+# Each area declares itself in the folders that hold its code
+# (server/<area>/_rogo/policy.yaml, src/<area>/_rogo/policy.yaml); wiring —
+# server/app.ts, src/main.tsx, src/api/request.ts, the configs — stays
+# unclaimed on purpose. See arch.layering for the layout.
+#
+# What the repo is for: the manual-testing target of the Rogo pipeline, with
+# code kept deliberately trivial (ref.repo-purpose).
+risk: low

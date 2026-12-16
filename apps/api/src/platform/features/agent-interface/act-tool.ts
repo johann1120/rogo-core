@@ -1,0 +1,471 @@
+// The act tools' shared mechanism, for every agent interface (_plans/change-request-agent-interface.md
+// 3.1, 3.4 and Phase 4; _plans/work-tracking-agent-interface.md 3.3–3.5). Plumbing like
+// `platform/features/mcp/`: it imports approvals, the audit and the actor, never a domain. Each
+// interface binds it to its own tool names, its policy and the fields its acted result names the
+// subject by (`actToolsOf`), and declares each tool once with the bound `actTool`:
+//
+//   preflight?(caller, args)
+//       The call-time refusal (a ticket no longer pending, a change request that cannot be
+//       controlled): thrown before anything is gathered, decided or filed — by `run` and by the
+//       catalog's `request` alike (11-rogo-toolsets A2), so a conversation files no card the HTTP
+//       interface would refuse. Never asked at approve: the fingerprint and the service are.
+//   gather(caller, args) → { subject, facts, policyFacts }
+//       Reads the subject now. `facts` is the fingerprint an approval request is made on and an
+//       approved run is compared against; `policyFacts` is what the interface's policy decides on.
+//   admit?(args, gathered)
+//       Throws the refusal a call is answered with before the policy is asked (a call the tool is
+//       not for). Asked at the call alone, never at approve: there the fingerprint covers what it
+//       checks (STALE when it moved).
+//   act(args, { by, audit, executionId, gathered }) → { status, says, output, audited?, refusal?,
+//       again? }
+//       The mutation, through the service its route calls, with the action-audit context.
+//       `audited: true` when the service already wrote the act's `agent` context on its own line;
+//       otherwise the mechanism writes the act's one line, `agent.action_taken`. `refusal` is the
+//       service's code for a refused or failed act, recorded on an approved request's outcome.
+//       `again: true` on an act alone that found its facts moved (or no longer what its policy
+//       decided on): the mechanism gathers and decides again, once, and that second decision
+//       stands — acting alone, or filing the request. The first attempt writes no line.
+//   effectOf?(args, execution) → ApprovalEffect
+//       Whether an approved execution already took effect (recovery asks it); default `not_done`,
+//       for a mutation that is idempotent by its execution id.
+//   describe(args, facts) → the call in words, for the approval page and the `needs_approval`
+//       summary; `facts` is the fingerprint the request was made on.
+//   aloneExecutionId?(args, gathered) → the execution id an act alone runs under; default a new
+//       uuid.
+//
+// Called by a System, the tool gathers, asks the policy and then either
+//   - acts at once, as the operations System (`actorId` → `system:<id>`), with
+//     `ActionAuditContext { decision: 'alone', requestedBy: 'system:<id>', approvedBy: null,
+//     requestId: null, executionId }`, and answers what it did; or
+//   - stores the call (`getApprovalService().request`) and answers `needs_approval` with the link,
+//     plus the policy's reason.
+// A person through a conversation (11-rogo-toolsets, A2) never acts alone: the catalog's `request`
+// files every call, with `requestedBy` `via:<conversationId>:<sub>` and the stored `via`
+// (`{ conversationId, model }`), and the conversation shows it as a card.
+// A person in their editor is asked by the client before every act. The catalog's editor-only
+// `perform` files the same request with `requestedBy` `via:editor:<client>:<sub>` and
+// `via: { editor: client }`, then approves it immediately as that sub through the executor below.
+// The audit is `decision: 'approval'`, `approvedBy: sub`; it is the person's action, including when
+// the System policy would have asked for approval. Conversations still wait for a card click.
+// Approved, the stored call runs through the tool's executor: it gathers again, compares the
+// stored fingerprint (`assertFactsUnchanged`, STALE when it moved), and acts as the requester — the
+// System, or the person through the model with the stored `via` — with `decision: 'approval'`, the
+// approving person, the request id and the claim's execution id. A refusal or failure of the act is a failed request, nothing done, carrying the
+// act's `refusal`. A refusal thrown while gathering again (the subject gone, or no longer the
+// customer's) is a failed request too, nothing done and no audit line, carrying the code the
+// interface's `gatherRefusalOf` names; an interface without one leaves the throw unclassified
+// (the approval asks `effectOf`). The policy is not asked again: the person decided.
+
+import { randomUUID } from 'node:crypto';
+
+import type { NeedsApprovalResult } from '@rogo/api-schemas';
+import type { ZodObject, z } from 'zod';
+import type { ActionAuditContext, ActionVia } from '../../../shared/core/domain/action-audit.js';
+import {
+  actorFromId,
+  actorId,
+  type SystemActor,
+  type ToolCaller,
+} from '../../../shared/core/domain/actor.js';
+import { hasFullAskAccess } from '../../../shared/core/domain/ask-access.js';
+import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
+import type {
+  ApprovalRequest,
+  ApprovalSubject,
+} from '../../core/agent-approvals/ApprovalRequests.port.js';
+import { getApprovalService } from '../../core/agent-approvals/ApprovalService.js';
+import {
+  type ApprovalEffect,
+  type ApprovalExecution,
+  ApprovalExecutionError,
+  type ApprovalExecutor,
+  approvalExecutors,
+  assertFactsUnchanged,
+  registerApprovalExecutor,
+} from '../../core/agent-approvals/executors.js';
+import type { CatalogAct, CatalogActRequested } from '../../core/agent-toolsets/Toolsets.port.js';
+import { agentActionFact } from '../../core/audit/action.js';
+import { emitAudit } from '../../core/ports/AuditEmitter.port.js';
+
+export type PolicyDecision = 'alone' | 'approval';
+
+export interface PolicyVerdict {
+  decision: PolicyDecision;
+  // Why, in a sentence a model passes on.
+  reason: string;
+}
+
+// Every act tool's arguments carry the agent's reason.
+export interface ActArgs {
+  reason: string;
+}
+
+export interface Gathered<PolicyFacts> {
+  subject: ApprovalSubject;
+  // The fingerprint an approval request is made on and an approved run is compared against.
+  facts: Record<string, unknown>;
+  policyFacts: PolicyFacts;
+}
+
+export interface ActContext<PolicyFacts> {
+  // Who acts: the operations System that called the tool (or filed the request), or the person
+  // through a model whose approved request it is (11-rogo-toolsets, A2).
+  by: ToolCaller;
+  audit: ActionAuditContext;
+  executionId: string;
+  // What `gather` read, right before the act.
+  gathered: Gathered<PolicyFacts>;
+}
+
+// What an act did. `refused` and `failed`: nothing took effect.
+export interface ActOutcome {
+  status: 'done' | 'reused' | 'refused' | 'failed';
+  says: string;
+  output: unknown;
+  // True when the service the act called already wrote this act's `agent` context onto its own
+  // audit line — or, for `reused`, did on the first execution. Otherwise the mechanism writes the
+  // act's one line itself: `agent.action_taken`.
+  audited?: boolean;
+  // A refused or failed act: the service's code, as its route answers it.
+  refusal?: string;
+  // An act alone whose facts moved: gather and decide again, once.
+  again?: boolean;
+}
+
+export interface ActToolDefinition<Name extends string, PolicyFacts, S extends ZodObject> {
+  personOnly?(args: z.infer<S>): boolean | Promise<boolean>;
+  name: Name;
+  description: string;
+  input: S;
+  preflight?(caller: ToolCaller, args: z.infer<S>): Promise<void>;
+  gather(caller: ToolCaller, args: z.infer<S>): Promise<Gathered<PolicyFacts>>;
+  admit?(args: z.infer<S>, gathered: Gathered<PolicyFacts>): void;
+  act(args: z.infer<S>, context: ActContext<PolicyFacts>): Promise<ActOutcome>;
+  effectOf?(args: z.infer<S>, execution: ApprovalExecution): Promise<ApprovalEffect>;
+  describe(args: z.infer<S>, facts: Record<string, unknown>): string;
+  aloneExecutionId?(args: z.infer<S>, gathered: Gathered<PolicyFacts>): string;
+}
+
+// What the agent gets back when the tool acted alone, before the interface's subject fields.
+export interface ActedAnswer {
+  status: ActOutcome['status'];
+  decision: 'alone';
+  policy: string;
+  says: string;
+  executionId: string;
+  output: unknown;
+}
+
+// What the agent gets back: the act (with the interface's subject fields), or the request.
+export type ActAnswer<Extra> = (ActedAnswer & Extra) | (NeedsApprovalResult & { policy: string });
+
+export interface ActTool<Name extends string, PolicyFacts, Extra> {
+  readonly name: Name;
+  readonly description: string;
+  readonly input: ZodObject;
+  // The tool as the MCP table runs it (args already parsed by `input`).
+  run(system: SystemActor, args: never): Promise<ActAnswer<Extra>>;
+  // Its approval executor; one object per tool, so registering twice is a no-op.
+  readonly executor: ApprovalExecutor;
+  // The decision alone, for a caller that wants to know without acting.
+  decide(
+    caller: ToolCaller,
+    args: never,
+  ): Promise<{ verdict: PolicyVerdict; gathered: Gathered<PolicyFacts> }>;
+  // The tool as the toolset catalog holds it (_plans/mvp-rework/11-rogo-toolsets.md, R3, A2): the
+  // policy's word and the request after the same preflight `run` makes. Conversations use the
+  // request on their card; an editor's `perform` immediately approves it as the person after the
+  // client's confirmation. Its args are raw (parsed by `input` here).
+  readonly catalog: CatalogAct;
+}
+
+// What an interface binds the mechanism to.
+export interface ActInterface<Name extends string, PolicyFacts, Extra> {
+  policyOf(tool: Name, facts: PolicyFacts): PolicyVerdict;
+  // The fields an acted answer names its subject by (the change request interface's
+  // `changeRequestId`, the work tracking interface's `subject`).
+  resultOf(subject: ApprovalSubject): Extra;
+  // A throw of `gather` at approve that is a refusal, in the words and code its route answers;
+  // null for anything else. Left out, every such throw is unclassified.
+  gatherRefusalOf?(error: unknown): GatherRefusal | null;
+}
+
+export interface GatherRefusal {
+  says: string;
+  refusal: string;
+}
+
+// The act's one audit line, when its service wrote none: `agent.action_taken` with the act's
+// `agent` context and the outcome it had.
+export function auditAct(
+  name: string,
+  subject: ApprovalSubject,
+  audit: ActionAuditContext,
+  outcome: ActOutcome,
+): void {
+  if (outcome.audited === true) return;
+  emitAudit({
+    type: 'agent.action_taken',
+    subject: subject.kind === 'change_request' ? { changeRequestId: subject.id } : {},
+    payload: {
+      tool: name,
+      subject: { kind: subject.kind, id: subject.id },
+      agent: agentActionFact(audit, outcome.status),
+    },
+  });
+}
+
+export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodObject>(
+  bound: ActInterface<Name, PolicyFacts, Extra>,
+  definition: ActToolDefinition<Name, PolicyFacts, S>,
+): ActTool<Name, PolicyFacts, Extra> {
+  type Args = z.infer<S> & ActArgs;
+  const { name } = definition;
+
+  const decide = async (caller: ToolCaller, args: Args) => {
+    const gathered = await definition.gather(caller, args);
+    definition.admit?.(args, gathered);
+    return { verdict: bound.policyOf(name, gathered.policyFacts), gathered };
+  };
+
+  // One decision and what follows it; `again` when the act alone asked to decide again.
+  const attempt = async (
+    system: SystemActor,
+    args: Args,
+    last: boolean,
+  ): Promise<ActAnswer<Extra> | 'again'> => {
+    const { verdict, gathered } = await decide(system, args);
+    const requestedBy = actorId(system);
+    if (verdict.decision === 'approval') {
+      const { result } = await getApprovalService().request({
+        subject: gathered.subject,
+        tool: name,
+        args: { ...args },
+        facts: gathered.facts,
+        reason: args.reason,
+        requestedBy,
+      });
+      return { ...result, policy: verdict.reason };
+    }
+    const executionId = definition.aloneExecutionId?.(args, gathered) ?? randomUUID();
+    const audit: ActionAuditContext = {
+      tool: name,
+      decision: 'alone',
+      reason: args.reason,
+      requestedBy,
+      approvedBy: null,
+      requestId: null,
+      executionId,
+    };
+    const outcome = await definition.act(args, { by: system, audit, executionId, gathered });
+    if (outcome.again === true && !last) return 'again';
+    auditAct(name, gathered.subject, audit, outcome);
+    return {
+      status: outcome.status,
+      decision: 'alone',
+      policy: verdict.reason,
+      says: outcome.says,
+      ...bound.resultOf(gathered.subject),
+      executionId,
+      output: outcome.output,
+    };
+  };
+
+  const run = async (system: SystemActor, args: Args): Promise<ActAnswer<Extra>> => {
+    await definition.preflight?.(system, args);
+    const first = await attempt(system, args, false);
+    if (first !== 'again') return first;
+    const second = await attempt(system, args, true);
+    if (second === 'again') throw new Error('unreachable: the last attempt decides');
+    return second;
+  };
+
+  // The catalog's handle: a System, or a person through a model (see `ActTool.catalog`).
+  const catalog: CatalogAct = {
+    ...(definition.personOnly !== undefined && {
+      personOnly: async (_caller: ToolCaller, raw: unknown) =>
+        definition.personOnly?.(definition.input.parse(raw ?? {})) ?? false,
+    }),
+    perform: async (by, raw) => {
+      if (hasFullAskAccess(by) && !(await catalog.personOnly?.(by, raw))) {
+        const args = definition.input.parse(raw ?? {}) as Args;
+        await definition.preflight?.(by, args);
+        const { gathered } = await decide(by, args);
+        const executionId = randomUUID();
+        const via = viaOf(by);
+        const audit: ActionAuditContext = {
+          tool: name,
+          decision: 'alone',
+          access: 'full',
+          reason: args.reason,
+          requestedBy: actorId(by),
+          approvedBy: null,
+          requestId: null,
+          executionId,
+          ...(via !== null && { via }),
+        };
+        const outcome = await definition.act(args, { by, audit, executionId, gathered });
+        auditAct(name, gathered.subject, audit, outcome);
+        return {
+          status: outcome.status,
+          decision: 'alone',
+          policy: 'This Ask has full access: the person authorized immediate audited acts.',
+          says: outcome.says,
+          ...bound.resultOf(gathered.subject),
+          executionId,
+          output: outcome.output,
+        };
+      }
+      if (by.kind !== 'person_via_model' || by.way !== 'editor') {
+        throw new HttpError(
+          403,
+          'EDITOR_ONLY',
+          'Only a person in their own editor performs an act.',
+        );
+      }
+      const filed = await catalog.request(by, raw);
+      const { request } = await getApprovalService().approve(filed.requestId, by.sub);
+      return {
+        status: request.status,
+        decision: 'approval',
+        requestId: request.id,
+        executionId: request.executionId,
+        ...bound.resultOf(request.subject),
+        result: request.result,
+      };
+    },
+    decide: async (caller, raw) => {
+      const { verdict } = await decide(caller, definition.input.parse(raw ?? {}) as Args);
+      return verdict;
+    },
+    request: async (by, raw): Promise<CatalogActRequested> => {
+      const args = definition.input.parse(raw ?? {}) as Args;
+      await definition.preflight?.(by, args);
+      const { verdict, gathered } = await decide(by, args);
+      const via = viaOf(by);
+      const { result, request, created } = await getApprovalService().request({
+        subject: gathered.subject,
+        tool: name,
+        args: { ...args },
+        facts: gathered.facts,
+        reason: args.reason,
+        requestedBy: actorId(by),
+        ...(via !== null && { via }),
+      });
+      return {
+        status: 'needs_approval',
+        requestId: result.requestId,
+        summary: result.summary,
+        approveUrl: result.approveUrl,
+        policy: verdict.reason,
+        expiresAt: request.expiresAt,
+        created,
+      };
+    },
+  };
+
+  // Gathers again at approve; a refusal the interface classifies is the request's failure.
+  const regather = async (by: ToolCaller, args: Args): Promise<Gathered<PolicyFacts>> => {
+    try {
+      return await definition.gather(by, args);
+    } catch (error) {
+      const refused = bound.gatherRefusalOf?.(error) ?? null;
+      if (refused === null) throw error;
+      throw new ApprovalExecutionError(refused.says, undefined, refused.refusal);
+    }
+  };
+
+  const argsOf = (execution: Pick<ApprovalExecution, 'request'>): Args =>
+    definition.input.parse(execution.request.args) as Args;
+
+  const executor: ApprovalExecutor = {
+    describe: (request) => {
+      const parsed = definition.input.safeParse(request.args);
+      return parsed.success ? definition.describe(parsed.data, request.facts) : name;
+    },
+    run: async (execution) => {
+      const args = argsOf(execution);
+      const by = requesterOf(execution.request);
+      if (by === null) {
+        throw new ApprovalExecutionError(
+          `The request was filed by ${execution.request.requestedBy}, neither a System nor a person through a model; nothing was done.`,
+        );
+      }
+      const gathered = await regather(by, args);
+      assertFactsUnchanged(execution.request.facts, gathered.facts);
+      const audit: ActionAuditContext = {
+        tool: name,
+        decision: 'approval',
+        reason: execution.request.reason,
+        requestedBy: execution.request.requestedBy,
+        approvedBy: execution.approvedBy,
+        requestId: execution.request.id,
+        executionId: execution.executionId,
+        ...(execution.request.via !== null && { via: execution.request.via }),
+      };
+      const outcome = await definition.act(args, {
+        by,
+        audit,
+        executionId: execution.executionId,
+        gathered,
+      });
+      auditAct(name, gathered.subject, audit, outcome);
+      if (outcome.status === 'refused' || outcome.status === 'failed') {
+        throw new ApprovalExecutionError(outcome.says, undefined, outcome.refusal);
+      }
+      return { status: outcome.status, says: outcome.says, output: outcome.output };
+    },
+    effectOf: async (execution) => {
+      if (definition.effectOf === undefined) return { status: 'not_done' };
+      return definition.effectOf(argsOf(execution), execution);
+    },
+  };
+
+  return {
+    name,
+    description: definition.description,
+    input: definition.input,
+    run: (system, args) => run(system, args),
+    executor,
+    decide: (caller, args) => decide(caller, args),
+    catalog,
+  };
+}
+
+// How a person through a model filed a request: the conversation and the session's model, or the
+// editor. Null for a System.
+export function viaOf(caller: ToolCaller): ActionVia | null {
+  if (caller.kind === 'system') return null;
+  return caller.way === 'conversation'
+    ? { conversationId: caller.conversationId, model: caller.model }
+    : { editor: caller.client };
+}
+
+// Who an approved request acts as: the requesting System, the person through their editor, or the
+// person through the conversation with the model the request stored (an id alone carries no
+// model). Null for anyone else — a person's own id.
+export function requesterOf(
+  request: Pick<ApprovalRequest, 'requestedBy' | 'via'>,
+): ToolCaller | null {
+  const by = actorFromId(request.requestedBy);
+  if (by.kind === 'system') return by;
+  if (by.kind !== 'person_via_model') return null;
+  if (by.way === 'editor') return by;
+  const via = request.via;
+  const model = via !== null && 'conversationId' in via ? via.model : null;
+  return { ...by, model };
+}
+
+// Registers each act tool's approval executor on the process's registry — from the composition
+// root and the integration harness, never at import (the harness clears the registry between
+// specs). A tool whose own executor is already registered is skipped; another executor under its
+// name throws, as the registry does.
+export function registerActToolExecutors(
+  tools: readonly { readonly name: string; readonly executor: ApprovalExecutor }[],
+): void {
+  const registry = approvalExecutors();
+  for (const tool of tools) {
+    if (registry.get(tool.name) === tool.executor) continue;
+    registerApprovalExecutor(tool.name, tool.executor);
+  }
+}

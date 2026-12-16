@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Keeps the storage share mounted at /Volumes/rogo on a box that does not hold the drive: at login
+  and every 5 minutes. It is macOS's own mount (`mount volume`, as Finder's Connect to Server), so
+  the password comes from the Keychain item Finder saved at the one connect by hand; an already
+  mounted share is left as is. Filled in at install (scripts/storage/README.md):
+    @SERVER@  mac02's address: its Thunderbolt Bridge address, 10.77.0.2
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.shyfox.rogo.storage-mount</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/osascript</string>
+    <string>-e</string>
+    <string>mount volume "smb://rogo-storage@@SERVER@/rogo"</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>StandardOutPath</key>
+  <string>/dev/null</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/ai.shyfox.rogo.storage-mount.err</string>
+</dict>
+</plist>

@@ -1,0 +1,347 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getIntakeActions } from '../../../src/change-requests/core/ports/IntakeActions.port.js';
+import { getOrgDirectory } from '../../../src/organization/core/ports/OrgDirectory.port.js';
+import { getAreaStore } from '../../../src/product/core/ports/AreaStore.port.js';
+import { getFeatureLinkStore } from '../../../src/product/core/ports/FeatureLinkStore.port.js';
+import { getProductReceipts } from '../../../src/product/core/ports/ProductReceipts.port.js';
+import { ProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
+import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
+import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import {
+  buildTestApp,
+  resetAllPorts,
+  TEST_IDS,
+  type TestHarness,
+} from '../../integration/_setup.js';
+
+let h: TestHarness;
+beforeEach(() => {
+  h = buildTestApp();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetAllPorts();
+});
+const { customerId, productId, projectId, clientId } = TEST_IDS;
+function service() {
+  return new ProductWorkService({
+    org: getOrgDirectory(),
+    areas: getAreaStore(),
+    links: getFeatureLinkStore(),
+    receipts: getProductReceipts(),
+    creator: getWorkItemCreator,
+    reader: getWorkItemReader(),
+    attachments: getAttachments(),
+    intake: getIntakeActions,
+    logger: { warn: vi.fn() },
+  });
+}
+async function input() {
+  const area = await h.product.areas.create({
+    customerId,
+    productId,
+    title: 'Payments',
+    opId: randomUUID(),
+    by: 'ada',
+  });
+  return {
+    customerId,
+    productId,
+    projectId,
+    areaIds: [area.id],
+    opId: randomUUID(),
+    by: { kind: 'person' as const, sub: 'ada' },
+    draft: {
+      kind: 'request' as const,
+      status: 'todo' as const,
+      customerId,
+      clientId,
+      projectIds: [projectId],
+      title: 'Build a part',
+      description: 'A request',
+      functionalAreas: [],
+    },
+    keepAttachmentIds: [] as string[],
+  };
+}
+const once = () => getWorkItemReader().list(customerId, { limit: 100 });
+async function file(owner: { kind: 'product' | 'area' | 'idea'; id: string }) {
+  const attachments = getAttachments();
+  const uploaded = await attachments.upload(
+    { kind: 'person', sub: 'ada' },
+    { customerId, filename: 'proof.txt', contentType: 'text/plain', content: Buffer.from('Proof') },
+  );
+  await attachments.link(customerId, owner, [uploaded.id]);
+  return uploaded.id;
+}
+
+describe('ProductWorkService recovery and scope', () => {
+  it('recovers a committed create with a lost reply without a duplicate work item', async () => {
+    const args = await input();
+    const creator = getWorkItemCreator();
+    const original = creator.create.bind(creator);
+    vi.spyOn(creator, 'create').mockImplementationOnce(async (...values) => {
+      await original(...values);
+      throw new Error('reply lost');
+    });
+    await expect(service().create(args)).rejects.toThrow('reply lost');
+    expect(await once()).toHaveLength(1);
+    const orphan = (await once())[0];
+    const result = await service().create(args);
+    expect(result.id).toBe(orphan?.id);
+    expect(await once()).toHaveLength(1);
+    expect(await h.product.links.getAreas(customerId, result.id)).toMatchObject({
+      productId,
+      areaIds: args.areaIds,
+    });
+  });
+  it.each([
+    'context',
+    'areas',
+    'attachments',
+    'detail',
+    'intake',
+  ] as const)('resumes %s failure with one work item and product association', async (stage) => {
+    const args = await input();
+    if (stage === 'context')
+      vi.spyOn(getFeatureLinkStore(), 'replaceAreas').mockRejectedValueOnce(
+        new Error('interrupted'),
+      );
+    if (stage === 'areas') {
+      const links = getFeatureLinkStore(),
+        original = links.replaceAreas.bind(links);
+      vi.spyOn(links, 'replaceAreas')
+        .mockImplementationOnce((write) => original(write))
+        .mockRejectedValueOnce(new Error('interrupted'));
+    }
+    if (stage === 'attachments')
+      vi.spyOn(getAttachments(), 'link').mockRejectedValueOnce(new Error('interrupted'));
+    if (stage === 'detail')
+      vi.spyOn(getWorkItemReader(), 'detail').mockRejectedValueOnce(new Error('interrupted'));
+    if (stage === 'intake')
+      vi.spyOn(getIntakeActions(), 'start').mockRejectedValueOnce(new Error('interrupted'));
+    await expect(service().create(args)).rejects.toThrow('interrupted');
+    const rows = await once();
+    expect(rows).toHaveLength(1);
+    if (stage === 'areas')
+      expect(await h.product.links.getAreas(customerId, rows[0]?.id ?? '')).toMatchObject({
+        productId,
+        areaIds: [],
+        version: 1,
+      });
+    const result = await service().create(args);
+    expect(await once()).toHaveLength(1);
+    expect(await h.product.links.getAreas(customerId, result.id)).toMatchObject({
+      productId,
+      projectId,
+      areaIds: args.areaIds,
+    });
+    expect(await getIntakeActions().latestFor(customerId, result.id)).not.toBeNull();
+  });
+  it('supports concurrent retries, restart and normalized area/file sets; changed commands are refused', async () => {
+    const args = await input();
+    const [a, b] = await Promise.all([
+      service().create(args),
+      service().create({ ...args, areaIds: [...args.areaIds, ...args.areaIds] }),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect(await once()).toHaveLength(1);
+    expect((await service().create(args)).id).toBe(a.id);
+    for (const changed of [
+      { ...args, areaIds: [] },
+      { ...args, draft: { ...args.draft, title: 'Changed' } },
+      { ...args, keepAttachmentIds: [randomUUID()] },
+    ])
+      await expect(service().create(changed)).rejects.toMatchObject({ code: 'OP_MISMATCH' });
+  });
+  it('does not restart intake when its start committed but the reply was lost', async () => {
+    const args = await input();
+    const actions = getIntakeActions(),
+      original = actions.start.bind(actions);
+    const start = vi.spyOn(actions, 'start').mockImplementationOnce(async (...values) => {
+      await original(...values);
+      throw new Error('reply lost');
+    });
+    await expect(service().create(args)).rejects.toThrow('reply lost');
+    await service().create(args);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+  it('createAndLink files Uncategorized product work without starting intake', async () => {
+    const args = { ...(await input()), areaIds: [] };
+    const start = vi.spyOn(getIntakeActions(), 'start');
+    const item = await service().createAndLink(args);
+    expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({
+      productId,
+      projectId,
+      areaIds: [],
+    });
+    expect(start).not.toHaveBeenCalled();
+  });
+  it('rejects a foreign product, project, customer, area, initiative or mismatched draft execution context before creating', async () => {
+    const args = await input();
+    const foreign = await h.product.areas.create({
+      customerId,
+      productId: randomUUID(),
+      title: 'Other product',
+      opId: randomUUID(),
+      by: 'ada',
+    });
+    const creator = vi.spyOn(getWorkItemCreator(), 'create');
+    for (const changed of [
+      { ...args, productId: randomUUID() },
+      { ...args, projectId: randomUUID() },
+      { ...args, customerId: randomUUID() },
+      { ...args, areaIds: [foreign.id] },
+      { ...args, areaIds: [randomUUID()] },
+    ])
+      await expect(service().create(changed)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      service().create({ ...args, draft: { ...args.draft, kind: 'initiative' } }),
+    ).rejects.toMatchObject({ problems: expect.any(Array) });
+    await expect(
+      service().create({ ...args, draft: { ...args.draft, projectIds: [randomUUID()] } }),
+    ).rejects.toThrow('Use the selected execution project');
+    expect(creator).not.toHaveBeenCalled();
+  });
+  it('offers deduplicated product/selected-area files and copies only confirmed files', async () => {
+    const args = await input(),
+      areaId = args.areaIds[0] ?? '';
+    const selected = await file({ kind: 'product', id: productId });
+    const ignored = await file({ kind: 'area', id: areaId });
+    await getAttachments().link(customerId, { kind: 'area', id: areaId }, [selected]);
+    const choices = await service().attachmentChoices(customerId, productId, args.areaIds);
+    expect(choices.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      [selected, ignored].toSorted((a, b) => a.localeCompare(b)),
+    );
+    const item = await service().createAndLink({
+      ...args,
+      keepAttachmentIds: [selected, selected],
+    });
+    const files = await getAttachments().ofOwner({ kind: 'work_item', id: item.id });
+    expect(files.map((row) => row.id)).toEqual([selected]);
+    expect((await service().createAndLink({ ...args, keepAttachmentIds: [selected] })).id).toBe(
+      item.id,
+    );
+  });
+  it('accepts explicitly confirmed fresh uploads owned by this person and refuses another person’s upload', async () => {
+    const args = await input();
+    const attachments = getAttachments();
+    const own = await attachments.upload(args.by, {
+      customerId,
+      filename: 'draft.txt',
+      contentType: 'text/plain',
+      content: Buffer.from('Draft'),
+    });
+    const other = await attachments.upload(
+      { kind: 'person', sub: 'someone-else' },
+      {
+        customerId,
+        filename: 'other.txt',
+        contentType: 'text/plain',
+        content: Buffer.from('Other'),
+      },
+    );
+    await expect(
+      service().create({
+        ...args,
+        draft: { ...args.draft, attachmentIds: [other.id] },
+        keepAttachmentIds: [other.id],
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const item = await service().createAndLink({
+      ...args,
+      draft: { ...args.draft, attachmentIds: [own.id] },
+      keepAttachmentIds: [own.id],
+    });
+    expect(
+      (await attachments.ofOwner({ kind: 'work_item', id: item.id })).map((file) => file.id),
+    ).toEqual([own.id]);
+  });
+  it('offers the converted idea source while its file relinking is pending', async () => {
+    const args = await input(),
+      areaId = args.areaIds[0] ?? '',
+      ideaId = randomUUID();
+    const area = h.product.memory.state.areas.get(areaId);
+    if (area === undefined) throw new Error('Missing area fixture');
+    h.product.memory.state.areas.set(areaId, { ...area, convertedFromIdeaId: ideaId });
+    const inherited = await file({ kind: 'idea', id: ideaId });
+    const choices = await service().attachmentChoices(customerId, productId, args.areaIds);
+    expect(choices.map((row) => row.id)).toContain(inherited);
+    const item = await service().createAndLink({ ...args, keepAttachmentIds: [inherited] });
+    expect(
+      (await getAttachments().ofOwner({ kind: 'work_item', id: item.id })).map((row) => row.id),
+    ).toEqual([inherited]);
+  });
+  it('refuses files outside confirmed owners, including bypass through draft attachment ids or inline images', async () => {
+    const args = await input();
+    const unselected = await file({ kind: 'area', id: randomUUID() });
+    const creator = vi.spyOn(getWorkItemCreator(), 'create');
+    await expect(
+      service().create({ ...args, keepAttachmentIds: [unselected] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      service().create({ ...args, draft: { ...args.draft, attachmentIds: [unselected] } }),
+    ).rejects.toThrow('Confirm every attachment');
+    await expect(
+      service().create({
+        ...args,
+        draft: { ...args.draft, description: `![file](attachment:${unselected})` },
+      }),
+    ).rejects.toThrow('Confirm every attachment');
+    expect(creator).not.toHaveBeenCalled();
+  });
+  it('refuses missing work or a foreign execution target before editing its area set', async () => {
+    const args = await input(),
+      work = service();
+    const item = await work.createAndLink(args);
+    const edit = {
+      customerId,
+      productId,
+      projectId,
+      workItemId: item.id,
+      areaIds: [],
+      baseVersion: 2,
+      opId: randomUUID(),
+      by: 'ada',
+    };
+    await expect(work.move({ ...edit, workItemId: randomUUID() })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(work.move({ ...edit, projectId: randomUUID() })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(work.move({ ...edit, customerId: randomUUID() })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({
+      areaIds: args.areaIds,
+      version: 2,
+    });
+  });
+  it('edits whole area sets with stale refusal and does not overwrite later edits on create retry', async () => {
+    const args = await input(),
+      work = service();
+    const item = await work.createAndLink(args);
+    const link = await h.product.links.getAreas(customerId, item.id);
+    const edit = {
+      customerId,
+      productId,
+      projectId,
+      workItemId: item.id,
+      areaIds: [],
+      baseVersion: link?.version ?? 0,
+      opId: randomUUID(),
+      by: 'ada',
+    };
+    const empty = await work.move(edit);
+    expect(empty.areaIds).toEqual([]);
+    expect(await work.move(edit)).toEqual(empty);
+    await expect(
+      work.move({ ...edit, opId: randomUUID(), areaIds: args.areaIds }),
+    ).rejects.toMatchObject({ code: 'STALE' });
+    await work.createAndLink(args);
+    expect(await h.product.links.getAreas(customerId, item.id)).toEqual(empty);
+  });
+});

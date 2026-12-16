@@ -1,0 +1,9 @@
+# The `governance` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   components/areas/ — The area picker and the map view.
+#   components/functional-areas/ — The one functional area picker and its chips, over the code map.
+functionalAreas: [governance]
+files:
+  components/: { functionalAreas: [code-map] }

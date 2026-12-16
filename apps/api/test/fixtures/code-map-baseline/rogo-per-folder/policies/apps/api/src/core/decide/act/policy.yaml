@@ -1,0 +1,19 @@
+# Defines `the-act-switches` (_plans/jev/jev-pilots-implementation.md 7.1–7.3): split out of
+# `deciding-with-a-model` (apps/api/src/core/decide/), whose read set it would otherwise push past
+# the code map's bound, as the ledger and the agent-loop checks were. It reads that area's answers
+# (`resolveMode`, `actThresholdFor`) and acts only through its own ports.
+functionalArea: the-act-switches
+name: The act switches
+purpose: >
+  What a decision model's answer may do on its own once a purpose is switched on - one automatic
+  Resume of a park that failed on its own, a gate's still-open items put in front of its reviewer
+  - each only when the purpose is listed in ROGO_DECIDE_ACT and the model that answered has a
+  threshold fitted on its own labels, behind a durable record and a re-check just before it acts.
+  Built and left off: with no purpose listed, nothing here reads or does anything.
+features:
+  - "One automatic Resume of a park that failed on its own, recorded first and re-checked before the signal"
+  - "A gate's items still open from earlier rounds, in front of its reviewer"
+  - "A warning at boot when a purpose is listed to act but cannot"
+# Evidence: when switched on, code here signals a change request's workflow with no person in the
+# loop and changes what a reviewer reads; a mistake acts on its own.
+risk: high

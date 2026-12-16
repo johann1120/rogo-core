@@ -1,0 +1,107 @@
+[
+  {
+    "id": "cr5-cr-p3c1-k01",
+    "kind": "reachable",
+    "statement": "FsConversationFolders is not wired: nothing outside its own file and its spec constructs or calls it.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "FsConversationFolders"
+    },
+    "locators": ["code-review.md:7", "code-review.md:17", "code-review.md:24"],
+    "expected": {
+      "reachable": false
+    },
+    "label": true,
+    "confirmedBy": "`git grep -n FsConversationFolders f1d0bdd8 -- apps packages scripts` matches only FsConversationFolders.ts and apps/api/test/unit/agent-execution/conversation-folders.spec.ts:8,17,21"
+  },
+  {
+    "id": "cr5-cr-p3c1-k02",
+    "kind": "retention",
+    "statement": "If write() is aborted after the rename has published the file, the published destination file is removed (even when that name held a copy before the call).",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "destination"
+    },
+    "locators": ["code-review.md:29", "code-review.md:30", "result.json"],
+    "expected": {
+      "retained": false,
+      "after": "write() is aborted after the rename published the file"
+    },
+    "label": true,
+    "confirmedBy": "FsConversationFolders.ts:79-81 `await rename(temporary, destination); published = true; deadline.throwIfAborted();`; :83-85 `catch (error) { if (published) await rm(destination, { force: true }); throw error; }`"
+  },
+  {
+    "id": "cr5-cr-p3c1-k03",
+    "kind": "retention",
+    "statement": "A published file whose name ends in .part does not survive a later write() of the same name without .part: it is overwritten as that write's temporary file and renamed away.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "`${name}.part` temporary file"
+    },
+    "locators": ["code-review.md:39", "code-review.md:40", "result.json"],
+    "expected": {
+      "retained": false,
+      "after": "a later write() of the same name without the .part suffix"
+    },
+    "label": true,
+    "confirmedBy": "FsConversationFolders.ts:13 FILE_NAME `/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/` admits `abc12345-notes.txt.part`; :73 `const temporary = path.join(folder, `${name}.part`)`; :77 writeFile(temporary, …) overwrites it; :79 rename(temporary, destination); :88 rm(temporary)"
+  },
+  {
+    "id": "cr5-cr-p3c1-k04",
+    "kind": "failure",
+    "statement": "In write(), a failed rename of the temporary file to its destination is rethrown to the caller after the temporary file is removed.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "rename(temporary, destination)"
+    },
+    "locators": ["code-review.md:8"],
+    "expected": {
+      "outcome": "propagates",
+      "within": "FsConversationFolders.write"
+    },
+    "label": true,
+    "confirmedBy": "FsConversationFolders.ts:79 `await rename(temporary, destination);` inside try; :83-85 the catch rethrows (`throw error;`); :86-89 finally removes the temporary"
+  },
+  {
+    "id": "cr5-cr-p3c1-k05",
+    "kind": "can_throw",
+    "statement": "kindRoot can throw: an owner kind outside the attachment owner kind schema is rejected by the schema parse.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "kindRoot"
+    },
+    "locators": ["code-review.md:8"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "FsConversationFolders.ts:21-23 `return path.join(this.dataDir, 'conversation-files', attachmentOwnerKindSchema.parse(kind));` — a zod parse throws on an unknown kind"
+  },
+  {
+    "id": "cr5-cr-p3c1-k06",
+    "kind": "can_throw",
+    "statement": "remove() cannot fail: it only runs rm with force: true on the owner's folder.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "remove"
+    },
+    "locators": ["FsConversationFolders.ts:93-95"],
+    "expected": false,
+    "label": false,
+    "confirmedBy": "FsConversationFolders.ts:93-95 remove → this.exclusive(owner, …); :34 exclusive calls folderOf, and :26 folderOf `if (!UUID.test(owner.id)) throw new Error('not a conversation owner uuid');` so remove rejects for a non-uuid owner id"
+  },
+  {
+    "id": "cr5-cr-p3c1-k07",
+    "kind": "retention",
+    "statement": "When write() fails (the copy or the rename throws, or the deadline aborts it), its `<name>.part` temporary file is left in the conversation folder.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/disk/conversation-files/FsConversationFolders.ts",
+      "symbol": "`${name}.part` temporary file"
+    },
+    "locators": ["FsConversationFolders.ts:73"],
+    "expected": {
+      "retained": true,
+      "after": "write() fails or is aborted"
+    },
+    "label": false,
+    "confirmedBy": "FsConversationFolders.ts:86-89 `} finally { // Await the write itself before cleanup … await rm(temporary, { force: true }); }` runs on every exit of the try at :76-85"
+  }
+]

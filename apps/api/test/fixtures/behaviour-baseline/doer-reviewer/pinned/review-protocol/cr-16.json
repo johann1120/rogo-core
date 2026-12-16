@@ -1,0 +1,2837 @@
+{
+  "request_intake.c1": {
+    "contractId": "request_intake@1",
+    "protocol": null
+  },
+  "design_triage.r1-c1": {
+    "contractId": "design_triage@1",
+    "protocol": null
+  },
+  "solution_architect.r1-c1-m1": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "The Grok adapter reads each usage.json turn into a model request carrying its own estimated price, and shared pricing keeps that price.",
+        "rejected": [
+          "Leave Grok on session totals",
+          "Map turns, ignore Grok's ticks",
+          "A capability flag for harnesses that price themselves",
+          "Sum ticks into the run's own cost"
+        ],
+        "reason": "Leave Grok on session totals: It leaves the requirement undone: every Grok run stays unpriced and per-turn tokens stay invisible. Map turns, ignore Grok's ticks: The owner's decision (ED3) and R2 require Grok's non-zero reported cost to survive priceRun. It leaves a Grok model without a snapshot row unpriced, which the kept ticks avoid. A capability flag for harnesses that price themselves: The request's own cost and source already identify a reported price, so a capability adds plumbing through four callers and touches the declaration for no extra safety. The chosen predicate also needs the s"
+      },
+      {
+        "choice": "Grok's non-zero turn cost is kept as estimated: The Grok reader turns a valid non-zero costUsdTicks into the request's cost at 10^10 ticks per USD, rounded to ten decimals, with source estimated. Zero, missing, invalid or out-of-range ticks give no reported price, and the request is priced by the ex",
+        "rejected": [],
+        "reason": "R2 and the owner's answer (ED3) settle that a non-zero costUsdTicks on a SuperGrok run is the plan's notional price, not a charge. Zero or missing ticks would otherwise read as free. The value is written to model_requests and agent_sessions, so it outlives a code revert."
+      },
+      {
+        "choice": "Shared pricing keeps a reported subscription price: On a subscription run, a request that arrives with a positive, finite, in-range cost and source estimated is kept as it is. Only the other requests go to the pricer, and answers merge back by original position. Under api_key or none, every request ",
+        "rejected": [],
+        "reason": "priceRun today overwrites every request's cost and source with the pricer's answer, and returns null when no pricer is wired or the pricer throws, leaving the run's own figure. Shared pricing must not branch on a harness id, and api_key and unauthenticated behaviour must not change."
+      },
+      {
+        "choice": "Grok requests through the recorded session: Keep all usage.json parsing in the Grok adapter. recordedSession returns usage and requests together, returns requests even when the session totals are absent, and returns null only when neither is readable. No shared ACP code changes, and resume stays non",
+        "rejected": [],
+        "reason": "The Grok launch profile already implements recordedSession, returning usage and an empty request list. The shared headless runner and the hosted session already carry that list into priceRun and the trace store. dm-15-recorded-session-pricing did the same for Codex."
+      },
+      {
+        "choice": "Grok turns map to requests only when consistent: Map each valid turn to one request in array order and leave null every fact the turn does not record. If any turn is invalid, or the valid turns' tokens differ from the session totals, return no requests, keep the totals, and log the mismatch. The scr",
+        "rejected": [],
+        "reason": "No usage.json with real turns exists in the repo. The current spec uses an empty turns array. A malformed or missing turn would make the request sum a partial bill that reads as the whole, which request-cost's rules forbid. dm-15-null-start-timing already handles requests with no start."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative _lead",
+      "narrative turn-mapping",
+      "narrative reader-failures",
+      "narrative recorded-session-boundary",
+      "narrative price-preservation",
+      "narrative pricing-failures",
+      "narrative persistence-and-rollback",
+      "narrative session-modes",
+      "narrative harness-impact",
+      "narrative proof-and-scope",
+      "component P1",
+      "component P2",
+      "component P3",
+      "decision DD1",
+      "decision DD2",
+      "decision DD3",
+      "decision DD4",
+      "alternative do-nothing",
+      "alternative reprice-from-snapshot",
+      "alternative capability-flag",
+      "alternative whole-run-ticks"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "solution_architect.r1-c1-m2-failed": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Return Grok turns and their estimates through recorded-session accounting, then preserve qualifying subscription reports before fallback pricing.",
+        "rejected": [
+          "Keep session totals only",
+          "Move report preservation into the pricer",
+          "Require an entirely valid record"
+        ],
+        "reason": "Keep session totals only: Fails both the four-request accounting requirement and preservation of Grok's reported cost. Move report preservation into the pricer: Reported evidence must remain usable when no pricer exists or its fallback work throws, which belongs at the final accounting boundary. Require an entirely valid record: Explicit completeness retains useful observed facts while preserving honest whole-run accounting on damaged records."
+      },
+      {
+        "choice": "Keep valid subscription request estimates: Preserve only subscription requests with a finite positive persistable USD cost and source estimated. Price the other requests as a positional subset and merge by original position. Preserve reports even when fallback pricing is missing or fails.",
+        "rejected": [],
+        "reason": "R2 requires reported tick costs to survive shared pricing, while API-key and unauthenticated requests must retain existing charging behavior."
+      },
+      {
+        "choice": "Carry incomplete request accounting explicitly: Carry an optional harness-neutral request-accounting completeness fact through recorded-session, headless result, hosted request recording and final pricing. Explicit incompleteness forbids using the subset sum as the session cost and keeps the existin",
+        "rejected": [],
+        "reason": "Keeping valid turns from a damaged or mismatched usage record can otherwise produce a fully priced subset that is mistaken for the whole session."
+      },
+      {
+        "choice": "Establish turn mapping from real evidence: Keep parsing in the existing Grok adapter and return usage with requests through its recorded-session callback. Require the detailed design to establish mapping from a scrubbed four-turn local recording before implementation. Keep unavailable attribution an",
+        "rejected": [],
+        "reason": "The checked-in Grok test has session totals and an empty turns array, so it proves neither per-turn schema nor model, prompt, timestamp or tick representation."
+      },
+      {
+        "choice": "Represent unknown prompts without fabrication: Reserve prompt index zero for unknown attribution, with positive indices remaining one-based observed prompt order. Use zero only when neither the record nor an observed prompt boundary identifies the prompt. Do not infer a user prompt from model-turn o",
+        "rejected": [],
+        "reason": "The existing stored prompt index is an integer and documented as one-based. A Grok usage turn may contain no evidence linking it to an ACP user prompt."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative turn-accounting",
+      "narrative recorded-boundary",
+      "narrative pricing-policy",
+      "narrative persistence-and-rollback",
+      "narrative harness-impact",
+      "narrative evidence-prerequisites",
+      "narrative area-coverage",
+      "component P1",
+      "component P2",
+      "component P3",
+      "component P4",
+      "component P5",
+      "decision cr16-reported-estimates",
+      "decision cr16-record-completeness",
+      "decision cr16-evidence-boundary",
+      "decision cr16-unknown-prompt",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "solution_architect.r1-c1-m2": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Return Grok turn requests and preserve their valid subscription estimates before pricing the remaining requests.",
+        "rejected": [
+          "Keep session totals only",
+          "Reprice every turn by rates",
+          "Reject inconsistent request batches",
+          "Declare report-preservation capability"
+        ],
+        "reason": "Keep session totals only: It leaves both requested behaviors unimplemented. Reprice every turn by rates: It contradicts the owner's requirement that valid reported prices survive with or without rates. Reject inconsistent request batches: Explicit completeness retains useful requests without misrepresenting the session total. Declare report-preservation capability: The request's existing provenance and run authentication express the required policy without another capability."
+      },
+      {
+        "choice": "Keep valid subscription request estimates: Preserve a request only for subscription auth, estimated provenance and finite positive USD representable at existing storage precision. Price the remaining ordered subset and merge by original position. Keep reports when fallback pricing is unavailable or ",
+        "rejected": [],
+        "reason": "Grok reports notional subscription costs, and shared final pricing currently overwrites every request price. Filtering a fallback batch also changes positional correspondence."
+      },
+      {
+        "choice": "Carry request accounting completeness: Carry optional harness-neutral accounting completeness through recorded-session results, shared ACP transport, finalization and final pricing. Explicit incompleteness disables the request-sum candidate and keeps the independent whole-run fallback.",
+        "rejected": [],
+        "reason": "Valid turns from a damaged record remain useful, but a fully priced subset must not become the entire session cost."
+      },
+      {
+        "choice": "Require observed Grok turn evidence: Keep parsing in the Grok adapter behind its existing recorded-session callback. Require a scrubbed four-turn local recording from the pinned runtime before detailed mapping is approved. Retain valid requests without totals and leave unsupported facts unknown.",
+        "rejected": [],
+        "reason": "The current Grok example proves only session totals and an empty turns array. It establishes no populated-turn schema, prompt identity, per-turn timing or numeric tick encoding."
+      },
+      {
+        "choice": "Reserve zero for unknown prompts: Use zero for unknown prompt attribution and positive indices for first-seen observed prompt identities. Document this alongside harness-reported estimated costs in the shared request contract.",
+        "rejected": [],
+        "reason": "The shared request contract and existing storage require an integer prompt index, but model-turn order alone does not establish which user prompt a request answered."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative turn-mapping",
+      "narrative reader-failures",
+      "narrative recorded-boundary",
+      "narrative price-preservation",
+      "narrative persistence-and-rollback",
+      "narrative harness-impact",
+      "narrative detailed-design-prerequisites",
+      "narrative functional-area-obligations",
+      "component P1",
+      "component P2",
+      "component P3",
+      "component P4",
+      "component P5",
+      "decision cr16-preserve-reported-estimates",
+      "decision cr16-carry-completeness",
+      "decision cr16-observed-turn-boundary",
+      "decision cr16-unknown-prompt-index",
+      "alternative A0",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "solution_architect.r1-c1-consolidator": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "The Grok adapter reads each usage.json turn into a model request carrying its own estimated price, and shared pricing keeps that price instead of overwriting it.",
+        "rejected": [
+          "Do nothing",
+          "Carry accounting completeness through shared ACP",
+          "A capability flag marks harnesses that report cost",
+          "Keep reported prices inside the route pricer"
+        ],
+        "reason": "Do nothing: It leaves the requirement undelivered: Grok runs stay unpriced and R1 and R2 are not met. The later E-18 change requests depend on Grok requests existing. Carry accounting completeness through shared ACP: It widens a Grok-only gap into a shared contract change across every recording path, for a case not yet observed. Filing no requests on an inconsistent record achieves the same guarantee, no partial sum read as complete, inside the Grok folder. If the fixture or production shows inconsistency is common, this can be added later without undoing the chosen design. A capability flag m"
+      },
+      {
+        "choice": "Grok's non-zero turn cost is kept as estimated: The Grok reader turns a valid non-zero costUsdTicks into the request's cost at 10^10 ticks per USD, rounded to ten decimals, with source estimated. Zero, missing, invalid or out-of-range ticks give no reported price and the request goes to subscription",
+        "rejected": [],
+        "reason": "R2 and the owner's ED3 settle that a non-zero costUsdTicks on SuperGrok is the plan's notional price. Filed estimates survive a revert in existing request and session rows."
+      },
+      {
+        "choice": "Shared pricing keeps a reported subscription price: On a subscription run, a request arriving with a finite, positive, in-range cost and source estimated is kept. Only the others go to the pricer, merged back by saved original position. Kept prices survive an absent, throwing or short pricer; runCos",
+        "rejected": [],
+        "reason": "priceRun overwrites every price, and R2-AC2 forbids replacing a reported price. The rule must be harness-neutral and leave api_key and none untouched; its output is filed to request and session rows."
+      },
+      {
+        "choice": "Grok requests through the recorded session: Keep all usage.json parsing in the Grok adapter. recordedSession returns usage and requests together, returns requests even when totals are absent, and null only when neither is readable. No shared ACP code changes and resume stays none.",
+        "rejected": [],
+        "reason": "The Grok launch profile already implements recordedSession, and the shared ACP headless runner and hosted session already carry its request list into pricing."
+      },
+      {
+        "choice": "Grok turns map to requests only when consistent: Capture a scrubbed four-turn fixture first. Map each valid turn to one request in array order, leaving null every fact it does not record. If any turn is invalid or valid turn sums differ from session totals, return the totals, no requests, and log th",
+        "rejected": [],
+        "reason": "The turn shape is unobserved, and a subset of turns would yield a plausible but incomplete session sum. Only a real fixture can settle field names and token inclusion."
+      }
+    ],
+    "claims": [],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative _lead",
+      "narrative turn-mapping",
+      "narrative reader-failures",
+      "narrative recorded-session-boundary",
+      "narrative price-preservation",
+      "narrative pricing-failures",
+      "narrative persistence-and-rollback",
+      "narrative session-modes",
+      "narrative harness-impact",
+      "narrative proof-and-scope",
+      "component P1",
+      "component P2",
+      "component P3",
+      "decision reported-grok-estimate",
+      "decision preserve-subscription-report",
+      "decision grok-recorded-session-boundary",
+      "decision grok-turn-consistency",
+      "alternative A0",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "design_review_l3.r1-c1": {
+    "contractId": "design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#11",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.acp-launch-profile-only#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.actor-from-req-actor#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-config-per-run#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-id-not-branched#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-state-under-data-dir#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.session-tool-host-per-session-token#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "design_triage.r2-c1": {
+    "contractId": "design_triage@1",
+    "protocol": null
+  },
+  "solution_architect.r2-c1-m2": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Extend Grok's recorded-session adapter and shared final pricing to preserve reported estimates with explicit accounting completeness.",
+        "rejected": [
+          "Keep session totals only",
+          "Reprice every turn at rates",
+          "Price inside the Grok runtime"
+        ],
+        "reason": "Keep session totals only: It leaves both R1 and R2 unmet. Reprice every turn at rates: The owner's decision and R2 require reported estimates to survive with or without rates. Price inside the Grok runtime: The adapter seam can supply the accounting while shared final pricing applies one authentication-based precedence policy."
+      },
+      {
+        "choice": "Grok requests use recorded session: Keep Grok interpretation in its adapter and return turn accounting through the launch profile's recordedSession seam, consumed by the shared ACP drivers.",
+        "rejected": [],
+        "reason": "R1 requires per-turn accounting without a second harness implementation. The recorded-session boundary is available (claim:k1), while the actual four-turn source evidence still needs to settle attribution and cache semantics."
+      },
+      {
+        "choice": "Retain reported subscription estimates: For subscription auth only, preserve valid positive reported estimates and price only the remaining requests. Merge without changing request identity, retain known prices on fallback failure, and validate the resulting session total independently.",
+        "rejected": [],
+        "reason": "R2 and the owner's decision require positive reported ticks to survive rate pricing. Shared final pricing presently replaces prices (claim:k2), and its delegated range guard sees only requests supplied to it (claim:k3)."
+      }
+    ],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "The shared launch-profile contract declares a recordedSession extension point.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "LaunchProfile.recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "Shared post-run request pricing is implemented by priceRun.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:34"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "The route request pricer has a withinStoredRange guard.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "RouteRequestPricer.withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "Models core provides the runCostOf whole-run cost rule.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:84"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k5",
+        "statement": "The request pricer declares a maximum stored USD constant.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:111"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k6",
+        "statement": "The accepted trace-persistence decision keeps request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": [],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      },
+      {
+        "id": "k7",
+        "statement": "The shared ACP hosted session exposes recordedRequests.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "AcpSession.recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k8",
+        "statement": "Agent execution defines the shared ModelRequest contract.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "symbol": "ModelRequest"
+        },
+        "locators": ["apps/api/src/agent-execution/core/domain/agent.ts:463"],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative turn-accounting",
+      "narrative validation-and-incomplete-evidence",
+      "narrative reported-and-fallback-pricing",
+      "narrative session-totals-and-limits",
+      "narrative harness-impact",
+      "narrative side-effects",
+      "narrative observability",
+      "narrative evidence-obligations",
+      "narrative area-coverage",
+      "component P1",
+      "component P2",
+      "decision dm-16-grok-recorded-session-seam",
+      "decision dm-16-grok-reported-estimates-take-precedence",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "interface I1",
+      "interface I2",
+      "interface I3",
+      "interface I4"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "solution_architect.r2-c1-m1": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "The Grok adapter turns each usage.json turn into a model request and stamps Grok's positive reported cost on it, and priceRun keeps that price and asks the pricer only for the rest.",
+        "rejected": [
+          "Do nothing",
+          "The request pricer honours reported prices itself",
+          "Always re-price from the snapshot, ignore ticks"
+        ],
+        "reason": "Do nothing: It leaves DW4 undone: Grok runs on a known model stay not priced, which is the problem E-18 exists to remove. The request pricer honours reported prices itself: Reported prices would depend on the pricer being wired and healthy, which QD2 rules out. Pricing a run Grok already priced should not need a pricer at all. Always re-price from the snapshot, ignore ticks: The owner decided, and E-18's ED3 records, that Grok's non-zero reported cost survives pricing as an estimate. R2-AC1 requires 1.2 USD to survive with or without a snapshot rate."
+      },
+      {
+        "choice": "Grok reader turns each usage.json turn into a request: The Grok adapter's reader makes one model request per valid turn in file order and puts it on the existing recordedSession seam. Where a turn's ticks are valid and positive, the reader stamps the request with that cost as estimated. The session ",
+        "rejected": [],
+        "reason": "The Grok profile's recorded session returns the session totals with no requests, and the shared ACP drivers, headless and hosted, already take requests from a recorded session. Grok reports its own notional cost per turn in costUsdTicks (10^10 per USD), and only Grok's adapter knows that format."
+      },
+      {
+        "choice": "Merged-sum range guard demotes fallback estimates first: After merging, priceRun checks the run's total against the stored maximum. If the total is over, the pricer's model-rate estimates are unpriced first. If the reported prices alone are still over, every reported request keeps its own price and ",
+        "rejected": [],
+        "reason": "model_requests.cost_usd and agent_sessions.api_cost_usd are both Decimal(14,10). The pricer's aggregate guard sees only the subset priceRun sends it, so adding the reported prices afterwards can push the session total out of range."
+      },
+      {
+        "choice": "priceRun keeps reported subscription prices, prices the rest: On a subscription run, priceRun keeps a request's own positive, in-range estimated cost and sends only the other requests to the pricer, mapping each answer back to its original position. With every request reported, the pricer is not cal",
+        "rejected": [],
+        "reason": "Today priceRun overwrites every request's cost with the pricer's answer, and it returns nothing when no pricer is wired. R2 needs a price the harness reported to survive. The pricer is shared by every harness and every authentication mode, and its range guard covers only the requests it was given."
+      }
+    ],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "usageOfGrokSession reads only the session block of usage.json, never its turns.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "usageOfGrokSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "The Grok launch profile's recordedSession returns the usage with an empty request list.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:147"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "The ACP headless runner reads a run's requests from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "A hosted session's recording prices its recorded requests through priceRun.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:77"
+        ],
+        "kind": "reachable",
+        "expected": {
+          "reachable": true,
+          "from": "FeatureRunRecorder.finish"
+        }
+      },
+      {
+        "id": "k5",
+        "statement": "priceRun returns nothing when no pricer is wired or there are no requests, and otherwise gives every request the pricer's answer.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:36",
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k6",
+        "statement": "priceRun never throws: a failed pricer is logged and returns null.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:68"],
+        "kind": "can_throw",
+        "expected": false
+      },
+      {
+        "id": "k7",
+        "statement": "The pricer's aggregate range guard sums only the prices of the call it was given.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k8",
+        "statement": "The largest stored cost is MAX_STORED_USD, the Decimal(14,10) limit of model_requests.cost_usd and agent_sessions.api_cost_usd.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k9",
+        "statement": "runCostOf is the requests' sum when every one is priced, otherwise the harness's whole-run figure.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k10",
+        "statement": "Grok's capability declaration names subscription as its only authentication mode and is not USD-metered.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "symbol": "usdMetered"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:350",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:353"
+        ],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative how-a-grok-turn-becomes-a-request",
+      "narrative grok-s-reported-price",
+      "narrative pricerun-reported-first-pricer-for-the-rest",
+      "narrative range-after-merging",
+      "narrative persistence",
+      "narrative harness-impact",
+      "narrative what-the-proof-covers",
+      "component P1",
+      "component P2",
+      "component P3",
+      "decision DD1",
+      "decision DD3",
+      "decision DD2",
+      "alternative A0",
+      "alternative A1",
+      "alternative A2",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "interface I1",
+      "interface I2",
+      "interface I3",
+      "interface I4"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "solution_architect.r2-c1-consolidator": {
+    "contractId": "solution_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "The Grok adapter turns each usage.json turn into a model request carrying Grok's positive reported cost, and shared priceRun keeps that price on subscription runs and asks the pricer only for the rest.",
+        "rejected": [
+          "Do nothing",
+          "Completeness flag on the shared request contract",
+          "The request pricer keeps reported prices",
+          "Report Grok ticks as the whole-run figure"
+        ],
+        "reason": "Do nothing: It fails both requirements of this change request. The Epic needs Grok's runs priced per turn for plan value. Completeness flag on the shared request contract: All-or-nothing on malformed turns gives the same safety — no partial sum as total — without a shared contract change. Malformed Grok files are not observed; a contract change for them is speculative scope. The request pricer keeps reported prices: Reported prices must survive a missing or failed pricer, which only priceRun can guarantee. The non-goal is leaving the request pricer and its rates unchanged. Report Grok ticks as"
+      },
+      {
+        "choice": "Grok turns become requests via recordedSession: The Grok adapter's reader makes one request per turn in file order, grounded in the real fixture, stamps positive ticks as estimated, and returns them on the existing recordedSession seam; any malformed turn falls the file back to today's totals-only o",
+        "rejected": [],
+        "reason": "Grok's recorded session returns an empty request list while both ACP drivers already consume recorded requests; turn semantics are known only from a real fixture, and a skipped malformed turn would let a partial sum read as complete."
+      },
+      {
+        "choice": "priceRun keeps reported subscription prices: On subscription runs priceRun keeps a request's own positive, in-range estimated cost, prices only the rest and maps answers back by position; with every request reported the pricer is not called; on api_key and none runs harness-set prices are cleared an",
+        "rejected": [],
+        "reason": "The owner decided positive costUsdTicks are a notional estimate, but priceRun overwrites every request's price with the pricer's answer."
+      },
+      {
+        "choice": "Merged total range guard demotes fallbacks first: After merging, priceRun checks the run total against the stored maximum; model-rate estimates are unpriced first, and if reported prices alone still exceed it each request keeps its price and the session cost becomes null, each logged with a reason c",
+        "rejected": [],
+        "reason": "The pricer's aggregate guard sees only the subset it priced, so reported plus fallback prices can exceed the Decimal(14,10) session column."
+      }
+    ],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "usageOfGrokSession reads only the session block of usage.json, never its turns.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "usageOfGrokSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "The Grok launch profile's recordedSession returns the usage with an empty request list.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:147"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "The shared launch-profile contract declares an optional recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "LaunchProfile.recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "The ACP headless runner reads a run's requests from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k5",
+        "statement": "The shared ACP hosted session exposes recordedRequests, read from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "AcpSession.recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k6",
+        "statement": "A hosted session's recording prices its recorded requests through priceRun.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:77"
+        ],
+        "kind": "reachable",
+        "expected": {
+          "reachable": true,
+          "from": "FeatureRunRecorder.finish"
+        }
+      },
+      {
+        "id": "k7",
+        "statement": "priceRun returns nothing when no pricer is wired or there are no requests, and otherwise gives every request the pricer's answer.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:36",
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k8",
+        "statement": "The pricer's aggregate range guard sums only the prices of the call it was given.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k9",
+        "statement": "The largest stored cost is MAX_STORED_USD, the Decimal(14,10) limit of model_requests.cost_usd and agent_sessions.api_cost_usd.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k10",
+        "statement": "runCostOf is the requests' sum when every one is priced, otherwise the harness's whole-run figure.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k11",
+        "statement": "Grok's capability declaration names subscription as its only authentication mode and is not USD-metered.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "symbol": "usdMetered"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:350",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:353"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k12",
+        "statement": "Agent execution defines the shared ModelRequest contract, which this design leaves unchanged.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "symbol": "ModelRequest"
+        },
+        "locators": ["apps/api/src/agent-execution/core/domain/agent.ts:463"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k13",
+        "statement": "The accepted trace-persistence decision keeps request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": [],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      }
+    ],
+    "parts": [
+      "altitude",
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "mapProposal",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "risks",
+      "assumptions",
+      "openQuestions",
+      "notAddressed",
+      "mustCoverEcho",
+      "depth",
+      "narrative how-a-grok-turn-becomes-a-request",
+      "narrative validation-and-incomplete-files",
+      "narrative grok-s-reported-price",
+      "narrative pricerun-reported-first-pricer-for-the-rest",
+      "narrative range-after-merging",
+      "narrative persistence-and-side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative what-the-proof-covers",
+      "component P1",
+      "component P2",
+      "component P3",
+      "decision grok-turn-requests",
+      "decision keep-reported-subscription-prices",
+      "decision merged-range-guard",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3",
+      "alternative A4",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "interface I1",
+      "interface I2",
+      "interface I3",
+      "interface I4"
+    ],
+    "whatChangedSinceBefore": [
+      "context",
+      "goals",
+      "nonGoals",
+      "approach",
+      "highLevel",
+      "functionalAreas",
+      "derivedRequirements",
+      "risks",
+      "assumptions",
+      "documentConformance",
+      "mustCoverEcho",
+      "weakestPoints",
+      "readyCheck",
+      "narrative how-a-grok-turn-becomes-a-request",
+      "narrative validation-and-incomplete-files",
+      "narrative grok-s-reported-price",
+      "narrative pricerun-reported-first-pricer-for-the-rest",
+      "narrative range-after-merging",
+      "narrative persistence-and-side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative what-the-proof-covers",
+      "narrative _lead",
+      "narrative turn-mapping",
+      "narrative reader-failures",
+      "narrative recorded-session-boundary",
+      "narrative price-preservation",
+      "narrative pricing-failures",
+      "narrative persistence-and-rollback",
+      "narrative session-modes",
+      "narrative proof-and-scope",
+      "component P1",
+      "component P2",
+      "component P3",
+      "decision grok-turn-requests",
+      "decision keep-reported-subscription-prices",
+      "decision merged-range-guard",
+      "decision reported-grok-estimate",
+      "decision preserve-subscription-report",
+      "decision grok-recorded-session-boundary",
+      "decision grok-turn-consistency",
+      "alternative A1",
+      "alternative A2",
+      "alternative A3",
+      "alternative A4",
+      "alternative A0",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "interface I1",
+      "interface I2",
+      "interface I3",
+      "interface I4"
+    ]
+  },
+  "design_review_l3.r2-c1": {
+    "contractId": "design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [],
+    "attestations": [
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.harness-change#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#11",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "arch.code-harness#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.acp-launch-profile-only#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-config-per-run#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-id-not-branched#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.harness-state-under-data-dir#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "rule.session-tool-host-per-session-token#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "solution_architect",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [],
+      "verdict": "approve"
+    }
+  },
+  "detailed_design.r2-c1-m2": {
+    "contractId": "detailed_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "usageOfGrokSession extracts session input/output/cache totals and does not read turns.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "usageOfGrokSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "The Grok profile's recordedSession returns usage with an empty request list.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:147"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "LaunchProfile declares recordedSession with sessionId and cwd as its callback input.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "The headless recordedSessionFor method delegates to the profile callback and catches read failures.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k5",
+        "statement": "AcpSession.recordedRequests delegates to the profile callback and returns requests with the route.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "AcpSession.recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k6",
+        "statement": "priceRun is reached from FeatureRunRecorder.finish.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:34",
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:77"
+        ],
+        "kind": "reachable",
+        "expected": {
+          "reachable": true,
+          "from": "FeatureRunRecorder.finish"
+        }
+      },
+      {
+        "id": "k7",
+        "statement": "BaseAgent's withPricedSession passes requests to priceRun and applies the returned requests and session cost.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+          "symbol": "withPricedSession"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/base-agent.ts:306"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k8",
+        "statement": "priceRun maps the pricer's answer at each array position onto a request's cost fields.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k9",
+        "statement": "runCostOf uses the complete request sum or falls back to harnessCost.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k10",
+        "statement": "roundUsd rounds USD to ten decimal places.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "roundUsd"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:31"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k11",
+        "statement": "RouteRequestPricer exports MAX_STORED_USD.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k12",
+        "statement": "RequestPrice declares only costUsd and costSource, without model-rate versus route-rate provenance.",
+        "subject": {
+          "path": "apps/api/src/models/core/ports/ModelRequestPricer.port.ts",
+          "symbol": "RequestPrice"
+        },
+        "locators": ["apps/api/src/models/core/ports/ModelRequestPricer.port.ts:31"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k13",
+        "statement": "RouteRequestPricer.priceOne can return costSource estimated from either model rates or route rates.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "priceOne"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:348"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k14",
+        "statement": "withinStoredRange tracks model-rate positions privately to the pricer call.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k15",
+        "statement": "ModelRequest defines the shared request fields, including optional costUsd and costSource.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "symbol": "ModelRequest"
+        },
+        "locators": ["apps/api/src/agent-execution/core/domain/agent.ts:463"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k16",
+        "statement": "The Grok capability declaration is subscription-only and not USD-metered.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "symbol": "usdMetered"
+        },
+        "locators": ["apps/api/src/agent-execution/core/domain/execution-profile.ts:350"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k17",
+        "statement": "The Grok launch profile stores state under dataDir/harness/grok and uses no per-run files.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "createGrokLaunchProfile"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:106"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k18",
+        "statement": "The accepted persistence decision leaves request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": ["_rogo/decisions/dm-15-trace-persistence-best-effort.md:39"],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      },
+      {
+        "id": "k19",
+        "statement": "PrismaAgentTraceRepository.recordRequests writes a request batch using modelRequest.createMany.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+          "symbol": "PrismaAgentTraceRepository.recordRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts:123"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k20",
+        "statement": "A rejected trace repository request insert is caught and logged inside recordRequests.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts",
+          "symbol": "recordRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts:216"
+        ],
+        "kind": "failure",
+        "expected": {
+          "outcome": "caught_logged",
+          "within": "recordRequests"
+        }
+      },
+      {
+        "id": "k21",
+        "statement": "FeatureRunRecorder.finish uses a finished flag to ignore a repeated finish.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+          "symbol": "FeatureRunRecorder.finish"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67"
+        ],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "summary",
+      "diagrams",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "interfaceChanges",
+      "dataModelChanges",
+      "verification",
+      "openQuestions",
+      "depth",
+      "analyses",
+      "narrative buildability",
+      "narrative grok-reader-and-field-mapping",
+      "narrative recorded-session-interfaces",
+      "narrative reported-price-merge",
+      "narrative merged-range-and-unresolved-provenance",
+      "narrative side-effects",
+      "narrative harness-impact",
+      "narrative observability",
+      "narrative audit-failure-boundary",
+      "narrative area-placement",
+      "narrative verification-and-local-evidence",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "file apps/api/src/agent-execution/core/domain/agent.ts",
+      "file apps/api/test/unit/agent-execution/grok-harness.spec.ts",
+      "file apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+      "file apps/api/test/unit/agent-execution/acp-headless-runner-usage.spec.ts",
+      "file apps/api/test/unit/agent-execution/acp-session.spec.ts",
+      "file apps/api/test/unit/agent-execution/hosted-sessions.spec.ts",
+      "file apps/api/test/fixtures/grok/usage-1.0.46-four-turn.json",
+      "artifact doc:CR-16 local Grok smoke evidence",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "claim k14",
+      "claim k15",
+      "claim k16",
+      "claim k17",
+      "claim k18",
+      "claim k19",
+      "claim k20",
+      "claim k21"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "detailed_design.r2-c1-m1": {
+    "contractId": "detailed_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "usageOfGrokSession reads only the session block of usage.json into a TokenUsage.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "usageOfGrokSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "Grok's recordedSession returns the usage with an empty request list.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:147"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "priceRun returns null when no pricer is wired or there are no requests.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:36"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "priceRun gives every request the pricer's answer at the same index, overwriting costUsd and costSource.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "PricedRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k5",
+        "statement": "A failure of the pricer's price call in priceRun is caught and logged as agent.requests.pricing_failed, and priceRun returns null.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "price"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:68"],
+        "kind": "failure",
+        "expected": {
+          "outcome": "caught_logged",
+          "within": "priceRun"
+        }
+      },
+      {
+        "id": "k6",
+        "statement": "The pricer's aggregate range guard sums only the prices of the call it was given.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k7",
+        "statement": "MAX_STORED_USD is the Decimal(14,10) limit of model_requests.cost_usd and agent_sessions.api_cost_usd.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k8",
+        "statement": "runCostOf is the requests' sum when every one is priced, else the harness's whole-run figure.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k9",
+        "statement": "The hosted recorder prices its recorded requests through priceRun and falls back to the raw requests and harnessCost only when it returns null.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:77",
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:84",
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:103"
+        ],
+        "kind": "reachable",
+        "expected": {
+          "reachable": true,
+          "from": "FeatureRunRecorder.finish"
+        }
+      },
+      {
+        "id": "k10",
+        "statement": "withPricedSession uses priceRun's requests and costUsd when the answer is non-null and leaves the result untouched otherwise.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+          "symbol": "withPricedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts:306",
+          "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts:322"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k11",
+        "statement": "A malformed usage.json is logged as grok.session_usage.malformed with err and path.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "grok.session_usage.malformed"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:58"
+        ],
+        "kind": "fields",
+        "expected": ["err", "path"]
+      },
+      {
+        "id": "k12",
+        "statement": "agent.requests.priced carries route, requests, charged, estimated, free, unpriced, costUsd and durationMs.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "agent.requests.priced"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:54"],
+        "kind": "fields",
+        "expected": [
+          "route",
+          "requests",
+          "charged",
+          "estimated",
+          "free",
+          "unpriced",
+          "costUsd",
+          "durationMs"
+        ]
+      },
+      {
+        "id": "k13",
+        "statement": "RecordedSession holds the run's usage and its requests in send order.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "RecordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:79"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k14",
+        "statement": "The ACP headless runner reads a run's requests from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k15",
+        "statement": "The hosted ACP session exposes recordedRequests, read from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k16",
+        "statement": "The accepted trace-persistence decision keeps request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": [],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      },
+      {
+        "id": "k17",
+        "statement": "ModelRequest is the shared request contract, whose costUsd comment says the harness never prices.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "symbol": "ModelRequest"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/agent.ts:463",
+          "apps/api/src/agent-execution/core/domain/agent.ts:505"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k18",
+        "statement": "The Grok profile resumes no session and keeps its state in its stateDir, <dataDir>/harness/grok.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "stateDir"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:144",
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:146",
+          "apps/api/test/unit/agent-execution/grok-harness.spec.ts:76"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k19",
+        "statement": "Grok's capability declaration names subscription as its only authentication mode and is not USD-metered.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "symbol": "usdMetered"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:350",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:353"
+        ],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "summary",
+      "diagrams",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "interfaceChanges",
+      "dataModelChanges",
+      "verification",
+      "openQuestions",
+      "depth",
+      "analyses",
+      "narrative mechanics",
+      "narrative error-handling",
+      "narrative side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative functional-areas-reached",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "file apps/api/src/agent-execution/core/domain/agent.ts",
+      "file apps/api/test/fixtures/grok/usage-four-turns.json",
+      "file apps/api/test/unit/agent-execution/grok-harness.spec.ts",
+      "file apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+      "file apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "claim k14",
+      "claim k15",
+      "claim k16",
+      "claim k17",
+      "claim k18",
+      "claim k19"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "detailed_design.r2-c1-consolidator": {
+    "contractId": "detailed_design@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "usageOfGrokSession reads only the session block of usage.json into a TokenUsage.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "usageOfGrokSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k2",
+        "statement": "Grok's recordedSession returns the usage with an empty request list.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:147"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k3",
+        "statement": "readGrokSessionUsage reads usage.json under the session dir and returns null when it is absent or unparsable.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "readGrokSessionUsage"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:44"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k4",
+        "statement": "An unparsable usage.json is logged as grok.session_usage.malformed with err and path.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "symbol": "grok.session_usage.malformed"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:58"
+        ],
+        "kind": "fields",
+        "expected": ["err", "path"]
+      },
+      {
+        "id": "k5",
+        "statement": "priceRun returns null when no pricer is wired or there are no requests, and otherwise gives every request the pricer's answer at the same index.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:36",
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k6",
+        "statement": "PricedRun carries the priced requests and a nullable session costUsd.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "PricedRun"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:27"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k7",
+        "statement": "A failure of the pricer's price call in priceRun is caught and logged as agent.requests.pricing_failed, and priceRun returns null.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "price"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:68"],
+        "kind": "failure",
+        "expected": {
+          "outcome": "caught_logged",
+          "within": "priceRun"
+        }
+      },
+      {
+        "id": "k8",
+        "statement": "agent.requests.priced carries route, requests, charged, estimated, free, unpriced, costUsd and durationMs.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "agent.requests.priced"
+        },
+        "locators": ["apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:54"],
+        "kind": "fields",
+        "expected": [
+          "route",
+          "requests",
+          "charged",
+          "estimated",
+          "free",
+          "unpriced",
+          "costUsd",
+          "durationMs"
+        ]
+      },
+      {
+        "id": "k9",
+        "statement": "MAX_STORED_USD is the Decimal(14,10) limit of model_requests.cost_usd and agent_sessions.api_cost_usd.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k10",
+        "statement": "The pricer's aggregate range guard sums only the prices of its own call and unprices only the requests it priced at model rates.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "withinStoredRange"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:317"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k11",
+        "statement": "On a subscription run priceOne tries model rates first, and reaches route rates, also marked estimated, only through a provider with a URL and a key.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "priceOne"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:355",
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:363",
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:377"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k12",
+        "statement": "RequestPrice declares only costUsd and costSource, with no model-rate versus route-rate provenance.",
+        "subject": {
+          "path": "apps/api/src/models/core/ports/ModelRequestPricer.port.ts",
+          "symbol": "RequestPrice"
+        },
+        "locators": ["apps/api/src/models/core/ports/ModelRequestPricer.port.ts:30"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k13",
+        "statement": "runCostOf is the requests' sum when every one is priced, else the harness's whole-run figure.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k14",
+        "statement": "roundUsd rounds USD to ten decimal places, the columns' scale.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "roundUsd"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:29"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k15",
+        "statement": "The hosted recorder prices its recorded requests through priceRun and falls back to the raw requests and harnessCost only when it returns null.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "symbol": "priceRun"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:77",
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:84",
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:103"
+        ],
+        "kind": "reachable",
+        "expected": {
+          "reachable": true,
+          "from": "FeatureRunRecorder.finish"
+        }
+      },
+      {
+        "id": "k16",
+        "statement": "withPricedSession uses priceRun's requests and costUsd when the answer is non-null and leaves the result untouched otherwise.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+          "symbol": "withPricedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts:306",
+          "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts:322"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k17",
+        "statement": "RecordedSession holds the run's usage and its requests in send order.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "RecordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:79"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k18",
+        "statement": "The ACP headless runner reads a run's requests from the launch profile's recordedSession.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k19",
+        "statement": "The hosted ACP session exposes recordedRequests, read from the launch profile's recordedSession, with the route.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k20",
+        "statement": "ModelRequest is the shared request contract, whose costUsd comment says the harness never prices.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+          "symbol": "ModelRequest"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/agent.ts:463",
+          "apps/api/src/agent-execution/core/domain/agent.ts:505"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k21",
+        "statement": "The Grok profile resumes no session and keeps its state in its stateDir, <dataDir>/harness/grok.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "stateDir"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:144",
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k22",
+        "statement": "Grok's capability declaration names subscription as its only authentication mode and is not USD-metered.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "symbol": "usdMetered"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:350",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts:353"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k23",
+        "statement": "The accepted trace-persistence decision keeps request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": [],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      },
+      {
+        "id": "k24",
+        "statement": "FeatureRunRecorder.finish uses a finished flag to ignore a repeated finish.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+          "symbol": "FeatureRunRecorder.finish"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k25",
+        "statement": "The Grok launch profile stores state under dataDir/harness/grok and writes no per-run files.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "symbol": "createGrokLaunchProfile"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts:106"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k26",
+        "statement": "LaunchProfile declares recordedSession with only sessionId and cwd as its callback input.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "summary",
+      "diagrams",
+      "functionalAreas",
+      "droppedFunctionalAreas",
+      "interfaceChanges",
+      "dataModelChanges",
+      "verification",
+      "openQuestions",
+      "depth",
+      "analyses",
+      "narrative mechanics",
+      "narrative error-handling",
+      "narrative side-effects",
+      "narrative observability",
+      "narrative harness-impact",
+      "narrative functional-areas-reached",
+      "narrative panel-choices",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+      "file apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "file apps/api/src/agent-execution/core/domain/agent.ts",
+      "file apps/api/test/fixtures/grok/usage-four-turns.json",
+      "file apps/api/test/unit/agent-execution/grok-harness.spec.ts",
+      "file apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts",
+      "file apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+      "artifact doc:CR-16 local Grok smoke evidence",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "claim k14",
+      "claim k15",
+      "claim k16",
+      "claim k17",
+      "claim k18",
+      "claim k19",
+      "claim k20",
+      "claim k21",
+      "claim k22",
+      "claim k23",
+      "claim k24",
+      "claim k25",
+      "claim k26"
+    ],
+    "whatChangedSinceBefore": null
+  },
+  "detailed_design_review_l3.r2-c1": {
+    "contractId": "detailed_design_review@1",
+    "side": "reviewer",
+    "read": true,
+    "findings": [
+      {
+        "id": "c1",
+        "anchor": "detailed-design#verification",
+        "text": "Name the priced recording path used to collect the smoke artifact’s stored request rows. The artifact promises stored model_requests rows but specifies only a harness smoke invocation. Use the existing hosted recorder (claim:k15) or headless priced-session caller (claim:k16) for that evidence.",
+        "blocking": false,
+        "kind": "note_down",
+        "confidence": "high"
+      }
+    ],
+    "attestations": [
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.harness-change#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#9",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#10",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#11",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#12",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#13",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.acp-launch-profile-only#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-config-per-run#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-id-not-branched#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-state-under-data-dir#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.session-tool-host-per-session-token#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#7",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#14",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4",
+        "assessment": "confirmed"
+      },
+      {
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5",
+        "assessment": "confirmed"
+      }
+    ],
+    "questions": [],
+    "closedRows": [],
+    "findingClaims": null,
+    "ledger": {
+      "findings": [
+        {
+          "id": "c1",
+          "anchor": "detailed-design#verification",
+          "text": "Name the priced recording path used to collect the smoke artifact’s stored request rows. The artifact promises stored model_requests rows but specifies only a harness smoke invocation. Use the existing hosted recorder (claim:k15) or headless priced-session caller (claim:k16) for that evidence.",
+          "blocking": false,
+          "kind": "note_down",
+          "confidence": "high"
+        }
+      ],
+      "verdict": "approve"
+    }
+  },
+  "release_planner.r2-c1": {
+    "contractId": "release_plan@1",
+    "side": "doer",
+    "read": true,
+    "decisions": [
+      {
+        "choice": "Keep all eight design files in one phase.",
+        "rejected": ["Separate reader, profile and shared-pricing phases."],
+        "reason": "The producer and preservation rule form one small tested capability, and the work requires no risk-first or stricter-review boundary."
+      },
+      {
+        "choice": "Use a clearly synthetic fixture initially and require BC1 real local evidence before release.",
+        "rejected": [
+          "Present the synthetic fixture as a captured run.",
+          "Invent a model when the real record omits one."
+        ],
+        "reason": "The detailed review permits synthetic implementation evidence while assigning real confirmation to the requester/operator and requiring an approved interface correction for missing models."
+      },
+      {
+        "choice": "Demote all fallback estimated answers on routed overflow, retaining every reported estimate.",
+        "rejected": ["Add provenance fields to the pricer contract in this CR."],
+        "reason": "This follows the detailed design's conservative guard while preserving the scoped interface; routed model-rate and route-rate estimates cannot be distinguished here."
+      }
+    ],
+    "claims": [
+      {
+        "id": "k1",
+        "statement": "package.json declares the check script.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "check"
+        },
+        "locators": ["package.json:45"],
+        "kind": "command",
+        "expected": {
+          "script": "check"
+        }
+      },
+      {
+        "id": "k2",
+        "statement": "package.json declares the typecheck script.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "typecheck"
+        },
+        "locators": ["package.json:16"],
+        "kind": "command",
+        "expected": {
+          "script": "typecheck"
+        }
+      },
+      {
+        "id": "k3",
+        "statement": "apps/api/package.json declares the test script.",
+        "subject": {
+          "path": "apps/api/package.json",
+          "symbol": "test"
+        },
+        "locators": ["apps/api/package.json:13"],
+        "kind": "command",
+        "expected": {
+          "script": "test"
+        }
+      },
+      {
+        "id": "k4",
+        "statement": "package.json declares the harness:smoke script, whose target accepts --harness.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "harness:smoke"
+        },
+        "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+        "kind": "command",
+        "expected": {
+          "script": "harness:smoke",
+          "flag": "--harness"
+        }
+      },
+      {
+        "id": "k5",
+        "statement": "package.json declares the harness:smoke script, whose target accepts --model.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "harness:smoke"
+        },
+        "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+        "kind": "command",
+        "expected": {
+          "script": "harness:smoke",
+          "flag": "--model"
+        }
+      },
+      {
+        "id": "k6",
+        "statement": "package.json declares the harness:smoke script, whose target accepts --auth.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "harness:smoke"
+        },
+        "locators": ["package.json:78", "apps/api/scripts/harness-smoke.ts:26"],
+        "kind": "command",
+        "expected": {
+          "script": "harness:smoke",
+          "flag": "--auth"
+        }
+      },
+      {
+        "id": "k7",
+        "statement": "package.json declares the check:all script.",
+        "subject": {
+          "path": "package.json",
+          "symbol": "check:all"
+        },
+        "locators": ["package.json:55"],
+        "kind": "command",
+        "expected": {
+          "script": "check:all"
+        }
+      },
+      {
+        "id": "k8",
+        "statement": "RecordedSession is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "RecordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:79"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k9",
+        "statement": "recordedSession is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts",
+          "symbol": "recordedSession"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.ts:146"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k10",
+        "statement": "MAX_STORED_USD is declared in apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "symbol": "MAX_STORED_USD"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts:102"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k11",
+        "statement": "roundUsd is declared in apps/api/src/models/core/domain/request-cost.ts.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "roundUsd"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:29"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k12",
+        "statement": "runCostOf is declared in apps/api/src/models/core/domain/request-cost.ts.",
+        "subject": {
+          "path": "apps/api/src/models/core/domain/request-cost.ts",
+          "symbol": "runCostOf"
+        },
+        "locators": ["apps/api/src/models/core/domain/request-cost.ts:74"],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k13",
+        "statement": "FeatureRunRecorder.finish is declared in apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+          "symbol": "FeatureRunRecorder.finish"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k15",
+        "statement": "The accepted trace-persistence decision keeps per-request rows and turns best-effort.",
+        "subject": {
+          "path": "_rogo/decisions/dm-15-trace-persistence-best-effort.md"
+        },
+        "locators": ["_rogo/decisions/dm-15-trace-persistence-best-effort.md:39"],
+        "kind": "doc_fact",
+        "expected": "Per-request trace rows and turns are best-effort."
+      },
+      {
+        "id": "k17",
+        "statement": "recordedSessionFor is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+          "symbol": "recordedSessionFor"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts:1013"
+        ],
+        "kind": "exists",
+        "expected": true
+      },
+      {
+        "id": "k18",
+        "statement": "recordedRequests is declared in apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts.",
+        "subject": {
+          "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+          "symbol": "recordedRequests"
+        },
+        "locators": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts:531"
+        ],
+        "kind": "exists",
+        "expected": true
+      }
+    ],
+    "parts": [
+      "P1",
+      "P1.S1",
+      "P1.S2",
+      "P1.S3",
+      "P1.S4",
+      "P1.S5",
+      "P1.S6",
+      "summary",
+      "claim k1",
+      "claim k2",
+      "claim k3",
+      "claim k4",
+      "claim k5",
+      "claim k6",
+      "claim k7",
+      "claim k8",
+      "claim k9",
+      "claim k10",
+      "claim k11",
+      "claim k12",
+      "claim k13",
+      "claim k15",
+      "claim k17",
+      "claim k18"
+    ],
+    "whatChangedSinceBefore": null
+  }
+}

@@ -1,0 +1,7 @@
+functionalAreas: [systems]
+# Evidence: it decides who a caller is and what a machine token reaches; a mistake here lets a
+# system read or write outside its customer (`middleware/systems.ts`, the rule
+# `systems-default-deny`).
+risk: medium
+files:
+  actor-resolver.ts: { functionalAreas: [sign-in] }

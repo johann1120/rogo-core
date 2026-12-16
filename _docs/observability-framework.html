@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability framework</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--ground:#F1F3F3;--surface:#FFFFFF;--lane:#E9ECEC;--ink:#14181B;--ink-2:#3F484D;--muted:#5A6268;--line:#C7CCCD;--accent:#C6720B;--accent-soft:#F6E8D3;--shadow:0 1px 2px rgba(20,24,27,.05),0 8px 24px rgba(20,24,27,.06);}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#101314;--surface:#181C1E;--lane:#141819;--ink:#E7EAEA;--ink-2:#B7C1C4;--muted:#93A0A4;--line:#2B3336;--accent:#E9A23F;--accent-soft:#332508;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.28);}}
+:root[data-theme="dark"]{--ground:#101314;--surface:#181C1E;--lane:#141819;--ink:#E7EAEA;--ink-2:#B7C1C4;--muted:#93A0A4;--line:#2B3336;--accent:#E9A23F;--accent-soft:#332508;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.28);}
+*{box-sizing:border-box}
+.layers{border-collapse:collapse;width:100%;font-size:13px}.layers th,.layers td{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.layers th{color:var(--ink-2);font-weight:600}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:"IBM Plex Sans",-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1240px;margin:0 auto;padding:36px 22px 48px;display:flex;flex-direction:column;gap:16px;}
+h1{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-size:clamp(20px,2.6vw,27px);font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.2;}
+h2{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-size:15px;font-weight:600;letter-spacing:.02em;margin:18px 0 0;color:var(--ink-2)}
+.sub{font-family:"IBM Plex Sans",sans-serif;font-size:16px;font-weight:400;color:var(--ink-2);margin:0;max-width:78ch}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;}
+.scroll>svg{display:block;width:100%;height:auto;}
+.wide>svg{min-width:760px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-2);}
+.legend span{display:inline-flex;align-items:center;gap:9px}
+.swatch{width:24px;height:0;border-top-width:2px;border-top-style:solid;display:inline-block}
+.sw-i{border-color:var(--ink-2)}.sw-a{border-color:var(--accent);border-top-style:dashed}.sw-m{border-color:var(--muted);border-top-style:dotted}
+.mk-i{fill:var(--ink-2)}.mk-a{fill:var(--accent)}.mk-m{fill:var(--muted)}
+.lane{fill:var(--lane);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 5}
+.lane-lbl{fill:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.14em}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.box-i{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.7}
+.box-a{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 4}
+.box-m{fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:3 4}
+.chip{fill:var(--lane);stroke:var(--ink-2);stroke-width:1.1}
+.chip-a{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+.ct{fill:var(--ink-2);font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:500}
+.ct-a{fill:var(--accent);font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:500}
+.t{fill:var(--ink);font-family:"IBM Plex Sans Condensed",sans-serif;font-size:14px;font-weight:700}
+.t-a{fill:var(--accent);font-family:"IBM Plex Sans Condensed",sans-serif;font-size:14px;font-weight:700}
+.s{fill:var(--ink-2);font-size:11.5px}
+.s-m{fill:var(--muted);font-size:11.5px}
+.q{fill:var(--ink-2);font-family:"IBM Plex Mono",monospace;font-size:11px}
+.el{fill:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:500}
+.el-a{fill:var(--accent);font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:500}
+.e{stroke:var(--ink-2);stroke-width:1.8;fill:none;marker-end:url(#ai)}
+.e-a{stroke:var(--accent);stroke-width:1.8;fill:none;stroke-dasharray:7 4;marker-end:url(#aa)}
+.e-m{stroke:var(--muted);stroke-width:1.4;fill:none;stroke-dasharray:2 4;marker-end:url(#am)}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+</style></head><body>
+<svg class="defs" aria-hidden="true" width="0" height="0"><defs><marker id="ai" markerWidth="9" markerHeight="9" refX="7.4" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 Z" class="mk-i"/></marker><marker id="aa" markerWidth="9" markerHeight="9" refX="7.4" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 Z" class="mk-a"/></marker><marker id="am" markerWidth="8" markerHeight="8" refX="6.6" refY="4" orient="auto"><path d="M0,0 L7,4 L0,8 Z" class="mk-m"/></marker></defs></svg>
+<div class="wrap">
+<h1>Observability framework</h1>
+<p class="sub">One collector per stack ships every container&rsquo;s logs to Loki, traces go straight to Tempo, Tempo writes its metrics into Prometheus, Grafana reads all of it &mdash; and the audit facts take a second road, to a record the pipeline cannot touch.</p>
+<div class="legend"><span><i class="swatch sw-i"></i> telemetry &mdash; logs, traces, metrics</span><span><i class="swatch sw-a"></i> evidence &mdash; the audit facts and the record</span><span><i class="swatch sw-m"></i> reads</span></div>
+<div class="scroll wide">
+<svg viewBox="0 0 1240 690" role="img" aria-label="Sources (web, api, worker, infrastructure containers) emit logs, spans and audit facts; Alloy collects stdout into Loki; api and worker export spans to Tempo; Tempo remote-writes metrics to Prometheus; Grafana reads Loki, Tempo, Prometheus and the run audit's views; pnpm logs reads Loki">
+<rect class="lane" x="32" y="60" width="1176" height="136" rx="10"/><text x="50" y="84" class="lane-lbl">SOURCES</text>
+<rect class="lane" x="32" y="216" width="1176" height="118" rx="10"/><text x="50" y="240" class="lane-lbl">COLLECTION</text>
+<rect class="lane" x="32" y="354" width="1176" height="140" rx="10"/><text x="50" y="378" class="lane-lbl">STORES</text>
+<rect class="lane" x="32" y="514" width="1176" height="122" rx="10"/><text x="50" y="538" class="lane-lbl">SERVING</text>
+
+<rect class="box" x="64" y="94" width="200" height="86" rx="9"/>
+<text x="80" y="118" class="t">Browser (web)</text>
+<text x="80" y="140" class="s">mints x-correlation-id</text>
+<text x="80" y="157" class="s">plain-text lines, shipped as-is</text>
+
+<rect class="box-i" x="290" y="94" width="262" height="86" rx="9"/>
+<text x="306" y="118" class="t">api</text>
+<text x="306" y="140" class="s">pino JSON: service, level, correlationId</text>
+<text x="306" y="157" class="s">OTel spans: HTTP, GenAI agent turns</text>
+<text x="306" y="174" class="s-m">facts: tickets, deliveries, gate decisions</text>
+
+<rect class="box-i" x="578" y="94" width="262" height="86" rx="9"/>
+<text x="594" y="118" class="t">worker</text>
+<text x="594" y="140" class="s">Temporal activities, pino JSON</text>
+<text x="594" y="157" class="s">OTel spans via the Temporal interceptors</text>
+<text x="594" y="174" class="s-m">facts: every activity started / finished</text>
+
+<rect class="box" x="866" y="94" width="312" height="86" rx="9"/>
+<text x="882" y="118" class="t">postgres &middot; redis &middot; temporal</text>
+<text x="882" y="140" class="s">container stdout, scraped like everything</text>
+<text x="882" y="157" class="s">else in the compose project</text>
+
+<rect class="box-i" x="64" y="248" width="776" height="70" rx="9"/>
+<text x="80" y="272" class="t">Alloy &mdash; one collector per stack</text>
+<text x="80" y="292" class="s">discovery.docker on COMPOSE_PROJECT &rarr; stage.json lifts level &middot; correlationId &middot; kind &rarr; loki.write</text>
+<text x="80" y="308" class="s-m">kind="audit" lines stay in Loki, read by pnpm logs audit; the record of a run is its run record</text>
+
+<rect class="box" x="866" y="248" width="312" height="70" rx="9"/>
+<text x="882" y="272" class="t">OTLP/HTTP, direct</text>
+<text x="882" y="292" class="s">api and worker export spans to tempo:4318</text>
+<text x="882" y="308" class="s-m">OTEL_ENABLED &middot; OTEL_SAMPLE_RATIO</text>
+
+<rect class="box-i" x="64" y="386" width="232" height="90" rx="9"/>
+<text x="80" y="410" class="t">Loki &mdash; logs</text>
+<text x="80" y="431" class="s">labels: stack, service, container,</text>
+<text x="80" y="448" class="s">project, level, correlationId, kind</text>
+<text x="80" y="465" class="s-m">30d prod, 72h else &middot; compactor</text>
+
+<rect class="box-a" x="322" y="386" width="304" height="90" rx="9"/>
+<text x="338" y="410" class="t-a">run record &mdash; and its audit</text>
+<text x="338" y="431" class="s">one immutable record per ended CR run;</text>
+<text x="338" y="448" class="s">audit@2 on every sealed record &rarr; run_insights:</text>
+<text x="338" y="465" class="s">checks, numbers, ledger, attempts &middot; in the api</text>
+
+<rect class="box-i" x="652" y="386" width="232" height="90" rx="9"/>
+<text x="668" y="410" class="t">Prometheus &mdash; metrics</text>
+<text x="668" y="431" class="s">RED span metrics + service graph,</text>
+<text x="668" y="448" class="s">split by customer, with exemplars</text>
+<text x="668" y="465" class="s-m">no scrape jobs &mdash; Tempo pushes</text>
+
+<rect class="box-i" x="910" y="386" width="268" height="90" rx="9"/>
+<text x="926" y="410" class="t">Tempo &mdash; traces</text>
+<text x="926" y="431" class="s">spans by traceId; every audit fact</text>
+<text x="926" y="448" class="s">carries its traceId and spanId</text>
+<text x="926" y="465" class="s-m">as long as Loki &middot; metrics-generator</text>
+
+<rect class="box-i" x="64" y="546" width="776" height="74" rx="9"/>
+<text x="80" y="570" class="t">Grafana</text>
+<text x="80" y="591" class="s">Explore: Loki &harr; Tempo by correlationId &middot; service graph and RED from Prometheus &middot; alert rules</text>
+<text x="80" y="608" class="s">Audit folder: Run audit per change request, Runs across runs, three alerts &mdash; read as grafana_rogo_ro</text>
+
+<rect class="box" x="866" y="546" width="312" height="74" rx="9"/>
+<text x="882" y="570" class="t">pnpm logs</text>
+<text x="882" y="591" class="q">errors &middot; &lt;service&gt; &middot; grep &middot; corr &middot; audit</text>
+<text x="882" y="608" class="s-m">the Loki HTTP API; audit hidden elsewhere</text>
+
+<path class="e-m" d="M264,137 L284,137"/>
+
+<path class="e" d="M421,180 L421,242"/>
+<text x="431" y="216" class="el">STDOUT</text>
+<path class="e" d="M709,180 L709,242"/>
+<text x="719" y="216" class="el">STDOUT</text>
+<path class="e" d="M1022,180 L1022,206 L800,206 L800,242"/>
+<text x="810" y="228" class="el">STDOUT</text>
+
+<path class="e" d="M180,318 L180,380"/>
+<text x="190" y="352" class="el">EVERY LINE</text>
+<path class="e-a" d="M474,318 L474,380"/>
+<text x="484" y="352" class="el-a">kind="audit" &middot; OTLP/JSON &middot; QUEUED ON DISK</text>
+<path class="e" d="M1044,318 L1044,380"/>
+<text x="1054" y="352" class="el">SPANS</text>
+<path class="e" d="M910,431 L890,431"/>
+<text x="862" y="492" class="el">REMOTE-WRITE, EXEMPLARS</text>
+
+<path class="e-m" d="M180,476 L180,540"/>
+<path class="e-m" d="M474,476 L474,540"/>
+<text x="484" y="510" class="el-a">grafana_rogo_ro &middot; run-audit views only</text>
+<path class="e-m" d="M768,476 L768,540"/>
+<path class="e-m" d="M1044,476 L1044,505 L810,505 L810,540"/>
+
+<text x="80" y="668" class="el">ONE ID FROM BROWSER TO DATABASE &middot; LOGS AND TRACES EXPIRE (30 DAYS ON PROD, 72H ELSEWHERE), THE RECORD DOES NOT &middot; E2E HAS NO GRAFANA</text>
+</svg></div>
+
+<h2>The run record and its audit</h2>
+<div class="scroll"><table class="layers">
+<tr><th>Layer</th><th>What it does</th><th>Where</th><th>Never</th></tr>
+<tr><td>Record</td><td>The Run Recorder seals one final record per ended CR run: CR parts, rows, transcripts scrubbed of secrets, code bundles, workflow history, Loki excerpts, a manifest of digested parts and its gaps</td><td>core/run-record &middot; schema run_insights</td><td>changed or truncated</td></tr>
+<tr><td>Questions</td><td>The Run Analysis Service, the only reader of records: rule checks and model analyses, each kept with its answer and findings</td><td>core/run-analysis &middot; schema run_insights</td><td>writes to a record</td></tr>
+<tr><td>Audit</td><td>The Run Audit Service runs the current check set, audit@2, on every sealed record, claim first, and keeps the results as derived data. audit@2 is audit@1 with panel members left out of the document ledger (the disputed, unattested and ledger checks at @2) plus an advisory check for a panel that ran on one model family; audit@1 is unchanged and its audits stay beside the new ones</td><td>core/run-audit &middot; schema run_insights</td><td>a second record beside the run record</td></tr>
+<tr><td>Serving</td><td>Grafana's Audit folder (Run audit, Runs), three alerts, the CR page's audit panel</td><td>docker/grafana/provisioning &middot; role grafana_rogo_ro</td><td>edits &mdash; provisioned read-only</td></tr>
+</table></div>
+</div>
+</body></html>

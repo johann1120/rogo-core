@@ -1,0 +1,1568 @@
+{
+  "id": "75ee815f-bbfa-4f49-976a-4ef57eb47261",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "detailed_design_review_l3",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-5--detailed_design_review_l3/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "xhigh",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 1,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 5,
+        "baseRoundAllowance": 5
+      },
+      "assuranceLevel": 3
+    },
+    "activityType": "detailed_design_review_l3",
+    "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "approve",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/detailed-design.md",
+          "kind": "note_down",
+          "comment": [
+            "Name the priced recording path used to collect the smoke artifact’s stored request rows.",
+            "The artifact promises stored model_requests rows but specifies only a harness smoke invocation.",
+            "Use the existing hosted recorder (claim:k15) or headless priced-session caller (claim:k16) for that evidence."
+          ],
+          "sectionId": "detailed-design#verification",
+          "confidence": "high"
+        }
+      ],
+      "coverage": {
+        "checked": [
+          "All 40 must, judgement and explain answers against their cited sections and applicable source or test evidence.",
+          "P1–P3 file ownership, I1–I4 interfaces and R1/R2/D1–D4 spec traceability against the approved design.",
+          "Grok reader/profile, both ACP recorded-session consumers, shared pricing and both persistence callers.",
+          "Functional-area declarations and folder policies for source, specs and fixture.",
+          "Accepted dm-15 persistence behavior, audit logger failure test and the additional getLogger rule.",
+          "Smoke command authentication and the boundary between harness execution and priced trace recording.",
+          "Decisions and rejected alternatives A1–A4 do not specify the live priced recording entry point raised by c1."
+        ],
+        "notChecked": [
+          "No tests or gates were run during this look-only design review.",
+          "Real Grok usage.json cache, model and tick semantics remain unverified because the fixture is synthetic.",
+          "The implementation and proposed new regression cases have not been delivered."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The synthetic fixture cannot establish cache, model or tick semantics. The requester/operator must confirm these from a real local run before release.",
+            "index": 1
+          },
+          {
+            "text": "Route-less Grok estimates can only come from model rates. Routed pricer estimates lack provenance, so broader demotion remains an explicitly documented limitation rather than proven model-rate identification.",
+            "index": 2
+          },
+          {
+            "text": "The existing callback receives no run model and neither consumer supplies one. If real data lacks a model, the architect must approve carrying the selected model before release.",
+            "index": 3
+          },
+          {
+            "text": "The shared predicate uses authentication mode and request fields. Planned api_key, none, no-reported and non-Grok cases address the regression risk without a harness-id branch.",
+            "index": 4
+          },
+          {
+            "text": "All-or-nothing fallback matches the approved design. The proposed malformed-turn, excessive-cache, missing-turns and torn-file cases cover the accepted loss of per-turn rows.",
+            "index": 5
+          }
+        ]
+      },
+      "conditions": [],
+      "mustAnswer": [
+        {
+          "answer": [
+            "The requester/operator owns the real local Grok confirmation before release.",
+            "Run pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription and retain scrubbed evidence of the runtime version, cache inclusion, model fields and costUsdTicks.",
+            "Collect persisted request-price evidence through the hosted recorder (claim:k15) or headless priced-session caller (claim:k16)."
+          ],
+          "questionId": "dq-1"
+        },
+        {
+          "answer": [
+            "If the real usage record contains no model, the selected run model must be supplied through an architect-approved interface change before release.",
+            "Keep I2 unchanged in the present implementation scope while checking the real record.",
+            "A missing model must remain null until that correction is approved, because inventing attribution would conceal the zero-tick pricing gap."
+          ],
+          "questionId": "dq-2"
+        }
+      ],
+      "readyCheck": [
+        {
+          "ref": "c1",
+          "proof": "claim:k15 — \"The hosted recorder prices its recorded requests through priceRun and falls back to the raw requests and harnessCost only when it returns null.\" Revised c1 names claim:k15 and claim:k16, retains its intentional non-blocking note_down status, and removes the unclaimed smoke-script assertion. No decision or rejected alternative specifies this evidence entry point.",
+          "outcome": "changed"
+        }
+      ],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "Harness impact assigns Grok-specific reading to recordedSession in its launch profile and keeps shared pricing dependent on authentication mode and request fields.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "check.harness-change",
+          "activityType": "detailed_design",
+          "obligationId": "check.harness-change#14"
+        },
+        {
+          "reason": "Side effects identifies the existing request and session writes, new-session isolation on activity retry, and the hosted finish guard. The accepted dm-15 decision preserves existing best-effort persistence without adding a write or workflow change.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Side effects",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#8"
+        },
+        {
+          "reason": "Observability names warnings for malformed turns, token mismatches, invalid costs, pricing failures and merged overflow. It identifies regression tests and pricing-summary counts for subset mapping errors.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#12"
+        },
+        {
+          "reason": "Harness impact confines harness changes to the existing Grok adapter and explicitly leaves the id, capability declaration, catalog and runtime unchanged.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#1"
+        },
+        {
+          "reason": "Harness impact adds no id enumeration or declaration change. The existing schema remains the id source and execution-profile.ts consumes it.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#2"
+        },
+        {
+          "reason": "The proposed shared pricing predicate reads authMode and cost fields. Verification names base-agent-request-pricing.spec.ts, including a non-Grok subscription case, to exercise this harness-neutral behavior.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#3"
+        },
+        {
+          "reason": "The profile returns RecordedSession through the existing seam consumed by both ACP drivers. The Files section adds no session or headless-runner implementation.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#4"
+        },
+        {
+          "reason": "The file inventory changes usage reading and pricing only. No native configuration, per-run configuration file, mount or image configuration is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#5"
+        },
+        {
+          "reason": "No provider route parsing, credential handling or child environment changes are proposed. Grok retains its existing route-less subscription access.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#6"
+        },
+        {
+          "reason": "The reader uses the existing sessions subtree beneath stateDir, which remains <dataDir>/harness/grok, and introduces no retained state.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#7"
+        },
+        {
+          "reason": "The runtime folder, pin, lockfile, installation and runtime discovery are outside the proposed file changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#8"
+        },
+        {
+          "reason": "Neither the session-tool host nor its listener, authentication or session registration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#9"
+        },
+        {
+          "reason": "No owner-question handler, parked-call lifecycle or session-close behavior changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#10"
+        },
+        {
+          "reason": "The design adds no submit tool, gate or tool-handler change.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#11"
+        },
+        {
+          "reason": "Harness registration and composition-root wiring are unchanged.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#12"
+        },
+        {
+          "reason": "Resume behavior and worktree identity are unchanged. The Grok profile retains resume: 'none'.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#13"
+        },
+        {
+          "reason": "Harness impact explicitly leaves assignments, defaults and catalog entries unchanged, so this change introduces no additional headless Claude assignment.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#14"
+        },
+        {
+          "reason": "Grok retains its existing launch profile and reader helper. Both execution modes continue through the shared ACP session and runner, with no new harness-specific driver.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.acp-launch-profile-only",
+          "activityType": "detailed_design",
+          "obligationId": "rule.acp-launch-profile-only#1"
+        },
+        {
+          "reason": "Harness impact leaves files empty and excludes tracked settings, environment, mount, Dockerfile and compose changes. The file inventory adds only source, tests and a usage-data fixture.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-config-per-run",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-config-per-run#1"
+        },
+        {
+          "reason": "Shared pricing is specified in terms of authentication mode and reported cost fields. The verification includes an existing non-Grok spec file and a proposed non-Grok preservation case.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-id-not-branched",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-id-not-branched#1"
+        },
+        {
+          "reason": "Harness impact retains the existing stateDir and reads usage.json beneath it. No new persistent path or writer is introduced.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-state-under-data-dir",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-state-under-data-dir#1"
+        },
+        {
+          "reason": "The change does not alter SessionToolHttpHost, its tokens, its lifecycle or the way either ACP driver reaches session tools.",
+          "assessment": "confirmed",
+          "documentId": "rule.session-tool-host-per-session-token",
+          "activityType": "detailed_design",
+          "obligationId": "rule.session-tool-host-per-session-token#1"
+        },
+        {
+          "reason": "The final functional-area list covers the adapter, shared pricing, shared request comment, three specs and fixture. These areas are declared in the code map and agree with assessment/areas.md.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "Every functional-area entry is existing, so no new directory mapping or renamed area is introduced.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new functional area or new area directory is proposed, so no new capability or parent declaration is required.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "No functional area is new or amended and the design sets no rigor or sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Each proposed file and artifact is assigned an existing area. The unchanged ACP drivers and hosted recorder have explicit reasons for their exercised-but-unedited entries.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "The named test exercises both a throwing audit logger and a logger whose warning also throws, asserting neither escapes emit. This design adds no audit emission site.",
+          "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "The runtime version, manifest, lockfile and installation remain untouched, so there is no runtime bump to stage separately.",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#6"
+        },
+        {
+          "reason": "Harness impact keeps the single existing grok/launch-profile.ts and adds no launcher or session implementation. Session usage reading remains in its existing helper file.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#7"
+        },
+        {
+          "reason": "The existing profile keeps stateDir under dataDir/harness/grok and owns model access without a provider route. Harness impact leaves those settings unchanged.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#14"
+        },
+        {
+          "reason": "No audit event schema, fixture or package contract changes. The new events are ordinary warning logs.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "The file and artifact inventory introduces no Grafana datasource, database view, role or grant.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No Loki, Tempo or run-record retention configuration is changed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No audit fact or emission site is added or changed. The proposed signals are ordinary structured log events.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "The design introduces no Docker object or Docker invocation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker object creation or compose change is proposed, so no new object requires ownership labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The proposed work creates no Docker object requiring cleanup, and this review started none.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "The file inventory adds no script or compose file that creates Docker objects.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "The runtime and image build configuration are unchanged and no shared content-tagged image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "summary": "Approved (revision 1).",
+    "comments": "Approved (revision 1).\n[detailed-design#verification] note_down: Name the priced recording path used to collect the smoke artifact’s stored request rows. The artifact promises stored model_requests rows but specifies only a harness smoke invocation. Use the existing hosted recorder (claim:k15) or headless priced-session caller (claim:k16) for that evidence.\n[answered dq-1] The requester/operator owns the real local Grok confirmation before release. Run pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription and retain scrubbed evidence of the runtime version, cache inclusion, model fields and costUsdTicks. Collect persisted request-price evidence through the hosted recorder (claim:k15) or headless priced-session caller (claim:k16).\n[answered dq-2] If the real usage record contains no model, the selected run model must be supplied through an architect-approved interface change before release. Keep I2 unchanged in the present implementation scope while checking the real record. A missing model must remain null until that correction is approved, because inventing attribution would conceal the zero-tick pricing gap.",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-review.md"
+    ],
+    "contractId": "detailed_design_review@1",
+    "failedList": [],
+    "validation": {
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T22:46:30.163Z",
+          "questions": [
+            {
+              "ref": "c1"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "attestedLedgers": {
+      "detailed_design": "5a2fd7943d9e4776"
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [],
+        "replies": [],
+        "results": []
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-08T22:46:30.163Z",
+          "questions": [
+            {
+              "ref": "c1"
+            }
+          ]
+        }
+      ],
+      "activityRecordId": "75ee815f-bbfa-4f49-976a-4ef57eb47261",
+      "droppedFollowUps": []
+    },
+    "structuredVerdict": {
+      "verdict": "approve",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/detailed-design.md",
+          "kind": "note_down",
+          "comment": [
+            "Name the priced recording path used to collect the smoke artifact’s stored request rows.",
+            "The artifact promises stored model_requests rows but specifies only a harness smoke invocation.",
+            "Use the existing hosted recorder (claim:k15) or headless priced-session caller (claim:k16) for that evidence."
+          ],
+          "sectionId": "detailed-design#verification",
+          "confidence": "high"
+        }
+      ],
+      "coverage": {
+        "checked": [
+          "All 40 must, judgement and explain answers against their cited sections and applicable source or test evidence.",
+          "P1–P3 file ownership, I1–I4 interfaces and R1/R2/D1–D4 spec traceability against the approved design.",
+          "Grok reader/profile, both ACP recorded-session consumers, shared pricing and both persistence callers.",
+          "Functional-area declarations and folder policies for source, specs and fixture.",
+          "Accepted dm-15 persistence behavior, audit logger failure test and the additional getLogger rule.",
+          "Smoke command authentication and the boundary between harness execution and priced trace recording.",
+          "Decisions and rejected alternatives A1–A4 do not specify the live priced recording entry point raised by c1."
+        ],
+        "notChecked": [
+          "No tests or gates were run during this look-only design review.",
+          "Real Grok usage.json cache, model and tick semantics remain unverified because the fixture is synthetic.",
+          "The implementation and proposed new regression cases have not been delivered."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The synthetic fixture cannot establish cache, model or tick semantics. The requester/operator must confirm these from a real local run before release.",
+            "index": 1
+          },
+          {
+            "text": "Route-less Grok estimates can only come from model rates. Routed pricer estimates lack provenance, so broader demotion remains an explicitly documented limitation rather than proven model-rate identification.",
+            "index": 2
+          },
+          {
+            "text": "The existing callback receives no run model and neither consumer supplies one. If real data lacks a model, the architect must approve carrying the selected model before release.",
+            "index": 3
+          },
+          {
+            "text": "The shared predicate uses authentication mode and request fields. Planned api_key, none, no-reported and non-Grok cases address the regression risk without a harness-id branch.",
+            "index": 4
+          },
+          {
+            "text": "All-or-nothing fallback matches the approved design. The proposed malformed-turn, excessive-cache, missing-turns and torn-file cases cover the accepted loss of per-turn rows.",
+            "index": 5
+          }
+        ]
+      },
+      "conditions": [],
+      "mustAnswer": [
+        {
+          "answer": [
+            "The requester/operator owns the real local Grok confirmation before release.",
+            "Run pnpm harness:smoke -- --harness grok --model grok/grok-4.6 --auth subscription and retain scrubbed evidence of the runtime version, cache inclusion, model fields and costUsdTicks.",
+            "Collect persisted request-price evidence through the hosted recorder (claim:k15) or headless priced-session caller (claim:k16)."
+          ],
+          "questionId": "dq-1"
+        },
+        {
+          "answer": [
+            "If the real usage record contains no model, the selected run model must be supplied through an architect-approved interface change before release.",
+            "Keep I2 unchanged in the present implementation scope while checking the real record.",
+            "A missing model must remain null until that correction is approved, because inventing attribution would conceal the zero-tick pricing gap."
+          ],
+          "questionId": "dq-2"
+        }
+      ],
+      "readyCheck": [
+        {
+          "ref": "c1",
+          "proof": "claim:k15 — \"The hosted recorder prices its recorded requests through priceRun and falls back to the raw requests and harnessCost only when it returns null.\" Revised c1 names claim:k15 and claim:k16, retains its intentional non-blocking note_down status, and removes the unclaimed smoke-script assertion. No decision or rejected alternative specifies this evidence entry point.",
+          "outcome": "changed"
+        }
+      ],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "Harness impact assigns Grok-specific reading to recordedSession in its launch profile and keeps shared pricing dependent on authentication mode and request fields.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "check.harness-change",
+          "activityType": "detailed_design",
+          "obligationId": "check.harness-change#14"
+        },
+        {
+          "reason": "Side effects identifies the existing request and session writes, new-session isolation on activity retry, and the hosted finish guard. The accepted dm-15 decision preserves existing best-effort persistence without adding a write or workflow change.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Side effects",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#8"
+        },
+        {
+          "reason": "Observability names warnings for malformed turns, token mismatches, invalid costs, pricing failures and merged overflow. It identifies regression tests and pricing-summary counts for subset mapping errors.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#12"
+        },
+        {
+          "reason": "Harness impact confines harness changes to the existing Grok adapter and explicitly leaves the id, capability declaration, catalog and runtime unchanged.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#1"
+        },
+        {
+          "reason": "Harness impact adds no id enumeration or declaration change. The existing schema remains the id source and execution-profile.ts consumes it.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#2"
+        },
+        {
+          "reason": "The proposed shared pricing predicate reads authMode and cost fields. Verification names base-agent-request-pricing.spec.ts, including a non-Grok subscription case, to exercise this harness-neutral behavior.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#3"
+        },
+        {
+          "reason": "The profile returns RecordedSession through the existing seam consumed by both ACP drivers. The Files section adds no session or headless-runner implementation.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#4"
+        },
+        {
+          "reason": "The file inventory changes usage reading and pricing only. No native configuration, per-run configuration file, mount or image configuration is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#5"
+        },
+        {
+          "reason": "No provider route parsing, credential handling or child environment changes are proposed. Grok retains its existing route-less subscription access.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#6"
+        },
+        {
+          "reason": "The reader uses the existing sessions subtree beneath stateDir, which remains <dataDir>/harness/grok, and introduces no retained state.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#7"
+        },
+        {
+          "reason": "The runtime folder, pin, lockfile, installation and runtime discovery are outside the proposed file changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#8"
+        },
+        {
+          "reason": "Neither the session-tool host nor its listener, authentication or session registration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#9"
+        },
+        {
+          "reason": "No owner-question handler, parked-call lifecycle or session-close behavior changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#10"
+        },
+        {
+          "reason": "The design adds no submit tool, gate or tool-handler change.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#11"
+        },
+        {
+          "reason": "Harness registration and composition-root wiring are unchanged.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#12"
+        },
+        {
+          "reason": "Resume behavior and worktree identity are unchanged. The Grok profile retains resume: 'none'.",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#13"
+        },
+        {
+          "reason": "Harness impact explicitly leaves assignments, defaults and catalog entries unchanged, so this change introduces no additional headless Claude assignment.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "arch.code-harness",
+          "activityType": "detailed_design",
+          "obligationId": "arch.code-harness#14"
+        },
+        {
+          "reason": "Grok retains its existing launch profile and reader helper. Both execution modes continue through the shared ACP session and runner, with no new harness-specific driver.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.acp-launch-profile-only",
+          "activityType": "detailed_design",
+          "obligationId": "rule.acp-launch-profile-only#1"
+        },
+        {
+          "reason": "Harness impact leaves files empty and excludes tracked settings, environment, mount, Dockerfile and compose changes. The file inventory adds only source, tests and a usage-data fixture.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-config-per-run",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-config-per-run#1"
+        },
+        {
+          "reason": "Shared pricing is specified in terms of authentication mode and reported cost fields. The verification includes an existing non-Grok spec file and a proposed non-Grok preservation case.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-id-not-branched",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-id-not-branched#1"
+        },
+        {
+          "reason": "Harness impact retains the existing stateDir and reads usage.json beneath it. No new persistent path or writer is introduced.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "rule.harness-state-under-data-dir",
+          "activityType": "detailed_design",
+          "obligationId": "rule.harness-state-under-data-dir#1"
+        },
+        {
+          "reason": "The change does not alter SessionToolHttpHost, its tokens, its lifecycle or the way either ACP driver reaches session tools.",
+          "assessment": "confirmed",
+          "documentId": "rule.session-tool-host-per-session-token",
+          "activityType": "detailed_design",
+          "obligationId": "rule.session-tool-host-per-session-token#1"
+        },
+        {
+          "reason": "The final functional-area list covers the adapter, shared pricing, shared request comment, three specs and fixture. These areas are declared in the code map and agree with assessment/areas.md.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "Every functional-area entry is existing, so no new directory mapping or renamed area is introduced.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "No new functional area or new area directory is proposed, so no new capability or parent declaration is required.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "No functional area is new or amended and the design sets no rigor or sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "Each proposed file and artifact is assigned an existing area. The unchanged ACP drivers and hosted recorder have explicit reasons for their exercised-but-unedited entries.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "The named test exercises both a throwing audit logger and a logger whose warning also throws, asserting neither escapes emit. This design adds no audit emission site.",
+          "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "The runtime version, manifest, lockfile and installation remain untouched, so there is no runtime bump to stage separately.",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#6"
+        },
+        {
+          "reason": "Harness impact keeps the single existing grok/launch-profile.ts and adds no launcher or session implementation. Session usage reading remains in its existing helper file.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#7"
+        },
+        {
+          "reason": "The existing profile keeps stateDir under dataDir/harness/grok and owns model access without a provider route. Harness impact leaves those settings unchanged.",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+          "assessment": "confirmed",
+          "documentId": "std.harness-runtimes-and-launch-profiles",
+          "activityType": "detailed_design",
+          "obligationId": "std.harness-runtimes-and-launch-profiles#14"
+        },
+        {
+          "reason": "No audit event schema, fixture or package contract changes. The new events are ordinary warning logs.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "The file and artifact inventory introduces no Grafana datasource, database view, role or grant.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No Loki, Tempo or run-record retention configuration is changed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No audit fact or emission site is added or changed. The proposed signals are ordinary structured log events.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "The design introduces no Docker object or Docker invocation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker object creation or compose change is proposed, so no new object requires ownership labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The proposed work creates no Docker object requiring cleanup, and this review started none.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "The file inventory adds no script or compose file that creates Docker objects.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "The runtime and image build configuration are unchanged and no shared content-tagged image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [],
+    "upstreamConformance": [
+      {
+        "reason": "Harness impact assigns Grok-specific reading to recordedSession in its launch profile and keeps shared pricing dependent on authentication mode and request fields.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.harness-change",
+        "activityType": "detailed_design",
+        "obligationId": "check.harness-change#14"
+      },
+      {
+        "reason": "Side effects identifies the existing request and session writes, new-session isolation on activity retry, and the hosted finish guard. The accepted dm-15 decision preserves existing best-effort persistence without adding a write or workflow change.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Side effects",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#8"
+      },
+      {
+        "reason": "Observability names warnings for malformed turns, token mismatches, invalid costs, pricing failures and merged overflow. It identifies regression tests and pricing-summary counts for subset mapping errors.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#12"
+      },
+      {
+        "reason": "Harness impact confines harness changes to the existing Grok adapter and explicitly leaves the id, capability declaration, catalog and runtime unchanged.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#1"
+      },
+      {
+        "reason": "Harness impact adds no id enumeration or declaration change. The existing schema remains the id source and execution-profile.ts consumes it.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#2"
+      },
+      {
+        "reason": "The proposed shared pricing predicate reads authMode and cost fields. Verification names base-agent-request-pricing.spec.ts, including a non-Grok subscription case, to exercise this harness-neutral behavior.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#3"
+      },
+      {
+        "reason": "The profile returns RecordedSession through the existing seam consumed by both ACP drivers. The Files section adds no session or headless-runner implementation.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#4"
+      },
+      {
+        "reason": "The file inventory changes usage reading and pricing only. No native configuration, per-run configuration file, mount or image configuration is added or edited.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#5"
+      },
+      {
+        "reason": "No provider route parsing, credential handling or child environment changes are proposed. Grok retains its existing route-less subscription access.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#6"
+      },
+      {
+        "reason": "The reader uses the existing sessions subtree beneath stateDir, which remains <dataDir>/harness/grok, and introduces no retained state.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#7"
+      },
+      {
+        "reason": "The runtime folder, pin, lockfile, installation and runtime discovery are outside the proposed file changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#8"
+      },
+      {
+        "reason": "Neither the session-tool host nor its listener, authentication or session registration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#9"
+      },
+      {
+        "reason": "No owner-question handler, parked-call lifecycle or session-close behavior changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#10"
+      },
+      {
+        "reason": "The design adds no submit tool, gate or tool-handler change.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#11"
+      },
+      {
+        "reason": "Harness registration and composition-root wiring are unchanged.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#12"
+      },
+      {
+        "reason": "Resume behavior and worktree identity are unchanged. The Grok profile retains resume: 'none'.",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#13"
+      },
+      {
+        "reason": "Harness impact explicitly leaves assignments, defaults and catalog entries unchanged, so this change introduces no additional headless Claude assignment.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.code-harness",
+        "activityType": "detailed_design",
+        "obligationId": "arch.code-harness#14"
+      },
+      {
+        "reason": "Grok retains its existing launch profile and reader helper. Both execution modes continue through the shared ACP session and runner, with no new harness-specific driver.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.acp-launch-profile-only",
+        "activityType": "detailed_design",
+        "obligationId": "rule.acp-launch-profile-only#1"
+      },
+      {
+        "reason": "Harness impact leaves files empty and excludes tracked settings, environment, mount, Dockerfile and compose changes. The file inventory adds only source, tests and a usage-data fixture.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.harness-config-per-run",
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-config-per-run#1"
+      },
+      {
+        "reason": "Shared pricing is specified in terms of authentication mode and reported cost fields. The verification includes an existing non-Grok spec file and a proposed non-Grok preservation case.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Verification",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.harness-id-not-branched",
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-id-not-branched#1"
+      },
+      {
+        "reason": "Harness impact retains the existing stateDir and reads usage.json beneath it. No new persistent path or writer is introduced.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.harness-state-under-data-dir",
+        "activityType": "detailed_design",
+        "obligationId": "rule.harness-state-under-data-dir#1"
+      },
+      {
+        "reason": "The change does not alter SessionToolHttpHost, its tokens, its lifecycle or the way either ACP driver reaches session tools.",
+        "assessment": "confirmed",
+        "documentId": "rule.session-tool-host-per-session-token",
+        "activityType": "detailed_design",
+        "obligationId": "rule.session-tool-host-per-session-token#1"
+      },
+      {
+        "reason": "The final functional-area list covers the adapter, shared pricing, shared request comment, three specs and fixture. These areas are declared in the code map and agree with assessment/areas.md.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1"
+      },
+      {
+        "reason": "Every functional-area entry is existing, so no new directory mapping or renamed area is introduced.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2"
+      },
+      {
+        "reason": "No new functional area or new area directory is proposed, so no new capability or parent declaration is required.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3"
+      },
+      {
+        "reason": "No functional area is new or amended and the design sets no rigor or sensitivity floor.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4"
+      },
+      {
+        "reason": "Each proposed file and artifact is assigned an existing area. The unchanged ACP drivers and hosted recorder have explicit reasons for their exercised-but-unedited entries.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Functional areas",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5"
+      },
+      {
+        "reason": "The named test exercises both a throwing audit logger and a logger whose warning also throws, asserting neither escapes emit. This design adds no audit emission site.",
+        "locator": "apps/api/test/unit/platform/audit-emitter.spec.ts — never throws — a failing logger is reported as a warning, and a dead one is swallowed",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1"
+      },
+      {
+        "reason": "The runtime version, manifest, lockfile and installation remain untouched, so there is no runtime bump to stage separately.",
+        "assessment": "confirmed",
+        "documentId": "std.harness-runtimes-and-launch-profiles",
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#6"
+      },
+      {
+        "reason": "Harness impact keeps the single existing grok/launch-profile.ts and adds no launcher or session implementation. Session usage reading remains in its existing helper file.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.harness-runtimes-and-launch-profiles",
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#7"
+      },
+      {
+        "reason": "The existing profile keeps stateDir under dataDir/harness/grok and owns model access without a provider route. Harness impact leaves those settings unchanged.",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/detailed-design.md#Harness impact",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.harness-runtimes-and-launch-profiles",
+        "activityType": "detailed_design",
+        "obligationId": "std.harness-runtimes-and-launch-profiles#14"
+      },
+      {
+        "reason": "No audit event schema, fixture or package contract changes. The new events are ordinary warning logs.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "The file and artifact inventory introduces no Grafana datasource, database view, role or grant.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "No Loki, Tempo or run-record retention configuration is changed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No audit fact or emission site is added or changed. The proposed signals are ordinary structured log events.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6"
+      },
+      {
+        "reason": "The design introduces no Docker object or Docker invocation.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker object creation or compose change is proposed, so no new object requires ownership labels.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "The proposed work creates no Docker object requiring cleanup, and this review started none.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "The file inventory adds no script or compose file that creates Docker objects.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "The runtime and image build configuration are unchanged and no shared content-tagged image is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f0684bf1-aede-4cbb-85cd-fecb3f317094",
+  "deliveredSha": "641eea2d969a60883e2dfa954b2ad7fb14742e93",
+  "startedAt": "2026-11-08T22:42:27.695Z",
+  "completedAt": "2026-11-08T22:47:57.988Z",
+  "createdAt": "2026-11-08T22:42:27.701Z",
+  "submitAttempts": 2,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "b508fc4f8fd707301fb0fbe68c79458ecbc7f0fd",
+  "timing": {
+    "contextMs": 489,
+    "deliverMs": 1422,
+    "agentLoopMs": 329776
+  },
+  "caps": {
+    "budget": {
+      "tokens": 8,
+      "costUsd": 0.6179428,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-5--detailed_design_review_l3",
+    "stepKey": "default-cr-5--detailed_design_review_l3/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "check.harness-change",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.code-harness",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "subscriptions", "traces"]
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "paths": ["apps/api/src/agent-execution/infrastructure/agents/harnesses"],
+        "excludePaths": [],
+        "functionalAreas": ["acp", "codex", "grok", "dsh"]
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "paths": [
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/features",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/models/features",
+          "apps/api/src/organization/features",
+          "apps/api/src/dispatch/features",
+          "apps/api/src/work-tracking/features",
+          "apps/api/src/platform/features/client-events",
+          "apps/api/src/platform/features/debug",
+          "apps/api/src/platform/features/diagnostics",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/platform/features/notifications",
+          "apps/api/src/platform/features/operator",
+          "apps/api/src/platform/features/reliability",
+          "apps/api/src/platform/features/settings",
+          "apps/api/src/platform/features/system-status",
+          "apps/api/src/platform/features/triage",
+          "apps/api/src/change-requests/features",
+          "apps/api/src/governance/features",
+          "apps/api/src/agent-execution/features",
+          "apps/api/src/shared/features"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "change-requests",
+          "agent-execution",
+          "work-items",
+          "systems",
+          "in-flight",
+          "middleware",
+          "work-order"
+        ]
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "apps/api/Dockerfile",
+          "apps/api/Dockerfile.dev",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp",
+          "apps/api/src/infrastructure/wiring.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["acp"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "paths": [
+          "harness-runtimes",
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "scripts/harness-runtimes.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.code-harness",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "models", "agents", "assignments", "traces"]
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "check.harness-change",
+        "digest": "de54faff",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "01f5859d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "e4a675c5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.code-harness",
+        "digest": "4dfe6961",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "digest": "170b118d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "digest": "73999b9c",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "digest": "0f44f83e",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "f1d48092",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "digest": "55aef088",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "digest": "afdf36ae",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "60009d51",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "std.harness-runtimes-and-launch-profiles",
+        "digest": "6bcd2578",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "1757c0f4",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "d1e2476e",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.code-harness",
+        "digest": "b6aa92db",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": ["rule.log-through-getlogger"],
+    "profileDigest": "d1022f22ef9e9e5a"
+  },
+  "deploySha": "94c469bdb9ff83ff0fc1838b1bf3597b46799cda",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-08T22:47:59.409Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "771137ec-3f85-4b9a-9b8a-e5078caf86c3",
+  "runId": "ad1fd1a0-1d7d-475d-8ded-f96a179fe1d2",
+  "seatKey": "main",
+  "seatKind": "single"
+}

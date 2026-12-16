@@ -1,0 +1,36 @@
+# The pinned runtime of every harness that ships one.
+#
+# ── No `functionalArea` here, deliberately ────────────────────────────────
+#
+# This folder belongs to `who-does-each-step` by every reading of the word:
+# a runtime IS the harness that `infrastructure/agents/harnesses/<id>/`
+# spawns. It does not DECLARE that area, because an area's name, purpose and
+# features are read from its SHALLOWEST declaring folder, and this folder is
+# at depth 1 — declaring the area here would take the definition away from
+# `apps/api/src/core/assignments/`, where it is written and where a reader
+# looks for it, and leave the area described from a folder that holds five
+# files and no behaviour. The area is also already over the lint's read-cost
+# warning at 69 files; pulling a version pin into its read scope buys an
+# agent nothing.
+#
+# So the folder stays unclaimed on purpose (the root `_rogo/policy.yaml`
+# keeps that list) and this file exists for the LABELS alone, which resolve
+# per folder and would otherwise inherit the root's `risk: low`.
+#
+# ── Why the labels are what they are ──────────────────────────────────────
+#
+# `rigor: full`, `risk: high`: the folder is a version pin, and a bump
+# changes what every unattended step in the system actually runs. The pin is
+# exact and no root pnpm policy reaches across the workspace boundary, so
+# this folder is the only review point a bump has. dsh is pinned pre-1.0 on a
+# pre-1.0 protocol (ACP), where the rule is that a bump breaking the boundary
+# is its own spike, not something to patch around
+# (`_docs/code-harness-architecture.md`, "Limits, stated").
+#
+# Installed, never imported: nothing outside
+# `apps/api/src/infrastructure/agents/harnesses/` reaches in here, so a
+# change breaks no consumer.
+rigor: full
+risk: high
+contractSurface: false
+maturity: greenfield

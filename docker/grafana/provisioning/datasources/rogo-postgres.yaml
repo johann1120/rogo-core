@@ -1,0 +1,32 @@
+# The run audit (_plans/cr-retro/run-audit-service.md, 4.2): this stack's own Postgres, read as
+# `grafana_rogo_ro`, whose grants are SELECT on the run audit's views in `run_insights` and nothing else
+# (rule.grafana-reads-run-audit-only) — every Rogo table outside them is refused to it. The
+# Run audit and Runs dashboards and the run-audit alerts read through it.
+#
+# Every stack's Grafana loads this folder, prod's and e2e's included, so nothing develop-only is
+# here: develop's datasource is mounted onto `rogo-develop-postgres.yaml` by
+# docker-compose.develop-logs.yml, on local's Grafana only.
+#
+# GRAFANA_ROGO_RO_PASSWORD reaches the container through docker-compose.yml; the api's entrypoint
+# gives the role the same login (apps/api/scripts/grafana-role.ts).
+
+apiVersion: 1
+
+datasources:
+  - name: Rogo (run audit)
+    type: grafana-postgresql-datasource
+    access: proxy
+    uid: rogo-postgres
+    url: postgres:5432
+    user: grafana_rogo_ro
+    database: rogo
+    editable: false
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1800
+      timescaledb: false
+      maxOpenConns: 4
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $GRAFANA_ROGO_RO_PASSWORD

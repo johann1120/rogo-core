@@ -1,0 +1,55 @@
+# A workflow that cannot replay — pushed to a person, not found by one
+# (_plans/developer-loop-speed-and-judge-convergence.md 7.3). Its workflow task
+# fails on every replay, so every signal lands in history and never executes:
+# the change request is stuck and nothing on it moves. Prod CR-12 sat that way
+# for hours because the only place it showed was its own page.
+#
+# The invariant monitor's sweep (`INVARIANT_MONITOR_INTERVAL_MS`, 60 s in the
+# base compose) asks every in-flight change request's workflow and logs
+# `workflow.task.failing` (changeRequestId, crNumber, attempt, reason) on EVERY
+# sweep while it holds (`platform/features/invariants/workflowTaskSweep.ts`).
+# Evaluated every minute over the last 3 minutes: it fires at the first
+# evaluation after the first line — within two sweeps — and resolves once three
+# minutes pass with no line (it was redone, cancelled, or replays again; the
+# monitor then logs `workflow.task.recovered` once).
+#
+# Same shape as harness.yaml: A is a number, B its last value, C a threshold.
+# Same folder and labels as the harness alert, so it goes where that goes; no
+# contact point is provisioned — routing is the operator's (Grafana OSS
+# notification policies). The in-process monitor runs in the api; the
+# Temporal-scheduled mode sweeps in the worker, so both are read.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: workflows
+    folder: Agents
+    interval: 1m
+    rules:
+      - uid: workflow-task-failing
+        title: A change request's workflow cannot replay
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical, component: workflow }
+        annotations:
+          summary: A change request's workflow task failed on every replay in the last 3 minutes — its run cannot go on, and every signal sent to it is never executed. `pnpm logs grep workflow.task.failing` names the change request, the attempt and Temporal's reason; the in-flight view and the system status (`workflows.replay`) show it too. Redo the change request from the step it is at (the Redo on its card) — that stops the stuck run and starts the next one on the current code — or recover it with `recover_cr`.
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 180, to: 0 }
+            model:
+              refId: A
+              editorMode: code
+              queryType: instant
+              # `test/unit/platform/workflow-alert-rule.spec.ts` holds the filter to the line the
+              # monitor logs.
+              expr: >-
+                sum(count_over_time({stack="rogo", service=~"api|worker.*"} |= "workflow.task.failing" [3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] } }] }

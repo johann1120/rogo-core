@@ -1,0 +1,377 @@
+#!/usr/bin/env bash
+# rogo-host-check — the box's early warning for ENOSPC, run daily by the host's scheduler.
+#
+#   rogo-host-check [--no-notify] [--dry-run]
+#
+# Every stack on the box shares one OrbStack VM. When the VM's disk fills, its btrfs goes
+# `forced readonly` and every stack, prod included, stops writing (2026-10-13). The janitor
+# sidecar (docker/janitor/janitor.sh, the `rogo-box` stack's `janitor` service) removes the Docker
+# objects its labels prove are Rogo's and disposable; this script watches what a container
+# cannot — the Mac's free space, OrbStack's own VM log, the daemon itself, and the storage root.
+# Read README.md beside this file first.
+#
+# Four checks, each independent of the others — `storage` only on a box whose env file sets the
+# storage root. A dead, hung or read-only Docker daemon is itself an alarm and never stops the
+# disk, log and storage checks:
+#
+#   disk      free space on the volume holding OrbStack's data under ROGO_HOST_CHECK_MIN_FREE_GB
+#   vm-log    a `forced readonly` line in ~/.orbstack/log/vmgr*.log (rotated files included)
+#             that has not alarmed before — the lines already reported are kept in the state dir
+#   cache-cap `docker buildx inspect` printing no `Max Used Space`: the build-cache cap
+#             (`~/.orbstack/config/docker.json`) is missing or has drifted. A docker call that
+#             fails or hangs is an alarm too
+#   storage   scripts/storage/rogo-storage-check (`--dry-run` when this run is dry), bounded: any
+#             FAULT line it prints is the alarm. Runs only when the box's env file —
+#             `<product>/_<env>/.env` of this checkout's environment, ROGO_STORAGE_ENV_FILE
+#             overrides — sets ROGO_STORAGE_ROOT (read by name, never sourced: R14); prints no
+#             line at all where it does not
+#
+# An alarm is a macOS notification plus a log line. A notification that fails is logged and
+# changes nothing else. Every run leaves one line per check and a summary in the log, so an
+# unattended run can be seen to have happened.
+#
+# State and log: `$SOURCE_ROOT/<customer>/<product>/_<env>/data/host-check/`, derived from this
+# file's own path like `scripts/deploy` derives SOURCE_ROOT — the file is
+# `<product>/_repos/<repo>-<env>/scripts/box-janitor/rogo-host-check`, and a checkout without an
+# `-<env>` suffix is the edit clone, which is local's. The scheduler runs the prod checkout's
+# copy, so the box's record is `_prod/data/host-check/`. ROGO_HOST_CHECK_DIR overrides.
+#
+# Exit: 0 all clear, 1 when any alarm fired, 2 on a usage error.
+#
+# Wrapped in `main "$@"` like `scripts/deploy`: this file lives in a checkout that git rewrites
+# underneath a running bash, so it must be parsed whole before any of it runs.
+#
+# No `set -e`: a failing command inside one check must become that check's alarm, never end the
+# run before the other checks. Each check also runs in its own subshell, so even a bug in one
+# (an unbound variable under `set -u`) is reported as an alarm and the next check still runs.
+
+# shellcheck source-path=SCRIPTDIR
+set -uo pipefail
+
+main() {
+
+PROG="$(basename "$0")"
+SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
+HERE="$(dirname "$SELF")"
+
+usage() {
+  cat <<EOF
+Usage:
+  $PROG [--no-notify] [--dry-run]
+
+Checks the box for the conditions that precede ENOSPC in the OrbStack VM: host free space,
+a 'forced readonly' in OrbStack's VM log, and the build-cache cap — and, where the box's env
+file sets ROGO_STORAGE_ROOT, the storage root (scripts/storage/rogo-storage-check). Alarms are
+a macOS notification plus a log line. Read scripts/box-janitor/README.md.
+
+Flags:
+  --no-notify   log and print alarms, post no notification
+  --dry-run     run every check, print the results; no notification, nothing written
+                (no log line, and the VM-log marker is not advanced)
+
+Environment (all optional):
+  ROGO_HOST_CHECK_MIN_FREE_GB      alarm below this many GB free (default 60)
+  ROGO_HOST_CHECK_DISK_PATH        a path on the volume holding OrbStack's data (default \$HOME)
+  ROGO_HOST_CHECK_ORB_LOG_DIR      OrbStack's log folder (default \$HOME/.orbstack/log)
+  ROGO_HOST_CHECK_DOCKER_TIMEOUT   seconds a docker call may take (default 30)
+  ROGO_HOST_CHECK_DIR              state and log folder (default: derived, see README)
+  ROGO_HOST_CHECK_LOG_MAX_KB       log size before it rotates to .1 (default 256)
+  ROGO_HOST_CHECK_STORAGE_TIMEOUT  seconds the storage check may take (default 120)
+  ROGO_STORAGE_ENV_FILE            the env file naming the storage root (default: derived)
+
+Exit: 0 all clear, 1 an alarm fired, 2 usage error.
+EOF
+}
+
+NOTIFY=1
+DRY_RUN=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-notify) NOTIFY=0 ;;
+    --dry-run)   DRY_RUN=1; NOTIFY=0 ;;
+    -h|--help)   usage; exit 0 ;;
+    *) printf '%s: unknown argument: %s\n\n' "$PROG" "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+TITLE="Rogo host check"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/rogo-host-check.XXXXXX")" || {
+  printf '%s: cannot create a temp folder\n' "$PROG" >&2; exit 1; }
+trap 'rm -rf "$WORK"' EXIT
+ALARMS="$WORK/alarms"     # one alarm per line, appended by the checks' subshells
+RESULTS="$WORK/results"   # one line per check outcome, for the log and stdout
+: >"$ALARMS"
+: >"$RESULTS"
+
+now() { date '+%Y-%m-%dT%H:%M:%S%z'; }
+ok()    { printf '%s ok    %s\n' "$(now)" "$*" >>"$RESULTS"; }
+alarm() {
+  printf '%s\n' "$*" >>"$ALARMS"
+  printf '%s ALARM %s\n' "$(now)" "$*" >>"$RESULTS"
+}
+note()  { printf '%s note  %s\n' "$(now)" "$*" >>"$RESULTS"; }
+
+# A whole-number knob, or its default with an alarm naming the bad value — a typo in the
+# scheduler's environment must not silently become "no threshold".
+knob() {
+  local name="$1" default="$2" value
+  value="${!name:-}"
+  if [ -z "$value" ]; then printf '%s' "$default"; return; fi
+  case "$value" in
+    ''|*[!0-9]*)
+      alarm "config: $name='$value' is not a whole number; using $default"
+      printf '%s' "$default" ;;
+    *) printf '%s' "$value" ;;
+  esac
+}
+
+MIN_FREE_GB="$(knob ROGO_HOST_CHECK_MIN_FREE_GB 60)"
+DOCKER_TIMEOUT="$(knob ROGO_HOST_CHECK_DOCKER_TIMEOUT 30)"
+LOG_MAX_KB="$(knob ROGO_HOST_CHECK_LOG_MAX_KB 256)"
+STORAGE_CHECK_TIMEOUT="$(knob ROGO_HOST_CHECK_STORAGE_TIMEOUT 120)"
+[ "$STORAGE_CHECK_TIMEOUT" -ge 1 ] || STORAGE_CHECK_TIMEOUT=1
+[ "$DOCKER_TIMEOUT" -ge 1 ] || DOCKER_TIMEOUT=1
+DISK_PATH="${ROGO_HOST_CHECK_DISK_PATH:-$HOME}"
+ORB_LOG_DIR="${ROGO_HOST_CHECK_ORB_LOG_DIR:-$HOME/.orbstack/log}"
+
+# `bounded <secs> <command…>` — one definition, beside this file, shared with the storage scripts.
+# A file that cannot be loaded is an alarm; the checks that need it then alarm on their own.
+# shellcheck source=bounded.sh
+. "$HERE/bounded.sh" || alarm "host-check: cannot load $HERE/bounded.sh — the docker call and the notifications cannot be bounded"
+
+# ── where the state lives ──────────────────────────────────────────────────────
+
+# `<product>/_repos/<repo>-<env>/scripts/box-janitor/rogo-host-check` → `<product>/_<env>/data`.
+# Refuses to guess when the file is not in that layout: then ROGO_HOST_CHECK_DIR must say.
+derive_state_dir() {
+  local checkout repos product name env
+  checkout="$(cd "$(dirname "$SELF")/../.." 2>/dev/null && pwd)" || return 1
+  repos="$(dirname "$checkout")"
+  [ "$(basename "$repos")" = "_repos" ] || return 1
+  product="$(dirname "$repos")"
+  name="$(basename "$checkout")"
+  case "$name" in
+    *-prod)    env=prod ;;
+    *-develop) env=develop ;;
+    *)         env=local ;;
+  esac
+  # DATA_DIR exists from the day the product folder is made (R6); never create an environment.
+  [ -d "$product/_$env/data" ] || return 1
+  printf '%s' "$product/_$env/data/host-check"
+}
+
+STATE_DIR="${ROGO_HOST_CHECK_DIR:-}"
+if [ -z "$STATE_DIR" ]; then
+  STATE_DIR="$(derive_state_dir)" || STATE_DIR=""
+fi
+STATE_OK=0
+if [ -z "$STATE_DIR" ]; then
+  alarm "state: no state folder — $SELF is not in <product>/_repos/<repo>-<env>/ with a _<env>/data beside it; set ROGO_HOST_CHECK_DIR"
+elif [ "$DRY_RUN" -eq 1 ]; then
+  STATE_OK=1   # read the marker if it is there; write nothing
+elif mkdir -p "$STATE_DIR" 2>/dev/null && [ -w "$STATE_DIR" ]; then
+  STATE_OK=1
+else
+  alarm "state: cannot write $STATE_DIR"
+fi
+LOG_FILE="$STATE_DIR/host-check.log"
+SEEN_FILE="$STATE_DIR/readonly-seen.txt"
+SEEN_KEEP=500
+
+# ── the checks ─────────────────────────────────────────────────────────────────
+
+check_disk() {
+  local line avail_kb free_gb min_kb
+  if ! line="$(df -Pk "$DISK_PATH" 2>"$WORK/df.err" | awk 'NR == 2')" || [ -z "$line" ]; then
+    alarm "disk: cannot read free space of $DISK_PATH ($(head -n 1 "$WORK/df.err"))"
+    return
+  fi
+  avail_kb="$(printf '%s\n' "$line" | awk '{ print $4 }')"
+  case "$avail_kb" in
+    ''|*[!0-9]*) alarm "disk: unreadable df output for $DISK_PATH: $line"; return ;;
+  esac
+  free_gb=$((avail_kb / 1048576))
+  min_kb=$((MIN_FREE_GB * 1048576))
+  if [ "$avail_kb" -lt "$min_kb" ]; then
+    alarm "disk: ${free_gb} GB free on $DISK_PATH, under the ${MIN_FREE_GB} GB threshold — free space before the OrbStack VM fills"
+  else
+    ok "disk: ${free_gb} GB free on $DISK_PATH (threshold ${MIN_FREE_GB} GB)"
+  fi
+}
+
+check_vm_log() {
+  local files=() f matches fresh count
+  if [ ! -d "$ORB_LOG_DIR" ]; then
+    alarm "vm-log: no OrbStack log folder at $ORB_LOG_DIR — the read-only check is blind"
+    return
+  fi
+  for f in "$ORB_LOG_DIR"/vmgr*.log "$ORB_LOG_DIR"/vmgr*.log.gz; do
+    [ -f "$f" ] && files+=("$f")
+  done
+  if [ "${#files[@]}" -eq 0 ]; then
+    alarm "vm-log: no vmgr*.log in $ORB_LOG_DIR — the read-only check is blind"
+    return
+  fi
+  matches="$WORK/readonly-lines"
+  : >"$matches"
+  for f in "${files[@]}"; do
+    if [ ! -r "$f" ]; then
+      alarm "vm-log: cannot read $f"
+      continue
+    fi
+    case "$f" in
+      *.gz) gzip -dc "$f" 2>/dev/null | grep -aF 'forced readonly' >>"$matches" ;;
+      *)    grep -aF 'forced readonly' "$f" >>"$matches" ;;
+    esac
+  done
+  # A line is its own fingerprint: the kernel's uptime stamp makes each event's line distinct,
+  # and rotation (vmgr.log → vmgr.1.log) moves it without changing it, so it alarms once.
+  fresh="$WORK/readonly-fresh"
+  : >"$fresh"
+  while IFS= read -r f || [ -n "$f" ]; do
+    f="${f%$'\r'}"
+    [ -n "$f" ] || continue
+    if [ -f "$SEEN_FILE" ] && grep -qxF -- "$f" "$SEEN_FILE"; then continue; fi
+    grep -qxF -- "$f" "$fresh" || printf '%s\n' "$f" >>"$fresh"
+  done <"$matches"
+  count="$(wc -l <"$fresh" | tr -d ' ')"
+  if [ "$count" -eq 0 ]; then
+    ok "vm-log: no new 'forced readonly' in ${#files[@]} file(s) under $ORB_LOG_DIR"
+    return
+  fi
+  alarm "vm-log: the OrbStack VM's filesystem went read-only ($count new event(s)) — free space on the Mac, then 'orb restart docker'. Last: $(tail -n 1 "$fresh")"
+  if [ "$DRY_RUN" -eq 0 ] && [ "$STATE_OK" -eq 1 ]; then
+    cat "$fresh" >>"$SEEN_FILE"
+    tail -n "$SEEN_KEEP" "$SEEN_FILE" >"$WORK/seen" && cat "$WORK/seen" >"$SEEN_FILE"
+  fi
+}
+
+check_cache_cap() {
+  local rc out="$WORK/buildx.out"
+  if ! command -v docker >/dev/null 2>&1; then
+    alarm "cache-cap: no docker CLI on PATH ($PATH) — the daemon cannot be checked"
+    return
+  fi
+  bounded "$DOCKER_TIMEOUT" docker buildx inspect >"$out" 2>&1
+  rc=$?
+  if [ "$rc" -eq 124 ]; then
+    alarm "cache-cap: 'docker buildx inspect' did not answer in ${DOCKER_TIMEOUT}s — the Docker daemon is hung or down"
+    return
+  fi
+  if [ "$rc" -ne 0 ]; then
+    alarm "cache-cap: 'docker buildx inspect' failed (exit $rc): $(grep -m 1 . "$out" || printf 'no output')"
+    return
+  fi
+  if grep -q 'Max Used Space' "$out"; then
+    ok "cache-cap: build-cache cap present ($(grep -m 1 'Max Used Space' "$out" | sed 's/^ *//'))"
+  else
+    alarm "cache-cap: 'docker buildx inspect' shows no Max Used Space — the build-cache cap in docker.json is missing or not applied"
+  fi
+}
+
+# The storage root, on a box whose env file names one: rogo-storage-check says what this box sees
+# of it (README.md beside that script). The env file is the storage scripts' own derivation, so
+# both read the same file; a file that does not set ROGO_STORAGE_ROOT makes this check silent.
+check_storage() {
+  local lib="$HERE/../storage/storage-lib.sh" check="$HERE/../storage/rogo-storage-check"
+  local env_file root rc out="$WORK/storage.out" faults summary args=()
+  # shellcheck source=../storage/storage-lib.sh
+  if ! . "$lib" 2>"$WORK/storage-lib.err"; then
+    alarm "storage: cannot load $lib — the storage root cannot be checked"
+    return
+  fi
+  env_file="${ROGO_STORAGE_ENV_FILE:-}"
+  [ -n "$env_file" ] || env_file="$(storage_env_file "$SELF")" || return 0
+  [ -f "$env_file" ] || return 0
+  root="$(storage_env_key "$env_file" ROGO_STORAGE_ROOT)"
+  [ -n "$root" ] || return 0
+  if [ ! -x "$check" ]; then
+    alarm "storage: $env_file sets ROGO_STORAGE_ROOT but $check is missing or not executable"
+    return
+  fi
+  [ "$DRY_RUN" -eq 1 ] && args+=(--dry-run)
+  bounded "$STORAGE_CHECK_TIMEOUT" env ROGO_STORAGE_ENV_FILE="$env_file" \
+    "$check" ${args[@]+"${args[@]}"} >"$out" 2>&1
+  rc=$?
+  if [ "$rc" -eq 124 ]; then
+    alarm "storage: rogo-storage-check did not answer in ${STORAGE_CHECK_TIMEOUT}s — the mount at $root/rogo may be hung"
+    return
+  fi
+  faults="$(sed -n 's/^FAULT //p' "$out" | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
+  if [ -n "$faults" ]; then
+    alarm "storage: $faults"
+  elif [ "$rc" -ne 0 ]; then
+    alarm "storage: rogo-storage-check failed (exit $rc): $(grep -m 1 . "$out" || printf 'no output')"
+  else
+    summary="$(sed -n 's/^----- all good: //p' "$out" | tail -n 1)"
+    ok "storage: ${summary:-$root}"
+  fi
+}
+
+# Each check runs in its own subshell: whatever goes wrong inside one is its own alarm. A check
+# that dies without recording an alarm (a bug) is reported by `checked`, and the next one runs.
+alarm_count() { wc -l <"$ALARMS" | tr -d ' '; }
+checked() {
+  local name="$1" rc="$2" before="$3"
+  if [ "$rc" -ne 0 ] && [ "$(alarm_count)" -eq "$before" ]; then
+    alarm "$name: the check itself failed (exit $rc)"
+  fi
+}
+
+mark="$(alarm_count)"; ( check_disk );      checked disk "$?" "$mark"
+mark="$(alarm_count)"; ( check_vm_log );    checked vm-log "$?" "$mark"
+mark="$(alarm_count)"; ( check_cache_cap ); checked cache-cap "$?" "$mark"
+mark="$(alarm_count)"; ( check_storage );   checked storage "$?" "$mark"
+
+# ── report ─────────────────────────────────────────────────────────────────────
+
+ALARM_COUNT="$(alarm_count)"
+
+notify() {
+  local msg="$1" rc
+  # The message travels as an argument, never inside the AppleScript source: no quoting to get wrong.
+  bounded 15 osascript \
+    -e 'on run argv' \
+    -e 'display notification (item 1 of argv) with title (item 2 of argv)' \
+    -e 'end run' \
+    "$msg" "$TITLE" >"$WORK/osascript.out" 2>&1
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    note "notify: failed (exit $rc): $(grep -m 1 . "$WORK/osascript.out" || printf 'no output')"
+  fi
+}
+
+if [ "$NOTIFY" -eq 1 ] && [ "$ALARM_COUNT" -gt 0 ]; then
+  if command -v osascript >/dev/null 2>&1; then
+    while IFS= read -r a; do notify "$a"; done <"$ALARMS"
+  else
+    note "notify: no osascript on PATH; alarms are in this log only"
+  fi
+fi
+
+if [ "$ALARM_COUNT" -gt 0 ]; then
+  printf '%s ----- %s alarm(s)\n' "$(now)" "$ALARM_COUNT" >>"$RESULTS"
+else
+  printf '%s ----- all clear\n' "$(now)" >>"$RESULTS"
+fi
+
+cat "$RESULTS"
+
+if [ "$DRY_RUN" -eq 0 ] && [ "$STATE_OK" -eq 1 ]; then
+  # Bounded: past LOG_MAX_KB the log becomes host-check.log.1 (replacing the previous one).
+  if [ -f "$LOG_FILE" ] && [ "$(wc -c <"$LOG_FILE")" -gt $((LOG_MAX_KB * 1024)) ]; then
+    mv -f "$LOG_FILE" "$LOG_FILE.1"
+  fi
+  if ! cat "$RESULTS" >>"$LOG_FILE" 2>/dev/null; then
+    printf '%s: cannot append to %s\n' "$PROG" "$LOG_FILE" >&2
+    ALARM_COUNT=$((ALARM_COUNT + 1))
+  fi
+fi
+
+[ "$ALARM_COUNT" -eq 0 ]
+exit $?
+
+}
+
+main "$@"

@@ -1,0 +1,64 @@
+[
+  {
+    "id": "cr15-cr-p2c1-k01",
+    "kind": "reachable",
+    "statement": "requestsOfRollout is not reached from Codex's recordedSession: every Codex recorded session returns requests: [].",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "requestsOfRollout"
+    },
+    "locators": ["code-review.md:24", "code-review.md:25", "result.json"],
+    "expected": {
+      "reachable": false,
+      "from": "recordedSession in apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts"
+    },
+    "label": false,
+    "findingIds": ["cr15-cr-p2c1-F3"],
+    "confirmedBy": "launch-profile.ts:185-189 `recordedSession: async ({ sessionId }) => { const text = await readRollout(stateDir, sessionId); if (text === null) return null; return { usage: usageOfRollout(text), requests: requestsOfRollout(text) }; }`"
+  },
+  {
+    "id": "cr15-cr-p2c1-k02",
+    "kind": "failure",
+    "statement": "In tokenCountOf a JSON.parse failure on a rollout line is caught and logged through skipped/lineSkipped, and the line is skipped.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "JSON.parse(line)"
+    },
+    "locators": ["code-review.md:13"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "tokenCountOf"
+    },
+    "label": true,
+    "confirmedBy": "rollout.ts:73-80 `try { const parsed = JSON.parse(line) … } catch { return skipped(line, 'invalid_json'); }`; :66-69 skipped calls lineSkipped; state-read.ts:29-31 lineSkipped logs 'harness.state.line_skipped' at debug"
+  },
+  {
+    "id": "cr15-cr-p2c1-k03",
+    "kind": "can_throw",
+    "statement": "RequestScan.line can throw: a line that parses to JSON null passes the JSON.parse guard and then parsed.type is read on null.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "RequestScan.line"
+    },
+    "locators": ["rollout.ts:183"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "rollout.ts:173-185: :176-182 only JSON.parse is in try; :183 `if (parsed.type === 'turn_context')` with parsed === null (the line `null`) throws a TypeError outside the try; requestsOfRollout :261 calls scan.line with no catch"
+  },
+  {
+    "id": "cr15-cr-p2c1-k04",
+    "kind": "failure",
+    "statement": "In priceRun a failure of the pricer's price call is caught and logged as agent.requests.pricing_failed, and priceRun returns null.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "symbol": "pricer.price({ requests: input.requests, route: input.route, authMode: input.authMode, … })"
+    },
+    "locators": ["code-review.md:19"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "priceRun"
+    },
+    "label": true,
+    "confirmedBy": "price-run.ts:38-44 `try { const prices = await pricer.price({`; :68-71 `} catch (error) { input.log.warn({ route: input.route, err: error }, 'agent.requests.pricing_failed'); return null; }`"
+  }
+]

@@ -1,0 +1,481 @@
+{
+  "source": {
+    "delivery": "cr-23-shaped-readme-only",
+    "plan": "P1/S1: README.md",
+    "tree": "readme-one-line",
+    "generation": 1
+  },
+  "disposition": "phase-2",
+  "input": {
+    "packageManager": "pnpm",
+    "checks": [
+      {
+        "name": "check",
+        "command": "pnpm check",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "src/unrelated.ts: diagnostic suggestion",
+        "environmentFailure": "immutable base lacks the executable"
+      },
+      {
+        "name": "lint",
+        "command": "pnpm lint",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "README.md: lint failure"
+      }
+    ]
+  },
+  "completion": {
+    "checkId": "developer.repo-checks-pass",
+    "assessment": {
+      "transition": "finish_attempt",
+      "targetAttempt": null,
+      "binding": {
+        "generation": null,
+        "deliveries": [],
+        "deliveryDigests": [],
+        "planRevision": null,
+        "tree": null,
+        "treeExclusion": null,
+        "verificationProfile": "completion",
+        "verificationFingerprint": null,
+        "settings": null,
+        "commands": ["pnpm check", "pnpm lint"],
+        "environment": null,
+        "conditionSetRevision": null
+      },
+      "inputDigest": "78817eadd1344085",
+      "subjectDigest": "de6772901e109a33",
+      "eligible": false,
+      "unresolved": [
+        {
+          "reasonId": "verification.condition_failed",
+          "conditionId": "verification.command:0@unbound",
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "permittedWork": [],
+          "evidence": {
+            "conditionId": "verification.command:0@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "environment",
+            "reason": "verification.environment_failed: immutable base lacks the executable",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check", "pnpm lint"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          }
+        },
+        {
+          "reasonId": "verification.condition_failed",
+          "conditionId": "verification.command:1@unbound",
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "permittedWork": [],
+          "evidence": {
+            "conditionId": "verification.command:1@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "unknown",
+            "reason": "verification.attribution_unknown: pnpm lint failed; attribution is not proved",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check", "pnpm lint"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          }
+        }
+      ],
+      "advisory": [],
+      "authorizations": [],
+      "conditions": [
+        {
+          "id": "verification.command:0@unbound",
+          "source": {
+            "kind": "verification",
+            "id": "pnpm check",
+            "revision": "unbound"
+          },
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "transitions": ["finish_attempt", "approve_delivery", "close_phase", "approve_aggregate"],
+          "proof": "execution",
+          "enforcement": "mandatory",
+          "admission": "existing",
+          "unknown": "block",
+          "permittedWork": []
+        },
+        {
+          "id": "verification.command:1@unbound",
+          "source": {
+            "kind": "verification",
+            "id": "pnpm lint",
+            "revision": "unbound"
+          },
+          "owner": {
+            "level": "developer",
+            "recordId": null,
+            "capability": "environment_recovery"
+          },
+          "transitions": ["finish_attempt", "approve_delivery", "close_phase", "approve_aggregate"],
+          "proof": "execution",
+          "enforcement": "mandatory",
+          "admission": "existing",
+          "unknown": "block",
+          "permittedWork": []
+        }
+      ],
+      "evidence": [
+        {
+          "conditionId": "verification.command:0@unbound",
+          "sourceRecordId": null,
+          "receiptId": null,
+          "state": "failed",
+          "attribution": "environment",
+          "reason": "verification.environment_failed: immutable base lacks the executable",
+          "binding": {
+            "generation": null,
+            "deliveries": [],
+            "deliveryDigests": [],
+            "planRevision": null,
+            "tree": null,
+            "treeExclusion": null,
+            "verificationProfile": "completion",
+            "verificationFingerprint": null,
+            "settings": null,
+            "commands": ["pnpm check", "pnpm lint"],
+            "environment": null,
+            "conditionSetRevision": null
+          }
+        },
+        {
+          "conditionId": "verification.command:1@unbound",
+          "sourceRecordId": null,
+          "receiptId": null,
+          "state": "failed",
+          "attribution": "unknown",
+          "reason": "verification.attribution_unknown: pnpm lint failed; attribution is not proved",
+          "binding": {
+            "generation": null,
+            "deliveries": [],
+            "deliveryDigests": [],
+            "planRevision": null,
+            "tree": null,
+            "treeExclusion": null,
+            "verificationProfile": "completion",
+            "verificationFingerprint": null,
+            "settings": null,
+            "commands": ["pnpm check", "pnpm lint"],
+            "environment": null,
+            "conditionSetRevision": null
+          }
+        }
+      ]
+    },
+    "handoff": {
+      "kind": "handoff_incomplete",
+      "assessment": {
+        "transition": "finish_attempt",
+        "targetAttempt": null,
+        "binding": {
+          "generation": null,
+          "deliveries": [],
+          "deliveryDigests": [],
+          "planRevision": null,
+          "tree": null,
+          "treeExclusion": null,
+          "verificationProfile": "completion",
+          "verificationFingerprint": null,
+          "settings": null,
+          "commands": ["pnpm check", "pnpm lint"],
+          "environment": null,
+          "conditionSetRevision": null
+        },
+        "inputDigest": "78817eadd1344085",
+        "subjectDigest": "de6772901e109a33",
+        "eligible": false,
+        "unresolved": [
+          {
+            "reasonId": "verification.condition_failed",
+            "conditionId": "verification.command:0@unbound",
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "permittedWork": [],
+            "evidence": {
+              "conditionId": "verification.command:0@unbound",
+              "sourceRecordId": null,
+              "receiptId": null,
+              "state": "failed",
+              "attribution": "environment",
+              "reason": "verification.environment_failed: immutable base lacks the executable",
+              "binding": {
+                "generation": null,
+                "deliveries": [],
+                "deliveryDigests": [],
+                "planRevision": null,
+                "tree": null,
+                "treeExclusion": null,
+                "verificationProfile": "completion",
+                "verificationFingerprint": null,
+                "settings": null,
+                "commands": ["pnpm check", "pnpm lint"],
+                "environment": null,
+                "conditionSetRevision": null
+              }
+            }
+          },
+          {
+            "reasonId": "verification.condition_failed",
+            "conditionId": "verification.command:1@unbound",
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "permittedWork": [],
+            "evidence": {
+              "conditionId": "verification.command:1@unbound",
+              "sourceRecordId": null,
+              "receiptId": null,
+              "state": "failed",
+              "attribution": "unknown",
+              "reason": "verification.attribution_unknown: pnpm lint failed; attribution is not proved",
+              "binding": {
+                "generation": null,
+                "deliveries": [],
+                "deliveryDigests": [],
+                "planRevision": null,
+                "tree": null,
+                "treeExclusion": null,
+                "verificationProfile": "completion",
+                "verificationFingerprint": null,
+                "settings": null,
+                "commands": ["pnpm check", "pnpm lint"],
+                "environment": null,
+                "conditionSetRevision": null
+              }
+            }
+          }
+        ],
+        "advisory": [],
+        "authorizations": [],
+        "conditions": [
+          {
+            "id": "verification.command:0@unbound",
+            "source": {
+              "kind": "verification",
+              "id": "pnpm check",
+              "revision": "unbound"
+            },
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "transitions": [
+              "finish_attempt",
+              "approve_delivery",
+              "close_phase",
+              "approve_aggregate"
+            ],
+            "proof": "execution",
+            "enforcement": "mandatory",
+            "admission": "existing",
+            "unknown": "block",
+            "permittedWork": []
+          },
+          {
+            "id": "verification.command:1@unbound",
+            "source": {
+              "kind": "verification",
+              "id": "pnpm lint",
+              "revision": "unbound"
+            },
+            "owner": {
+              "level": "developer",
+              "recordId": null,
+              "capability": "environment_recovery"
+            },
+            "transitions": [
+              "finish_attempt",
+              "approve_delivery",
+              "close_phase",
+              "approve_aggregate"
+            ],
+            "proof": "execution",
+            "enforcement": "mandatory",
+            "admission": "existing",
+            "unknown": "block",
+            "permittedWork": []
+          }
+        ],
+        "evidence": [
+          {
+            "conditionId": "verification.command:0@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "environment",
+            "reason": "verification.environment_failed: immutable base lacks the executable",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check", "pnpm lint"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          },
+          {
+            "conditionId": "verification.command:1@unbound",
+            "sourceRecordId": null,
+            "receiptId": null,
+            "state": "failed",
+            "attribution": "unknown",
+            "reason": "verification.attribution_unknown: pnpm lint failed; attribution is not proved",
+            "binding": {
+              "generation": null,
+              "deliveries": [],
+              "deliveryDigests": [],
+              "planRevision": null,
+              "tree": null,
+              "treeExclusion": null,
+              "verificationProfile": "completion",
+              "verificationFingerprint": null,
+              "settings": null,
+              "commands": ["pnpm check", "pnpm lint"],
+              "environment": null,
+              "conditionSetRevision": null
+            }
+          }
+        ]
+      }
+    },
+    "message": "The repository checks have unresolved evidence:\n\n$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion\n\n$ pnpm lint (exit 1)\nREADME.md: lint failure\n\nimmutable base lacks the executable\npnpm lint failed; attribution is not proved\n\nDiagnose only the failing command within the accepted plan's scope. Repair an in-scope regression only when its cause is demonstrated. Diagnostic suggestions do not authorize edits to other files. Then call `submit_file_changes` again so the report lists every file you changed."
+  },
+  "managed": {
+    "status": "blocked",
+    "parkOutcome": {
+      "kind": "failure",
+      "reason": "environment"
+    },
+    "outputData": {
+      "shape": "system_result",
+      "summary": "verification could not run",
+      "environmentFailure": true,
+      "packageManager": "pnpm",
+      "checks": [
+        {
+          "name": "check",
+          "command": "pnpm check",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "src/unrelated.ts: diagnostic suggestion",
+          "environmentFailure": "immutable base lacks the executable"
+        },
+        {
+          "name": "lint",
+          "command": "pnpm lint",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "README.md: lint failure"
+        }
+      ],
+      "verification": {
+        "outcome": "mixed",
+        "findings": [
+          {
+            "kind": "environment",
+            "reasonId": "verification.environment_failed",
+            "reason": "immutable base lacks the executable",
+            "action": "environment_recovery",
+            "check": {
+              "name": "check",
+              "command": "pnpm check",
+              "ok": false,
+              "exitCode": 1,
+              "outputTail": "src/unrelated.ts: diagnostic suggestion",
+              "environmentFailure": "immutable base lacks the executable"
+            }
+          },
+          {
+            "kind": "unknown",
+            "reasonId": "verification.attribution_unknown",
+            "reason": "pnpm lint failed; attribution is not proved",
+            "action": "diagnose",
+            "check": {
+              "name": "lint",
+              "command": "pnpm lint",
+              "ok": false,
+              "exitCode": 1,
+              "outputTail": "README.md: lint failure"
+            }
+          }
+        ],
+        "reason": "immutable base lacks the executable\npnpm lint failed; attribution is not proved"
+      }
+    },
+    "errorMessage": "immutable base lacks the executable\npnpm lint failed; attribution is not proved",
+    "artifacts": []
+  },
+  "invocations": [
+    {
+      "consumer": "completion",
+      "options": {
+        "timeoutMs": 300000
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "limits": {
+          "installMs": 300000,
+          "lintMs": 3000000,
+          "commandMs": 300000,
+          "requiredScriptMs": 1200000
+        },
+        "changeRequestId": "cr-23-shaped"
+      }
+    }
+  ]
+}

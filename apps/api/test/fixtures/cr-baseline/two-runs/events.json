@@ -1,0 +1,165 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "type": "cr.state.changed",
+        "correlationId": "corr-000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T08:30:00.000Z",
+        "data": {
+          "fromStatus": "design",
+          "toStatus": "failed",
+          "reason": "solution_architect failed"
+        }
+      },
+      {
+        "type": "cr.workflow.failed",
+        "correlationId": "corr-000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T08:30:00.000Z",
+        "data": {
+          "reason": "solution_architect failed"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "corr-000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T11:25:00.000Z",
+        "data": {
+          "fromStatus": "final_review",
+          "toStatus": "completed",
+          "reason": "merged"
+        }
+      },
+      {
+        "type": "cr.workflow.completed",
+        "correlationId": "corr-000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T11:25:00.000Z",
+        "data": {}
+      },
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "stop-set:00000000-0000-4000-8000-000000000083:g0",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "stopSet",
+          "version": 1,
+          "generation": 0,
+          "opId": "stop-set:00000000-0000-4000-8000-000000000083:g0"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "draft",
+          "toStatus": "failed",
+          "status": "failed",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 0,
+          "seq": 1,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-2",
+            "crStepIndex": 2,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "solution_architect",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "solution_architect failed"
+        }
+      },
+      {
+        "type": "cr.fact.changed",
+        "correlationId": "recovery:00000000-0000-4000-8000-000000000083:g1",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "change": "recoveryStarted",
+          "version": 3,
+          "generation": 1,
+          "opId": "recovery:00000000-0000-4000-8000-000000000083:g1"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "failed",
+          "toStatus": "design",
+          "status": "design",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 1,
+          "seq": 0,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-1",
+            "crStepIndex": 1,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "design_triage",
+            "cycle": 0,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "recovery restart"
+        }
+      },
+      {
+        "type": "cr.state.changed",
+        "correlationId": "00000000-0000-4000-8000-000000000083",
+        "changeRequestId": "00000000-0000-4000-8000-000000000083",
+        "phaseId": null,
+        "occurredAt": "2026-10-01T12:00:00.000Z",
+        "data": {
+          "fromStatus": "design",
+          "toStatus": "completed",
+          "status": "completed",
+          "previousParkId": null,
+          "appliedInputs": [],
+          "generation": 1,
+          "seq": 1,
+          "park": null,
+          "position": {
+            "crStepKey": "cr/default-cr-12",
+            "crStepIndex": 12,
+            "phaseId": null,
+            "phaseIndex": -1,
+            "phaseStepKey": null,
+            "phaseStepIndex": -1,
+            "activityType": "cr_closer",
+            "cycle": 1,
+            "gateAt": null
+          },
+          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "reason": "merged"
+        }
+      }
+    ]
+  }
+}

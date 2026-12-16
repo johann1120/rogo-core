@@ -1,0 +1,1222 @@
+{
+  "uid": "run-audit",
+  "title": "Run audit",
+  "description": "One change request's latest run, as its latest audit read it from the run record (a redone CR has a record per run that ended; every view reads the latest, and the last panel lists every run's audit): the standard checks and their status, the findings, what the run cost and where its time went, documents × attempts, and every attempt with its tickets. Derived from the run record (run-audit views only).",
+  "tags": ["audit", "rogo", "run-audit"],
+  "editable": false,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "version": 5,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "utc",
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Stack",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/^Rogo/",
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "changeRequestId",
+        "label": "Change request",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds}"
+        },
+        "query": "SELECT '#' || cr_number || CASE WHEN generation > 0 THEN ' · run ' || (generation + 1) ELSE '' END || ' · ' || to_char(sealed_at, 'YYYY-MM-DD HH24:MI') || ' · ' || change_request_id AS __text, change_request_id::text AS __value FROM run_insights.v_latest_audits ORDER BY sealed_at DESC NULLS LAST LIMIT 500",
+        "definition": "audited change requests, newest first",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Verdict",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT generation + 1 AS \"run\",\n       check_set AS \"set\",\n       blocking_failed AS \"blocking failures\",\n       advisory_failed AS \"advisory failures\",\n       errored AS \"errored checks\",\n       passed AS \"passed\",\n       CASE WHEN complete THEN 'complete' ELSE 'INCOMPLETE' END AS \"audit\",\n       sealed_at AS \"sealed\"\nFROM run_insights.v_latest_audits\nWHERE change_request_id = '${changeRequestId}'\nORDER BY sealed_at DESC NULLS LAST\nLIMIT 1"
+        }
+      ],
+      "description": "Blocking failures count blocking checks that failed or errored, and any check of the set with no outcome (an incomplete audit). Advisory failures are recorded, not alarming.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": ["lastNotNull"],
+          "fields": "/.*/"
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Checks",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 10,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT check_id AS \"check\", severity, status, error, metrics::text AS metrics\nFROM run_insights.v_check_results\nWHERE change_request_id = '${changeRequestId}'\nORDER BY CASE status WHEN 'error' THEN 0 WHEN 'fail' THEN 1 WHEN 'pass' THEN 2 ELSE 3 END,\n         CASE severity WHEN 'blocking' THEN 0 ELSE 1 END, check_id"
+        }
+      ],
+      "description": "Every check of the audit's set: blocking or advisory, and its outcome.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "pass": {
+                  "text": "pass",
+                  "color": "green",
+                  "index": 0
+                },
+                "fail": {
+                  "text": "fail",
+                  "color": "red",
+                  "index": 1
+                },
+                "error": {
+                  "text": "error",
+                  "color": "purple",
+                  "index": 2
+                },
+                "not_applicable": {
+                  "text": "n/a",
+                  "color": "text",
+                  "index": 3
+                },
+                "blocking": {
+                  "text": "blocking",
+                  "color": "orange",
+                  "index": 4
+                },
+                "advisory": {
+                  "text": "advisory",
+                  "color": "blue",
+                  "index": 5
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Findings",
+      "gridPos": {
+        "x": 10,
+        "y": 4,
+        "w": 14,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT check_severity AS \"impact\", check_id AS \"check\", step, key, title, suggestion\nFROM run_insights.v_run_audit_findings\nWHERE change_request_id = '${changeRequestId}'\nORDER BY CASE check_severity WHEN 'blocking' THEN 0 ELSE 1 END, check_id, step, key"
+        }
+      ],
+      "description": "What the failed checks found, each on the step it is about. The same findings are on the CR page's audit panel.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "pass": {
+                  "text": "pass",
+                  "color": "green",
+                  "index": 0
+                },
+                "fail": {
+                  "text": "fail",
+                  "color": "red",
+                  "index": 1
+                },
+                "error": {
+                  "text": "error",
+                  "color": "purple",
+                  "index": 2
+                },
+                "not_applicable": {
+                  "text": "n/a",
+                  "color": "text",
+                  "index": 3
+                },
+                "blocking": {
+                  "text": "blocking",
+                  "color": "orange",
+                  "index": 4
+                },
+                "advisory": {
+                  "text": "advisory",
+                  "color": "blue",
+                  "index": 5
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "impact"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "What the run cost",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT COALESCE(max(value) FILTER (WHERE metric = 'cost_usd'), 0) AS \"USD priced\",\n       CASE WHEN count(*) FILTER (WHERE metric IN ('cost_usd_charged', 'cost_usd_estimated')) = 2\n            THEN max(value) FILTER (WHERE metric = 'cost_usd_charged') END AS \"USD charged\",\n       CASE WHEN count(*) FILTER (WHERE metric IN ('cost_usd_charged', 'cost_usd_estimated')) = 2\n            THEN max(value) FILTER (WHERE metric = 'cost_usd_estimated') END AS \"USD estimated (API-equivalent)\",\n       CASE WHEN count(*) FILTER (WHERE metric IN ('cost_usd_charged', 'cost_usd_estimated')) < 2\n            THEN COALESCE(max(value) FILTER (WHERE metric = 'cost_usd'), 0) END AS \"USD unsplit (audited before the split)\",\n       COALESCE(max(value) FILTER (WHERE metric = 'unpriced_sessions'), 0) AS \"sessions not priced (API key)\",\n       COALESCE(max(value) FILTER (WHERE metric = 'unpriced_subscription_sessions'), 0) AS \"unpriced subscription sessions\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_in'), 0) AS \"tokens in\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_cached'), 0) AS \"of which cached\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_out'), 0) AS \"tokens out\",\n       COALESCE(max(value) FILTER (WHERE metric = 'attempts'), 0) AS \"attempts\",\n       COALESCE(max(value) FILTER (WHERE metric = 'retries'), 0) AS \"retries\",\n       COALESCE(max(value) FILTER (WHERE metric = 'redos'), 0) AS \"redos\"\nFROM run_insights.v_numbers\nWHERE change_request_id = '${changeRequestId}' AND scope = 'run'"
+        }
+      ],
+      "description": "USD summed over the priced sessions, split into charged (a key route billed) and estimated (API-equivalent, list price: work on a plan). An audit from before the split (audit@9 and earlier) shows its USD as unsplit, never as charged. A session on an API-key route with no price is counted, not zero, so the total is a floor; unpriced subscription sessions have no price by design and are counted apart.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": ["lastNotNull"],
+          "fields": "/.*/"
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Cost by step, model, harness and subscription",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT scope, key,\n       COALESCE(max(value) FILTER (WHERE metric = 'cost_usd'), 0) AS \"USD\",\n       CASE WHEN count(*) FILTER (WHERE metric IN ('cost_usd_charged', 'cost_usd_estimated')) = 2\n            THEN max(value) FILTER (WHERE metric = 'cost_usd_charged') END AS \"USD charged\",\n       CASE WHEN count(*) FILTER (WHERE metric IN ('cost_usd_charged', 'cost_usd_estimated')) = 2\n            THEN max(value) FILTER (WHERE metric = 'cost_usd_estimated') END AS \"USD estimated (API-equivalent)\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_in'), 0) AS \"tokens in\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_cached'), 0) AS \"cached\",\n       COALESCE(max(value) FILTER (WHERE metric = 'tokens_out'), 0) AS \"tokens out\",\n       COALESCE(max(value) FILTER (WHERE metric = 'sessions'), 0) AS \"sessions\",\n       COALESCE(max(value) FILTER (WHERE metric = 'unpriced_sessions'), 0) AS \"not priced (API key)\",\n       COALESCE(max(value) FILTER (WHERE metric = 'unpriced_subscription_sessions'), 0) AS \"unpriced subscription sessions\"\nFROM run_insights.v_numbers\nWHERE change_request_id = '${changeRequestId}' AND scope IN ('step', 'model', 'harness', 'subscription')\nGROUP BY scope, key\nORDER BY CASE scope WHEN 'step' THEN 0 WHEN 'model' THEN 1 WHEN 'harness' THEN 2 ELSE 3 END, \"USD\" DESC, key"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Per step, model, harness and subscription: USD with its charged and estimated (API-equivalent) parts — empty for an audit from before the split, never read as charged — tokens, and the sessions not priced, unpriced subscription sessions apart."
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Time per step (minutes)",
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS step,\n       round((COALESCE(max(value) FILTER (WHERE metric = 'context_ms'), 0) / 60000.0)::numeric, 1) AS \"context\",\n       round((COALESCE(max(value) FILTER (WHERE metric = 'agent_loop_ms'), 0) / 60000.0)::numeric, 1) AS \"agent loop\",\n       round((COALESCE(max(value) FILTER (WHERE metric = 'deliver_ms'), 0) / 60000.0)::numeric, 1) AS \"deliver\",\n       round((COALESCE(max(value) FILTER (WHERE metric = 'ticket_wait_ms'), 0) / 60000.0)::numeric, 1) AS \"waiting on a person\"\nFROM run_insights.v_numbers\nWHERE change_request_id = '${changeRequestId}' AND scope = 'step'\nGROUP BY key\nORDER BY key"
+        }
+      ],
+      "description": "Each step's time split: building its context, the agent's loop, delivering, and its tickets waiting on a person.",
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "showValue": "never",
+        "xField": "step",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Documents × attempts — delivered / claimed / verified / attested",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT document_id, activity_type || ' ' || attempt_id AS attempt, severity,\n       claimed_status AS claimed, verified, attestation, attested_by_attempt_id AS \"attested by\",\n       not_delivered_to AS \"not delivered to\"\nFROM run_insights.v_document_ledger\nWHERE change_request_id = '${changeRequestId}'\nORDER BY document_id, attempt"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Every attempt and its tickets",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT started_at, activity_type, attempt_id, step_key, status, trigger, error,\n       harness, model, subscription,\n       round((duration_ms / 60000.0)::numeric, 1) AS \"minutes\",\n       round((ticket_wait_ms / 60000.0)::numeric, 1) AS \"waited (min)\"\nFROM run_insights.v_attempts\nWHERE change_request_id = '${changeRequestId}'\nORDER BY started_at NULLS LAST, attempt_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Obligations at seal — answered / standing / disputes (audit@4)",
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT producer, obligation_id, level, answer, verified, standing, disputes,\n       CASE WHEN resolved THEN 'resolved' ELSE '' END AS resolved, attempt_id AS attempt\nFROM run_insights.v_obligation_ledger\nWHERE change_request_id = '${changeRequestId}' AND role = 'doer' AND final\nORDER BY CASE standing WHEN 'disputed' THEN 0 WHEN 'unattested' THEN 1 WHEN 'not_reviewed' THEN 2 WHEN 'confirmed' THEN 3 ELSE 4 END,\n         disputes DESC, obligation_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Each obligation on the final record of each producer's chain (design-review-convergence 7.9): its answer, where it stood when the run sealed, its disputes over every cycle and whether they were resolved. Empty for an audit under audit@3 or older."
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Obligations × attempts — every answer and attestation",
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT obligation_id, producer, activity_type || ' ' || attempt_id AS attempt, role, level,\n       answer, verified, assessment, reason, findings, blocking_findings AS \"blocking findings\",\n       ledger_digest AS digest, digest_match AS \"digest matches\"\nFROM run_insights.v_obligation_ledger\nWHERE change_request_id = '${changeRequestId}'\nORDER BY obligation_id, producer, attempt"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Every obligation × step × attempt: the doer's answer, each review's assessment, the list digest it attested and whether that is the one the producer stamped (a mismatch must never happen; it alerts)."
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Coverage — changed code no obligation reached, findings on no obligation",
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT kind, key, activity_type AS step, area, concern, weight, detail, reached, generic, uncovered\nFROM run_insights.v_coverage\nWHERE change_request_id = '${changeRequestId}' AND (uncovered OR kind IN ('off_list', 'refused'))\nORDER BY kind, key"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "The coverage gauge for this run (design-review-convergence 7.10). The Coverage dashboard reads it across runs."
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Attestation — confirms, confirms with no reason, member disputes overruled (audit@6)",
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT count(DISTINCT reviewer) AS reviewers, coalesce(sum(verdicts), 0) AS verdicts,\n       coalesce(sum(superseded_verdicts), 0) AS \"provisional, re-run\", coalesce(sum(attested), 0) AS attested,\n       coalesce(sum(confirmed), 0) AS confirmed, coalesce(sum(confirmed_no_reason), 0) AS \"confirmed with no reason\",\n       coalesce(sum(disputed), 0) AS disputed, coalesce(sum(divergences), 0) AS \"member disputes a consolidator confirmed\"\nFROM run_insights.v_attestation_reviewer_stats\nWHERE change_request_id = '${changeRequestId}'"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "description": "How the run's reviewers attested (in-session-doer-validation 10.3), from attestation.quality@1: reviewers (a panel member a reviewer of its own), their verdicts and the provisional ones a re-run replaced, the obligations attested, confirmed, confirmed with no reason and disputed, and the member disputes a panel's consolidator confirmed. Empty for an audit under audit@5 or older."
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Reviewers — confirm rate, confirms with no reason",
+      "gridPos": {
+        "x": 0,
+        "y": 92,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT reviewer, role, activity_type, verdicts, superseded_verdicts AS \"provisional, re-run\", attested, confirmed,\n       confirmed_no_reason AS \"confirmed with no reason\", disputed, round(confirm_rate::numeric, 2) AS \"confirm rate\",\n       round(no_reason_rate::numeric, 2) AS \"share of confirms with no reason\", divergences AS \"member disputes confirmed\"\nFROM run_insights.v_attestation_reviewer_stats\nWHERE change_request_id = '${changeRequestId}'\nORDER BY confirmed_no_reason DESC, divergences DESC, reviewer"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Per reviewer of the run — its activity type, a member's key after it — over every record it delivered: verdicts, attested, confirmed, confirmed with no reason, disputed, its confirm rate and the share of its confirms that gave no reason, and for a consolidator the member disputes it confirmed. Most reasonless confirms first."
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Doer claims — code-checked / judged / reviewer-attested / claim-only (audit@6)",
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT coalesce(sum(claims), 0) AS claims, coalesce(sum(code_checked), 0) AS \"code-checked\",\n       coalesce(sum(judged), 0) AS judged, coalesce(sum(reviewer_attested), 0) AS \"reviewer-attested\",\n       coalesce(sum(claim_only), 0) AS \"claim-only\", coalesce(sum(judge_called_out), 0) AS \"judge called out\",\n       coalesce(sum(judge_fixed), 0) AS \"doer fixed\", coalesce(sum(judge_answered), 0) AS \"doer answered\",\n       coalesce(sum(judge_not_rejudged), 0) AS \"not re-judged\", coalesce(sum(judge_unresolved), 0) AS unresolved\nFROM run_insights.v_doer_claim_stats\nWHERE change_request_id = '${changeRequestId}'"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "description": "What backed the claims the run sealed with (in-session-doer-validation 10.4), from doer.claims@1: code checked (verified: checked), the judge made a call on the delivered answer, a review attested it with its own evidence (a reason, and its own locator on a confirmed holds) — a claim can have more than one — or none of these, the doer's word alone. Then the judge's calls the doer was told of: fixed (the delivered answer is judged supports), answered (kept, with a reply), not re-judged, unresolved. Empty for an audit under audit@5 or older."
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Claims per document — what backed them, the judge's calls",
+      "gridPos": {
+        "x": 0,
+        "y": 106,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT activity_type AS producer, document_id AS document, claims, musts, code_checked AS \"code-checked\", judged,\n       reviewer_attested AS \"reviewer-attested\", claim_only AS \"claim-only\", judge_called_out AS \"judge called out\",\n       judge_fixed AS fixed, judge_answered AS answered, judge_not_rejudged AS \"not re-judged\", judge_unresolved AS unresolved\nFROM run_insights.v_doer_claim_stats\nWHERE change_request_id = '${changeRequestId}'\nORDER BY claim_only DESC, judge_unresolved DESC, activity_type, document_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Per producer and document, the claims the run sealed with and what backed each — the run's split per document. Most claim-only first."
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Claims — every answer and what backed it",
+      "gridPos": {
+        "x": 0,
+        "y": 115,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT activity_type AS producer, obligation_id AS obligation, level, answer, verified, claim_class AS \"strongest backing\",\n       CASE WHEN code_checked THEN 'yes' ELSE '' END AS \"code-checked\",\n       coalesce(judge_result, '') AS judge, coalesce(judge_reason, '') AS \"not checked because\",\n       coalesce(judge_fix, '') AS \"after the judge\", coalesce(attested_by, '') AS \"attested by\",\n       CASE WHEN final THEN 'sealed' ELSE 'earlier record' END AS record, attempt_id AS attempt\nFROM run_insights.v_doer_claims\nWHERE change_request_id = '${changeRequestId}' AND kind = 'claim'\nORDER BY final DESC, CASE claim_class WHEN 'claim_only' THEN 0 WHEN 'reviewer_attested' THEN 1 WHEN 'judged' THEN 2 ELSE 3 END,\n         activity_type, obligation_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Every obligation each producer record answered: its level, answer and gate stamp, the strongest thing that backed it, the judge's result on the delivered answer (and why a not_checked one was not), what the doer did after a call against it, and the reviews that attested it with evidence. The sealed records first, claim-only first."
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "The judge's runs — rounds, calls, results",
+      "gridPos": {
+        "x": 0,
+        "y": 127,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT activity_type AS producer, attempt_id AS attempt, CASE WHEN final THEN 'sealed' ELSE 'earlier record' END AS record,\n       rounds, calls, supports, contradicts, unsupported, not_checked AS \"not checked\", dropped AS \"dropped at a bound\",\n       called_out AS \"called out\", fixed, answered, not_rejudged AS \"not re-judged\", unresolved\nFROM run_insights.v_doer_claims\nWHERE change_request_id = '${changeRequestId}' AND kind = 'judge'\nORDER BY final DESC, activity_type, attempt_id"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "The independent judge inside each producer record's session: the rounds that asked it and the calls it made, every result over every round by kind (a call a follow-up bound kept from the doer is dropped), and what became of the calls the doer was told of."
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Caught in session — gate / ready check / judge (review.ready_check@2)",
+      "gridPos": {
+        "x": 0,
+        "y": 134,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT coalesce(sum(items), 0) AS items, coalesce(sum(gate), 0) AS gate, coalesce(sum(ready_check), 0) AS \"ready check\",\n       coalesce(sum(judge), 0) AS judge, coalesce(sum(judge_dropped), 0) AS \"judge dropped\",\n       coalesce(sum(caught_by_none), 0) AS \"caught by none\", coalesce(sum(gate_unknown), 0) AS \"gate unknown\",\n       coalesce(sum(caught_held), 0) AS \"caught and held\", coalesce(sum(caught_disputed_later), 0) AS \"caught, disputed anyway\",\n       coalesce(sum(missed_disputed_later), 0) AS \"only a reviewer caught\"\nFROM run_insights.v_ready_check_stats\nWHERE change_request_id = '${changeRequestId}'"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "description": "Which of the doer's in-session checks caught each item (in-session-doer-validation 10.4), from review.ready_check@2: a gate refusal naming the obligation, the ready-for-review turn's changed, a judge's call the doer was told of — an item can be caught by more than one — the calls a bound dropped, items none caught, and items whose gate catches are unknown (a refusal stored without its obligation ids). Then against later disputes: caught and held, caught and disputed anyway, and caught by none but disputed by a reviewer. Empty for an audit under audit@5 or older."
+    },
+    {
+      "id": 23,
+      "type": "table",
+      "title": "Items caught in session — by which check, against later disputes",
+      "gridPos": {
+        "x": 0,
+        "y": 138,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT activity_type, role, ref AS item, kind, coalesce(outcome, '') AS \"ready turn\", caught_by AS \"caught first by\",\n       CASE WHEN caught_by_gate THEN 'yes' WHEN caught_by_gate IS NULL AND kind = 'obligation' THEN 'unknown' ELSE '' END AS gate,\n       CASE WHEN caught_by_ready_check THEN 'yes' ELSE '' END AS \"ready check\",\n       CASE WHEN caught_by_judge THEN 'yes' WHEN judge_dropped THEN 'dropped' ELSE '' END AS judge,\n       CASE WHEN disputed_later THEN coalesce(disputed_by, 'yes') ELSE '' END AS \"disputed later by\", attempt_id AS attempt\nFROM run_insights.v_ready_check_items\nWHERE change_request_id = '${changeRequestId}'\nORDER BY CASE WHEN disputed_later THEN 0 ELSE 1 END, attempt_id, ref"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Every item a run's gate, ready-for-review turn or judge caught, or its ready turn answered: which check caught it first and which caught it at all, and the reviewer that disputed it later anyway. Disputed first."
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "Every run's audit",
+      "gridPos": {
+        "x": 0,
+        "y": 148,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT generation + 1 AS \"run\", sealed_at AS \"sealed\", cr_status AS \"ended\", check_set AS \"set\",\n       blocking_failed AS \"blocking\", advisory_failed AS \"advisory\", errored,\n       CASE WHEN complete THEN 'complete' ELSE 'INCOMPLETE' END AS audit, record_id\nFROM run_insights.v_record_audits\nWHERE change_request_id = '${changeRequestId}'\nORDER BY generation DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "A redone change request seals a final record for each run that ended (_plans/one-redo-always-available.md 1.8): every run's audit, the latest first. The panels above read the latest run's."
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Review gates — rounds, escapes, flips, bad fixes (audit@10)",
+      "description": "audit@10 / audit@11 (verified-review-cycle 0.5, 7.3): per review gate (<producer>@<step>) — gates.rounds@1's rounds, reviews and revises; findings.escaped's escaped (the gate's quality number: what a later gate disputed after this gate confirmed it, and from @2 the escapes this gate recorded itself — a new blocking finding on a part unchanged since its round before), escapes recorded (@2's recorded ones alone) and escapes caught; verdicts.flipped@1's flips (a verdict turned on an unchanged answer); fixes.bad@1's revise edits, bad fixes and their rate.",
+      "gridPos": {
+        "x": 0,
+        "y": 154,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT key AS gate,\n       max(value) FILTER (WHERE metric = 'rounds') AS rounds,\n       max(value) FILTER (WHERE metric = 'reviews') AS reviews,\n       max(value) FILTER (WHERE metric = 'revises') AS revises,\n       COALESCE(max(value) FILTER (WHERE metric = 'escaped'), 0) AS \"escaped\",\n       COALESCE(max(value) FILTER (WHERE metric = 'escaped_recorded'), 0) AS \"escapes recorded\",\n       COALESCE(max(value) FILTER (WHERE metric = 'escapes_caught'), 0) AS \"escapes caught\",\n       COALESCE(max(value) FILTER (WHERE metric = 'flips'), 0) AS \"verdict flips\",\n       max(value) FILTER (WHERE metric = 'edits') AS \"revise edits\",\n       max(value) FILTER (WHERE metric = 'bad_fixes') AS \"bad fixes\",\n       max(value) FILTER (WHERE metric = 'bad_fix_rate') AS \"bad-fix rate\"\nFROM run_insights.v_numbers\nWHERE change_request_id = '${changeRequestId}' AND scope = 'gate'\nGROUP BY key\nORDER BY key"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Review rounds — blocking findings by origin, revise edits (audit@10)",
+      "description": "audit@10 (verified-review-cycle 0.5): per review round — findings.origin@1's blocking findings, from round 2 on each a repeat (the round before disputed its obligation), fix-introduced (on a part the revise changed) or missed; unknown where the contracts could not say. fixes.bad@1's revise edits and bad-fix rate.",
+      "gridPos": {
+        "x": 0,
+        "y": 162,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT split_part(key, '#', 1) AS gate, split_part(key, '#', 2)::int AS round,\n       max(value) FILTER (WHERE metric = 'blocking_findings') AS \"blocking findings\",\n       max(value) FILTER (WHERE metric = 'initial') AS \"first round\",\n       max(value) FILTER (WHERE metric = 'repeat') AS repeat,\n       max(value) FILTER (WHERE metric = 'fix_introduced') AS \"fix-introduced\",\n       max(value) FILTER (WHERE metric = 'missed') AS missed,\n       max(value) FILTER (WHERE metric = 'origin_unknown') AS unknown,\n       max(value) FILTER (WHERE metric = 'edits') AS \"revise edits\",\n       max(value) FILTER (WHERE metric = 'bad_fix_rate') AS \"bad-fix rate\"\nFROM run_insights.v_numbers\nWHERE change_request_id = '${changeRequestId}' AND scope = 'gate_round'\nGROUP BY 1, 2\nORDER BY 1, 2"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

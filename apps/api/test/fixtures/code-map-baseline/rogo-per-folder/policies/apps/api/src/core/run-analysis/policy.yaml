@@ -1,0 +1,20 @@
+# Defines `analysing-runs`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/run-analysis` sorts before
+# its infrastructure and features folders.
+functionalArea: analysing-runs
+name: Analysing runs
+purpose: >
+  The Run Analysis Service, the only reader of run records: it answers questions about one or
+  more runs, either with rule checks (pure code over a typed view of a record) or with the
+  strongest models on the operator's subscriptions, reading the record through its tools and the
+  run's code through read-only checkouts. Every question and answer is stored. People, bots,
+  pipeline steps and the audit and retrospective services ask it.
+features:
+  - "Rule checks over a record: exact, repeatable, stored with their findings"
+  - "A question answered by a model, citing the record and the code"
+  - "A conversation about a run, answered turn by turn"
+  - "Bots and pipeline steps ask, scoped to their own customer"
+# Evidence: models read every transcript and the run's code (`rule.run-analysis-read-only`,
+# `rule.analysis-on-subscriptions-only`); it changes nothing, but leaks across customers if a
+# cross-run tool is not scoped.
+risk: medium

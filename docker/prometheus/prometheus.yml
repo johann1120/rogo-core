@@ -1,0 +1,46 @@
+# I3 — Prometheus receives Tempo's metrics-generator remote-write (RED span
+# metrics + service graph, with exemplars). Started with
+# --web.enable-remote-write-receiver + --enable-feature=exemplar-storage so the
+# remote-write endpoint and exemplars are accepted: Tempo pushes; Grafana reads.
+#
+# Per-process runtime snapshots and the worker's activity spend counters.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # What the fleet is burning: tokens, USD and wall clock per finished
+  # activity, as monotonic counters (`core/ports/ActivityMetrics.port.ts`).
+  #
+  # THE WORKER, NOT THE API. Temporal activities run in the worker container;
+  # the api hosts no worker, so scraping it would report zero spend forever.
+  #
+  # Unauthenticated on purpose: `WORKER_PORT` is not published to the host,
+  # so `worker:4501` is reachable only from inside this compose network. The
+  # api's health-auth middleware is express and does not apply to the
+  # worker's bare `node:http` server.
+  #
+  # Counters RESET when the container restarts. Query them with rate() or
+  # increase() over a window; a panel comparing raw counter values across a
+  # restart is wrong.
+  - job_name: rogo-worker-activity
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['worker:4501']
+        labels:
+          stack: rogo
+
+  # Snapshot-only: no SQL or sampling is triggered by a scrape. Never published.
+  - job_name: rogo-api-runtime
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['api:4502']
+        labels:
+          stack: rogo
+
+  # Optional peers sharing this stack's infrastructure. An unmounted targets glob is empty.
+  - job_name: rogo-attached-runtime
+    metrics_path: /metrics
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/*.yml']
+        refresh_interval: 30s

@@ -1,0 +1,257 @@
+{
+  "id": "4ae491d7-6e4d-5703-9f86-47d00db5ce3b",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "plan_review_l1",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-6--plan_review_l1/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-00000000004c",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "assuranceLevel": 1
+    },
+    "activityType": "plan_review_l1",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "kind": "must_fix",
+          "comment": [
+            "Separate the header parity checks in T4 from the removal assertions that can pass only after T5.",
+            "T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step.",
+            "Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification."
+          ],
+          "phaseId": "step-card"
+        },
+        {
+          "id": "c2",
+          "kind": "must_fix",
+          "comment": [
+            "Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate.",
+            "The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations.",
+            "Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires."
+          ]
+        }
+      ],
+      "acceptedOutOfScope": [],
+      "documentConformance": [
+        {
+          "reason": "The Observability section answers all eight items, and step-card T7 and T8 implement and demonstrate its named browser-check failure signal.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "summary": "Plan revision requested — 2 comment(s)",
+    "comments": "[step-card] must_fix: Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.\n[plan] must_fix: Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires.",
+    "decision": "rejected",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/planning/review.md"
+    ],
+    "contractId": "plan_review@1",
+    "structuredVerdict": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "kind": "must_fix",
+          "comment": [
+            "Separate the header parity checks in T4 from the removal assertions that can pass only after T5.",
+            "T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step.",
+            "Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification."
+          ],
+          "phaseId": "step-card"
+        },
+        {
+          "id": "c2",
+          "kind": "must_fix",
+          "comment": [
+            "Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate.",
+            "The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations.",
+            "Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires."
+          ]
+        }
+      ],
+      "acceptedOutOfScope": [],
+      "documentConformance": [
+        {
+          "reason": "The Observability section answers all eight items, and step-card T7 and T8 implement and demonstrate its named browser-check failure signal.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "claimsNotDelivered": [
+      {
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "solution_architect"
+      },
+      {
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "solution_architect"
+      }
+    ],
+    "documentConformance": [
+      {
+        "reason": "The Observability section answers all eight items, and step-card T7 and T8 implement and demonstrate its named browser-check failure signal.",
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      }
+    ],
+    "upstreamConformance": [
+      {
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner"
+      },
+      {
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "solution_architect"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "aae5dbcd8fd6db32ea616d639fe7a5bfcfc1ac0d",
+  "startedAt": "2026-10-09T22:39:05.434Z",
+  "completedAt": "2026-10-09T22:40:15.489Z",
+  "createdAt": "2026-10-09T22:39:05.434Z",
+  "submitAttempts": 0,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "55e4ebe8f4d56d1969b7b40a1831160d5ac0928b",
+  "timing": {
+    "contextMs": 123,
+    "deliverMs": 1329,
+    "agentLoopMs": 69923
+  },
+  "caps": {
+    "budget": {
+      "tokens": 16,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 300,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-6--plan_review_l1",
+    "stepKey": "default-cr-6--plan_review_l1/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584",
+    "claimsNotDelivered": [
+      {
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "solution_architect"
+      },
+      {
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "solution_architect"
+      }
+    ]
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T22:40:16.817Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

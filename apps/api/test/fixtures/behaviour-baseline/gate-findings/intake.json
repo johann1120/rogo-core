@@ -1,0 +1,24 @@
+{
+  "proceed_one": [],
+  "proceed_two": [
+    {
+      "where": "C2",
+      "rule": "covers_mismatch",
+      "message": "Its requirements derive from DW1, DW2, which covers does not list. covers lists exactly the lines its requirements derive from."
+    },
+    {
+      "where": "proposal",
+      "rule": "change_request_count",
+      "message": "This work item takes exactly one change request (got 2). Propose one; when the work honestly needs several, answer needs_epic with the ones it would need."
+    }
+  ],
+  "needs_epic_one": [
+    {
+      "where": "proposal",
+      "rule": "needs_epic_count",
+      "message": "A needs_epic verdict proposes the two or more change requests the work would need (got 1). When one change request does it, answer proceed."
+    }
+  ],
+  "needs_epic_two": [],
+  "epic": []
+}

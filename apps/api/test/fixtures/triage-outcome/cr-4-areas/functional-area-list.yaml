@@ -1,0 +1,24 @@
+# Hand-built (cr-throughput-review-and-verification 0.2): the two functional areas CR-4 touched,
+# laid out the way Rogo's own map lays them out. Each has a backend folder at `rigor: full` and web
+# folders that declare no rigor, so the area reads `full` at triage (strictest over its folders)
+# while a diff in its web folders alone touches nothing `full`.
+functionalAreas:
+  - id: change-requests
+    name: Change requests
+    purpose: A change request from intake to merge.
+  - id: cr-intake
+    name: Change request intake
+    purpose: The intake analyst's conversation on a work item, which creates and starts change requests.
+    parent: change-requests
+  - id: agent-execution
+    name: Agent execution
+    purpose: Running agents and the sessions people answer them in.
+  - id: agents
+    name: Agents
+    purpose: The harness adapters.
+    parent: agent-execution
+  - id: sessions
+    name: Agent sessions
+    purpose: Hosted and user sessions with an agent, their event log and the session pages in the browser.
+    parent: agent-execution
+hubs: []

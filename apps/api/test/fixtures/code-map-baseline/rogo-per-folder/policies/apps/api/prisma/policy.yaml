@@ -1,0 +1,17 @@
+# Defines `keeping-your-data`. At depth 3 it is the shallowest folder naming the
+# id, well above `infrastructure/data/*` at depth 6.
+functionalArea: keeping-your-data
+name: Keeping your data
+purpose: >
+  The database and the disk. The schema every change request, activity, agent and
+  document is stored in, the migrations that change it, and the seed that makes a
+  stack recreatable.
+features:
+  - "The schema every change request, activity, agent and document is stored in"
+  - "Migrations, applied on every container start"
+  - "Documents and artifacts on disk, beside the rows that point at them"
+  - "Seeding a stack with repositories, org tree, agents and activities that can be recreated"
+# Evidence: `apps/api/docker-entrypoint.sh` runs `prisma migrate deploy` on every
+# container start, so a bad migration lands with no deploy step left to catch it.
+crossCutting: true
+risk: high

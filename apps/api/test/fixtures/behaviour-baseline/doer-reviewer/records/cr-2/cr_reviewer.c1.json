@@ -1,0 +1,234 @@
+{
+  "id": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "cr_reviewer",
+  "agentId": "00000000-0000-4000-8000-000000000048",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-8--cr_reviewer/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "claude-opus-5-5",
+      "effort": "xhigh",
+      "family": "anthropic",
+      "agentId": "00000000-0000-4000-8000-000000000048",
+      "harness": "claude_code"
+    },
+    "parameters": {
+      "cycle": 1,
+      "assuranceLevel": 1
+    },
+    "activityType": "cr_reviewer",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "issues": [
+        {
+          "severity": "major",
+          "description": [
+            "The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy.",
+            "It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1.",
+            "CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587).",
+            "While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read.",
+            "This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one."
+          ]
+        },
+        {
+          "severity": "major",
+          "description": [
+            "Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser.",
+            "Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231).",
+            "Someone should run the check by hand on a dev stack serving this branch, around the merge."
+          ]
+        },
+        {
+          "severity": "major",
+          "description": [
+            "None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8).",
+            "All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it."
+          ]
+        },
+        {
+          "severity": "minor",
+          "description": [
+            "The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok.",
+            "A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust."
+          ]
+        },
+        {
+          "severity": "minor",
+          "description": [
+            "The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card.",
+            "RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it."
+          ]
+        }
+      ],
+      "comments": [
+        "Approved: R1–R4 work end to end and the checks pass, but the new post-deploy browser check can fail on a healthy deploy, and the real-browser and e2e evidence is still missing.",
+        "R1: RedoHistory.tsx draws each redo as a controlled Disclosure with the one-line 'Redo n: step · time · outcome' summary. It is open exactly for waiting, failed and update_conflicted, and a person's fold is tied to the outcome on screen when they clicked.",
+        "R2: 'Runs (n)' shows only when cycleOptions gives fewer than two chips (ActivityDetailPanel.tsx:606). After hydration, each chip's tooltip adds its start time and any run it replaced (CyclePicker.tsx:84).",
+        "R3: RedoStepButton.tsx is deleted and nothing imports it. CrControlBar.tsx:246-250 now also shows redo-selected-step beside a pending signal. Every status where redoOffered is true reaches that branch, so the header offers Redo everywhere the card did.",
+        "R4: SessionFooter hides tokens and cost only at 0 in, 0 out and no cost, and keeps the model, fallback and follow-up lines. PanelHeader prints the attempt only above 1 (stepPanelKit.tsx:370).",
+        "I ran typecheck, lint and test on the combined tree and all three exited 0; no spec under apps/web/test/e2e mentions any element this change removes.",
+        "The fold logic still works in a browser that ignores the summary click's preventDefault, because the native toggle and React's write agree. That is why the missing cond-1 evidence is major rather than a blocker."
+      ],
+      "decision": "approved",
+      "upstreamConformance": []
+    },
+    "summary": "Approved for merge — 5 issue(s), none blocking.",
+    "comments": "Approved for merge — 5 issue(s), none blocking.\nApproved: R1–R4 work end to end and the checks pass, but the new post-deploy browser check can fail on a healthy deploy, and the real-browser and e2e evidence is still missing.\nR1: RedoHistory.tsx draws each redo as a controlled Disclosure with the one-line 'Redo n: step · time · outcome' summary. It is open exactly for waiting, failed and update_conflicted, and a person's fold is tied to the outcome on screen when they clicked.\nR2: 'Runs (n)' shows only when cycleOptions gives fewer than two chips (ActivityDetailPanel.tsx:606). After hydration, each chip's tooltip adds its start time and any run it replaced (CyclePicker.tsx:84).\nR3: RedoStepButton.tsx is deleted and nothing imports it. CrControlBar.tsx:246-250 now also shows redo-selected-step beside a pending signal. Every status where redoOffered is true reaches that branch, so the header offers Redo everywhere the card did.\nR4: SessionFooter hides tokens and cost only at 0 in, 0 out and no cost, and keeps the model, fallback and follow-up lines. PanelHeader prints the attempt only above 1 (stepPanelKit.tsx:370).\nI ran typecheck, lint and test on the combined tree and all three exited 0; no spec under apps/web/test/e2e mentions any element this change removes.\nThe fold logic still works in a browser that ignores the summary click's preventDefault, because the native toggle and React's write agree. That is why the missing cond-1 evidence is major rather than a blocker.\n[major] The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy. It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1. CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587). While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read. This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one.\n[major] Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser. Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231). Someone should run the check by hand on a dev stack serving this branch, around the merge.\n[major] None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8). All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it.\n[minor] The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok. A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust.\n[minor] The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card. RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it.",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/final-review.md"
+    ],
+    "contractId": "cr_review@1",
+    "structuredVerdict": {
+      "issues": [
+        {
+          "severity": "major",
+          "description": [
+            "The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy.",
+            "It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1.",
+            "CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587).",
+            "While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read.",
+            "This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one."
+          ]
+        },
+        {
+          "severity": "major",
+          "description": [
+            "Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser.",
+            "Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231).",
+            "Someone should run the check by hand on a dev stack serving this branch, around the merge."
+          ]
+        },
+        {
+          "severity": "major",
+          "description": [
+            "None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8).",
+            "All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it."
+          ]
+        },
+        {
+          "severity": "minor",
+          "description": [
+            "The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok.",
+            "A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust."
+          ]
+        },
+        {
+          "severity": "minor",
+          "description": [
+            "The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card.",
+            "RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it."
+          ]
+        }
+      ],
+      "comments": [
+        "Approved: R1–R4 work end to end and the checks pass, but the new post-deploy browser check can fail on a healthy deploy, and the real-browser and e2e evidence is still missing.",
+        "R1: RedoHistory.tsx draws each redo as a controlled Disclosure with the one-line 'Redo n: step · time · outcome' summary. It is open exactly for waiting, failed and update_conflicted, and a person's fold is tied to the outcome on screen when they clicked.",
+        "R2: 'Runs (n)' shows only when cycleOptions gives fewer than two chips (ActivityDetailPanel.tsx:606). After hydration, each chip's tooltip adds its start time and any run it replaced (CyclePicker.tsx:84).",
+        "R3: RedoStepButton.tsx is deleted and nothing imports it. CrControlBar.tsx:246-250 now also shows redo-selected-step beside a pending signal. Every status where redoOffered is true reaches that branch, so the header offers Redo everywhere the card did.",
+        "R4: SessionFooter hides tokens and cost only at 0 in, 0 out and no cost, and keeps the model, fallback and follow-up lines. PanelHeader prints the attempt only above 1 (stepPanelKit.tsx:370).",
+        "I ran typecheck, lint and test on the combined tree and all three exited 0; no spec under apps/web/test/e2e mentions any element this change removes.",
+        "The fold logic still works in a browser that ignores the summary click's preventDefault, because the native toggle and React's write agree. That is why the missing cond-1 evidence is major rather than a blocker."
+      ],
+      "decision": "approved",
+      "upstreamConformance": []
+    },
+    "claimsNotDelivered": [],
+    "upstreamConformance": []
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "e237ca391577abed6d6bc835d35a61161ff7121e",
+  "startedAt": "2026-10-09T23:45:56.349Z",
+  "completedAt": "2026-10-09T23:55:32.430Z",
+  "createdAt": "2026-10-09T23:45:56.349Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "c2a133dafc8769101da10c2fcf499a1f763d5f9f",
+  "timing": {
+    "contextMs": 122,
+    "deliverMs": 1619,
+    "agentLoopMs": 575394
+  },
+  "caps": {
+    "budget": {
+      "tokens": 24929,
+      "costUsd": 2.5503078,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 100,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-8--cr_reviewer",
+    "stepKey": "default-cr-8--cr_reviewer/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T23:55:34.048Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

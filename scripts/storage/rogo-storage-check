@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# rogo-storage-check — what this box sees of the storage root, one line per fact.
+#
+#   rogo-storage-check [--dry-run]
+#
+# The storage root (ROGO_STORAGE_ROOT) is one drive, direct-attached to one box. On that box the
+# root is the drive itself (`/Volumes/Storage01`), a local volume carrying
+# `<root>/.rogo-storage-root`. Every other box mounts the drive's shared `rogo/` folder over SMB
+# the way Finder does, at `/Volumes/rogo` — so its root is `/Volumes` — kept mounted by the
+# launchd agent `ai.shyfox.rogo.storage-mount`, and proves the mount by the share's own marker,
+# `<root>/rogo/.rogo-storage-root`. On every box the box's own folder is
+# `<root>/rogo/<customer>/<product>/_<env>/`. Read README.md beside this file first.
+#
+# The facts, in order — a fault that makes the next ones meaningless ends the list:
+#
+#   env file  the file the root came from (below)
+#   root      ROGO_STORAGE_ROOT, set, absolute, there
+#   mode      `drive` (the root is a local volume with the marker: the drive's own box) or
+#             `client` (`<root>/rogo` is an smbfs mount — and over which address: thunderbolt
+#             when it is ROGO_STORAGE_SERVER_TB)
+#   marker    the root's marker (drive) or the share's (client)
+#   writable  a probe file written and removed under the box's own folder,
+#             `<root>/rogo/<customer>/<product>/_<env>/` (made when missing); `not probed` under
+#             --dry-run
+#   free      free and total space where the root lives
+#
+# Env file: `$SOURCE_ROOT/<customer>/<product>/_<env>/.env`, derived from this file's own path
+# like the host check derives its state folder — the file is
+# `<product>/_repos/<repo>-<env>/scripts/storage/rogo-storage-check`, and a checkout without an
+# `-<env>` suffix is the edit clone, which is local's. ROGO_STORAGE_ENV_FILE overrides. The file
+# is read by key name only, never sourced (R14).
+#
+# Every call that touches the root or the mount (mount, stat, ls, mkdir, touch, rm, df) runs
+# under `bounded` (scripts/box-janitor/bounded.sh): a stale SMB mount must cost seconds, not hang.
+#
+# Exit: 0 all good, 1 any fault, 2 a usage error. `--dry-run` writes nothing anywhere.
+#
+# Wrapped in `main "$@"`: this file lives in a checkout that git rewrites underneath a running
+# bash, so it must be parsed whole before any of it runs. No `set -e`: every failure is a fault
+# line, never a silent end.
+
+# shellcheck source-path=SCRIPTDIR
+set -uo pipefail
+
+main() {
+
+PROG="$(basename "$0")"
+SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
+HERE="$(dirname "$SELF")"
+
+usage() {
+  cat <<EOF
+Usage:
+  $PROG [--dry-run]
+
+Prints what this box sees of the storage root: the env file it came from, the root, whether it
+is the drive's own box or an SMB client (and over which link), the marker, a write probe, free
+space. One line per fact. Read scripts/storage/README.md.
+
+Flags:
+  --dry-run   every read-only fact; the write probe is skipped (writable: not probed) and
+              nothing is written anywhere
+
+Environment (all optional):
+  ROGO_STORAGE_ENV_FILE   the env file naming the root (default: derived, see README)
+  ROGO_STORAGE_TIMEOUT    seconds one call on the root or the mount may take (default 10)
+
+Exit: 0 all good, 1 any fault, 2 usage error.
+EOF
+}
+
+DRY_RUN=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf '%s: unknown argument: %s\n\n' "$PROG" "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+# shellcheck source=../box-janitor/bounded.sh
+. "$HERE/../box-janitor/bounded.sh" || { printf '%s: cannot load %s\n' "$PROG" "$HERE/../box-janitor/bounded.sh" >&2; exit 1; }
+# shellcheck source=storage-lib.sh
+. "$HERE/storage-lib.sh" || { printf '%s: cannot load %s\n' "$PROG" "$HERE/storage-lib.sh" >&2; exit 1; }
+
+STORAGE_TIMEOUT="${ROGO_STORAGE_TIMEOUT:-10}"
+case "$STORAGE_TIMEOUT" in ''|*[!0-9]*|0) STORAGE_TIMEOUT=10 ;; esac
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/rogo-storage-check.XXXXXX")" || {
+  printf '%s: cannot create a temp folder\n' "$PROG" >&2; exit 1; }
+trap 'rm -rf "$WORK"' EXIT
+
+FAULTS=0
+ok()    { printf 'ok    %s\n' "$*"; }
+note()  { printf 'note  %s\n' "$*"; }
+fault() { printf 'FAULT %s\n' "$*"; FAULTS=$((FAULTS + 1)); }
+# The summary line ends every run; the host check reads it (`----- all good: …`) or counts the
+# FAULT lines.
+finish() {
+  if [ "$FAULTS" -gt 0 ]; then
+    printf -- '----- %s fault(s)\n' "$FAULTS"; exit 1
+  fi
+  printf -- '----- all good: %s\n' "$1"; exit 0
+}
+first_line() { grep -m 1 . "$1" 2>/dev/null || printf 'no output'; }
+
+# ── env file and keys ──────────────────────────────────────────────────────────
+
+ENV_FILE="${ROGO_STORAGE_ENV_FILE:-}"
+[ -n "$ENV_FILE" ] || ENV_FILE="$(storage_env_file "$SELF")" || ENV_FILE=""
+if [ -z "$ENV_FILE" ]; then
+  fault "env file: none — $SELF is not in <product>/_repos/<repo>-<env>/; set ROGO_STORAGE_ENV_FILE"
+  fault "root: unset — no env file to read ROGO_STORAGE_ROOT from"
+  finish
+fi
+if [ ! -f "$ENV_FILE" ]; then
+  fault "env file: $ENV_FILE does not exist"
+  fault "root: unset — no env file to read ROGO_STORAGE_ROOT from"
+  finish
+fi
+ok "env file: $ENV_FILE"
+
+ROOT="$(storage_env_key "$ENV_FILE" ROGO_STORAGE_ROOT)"
+# shellcheck disable=SC2034 # STORAGE_TB is read by storage_link_of
+STORAGE_TB="$(storage_env_key "$ENV_FILE" ROGO_STORAGE_SERVER_TB)"
+while [ "${ROOT%/}" != "$ROOT" ] && [ "$ROOT" != "/" ]; do ROOT="${ROOT%/}"; done
+
+if [ -z "$ROOT" ]; then
+  fault "root: unset — $ENV_FILE sets no ROGO_STORAGE_ROOT"
+  finish
+fi
+case "$ROOT" in
+  /*) ;;
+  *) fault "root: ROGO_STORAGE_ROOT='$ROOT' is not an absolute path"; finish ;;
+esac
+
+TABLE="$WORK/mounts"
+storage_mount_table "$TABLE"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  fault "root: $ROOT — cannot read the mount table ('mount' exit $rc)"
+  finish
+fi
+
+bounded "$STORAGE_TIMEOUT" stat -f '%HT' "$ROOT" >"$WORK/root.stat" 2>&1
+rc=$?
+if [ "$rc" -eq 124 ]; then
+  fault "root: $ROOT did not answer stat in ${STORAGE_TIMEOUT}s"; finish
+elif [ "$rc" -ne 0 ]; then
+  fault "root: $ROOT does not exist ($(first_line "$WORK/root.stat"))"; finish
+fi
+ok "root: $ROOT"
+
+# ── mode: the drive's own box, or a client of the share ─────────────────────────
+
+ROOT_MARKER="$ROOT/.rogo-storage-root"
+MP="$ROOT/rogo"
+SHARE_MARKER="$MP/.rogo-storage-root"
+
+# A marker is `stat`ed, bounded: 0 present, 124 the mount did not answer, anything else absent.
+marker_state() { bounded "$STORAGE_TIMEOUT" stat -f '%N' "$1" >/dev/null 2>&1; }
+
+ROOT_ENTRY="$(storage_mount_entry "$ROOT" "$TABLE")"
+ROOT_TYPE="$(printf '%s' "$ROOT_ENTRY" | cut -f 1)"
+ROOT_WHERE="$(printf '%s' "$ROOT_ENTRY" | cut -f 2)"
+ROOT_MP="$(printf '%s' "$ROOT_ENTRY" | cut -f 4)"
+
+marker_state "$ROOT_MARKER"
+root_marked=$?
+
+LINK_TEXT=""
+if [ "$root_marked" -eq 0 ] && [ "$ROOT_WHERE" = "local" ]; then
+  ok "mode: drive — $ROOT is a local ${ROOT_TYPE:-?} volume (mounted at ${ROOT_MP:-?}): this is the drive's own box"
+  ok "marker: $ROOT_MARKER"
+  FREE_AT="$ROOT"
+  SUMMARY_MODE="drive's own box"
+elif [ "$root_marked" -eq 0 ]; then
+  fault "mode: $ROOT is itself a ${ROOT_TYPE:-?} mount ($(printf '%s' "$ROOT_ENTRY" | cut -f 3)) — a client mounts the share at $MP, never at the root"
+  finish
+else
+  MP_ENTRY="$(storage_mount_entry "$MP" "$TABLE")"
+  MP_TYPE="$(printf '%s' "$MP_ENTRY" | cut -f 1)"
+  MP_SRC="$(printf '%s' "$MP_ENTRY" | cut -f 3)"
+  MP_AT="$(printf '%s' "$MP_ENTRY" | cut -f 4)"
+  if [ "$MP_AT" != "$MP" ]; then
+    if [ "$ROOT_MP" = "$ROOT" ] && [ "$ROOT_WHERE" = "local" ]; then
+      fault "mode: $ROOT is a local ${ROOT_TYPE:-?} volume without $ROOT_MARKER — the drive's own box before its marker is touched (once, by hand), or a volume that is not the drive; $MP is not mounted either"
+    elif bounded "$STORAGE_TIMEOUT" stat -f '%N' "$MP" >/dev/null 2>&1; then
+      fault "mode: $MP is not mounted — no share here, and $ROOT_MARKER is absent; the agent ai.shyfox.rogo.storage-mount mounts it within 5 minutes — is it loaded, and was the password saved at the one Finder connect? (README; on the drive's own box, is the drive attached?)"
+    else
+      fault "mode: no $MP, and $ROOT_MARKER is absent — on a client the share is not mounted (README); on the drive's own box, is the drive attached?"
+    fi
+    finish
+  fi
+  if [ "$MP_TYPE" != "smbfs" ]; then
+    fault "mode: $MP is a ${MP_TYPE:-?} mount ($MP_SRC), not the SMB share"
+    finish
+  fi
+  addr="$(storage_source_address "$MP_SRC")"
+  link="$(storage_link_of "$addr")"
+  case "$link" in
+    thunderbolt) LINK_TEXT="$link ($addr)" ;;
+    *) LINK_TEXT="$addr (not ROGO_STORAGE_SERVER_TB)" ;;
+  esac
+  ok "mode: client — $MP_SRC mounted at $MP over $LINK_TEXT"
+  marker_state "$SHARE_MARKER"
+  rc=$?
+  if [ "$rc" -eq 124 ]; then
+    fault "marker: $SHARE_MARKER did not answer stat in ${STORAGE_TIMEOUT}s — the mount is stale"
+    finish
+  elif [ "$rc" -ne 0 ]; then
+    fault "marker: $SHARE_MARKER is absent — $MP_SRC is not the storage share, or the share was never marked"
+    finish
+  fi
+  ok "marker: $SHARE_MARKER"
+  FREE_AT="$MP"
+  SUMMARY_MODE="client over $LINK_TEXT"
+fi
+
+# ── writable: a probe under the box's own folder ───────────────────────────────
+
+BOX_REL="$(storage_box_folder "$ENV_FILE")" || BOX_REL=""
+WRITABLE_TEXT="writable"
+if [ -z "$BOX_REL" ]; then
+  fault "writable: cannot name the box's own folder — $ENV_FILE is not in a <customer>/<product>/_<env>/ folder"
+elif [ "$DRY_RUN" -eq 1 ]; then
+  note "writable: not probed (--dry-run) — would write a probe under $MP/$BOX_REL"
+  WRITABLE_TEXT="writable not probed"
+else
+  BOX_DIR="$MP/$BOX_REL"
+  PROBE="$BOX_DIR/.rogo-storage-probe.$$"
+  if ! bounded "$STORAGE_TIMEOUT" stat -f '%N' "$MP" >/dev/null 2>&1; then
+    fault "writable: $MP does not exist — the shared rogo/ folder is missing"
+  elif ! bounded "$STORAGE_TIMEOUT" mkdir -p "$BOX_DIR" >"$WORK/mkdir.err" 2>&1; then
+    fault "writable: cannot make $BOX_DIR ($(first_line "$WORK/mkdir.err"))"
+  elif ! bounded "$STORAGE_TIMEOUT" touch "$PROBE" >"$WORK/touch.err" 2>&1; then
+    fault "writable: cannot write $PROBE ($(first_line "$WORK/touch.err"))"
+  elif ! bounded "$STORAGE_TIMEOUT" rm -f "$PROBE" >"$WORK/rm.err" 2>&1; then
+    fault "writable: wrote but cannot remove $PROBE ($(first_line "$WORK/rm.err"))"
+  else
+    ok "writable: probe written and removed under $BOX_DIR"
+  fi
+fi
+
+# ── free space ─────────────────────────────────────────────────────────────────
+
+GB=1048576  # KB per GB, as df -Pk counts
+bounded "$STORAGE_TIMEOUT" df -Pk "$FREE_AT" >"$WORK/df.out" 2>&1
+rc=$?
+line="$(awk 'NR == 2' "$WORK/df.out")"
+total_kb="$(printf '%s\n' "$line" | awk '{ print $2 }')"
+avail_kb="$(printf '%s\n' "$line" | awk '{ print $4 }')"
+FREE_TEXT=""
+if [ "$rc" -eq 124 ]; then
+  fault "free: df did not answer in ${STORAGE_TIMEOUT}s on $FREE_AT"
+elif [ "$rc" -ne 0 ]; then
+  fault "free: cannot read free space of $FREE_AT ($(first_line "$WORK/df.out"))"
+else
+  case "$total_kb$avail_kb" in
+    ''|*[!0-9]*) fault "free: unreadable df output for $FREE_AT: $line" ;;
+    *)
+      FREE_TEXT="$((avail_kb / GB)) GB free of $((total_kb / GB)) GB"
+      ok "free: $FREE_TEXT on $FREE_AT" ;;
+  esac
+fi
+
+finish "$SUMMARY_MODE, marked, $WRITABLE_TEXT, $FREE_TEXT at $ROOT"
+
+}
+
+main "$@"

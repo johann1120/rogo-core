@@ -1,0 +1,1049 @@
+{
+  "superseded": [],
+  "doerRecordsByType": {
+    "solution_architect": [
+      {
+        "record": "6ba31df7-88f1-5f75-b38b-6d8d4626f11c"
+      }
+    ],
+    "release_planner": [
+      {
+        "record": "8c774d3b-4d1e-52ab-9ddc-b528bc2c8632"
+      }
+    ],
+    "code_review_l1": [
+      {
+        "record": "b0a18508-f5a8-57c8-998f-1e73d653066d"
+      }
+    ]
+  },
+  "records": {
+    "request_intake.c1": {
+      "doer": null,
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [],
+      "rows": [],
+      "counts": null,
+      "lines": null
+    },
+    "design_triage.c1": {
+      "doer": null,
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [],
+      "rows": [],
+      "counts": null,
+      "lines": null
+    },
+    "solution_architect.c1": {
+      "doer": {
+        "activityType": "solution_architect",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "scripts/prod-browser-check.mjs",
+            "reason": "The design's Observability section (approach narrative) answers all eight items; item 7's signal is the 'change request page:' FAIL lines this script gains (D7), plus the error boundary's page text it already prints.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.audit-emit-never-fails-step",
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and emits no audit fact.",
+            "items": [],
+            "evidence": "name_test",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.log-through-getlogger",
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and writes no api or worker log line.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [
+          {
+            "n": 1,
+            "kind": "gate",
+            "codes": [],
+            "issues": [],
+            "obligationIds": []
+          }
+        ],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [
+        {
+          "key": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+          "activityType": "design_review_l1",
+          "label": "design_review_l1",
+          "attestations": [
+            {
+              "documentId": "check.observability-design",
+              "activityType": "solution_architect",
+              "assessment": "disputed",
+              "reason": "The cited scripts/prod-browser-check.mjs does not contain the eight design answers or the proposed detail-page check; the blocking checklist explicitly requires the producer to cite the design's Observability section."
+            },
+            {
+              "documentId": "rule.audit-emit-never-fails-step",
+              "activityType": "solution_architect",
+              "assessment": "confirmed"
+            },
+            {
+              "documentId": "rule.log-through-getlogger",
+              "activityType": "solution_architect",
+              "assessment": "confirmed"
+            }
+          ],
+          "findings": [],
+          "attestedDigest": null,
+          "standing": "final",
+          "members": [],
+          "carried": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "scripts/prod-browser-check.mjs",
+            "reason": "The design's Observability section (approach narrative) answers all eight items; item 7's signal is the 'change request page:' FAIL lines this script gains (D7), plus the error boundary's page text it already prints.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "39bd1525-e5ae-55fe-97be-e0cb0f7a806b": {
+              "assessment": "disputed",
+              "reason": "The cited scripts/prod-browser-check.mjs does not contain the eight design answers or the proposed detail-page check; the blocking checklist explicitly requires the producer to cite the design's Observability section."
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": true,
+          "confirmed": false
+        },
+        {
+          "id": "rule.audit-emit-never-fails-step",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "name_test",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and emits no audit fact.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "39bd1525-e5ae-55fe-97be-e0cb0f7a806b": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        },
+        {
+          "id": "rule.log-through-getlogger",
+          "documentId": "rule.log-through-getlogger",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and writes no api or worker log line.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "39bd1525-e5ae-55fe-97be-e0cb0f7a806b": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        }
+      ],
+      "counts": {
+        "items": 3,
+        "confirmed": 2,
+        "disputed": 1,
+        "unanswered": 0,
+        "noReason": 2
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        },
+        {
+          "kind": "row",
+          "row": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "kind": "row",
+          "row": "rule.log-through-getlogger"
+        }
+      ]
+    },
+    "design_review_l1.c1": {
+      "doer": {
+        "activityType": "design_review_l1",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight items for this presentation change and names the proposed browser-check FAIL lines and screenshot.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.audit-emit-never-fails-step",
+            "status": "not_applicable",
+            "reason": "The proposed components touch web UI and the browser-check script, outside apps/api/src, and change no audit emission.",
+            "items": [],
+            "evidence": "name_test",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.log-through-getlogger",
+            "status": "not_applicable",
+            "reason": "The proposed change is outside apps/api/src and adds no API or worker logging.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": ["solution_architect"],
+      "producerRecords": {
+        "solution_architect": "solution_architect.c1"
+      },
+      "reviewers": [],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight items for this presentation change and names the proposed browser-check FAIL lines and screenshot.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        },
+        {
+          "id": "rule.audit-emit-never-fails-step",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "name_test",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "The proposed components touch web UI and the browser-check script, outside apps/api/src, and change no audit emission.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        },
+        {
+          "id": "rule.log-through-getlogger",
+          "documentId": "rule.log-through-getlogger",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "The proposed change is outside apps/api/src and adds no API or worker logging.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        }
+      ],
+      "counts": {
+        "items": 3,
+        "confirmed": 0,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 0
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        },
+        {
+          "kind": "row",
+          "row": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "kind": "row",
+          "row": "rule.log-through-getlogger"
+        }
+      ]
+    },
+    "solution_architect.c2": {
+      "doer": {
+        "activityType": "solution_architect",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The design's Observability section answers all eight items; item 7 names the 'change request page:' FAIL lines the browser check gains (D7) and the error boundary text it already prints.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.audit-emit-never-fails-step",
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and emits no audit fact.",
+            "items": [],
+            "evidence": "name_test",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.log-through-getlogger",
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and writes no api or worker log line.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [
+        {
+          "key": "e561fffa-5bb5-5ca2-adae-5ce251fb4394",
+          "activityType": "design_review_l1",
+          "label": "design_review_l1",
+          "attestations": [
+            {
+              "documentId": "check.observability-design",
+              "activityType": "solution_architect",
+              "assessment": "confirmed"
+            },
+            {
+              "documentId": "rule.audit-emit-never-fails-step",
+              "activityType": "solution_architect",
+              "assessment": "confirmed"
+            },
+            {
+              "documentId": "rule.log-through-getlogger",
+              "activityType": "solution_architect",
+              "assessment": "confirmed"
+            }
+          ],
+          "findings": [],
+          "attestedDigest": null,
+          "standing": "final",
+          "members": [],
+          "carried": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The design's Observability section answers all eight items; item 7 names the 'change request page:' FAIL lines the browser check gains (D7) and the error boundary text it already prints.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "e561fffa-5bb5-5ca2-adae-5ce251fb4394": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        },
+        {
+          "id": "rule.audit-emit-never-fails-step",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "name_test",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and emits no audit fact.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "e561fffa-5bb5-5ca2-adae-5ce251fb4394": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        },
+        {
+          "id": "rule.log-through-getlogger",
+          "documentId": "rule.log-through-getlogger",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "Scoped to apps/api/src; this change touches apps/web/src/components and scripts/prod-browser-check.mjs and writes no api or worker log line.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "e561fffa-5bb5-5ca2-adae-5ce251fb4394": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        }
+      ],
+      "counts": {
+        "items": 3,
+        "confirmed": 3,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 3
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        },
+        {
+          "kind": "row",
+          "row": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "kind": "row",
+          "row": "rule.log-through-getlogger"
+        }
+      ]
+    },
+    "design_review_l1.c2": {
+      "doer": {
+        "activityType": "design_review_l1",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight checklist items and D7 specifies named browser-check failures for the presentation regressions.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.audit-emit-never-fails-step",
+            "status": "not_applicable",
+            "reason": "The components change web presentation and scripts/prod-browser-check.mjs, outside apps/api/src, with no audit emission change.",
+            "items": [],
+            "evidence": "name_test",
+            "severity": "blocking"
+          },
+          {
+            "documentId": "rule.log-through-getlogger",
+            "status": "not_applicable",
+            "reason": "No component changes apps/api/src or adds an api or worker log line.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": ["solution_architect"],
+      "producerRecords": {
+        "solution_architect": "solution_architect.c2"
+      },
+      "reviewers": [],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight checklist items and D7 specifies named browser-check failures for the presentation regressions.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        },
+        {
+          "id": "rule.audit-emit-never-fails-step",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "name_test",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "The components change web presentation and scripts/prod-browser-check.mjs, outside apps/api/src, with no audit emission change.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        },
+        {
+          "id": "rule.log-through-getlogger",
+          "documentId": "rule.log-through-getlogger",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "not_applicable",
+            "reason": "No component changes apps/api/src or adds an api or worker log line.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        }
+      ],
+      "counts": {
+        "items": 3,
+        "confirmed": 0,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 0
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        },
+        {
+          "kind": "row",
+          "row": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "kind": "row",
+          "row": "rule.log-through-getlogger"
+        }
+      ]
+    },
+    "release_planner.c1": {
+      "doer": {
+        "activityType": "release_planner",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The design answers all eight items; T7 names the browser-check signal (item 7) and T8 demonstrates it. No log, span, metric, audit fact or alert is added.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [
+        {
+          "key": "4ae491d7-6e4d-5703-9f86-47d00db5ce3b",
+          "activityType": "plan_review_l1",
+          "label": "plan_review_l1",
+          "attestations": [
+            {
+              "documentId": "check.observability-design",
+              "activityType": "release_planner",
+              "assessment": "confirmed"
+            }
+          ],
+          "findings": [],
+          "attestedDigest": null,
+          "standing": "final",
+          "members": [],
+          "carried": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The design answers all eight items; T7 names the browser-check signal (item 7) and T8 demonstrates it. No log, span, metric, audit fact or alert is added.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "4ae491d7-6e4d-5703-9f86-47d00db5ce3b": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        }
+      ],
+      "counts": {
+        "items": 1,
+        "confirmed": 1,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 1
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        }
+      ]
+    },
+    "plan_review_l1.c1": {
+      "doer": {
+        "activityType": "plan_review_l1",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The Observability section answers all eight items, and step-card T7 and T8 implement and demonstrate its named browser-check failure signal.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": ["release_planner", "solution_architect"],
+      "producerRecords": {
+        "release_planner": "release_planner.c1",
+        "solution_architect": "solution_architect.c2"
+      },
+      "reviewers": [],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "The Observability section answers all eight items, and step-card T7 and T8 implement and demonstrate its named browser-check failure signal.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        }
+      ],
+      "counts": {
+        "items": 1,
+        "confirmed": 0,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 0
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        }
+      ]
+    },
+    "release_planner.c2": {
+      "doer": {
+        "activityType": "release_planner",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Design Observability answers carried: nothing new for items 1-6 and 8, and item 7's 'change request page:' FAIL line is built in step T7 and demonstrated in T8.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [
+        {
+          "key": "427b14e6-d789-5a34-b134-301d3dc51536",
+          "activityType": "plan_review_l1",
+          "label": "plan_review_l1",
+          "attestations": [
+            {
+              "documentId": "check.observability-design",
+              "activityType": "release_planner",
+              "assessment": "confirmed"
+            }
+          ],
+          "findings": [],
+          "attestedDigest": null,
+          "standing": "final",
+          "members": [],
+          "carried": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Design Observability answers carried: nothing new for items 1-6 and 8, and item 7's 'change request page:' FAIL line is built in step T7 and demonstrated in T8.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {
+            "427b14e6-d789-5a34-b134-301d3dc51536": {
+              "assessment": "confirmed"
+            }
+          },
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": true
+        }
+      ],
+      "counts": {
+        "items": 1,
+        "confirmed": 1,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 1
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        }
+      ]
+    },
+    "plan_review_l1.c2": {
+      "doer": {
+        "activityType": "plan_review_l1",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight items for this web-only change, and plan T7 implements the named failure signal with T8 demonstrating success and deliberate failure locally.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": ["release_planner", "solution_architect"],
+      "producerRecords": {
+        "release_planner": "release_planner.c2",
+        "solution_architect": "solution_architect.c2"
+      },
+      "reviewers": [],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+            "reason": "Observability answers all eight items for this web-only change, and plan T7 implements the named failure signal with T8 demonstrating success and deliberate failure locally.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        }
+      ],
+      "counts": {
+        "items": 1,
+        "confirmed": 0,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 0
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        }
+      ]
+    },
+    "developer.p1-c1": {
+      "doer": null,
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [],
+      "rows": [],
+      "counts": null,
+      "lines": null
+    },
+    "code_review_l1.p1-c1": {
+      "doer": {
+        "activityType": "code_review_l1",
+        "ledger": null,
+        "answers": [
+          {
+            "documentId": "check.observability-design",
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md:55 — 1. Log lines: none added or changed.",
+            "reason": "Design answers all eight items. Phase 1 adds no log, span, metric or fact, as designed; the browser-check signal for failure belongs to a later phase.",
+            "items": [],
+            "evidence": "cite_file",
+            "severity": "blocking"
+          }
+        ],
+        "refusals": [],
+        "validation": null,
+        "validationRecord": null,
+        "carriedAnswers": null
+      },
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [],
+      "rows": [
+        {
+          "id": "check.observability-design",
+          "documentId": "check.observability-design",
+          "obligation": null,
+          "title": null,
+          "body": null,
+          "severity": "blocking",
+          "evidence": "cite_file",
+          "answer": {
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md:55 — 1. Log lines: none added or changed.",
+            "reason": "Design answers all eight items. Phase 1 adds no log, span, metric or fact, as designed; the browser-check signal for failure belongs to a later phase.",
+            "fromDocument": true,
+            "verified": null
+          },
+          "verdicts": {},
+          "memberVerdicts": {},
+          "findings": {},
+          "codeCheck": null,
+          "judge": null,
+          "answerCarriedFrom": null,
+          "disputed": false,
+          "confirmed": false
+        }
+      ],
+      "counts": {
+        "items": 1,
+        "confirmed": 0,
+        "disputed": 0,
+        "unanswered": 0,
+        "noReason": 0
+      },
+      "lines": [
+        {
+          "kind": "row",
+          "row": "check.observability-design"
+        }
+      ]
+    },
+    "cr_reviewer.c1": {
+      "doer": null,
+      "producersAttestedBy": [],
+      "producerRecords": {},
+      "reviewers": [],
+      "rows": [],
+      "counts": null,
+      "lines": null
+    }
+  }
+}

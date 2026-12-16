@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "designs": [
+    {
+      "id": "cr3-cr-p3c1",
+      "cr": "CR-3",
+      "repo": "rogo-mvp",
+      "gate": "code_review_l3",
+      "cycle": 1,
+      "branch": "origin/feature/cr-3-size-pages-from-the-shared-layout-so-they-fit-the-browser-window",
+      "commit": "0269a00468a9b9c250ac738a9890b209a9892eb5",
+      "stepPath": "_rogo/change-requests/CR-3-size-pages-from-the-shared-layout-so-they-fit-the-browser-window/steps/phase-3--default-phase-2--code_review_l3/cycle-1",
+      "baseSha": "d07f0257db4e4ff51da254c9eeb1ea90b34a7adb",
+      "files": {
+        "design": "designs/cr3-cr-p3c1/code-review.md",
+        "result": "designs/cr3-cr-p3c1/result.json"
+      }
+    },
+    {
+      "id": "cr5-cr-p3c1",
+      "cr": "CR-5",
+      "repo": "rogo-mvp",
+      "gate": "code_review_l3",
+      "cycle": 1,
+      "branch": "origin/feature/cr-5-one-base-conversation-for-every-model-chat-images-files-shared-t",
+      "commit": "383495b7e513c6e5d58bcc49a7967921e54f05ed",
+      "stepPath": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/steps/phase-3--default-phase-2--code_review_l3/cycle-1",
+      "baseSha": "f1d0bdd8ba8ebaf430b408563aa04afdce566ea1",
+      "files": {
+        "design": "designs/cr5-cr-p3c1/code-review.md",
+        "result": "designs/cr5-cr-p3c1/result.json"
+      }
+    },
+    {
+      "id": "cr5-cr-p4c1",
+      "cr": "CR-5",
+      "repo": "rogo-mvp",
+      "gate": "code_review_l3",
+      "cycle": 1,
+      "branch": "origin/feature/cr-5-one-base-conversation-for-every-model-chat-images-files-shared-t",
+      "commit": "2fad2e530f7b51392b3bf789ee0391b85a4ca4b1",
+      "stepPath": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/steps/phase-4--default-phase-2--code_review_l3/cycle-1",
+      "baseSha": "c4e8c411e577cb620c7acc989f7bc5df03d4cc08",
+      "files": {
+        "design": "designs/cr5-cr-p4c1/code-review.md",
+        "result": "designs/cr5-cr-p4c1/result.json"
+      }
+    },
+    {
+      "id": "cr5-cr-p5c1",
+      "cr": "CR-5",
+      "repo": "rogo-mvp",
+      "gate": "code_review_l3",
+      "cycle": 1,
+      "branch": "origin/feature/cr-5-one-base-conversation-for-every-model-chat-images-files-shared-t",
+      "commit": "7d11c074366f3f89187fe4f1c0233162f920f9eb",
+      "stepPath": "_rogo/change-requests/CR-5-one-base-conversation-for-every-model-chat-images-files-shared-t/steps/phase-5--default-phase-2--code_review_l3/cycle-1",
+      "baseSha": "b32a81612f7682f69d4dca9992238be7d97c5820",
+      "files": {
+        "design": "designs/cr5-cr-p5c1/code-review.md",
+        "result": "designs/cr5-cr-p5c1/result.json"
+      }
+    },
+    {
+      "id": "cr15-cr-p2c1",
+      "cr": "CR-15",
+      "repo": "rogo-mvp",
+      "gate": "code_review_l3",
+      "cycle": 1,
+      "branch": "origin/feature/cr-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+      "commit": "77eca1d22cbbec151e9c841c0225cc971ee1a984",
+      "stepPath": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/steps/phase-2--default-phase-2--code_review_l3/cycle-1",
+      "baseSha": "cc984cbc99ffae247623655cfb2aa07aa9a5311b",
+      "files": {
+        "design": "designs/cr15-cr-p2c1/code-review.md",
+        "result": "designs/cr15-cr-p2c1/result.json"
+      }
+    },
+    {
+      "id": "cr15-fr-c1",
+      "cr": "CR-15",
+      "repo": "rogo-mvp",
+      "gate": "cr_reviewer",
+      "cycle": 1,
+      "branch": "origin/feature/cr-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+      "commit": "e63fc01ca43e6e8d494c3b81c915c3cfdfae19b2",
+      "stepPath": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/steps/default-cr-9--cr_reviewer/cycle-1",
+      "baseSha": "0a62ad3c0d69d88853788faf8d5586c59756d126",
+      "files": {
+        "design": "designs/cr15-fr-c1/final-review.md",
+        "result": "designs/cr15-fr-c1/result.json"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "cr3-cr-p3c1-f1",
+      "cr": "CR-3",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f1",
+      "designId": "cr3-cr-p3c1",
+      "text": "If the first-CR lookup throws, the height step wrongly reports 'no change request visible to the smoke user'. checkChangeRequestPage starts with `let href = null`. When firstChangeRequestHref throws, the catch prints its own FAIL and `return href` gives back null, the same value as a truly empty list.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "failure",
+      "claimIds": ["cr3-cr-p3c1-k01"],
+      "evidence": "prod-browser-check.mjs:411-413 the lookup is inside the try; :450-453 the catch calls fail(...) with the error's message; :457 returns the still-null href. The finding holds at d07f0257 (approve round; the phase landed unchanged)."
+    },
+    {
+      "id": "cr3-cr-p3c1-f2",
+      "cr": "CR-3",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f2",
+      "designId": "cr3-cr-p3c1",
+      "text": "The 'did not render' and 'could not be measured' FAILs throw away the Playwright error, so the line cannot tell a timeout from a network error or an Auth0 redirect.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "failure",
+      "claimIds": ["cr3-cr-p3c1-k04"],
+      "evidence": "prod-browser-check.mjs:523-526 bare `catch {` sets failure; :527-528 records the FAIL without the error. The failure is caught and recorded (caught_logged), the error's text is not."
+    },
+    {
+      "id": "cr5-cr-p3c1-f1",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f1",
+      "designId": "cr5-cr-p3c1",
+      "text": "Phase 3 ships only a folder adapter that nothing calls yet, plus documentation, so none of its three Delivers holds and the phase must not close as completed.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "reachable",
+      "claimIds": ["cr5-cr-p3c1-k01"],
+      "evidence": "The checkable part is 'a folder adapter that nothing calls yet': at f1d0bdd8 FsConversationFolders is referenced only by its spec. The rest of the finding (Delivers, re-plan) is judgement and is not labelled."
+    },
+    {
+      "id": "cr5-cr-p3c1-f2",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f2",
+      "designId": "cr5-cr-p3c1",
+      "text": "An abort that lands after the rename deletes the destination even when that name already held a published copy, so the folder ends up with no copy where one existed before the call.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "retention",
+      "claimIds": ["cr5-cr-p3c1-k02"],
+      "evidence": "FsConversationFolders.ts:79-85 at f1d0bdd8."
+    },
+    {
+      "id": "cr5-cr-p3c1-f3",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f3",
+      "designId": "cr5-cr-p3c1",
+      "text": "A later write of a file's base name overwrites a published file whose name ends in .part, then renames it away.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "retention",
+      "claimIds": ["cr5-cr-p3c1-k03"],
+      "evidence": "FsConversationFolders.ts:13, :73, :77, :79 at f1d0bdd8."
+    },
+    {
+      "id": "cr5-cr-p4c1-f1",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f1",
+      "designId": "cr5-cr-p4c1",
+      "text": "With K3 and K5 blocked, every tab sends over the socket, so a failed transcript append now silently drops the owner's typed message: the agent never gets it and the composer shows no error. recordOwnerTurn rethrows the append failure. handleClientMessage catches it and only logs client_message_failed on the server, and nothing goes back to the room or the socket.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "failure",
+      "claimIds": ["cr5-cr-p4c1-k01", "cr5-cr-p4c1-k02"],
+      "evidence": "AgentSessionBridge.ts:661-665 (no catch around the append), :385-441 (the catch that only logs) at c4e8c411."
+    },
+    {
+      "id": "cr5-cr-p4c1-f2",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f2",
+      "designId": "cr5-cr-p4c1",
+      "text": "A failed owner.text append still advances the turn cursor, so agent events relayed afterwards are stamped with a turn that has no owner message, and a retry opens yet another turn. TurnClock.next() mutates the cursor before recordOwnerTurn's append at :598 can throw, and nothing rolls it back.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "retention",
+      "claimIds": ["cr5-cr-p4c1-k15"],
+      "evidence": "AgentSessionBridge.ts:597-598 and session-event-envelope.ts:29-33 at c4e8c411."
+    },
+    {
+      "id": "cr5-cr-p5c1-f1",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f1",
+      "designId": "cr5-cr-p5c1",
+      "text": "Run conversations now offer ask_person and show_sketch, but the only web screen on them (FollowUpThread) neither shows nor answers a question, so a follow-up whose turn calls ask_person waits on an answer nobody can give. The parked ask has no timeout: only the 15-minute idle reclaim ends the wait, and RunConversations.parked ignores an 'idle' park, so the follow-up shows 'Answering…' at least that long.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "retention",
+      "claimIds": ["cr5-cr-p5c1-k05"],
+      "evidence": "The checkable part is 'RunConversations.parked ignores an idle park': RunConversations.ts:179 returns before the turns entry is dropped (:181) at b32a8161. Whether the gap must be fixed before F4 is judgement."
+    },
+    {
+      "id": "cr5-cr-p5c1-f2",
+      "cr": "CR-5",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "f2",
+      "designId": "cr5-cr-p5c1",
+      "text": "A run conversation over more than one customer's records now stores a null customer, and openSession hands it to the session owner as '', which the uuid column agent_sessions.customer_id cannot hold, so the conversation's session, trace and cost rows are never written. FeatureRunRecorder.begin catches the failed insert and only logs agent_session.feature_run.start_failed, so neither the person nor cost reporting sees the loss.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "failure",
+      "claimIds": ["cr5-cr-p5c1-k01"],
+      "evidence": "feature-run-recorder.ts:137-149 at b32a8161. The labelled claim is the recorder's handling of the failed insert; that '' fails the uuid column is not labelled here."
+    },
+    {
+      "id": "cr15-cr-p2c1-F3",
+      "cr": "CR-15",
+      "gate": "code_review_l3",
+      "round": 1,
+      "commentId": "F3",
+      "designId": "cr15-cr-p2c1",
+      "text": "The new per-request token and estimated-cost measurements are absent because every Codex recorded session still returns requests: []. The pinned rollout fixture and requestsOfRollout implementation claimed by the delivery are also absent.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "reachable",
+      "claimIds": ["cr15-cr-p2c1-k01"],
+      "evidence": "A revise round; the tree it read is not in git. Re-checked at the phase as landed (cc984cbc): launch-profile.ts:185-189 returns requests: requestsOfRollout(text), so the claim is false there."
+    },
+    {
+      "id": "cr15-fr-c1-i1",
+      "cr": "CR-15",
+      "gate": "cr_reviewer",
+      "round": 1,
+      "commentId": "i1",
+      "obligation": "check.harness-change#9",
+      "designId": "cr15-fr-c1",
+      "text": "A complete null JSON line aborts the entire rollout scan and loses the valid requests around it. Prepending null plus a newline to the fixture throws instead of returning its eleven requests, and the shared recorded-session catch consequently leaves the session unpriced.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "can_throw",
+      "claimIds": ["cr15-fr-c1-k01", "cr15-fr-c1-k02"],
+      "evidence": "True at the tree it reviewed (cc984cbc: rollout.ts:183 reads parsed.type on null outside the try — see cr15-cr-p2c1-k03). Labelled at the fix commit 0a62ad3c, where envelopeOf (rollout.ts:83-92) skips non-object JSON, so cr15-fr-c1-k01 is false there; the recorded-session catch (k02) still holds."
+    }
+  ]
+}

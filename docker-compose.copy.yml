@@ -1,0 +1,99 @@
+# A throwaway copy of a production instance on mac02 (_plans/prod-copy-to-local.md).
+#
+# Never run by hand: `scripts/prod-copy/copy.sh` runs it as
+#   docker compose -p rogo-copy --env-file <_copy>/copy.env -f docker-compose.yml -f docker-compose.copy.yml
+# Ports, paths and the tailnet origin come from that generated env file, as a slot's do
+# (scripts/slot.sh). Like local it runs the working tree, bind-mounted, hot reload.
+#
+# INERT BY DEFAULT. The base file loads `.env` (the developer's, with real credentials) into
+# api, worker and web through `env_file`. Here that list is replaced by `<_copy>/app.env`: the
+# same file with every credential, route and harness key removed by name (copy.sh), and the
+# ones the base's anchor or the seed would read are also set to "" below, as
+# docker-compose.e2e.yml does. The GitHub App keys are removed, never blanked: "" fails
+# env.ts's `.min(1)` and the api would not boot — unset, StubGitAuthProvider is wired.
+#
+# A provider route reaches the copy only through `COPY_ROUTE_<ID>_URL` / `_KEY` in copy.env,
+# which copy.sh writes from the operator's `--route` and from nothing else.
+
+x-copy-env: &copy-env
+  CLAUDE_CODE_OAUTH_TOKEN: ""
+  ANTHROPIC_API_KEY: ""
+  OPENROUTER_API_KEY: ""
+  OPENAI_API_KEY: ""
+  VOYAGE_API_KEY: ""
+  ROGO_PROVIDER_OLLAMA_URL: "${COPY_ROUTE_OLLAMA_URL:-}"
+  ROGO_PROVIDER_OLLAMA_KEY: "${COPY_ROUTE_OLLAMA_KEY:-}"
+  ROGO_PROVIDER_SPLASH_URL: "${COPY_ROUTE_SPLASH_URL:-}"
+  ROGO_PROVIDER_SPLASH_KEY: "${COPY_ROUTE_SPLASH_KEY:-}"
+  ROGO_PROVIDER_OPENROUTER_URL: "${COPY_ROUTE_OPENROUTER_URL:-}"
+  ROGO_PROVIDER_OPENROUTER_KEY: "${COPY_ROUTE_OPENROUTER_KEY:-}"
+  ROGO_PROVIDER_TYPESAFE_URL: "${COPY_ROUTE_TYPESAFE_URL:-}"
+  ROGO_PROVIDER_TYPESAFE_KEY: "${COPY_ROUTE_TYPESAFE_KEY:-}"
+  ROGO_DEFAULT_HARNESS: ""
+  ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
+  AUTH_BYPASS: "true"
+  ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+  ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+  # Nothing starts by itself: no dispatch sweep, no bot hooks out (prod's hook rows name
+  # listeners on this box's own dev bots), no reaper removing a copied worktree.
+  DISPATCH_SWEEP_MS: "0"
+  BOT_HOOK_DISPATCH_MS: "0"
+  CR_REAPER_INTERVAL_MS: "0"
+  # No model judgement, no merge-conflict proposal, and no functional-area refresh: the last
+  # clones every repository row at boot, the seed's rig repo from GitHub included, before
+  # after-boot.sql has removed it. scripts/prod-copy/rewrite.sql deletes the database overrides
+  # of these and of the three above, which would otherwise beat env.
+  DISPATCH_JUDGE_MAX_PER_DAY: "0"
+  BASE_CONFLICT_PROPOSE_MS: "0"
+  FUNCTIONAL_AREA_REFRESH_INTERVAL_MS: "0"
+  # The links the api writes name the copy's own tailnet origin.
+  APP_BASE_URL: "${COPY_ORIGIN:?copy.sh writes it}"
+  WEB_ORIGIN: "${COPY_ORIGIN:?copy.sh writes it}"
+
+services:
+  postgres:
+    ports: !override ["127.0.0.1:${POSTGRES_PORT:?}:5432"]
+  redis:
+    ports: !override ["127.0.0.1:${REDIS_PORT:?}:6379"]
+  temporal:
+    ports: !override ["127.0.0.1:${TEMPORAL_PORT:?}:7233"]
+  temporal-ui:
+    ports: !override ["127.0.0.1:${TEMPORAL_UI_PORT:?}:8080"]
+  api:
+    env_file: !override ["${COPY_DIR:?copy.sh writes it}/app.env"]
+    environment: *copy-env
+    ports: !override ["127.0.0.1:${API_PORT:?}:4500", "127.0.0.1:${INSPECT_PORT:?}:9229"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    # The operator's ~/.ssh is not the copy's: an empty folder in its place, so nothing in the
+    # copy can reach GitHub or a box over ssh (same target, so it replaces the base's mount).
+    volumes: ["${COPY_DIR:?copy.sh writes it}/ssh:/home/node/.ssh:ro"]
+  # Off unless the operator drives a copied change request (`--drive`, Phase 4): with no
+  # worker nothing the copy's Temporal is asked to run ever runs.
+  worker:
+    profiles: [drive]
+    env_file: !override ["${COPY_DIR:?copy.sh writes it}/app.env"]
+    environment: *copy-env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    # The operator's ~/.ssh is not the copy's: an empty folder in its place, so nothing in the
+    # copy can reach GitHub or a box over ssh (same target, so it replaces the base's mount).
+    volumes: ["${COPY_DIR:?copy.sh writes it}/ssh:/home/node/.ssh:ro"]
+  web:
+    env_file: !override ["${COPY_DIR:?copy.sh writes it}/app.env"]
+    restart: "no"
+    ports: !override ["127.0.0.1:${WEB_PORT:?}:3500"]
+    environment:
+      AUTH_BYPASS: "true"
+      BROWSER_API_URL: "${COPY_ORIGIN:?copy.sh writes it}"
+      APP_BASE_URL: "${COPY_ORIGIN:?copy.sh writes it}"
+      WEB_ORIGIN: "${COPY_ORIGIN:?copy.sh writes it}"
+  loki:
+    ports: !override ["127.0.0.1:${LOKI_PORT:?}:3100"]
+  tempo:
+    ports: !override
+      - "127.0.0.1:${TEMPO_HTTP_PORT:?}:3200"
+      - "127.0.0.1:${TEMPO_OTLP_HTTP_PORT:?}:4318"
+      - "127.0.0.1:${TEMPO_OTLP_GRPC_PORT:?}:4317"
+  prometheus:
+    ports: !override ["127.0.0.1:${PROMETHEUS_PORT:?}:9090"]
+  grafana:
+    ports: !override ["127.0.0.1:${GRAFANA_PORT:?}:3000"]

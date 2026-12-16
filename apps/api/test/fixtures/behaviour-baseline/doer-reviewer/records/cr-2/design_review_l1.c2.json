@@ -1,0 +1,324 @@
+{
+  "id": "e561fffa-5bb5-5ca2-adae-5ce251fb4394",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "design_review_l1",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-3--design_review_l1/cycle-2",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-00000000004c",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 2,
+      "assuranceLevel": 1
+    },
+    "activityType": "design_review_l1",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "approve_with_conditions",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/traceability.md",
+          "kind": "must_fix",
+          "comment": [
+            "Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks.",
+            "D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation."
+          ],
+          "sectionId": "traceability#verification",
+          "conditionId": "cond-1"
+        },
+        {
+          "id": "c2",
+          "doc": "design/design.md",
+          "kind": "suggestion",
+          "comment": [
+            "Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception.",
+            "_rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area."
+          ],
+          "sectionId": "design#components"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "cond-1",
+          "checkAt": "final_review",
+          "condition": "Before final review, verify redo summary activation with mouse, Enter and Space in a real browser on the dev stack, including a fold followed by a live conflicted outcome and activation of the body actions without toggling the summary."
+        }
+      ],
+      "mustAnswer": [],
+      "revisionId": 2,
+      "documentConformance": [
+        {
+          "reason": "Observability answers all eight checklist items and D7 specifies named browser-check failures for the presentation regressions.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        },
+        {
+          "reason": "The components change web presentation and scripts/prod-browser-check.mjs, outside apps/api/src, with no audit emission change.",
+          "status": "not_applicable",
+          "documentId": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "reason": "No component changes apps/api/src or adds an api or worker log line.",
+          "status": "not_applicable",
+          "documentId": "rule.log-through-getlogger"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "summary": "Approved with 1 condition(s) (revision 2).",
+    "comments": "Approved with 1 condition(s) (revision 2).\n[condition @final_review] cond-1: Before final review, verify redo summary activation with mouse, Enter and Space in a real browser on the dev stack, including a fold followed by a live conflicted outcome and activation of the body actions without toggling the summary.\n[traceability#verification] must_fix: Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.\n[design#components] suggestion: Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/review.md"
+    ],
+    "contractId": "design_review@1",
+    "structuredVerdict": {
+      "verdict": "approve_with_conditions",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/traceability.md",
+          "kind": "must_fix",
+          "comment": [
+            "Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks.",
+            "D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation."
+          ],
+          "sectionId": "traceability#verification",
+          "conditionId": "cond-1"
+        },
+        {
+          "id": "c2",
+          "doc": "design/design.md",
+          "kind": "suggestion",
+          "comment": [
+            "Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception.",
+            "_rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area."
+          ],
+          "sectionId": "design#components"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "cond-1",
+          "checkAt": "final_review",
+          "condition": "Before final review, verify redo summary activation with mouse, Enter and Space in a real browser on the dev stack, including a fold followed by a live conflicted outcome and activation of the body actions without toggling the summary."
+        }
+      ],
+      "mustAnswer": [],
+      "revisionId": 2,
+      "documentConformance": [
+        {
+          "reason": "Observability answers all eight checklist items and D7 specifies named browser-check failures for the presentation regressions.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        },
+        {
+          "reason": "The components change web presentation and scripts/prod-browser-check.mjs, outside apps/api/src, with no audit emission change.",
+          "status": "not_applicable",
+          "documentId": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "reason": "No component changes apps/api/src or adds an api or worker log line.",
+          "status": "not_applicable",
+          "documentId": "rule.log-through-getlogger"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [
+      {
+        "reason": "Observability answers all eight checklist items and D7 specifies named browser-check failures for the presentation regressions.",
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      },
+      {
+        "reason": "The components change web presentation and scripts/prod-browser-check.mjs, outside apps/api/src, with no audit emission change.",
+        "status": "not_applicable",
+        "evidence": "name_test",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.audit-emit-never-fails-step"
+      },
+      {
+        "reason": "No component changes apps/api/src or adds an api or worker log line.",
+        "status": "not_applicable",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.log-through-getlogger"
+      }
+    ],
+    "upstreamConformance": [
+      {
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "solution_architect"
+      },
+      {
+        "assessment": "confirmed",
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "solution_architect"
+      },
+      {
+        "assessment": "confirmed",
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "solution_architect"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "86abefd07219a67ab718046ce00bcc9feccdf89c",
+  "startedAt": "2026-10-09T22:35:21.897Z",
+  "completedAt": "2026-10-09T22:36:47.915Z",
+  "createdAt": "2026-10-09T22:35:21.897Z",
+  "submitAttempts": 0,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "2881c2fb60c4558a06e2192e9f4895f4769a7339",
+  "timing": {
+    "contextMs": 125,
+    "deliverMs": 1273,
+    "agentLoopMs": 85887
+  },
+  "caps": {
+    "budget": {
+      "tokens": 16,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 300,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 2,
+    "stepId": "default-cr-3--design_review_l1",
+    "stepKey": "default-cr-3--design_review_l1/cycle-2",
+    "trigger": "send_back",
+    "attemptOfStep": 2,
+    "temporalAttempt": 1,
+    "previousRecordId": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "digest": "c95209ab",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T22:36:49.188Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

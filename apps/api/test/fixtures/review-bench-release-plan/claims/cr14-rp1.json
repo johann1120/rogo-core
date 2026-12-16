@@ -1,0 +1,136 @@
+[
+  {
+    "id": "cr14-rp1-k01",
+    "kind": "command",
+    "statement": "pnpm check is the root check script",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:80", "plan.yaml:582"],
+    "expected": {
+      "script": "check"
+    },
+    "label": true,
+    "confirmedBy": "package.json:44 `\"check\": \"scripts/check.sh\"`"
+  },
+  {
+    "id": "cr14-rp1-k02",
+    "kind": "command",
+    "statement": "pnpm logs reads a correlation id",
+    "subject": {
+      "path": "package.json"
+    },
+    "locators": ["plan.yaml:618"],
+    "expected": {
+      "script": "logs"
+    },
+    "label": true,
+    "confirmedBy": "package.json:52 `\"logs\": \"./scripts/logs.sh\"`"
+  },
+  {
+    "id": "cr14-rp1-k03",
+    "kind": "exists",
+    "statement": "the resume spec has 'three resumes in a row neither double nor drop'",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "three resumes in a row neither double nor drop"
+    },
+    "locators": ["plan.yaml:52"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts:277 `it('three resumes in a row neither double nor drop'`"
+  },
+  {
+    "id": "cr14-rp1-k04",
+    "kind": "exists",
+    "statement": "the resume spec has the dsh-shaped case",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "dsh-shaped: a resumed drive records only its own requests and usage; history is never priced"
+    },
+    "locators": ["plan.yaml:51"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts:220 `it('dsh-shaped: a resumed drive records only its own requests and usage; history is never priced'`"
+  },
+  {
+    "id": "cr14-rp1-k05",
+    "kind": "exists",
+    "statement": "actorOf(req) exists",
+    "subject": {
+      "path": "apps/api/src/platform/features/middleware/actor.ts",
+      "symbol": "actorOf"
+    },
+    "locators": ["plan.yaml:310"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/platform/features/middleware/actor.ts:59 `export function actorOf(req: Request): Actor`"
+  },
+  {
+    "id": "cr14-rp1-k06",
+    "kind": "exists",
+    "statement": "actorId(actor) exists",
+    "subject": {
+      "path": "apps/api/src/shared/core/domain/actor.ts",
+      "symbol": "actorId"
+    },
+    "locators": ["plan.yaml:310"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/shared/core/domain/actor.ts:83 `export function actorId(actor: RecordedActor): string`"
+  },
+  {
+    "id": "cr14-rp1-k07",
+    "kind": "exists",
+    "statement": "rogo_activity_unpriced_total is an existing metric",
+    "subject": {
+      "path": "apps/api/src/change-requests/core/ports/ActivityMetrics.port.ts",
+      "symbol": "rogo_activity_unpriced_total"
+    },
+    "locators": ["plan.yaml:534"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "apps/api/src/change-requests/core/ports/ActivityMetrics.port.ts:194 `name: 'rogo_activity_unpriced_total'`"
+  },
+  {
+    "id": "cr14-rp1-k08",
+    "kind": "shell_flag",
+    "statement": "the deploy health deadline is 600 seconds",
+    "subject": {
+      "path": "_rogo/deploy.sh"
+    },
+    "locators": ["plan.yaml:288"],
+    "expected": {
+      "flag": "--wait-timeout",
+      "value": "600"
+    },
+    "label": true,
+    "confirmedBy": "_rogo/deploy.sh:739 `docker compose up -d --wait --wait-timeout 600 --no-build $ROGO_UP_SERVICES`"
+  },
+  {
+    "id": "cr14-rp1-k09",
+    "kind": "fields",
+    "statement": "ACP harness.run.error keeps err, provider, model, errorClass, sessionId",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["plan.yaml:585"],
+    "expected": ["err", "provider", "model", "errorClass", "sessionId"],
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:1123-1139 `logger.error({ ...runLog, err, provider, model, errorClass, sessionId }, 'harness.run.error')`"
+  },
+  {
+    "id": "cr14-rp1-k10",
+    "kind": "exists",
+    "statement": "SDK headless errors log harness.run.error",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeAgentSdkRunner.ts",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["plan.yaml:587"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "ClaudeAgentSdkRunner.ts:214 `this.logger.warn({ ...ended, err: error }, 'harness.run.error')`; :243 the second `harness.run.error` line"
+  }
+]

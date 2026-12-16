@@ -1,0 +1,31 @@
+FROM node:24.22.2-alpine
+WORKDIR /app
+
+RUN corepack enable
+
+# The workspace root, the web and the packages it depends on — not the api:
+# the install below is `--filter @rogo/web...`, so apps/api/package.json is not
+# copied. Source files come via bind mount at runtime — no COPY of app/ or src/.
+# Runs as root, as it always has: `/app` is root-owned and the compose web
+# service mounts `web_next_cache` over `.next` as root.
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY packages ./packages
+COPY apps/web/package.json ./apps/web/
+
+# The pnpm store (and pnpm's metadata cache) live in a BuildKit cache mount, not
+# in a layer. pnpm 11 reads its settings only from `pnpm_config_*`; the variable
+# is scoped to this RUN, never `ENV`. `pnpm-musl`: this image is Alpine, and
+# pnpm's side-effects cache is not keyed by libc, so the api's glibc stores
+# (`pnpm-glibc`, `pnpm-node`) are separate mounts.
+RUN --mount=type=cache,id=pnpm-musl,target=/pnpm \
+    sed -i '/^supportedArchitectures:/,$d' pnpm-workspace.yaml && \
+    pnpm_config_store_dir=/pnpm/store pnpm_config_cache_dir=/pnpm/cache \
+    pnpm install --frozen-lockfile --filter @rogo/web...
+
+# Build workspace packages whose `main` resolves to dist/. The COPY above may
+# bring in a locally-built dist/, but the build step guarantees it's present
+# and current regardless of host state.
+RUN pnpm --filter @rogo/api-schemas build
+
+EXPOSE 3500
+CMD ["pnpm", "--filter", "@rogo/web", "dev"]

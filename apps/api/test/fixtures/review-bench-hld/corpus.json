@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "designs": [
+    {
+      "id": "cr14-hld1",
+      "cr": "CR-14",
+      "repo": "rogo-mvp",
+      "cycle": 1,
+      "branch": "origin/feature/cr-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests",
+      "commit": "82597fd7aaa0e9e55284e3c4cf01998bd75c0a67",
+      "stepPath": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/steps/default-cr-2--solution_architect/cycle-1",
+      "baseSha": "19a6ea052eb7c84d33bcb1c7212ca61bbd1e03c8",
+      "files": {
+        "design": "designs/cr14-hld1/design.md",
+        "result": "designs/cr14-hld1/result.json"
+      }
+    },
+    {
+      "id": "cr14-hld2",
+      "cr": "CR-14",
+      "repo": "rogo-mvp",
+      "cycle": 2,
+      "branch": "origin/feature/cr-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests",
+      "commit": "5cda128f7a5497280e30d3f527dbc166a1d7f79d",
+      "stepPath": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/steps/default-cr-3--solution_architect/cycle-2",
+      "baseSha": "19a6ea052eb7c84d33bcb1c7212ca61bbd1e03c8",
+      "files": {
+        "design": "designs/cr14-hld2/design.md",
+        "result": "designs/cr14-hld2/result.json"
+      }
+    },
+    {
+      "id": "cr15-hld1",
+      "cr": "CR-15",
+      "repo": "rogo-mvp",
+      "cycle": 1,
+      "branch": "origin/feature/cr-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+      "commit": "c9a4d2fb40ce7b78a7ac545b149f02ce0956341e",
+      "stepPath": "_rogo/change-requests/CR-15-codex-one-priced-model-request-per-rollout-token-usage-record/steps/default-cr-2--solution_architect/cycle-1",
+      "baseSha": "b45b9e913dd2d9e91e1adeadceda3c42015e5ead",
+      "files": {
+        "design": "designs/cr15-hld1/design.md",
+        "result": "designs/cr15-hld1/result.json"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "cr14-hld-r1-c1",
+      "cr": "CR-14",
+      "gate": "design_review_l3",
+      "round": 1,
+      "commentId": "c1",
+      "obligation": "check.functional-area-list#1",
+      "designId": "cr14-hld1",
+      "text": "Add domain-kernel to the functional-area list for publication of the new model-rates wire schema. The schema convention re-exports domain schemas through packages/api-schemas/src/index.ts (_docs/mvp_architecture.md:146). That barrel maps specifically to domain-kernel (packages/api-schemas/src/_rogo/policy.yaml:3), which is absent from both the design and assessment lists.",
+      "class": "M",
+      "origin": "round1",
+      "mappedKind": "area",
+      "claimIds": [],
+      "evidence": "At 19a6ea05 packages/api-schemas/src/_rogo/policy.yaml: `files: index.ts: { functionalAreas: [domain-kernel] }`. hld1:290-302 lists no domain-kernel entry and states no claim about index.ts: an omission (nothing stated to refute), as cr15-r1-c6 is in the detailed-design corpus."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# The typed audit facts. This package is the emission contract; the emitters sit as single files
+# inside other areas' folders (the Temporal interceptor, the ticket service, the document
+# resolver, the contract engine) and cannot be claimed by folder. The facts are structured logs in
+# Loki; the record of a run is its run record, and its audit is the Run Audit Service's
+# (`run-audit`). rogo-admin, which once landed them, is retired
+# (_plans/cr-retro/run-audit-service.md, 6.3).
+functionalAreas: [audit]
+# Evidence: every audit line in Loki was written against this package's schema, and a change
+# that stops one parsing goes unseen until someone reads it — risk medium.
+contractSurface: false
+risk: medium

@@ -1,0 +1,31 @@
+# The `models` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   core/model-uses/ — The catalog of model uses, whose only consumer today is Decide. It moves when Ask and the other
+#     direct model calls join.
+#   features/model-uses/ — The Model uses routes at `/api/model-uses`, where each decide purpose's model and fallbacks
+#     are chosen.
+functionalAreas: [models]
+files:
+  core/: { functionalAreas: [providers] }
+  core/ask/: { functionalAreas: [ask] }
+  core/domain/subscriptions/: { functionalAreas: [subscriptions] }
+  core/model-uses/catalog.ts: { functionalAreas: [model-uses] }
+  core/ports/ModelUses.port.ts: { functionalAreas: [model-uses] }
+  core/ports/PlanMonths.port.ts: { functionalAreas: [subscriptions] }
+  core/ports/SubscriptionLogin.port.ts: { functionalAreas: [subscriptions] }
+  core/ports/SubscriptionMetrics.port.ts: { functionalAreas: [subscriptions] }
+  core/ports/SubscriptionStore.port.ts: { functionalAreas: [subscriptions] }
+  core/ports/SubscriptionUsageProbe.port.ts: { functionalAreas: [subscriptions] }
+  core/ports/TextCompletion.port.ts: { functionalAreas: [ask] }
+  features/model-uses/model-uses.routes.ts: { functionalAreas: [model-uses] }
+  features/providers/providers.routes.ts: { functionalAreas: [providers] }
+  features/subscriptions/subscriptions.routes.ts: { functionalAreas: [subscriptions] }
+  # The OpenAI-compatible route Ask's questions go to.
+  infrastructure/: { functionalAreas: [providers] }
+  infrastructure/data/prisma/PrismaAskLog.ts: { functionalAreas: [ask] }
+  infrastructure/data/prisma/PrismaModelUses.ts: { functionalAreas: [model-uses] }
+  infrastructure/data/prisma/PrismaPlanMonths.ts: { functionalAreas: [subscriptions] }
+  infrastructure/data/prisma/PrismaSubscriptionStore.ts: { functionalAreas: [subscriptions] }
+  infrastructure/data/prisma/subscription-use.ts: { functionalAreas: [subscriptions] }

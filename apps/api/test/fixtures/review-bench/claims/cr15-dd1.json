@@ -1,0 +1,381 @@
+[
+  {
+    "id": "cr15-dd1-k01",
+    "kind": "order",
+    "statement": "Headless: the request rows are inserted before the session cost is filed",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "symbol": "tracker.endSession"
+    },
+    "locators": ["detailed-design.md:217"],
+    "expected": ["recordRequests", "tracker.endSession"],
+    "label": false,
+    "findingIds": ["cr15-r1-c1"],
+    "confirmedBy": "base-agent.ts:137 `await tracker.endSession(...)` files the session inside BaseAgent.execute; the requests are written later by activity-executor.ts:1596 persistAgentTrace → recordAgentTrace (recordAgentTrace.ts:94 recordRequests)"
+  },
+  {
+    "id": "cr15-dd1-k02",
+    "kind": "exists",
+    "statement": "The rollout read and the insert run inside the existing finalisation under the activity's existing timeouts (on both the headless and the hosted path)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/HostedSessions.ts",
+      "symbol": "recorder?.finish"
+    },
+    "locators": ["detailed-design.md:220"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr15-r1-c2"],
+    "confirmedBy": "HostedSessions.ts:753 `void entry.recorder?.finish(session, result);` and :800 `void entry.recorder?.finish(entry.session);` — the hosted recorder is fire-and-forget, outside any activity"
+  },
+  {
+    "id": "cr15-dd1-k03",
+    "kind": "exists",
+    "statement": "model_requests rows follow the existing trace retention",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+      "symbol": "deleteOlderThan"
+    },
+    "locators": ["detailed-design.md:232"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr15-r1-c3"],
+    "confirmedBy": "PrismaAgentTraceRepository.ts:216-219 deleteOlderThan runs only `DELETE FROM agent_execution.agent_turns t`; nothing in trace retention deletes model_requests"
+  },
+  {
+    "id": "cr15-dd1-k04",
+    "kind": "area",
+    "statement": "acp-headless-runner-resume.spec.ts lands in the acp functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts"
+    },
+    "locators": ["detailed-design.md:317", "detailed-design.md:147"],
+    "expected": "acp",
+    "label": false,
+    "findingIds": ["cr15-r1-c4"],
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:3 `functionalAreas: [agent-execution]`; its files: list names no acp-headless-runner-resume.spec.ts, so the file inherits agent-execution"
+  },
+  {
+    "id": "cr15-dd1-k05",
+    "kind": "area",
+    "statement": "A new spec at apps/api/test/e2e/run-insights/run-sources-null-start.prisma.e2e.spec.ts lands in the run-record functional area",
+    "subject": {
+      "path": "apps/api/test/e2e/run-insights/run-sources-null-start.prisma.e2e.spec.ts"
+    },
+    "locators": ["detailed-design.md:409", "detailed-design.md:145"],
+    "expected": "run-record",
+    "label": false,
+    "findingIds": ["cr15-r1-c4"],
+    "confirmedBy": "apps/api/test/e2e/run-insights/_rogo/policy.yaml:3 `functionalAreas: [run-insights]`; its files: list has no run-sources-null-start entry, so a new file there inherits run-insights"
+  },
+  {
+    "id": "cr15-dd1-k06",
+    "kind": "fields",
+    "statement": "A failed headless Codex run logs harness.run.error with harness, provider, model, errorClass and reason",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:175"],
+    "expected": ["harness", "provider", "model", "errorClass", "reason"],
+    "label": false,
+    "findingIds": ["cr15-r1-c5"],
+    "confirmedBy": "AcpHeadlessRunner.ts:1123-1138 logRunError fields are ...runLog, err, provider, model, errorClass, sessionId — no reason; runLogFields :1844-1851 has none either"
+  },
+  {
+    "id": "cr15-dd1-k07",
+    "kind": "fields",
+    "statement": "acp.session.prompt_failed carries {err} only, with no provider, model or reason",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "acp.session.prompt_failed"
+    },
+    "locators": ["detailed-design.md:176"],
+    "expected": ["err"],
+    "label": false,
+    "findingIds": ["cr15-r1-c5"],
+    "confirmedBy": "AcpSession.ts:441 `this.logger.error({ err: error, ...this.logFields() }, 'acp.session.prompt_failed')`; :695-703 logFields adds harness, model, sessionId, correlationId?, ticketId?"
+  },
+  {
+    "id": "cr15-dd1-k08",
+    "kind": "fields",
+    "statement": "acp.session.boot_failed carries {err, harness, correlationId}, with no model",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "acp.session.boot_failed"
+    },
+    "locators": ["detailed-design.md:176"],
+    "expected": ["err", "harness", "correlationId"],
+    "label": false,
+    "findingIds": ["cr15-r1-c5"],
+    "confirmedBy": "AcpSession.ts:337 `{ err: error, ...this.logFields() }, 'acp.session.boot_failed'`; logFields (:695-703) also carries model and sessionId (and ticketId when set)"
+  },
+  {
+    "id": "cr15-dd1-k09",
+    "kind": "exists",
+    "statement": "A hosted-session span encloses the hosted rollout parse",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "span"
+    },
+    "locators": ["detailed-design.md:239"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr15-r1-c7", "cr15-r1-c9"],
+    "confirmedBy": "`git show b45b9e91:<file> | grep -ci 'span|tracer|opentelemetry'` is 0 for AcpSession.ts, HostedSessions.ts and feature-run-recorder.ts; the hosted finish is launched fire-and-forget at HostedSessions.ts:753/:800"
+  },
+  {
+    "id": "cr15-dd1-k10",
+    "kind": "exists",
+    "statement": "tokenCountOf passes the raw JSON.parse error to lineSkipped when a rollout line does not parse",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+      "symbol": "tokenCountOf"
+    },
+    "locators": ["detailed-design.md:274"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "rollout.ts:58 `function tokenCountOf(line: string)`, :60 `JSON.parse(line)`, :63-64 `catch (error: unknown) { lineSkipped('codex.rollout', line, error);`"
+  },
+  {
+    "id": "cr15-dd1-k11",
+    "kind": "exists",
+    "statement": "Codex's recordedSession reads the rollout once and returns its usage with an empty request list (null when absent)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "symbol": "recordedSession"
+    },
+    "locators": ["detailed-design.md:283"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "launch-profile.ts:179-182 `recordedSession: async ({ sessionId }) => { const text = await readRollout(stateDir, sessionId); if (text === null) return null; return { usage: usageOfRollout(text), requests: [] };`"
+  },
+  {
+    "id": "cr15-dd1-k12",
+    "kind": "fields",
+    "statement": "Codex's launch profile: command assertHarnessInstalled('codex', 'codex-acp'), args [], files [], toolNames CODEX_TOOL_NAMES, resume 'resume', close true, stateDir <dataDir>/harness/codex",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "symbol": "createCodexLaunchProfile"
+    },
+    "locators": ["detailed-design.md:158", "detailed-design.md:164", "detailed-design.md:165"],
+    "expected": ["command", "args", "files", "toolNames", "resume", "close", "stateDir"],
+    "label": true,
+    "confirmedBy": "launch-profile.ts:150 `path.join(options.dataDir, 'harness', 'codex')`, :153 `command: () => assertHarnessInstalled('codex', 'codex-acp')`, :154 `args: () => []`, :162 `files: () => []`, :172 `toolNames: CODEX_TOOL_NAMES`, :173 `resume: 'resume'`, :174 `close: true`"
+  },
+  {
+    "id": "cr15-dd1-k13",
+    "kind": "exists",
+    "statement": "FakeAgentTraceRepository.listRequestsByOwner returns a feature owner's requests in insertion order",
+    "subject": {
+      "path": "apps/api/src/shared/core/ports/__fakes__/FakeAgentTraceRepository.ts",
+      "symbol": "listRequestsByOwner"
+    },
+    "locators": ["detailed-design.md:313"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "FakeAgentTraceRepository.ts:136-144 iterates `for (const request of this.requests)` and pushes matches with no sort"
+  },
+  {
+    "id": "cr15-dd1-k14",
+    "kind": "fields",
+    "statement": "PrismaAgentTraceRepository.listRequestsByOwner orders a feature owner's requests by startedAt then requestIndex",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+      "symbol": "listRequestsByOwner"
+    },
+    "locators": ["detailed-design.md:373"],
+    "expected": ["startedAt", "requestIndex"],
+    "label": true,
+    "confirmedBy": "PrismaAgentTraceRepository.ts:203 listRequestsByOwner, :206 `orderBy: [{ startedAt: 'asc' }, { requestIndex: 'asc' }]`"
+  },
+  {
+    "id": "cr15-dd1-k15",
+    "kind": "exists",
+    "statement": "ModelRequest.startedAt in core/domain/agent.ts is a required string",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/agent.ts",
+      "symbol": "ModelRequest.startedAt"
+    },
+    "locators": ["detailed-design.md:345"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "agent.ts:450 `ModelRequest`, :482 `startedAt: string;` (firstTokenAt and endedAt beside it are `string | null`)"
+  },
+  {
+    "id": "cr15-dd1-k16",
+    "kind": "exists",
+    "statement": "model_requests.started_at is a required timestamptz with an index on (provider, started_at)",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "ModelRequest.startedAt"
+    },
+    "locators": ["detailed-design.md:353", "detailed-design.md:98"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:1396 `startedAt DateTime @map(\"started_at\") @db.Timestamptz` (no `?`), :1419 `@@index([provider, startedAt])`"
+  },
+  {
+    "id": "cr15-dd1-k17",
+    "kind": "exists",
+    "statement": "model_requests rows are deleted by foreign-key cascade when their agent_sessions or activity_records row is deleted",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "ModelRequest.agentSession"
+    },
+    "locators": ["detailed-design.md:232"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:1412 `agentSession AgentSession @relation(... onDelete: Cascade)`, :1413 `activityRecord ActivityRecord? @relation(... onDelete: Cascade)`"
+  },
+  {
+    "id": "cr15-dd1-k18",
+    "kind": "fields",
+    "statement": "PrismaRunSources orders an attempt's model requests by startedAt, while its turns query orders by agentSessionId then turnIndex",
+    "subject": {
+      "path": "apps/api/src/run-insights/infrastructure/data/prisma/run-record/PrismaRunSources.ts",
+      "symbol": "modelRequest.findMany"
+    },
+    "locators": ["detailed-design.md:407", "detailed-design.md:105"],
+    "expected": ["startedAt"],
+    "label": true,
+    "confirmedBy": "PrismaRunSources.ts:163-165 `this.prisma.modelRequest.findMany({ where: { activityRecordId }, orderBy: { startedAt: 'asc' } })`; :167-169 agentTurn orderBy `[{ agentSessionId: 'asc' }, { turnIndex: 'asc' }]`"
+  },
+  {
+    "id": "cr15-dd1-k19",
+    "kind": "exists",
+    "statement": "The headless runner's sinceBaseline drops recorded requests at or below the pre-drive baseline index",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "sinceBaseline"
+    },
+    "locators": ["detailed-design.md:323"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:1539 `function sinceBaseline(`, :1546 `recorded.requests.filter((r) => r.index > since)`"
+  },
+  {
+    "id": "cr15-dd1-k20",
+    "kind": "fields",
+    "statement": "harness.state.line_skipped is a debug line through getLogger() in state-read.ts carrying reader, bytes and err",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/state-read.ts",
+      "symbol": "harness.state.line_skipped"
+    },
+    "locators": ["detailed-design.md:237"],
+    "expected": ["reader", "bytes", "err"],
+    "label": true,
+    "confirmedBy": "state-read.ts:29 `export function lineSkipped(reader, line, error)`, :30 `getLogger().debug({ reader, bytes: line.length, err: error }, 'harness.state.line_skipped')`"
+  },
+  {
+    "id": "cr15-dd1-k21",
+    "kind": "fields",
+    "statement": "Codex declares the modes headless and auto_session",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+      "symbol": "codex.modes"
+    },
+    "locators": ["detailed-design.md:172"],
+    "expected": ["headless", "auto_session"],
+    "label": true,
+    "confirmedBy": "execution-profile.ts:312 `id: 'codex'`, :314 `modes: Object.freeze(['headless', 'auto_session'] as const)`"
+  },
+  {
+    "id": "cr15-dd1-k22",
+    "kind": "exists",
+    "statement": "Migrations are applied by the api entrypoint's prisma migrate deploy",
+    "subject": {
+      "path": "apps/api/docker-entrypoint.sh",
+      "symbol": "prisma migrate deploy"
+    },
+    "locators": ["detailed-design.md:171"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "docker-entrypoint.sh:74 `run pnpm exec prisma migrate deploy`"
+  },
+  {
+    "id": "cr15-dd1-k23",
+    "kind": "doc_fact",
+    "statement": "The one Grafana rule on harness.run.error counts lines matching \"errorClass\":\"(rate_limited|exhausted)\" or a bare 429",
+    "subject": {
+      "path": "docker/grafana/provisioning/alerting/harness.yaml",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:175"],
+    "expected": "|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429`",
+    "label": true,
+    "confirmedBy": "harness.yaml:60 `sum(count_over_time({stack=\"rogo\", service=~\"worker.*|api\"} |= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429` [15m]))`"
+  },
+  {
+    "id": "cr15-dd1-k24",
+    "kind": "doc_fact",
+    "statement": "Loki retention is 30 days on prod and 72 h elsewhere",
+    "subject": {
+      "path": "_docs/observability-framework.md",
+      "symbol": "LOKI_RETENTION_PERIOD"
+    },
+    "locators": ["detailed-design.md:233"],
+    "expected": "| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |",
+    "label": true,
+    "confirmedBy": "_docs/observability-framework.md:41 `| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |`"
+  },
+  {
+    "id": "cr15-dd1-k25",
+    "kind": "area",
+    "statement": "codex-harness.spec.ts lands in the codex functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/codex-harness.spec.ts"
+    },
+    "locators": ["detailed-design.md:285", "detailed-design.md:18"],
+    "expected": "codex",
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:38 `codex-harness.spec.ts: { functionalAreas: [codex] }`"
+  },
+  {
+    "id": "cr15-dd1-k26",
+    "kind": "area",
+    "statement": "codex-acp-runs.spec.ts lands in the codex functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/codex-acp-runs.spec.ts"
+    },
+    "locators": ["detailed-design.md:294"],
+    "expected": "codex",
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:37 `codex-acp-runs.spec.ts: { functionalAreas: [codex] }`"
+  },
+  {
+    "id": "cr15-dd1-k27",
+    "kind": "area",
+    "statement": "acp-session.spec.ts lands in the acp functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-session.spec.ts"
+    },
+    "locators": ["detailed-design.md:324"],
+    "expected": "acp",
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:16 `acp-session.spec.ts: { functionalAreas: [acp] }`"
+  },
+  {
+    "id": "cr15-dd1-k28",
+    "kind": "area",
+    "statement": "base-agent-request-pricing.spec.ts lands in the agents functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts"
+    },
+    "locators": ["detailed-design.md:333"],
+    "expected": "agents",
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:31 `base-agent-request-pricing.spec.ts: { functionalAreas: [agents] }`"
+  },
+  {
+    "id": "cr15-dd1-k29",
+    "kind": "area",
+    "statement": "record-agent-trace.spec.ts lands in the traces functional area",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/record-agent-trace.spec.ts"
+    },
+    "locators": ["detailed-design.md:379"],
+    "expected": "traces",
+    "label": true,
+    "confirmedBy": "apps/api/test/unit/agent-execution/_rogo/policy.yaml:68 `record-agent-trace.spec.ts: { functionalAreas: [traces] }`"
+  }
+]

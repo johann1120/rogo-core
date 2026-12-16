@@ -1,0 +1,320 @@
+{
+  "id": "357f59d8-a4c8-537c-8584-b7f636226ede",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "design_triage",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-00000000004c",
+      "harness": "codex"
+    },
+    "parameters": {},
+    "activityType": "design_triage",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "depth": "full",
+    "shape": "structured",
+    "payload": {
+      "rigor": {
+        "readings": [
+          {
+            "area": "change-requests",
+            "rigor": null
+          }
+        ],
+        "judgedWithoutDeclaredClass": true
+      },
+      "risks": [
+        {
+          "kind": "other",
+          "risk": "Mount-only expansion defaults can hide newly failed or conflicted entries after refresh.",
+          "location": "apps/web/src/components/cr-detail/RedoHistory.tsx"
+        },
+        {
+          "kind": "other",
+          "risk": "Suppressing the whole footer can hide subscription fallback, discarded look-only writes and follow-up warnings alongside empty counters.",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:SessionFooter"
+        },
+        {
+          "kind": "coupling",
+          "risk": "Removing card Redo depends on header target mapping and fallback for gates, phases and steps without targets.",
+          "location": "apps/web/src/components/cr-detail/CrLiveView.tsx:shownTarget"
+        },
+        {
+          "kind": "other",
+          "risk": "Cycle deduplication means unconditional Runs removal can lose metadata when the picker is absent.",
+          "location": "apps/web/src/components/cr-detail/CyclePicker.tsx:cycleOptions"
+        }
+      ],
+      "request": {
+        "restated": [
+          "Declutter the shared step card and redo history across Steps, Graph and Focus while preserving history and operator actions.",
+          "Collapse completed redo entries, keep cycle chips and header Redo, and hide empty usage and first-attempt labels."
+        ]
+      },
+      "verdict": {
+        "depth": "full",
+        "reason": [
+          "Criterion 2 applies: controlled and native disclosure state have consequential differences during live redo outcome changes.",
+          "RedoHistory.tsx preserves entry identity across refreshes, so the design must explain how user expansion interacts with newly failed or conflicted outcomes.",
+          "Criterion 1 does not apply: existing snapshot and redo fields suffice without changing persisted shapes or published contracts.",
+          "Criterion 3 does not apply: reverting the web changes restores the prior presentation.",
+          "The change-requests policies declare no full rigor floor."
+        ],
+        "confidence": "high"
+      },
+      "decisions": [
+        {
+          "slug": "cr-2-presentation-only",
+          "tags": ["presentation", "scope"],
+          "areas": ["change-requests"],
+          "title": "Keep decluttering in shared web components",
+          "context": "All three views share ActivityDetailPanel and RedoHistory in CrLiveView.",
+          "decision": "Implement R1–R4 using existing data and shared Disclosure without new API fields or persisted expansion preferences.",
+          "consequences": "A code revert restores prior behavior without a migration.",
+          "reversibility": "two_way"
+        },
+        {
+          "slug": "cr-2-preserve-operational-diagnostics",
+          "tags": ["observability", "presentation"],
+          "areas": ["change-requests"],
+          "title": "Preserve diagnostics while hiding empty usage",
+          "context": "SessionFooter renders operational warnings beside usage counters.",
+          "decision": "Hide empty usage while retaining access to existing operational diagnostics in the step card.",
+          "consequences": "The design must settle where diagnostics appear when the usage footer is absent.",
+          "reversibility": "two_way"
+        }
+      ],
+      "mustCover": [
+        {
+          "id": "MC1",
+          "point": "Define initial expansion, user toggles and live outcome transitions so waiting, failed and conflicted entries expose their details and actions immediately.",
+          "location": "apps/web/src/components/cr-detail/RedoHistory.tsx"
+        },
+        {
+          "id": "MC2",
+          "point": "Use shared Disclosure with number, step, request time and outcome in the summary, retaining keyboard operation and one-click access to all existing details.",
+          "location": "apps/web/src/components/ui/disclosure.tsx"
+        },
+        {
+          "id": "MC3",
+          "point": "Remove Runs when the picker is visible, accounting for same-cycle deduplication and unstamped records, and preserve headline plus start time in chip tooltips.",
+          "location": "apps/web/src/components/cr-detail/CyclePicker.tsx:cycleOptions"
+        },
+        {
+          "id": "MC4",
+          "point": "Verify header Redo target and phase mapping across all views, earlier cycles, past phases and steps without records before removing the card button.",
+          "location": "apps/web/src/components/cr-detail/CrLiveView.tsx:shownTarget"
+        },
+        {
+          "id": "MC5",
+          "point": "Hide usage only for zero input/output and null cost, preserve reported zero cost, and keep existing model and operational diagnostics reachable.",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:SessionFooter"
+        },
+        {
+          "id": "MC6",
+          "point": "Hide attempt 1 while preserving greater attempts and all other header metadata.",
+          "location": "apps/web/src/components/cr-detail/stepPanelKit.tsx:PanelHeader"
+        }
+      ],
+      "questions": {
+        "forDesign": [
+          {
+            "id": "QD1",
+            "location": "apps/web/src/components/cr-detail/RedoHistory.tsx",
+            "question": "How will live outcome transitions preserve user expansion choices while opening newly failed or conflicted entries?"
+          },
+          {
+            "id": "QD2",
+            "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:SessionFooter",
+            "question": "Where will operational diagnostics remain reachable when empty usage suppresses the footer?"
+          }
+        ],
+        "forRequester": []
+      },
+      "scopeProposal": null,
+      "requiredAnalyses": [
+        {
+          "kind": "failure_modes",
+          "reason": "A mounted collapsed entry can become failed or conflicted and hide required actions. Cover initial states, user toggles, refreshes and waiting-to-terminal transitions.",
+          "target": "Live redo outcome transitions and disclosure state"
+        }
+      ]
+    },
+    "summary": "Design triage: full design (high confidence), L1",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/triage.md",
+      "_rogo/decisions/dm-2-cr-2-presentation-only.md",
+      "_rogo/decisions/dm-2-cr-2-preserve-operational-diagnostics.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/documents-profile.json"
+    ],
+    "contractId": "design_triage@1",
+    "oneWayDoor": false,
+    "rigorFloor": null,
+    "assuranceLevel": 1,
+    "areaDeclarations": [
+      {
+        "area": "keeping-your-data",
+        "risk": "high",
+        "rigor": null,
+        "sensitivity": "normal",
+        "contractSurface": false
+      },
+      {
+        "area": "being-asked-while-it-runs",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "normal",
+        "contractSurface": false
+      },
+      {
+        "area": "who-does-each-step",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "normal",
+        "contractSurface": false
+      },
+      {
+        "area": "shaping-change-requests",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "human-required",
+        "contractSurface": false
+      },
+      {
+        "area": "writing-the-code",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "normal",
+        "contractSurface": false
+      },
+      {
+        "area": "telling-rogo-your-rules",
+        "risk": "medium",
+        "rigor": null,
+        "sensitivity": "normal",
+        "contractSurface": true
+      },
+      {
+        "area": "filing-a-request",
+        "risk": "medium",
+        "rigor": "full",
+        "sensitivity": "normal",
+        "contractSurface": false
+      },
+      {
+        "area": "keeping-a-change-moving",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "human-required",
+        "contractSurface": false
+      },
+      {
+        "area": "analysing-runs",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "human-required",
+        "contractSurface": false
+      },
+      {
+        "area": "recording-runs",
+        "risk": "high",
+        "rigor": "full",
+        "sensitivity": "human-required",
+        "contractSurface": false
+      },
+      {
+        "area": "the-act-switches",
+        "risk": "high",
+        "rigor": null,
+        "sensitivity": "normal",
+        "contractSurface": false
+      }
+    ],
+    "adoptedAssumptions": [],
+    "assuranceLevelPinned": false
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "d63379607df2f0ef03b932bbe8daab1d27683190",
+  "startedAt": "2026-10-09T22:06:53.346Z",
+  "completedAt": "2026-10-09T22:08:46.357Z",
+  "createdAt": "2026-10-09T22:06:53.346Z",
+  "submitAttempts": 0,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "3351246bcb479c34456b64054d8f5e9506929f0e",
+  "timing": {
+    "contextMs": 269,
+    "deliverMs": 1395,
+    "agentLoopMs": 112730
+  },
+  "caps": {
+    "budget": {
+      "tokens": 16,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 300,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-1--design_triage",
+    "stepKey": "default-cr-1--design_triage/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "fresh",
+    "delivered": [
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T22:08:47.751Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

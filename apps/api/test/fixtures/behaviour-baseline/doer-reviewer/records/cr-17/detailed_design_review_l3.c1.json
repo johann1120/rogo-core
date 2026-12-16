@@ -1,0 +1,2124 @@
+{
+  "id": "a4514467-37b0-409c-a20f-fc76f2e11ef6",
+  "changeRequestId": "1380556f-9410-4ac6-82e5-10ee173223f8",
+  "phaseId": null,
+  "activityType": "detailed_design_review_l3",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-5--detailed_design_review_l3/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "xhigh",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 1,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 5,
+        "baseRoundAllowance": 5
+      },
+      "assuranceLevel": 3
+    },
+    "activityType": "detailed_design_review_l3",
+    "changeRequestId": "1380556f-9410-4ac6-82e5-10ee173223f8"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "comment": [
+            "Handle pending audit@10 claims before rollback to code that knows only audit@9.",
+            "PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67).",
+            "Twenty unsupported pending claims can consume the entire sweep budget on every pass."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "id": "c2",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "comment": [
+            "Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted.",
+            "RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110).",
+            "The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154).",
+            "Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "id": "c3",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "comment": [
+            "State actual deadlines and late-result handling for hosted-session writes and audit publication.",
+            "The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68).",
+            "FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67).",
+            "The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#4"
+        }
+      ],
+      "coverage": {
+        "checked": [
+          "Producer obligation evidence, Side effects and Observability narratives, proposed files and verification.",
+          "Functional-area lists and relevant repository policy mappings.",
+          "Audit service completion/publication order, sweeper budgets, claim takeover and Prisma stale-claim selection.",
+          "Existing audit registry, versioned sets, numbers check, RecordView contract and determinism test.",
+          "SessionTracker implementation, port, shared contract and fake/Postgres contract harnesses.",
+          "Ops run_costs implementation, MCP admission, proposal/catalog boundaries and route identity reads.",
+          "Fallback parameter inheritance, continuation accounting, hosted usage folding and sealed whole-row capture."
+        ],
+        "notChecked": [
+          "Proposed new modules, migration and test extensions are not implemented yet.",
+          "No test suite, database migration or runtime verification was executed in this look-only review."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "Confirmed: SubscriptionGate.linksOf spreads the invocation's params into fallback params without changing authMode, supporting the chosen config.authMode attribution rather than a hard-coded subscription value.",
+            "index": 1
+          },
+          {
+            "text": "The optional cachedInputTokens field addresses the inspected hosted fold and emitTurnEnd gaps. Existing events remain valid, and the planned writer cases cover absent and measured-zero cache independently of C5's provenance additions.",
+            "index": 2
+          },
+          {
+            "text": "Disputed under check.side-effects#3: a hard crash before announce emits no warning, and the completed claim prevents sweep recovery. Stored reads alone do not establish notification reconciliation.",
+            "index": 3
+          },
+          {
+            "text": "Retaining active rows as attempt evidence is justified: this change adds two fixed-size nullable fields rather than disposable resources. Pending audit@10 claims during rollback are a separate uncovered lifecycle problem under check.side-effects#5.",
+            "index": 4
+          },
+          {
+            "text": "The existing determinism test genuinely iterates the check registry. The design restricts @2 to RecordView and plans frozen-view tests that trap clock, randomness and environment access; actual implementation purity still needs code-review verification.",
+            "index": 5
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "readyCheck": [
+        {
+          "ref": "c1",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:83 — await this.audit(claim.recordId, claim.checkSet, result); apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67 — if (checkIds === undefined) throw new Error(`no audit set \"${name}\"`); New audit@10 pending claims make this a CR-17 rollback issue under check.side-effects#5. The decisions preserve completed rows but do not handle pending claims.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "c2",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110 — const written = await this.deps.store.complete(audit, claimedBy); apps/api/src/run-insights/core/run-audit/RunAuditService.ts:129 — await this.announce(written); Item 3 expressly covers this boundary for the new audit@10 operation. Its existing-behavior explanation does not supply a crash warning or identify a reconciliation process, and no decision or rejected alternative supplies an exception to check.side-effects#3.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "c3",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:70 — return await this.pass(); apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:99 — await getSessionTracker().endSession(agentSessionId, { The inspected methods introduce no deadline around these awaits. check.side-effects#4 requires the actual bounds and late-result behavior of the changed writes, including an explicitly justified absence of a timeout. No decision or rejected alternative supplies those missing answers.",
+          "outcome": "confirmed"
+        }
+      ],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "The file list and Access and ownership leave hook bodies unchanged; only the aggregate run_costs tool changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#1"
+        },
+        {
+          "reason": "No subscription matching, deliversTo, signing or delivery code is in the proposed changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#2"
+        },
+        {
+          "reason": "The hook outbox, dispatcher, retry policy and pull feed are unchanged; the audit announcement gap is separately disputed under side-effects#3.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#3"
+        },
+        {
+          "reason": "No hook secret creation, storage or read path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#4"
+        },
+        {
+          "reason": "The only edited bot tool is run_costs on /api/mcp/ops; no customer-tool service call or guard changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#5"
+        },
+        {
+          "reason": "Access and ownership limits run_costs to aggregate service reads. I checked runCosts, the unchanged MCP operations guard, operationsSystemOf and proposal/catalog metadata: the edit introduces no content read, write or relaxed admission.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#6"
+        },
+        {
+          "reason": "No agent-interface tool, write policy, approval or signal is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#7"
+        },
+        {
+          "reason": "run_costs remains a read; proposal, work-item filing and finding-decision paths are outside the file changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#8"
+        },
+        {
+          "reason": "No person/editor proposal or action path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#9"
+        },
+        {
+          "reason": "The design specifies a RecordView-only run.numbers@2, separate version-specific reads and a new audit@10, preserving @1 and every older set. The existing registry and set specification support this extension.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:66",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#1"
+        },
+        {
+          "reason": "Rebuild and storage derives audit@10 through Run Analysis from sealed records. RunAuditSweeper walks final records lacking the current set's done claim, matching the proposed rebuild without rewriting records.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:72",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#2"
+        },
+        {
+          "reason": "The proposed check consumes RecordView; record enumeration uses finalRecordsSince and audit reads use latestOf. No proposed audit module imports run-record.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:74",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#3"
+        },
+        {
+          "reason": "No Grafana view, datasource, role or grant changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#4"
+        },
+        {
+          "reason": "The new numbers check always reports rows with no findings, and the design explicitly excludes audit-created work items, proposals and decisions.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:76",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#5"
+        },
+        {
+          "reason": "No caller read changes. getSnapshotHandler already uses actorOf(req), the baseline route adds no identity read, and runCosts ignores its caller.",
+          "assessment": "confirmed",
+          "documentId": "rule.actor-from-req-actor",
+          "activityType": "detailed_design",
+          "obligationId": "rule.actor-from-req-actor#1"
+        },
+        {
+          "reason": "The only bot-facing change is aggregate run_costs output; no proposal acceptance, filing, decision or TechDebtFiler call changes.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "No subscription, deliversTo, signature, secret or hook-body code changes; the existing audited event body is retained.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-hooks-signed-and-scoped",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-hooks-signed-and-scoped#1"
+        },
+        {
+          "reason": "The CR-page changes concern cost facts, comparisons and presentation only; none proposes predecessor/readiness or overlap derivation.",
+          "assessment": "confirmed",
+          "documentId": "rule.readiness-decided-once",
+          "activityType": "detailed_design",
+          "obligationId": "rule.readiness-decided-once#1"
+        },
+        {
+          "reason": "Run service boundaries and Files separate attribution, sealed-evidence normalization and number-row computation into distinct modules. Recorder, writer and reader responsibilities are unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:104",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#1"
+        },
+        {
+          "reason": "AUDIT_CHECKS registers the new check and AUDIT_SETS registers its new versioned set, as arch.run-audit#1 requires. Those are registry extensions, not branching over kinds; @1 and its reads remain unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:68",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#2"
+        },
+        {
+          "reason": "The design extends the single SessionTracker contract for all added column behaviors and both read-back harnesses. I checked that the existing fake and Postgres specs invoke that same contract; no Analysis shape or new port is proposed.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:365",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#3"
+        },
+        {
+          "reason": "The new check receives only RecordView. I checked the existing distinct reader, writer, catalog and CaptureLedger ports; the proposed files do not widen them or add a source dependency.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:107",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#4"
+        },
+        {
+          "reason": "The proposed audit dependency is models/core/domain/session-cost, not infrastructure. No run-service adapter or recorder publishing change is proposed; depcruise is planned verification, not an executed result.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:108",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#5"
+        },
+        {
+          "reason": "The Files and Functional areas sections cover session writers, shared schemas, migration, snapshot/baseline callers, new audit modules and their test folders. assessment/areas.md includes the additional execution, claude-code, models and run-insights entries.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "assessment/areas.md and the detailed list mark every entry existing; no renamed/new capability is introduced.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "There is no new functional-area entry requiring a capability, parent or dir definition.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "The area list sets no new or amended rigor/sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "The listed components map to declared areas, and the retained web-test-kit entry explains that its anticipated smoke file instead lands in cr-page. No entry is marked unmapped.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:112",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "Side effects identifies the migration, session-column writes, usage.tick append, audit analysis/rows and announcement, together with their tables/stream and consuming readers.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:118",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#1"
+        },
+        {
+          "reason": "The design names migration-ledger identity, per-attempt session creates, id/status-fenced updates, tick session/epoch/sequence and record/set claims. The inspected tracker and audit store support these identities.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:119",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#2"
+        },
+        {
+          "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#4"
+        },
+        {
+          "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "reason": "The retained active sessions are deliberate attempt evidence, with only two fixed-size nullable fields added per existing row, not new disposable resources. Item 6 specifies one audit claim per record/set, 15-minute takeover and a 20-audit pass budget; rollback of those claims is separately disputed under #5.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:123",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#6"
+        },
+        {
+          "reason": "The named existing test iterates every AUDIT_CHECKS member twice on fixed views. The design additionally restricts @2 and its helpers to supplied evidence and specifies frozen-view tests with clock/random/environment reads trapped; implementation proof remains for code review.",
+          "locator": "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts — gives the same result twice on the same view, and never throws",
+          "assessment": "confirmed",
+          "documentId": "rule.rule-checks-are-pure",
+          "activityType": "detailed_design",
+          "obligationId": "rule.rule-checks-are-pure#1"
+        },
+        {
+          "reason": "No audit-event type, emitter or emission site changes; usage.tick is a session event, and run.numbers@2 produces analysis rows rather than emitted audit facts.",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "Observability proposes no new logger or log call and identifies the existing tracker/audit lines. wireRunAudit injects getLogger() into the unchanged audit service and sweeper.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "packages/audit-events is outside the proposed files; optional cached usage changes the session-stream schema, not the audit-fact contract.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "Observability explicitly keeps Loki labels unchanged and changeRequestId as a field, with no collector configuration edit.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "Access and ownership leaves Grafana roles, views and grants unchanged; the file list introduces no alternate SQL surface.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "Observability assigns tracker and read work to existing activity/HTTP spans and adds no trace exporter or collector configuration.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No dashboard, datasource or alert provisioning changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "Observability retains equal 30-day production and 72-hour other-stack log/trace retention and distinguishes sealed evidence from rebuildable audit data.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line changes are planned; the enumerated existing dotted events use structured ids, counts and errors through the shared logger.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "Observability names session start/end, activity.finished and run_audit.audited/swept as the existing lifecycle events; no new lifecycle event or terminal field is introduced.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The proposed telemetry adds no content, credentials or personal data; cached usage and amounts go to domain rows, and the existing listed log fields are unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "The design places tracker writes under activity spans, snapshot/baseline reads under HTTP spans and run_costs under MCP HTTP, with no new span attributes.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "Counting explicitly uses audit rows and run_costs aggregates for cost/tokens and existing Tempo RED metrics; no new exporter, scrape job or metric cardinality is introduced.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:130",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No typed audit fact, subject or emitter call changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "Observability explicitly adds no Loki label and quantifies the temporary re-audit log volume.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "Observability names pnpm logs cr and pnpm logs corr for the run story; no docker logs command is proposed.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, listener, binding or environment configuration changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "The design creates no Docker object; verification uses the existing managed test stacks.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker command, compose file or image creation is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The design work started no Docker objects and has none to remove.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "The proposed files contain no script or compose file that creates Docker objects.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No shared content-tagged image is built by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "summary": "Revision requested (revision 1) — 3 comment(s).",
+    "comments": "Revision requested (revision 1) — 3 comment(s).\n[detailed-design#narrative] must_fix: Handle pending audit@10 claims before rollback to code that knows only audit@9. PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67). Twenty unsupported pending claims can consume the entire sweep budget on every pass.\n[detailed-design#narrative] must_fix: Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted. RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110). The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154). Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery.\n[detailed-design#narrative] must_fix: State actual deadlines and late-result handling for hosted-session writes and audit publication. The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68). FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67). The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late.",
+    "decision": "rejected",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-review.md"
+    ],
+    "contractId": "detailed_design_review@1",
+    "failedList": [
+      {
+        "anchor": "detailed-design#narrative",
+        "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.",
+        "source": "reviewer",
+        "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+        "producer": "detailed_design",
+        "reviewer": "detailed_design_review_l3",
+        "findingId": "c2",
+        "ledgerDigest": "019b7be4c9f62d4b",
+        "obligationId": "check.side-effects#3",
+        "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+      },
+      {
+        "anchor": "detailed-design#narrative",
+        "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.",
+        "source": "reviewer",
+        "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+        "producer": "detailed_design",
+        "reviewer": "detailed_design_review_l3",
+        "findingId": "c3",
+        "ledgerDigest": "019b7be4c9f62d4b",
+        "obligationId": "check.side-effects#4",
+        "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+      },
+      {
+        "anchor": "detailed-design#narrative",
+        "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.",
+        "source": "reviewer",
+        "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+        "producer": "detailed_design",
+        "reviewer": "detailed_design_review_l3",
+        "findingId": "c1",
+        "ledgerDigest": "019b7be4c9f62d4b",
+        "obligationId": "check.side-effects#5",
+        "deliveryRecordId": "34aa959b-585d-4605-8408-a08d85e89707"
+      }
+    ],
+    "validation": {
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-05T13:03:58.692Z",
+          "questions": [
+            {
+              "ref": "c1"
+            },
+            {
+              "ref": "c2"
+            },
+            {
+              "ref": "c3"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "attestedLedgers": {
+      "detailed_design": "019b7be4c9f62d4b"
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [],
+        "replies": [],
+        "results": []
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-05T13:03:58.692Z",
+          "questions": [
+            {
+              "ref": "c1"
+            },
+            {
+              "ref": "c2"
+            },
+            {
+              "ref": "c3"
+            }
+          ]
+        }
+      ],
+      "activityRecordId": "a4514467-37b0-409c-a20f-fc76f2e11ef6",
+      "droppedFollowUps": []
+    },
+    "structuredVerdict": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Extend Side effects item 5 with an ordered rollback/mixed-version procedure that drains or safely handles pending audit@10 claims before audit@9-only code resumes sweeping, and name verification proving unsupported claims cannot strand work or starve supported audits.",
+          "comment": [
+            "Handle pending audit@10 claims before rollback to code that knows only audit@9.",
+            "PrismaRunAuditStore.stalePending returns every set version, and RunAuditSweeper retries each claim's set even when the rolled-back registry cannot resolve it (apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts:308, apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:80, apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67).",
+            "Twenty unsupported pending claims can consume the entire sweep budget on every pass."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "id": "c2",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Replace Side effects item 3's claimed crash recovery with a supported reconciliation path, naming who detects the missing announcement, what reruns or polls, and what it finds; specify verification at the completion-to-publication boundary.",
+          "comment": [
+            "Specify a recovery that actually detects and reconciles a completed audit whose announcement was never persisted.",
+            "RunAuditService completes the claim before announcing, so a crash at that boundary leaves a done claim that the sweeper will skip (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110).",
+            "The unannounced warning only runs when publication rejects, so it cannot notice that hard crash (apps/api/src/run-insights/core/run-audit/RunAuditService.ts:154).",
+            "Listing readers that can find stored audits does not identify a process that notices the missed announcement and performs the stated recovery."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "id": "c3",
+          "doc": "design/detailed-design.md",
+          "kind": "must_fix",
+          "toHold": "Give each hosted start/finish and audit/publication operation its actual timeout or explicitly justified absence of one, identify the activity timeout setting where inherited, and describe its late-write/publication outcome separately from lease expiry and claim takeover.",
+          "comment": [
+            "State actual deadlines and late-result handling for hosted-session writes and audit publication.",
+            "The sweeper's 10-minute lease controls admission but does not cancel or time out an audit when it expires (apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:68).",
+            "FeatureRunRecorder.finish awaits its writes without a timeout, so naming that method supplies no deadline for hosted writes (apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:67).",
+            "The announcement runs after durable completion, so claim-loss handling does not describe a publication that finishes late."
+          ],
+          "sectionId": "detailed-design#narrative",
+          "confidence": "high",
+          "obligationId": "check.side-effects#4"
+        }
+      ],
+      "coverage": {
+        "checked": [
+          "Producer obligation evidence, Side effects and Observability narratives, proposed files and verification.",
+          "Functional-area lists and relevant repository policy mappings.",
+          "Audit service completion/publication order, sweeper budgets, claim takeover and Prisma stale-claim selection.",
+          "Existing audit registry, versioned sets, numbers check, RecordView contract and determinism test.",
+          "SessionTracker implementation, port, shared contract and fake/Postgres contract harnesses.",
+          "Ops run_costs implementation, MCP admission, proposal/catalog boundaries and route identity reads.",
+          "Fallback parameter inheritance, continuation accounting, hosted usage folding and sealed whole-row capture."
+        ],
+        "notChecked": [
+          "Proposed new modules, migration and test extensions are not implemented yet.",
+          "No test suite, database migration or runtime verification was executed in this look-only review."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "Confirmed: SubscriptionGate.linksOf spreads the invocation's params into fallback params without changing authMode, supporting the chosen config.authMode attribution rather than a hard-coded subscription value.",
+            "index": 1
+          },
+          {
+            "text": "The optional cachedInputTokens field addresses the inspected hosted fold and emitTurnEnd gaps. Existing events remain valid, and the planned writer cases cover absent and measured-zero cache independently of C5's provenance additions.",
+            "index": 2
+          },
+          {
+            "text": "Disputed under check.side-effects#3: a hard crash before announce emits no warning, and the completed claim prevents sweep recovery. Stored reads alone do not establish notification reconciliation.",
+            "index": 3
+          },
+          {
+            "text": "Retaining active rows as attempt evidence is justified: this change adds two fixed-size nullable fields rather than disposable resources. Pending audit@10 claims during rollback are a separate uncovered lifecycle problem under check.side-effects#5.",
+            "index": 4
+          },
+          {
+            "text": "The existing determinism test genuinely iterates the check registry. The design restricts @2 to RecordView and plans frozen-view tests that trap clock, randomness and environment access; actual implementation purity still needs code-review verification.",
+            "index": 5
+          }
+        ]
+      },
+      "questions": [],
+      "conditions": [],
+      "mustAnswer": [],
+      "readyCheck": [
+        {
+          "ref": "c1",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:83 — await this.audit(claim.recordId, claim.checkSet, result); apps/api/src/run-insights/core/run-audit/RunAuditService.ts:67 — if (checkIds === undefined) throw new Error(`no audit set \"${name}\"`); New audit@10 pending claims make this a CR-17 rollback issue under check.side-effects#5. The decisions preserve completed rows but do not handle pending claims.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "c2",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditService.ts:110 — const written = await this.deps.store.complete(audit, claimedBy); apps/api/src/run-insights/core/run-audit/RunAuditService.ts:129 — await this.announce(written); Item 3 expressly covers this boundary for the new audit@10 operation. Its existing-behavior explanation does not supply a crash warning or identify a reconciliation process, and no decision or rejected alternative supplies an exception to check.side-effects#3.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "c3",
+          "proof": "apps/api/src/run-insights/core/run-audit/RunAuditSweeper.ts:70 — return await this.pass(); apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts:99 — await getSessionTracker().endSession(agentSessionId, { The inspected methods introduce no deadline around these awaits. check.side-effects#4 requires the actual bounds and late-result behavior of the changed writes, including an explicitly justified absence of a timeout. No decision or rejected alternative supplies those missing answers.",
+          "outcome": "confirmed"
+        }
+      ],
+      "revisionId": 1,
+      "documentConformance": [],
+      "upstreamConformance": [
+        {
+          "reason": "The file list and Access and ownership leave hook bodies unchanged; only the aggregate run_costs tool changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#1"
+        },
+        {
+          "reason": "No subscription matching, deliversTo, signing or delivery code is in the proposed changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#2"
+        },
+        {
+          "reason": "The hook outbox, dispatcher, retry policy and pull feed are unchanged; the audit announcement gap is separately disputed under side-effects#3.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#3"
+        },
+        {
+          "reason": "No hook secret creation, storage or read path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#4"
+        },
+        {
+          "reason": "The only edited bot tool is run_costs on /api/mcp/ops; no customer-tool service call or guard changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#5"
+        },
+        {
+          "reason": "Access and ownership limits run_costs to aggregate service reads. I checked runCosts, the unchanged MCP operations guard, operationsSystemOf and proposal/catalog metadata: the edit introduces no content read, write or relaxed admission.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#6"
+        },
+        {
+          "reason": "No agent-interface tool, write policy, approval or signal is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#7"
+        },
+        {
+          "reason": "run_costs remains a read; proposal, work-item filing and finding-decision paths are outside the file changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#8"
+        },
+        {
+          "reason": "No person/editor proposal or action path changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.bot-integration",
+          "activityType": "detailed_design",
+          "obligationId": "arch.bot-integration#9"
+        },
+        {
+          "reason": "The design specifies a RecordView-only run.numbers@2, separate version-specific reads and a new audit@10, preserving @1 and every older set. The existing registry and set specification support this extension.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:66",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#1"
+        },
+        {
+          "reason": "Rebuild and storage derives audit@10 through Run Analysis from sealed records. RunAuditSweeper walks final records lacking the current set's done claim, matching the proposed rebuild without rewriting records.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:72",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#2"
+        },
+        {
+          "reason": "The proposed check consumes RecordView; record enumeration uses finalRecordsSince and audit reads use latestOf. No proposed audit module imports run-record.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:74",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#3"
+        },
+        {
+          "reason": "No Grafana view, datasource, role or grant changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#4"
+        },
+        {
+          "reason": "The new numbers check always reports rows with no findings, and the design explicitly excludes audit-created work items, proposals and decisions.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:76",
+          "assessment": "confirmed",
+          "documentId": "arch.run-audit",
+          "activityType": "detailed_design",
+          "obligationId": "arch.run-audit#5"
+        },
+        {
+          "reason": "No caller read changes. getSnapshotHandler already uses actorOf(req), the baseline route adds no identity read, and runCosts ignores its caller.",
+          "assessment": "confirmed",
+          "documentId": "rule.actor-from-req-actor",
+          "activityType": "detailed_design",
+          "obligationId": "rule.actor-from-req-actor#1"
+        },
+        {
+          "reason": "The only bot-facing change is aggregate run_costs output; no proposal acceptance, filing, decision or TechDebtFiler call changes.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-files-only-on-approval",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-files-only-on-approval#1"
+        },
+        {
+          "reason": "No subscription, deliversTo, signature, secret or hook-body code changes; the existing audited event body is retained.",
+          "assessment": "confirmed",
+          "documentId": "rule.bot-hooks-signed-and-scoped",
+          "activityType": "detailed_design",
+          "obligationId": "rule.bot-hooks-signed-and-scoped#1"
+        },
+        {
+          "reason": "The CR-page changes concern cost facts, comparisons and presentation only; none proposes predecessor/readiness or overlap derivation.",
+          "assessment": "confirmed",
+          "documentId": "rule.readiness-decided-once",
+          "activityType": "detailed_design",
+          "obligationId": "rule.readiness-decided-once#1"
+        },
+        {
+          "reason": "Run service boundaries and Files separate attribution, sealed-evidence normalization and number-row computation into distinct modules. Recorder, writer and reader responsibilities are unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:104",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#1"
+        },
+        {
+          "reason": "AUDIT_CHECKS registers the new check and AUDIT_SETS registers its new versioned set, as arch.run-audit#1 requires. Those are registry extensions, not branching over kinds; @1 and its reads remain unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:68",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#2"
+        },
+        {
+          "reason": "The design extends the single SessionTracker contract for all added column behaviors and both read-back harnesses. I checked that the existing fake and Postgres specs invoke that same contract; no Analysis shape or new port is proposed.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:365",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#3"
+        },
+        {
+          "reason": "The new check receives only RecordView. I checked the existing distinct reader, writer, catalog and CaptureLedger ports; the proposed files do not widen them or add a source dependency.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:107",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#4"
+        },
+        {
+          "reason": "The proposed audit dependency is models/core/domain/session-cost, not infrastructure. No run-service adapter or recorder publishing change is proposed; depcruise is planned verification, not an executed result.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:108",
+          "assessment": "confirmed",
+          "documentId": "std.solid-in-run-services",
+          "activityType": "detailed_design",
+          "obligationId": "std.solid-in-run-services#5"
+        },
+        {
+          "reason": "The Files and Functional areas sections cover session writers, shared schemas, migration, snapshot/baseline callers, new audit modules and their test folders. assessment/areas.md includes the additional execution, claude-code, models and run-insights entries.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md#Functional areas",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#1"
+        },
+        {
+          "reason": "assessment/areas.md and the detailed list mark every entry existing; no renamed/new capability is introduced.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#2"
+        },
+        {
+          "reason": "There is no new functional-area entry requiring a capability, parent or dir definition.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#3"
+        },
+        {
+          "reason": "The area list sets no new or amended rigor/sensitivity floor.",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#4"
+        },
+        {
+          "reason": "The listed components map to declared areas, and the retained web-test-kit entry explains that its anticipated smoke file instead lands in cr-page. No entry is marked unmapped.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:112",
+          "assessment": "confirmed",
+          "documentId": "check.functional-area-list",
+          "activityType": "detailed_design",
+          "obligationId": "check.functional-area-list#5"
+        },
+        {
+          "reason": "Side effects identifies the migration, session-column writes, usage.tick append, audit analysis/rows and announcement, together with their tables/stream and consuming readers.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:118",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#1"
+        },
+        {
+          "reason": "The design names migration-ledger identity, per-attempt session creates, id/status-fenced updates, tick session/epoch/sequence and record/set claims. The inspected tracker and audit store support these identities.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:119",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#2"
+        },
+        {
+          "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#3"
+        },
+        {
+          "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#4"
+        },
+        {
+          "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.",
+          "assessment": "disputed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#5"
+        },
+        {
+          "reason": "The retained active sessions are deliberate attempt evidence, with only two fixed-size nullable fields added per existing row, not new disposable resources. Item 6 specifies one audit claim per record/set, 15-minute takeover and a 20-audit pass budget; rollback of those claims is separately disputed under #5.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:123",
+          "assessment": "confirmed",
+          "documentId": "check.side-effects",
+          "activityType": "detailed_design",
+          "obligationId": "check.side-effects#6"
+        },
+        {
+          "reason": "The named existing test iterates every AUDIT_CHECKS member twice on fixed views. The design additionally restricts @2 and its helpers to supplied evidence and specifies frozen-view tests with clock/random/environment reads trapped; implementation proof remains for code review.",
+          "locator": "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts — gives the same result twice on the same view, and never throws",
+          "assessment": "confirmed",
+          "documentId": "rule.rule-checks-are-pure",
+          "activityType": "detailed_design",
+          "obligationId": "rule.rule-checks-are-pure#1"
+        },
+        {
+          "reason": "No audit-event type, emitter or emission site changes; usage.tick is a session event, and run.numbers@2 produces analysis rows rather than emitted audit facts.",
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "detailed_design",
+          "obligationId": "rule.audit-emit-never-fails-step#1"
+        },
+        {
+          "reason": "Observability proposes no new logger or log call and identifies the existing tracker/audit lines. wireRunAudit injects getLogger() into the unchanged audit service and sweeper.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "packages/audit-events is outside the proposed files; optional cached usage changes the session-stream schema, not the audit-fact contract.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "Observability explicitly keeps Loki labels unchanged and changeRequestId as a field, with no collector configuration edit.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "Access and ownership leaves Grafana roles, views and grants unchanged; the file list introduces no alternate SQL surface.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "Observability assigns tracker and read work to existing activity/HTTP spans and adds no trace exporter or collector configuration.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No dashboard, datasource or alert provisioning changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "Observability retains equal 30-day production and 72-hour other-stack log/trace retention and distinguishes sealed evidence from rebuildable audit data.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line changes are planned; the enumerated existing dotted events use structured ids, counts and errors through the shared logger.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "Observability names session start/end, activity.finished and run_audit.audited/swept as the existing lifecycle events; no new lifecycle event or terminal field is introduced.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The proposed telemetry adds no content, credentials or personal data; cached usage and amounts go to domain rows, and the existing listed log fields are unchanged.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "The design places tracker writes under activity spans, snapshot/baseline reads under HTTP spans and run_costs under MCP HTTP, with no new span attributes.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "Counting explicitly uses audit rows and run_costs aggregates for cost/tokens and existing Tempo RED metrics; no new exporter, scrape job or metric cardinality is introduced.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:130",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No typed audit fact, subject or emitter call changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "Observability explicitly adds no Loki label and quantifies the temporary re-audit log volume.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert is added or edited.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "Observability names pnpm logs cr and pnpm logs corr for the run story; no docker logs command is proposed.",
+          "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, listener, binding or environment configuration changes are proposed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "The design creates no Docker object; verification uses the existing managed test stacks.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker command, compose file or image creation is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The design work started no Docker objects and has none to remove.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "The proposed files contain no script or compose file that creates Docker objects.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No shared content-tagged image is built by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [],
+    "upstreamConformance": [
+      {
+        "reason": "The file list and Access and ownership leave hook bodies unchanged; only the aggregate run_costs tool changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#1"
+      },
+      {
+        "reason": "No subscription matching, deliversTo, signing or delivery code is in the proposed changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#2"
+      },
+      {
+        "reason": "The hook outbox, dispatcher, retry policy and pull feed are unchanged; the audit announcement gap is separately disputed under side-effects#3.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#3"
+      },
+      {
+        "reason": "No hook secret creation, storage or read path changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#4"
+      },
+      {
+        "reason": "The only edited bot tool is run_costs on /api/mcp/ops; no customer-tool service call or guard changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#5"
+      },
+      {
+        "reason": "Access and ownership limits run_costs to aggregate service reads. I checked runCosts, the unchanged MCP operations guard, operationsSystemOf and proposal/catalog metadata: the edit introduces no content read, write or relaxed admission.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#6"
+      },
+      {
+        "reason": "No agent-interface tool, write policy, approval or signal is added or edited.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#7"
+      },
+      {
+        "reason": "run_costs remains a read; proposal, work-item filing and finding-decision paths are outside the file changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#8"
+      },
+      {
+        "reason": "No person/editor proposal or action path changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.bot-integration",
+        "activityType": "detailed_design",
+        "obligationId": "arch.bot-integration#9"
+      },
+      {
+        "reason": "The design specifies a RecordView-only run.numbers@2, separate version-specific reads and a new audit@10, preserving @1 and every older set. The existing registry and set specification support this extension.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:66",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.run-audit",
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#1"
+      },
+      {
+        "reason": "Rebuild and storage derives audit@10 through Run Analysis from sealed records. RunAuditSweeper walks final records lacking the current set's done claim, matching the proposed rebuild without rewriting records.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:72",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.run-audit",
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#2"
+      },
+      {
+        "reason": "The proposed check consumes RecordView; record enumeration uses finalRecordsSince and audit reads use latestOf. No proposed audit module imports run-record.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:74",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.run-audit",
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#3"
+      },
+      {
+        "reason": "No Grafana view, datasource, role or grant changes are proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.run-audit",
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#4"
+      },
+      {
+        "reason": "The new numbers check always reports rows with no findings, and the design explicitly excludes audit-created work items, proposals and decisions.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:76",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.run-audit",
+        "activityType": "detailed_design",
+        "obligationId": "arch.run-audit#5"
+      },
+      {
+        "reason": "No caller read changes. getSnapshotHandler already uses actorOf(req), the baseline route adds no identity read, and runCosts ignores its caller.",
+        "assessment": "confirmed",
+        "documentId": "rule.actor-from-req-actor",
+        "activityType": "detailed_design",
+        "obligationId": "rule.actor-from-req-actor#1"
+      },
+      {
+        "reason": "The only bot-facing change is aggregate run_costs output; no proposal acceptance, filing, decision or TechDebtFiler call changes.",
+        "assessment": "confirmed",
+        "documentId": "rule.bot-files-only-on-approval",
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-files-only-on-approval#1"
+      },
+      {
+        "reason": "No subscription, deliversTo, signature, secret or hook-body code changes; the existing audited event body is retained.",
+        "assessment": "confirmed",
+        "documentId": "rule.bot-hooks-signed-and-scoped",
+        "activityType": "detailed_design",
+        "obligationId": "rule.bot-hooks-signed-and-scoped#1"
+      },
+      {
+        "reason": "The CR-page changes concern cost facts, comparisons and presentation only; none proposes predecessor/readiness or overlap derivation.",
+        "assessment": "confirmed",
+        "documentId": "rule.readiness-decided-once",
+        "activityType": "detailed_design",
+        "obligationId": "rule.readiness-decided-once#1"
+      },
+      {
+        "reason": "Run service boundaries and Files separate attribution, sealed-evidence normalization and number-row computation into distinct modules. Recorder, writer and reader responsibilities are unchanged.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:104",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.solid-in-run-services",
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#1"
+      },
+      {
+        "reason": "AUDIT_CHECKS registers the new check and AUDIT_SETS registers its new versioned set, as arch.run-audit#1 requires. Those are registry extensions, not branching over kinds; @1 and its reads remain unchanged.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:68",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.solid-in-run-services",
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#2"
+      },
+      {
+        "reason": "The design extends the single SessionTracker contract for all added column behaviors and both read-back harnesses. I checked that the existing fake and Postgres specs invoke that same contract; no Analysis shape or new port is proposed.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:365",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.solid-in-run-services",
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#3"
+      },
+      {
+        "reason": "The new check receives only RecordView. I checked the existing distinct reader, writer, catalog and CaptureLedger ports; the proposed files do not widen them or add a source dependency.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:107",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.solid-in-run-services",
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#4"
+      },
+      {
+        "reason": "The proposed audit dependency is models/core/domain/session-cost, not infrastructure. No run-service adapter or recorder publishing change is proposed; depcruise is planned verification, not an executed result.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:108",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.solid-in-run-services",
+        "activityType": "detailed_design",
+        "obligationId": "std.solid-in-run-services#5"
+      },
+      {
+        "reason": "The Files and Functional areas sections cover session writers, shared schemas, migration, snapshot/baseline callers, new audit modules and their test folders. assessment/areas.md includes the additional execution, claude-code, models and run-insights entries.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md#Functional areas",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#1"
+      },
+      {
+        "reason": "assessment/areas.md and the detailed list mark every entry existing; no renamed/new capability is introduced.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#2"
+      },
+      {
+        "reason": "There is no new functional-area entry requiring a capability, parent or dir definition.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#3"
+      },
+      {
+        "reason": "The area list sets no new or amended rigor/sensitivity floor.",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#4"
+      },
+      {
+        "reason": "The listed components map to declared areas, and the retained web-test-kit entry explains that its anticipated smoke file instead lands in cr-page. No entry is marked unmapped.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:112",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.functional-area-list",
+        "activityType": "detailed_design",
+        "obligationId": "check.functional-area-list#5"
+      },
+      {
+        "reason": "Side effects identifies the migration, session-column writes, usage.tick append, audit analysis/rows and announcement, together with their tables/stream and consuming readers.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:118",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#1"
+      },
+      {
+        "reason": "The design names migration-ledger identity, per-attempt session creates, id/status-fenced updates, tick session/epoch/sequence and record/set claims. The inspected tracker and audit store support these identities.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:119",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#2"
+      },
+      {
+        "reason": "Item 3 leaves the audit-complete/announcement gap unrecovered. RunAuditService completes the claim before announce; a hard crash there emits no unannounced warning, and done claims are not retried. Listing stored-audit readers names no reconciliation that notices or recovers the missing announcement.",
+        "assessment": "disputed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#3"
+      },
+      {
+        "reason": "Item 4 supplies no actual deadline for hosted session start/finish or audit publication. RunAuditSweeper's 10-minute lease is mutual-exclusion expiry, not an execution timeout, and complete is fenced by claim ownership rather than lease expiry. The stated lease does not bound these writes or their late results.",
+        "assessment": "disputed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#4"
+      },
+      {
+        "reason": "Rollback retains pending audit@10 claims but audit@9 code cannot resolve that set. PrismaRunAuditStore.stalePending returns all set versions, and RunAuditSweeper spends its budget retrying each via auditRecord, whose auditSetOf throws for unknown sets. The proposed rollback can leave claims retrying forever and exhaust the sweep budget.",
+        "assessment": "disputed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#5"
+      },
+      {
+        "reason": "The retained active sessions are deliberate attempt evidence, with only two fixed-size nullable fields added per existing row, not new disposable resources. Item 6 specifies one audit claim per record/set, 15-minute takeover and a 20-audit pass budget; rollback of those claims is separately disputed under #5.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:123",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.side-effects",
+        "activityType": "detailed_design",
+        "obligationId": "check.side-effects#6"
+      },
+      {
+        "reason": "The named existing test iterates every AUDIT_CHECKS member twice on fixed views. The design additionally restricts @2 and its helpers to supplied evidence and specifies frozen-view tests with clock/random/environment reads trapped; implementation proof remains for code review.",
+        "locator": "apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts — gives the same result twice on the same view, and never throws",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "rule.rule-checks-are-pure",
+        "activityType": "detailed_design",
+        "obligationId": "rule.rule-checks-are-pure#1"
+      },
+      {
+        "reason": "No audit-event type, emitter or emission site changes; usage.tick is a session event, and run.numbers@2 produces analysis rows rather than emitted audit facts.",
+        "assessment": "confirmed",
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "detailed_design",
+        "obligationId": "rule.audit-emit-never-fails-step#1"
+      },
+      {
+        "reason": "Observability proposes no new logger or log call and identifies the existing tracker/audit lines. wireRunAudit injects getLogger() into the unchanged audit service and sweeper.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1"
+      },
+      {
+        "reason": "No audit fact or emitter call is added or changed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2"
+      },
+      {
+        "reason": "packages/audit-events is outside the proposed files; optional cached usage changes the session-stream schema, not the audit-fact contract.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "Observability explicitly keeps Loki labels unchanged and changeRequestId as a field, with no collector configuration edit.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4"
+      },
+      {
+        "reason": "Access and ownership leaves Grafana roles, views and grants unchanged; the file list introduces no alternate SQL surface.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:100",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "Observability assigns tracker and read work to existing activity/HTTP spans and adds no trace exporter or collector configuration.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6"
+      },
+      {
+        "reason": "No dashboard, datasource or alert provisioning changes are proposed.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7"
+      },
+      {
+        "reason": "Observability retains equal 30-day production and 72-hour other-stack log/trace retention and distinguishes sealed evidence from rebuildable audit data.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No log line changes are planned; the enumerated existing dotted events use structured ids, counts and errors through the shared logger.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1"
+      },
+      {
+        "reason": "Observability names session start/end, activity.finished and run_audit.audited/swept as the existing lifecycle events; no new lifecycle event or terminal field is introduced.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2"
+      },
+      {
+        "reason": "The proposed telemetry adds no content, credentials or personal data; cached usage and amounts go to domain rows, and the existing listed log fields are unchanged.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:127",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3"
+      },
+      {
+        "reason": "The design places tracker writes under activity spans, snapshot/baseline reads under HTTP spans and run_costs under MCP HTTP, with no new span attributes.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:129",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4"
+      },
+      {
+        "reason": "Counting explicitly uses audit rows and run_costs aggregates for cost/tokens and existing Tempo RED metrics; no new exporter, scrape job or metric cardinality is introduced.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:130",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5"
+      },
+      {
+        "reason": "No typed audit fact, subject or emitter call changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6"
+      },
+      {
+        "reason": "Observability explicitly adds no Loki label and quantifies the temporary re-audit log volume.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:134",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7"
+      },
+      {
+        "reason": "No dashboard or alert is added or edited.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8"
+      },
+      {
+        "reason": "Observability names pnpm logs cr and pnpm logs corr for the run story; no docker logs command is proposed.",
+        "locator": "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md:128",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9"
+      },
+      {
+        "reason": "No port, listener, binding or environment configuration changes are proposed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10"
+      },
+      {
+        "reason": "The design creates no Docker object; verification uses the existing managed test stacks.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker command, compose file or image creation is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "The design work started no Docker objects and has none to remove.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "The proposed files contain no script or compose file that creates Docker objects.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "No shared content-tagged image is built by this change.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "fe6a007a-171c-40da-b887-2ff312ce2c2e",
+  "deliveredSha": "981bf028fa8efe5155a99d1187461e3ed990ccb0",
+  "startedAt": "2026-11-05T12:57:43.019Z",
+  "completedAt": "2026-11-05T13:05:31.464Z",
+  "createdAt": "2026-11-05T12:57:43.024Z",
+  "submitAttempts": 2,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "e3d08509bc2efaf4d5d99f8a86dd888756d22f7e",
+  "timing": {
+    "contextMs": 440,
+    "deliverMs": 2078,
+    "agentLoopMs": 467974
+  },
+  "caps": {
+    "budget": {
+      "tokens": 8,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-5--detailed_design_review_l3",
+    "stepKey": "default-cr-5--detailed_design_review_l3/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.bot-integration",
+        "paths": [
+          "apps/api/src/run-insights/core/bot-hooks",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/run-insights/infrastructure"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["bot-hooks"]
+      },
+      {
+        "id": "arch.run-audit",
+        "paths": ["apps/api/src/run-insights/core/run-audit"],
+        "excludePaths": [],
+        "functionalAreas": ["run-audit"]
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "paths": [
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/features",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/models/features",
+          "apps/api/src/organization/features",
+          "apps/api/src/dispatch/features",
+          "apps/api/src/work-tracking/features",
+          "apps/api/src/platform/features/client-events",
+          "apps/api/src/platform/features/debug",
+          "apps/api/src/platform/features/diagnostics",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/platform/features/notifications",
+          "apps/api/src/platform/features/operator",
+          "apps/api/src/platform/features/reliability",
+          "apps/api/src/platform/features/settings",
+          "apps/api/src/platform/features/system-status",
+          "apps/api/src/platform/features/triage",
+          "apps/api/src/change-requests/features",
+          "apps/api/src/governance/features",
+          "apps/api/src/agent-execution/features",
+          "apps/api/src/shared/features"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "change-requests",
+          "agent-execution",
+          "work-items",
+          "systems",
+          "in-flight",
+          "middleware",
+          "work-order"
+        ]
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "paths": [
+          "apps/api/src/run-insights/features/bot-tools",
+          "apps/api/src/run-insights/core/run-retrospectives",
+          "apps/api/src/run-insights/features/run-retrospectives",
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/work-tracking/features/work-items"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["work-tracking", "run-retrospectives", "bot-hooks"]
+      },
+      {
+        "id": "rule.bot-hooks-signed-and-scoped",
+        "paths": [
+          "apps/api/src/run-insights/core/bot-hooks",
+          "apps/api/src/run-insights/infrastructure/events/bot-hooks",
+          "apps/api/src/run-insights/features/bot-hooks"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["bot-hooks"]
+      },
+      {
+        "id": "rule.readiness-decided-once",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items/readiness.ts",
+          "apps/web/src/change-requests/components/ChangeRequestPicker.spec.tsx",
+          "apps/web/src/change-requests/components/ChangeRequestPicker.tsx",
+          "apps/web/src/change-requests/components/ChangeRequestRef.tsx",
+          "apps/web/src/change-requests/components/ChangeRequestsSection.spec.tsx",
+          "apps/web/src/change-requests/components/ChangeRequestsSection.tsx",
+          "apps/web/src/change-requests/components/ComesAfter.spec.tsx",
+          "apps/web/src/change-requests/components/ComesAfter.tsx",
+          "apps/web/src/change-requests/components/CrStateIcon.tsx",
+          "apps/web/src/change-requests/components/OrderDialog.spec.tsx",
+          "apps/web/src/change-requests/components/OrderDialog.tsx",
+          "apps/web/src/change-requests/components/RedoDialog.spec.tsx",
+          "apps/web/src/change-requests/components/RedoDialog.tsx",
+          "apps/web/src/change-requests/components/RedoPreview.spec.tsx",
+          "apps/web/src/change-requests/components/RedoPreview.tsx",
+          "apps/web/src/change-requests/components/__fixtures__",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["dispatch", "cr-page", "redo", "work-order"]
+      },
+      {
+        "id": "rule.rule-checks-are-pure",
+        "paths": [
+          "apps/api/src/run-insights/core/run-analysis/checks",
+          "apps/api/src/run-insights/core/run-audit/checks"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["run-audit", "run-analysis"]
+      },
+      {
+        "id": "std.solid-in-run-services",
+        "paths": [
+          "apps/api/src/run-insights/core/run-record",
+          "apps/api/src/run-insights/core/run-analysis",
+          "apps/api/src/run-insights/core/run-audit",
+          "apps/api/src/run-insights/core/run-retrospectives",
+          "apps/api/src/run-insights/infrastructure/data/prisma/run-retrospectives",
+          "apps/api/src/run-insights/infrastructure/events/run-retrospectives",
+          "apps/api/src/run-insights/features/run-retrospectives"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["run-record", "run-analysis", "run-audit", "run-retrospectives"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "check.side-effects",
+        "paths": [
+          "apps/api/prisma",
+          "apps/api/src/agent-execution/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/data",
+          "apps/api/src/change-requests/infrastructure/docker",
+          "apps/api/src/change-requests/infrastructure/events",
+          "apps/api/src/change-requests/infrastructure/git",
+          "apps/api/src/change-requests/infrastructure/temporal",
+          "apps/api/src/dispatch/infrastructure/data",
+          "apps/api/src/dispatch/infrastructure/events",
+          "apps/api/src/governance/infrastructure/git",
+          "apps/api/src/models/infrastructure/data",
+          "apps/api/src/organization/infrastructure/data",
+          "apps/api/src/platform/infrastructure/data",
+          "apps/api/src/platform/infrastructure/events",
+          "apps/api/src/platform/infrastructure/temporal",
+          "apps/api/src/run-insights/infrastructure/data",
+          "apps/api/src/run-insights/infrastructure/events",
+          "apps/api/src/run-insights/infrastructure/git",
+          "apps/api/src/run-insights/infrastructure/temporal",
+          "apps/api/src/shared/infrastructure/data",
+          "apps/api/src/shared/infrastructure/events",
+          "apps/api/src/shared/infrastructure/git",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/work-tracking/infrastructure/data",
+          "apps/api/src/work-tracking/infrastructure/events"
+        ],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "paths": ["apps/api/src"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.cr-state",
+        "paths": [
+          "apps/api/src/change-requests",
+          "apps/api/src/shared/core/ports/WorkflowEngine.port.ts",
+          "apps/api/src/shared/infrastructure/temporal",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/dispatch",
+          "apps/api/src/work-tracking/infrastructure/data/prisma/work-items/PrismaWorkItemStore.ts",
+          "apps/api/prisma",
+          "apps/web/src/change-requests",
+          "packages/api-schemas/src"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["workflow", "activities", "cr-page", "pipeline-view"]
+      },
+      {
+        "id": "arch.storage-layer",
+        "paths": ["apps/api/src", "apps/api/prisma"],
+        "excludePaths": [],
+        "functionalAreas": ["workflow", "activities", "cr-page", "pipeline-view"]
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.bot-integration",
+        "digest": "2da0f221",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.run-audit",
+        "digest": "67b22396",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "digest": "73999b9c",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "digest": "31627cf5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.bot-hooks-signed-and-scoped",
+        "digest": "2e88d773",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.readiness-decided-once",
+        "digest": "0b2c211d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.rule-checks-are-pure",
+        "digest": "be23e9dd",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "std.solid-in-run-services",
+        "digest": "25d09163",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.side-effects",
+        "digest": "d4edf913",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "digest": "d9539510",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "fb229fe6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "arch.cr-state",
+        "digest": "ad1b8db8",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "arch.storage-layer",
+        "digest": "318cac9d",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": ["check.observability-design"],
+    "profileDigest": "3bba6177413918d6"
+  },
+  "deploySha": "ff4aad477ba28256bed77378061ee4d31fda32bb",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-05T13:05:33.541Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "3ccbbe87-38fc-4d85-a4bf-9a45f9f5bf5c",
+  "runId": "2186e5ce-569d-4afa-a6c6-f8353e2a33fb",
+  "seatKey": "main",
+  "seatKind": "single"
+}

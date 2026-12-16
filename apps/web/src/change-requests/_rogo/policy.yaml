@@ -1,0 +1,96 @@
+# The `change-requests` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   components/cr-detail/ — The change request detail page, one panel per pipeline step.
+functionalAreas: [change-requests]
+files:
+  components/: { functionalAreas: [cr-page] }
+  components/CrLifecycleActions.spec.tsx: { functionalAreas: [controls] }
+  components/CrLifecycleActions.tsx: { functionalAreas: [controls] }
+  components/PlanPageView.spec.tsx: { functionalAreas: [planning] }
+  components/PlanPageView.tsx: { functionalAreas: [planning] }
+  components/RedoDialog.spec.tsx: { functionalAreas: [redo] }
+  components/RedoDialog.tsx: { functionalAreas: [redo] }
+  components/RedoPreview.spec.tsx: { functionalAreas: [redo] }
+  components/RedoPreview.tsx: { functionalAreas: [redo] }
+  # The diagram of where a change request has got to.
+  components/WorkflowDiagram/: { functionalAreas: [live-view] }
+  # The graph view of the same run.
+  components/WorkflowGraph/: { functionalAreas: [live-view] }
+  components/__fixtures__/redo.ts: { functionalAreas: [redo] }
+  components/cr-detail/ActivityDetailPanel.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/ActivityDetailPanel.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrControlBar.spec.tsx: { functionalAreas: [controls] }
+  components/cr-detail/CrControlBar.tsx: { functionalAreas: [controls] }
+  components/cr-detail/CrFilesChanged.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrHighLevelDesign.spec.tsx: { functionalAreas: [solution-design] }
+  components/cr-detail/CrHighLevelDesign.tsx: { functionalAreas: [solution-design] }
+  components/cr-detail/CrLiveView.inFlight.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrLiveView.intake.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrLiveView.redo.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrLiveView.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrLiveView.tabs.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/CrLiveView.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/DetailPlanSplit.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/DetailPlanSplit.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/IntakeOrigin.tsx: { functionalAreas: [cr-intake] }
+  components/cr-detail/MapChangeNote.spec.tsx: { functionalAreas: [solution-design] }
+  components/cr-detail/MapChangeNote.tsx: { functionalAreas: [solution-design] }
+  components/cr-detail/OverrideReviewForm.tsx: { functionalAreas: [review-and-ship] }
+  components/cr-detail/ParkSuggestion.spec.tsx: { functionalAreas: [controls] }
+  components/cr-detail/ParkSuggestion.tsx: { functionalAreas: [controls] }
+  components/cr-detail/RedoHistory.spec.tsx: { functionalAreas: [redo] }
+  components/cr-detail/RedoHistory.tsx: { functionalAreas: [redo] }
+  components/cr-detail/RedoHost.spec.tsx: { functionalAreas: [redo] }
+  components/cr-detail/RedoHost.tsx: { functionalAreas: [redo] }
+  components/cr-detail/StepRail.spec.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/StepRail.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/ViewSwitch.tsx: { functionalAreas: [live-view] }
+  components/cr-detail/base-conflict/: { functionalAreas: [base-conflicts] }
+  # The triage and solution design panels.
+  components/cr-detail/design/: { functionalAreas: [solution-design] }
+  # The developer and verification panels.
+  components/cr-detail/developer/: { functionalAreas: [implementation] }
+  components/cr-detail/mapChange.spec.ts: { functionalAreas: [solution-design] }
+  components/cr-detail/mapChange.ts: { functionalAreas: [solution-design] }
+  # The planning triage, phase planner and release plan panels.
+  components/cr-detail/planning/: { functionalAreas: [planning] }
+  components/cr-detail/redoTargets.spec.ts: { functionalAreas: [redo] }
+  components/cr-detail/redoTargets.ts: { functionalAreas: [redo] }
+  # The code review, CR review, phase close, CR close and preview deploy panels.
+  components/cr-detail/review/: { functionalAreas: [review-and-ship] }
+  components/cr-detail/useCrDispatch.ts: { functionalAreas: [live-view] }
+  # The design panels on the change request page.
+  components/design-review/: { functionalAreas: [design-review] }
+  components/flow-theme.css: { functionalAreas: [live-view] }
+  # The high-level design dialog: one view of an Epic's plan and of a change request's design.
+  components/high-level-design/: { functionalAreas: [solution-design] }
+  # The client-side data for a change request.
+  features/changes/: { functionalAreas: [cr-page] }
+  features/cr-intake/: { functionalAreas: [cr-intake] }
+  features/plan-progress/: { functionalAreas: [planning] }
+  features/plan-progress/StageStrip.spec.tsx: { functionalAreas: [live-view] }
+  features/plan-progress/StageStrip.tsx: { functionalAreas: [live-view] }
+  features/plan-progress/live-step.spec.ts: { functionalAreas: [live-view] }
+  features/plan-progress/live-step.ts: { functionalAreas: [live-view] }
+  hooks/: { functionalAreas: [live-view] }
+  lib/: { functionalAreas: [cr-page] }
+  lib/__snapshots__/requirements-old-design-baseline.spec.ts.snap: { functionalAreas: [planning] }
+  lib/controlAct.spec.ts: { functionalAreas: [controls] }
+  lib/controlAct.ts: { functionalAreas: [controls] }
+  lib/crControlClient.ts: { functionalAreas: [controls] }
+  lib/crIntakeClient.ts: { functionalAreas: [cr-intake] }
+  lib/crReducer.spec.ts: { functionalAreas: [live-view] }
+  lib/crReducer.ts: { functionalAreas: [live-view] }
+  lib/designReviewClient.ts: { functionalAreas: [design-review] }
+  lib/previewUrl.spec.ts: { functionalAreas: [review-and-ship] }
+  lib/previewUrl.ts: { functionalAreas: [review-and-ship] }
+  lib/requirements-old-design-baseline.spec.ts: { functionalAreas: [planning] }
+  lib/requirements.spec.ts: { functionalAreas: [planning] }
+  lib/requirements.ts: { functionalAreas: [planning] }
+  lib/startRequest.spec.ts: { functionalAreas: [controls] }
+  lib/startRequest.ts: { functionalAreas: [controls] }
+  lib/surfaceFor.spec.ts: { functionalAreas: [live-view] }
+  lib/surfaceFor.ts: { functionalAreas: [live-view] }
+  lib/workflowStuck.ts: { functionalAreas: [controls] }

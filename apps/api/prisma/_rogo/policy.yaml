@@ -1,0 +1,13 @@
+# The seeds are `seed`, those of other functional areas included: seed-agents.ts and
+# seed-assignments.ts seed the step assignments (`assignments`), seed-presets.ts and
+# seed-supported.ts the model providers (`providers`). The schema and its migrations are named
+# under `files:`.
+functionalAreas: [seed]
+# Evidence: `apps/api/docker-entrypoint.sh` runs `prisma migrate deploy` on every
+# container start, so a bad migration lands with no deploy step left to catch it.
+risk: high
+files:
+  _rogo/: { functionalAreas: [database] }
+  migrations/: { functionalAreas: [migrations] }
+  schema.prisma: { functionalAreas: [database] }
+  verify.ts: { functionalAreas: [database] }

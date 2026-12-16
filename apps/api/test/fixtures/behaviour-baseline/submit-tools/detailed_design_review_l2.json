@@ -1,0 +1,1009 @@
+{
+  "activityType": "detailed_design_review_l2",
+  "contractId": "detailed_design_review@1",
+  "run": {
+    "serverName": "rogo_detailed_design_review",
+    "submitTool": "mcp__rogo_detailed_design_review__submit_detailed_design_review",
+    "tools": [
+      {
+        "name": "submit_detailed_design_review",
+        "description": "Submit the detailed design review verdict. THIS CALL is the deliverable — chat prose is discarded. A revise needs at least one section-anchored comment; an approval with conditions needs at least one condition.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "enum": ["approve", "approve_with_conditions", "revise"],
+              "description": "The outcome for this design revision. Two of the three let the pipeline proceed; only revise sends the design back.\napprove: the design is sound as it stands. Every must-answer question the design raised has to be answered in mustAnswer first — an approval that leaves one open is refused. Approving also promotes the design decisions into decision memory, where later change requests read them.\napprove_with_conditions: sound, provided specific things happen — the work proceeds now and each condition is checked at its checkpoint. Requires at least one condition; use it in preference to revise whenever the objection is dischargeable later rather than a reason to redesign.\nrevise: not ready. It costs a full producer cycle, requires a prepared mandatory completion condition or at least one section-anchored comment that is not a note_down, and it is the ONLY verdict that counts as an outstanding must-fix: when the cycles run out on a revise the change request blocks rather than proceeding. So do not spend a revise on something a condition could carry, and never revise for a document the design was never asked to write — say what THIS design must change."
+            },
+            "conditions": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "condition": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "checkAt": {
+                    "default": "final_review",
+                    "description": "Where this condition is discharged. A condition with no real checkpoint is a wish.\nplanning: it is settled by how the work is sliced — an ordering, a migration that must come first, work that has to be its own phase. The planning triage must land it in a phase; a plan that leaves it unplaced is refused.\nfinal_review: it can only be judged against the finished change, so it rides to the end and is checked there.",
+                    "type": "string",
+                    "enum": ["planning", "final_review"]
+                  },
+                  "obligationId": {
+                    "description": "The `explain` obligation you disputed that this condition settles (`<documentId>#<n>`). Every disputed `explain` obligation is named by one condition.",
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 90
+                  }
+                },
+                "required": ["id", "condition"]
+              }
+            },
+            "comments": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "doc": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "sectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "comment": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "description": "What must change and why, one fact per entry — one sentence each. Never one paragraph; never facts joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                  },
+                  "kind": {
+                    "default": "must_fix",
+                    "description": "What this comment is. It labels the comment; the verdict decides the outcome.\nmust_fix: the design fails an obligation on your list. Name it (obligationId), dispute it in upstreamConformance, and say in toHold what would make it hold. A defect at your level no obligation covers is no comment: dispute the obligation it fails, or drop it; a defect below your level is a note_down.\nsuggestion: only a concern outside this change, with outOfScope: true — it never blocks and goes on the follow-up list, not to the designer. An in-scope suggestion is refused.\nnote_down: a defect below your level — a detail the next level decides, not this design. It names no obligation, never blocks and never sends the design back: Rogo passes it down into the brief of the level below. A revise needs a must_fix; note_downs alone are an approve.",
+                    "type": "string",
+                    "enum": ["must_fix", "suggestion", "note_down"]
+                  },
+                  "conditionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "obligationId": {
+                    "description": "The obligation this is about, `<documentId>#<n>` from the list you attest. A blocking finding must name an obligation you disputed in upstreamConformance, and every obligation you dispute on a send-back has one. A defect no obligation covers is no finding: dispute the obligation it fails, or drop it.",
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 90
+                  },
+                  "threadId": {
+                    "description": "Leave it out. Review threads are retired; a past verdict keeps its thread ids.",
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$"
+                  },
+                  "toHold": {
+                    "description": "What would make the work hold — the change, test or evidence that settles this. Required on a blocking finding: an objection nobody can discharge is a veto, not a finding.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "activityType": {
+                    "description": "The producer whose list carries obligationId — its activity type, as under \"Obligations you attest\". Needed only when the same obligation id is on more than one list you attest.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "confidence": {
+                    "description": "How sure you are. A low-confidence concern never blocks: check it until you are sure, then dispute the obligation it fails, or drop it.",
+                    "type": "string",
+                    "enum": ["high", "medium", "low"]
+                  },
+                  "outOfScope": {
+                    "description": "true when the concern is real but outside this change. It never blocks; Rogo files it on the change request's follow-up list for a person to accept or decline.",
+                    "type": "boolean"
+                  },
+                  "target": {
+                    "description": "The one part of the work this blocking finding is about, as the work names its parts (`summary`, `narrative side-effects`, `file src/a.ts`, `component P2`, `decision D1`, `claim k3`), or an anchor naming exactly one part. Required on a blocking finding whose anchor names several parts or none; a target naming no part of the work, or several, is refused. An omission targets the part that must change to hold it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "escaped": {
+                    "description": "Set only when your submit was refused because a blocking finding targets a part that did not change since the delivery you last judged (nor did the code it cites). Keep the finding — its obligationId, target and toHold — with escaped: true: it no longer blocks this round, and Rogo routes it to a design correction. Leave it out on every other finding.",
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["id", "doc", "sectionId", "comment"]
+              }
+            },
+            "mustAnswer": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "answer": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "description": "The answer, one fact per entry — it is recorded as a decision. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+                  }
+                },
+                "required": ["questionId", "answer"]
+              }
+            },
+            "documentConformance": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["holds", "not_applicable", "waived"]
+                  },
+                  "locator": {
+                    "description": "Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "decisionId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "description": "One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["holds", "not_applicable", "not_followed"],
+                          "description": "holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."
+                        },
+                        "locator": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "locators": {
+                          "description": "Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.",
+                          "maxItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["n", "status"]
+                    }
+                  }
+                },
+                "required": ["documentId", "status"]
+              }
+            },
+            "upstreamConformance": {
+              "default": [],
+              "description": "One row per `must` and `explain` obligation on each producer's list (shown under \"Obligations you attest\", keyed by the producer's activity type): obligationId, its documentId, the producer activityType, confirmed or disputed, and always a reason. A confirm says what you checked, and on the producer's `holds` gives your locator — where you looked; a dispute says what does not hold. No more, no fewer. A producer with no list is attested per BLOCKING `documentConformance` row instead (documentId, no obligationId).",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "obligationId": {
+                    "description": "The obligation id from the producer's list (`<documentId>#<n>`), exactly as listed. documentId is the part before `#`.",
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 90
+                  },
+                  "activityType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "assessment": {
+                    "type": "string",
+                    "enum": ["confirmed", "disputed"],
+                    "description": "confirmed: you checked the producer's answer to this obligation and it holds as stated — give your reason, and on a `holds` your locator. disputed: it does not; say why in `reason`. A disputed `must` sends the work back; a disputed `explain` needs your conditional verdict (or a send-back where there is none); with nothing disputed the verdict approves."
+                  },
+                  "reason": {
+                    "description": "Always given. On a confirmed: what you checked — on a producer `holds`, what the location shows that meets the obligation; on a `not_applicable`, why the obligation does not apply to this change; on a `waived`, the accepted decision it rests on and that it covers this. On a disputed: what does not hold. One or two sentences, at most 500 characters.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "locator": {
+                    "description": "On a confirmed answer the producer gave as `holds`: where you looked, ONE locator of the obligation's evidence kind — `path`, `path:line` or `path#Heading` (`cite_file`), `path — test name` (`name_test`), or `path:line — quoted text` (`quote_line`). The producer's own locator is fine when that is where you checked; it is re-checked against the worktree now. Omit it on a `not_applicable` or `waived` answer.",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["documentId", "activityType", "assessment"]
+              }
+            },
+            "closes": {
+              "description": "Leave it out. Review threads are retired: every disputed obligation reaches the doer as its failed list. A past verdict keeps its closes.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "threadId": {
+                    "type": "string",
+                    "pattern": "^T\\d{1,4}$",
+                    "description": "A retired review thread id (`T1`, `T2`, …). Leave every thread field out."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["resolved", "still_open"],
+                    "description": "How a past verdict closed a retired review thread."
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  }
+                },
+                "required": ["threadId", "outcome", "why"]
+              }
+            },
+            "questions": {
+              "description": "Leave it out. An agent reviewer's question is refused: what you would ask, check in the work yourself — then dispute the obligation it fails, or drop it.",
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "Your id for the question (`q1`, …)."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "obligationIds": {
+                    "description": "The obligations this is about (`<documentId>#<n>`), when it is about any.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 90
+                    }
+                  }
+                },
+                "required": ["id", "text"]
+              }
+            },
+            "coverage": {
+              "type": "object",
+              "properties": {
+                "checked": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": "What you checked, one line each."
+                },
+                "notChecked": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": "What you did not check, one line each — never silence about a gap."
+                },
+                "weakestPointResponses": {
+                  "description": "Your answer to each of the doer's weakest points, by position.",
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5,
+                        "description": "The weakest point's position, from 1."
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
+                    },
+                    "required": ["index", "text"]
+                  }
+                }
+              },
+              "required": ["checked", "notChecked"]
+            },
+            "readyCheck": {
+              "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["confirmed", "changed"],
+                    "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
+                  },
+                  "proof": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600,
+                    "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
+                  }
+                },
+                "required": ["ref", "outcome", "proof"]
+              }
+            },
+            "closedRows": {
+              "description": "Only when your brief lists \"Findings to answer\": one row per finding listed there, by its id. A finding left out, an id not listed, or closed without evidence is refused. Leave it out otherwise.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "The finding, exactly as \"Findings to answer\" in your brief lists its id."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["closed", "not_closed"],
+                    "description": "closed: the revised work now holds what the finding’s toHold asked. not_closed: it does not — keep the dispute and its blocking finding."
+                  },
+                  "evidence": {
+                    "default": [],
+                    "description": "The places that show it: a part of the work (`claim:k3`, `P2.S1`, `detailed-design#summary`) or a `path:line` in the repository — locators only. Required on closed.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "note": {
+                    "description": "One line, only where the places alone do not say it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": ["id", "status"]
+              }
+            },
+            "claimChallenges": {
+              "description": "Only for a claim the verifier found to hold that you hold is false: one entry per claim, with the places that show it. A dispute of an obligation whose answer rests on such a claim is refused without one. Leave it out otherwise.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "activityType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The producer that states the claim — its activity type, as headed in your brief."
+                  },
+                  "claimId": {
+                    "type": "string",
+                    "pattern": "^k\\d{1,3}$",
+                    "description": "The claim's id on that producer's delivery (`k3`), as listed with its verdict."
+                  },
+                  "locators": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "The `path:line` places in the repository that show the claim does not hold — locators only, no argument. The verifier reads them and answers again; its answer stands."
+                  },
+                  "toHold": {
+                    "description": "What the claim would have to say to hold — for the designer, never shown to the verifier.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": ["activityType", "claimId", "locators"]
+              }
+            }
+          },
+          "required": ["verdict"]
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "answer_ready_check",
+        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "acceptedDigest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The digest the turn names."
+            },
+            "readyCheck": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "description": "One `{ ref, outcome, proof }` per item the turn asked."
+            }
+          },
+          "required": ["acceptedDigest", "readyCheck"]
+        }
+      },
+      {
+        "name": "file_at",
+        "description": "One file as it was at a ref — a commit, the change's base, a branch tip — with numbered lines, paged. Null content: the file is not there at that ref.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "ref": {
+              "description": "A sha or ref; absent, the start of `scope`.",
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "history",
+        "description": "The commits of a range, newest first: a `scope` (the change by default) or `from` / `to` refs. With `sha`, that one commit: its files and counts, and with `path` its diff of that file.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "scope": {
+              "description": "cr: the whole change against its base (the default). phase: the running phase. since_review: since the tree the last review judged. target_since_base: what landed on the target branch since the change began.",
+              "type": "string",
+              "enum": ["cr", "phase", "since_review", "target_since_base"]
+            },
+            "from": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "to": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "sha": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 80,
+              "pattern": "^[\\w./-]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "obligations",
+        "description": "What you owe, exactly as your submit gate holds it: as a doer, your obligation list (answer each item in its document’s documentConformance row); as a reviewer, every obligation you owe a row for now, with the producer's answer and locator, the confirms you carry from earlier rounds (owed no row), and an upstreamConformance skeleton to fill.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "code_map",
+        "description": "The repository's code map. `question`: area_of (`paths`: each path's functional areas and labels — sensitivity, rigor, risk, contract surface, unclaimed), policy_of (`folder`: the policy governing it), rigor (each area of the change request, or `area`: its compiled rigor, the strictest over everything it covers), areas (the change request’s functional area list and every area the map defines), check_id (`id`: whether a new area id collides).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["area_of", "policy_of", "rigor", "areas", "check_id"]
+            },
+            "repository": {
+              "description": "Only where the run reads more than one repository.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "folder": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "decisions",
+        "description": "The design decisions this change request is held to. `question`: accepted (every accepted decision, its line and areas), read (`id`: its full text — context, decision, consequences — and what it replaced or was replaced by), relevant (the store’s own ranking by the change request’s areas, or `areas`, and `keywords`).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "enum": ["accepted", "read", "relevant"]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "areas": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "keywords": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["question"]
+        }
+      },
+      {
+        "name": "check_citation",
+        "description": "Whether a locator resolves in the working tree as the submit gate reads it — `path`, `path:12`, `path:12-20`, `path#Section`, `path — name` — with the excerpt a reviewer is shown; with `quote` (or the locator’s own `path:12 — text`), whether that text is at the place it names.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "locator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["locator"]
+        }
+      },
+      {
+        "name": "quote_at",
+        "description": "The exact text of a line (or `line` to `lineEnd`) of a working-tree file, numbered, with its locator: what to quote and cite.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineEnd": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path", "line"]
+        }
+      },
+      {
+        "name": "locate_symbol",
+        "description": "Where a symbol is in the working tree — declared (or emitted, for a log event) apart from only mentioned, as an `exists` claim is decided — in `paths`, or every source file under `under` (the whole tree by default, at most 400 files read).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "references",
+        "description": "Where a symbol is used in the working tree, its declarations left out (`locate_symbol` has them): each call, each place it is passed or registered (an argument, a property value), each import and re-export (a barrel, an alias), each use as a type — read from the parse, never a name in a string or comment. In `paths`, or every source file under `under` (the whole tree by default, at most 400 files read); `kinds` keeps only those.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "paths": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "under": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "kinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["call", "passed", "import", "re_export", "type", "reference", "mention"]
+              }
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["name"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "parts",
+        "description": "The parts of the delivery under review a blocking finding's `target` may name, as the gate resolves a target — and, with `text` (a target or an anchor such as `src/a.ts:14` or `claim:k3`), the one part it resolves to, or why none or several. `bound: false`: findings on this run need no target.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      }
+    ]
+  }
+}

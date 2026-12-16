@@ -1,0 +1,51 @@
+# The `run-insights` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   features/bench/ — The bench run API at `/api/dev/bench/runs` and the `bench_*` tools.
+#   features/bot-hooks/ — A person's hook routes under `/api/systems/:id/hooks`.
+#   features/bot-tools/ — The bots' MCP server at `/api/mcp` and its tools.
+#   features/run-analysis/ — The routes at `/api/runs` — a question about a run and its answer, and a conversation about runs.
+#   features/run-audit/ — The route `GET /api/change-requests/:id/run-audit`.
+#   features/run-retrospectives/ — The people's routes under `/api/change-requests/:id/run-retrospectives` and `/api/run-findings`,
+#     and the bots' under `/api/run-retrospectives`.
+#   infrastructure/bench/ — The bench runner: the CLI as the api's child, and what it sees of the processes.
+#   infrastructure/data/disk/bench/ — The bench's report store, `$DATA_DIR/bench/<run-id>/`.
+#   infrastructure/data/store/run-record/ — The Run Recorder's harness transcripts, read through the CR store.
+#   infrastructure/data/prisma/bench/ — The `bench_runs` store, schema `run_insights`.
+#   infrastructure/data/prisma/run-audit/ — Its store, schema `run_insights`.
+#   infrastructure/data/prisma/run-record/ — The data adapters of the Run Recorder.
+#   infrastructure/data/prisma/run-retrospectives/ — Its store, schema `run_insights`.
+#   infrastructure/events/run-record/ — The events adapters of the Run Recorder.
+#   infrastructure/git/run-analysis/ — The git adapters of the Run Analysis Service.
+#   infrastructure/git/run-record/ — The git adapters of the Run Recorder.
+#   infrastructure/observability/run-record/ — The observability adapters of the Run Recorder.
+functionalAreas: [run-insights]
+files:
+  features/: { functionalAreas: [bot-hooks] }
+  # The bench run API and tools (post-deploy-bench 3.2, 3.3).
+  features/bench/: { functionalAreas: [run-audit] }
+  features/run-analysis/run-analysis.routes.ts: { functionalAreas: [run-analysis] }
+  features/run-audit/run-audit.routes.ts: { functionalAreas: [run-audit] }
+  features/run-retrospectives/run-retrospectives.routes.ts: { functionalAreas: [run-retrospectives] }
+  infrastructure/: { functionalAreas: [run-record] }
+  infrastructure/analysis-kinds.ts: { functionalAreas: [run-analysis] }
+  # The bench runner: the CLI as the api's child (post-deploy-bench 3.1, 3.4).
+  infrastructure/bench/: { functionalAreas: [run-audit] }
+  # The bench's report store, `$DATA_DIR/bench/<run-id>/` (post-deploy-bench 1.3).
+  infrastructure/data/disk/bench/: { functionalAreas: [run-audit] }
+  # The `bench_runs` store (post-deploy-bench 3.1).
+  infrastructure/data/prisma/bench/: { functionalAreas: [run-audit] }
+  # Its store, schema `run_insights`.
+  infrastructure/data/prisma/bot-hooks/: { functionalAreas: [bot-hooks] }
+  # The data adapters of the Run Analysis Service.
+  infrastructure/data/prisma/run-analysis/: { functionalAreas: [run-analysis] }
+  infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts: { functionalAreas: [run-audit] }
+  infrastructure/data/prisma/run-retrospectives/PrismaRunRetrospectiveStore.ts: { functionalAreas: [run-retrospectives] }
+  # The `rogo-bot-hooks` consumer, the dispatcher's timer and the signed POST.
+  infrastructure/events/bot-hooks/: { functionalAreas: [bot-hooks] }
+  # The consumer on `cr.run_record.sealed` and the sweeper's timer.
+  infrastructure/events/run-audit/: { functionalAreas: [run-audit] }
+  # The consumer on `cr.run_record.sealed` and the reconciler loop.
+  infrastructure/events/run-retrospectives/: { functionalAreas: [run-retrospectives] }
+  infrastructure/git/run-analysis/GitRunCheckouts.ts: { functionalAreas: [run-analysis] }

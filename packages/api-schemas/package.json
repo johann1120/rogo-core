@@ -1,0 +1,38 @@
+{
+  "name": "@rogo/api-schemas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./cr-state-values": {
+      "types": "./dist/change-requests/cr-state-values.d.ts",
+      "default": "./dist/change-requests/cr-state-values.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives/index.d.ts",
+      "default": "./dist/primitives/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests ${ROGO_REPORT_DIR:+--reporter=default --reporter=json --outputFile.json=$ROGO_REPORT_DIR/api-schemas.json}"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@rogo/typescript-config": "workspace:*",
+    "typescript": "^5.8.0",
+    "vitest": "^4.0.0"
+  }
+}

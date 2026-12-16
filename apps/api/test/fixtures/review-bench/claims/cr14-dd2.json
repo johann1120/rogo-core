@@ -1,0 +1,293 @@
+[
+  {
+    "id": "cr14-dd2-k01",
+    "kind": "fields",
+    "statement": "A failed headless run logs harness.run.error (AcpHeadlessRunner.ts, ClaudeAgentSdkRunner.ts) with harness, provider, model, errorClass and reason",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:370"],
+    "expected": ["harness", "provider", "model", "errorClass", "reason"],
+    "label": false,
+    "findingIds": ["cr14-r2-c2"],
+    "confirmedBy": "AcpHeadlessRunner.ts:1123-1138 logRunError: ...runLog, err, provider, model, errorClass, sessionId — no reason; runLogFields :1844-1851 model, attempt, purpose?, activityType?. Only ClaudeAgentSdkRunner.ts:238 has `reason: message`"
+  },
+  {
+    "id": "cr14-dd2-k02",
+    "kind": "order",
+    "statement": "An interactive $transaction with maxWait 2000 and timeout 5000 bounds the whole write at 5 s: the timeout runs from the call, over connection acquisition",
+    "subject": {
+      "path": "node_modules/@prisma/client/runtime/client.js",
+      "symbol": "$transaction timeout"
+    },
+    "locators": ["detailed-design.md:227", "detailed-design.md:226"],
+    "expected": ["timeout timer starts", "connection acquired (maxWait)"],
+    "label": false,
+    "findingIds": ["cr14-r2-c1"],
+    "confirmedBy": "Library code, the version the base pins: pnpm-lock.yaml:2081 `@prisma/client@7.8.0` (apps/api/package.json:66 `^7.0.0`). Installed @prisma/client@7.8.0 runtime/client.js races startTransaction against the maxWait abort (`Promise.race([o.finally(()=>clearTimeout(i)),Ba(n.signal,\"abort\")…])`) and only then sets `r.status=\"running\",r.timer=this.#u(r.id,t.timeout)`, so the 5 s timer starts after up to 2 s of acquisition (7 s in all). The multi-statement SET LOCAL half of the finding is not labelled (not confirmed)"
+  },
+  {
+    "id": "cr14-dd2-k03",
+    "kind": "fields",
+    "statement": "acp.session.boot_failed (line 337) and acp.session.prompt_failed (line 441) both spread logFields() (line 695): err, harness, model, sessionId, plus correlationId and ticketId when set",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "logFields"
+    },
+    "locators": ["detailed-design.md:371"],
+    "expected": ["err", "harness", "model", "sessionId", "correlationId", "ticketId"],
+    "label": true,
+    "confirmedBy": "AcpSession.ts:337 and :441 `{ err: error, ...this.logFields() }`; :695-703 logFields returns harness, model, sessionId, correlationId?, ticketId?"
+  },
+  {
+    "id": "cr14-dd2-k04",
+    "kind": "doc_fact",
+    "statement": "The one Grafana rule on harness.run.error matches only rate_limited / exhausted / 429",
+    "subject": {
+      "path": "docker/grafana/provisioning/alerting/harness.yaml",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:370"],
+    "expected": "|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429`",
+    "label": true,
+    "confirmedBy": "harness.yaml:60 `|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429``"
+  },
+  {
+    "id": "cr14-dd2-k05",
+    "kind": "shell_flag",
+    "statement": "The migration runs inside the deploy's `docker compose up -d --wait --wait-timeout 600` (_rogo/deploy.sh:739)",
+    "subject": {
+      "path": "_rogo/deploy.sh",
+      "symbol": "--wait-timeout"
+    },
+    "locators": ["detailed-design.md:263"],
+    "expected": {
+      "flag": "--wait-timeout",
+      "value": "600"
+    },
+    "label": true,
+    "confirmedBy": "_rogo/deploy.sh:739 `docker compose up -d --wait --wait-timeout 600 --no-build $ROGO_UP_SERVICES`"
+  },
+  {
+    "id": "cr14-dd2-k06",
+    "kind": "doc_fact",
+    "statement": "Prisma records a failed migration as failed in _prisma_migrations, and from then on every prisma migrate deploy refuses with P3009",
+    "subject": {
+      "path": "_docs/deploy.md",
+      "symbol": "A failed migration"
+    },
+    "locators": ["detailed-design.md:257"],
+    "expected": "recorded as failed in `_prisma_migrations`, and from then on every `prisma migrate deploy` refuses with **P3009**",
+    "label": true,
+    "confirmedBy": "_docs/deploy.md:450-451 'A migration that fails is recorded as failed in `_prisma_migrations`, and from then on every `prisma migrate deploy` refuses with **P3009**'"
+  },
+  {
+    "id": "cr14-dd2-k07",
+    "kind": "doc_fact",
+    "statement": "A failed migration leaves its unfinished _prisma_migrations record, which blocks every start until it is resolved",
+    "subject": {
+      "path": "_docs/deploy.md",
+      "symbol": "A failed migration"
+    },
+    "locators": ["detailed-design.md:265"],
+    "expected": "so every api start fails the same way, and restarting the container does not recover it",
+    "label": true,
+    "confirmedBy": "_docs/deploy.md:451-452 'so every api start fails the same way, and restarting the container does not recover it'; :469 `resolve --rolled-back <migration name>`"
+  },
+  {
+    "id": "cr14-dd2-k08",
+    "kind": "exists",
+    "statement": "acp-headless-runner-resume.spec.ts has the case \"dsh-shaped: a resumed drive records only its own requests and usage; history is never priced\"",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "dsh-shaped: a resumed drive records only its own requests and usage; history is never priced"
+    },
+    "locators": ["detailed-design.md:48"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "acp-headless-runner-resume.spec.ts:220 `it('dsh-shaped: a resumed drive records only its own requests and usage; history is never priced', …`"
+  },
+  {
+    "id": "cr14-dd2-k09",
+    "kind": "exists",
+    "statement": "acp-headless-runner-resume.spec.ts has the case \"three resumes in a row neither double nor drop\"",
+    "subject": {
+      "path": "apps/api/test/unit/agent-execution/acp-headless-runner-resume.spec.ts",
+      "symbol": "three resumes in a row neither double nor drop"
+    },
+    "locators": ["detailed-design.md:49"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "acp-headless-runner-resume.spec.ts:277 `it('three resumes in a row neither double nor drop', …`"
+  },
+  {
+    "id": "cr14-dd2-k10",
+    "kind": "exists",
+    "statement": "On the Providers router the editor is by(req), which is actorId(actorOf(req))",
+    "subject": {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts",
+      "symbol": "by"
+    },
+    "locators": ["detailed-design.md:158"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "providers.routes.ts:165-167 `function by(req: Request): string { return actorId(actorOf(req)); }`"
+  },
+  {
+    "id": "cr14-dd2-k11",
+    "kind": "order",
+    "statement": "priceOne answers FREE for auth mode none before it reads anything else",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+      "symbol": "priceOne"
+    },
+    "locators": ["detailed-design.md:174"],
+    "expected": ["authMode === 'none' → FREE", "route lookup"],
+    "label": true,
+    "confirmedBy": "RouteRequestPricer.ts:105 `const FREE: RequestPrice = { costUsd: 0, costSource: null };`; :245 priceOne, :250 `if (input.authMode === 'none') return FREE;` is its first statement, before the registry read at :252"
+  },
+  {
+    "id": "cr14-dd2-k12",
+    "kind": "exists",
+    "statement": "Codex and Grok runs extract no requests today: both recordedSession callbacks return requests: []",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+      "symbol": "recordedSession"
+    },
+    "locators": ["detailed-design.md:367"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "codex/launch-profile.ts:182 `return { usage: usageOfRollout(text), requests: [] };`; grok/launch-profile.ts:149 `return usage === null ? null : { usage, requests: [] };`"
+  },
+  {
+    "id": "cr14-dd2-k13",
+    "kind": "order",
+    "statement": "The api entrypoint runs prisma migrate deploy before it execs the api process",
+    "subject": {
+      "path": "apps/api/docker-entrypoint.sh",
+      "symbol": "prisma migrate deploy"
+    },
+    "locators": ["detailed-design.md:263"],
+    "expected": ["prisma migrate deploy", "exec \"$@\""],
+    "label": true,
+    "confirmedBy": "docker-entrypoint.sh:74 `run pnpm exec prisma migrate deploy`, :83 `exec \"$@\"`"
+  },
+  {
+    "id": "cr14-dd2-k14",
+    "kind": "exists",
+    "statement": "facts.ts:622 fmtCost formats a cost rollup",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "symbol": "fmtCost"
+    },
+    "locators": ["detailed-design.md:448"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "facts.ts:622 `export function fmtCost(cost: CostRollup): string {`"
+  },
+  {
+    "id": "cr14-dd2-k15",
+    "kind": "exists",
+    "statement": "facts.ts:514 overviewOf builds the overview facts",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+      "symbol": "overviewOf"
+    },
+    "locators": ["detailed-design.md:449"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "facts.ts:514 `export function overviewOf(snapshot: CrSnapshot, baselines: RunBaselinesWire | null): Overview {`"
+  },
+  {
+    "id": "cr14-dd2-k16",
+    "kind": "exists",
+    "statement": "price-run.ts:34 priceRun prices a drive's requests",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "symbol": "priceRun"
+    },
+    "locators": ["detailed-design.md:457"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "price-run.ts:34 `export async function priceRun(input: PriceRunInput): Promise<PricedRun | null> {`"
+  },
+  {
+    "id": "cr14-dd2-k17",
+    "kind": "exists",
+    "statement": "providers.routes.ts:107 exports providersRouter",
+    "subject": {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts",
+      "symbol": "providersRouter"
+    },
+    "locators": ["detailed-design.md:504"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "providers.routes.ts:107 `export const providersRouter: ExpressRouter = Router();`"
+  },
+  {
+    "id": "cr14-dd2-k18",
+    "kind": "exists",
+    "statement": "HarnessCapabilities has a usdMetered capability (execution-profile.ts:190)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+      "symbol": "usdMetered"
+    },
+    "locators": ["detailed-design.md:589"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "execution-profile.ts:190 `readonly usdMetered: boolean;`"
+  },
+  {
+    "id": "cr14-dd2-k19",
+    "kind": "exists",
+    "statement": "profile-catalog.ts:874 allExecutionProfiles returns the catalog",
+    "subject": {
+      "path": "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+      "symbol": "allExecutionProfiles"
+    },
+    "locators": ["detailed-design.md:588"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "profile-catalog.ts:874 `export function allExecutionProfiles(): readonly ExecutionProfile[] {`"
+  },
+  {
+    "id": "cr14-dd2-k20",
+    "kind": "exists",
+    "statement": "ModelUse (schema.prisma:306) is a global row in the models schema",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "ModelUse"
+    },
+    "locators": ["detailed-design.md:597"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:306 `model ModelUse {`, :316 `@@map(\"model_uses\")`, :317 `@@schema(\"models\")`"
+  },
+  {
+    "id": "cr14-dd2-k21",
+    "kind": "exists",
+    "statement": "agent_sessions.api_cost_usd (schema.prisma:1241) is Decimal(14, 10)",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "apiCostUsd"
+    },
+    "locators": ["detailed-design.md:665"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:1241 `apiCostUsd Decimal? @map(\"api_cost_usd\") @db.Decimal(14, 10)`"
+  },
+  {
+    "id": "cr14-dd2-k22",
+    "kind": "exists",
+    "statement": "request-cost.ts:38 priceAtRates does the token arithmetic",
+    "subject": {
+      "path": "apps/api/src/models/core/domain/request-cost.ts",
+      "symbol": "priceAtRates"
+    },
+    "locators": ["detailed-design.md:633"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "request-cost.ts:38 `export function priceAtRates(`"
+  }
+]

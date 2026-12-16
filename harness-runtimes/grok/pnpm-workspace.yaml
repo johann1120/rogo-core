@@ -1,0 +1,6 @@
+# The package's postinstall writes `$GROK_HOME/bin` and `$GROK_HOME/config.toml`
+# — the operator's state, not this folder's — so it is not run (spike
+# 2026-10-03); install.sh unpacks the binary instead. Without the entry,
+# `pnpm install --frozen-lockfile` refuses the unreviewed build.
+allowBuilds:
+  '@xai-official/grok': false

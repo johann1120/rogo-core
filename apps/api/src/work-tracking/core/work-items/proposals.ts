@@ -1,0 +1,653 @@
+// Proposed work items (_plans/cr-retro/bots-work-items-messaging-routines.md, 1.3): the one way a
+// bot starts work. A System or an editor's person proposes a draft; it is inert until a person
+// accepts it on the Work items page. Rogo files it as that person, with the proposer as
+// reporter. As `FindingDecisions` does for a finding, the accept is written before the filing, and
+// an accept whose filing did not finish keeps no work item until a person files it again ("File
+// it") — never on its own.
+//
+// A customer's System proposes into its own customer, as `work_item_create` files; an operations
+// System (no customer) into the customer its row names (`proposesForCustomerId`, on the actor —
+// this feature never reads identity). One proposal per System and key: a pending key answers that
+// proposal, an accepted one answers it with its work item (a new change takes a new key), and a
+// declined one is refused until a person reconsiders it. A person's keys and own list are scoped
+// to the customer selected by the guard.
+//
+// A decision on a System proposal signals that System; person proposals write no hook signal. An
+// accept and a decline write `work.signal.proposal_decided` to the signal outbox in the decision's
+// transaction (the store writes the row built here), and the filing of an accept's work item —
+// right after the accept, or later through File it — writes a second one naming the work item.
+// One per cause: `proposal_decided:<proposalId>:<decision>`, and
+// `proposal_decided:<proposalId>:accepted:<workItemId>` for the filing, so a filing finished twice
+// signals once. Once a decision or a filing has written its row, `relay` publishes it — the
+// work signals' relay, so the System hears of it now, not at the next sweep or boot; its failure
+// is logged and costs the decision nothing (the sweep and boot publish what it left).
+
+import { randomUUID } from 'node:crypto';
+
+import {
+  type ProposalProposerIdentity,
+  schemaIssueList,
+  type WorkItemInput,
+  type WorkItemProblem,
+  type WorkItemProposalDraft,
+  type WorkItemProposalKind,
+  type WorkItemProposalListStatus,
+  type WorkItemProposalStatus,
+  type WorkSignalDecision,
+  type WorkSignalProposalDecidedData,
+  type WorkSignalType,
+  workItemInputSchema,
+} from '@rogo/api-schemas';
+import { errorMessage } from '@rogo/api-schemas/primitives';
+import { getChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { getActors } from '../../../organization/core/ports/Actors.port.js';
+import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { NewSignal } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
+import { withRunContext } from '../../../run-context.js';
+import type { PersonActor, ToolCaller } from '../../../shared/core/domain/actor.js';
+import { withOtherFields } from '../domain/other-fields.js';
+import { getWorkItemCreator } from '../ports/WorkItemCreator.port.js';
+import {
+  type CapturedProposalIdea,
+  type FiledProposal,
+  type LinkedProposal,
+  type ListedProposal,
+  ProposalRefusedError,
+  type ProposeInput,
+  type WorkItemProposal,
+  type WorkItemProposals,
+} from '../ports/WorkItemProposals.port.js';
+import { WorkItemProblemsError } from './errors.js';
+import { kindRules } from './kinds.js';
+import { logWorkItem } from './log.js';
+import { getWorkItemLog } from './ports/WorkItemLog.port.js';
+import type { WorkItemProposalStore } from './ports/WorkItemProposalStore.port.js';
+import { validateWorkItem } from './validation.js';
+import { createProblems } from './work-item-service.js';
+
+export interface WorkItemProposalsDeps {
+  store: WorkItemProposalStore;
+  // Composition supplies Product's capture command; work-tracking knows only this narrow seam.
+  captureIdea?: (input: {
+    customerId: string;
+    projectId: string;
+    title: string;
+    body: string;
+    opId: string;
+    by: string;
+  }) => Promise<CapturedProposalIdea>;
+  // Immutable capture receipts make accepted ideas visible after refresh/restart, without writing on reads.
+  capturedIdea?: (customerId: string, opId: string) => Promise<CapturedProposalIdea | null>;
+  // Where a person opens a proposal: `<WEB_ORIGIN>/work-item-proposals/<id>`.
+  linkOf: (id: string) => string;
+  // A filing that did not finish, for the log.
+  warn?: (fields: Record<string, unknown>, message: string) => void;
+  // Publishes the `work.signal.*` rows not yet published (the work signals' relay), after a
+  // decision or a filing wrote one. Left out, the rows wait for the sweep or boot.
+  relay?: () => Promise<unknown>;
+  now?: () => Date;
+  newId?: () => string;
+}
+
+// The draft as it is kept: a field its kind does not take moved into the description under
+// "Other fields" (`withOtherFields`), the fields left unset dropped.
+function draftOf(kind: WorkItemProposalKind, draft: WorkItemProposalDraft): WorkItemProposalDraft {
+  const given = Object.fromEntries(
+    Object.entries(draft).filter(([, value]) => value !== undefined),
+  );
+  return withOtherFields(kind, given) as WorkItemProposalDraft;
+}
+
+function problemsOfParse(error: { issues: readonly { path: PropertyKey[]; message: string }[] }) {
+  return schemaIssueList(error, { root: '' }).map(({ path, message }) => ({
+    field: path,
+    message,
+  }));
+}
+
+const PROPOSAL_DECIDED: WorkSignalType = 'work.signal.proposal_decided';
+
+// A proposal's narrative line (run-logging 13.1): no work item yet, so the proposal names it; the
+// filing's line is the work item's (`work_item.proposal.filed`).
+function logProposal(proposal: WorkItemProposal, message: string): void {
+  withRunContext({ customerId: proposal.customerId }, () => {
+    getWorkItemLog().info(
+      {
+        proposalId: proposal.id,
+        key: proposal.key,
+        kind: proposal.kind,
+        proposer: proposal.proposer.kind,
+      },
+      message,
+    );
+  });
+}
+
+// "Rogo ops bots · models".
+function reporterOf(systemName: string, proposedBy: string | null): string {
+  return (proposedBy === null ? systemName : `${systemName} · ${proposedBy}`).slice(0, 255);
+}
+
+function proposerOf(caller: ToolCaller): ProposalProposerIdentity {
+  return caller.kind === 'system'
+    ? { kind: 'system', id: caller.systemId }
+    : { kind: 'person', sub: caller.sub };
+}
+
+export function proposalIdeaBody(proposal: WorkItemProposal): string {
+  const rules = kindRules(proposal.kind);
+  const labels = new Map(
+    [
+      ...rules.ownText,
+      ...rules.settled,
+      ...(rules.firstDoneWhen === null ? [] : [rules.firstDoneWhen]),
+      { field: 'acceptanceCriteria', label: 'Done when' },
+    ].map((field) => [field.field, field.label]),
+  );
+  const sections = Object.entries(proposal.draft)
+    .filter(
+      ([key, value]) =>
+        key !== 'title' && key !== 'description' && value !== undefined && value !== '',
+    )
+    .map(([key, value]) => `## ${labels.get(key) ?? key}\n\n${String(value)}`);
+  return [proposal.draft.description, ...sections, `## Why\n\n${proposal.rationale}`].join('\n\n');
+}
+
+export class WorkItemProposalsService implements WorkItemProposals {
+  private readonly now: () => Date;
+  private readonly newId: () => string;
+
+  constructor(private readonly deps: WorkItemProposalsDeps) {
+    this.now = deps.now ?? (() => new Date());
+    this.newId = deps.newId ?? (() => randomUUID());
+  }
+
+  async propose(caller: ToolCaller, input: ProposeInput): Promise<LinkedProposal> {
+    const customerId = this.proposalsCustomerOf(caller);
+    const proposer = proposerOf(caller);
+    const existing = await this.deps.store.byKey(proposer, customerId, input.key);
+    if (existing !== null) return this.again(existing);
+    const projectId =
+      input.changeRequestId === undefined
+        ? null
+        : await this.projectOfChangeRequest(customerId, input.changeRequestId);
+    if (input.changeRequestId !== undefined && projectId === null) {
+      throw new ProposalRefusedError(
+        'OUTSIDE_CUSTOMER',
+        'The change request is not one of the customer’s.',
+      );
+    }
+    const draft = draftOf(input.kind, input.draft);
+    await this.checkDraft(customerId, input.kind, draft);
+    const added = await this.deps.store.add({
+      id: this.newId(),
+      customerId,
+      proposer,
+      proposedBy: input.proposedBy ?? null,
+      key: input.key,
+      kind: input.kind,
+      draft,
+      rationale: input.rationale,
+      changeRequestId: input.changeRequestId ?? null,
+    });
+    if (added !== null) {
+      logProposal(added, 'work_item.proposal.proposed');
+      return this.linked(added);
+    }
+    // Another call proposed the key first.
+    const raced = await this.deps.store.byKey(proposer, customerId, input.key);
+    if (raced === null) throw new Error(`proposal ${input.key} vanished after a unique violation`);
+    return this.again(raced);
+  }
+
+  async listFor(
+    caller: ToolCaller,
+    query: { status?: WorkItemProposalStatus; limit: number },
+  ): Promise<LinkedProposal[]> {
+    const rows = await this.deps.store.ofProposer(
+      proposerOf(caller),
+      caller.kind === 'system' ? '' : this.proposalsCustomerOf(caller),
+      query,
+    );
+    return rows.map((row) => this.linked(row));
+  }
+
+  async ofChangeRequest(
+    changeRequestId: string,
+  ): Promise<{ customerId: string | null; proposals: ListedProposal[] } | null> {
+    const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+    if (summary === undefined) return null;
+    const customerId = await getOrgDirectory().customerOfRepository(summary.repositoryId);
+    if (customerId === null) return { customerId, proposals: [] };
+    const rows = await this.deps.store.ofChangeRequest(customerId, changeRequestId);
+    return { customerId, proposals: await this.listed(rows) };
+  }
+
+  async list(customerId: string, status: WorkItemProposalListStatus): Promise<ListedProposal[]> {
+    const listed = await this.listed(await this.deps.store.ofCustomer(customerId, status));
+    return status === 'open' ? listed.filter((row) => row.idea === undefined) : listed;
+  }
+
+  async get(customerId: string, id: string): Promise<ListedProposal> {
+    return this.listedOne(await this.ownedOrThrow(customerId, id));
+  }
+
+  async ofWorkItem(customerId: string, workItemId: string): Promise<ListedProposal | null> {
+    const proposal = await this.deps.store.byWorkItem(workItemId);
+    if (proposal?.customerId !== customerId) return null;
+    return this.listedOne(proposal);
+  }
+
+  async customerOf(id: string): Promise<string | null> {
+    const proposal = await this.deps.store.get(id);
+    return proposal?.customerId ?? null;
+  }
+
+  async accept(
+    person: PersonActor,
+    customerId: string,
+    id: string,
+    options: { projectId?: string },
+  ): Promise<FiledProposal> {
+    const proposal = await this.ownedOrThrow(customerId, id);
+    this.refuseUnlessPending(proposal);
+    const projectIds =
+      options.projectId === undefined
+        ? await this.projectsOfChangeRequest(customerId, proposal.changeRequestId)
+        : [options.projectId];
+    const capturesIdea = this.capturesIdea(proposal);
+    const input = capturesIdea ? null : await this.workItemInputOf(proposal, projectIds);
+    if (capturesIdea) await this.requireCaptureProject(customerId, projectIds);
+    const decidedAt = this.now();
+    const accepted = await this.deps.store.accept(
+      id,
+      { decidedBy: person.sub, decidedAt, projectId: projectIds[0] ?? null },
+      this.decidedSignal(proposal, 'accepted', null, decidedAt),
+    );
+    if (accepted === null) {
+      // Another person decided it between the read and the write.
+      this.refuseUnlessPending(await this.ownedOrThrow(customerId, id));
+      throw new ProposalRefusedError('NOT_PENDING', 'The proposal was decided meanwhile.');
+    }
+    logProposal(accepted, 'work_item.proposal.accepted');
+    // The accept's row is written; the filing's, when it landed. One relay publishes both.
+    const filed =
+      input === null
+        ? await this.capture(accepted, person)
+        : await this.file(accepted, input, person);
+    await this.relayed();
+    return filed;
+  }
+
+  async fileIt(person: PersonActor, customerId: string, id: string): Promise<FiledProposal> {
+    const proposal = await this.ownedOrThrow(customerId, id);
+    if (proposal.status !== 'accepted') {
+      throw new ProposalRefusedError('NOT_ACCEPTED', 'Only an accepted proposal is filed.');
+    }
+    if (this.capturesIdea(proposal) && proposal.workItemId === null)
+      return this.capture(proposal, person);
+    if (proposal.workItemId !== null) {
+      return {
+        proposal: await this.listedOne(proposal),
+        workItem: { id: proposal.workItemId, displayNumber: proposal.workItemRef ?? '' },
+        filingError: null,
+      };
+    }
+    const input = await this.workItemInputOf(
+      proposal,
+      proposal.projectId === null ? [] : [proposal.projectId],
+    );
+    const filed = await this.file(proposal, input, person);
+    if (filed.workItem !== null) await this.relayed();
+    return filed;
+  }
+
+  async decline(
+    person: PersonActor,
+    customerId: string,
+    id: string,
+    note?: string,
+  ): Promise<ListedProposal> {
+    const proposal = await this.ownedOrThrow(customerId, id);
+    this.refuseUnlessPending(proposal);
+    const decidedAt = this.now();
+    const declined = await this.deps.store.decline(
+      id,
+      {
+        decidedBy: person.sub,
+        decidedAt,
+        note: note === undefined || note.trim() === '' ? null : note.trim(),
+      },
+      this.decidedSignal(proposal, 'declined', null, decidedAt),
+    );
+    if (declined === null) {
+      this.refuseUnlessPending(await this.ownedOrThrow(customerId, id));
+      throw new ProposalRefusedError('NOT_PENDING', 'The proposal was decided meanwhile.');
+    }
+    logProposal(declined, 'work_item.proposal.declined');
+    await this.relayed();
+    return this.listedOne(declined);
+  }
+
+  async reconsider(customerId: string, id: string): Promise<ListedProposal> {
+    await this.ownedOrThrow(customerId, id);
+    const pending = await this.deps.store.reconsider(id);
+    if (pending === null) {
+      throw new ProposalRefusedError('NOT_DECLINED', 'Only a declined proposal is reconsidered.');
+    }
+    logProposal(pending, 'work_item.proposal.reconsidered');
+    return this.listedOne(pending);
+  }
+
+  // ── the parts ──
+
+  // The relay after a row was written. Never throws: the decision stands, and the sweep and boot
+  // publish what it did not.
+  private async relayed(): Promise<void> {
+    if (this.deps.relay === undefined) return;
+    try {
+      await this.deps.relay();
+    } catch (error) {
+      this.deps.warn?.({ err: error }, 'work_item_proposal.relay_failed');
+    }
+  }
+
+  private proposalsCustomerOf(caller: ToolCaller): string {
+    const customerId =
+      caller.customerId ?? (caller.kind === 'system' ? caller.proposesForCustomerId : null) ?? null;
+    if (customerId === null) {
+      throw new ProposalRefusedError(
+        'NO_PROPOSALS_CUSTOMER',
+        caller.kind === 'system'
+          ? `${caller.name} has no customer its proposals go to: set "Proposals go to" on the Systems page.`
+          : 'Name a customer for this proposal.',
+      );
+    }
+    return customerId;
+  }
+
+  // A key proposed before: pending or accepted, answered as it is; declined, refused.
+  private again(existing: WorkItemProposal): LinkedProposal {
+    if (existing.status === 'declined') {
+      const why = existing.note === null ? '' : `: ${existing.note}`;
+      throw new ProposalRefusedError(
+        'DECLINED',
+        `A person declined "${existing.key}"${why}. It is proposed again only once a person reconsiders it.`,
+      );
+    }
+    return this.linked(existing);
+  }
+
+  private refuseUnlessPending(proposal: WorkItemProposal): void {
+    if (proposal.status === 'accepted') {
+      throw new ProposalRefusedError('ALREADY_ACCEPTED', 'The proposal was accepted already.');
+    }
+    if (proposal.status === 'declined') {
+      throw new ProposalRefusedError(
+        'NOT_PENDING',
+        'The proposal was declined; reconsider it first.',
+      );
+    }
+  }
+
+  private async ownedOrThrow(customerId: string, id: string): Promise<WorkItemProposal> {
+    const proposal = await this.deps.store.get(id);
+    // Another customer's is not found, not forbidden: nothing crosses customers.
+    if (proposal?.customerId !== customerId) {
+      throw new ProposalRefusedError('NOT_FOUND', `No proposal ${id} for this customer.`);
+    }
+    return proposal;
+  }
+
+  // The project of the repository a change request of the customer is in; null when the change
+  // request is not the customer's (or does not exist).
+  private async projectOfChangeRequest(
+    customerId: string,
+    changeRequestId: string,
+  ): Promise<string | null> {
+    const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+    if (summary === undefined) return null;
+    const repositories = await getOrgDirectory().repositoriesOfCustomer(customerId);
+    return repositories.find((r) => r.id === summary.repositoryId)?.projectId ?? null;
+  }
+
+  private async projectsOfChangeRequest(
+    customerId: string,
+    changeRequestId: string | null,
+  ): Promise<string[]> {
+    if (changeRequestId === null) return [];
+    const projectId = await this.projectOfChangeRequest(customerId, changeRequestId);
+    return projectId === null ? [] : [projectId];
+  }
+
+  // On propose: the draft as the form's input, project aside (a bot's draft names none).
+  private async checkDraft(
+    customerId: string,
+    kind: WorkItemProposalKind,
+    draft: WorkItemProposalDraft,
+  ): Promise<void> {
+    const customer = await getOrgDirectory().customer(customerId);
+    if (customer === null) {
+      throw new ProposalRefusedError(
+        'NO_PROPOSALS_CUSTOMER',
+        `The customer proposals go to (${customerId}) is not one Rogo knows.`,
+      );
+    }
+    const parsed = workItemInputSchema.safeParse({
+      ...draft,
+      kind,
+      customerId,
+      clientId: customer.clientId,
+      projectIds: [],
+      status: 'todo',
+    });
+    const problems: WorkItemProblem[] = parsed.success
+      ? validateWorkItem(parsed.data, kindRules(kind))
+      : problemsOfParse(parsed.error);
+    const kept = problems.filter((p) => p.field !== 'projectIds');
+    if (kept.length > 0) throw new WorkItemProblemsError(kept);
+  }
+
+  // On accept and File it: the work item the draft is filed as, checked as a create is.
+  private async workItemInputOf(
+    proposal: WorkItemProposal,
+    projectIds: string[],
+  ): Promise<WorkItemInput> {
+    const customer = await getOrgDirectory().customer(proposal.customerId);
+    const name = await this.proposerName(proposal.proposer);
+    const parsed = workItemInputSchema.safeParse({
+      ...proposal.draft,
+      kind: proposal.kind,
+      customerId: proposal.customerId,
+      clientId: customer?.clientId,
+      projectIds,
+      status: 'todo',
+      reporter:
+        proposal.proposer.kind === 'person'
+          ? proposal.proposer.sub
+          : reporterOf(name, proposal.proposedBy),
+    });
+    if (!parsed.success) throw new WorkItemProblemsError(problemsOfParse(parsed.error));
+    const problems = await createProblems(parsed.data);
+    if (problems.length > 0) throw new WorkItemProblemsError(problems);
+    return parsed.data;
+  }
+
+  private capturesIdea(proposal: WorkItemProposal): boolean {
+    return proposal.proposer.kind === 'system' && this.deps.captureIdea !== undefined;
+  }
+
+  private async requireCaptureProject(customerId: string, projectIds: string[]): Promise<void> {
+    const products = await getOrgDirectory().products(customerId);
+    const projectId = projectIds[0];
+    if (
+      projectId === undefined ||
+      !products.some((product) => product.projects.some((project) => project.id === projectId))
+    ) {
+      throw new WorkItemProblemsError([
+        { field: 'projectIds', message: 'Pick a project in this customer.' },
+      ]);
+    }
+  }
+
+  private async capture(proposal: WorkItemProposal, person: PersonActor): Promise<FiledProposal> {
+    try {
+      if (this.deps.captureIdea === undefined || proposal.projectId === null)
+        throw new Error('Pick a project for the captured idea.');
+      const captured = await this.deps.captureIdea({
+        customerId: proposal.customerId,
+        projectId: proposal.projectId,
+        title: proposal.draft.title,
+        body: proposalIdeaBody(proposal),
+        opId: proposal.id,
+        by: proposal.decidedBy ?? person.sub,
+      });
+      const idea = { id: captured.id, title: captured.title };
+      const listed = await this.listedOne(proposal);
+      return {
+        proposal: { ...listed, proposal: { ...listed.proposal, filingError: null }, idea },
+        idea,
+        workItem: null,
+        filingError: null,
+      };
+    } catch (error) {
+      const filingError = errorMessage(error);
+      this.deps.warn?.(
+        { proposalId: proposal.id, err: error },
+        'work_item_proposal.capture_failed',
+      );
+      await this.deps.store.setFilingError(proposal.id, filingError);
+      const current = await this.ownedOrThrow(proposal.customerId, proposal.id);
+      return { proposal: await this.listedOne(current), workItem: null, filingError };
+    }
+  }
+
+  // Files the accepted proposal's work item as the person. A failure leaves it accepted with no
+  // work item and the reason on it: the page offers File it, and nothing files it again on its own.
+  private async file(
+    proposal: WorkItemProposal,
+    input: WorkItemInput,
+    person: PersonActor,
+  ): Promise<FiledProposal> {
+    try {
+      const created = await getWorkItemCreator().create(input, person, randomUUID());
+      const workItem = { id: created.id, ref: created.displayNumber };
+      const linked = await this.deps.store.linkWorkItem(
+        proposal.id,
+        workItem,
+        this.decidedSignal(proposal, 'accepted', workItem, this.now()),
+      );
+      logWorkItem(
+        created.id,
+        'work_item.proposal.filed',
+        { proposalId: proposal.id },
+        { customerId: proposal.customerId },
+      );
+      const current = linked ?? (await this.deps.store.get(proposal.id)) ?? proposal;
+      return {
+        proposal: await this.listedOne(current),
+        workItem: { id: created.id, displayNumber: created.displayNumber },
+        filingError: null,
+      };
+    } catch (error) {
+      this.deps.warn?.({ proposalId: proposal.id, err: error }, 'work_item_proposal.filing_failed');
+      const filingError = errorMessage(error);
+      // Kept on the proposal, so the page says it after a refresh too
+      // (failures-always-visible 1.4); File it landing clears it.
+      await this.deps.store.setFilingError(proposal.id, filingError);
+      const current = (await this.deps.store.get(proposal.id)) ?? proposal;
+      return { proposal: await this.listedOne(current), workItem: null, filingError };
+    }
+  }
+
+  // The `work.signal.proposal_decided` row of a decision, or of an accept's filing: ids, the
+  // decision and the work item's number — no draft text (rule.bot-hooks-signed-and-scoped).
+  private decidedSignal(
+    proposal: WorkItemProposal,
+    decision: WorkSignalDecision,
+    workItem: { id: string; ref: string } | null,
+    at: Date,
+  ): NewSignal | null {
+    if (proposal.proposer.kind === 'person') return null;
+    const id = this.newId();
+    const causeKey = [
+      'proposal_decided',
+      proposal.id,
+      decision,
+      ...(workItem === null ? [] : [workItem.id]),
+    ].join(':');
+    const data: WorkSignalProposalDecidedData = {
+      signalId: id,
+      customerId: proposal.customerId,
+      causeKey,
+      proposalId: proposal.id,
+      proposalKey: proposal.key,
+      decision,
+      workItemId: workItem?.id ?? null,
+      workItemNumber: workItem?.ref ?? null,
+      systemId: proposal.proposer.id,
+    };
+    return {
+      id,
+      type: PROPOSAL_DECIDED,
+      subject: { kind: 'work_item_proposal', id: proposal.id },
+      changeRequestId: null,
+      customerId: proposal.customerId,
+      causeKey,
+      data,
+      at,
+    };
+  }
+
+  private linked(proposal: WorkItemProposal): LinkedProposal {
+    return { proposal, link: this.deps.linkOf(proposal.id) };
+  }
+
+  private async proposerName(proposer: ProposalProposerIdentity): Promise<string> {
+    if (proposer.kind === 'person') return proposer.sub;
+    const names = await getActors().names([proposer.id]);
+    return names.get(proposer.id) ?? proposer.id;
+  }
+
+  private async listedOne(proposal: WorkItemProposal): Promise<ListedProposal> {
+    const [listed] = await this.listed([proposal]);
+    if (listed === undefined) throw new Error('listed() answers one per proposal');
+    return listed;
+  }
+
+  // With the System's name and the change request's number, read once for the lot.
+  private async listed(proposals: WorkItemProposal[]): Promise<ListedProposal[]> {
+    if (proposals.length === 0) return [];
+    const names = await getActors().names(
+      proposals.flatMap((p) => (p.proposer.kind === 'system' ? [p.proposer.id] : [])),
+    );
+    const crIds = [
+      ...new Set(proposals.flatMap((p) => (p.changeRequestId === null ? [] : [p.changeRequestId]))),
+    ];
+    const summaries = crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds);
+    const refs = new Map(summaries.map((s) => [s.id, s.displayNumber]));
+    return Promise.all(
+      proposals.map(async (stored) => {
+        const idea =
+          stored.status === 'accepted' && this.capturesIdea(stored)
+            ? ((await this.deps.capturedIdea?.(stored.customerId, stored.id)) ?? null)
+            : null;
+        const proposal = idea === null ? stored : { ...stored, filingError: null };
+        return {
+          ...(idea === null ? {} : { idea }),
+          ...(this.capturesIdea(proposal) ? { captureAsIdea: true as const } : {}),
+          ...this.linked(proposal),
+          proposer:
+            proposal.proposer.kind === 'person'
+              ? proposal.proposer
+              : {
+                  ...proposal.proposer,
+                  name: names.get(proposal.proposer.id) ?? proposal.proposer.id,
+                },
+          changeRequestRef:
+            proposal.changeRequestId === null ? null : (refs.get(proposal.changeRequestId) ?? null),
+        };
+      }),
+    );
+  }
+}

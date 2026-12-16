@@ -1,0 +1,1256 @@
+{
+  "altitude": "high",
+  "context": [
+    "Subscription requests on Codex and Grok carry no API-equivalent cost today: the pricer returns unpriced unless a provider row with a URL and key exists for the route.",
+    "The request pricer already receives authMode and each request's answered and requested model, and the models domain already supplies token rates and the arithmetic that prices a request at them.",
+    "Rates must come from a reviewed snapshot in the repository with a global admin override per model, never from a live fetch at pricing time.",
+    "The pricer is agent-execution infrastructure and may reach a models adapter only through a core port; the composition root wires both.",
+    "Pricing is best-effort: it never throws, never fails a step, and an unknown cost is null, never zero; authMode none is always free.",
+    "Subscription profiles carry no USD budget, so the ACP live budget watcher is never armed for them; only final pricing at run end writes their request and session costs.",
+    "The api and the worker are separate processes and both price runs, so an override edit must reach both without an invalidation channel.",
+    "Cost readers (run-history baselines, totals, timing, run numbers, web facts) sum record cost today; splitting estimated from charged in them is owed by successor change request C4.",
+    "Today's cost outputs must be pinned on a fixture before any pricing code changes."
+  ],
+  "goals": [
+    "Pin today's cost outputs on a mixed fixture before pricing changes, with every later baseline move attributed to a plan step.",
+    "Carry a reviewed USD-per-token rate snapshot for gpt-6.1-sol, gpt-6-luna and grok-4.6 with source and date, rewritten only by an explicit refresh script.",
+    "Let an admin read, set and clear a global per-model rate override from the Providers page, including models with no provider entry.",
+    "Price subscription requests with tokens at override-or-snapshot rates, marked estimated, leaving free, API-key and unknown behaviour unchanged."
+  ],
+  "nonGoals": [
+    "Per-call Codex rollout or Grok usage extraction, and preserving Grok-reported request prices (C2, C3).",
+    "Carrying estimated cost apart from charged in readers, MCP tools, the run audit, web surfaces or Grafana (C4, C5).",
+    "Plan prices, plan-value reporting and subscription links on sessions (C6).",
+    "A new role system for rate edits.",
+    "Pricing Claude models from the snapshot.",
+    "Repricing historical requests, sessions or sealed records.",
+    "Long-context, batch, priority, tool-call or cache-write pricing variants."
+  ],
+  "approach": {
+    "summary": [
+      "A models core port answers each model's effective rates (override over snapshot), and the request pricer uses it for subscription requests before its unchanged route path.",
+      "The first phase pins today's cost outputs on a mixed fixture on unchanged code; its commit is the pinned commit and later baseline diffs name their plan step.",
+      "The snapshot is a reviewed JSON file in models infrastructure, rewritten all-or-nothing by pnpm prices:refresh, which never runs in a gate.",
+      "Overrides live in a new additive models-schema table keyed by exact model id, with read, set and clear routes and a Model rates section on the Providers page.",
+      "Overrides are read once per pricing call with no cross-call cache, so api and worker see an edit at their next call and one batch sees one rate version.",
+      "No cost reader changes here; the charged/estimated split in run-history baselines is owed by C4.",
+      "No harness part, launch profile, configuration, state, compose or deploy step changes."
+    ],
+    "narrative": "### Baseline first\n\nPhase 1 lands alone, on the unchanged pricing code. It adds a fixture change request to the api test kit mixing an api_key session priced by its route, a Claude Code subscription session that reports its own figure, an unpriced Codex session with no extracted requests, a resumed drive and a failed attempt. A separate case adds one subscription request on a snapshot model whose price today is null, so the R4 movement is a named, visible diff rather than a silent one.\n\nSpecs pin, on that fixture: the record cost rollups, the cost totals and their wording, the run-numbers rows, cost.unpriced@1, the run-history baselines, ACP resume subtraction, the whole-run fallback when one request is unpriced, and the change request page's facts wording for unknown, lower-bound and live. The phase's commit is the pinned commit, and the baseline spec header records it (the design's starting basis is 1f8c49b7; the pinned commit is the phase commit, not asserted to exist yet).\n\nEvery later change to a pinned expectation carries, beside it, the plan step id that moved it and why (D1). The original mixed fixture's outputs do not move in CR-14; the only movement this CR intends is the added subscription-on-snapshot-model case becoming estimated, under the R4 step's name (D7).\n\n### Rate snapshot and model identity\n\nThe snapshot is one versioned JSON document in models infrastructure, declaring its unit (USD per token) and mapping each exact model id to prompt, completion and nullable cache-read rates, a source (litellm or openrouter), the source's own model id and a UTC as-of date. The flat per-request rate is zero for every row.\n\nThe set of models that need a row is derived from the profile catalog: profiles on subscription auth whose harness declaration is not usdMetered. That excludes Claude by declaration and never names or branches on a harness id (D2). Today it yields gpt-6.1-sol, gpt-6-luna and grok-4.6.\n\nMatching is exact: no alias folding, prefix, latest-version or case-folding. The pricer uses the answered model when the request carries one, else the requested model; an answered model that is present but unknown does not fall back to the requested one. A gate spec validates every row: source in the allowed set, a valid date not in the future, finite non-negative rates within the decimal bounds, unique keys, and every needed model covered. At runtime a snapshot that fails to parse answers no rates for any model and logs once: requests stay unpriced, never free.\n\nRates are base token rates. Long-context uplifts, batch, priority, tool-call and cache-write charges are not folded in; the editor labels the amounts API-equivalent estimates at standard base rates (risk R9). A missing cache-read rate stays null, never zero and never the prompt rate.\n\n### Refresh\n\n`pnpm prices:refresh` reads the needed set, fetches LiteLLM's catalogue and the OpenRouter model list with bounded timeouts, and parses their per-token fields (per-million display values never enter the calculation). A valid first-party LiteLLM row wins; OpenRouter is used only when LiteLLM has no first-party row; a malformed matching row fails rather than silently changing source. It prints old and new rates with provenance, every field where OpenRouter disagrees, and any long-context variant the snapshot does not carry.\n\nIt writes the snapshot only when both fetches parsed and every needed model is priced, by atomic replacement. A model neither source prices exits non-zero naming every such model; a network error, non-success reply, malformed body or duplicate id exits non-zero with its cause. In every failing case the reviewed file is untouched (D3). It never runs in check, check:all, startup, a CR gate or a release gate. Whether the three first-party entries exist is answered by running it in the snapshot phase; one member's source read on 2026-11-03 found all three in LiteLLM, and the rates are re-read and reviewed in that phase, never invented.\n\n### Overrides and administration\n\nA new table in the models schema holds one row per exact model id (bounded length): prompt and completion required, cache-read nullable, all USD per token as decimals with scale 12 and an inclusive 0–1000 range, plus updatedBy and updatedAt maintained by the server. It has no foreign key to a provider or subscription. One additive, schema-qualified migration creates it; nothing else in the schema changes (D4).\n\nRoutes on the models feature: read the rate list, set one model's override, clear it. Set is a complete-row upsert validated before any write (finite, non-negative, within scale and range, no unknown fields, no caller-supplied actor or timestamp); zero is a saved value, not a clear. Clear deletes the row, is idempotent, and returns the model to its snapshot rate or to unavailable. Last committed writer wins; set and clear answer with the refreshed effective view. Validation errors use the existing bad-request reply; a persistence failure is reported as such, never as success.\n\nThey use the Providers page's existing signed-in access (adopted QR1). Who edited comes from the verified actor through actorOf(req), never from req.auth or the body.\n\nThe read returns the union of needed catalog models, snapshot rows and saved overrides, each with snapshot rates, source and date, the override and its metadata, the effective rates and whether they came from override, snapshot or neither. It is independent of provider rows, so a subscription model with no provider entry is editable.\n\nThe Providers page gains a Model rates section beside its provider list (D8). Each row shows effective source, snapshot source and date, and the override; editing takes USD per 1M tokens and converts exactly (a decimal shift) to the per-token contract, showing both. A blank cache-read means unknown; an entered 0 means zero. Save and Clear refresh the row; Clear states the fallback, including when there is none. Controls use the shared UI primitives and semantic tokens.\n\n### Model-rates port and freshness\n\nA models core port answers effective rates for a set of model ids, each with its origin or none, and distinguishes \"no override\" from \"override read failed\". Its implementation combines the snapshot reader, held in memory from the deployed file, with the override store reached through its own core port. The composition root builds it and hands it to the request pricer, beside the provider registry the pricer already gets, and to the admin routes, in both api and worker (D5). Neither the pricer nor the snapshot adapter imports another infrastructure layer.\n\nEach price call collects its distinct models and reads their overrides once, in one bounded query capped by the call's existing pricing deadline, before the per-request loop; every request in the call uses that one immutable answer, misses included. There is no cross-call override cache, so a committed edit is seen by the next price call in either process with no invalidation channel. A failed or timed-out read is not treated as absence: that call prices no request by model rates, logs a warning, and its requests continue to the unchanged route path. A snapshot changes only when a process loads a new deployed file, so during a rollout two binaries may briefly use different snapshots.\n\n### Pricing order\n\nPer request (D6):\n1. authMode none → 0 with no cost source, before any rate is read (R4-AC3).\n2. authMode subscription, no request error, valid token counts with a positive total, a model (answered, else requested), and effective rates that price it → that price, cost source estimated. Uncached input, cached input and output are priced separately; cached tokens are never charged twice. Cached tokens with no cache-read rate do not price here.\n3. Everything else → today's route path, unchanged: provider row and key, the provider's charge record, the route's published rates, else null.\n\nA model with no override and no snapshot row, an errored request, a request with no or zero tokens and a failed override read all fall to step 3, which leaves a subscription request with no provider row unpriced, as today (R4-AC2). api_key requests never touch step 2, so their charging, missing-key handling, retries and route rate cache are unchanged. A nonfinite result or one outside the stored USD range stays unpriced with a warning rather than clamped.\n\nR4-AC1: 32 699 in with 7 808 cached is 24 891 uncached × 2e-6 + 7 808 × 1e-7 + 175 × 1e-5 = 0.049782 + 0.0007808 + 0.00175 = 0.0523128 USD, estimated. R3-AC1/AC2: with an override of prompt 3e-6 on gpt-6-luna the uncached input is priced at 3e-6; after clear, at the snapshot's rate again.\n\nNo subscription budget is added: subscription profiles carry no maxBudgetUsd, so an estimate never caps or stops a run.\n\n### Live, final and resumed pricing\n\nThe ACP live budget watcher is armed only when the run has a USD ceiling and is not authMode none; subscription runs have no ceiling, so CR-14 adds no live subscription pricing, and API-key live pricing is unchanged. If any existing caller prices subscription requests through the shared pricer, it gets the same estimated result and the same per-call consistency.\n\nAt completion or interruption the existing final pricing prices only the drive's recorded requests and writes request costs and the session sum from that one call. A resumed run still excludes its history requests and subtracts prior usage, so nothing is repriced or counted twice. The session total is the request sum only when every request is priced; one unpriced request keeps the whole-run fallback to the harness's own figure, else null. Runs without extracted requests (today's Codex and Grok, and Claude Code's SDK-priced sessions) keep their current totals. Completed records are never repriced: an override edit takes effect from the next price call.\n\n### Readers and D4\n\nNo reader code changes in this CR (D7). Today API-key route estimates already sum into the run-history averages; a subscription estimate will do the same until C4 carries charged and estimated apart there, as accepted intake D4 requires, coordinated with C2 and C3 before their per-call estimates arrive. The interim effect is bounded: Claude is excluded, and Codex and Grok emit no per-call requests until C2 and C3, so the pinned mixed fixture keeps its outputs exactly.\n\n### Failure modes\n\nThe failure-modes analysis the triage demands is the detailed design's; its outcomes are bounded here:\n- Snapshot missing or malformed at runtime: no model-rate prices; subscription requests unpriced; logged once. The gate spec catches it before merge.\n- Override read fails or times out: that call's subscription requests skip model rates and continue to the route path; warning logged; the next call reads again.\n- Model answered under an alias: unpriced until a row or override names that exact id.\n- Refresh incomplete or failing: non-zero exit, file untouched.\n- Pricing throws anywhere: that request unpriced, never free, step never failed (existing contract).\n- Resume: history never repriced; no double count.\n- Override edit during a run: the final price call's view is what the record keeps.\n\n### Harness impact\n\nSession modes: headless and auto_session runs that finalize extracted requests are priced through the same port; user_session launch and delivery are unchanged; no mode's behaviour changes beyond the cost figure.\n\n1. Five parts: none touched. The harness id set, capability declarations, catalog entries, runtime folders and adapters stay as they are. The request pricer under the agents pricing folder changes, and the composition root wires one more port into it.\n2. Id set: unchanged and still written once in the shared schemas package.\n3. Ids named: none. No harness id is compared, switched on or enumerated anywhere in this change, the composition root included; the needed-model set reads the declaration's usdMetered.\n4. Shared ACP driver: unchanged; nothing under the harnesses folder (acp, record-replay, scripted or any harness's own folder) is edited, and no launch profile is added or edited.\n5. Configuration: no harness settings file and no environment variable; the snapshot is pricing data in models infrastructure, not harness configuration, and nothing is tracked, mounted or written per run for a harness.\n6. Provider routes: no ROGO_PROVIDER_* variable is added and none is parsed anywhere new; the model-rates step reads no route or key, and the unchanged route path keeps today's key handling.\n7. State: none kept; nothing new under the harness data folder; overrides are models database state, not harness state.\n8. Runtimes: no runtime folder or install changes.\n9. Session tool host: unchanged; no session tool, host or token is added.\n10. Owner question: unchanged.\n11. Submit gates: unchanged; no tool handler is edited.\n12. Registration: unchanged and unconditional.\n13. Resume: unchanged; a session still resumes only within its change request and worktree.\n14. Headless on Claude Code: unchanged; no assignment or profile moves.\n\nCost and signals: subscription runs whose requests the snapshot or an override covers report an estimated USD figure; others stay null. Pricing failures log at warning under the pricer's existing pricing lines; no run failure line and no alert is added. Tests: pricer specs for each step of the order and R3/R4 acceptance criteria, port specs for precedence, clear and failed reads, and the baseline specs; harness smoke runs are unchanged and do not prove rate precedence. Gates: the change sits under an agents folder, so check:all is necessary and cr:test is the release gate on develop, never a plan item; cr:test seeds captured with cost assertions are stale once estimates appear and are refreshed at release.\n\n### Rollout and rollback\n\nThe migration is additive and runs on container start. Old binaries ignore the table, so api and worker on mixed versions coexist, but only new binaries honour overrides; edits are meaningful once both are replaced. Rollback reverts code and leaves the table and its rows; re-deploying picks them up again. Prices already written stay as written; nothing is repriced in either direction, and no down migration is provided.\n\n### Area placement\n\nPrimary: providers (snapshot, port, override store, routes, the Providers page section). Touched: harnesses (the request pricer), database (schema), migrations (the migration), shared (composition root), models (the new wire schema file in the models schemas folder), api-scripts (prices:refresh), cross-domain-specs and api-test-kit (baseline specs and fixture), cr-page (the facts wording spec). acp and agents are listed for the resume-subtraction and final-persistence baseline coverage only. No new or amended functional area: providers already names request pricing and the Providers page.",
+    "diagrams": []
+  },
+  "components": [
+    {
+      "key": "P1",
+      "name": "Cost baseline fixture and pinned specs",
+      "kind": "config",
+      "change": "new",
+      "responsibility": [
+        "Pins today's cost outputs on a mixed fixture, on unchanged code, before any pricing change.",
+        "The fixture holds api_key, Claude Code subscription, unpriced Codex, resumed and failed sessions, plus a separate subscription request on a snapshot model.",
+        "Covers rollups, totals and wording, run-numbers rows, cost.unpriced@1, run-history baselines, resume subtraction, whole-run fallback and facts wording.",
+        "Records the pinned commit; every later expectation change names the plan step that moved it."
+      ],
+      "satisfies": [
+        "R1",
+        "D1",
+        "D7"
+      ],
+      "citations": [],
+      "areas": [
+        "cross-domain-specs",
+        "api-test-kit",
+        "cr-page"
+      ]
+    },
+    {
+      "key": "P2",
+      "name": "Rate snapshot",
+      "kind": "store",
+      "change": "new",
+      "responsibility": [
+        "Holds reviewed USD-per-token prompt, completion and nullable cache-read rates per exact model id, with source, source model id and as-of date.",
+        "Covers subscription models on harnesses not declared usdMetered; leaves Claude out.",
+        "Is validated by a gate spec and answers no rates when malformed at runtime."
+      ],
+      "satisfies": [
+        "R2",
+        "D2"
+      ],
+      "citations": [],
+      "areas": [
+        "providers"
+      ]
+    },
+    {
+      "key": "P3",
+      "name": "prices:refresh script",
+      "kind": "worker",
+      "change": "new",
+      "responsibility": [
+        "Rewrites the snapshot from LiteLLM first-party entries, with OpenRouter as fallback, only when every needed model is priced.",
+        "Prints every OpenRouter disagreement and unsupported price variant.",
+        "Exits non-zero naming each unpriced model, or on a fetch or parse failure, leaving the file untouched.",
+        "Runs only by hand, never in a gate."
+      ],
+      "satisfies": [
+        "R2",
+        "D2",
+        "D3"
+      ],
+      "citations": [],
+      "areas": [
+        "api-scripts"
+      ]
+    },
+    {
+      "key": "P4",
+      "name": "Rate override store",
+      "kind": "store",
+      "change": "new",
+      "responsibility": [
+        "Keeps one global override row per exact model id in the models schema, with rates, updatedBy and updatedAt.",
+        "Upserts a complete row on set and deletes it on clear.",
+        "Arrives by one additive migration that old binaries ignore and rollback leaves in place."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": [],
+      "areas": [
+        "providers",
+        "database",
+        "migrations"
+      ]
+    },
+    {
+      "key": "P5",
+      "name": "Model-rates port",
+      "kind": "service",
+      "change": "new",
+      "responsibility": [
+        "Answers effective rates per model, override over snapshot, with which won, or none.",
+        "Reads overrides once per call in one bounded query; a failed read is reported as failed, not as absence.",
+        "Composes the snapshot reader and the override store through core ports."
+      ],
+      "satisfies": [
+        "R3",
+        "R4",
+        "D5"
+      ],
+      "citations": [],
+      "areas": [
+        "providers"
+      ]
+    },
+    {
+      "key": "P6",
+      "name": "Model rates admin routes and wire schema",
+      "kind": "api",
+      "change": "new",
+      "responsibility": [
+        "Reads the rate list, sets one model's override and clears it, by exact model id and independent of provider rows.",
+        "Validates rates as finite, non-negative USD per token within scale and range before any write.",
+        "Attributes every edit through the verified actor under the Providers page's existing access."
+      ],
+      "satisfies": [
+        "R3",
+        "D4"
+      ],
+      "citations": [],
+      "areas": [
+        "providers",
+        "models"
+      ]
+    },
+    {
+      "key": "P7",
+      "name": "Providers page Model rates section",
+      "kind": "ui",
+      "change": "new",
+      "responsibility": [
+        "Lists every needed model, snapshot row and override with snapshot rates, source, date, override and effective rates.",
+        "Sets and clears an override on any row, including models with no provider entry.",
+        "Takes USD per 1M tokens and converts exactly to the per-token contract."
+      ],
+      "satisfies": [
+        "R3",
+        "D8"
+      ],
+      "citations": [],
+      "areas": [
+        "providers"
+      ]
+    },
+    {
+      "key": "P8",
+      "name": "Request pricer subscription step",
+      "kind": "service",
+      "change": "modified",
+      "responsibility": [
+        "Prices a subscription request with tokens at effective rates, marked estimated, before the route lookup.",
+        "Uses the answered model when present, else the requested model.",
+        "Keeps authMode none free and sends everything model rates cannot price to the unchanged route path.",
+        "Adds no budget: an estimate never caps or stops a run."
+      ],
+      "satisfies": [
+        "R4",
+        "D5",
+        "D6"
+      ],
+      "citations": [],
+      "areas": [
+        "harnesses"
+      ]
+    },
+    {
+      "key": "P9",
+      "name": "Composition root wiring",
+      "kind": "config",
+      "change": "modified",
+      "responsibility": [
+        "Builds the model-rates port from the snapshot reader and override store and hands it to the request pricer and the admin routes, in api and worker.",
+        "Names no harness id."
+      ],
+      "satisfies": [
+        "D5"
+      ],
+      "citations": [],
+      "areas": [
+        "shared"
+      ]
+    }
+  ],
+  "highLevel": {
+    "profile": {
+      "shape": "feature",
+      "scale": "large"
+    },
+    "headline": "Subscription requests get API-equivalent estimated prices from a reviewed rate snapshot with admin overrides, after today's cost outputs are pinned.",
+    "views": [
+      {
+        "kind": "change_map",
+        "title": "Where rates come from and who reads them",
+        "why": "The pricer reaches rates only through the new port; snapshot and overrides both sit behind it.",
+        "components": [
+          {
+            "key": "P8",
+            "change": "changed"
+          },
+          {
+            "key": "P5",
+            "change": "new"
+          },
+          {
+            "key": "P2",
+            "change": "new"
+          },
+          {
+            "key": "P4",
+            "change": "new"
+          },
+          {
+            "key": "P6",
+            "change": "new"
+          },
+          {
+            "key": "P7",
+            "change": "new"
+          },
+          {
+            "key": "P3",
+            "change": "new"
+          }
+        ],
+        "links": [
+          {
+            "from": "P8",
+            "to": "P5",
+            "label": "effective rates, once per call",
+            "change": "new"
+          },
+          {
+            "from": "P5",
+            "to": "P2",
+            "label": "snapshot rows",
+            "change": "new"
+          },
+          {
+            "from": "P5",
+            "to": "P4",
+            "label": "overrides",
+            "change": "new"
+          },
+          {
+            "from": "P3",
+            "to": "P2",
+            "label": "rewrites when complete",
+            "change": "new"
+          },
+          {
+            "from": "P7",
+            "to": "P6",
+            "label": "read, set, clear",
+            "change": "new"
+          },
+          {
+            "from": "P6",
+            "to": "P4",
+            "label": "upsert, delete",
+            "change": "new"
+          },
+          {
+            "from": "P6",
+            "to": "P5",
+            "label": "effective rates listing",
+            "change": "new"
+          }
+        ]
+      },
+      {
+        "kind": "flow",
+        "title": "Pricing one subscription request at run end",
+        "why": "Shows the order: free first, then model rates, then the unchanged route path.",
+        "actors": [
+          "Final pricing",
+          "P8",
+          "P5",
+          "P4"
+        ],
+        "steps": [
+          {
+            "from": "Final pricing",
+            "to": "P8",
+            "what": "recorded requests, route and authMode",
+            "change": "unchanged"
+          },
+          {
+            "from": "P8",
+            "to": "P5",
+            "what": "effective rates for the call's models",
+            "change": "new"
+          },
+          {
+            "from": "P5",
+            "to": "P4",
+            "what": "read overrides once",
+            "change": "new"
+          },
+          {
+            "from": "P5",
+            "to": "P8",
+            "what": "per model: override, else snapshot, else none",
+            "change": "new"
+          },
+          {
+            "from": "P8",
+            "to": "Final pricing",
+            "what": "none → 0; priced subscription → estimated; else route path",
+            "change": "changed"
+          }
+        ]
+      },
+      {
+        "kind": "wireframe",
+        "title": "Providers page gains Model rates",
+        "why": "Rates are edited by model, so subscription models with no provider entry are reachable.",
+        "surface": "Providers admin page",
+        "before": [
+          {
+            "label": "Providers",
+            "layout": "column",
+            "change": "unchanged",
+            "items": [
+              {
+                "label": "Providers",
+                "type": "heading",
+                "change": "unchanged"
+              },
+              {
+                "label": "Provider entries",
+                "type": "list",
+                "change": "unchanged"
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "label": "Providers",
+            "layout": "column",
+            "change": "unchanged",
+            "items": [
+              {
+                "label": "Providers",
+                "type": "heading",
+                "change": "unchanged"
+              },
+              {
+                "label": "Provider entries",
+                "type": "list",
+                "change": "unchanged"
+              }
+            ]
+          },
+          {
+            "label": "Model rates",
+            "layout": "column",
+            "change": "added",
+            "items": [
+              {
+                "label": "Model rates",
+                "type": "heading",
+                "change": "added"
+              },
+              {
+                "label": "Model",
+                "type": "text",
+                "change": "added",
+                "note": "Catalog, snapshot or overridden model id"
+              },
+              {
+                "label": "Source · as-of date · effective from",
+                "type": "meta",
+                "change": "added"
+              },
+              {
+                "label": "Prompt / output / cache-read, USD per 1M",
+                "type": "input",
+                "change": "added"
+              },
+              {
+                "label": "Save override",
+                "type": "button",
+                "change": "added"
+              },
+              {
+                "label": "Clear override",
+                "type": "button",
+                "change": "added",
+                "note": "Falls back to snapshot or unavailable"
+              },
+              {
+                "label": "API-equivalent estimate at base rates",
+                "type": "text",
+                "change": "added"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "mapProposal": [],
+  "functionalAreas": [
+    {
+      "status": "existing",
+      "functionalAreaId": "providers",
+      "role": "primary",
+      "reason": "Rate snapshot, model-rates port, override store, admin routes and the Providers page section land here; providers already names request pricing and the Providers page."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "harnesses",
+      "role": "touched",
+      "reason": "The request pricer's folder is mapped to harnesses; it gains the subscription step and no harness part changes."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "migrations",
+      "role": "touched",
+      "reason": "One additive, schema-qualified migration creates the override table."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "database",
+      "role": "touched",
+      "reason": "The assembled Prisma schema gains the override model in the models schema."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "shared",
+      "role": "touched",
+      "reason": "The composition root wires the model-rates port into the pricer and the routes."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "models",
+      "role": "touched",
+      "reason": "The new model-rates wire schema file lands in the models schemas folder, whose root maps to models."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "api-scripts",
+      "role": "touched",
+      "reason": "prices:refresh is a new api script."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cross-domain-specs",
+      "role": "touched",
+      "reason": "The baseline specs pin cost readers across change-requests, run-insights and pricing."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "api-test-kit",
+      "role": "touched",
+      "reason": "The mixed cost fixture change request lives with the api fixtures."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "cr-page",
+      "role": "touched",
+      "reason": "The facts wording for unknown, lower-bound and live cost is pinned by a spec beside the change request page's overview."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "acp",
+      "role": "touched",
+      "reason": "ACP resume subtraction is one of the pinned baseline outputs and must stay as it is.",
+      "unusedReason": "Only baseline coverage of the shared runner's resume subtraction is pinned; no runtime code lands here."
+    },
+    {
+      "status": "existing",
+      "functionalAreaId": "agents",
+      "role": "touched",
+      "reason": "Final request and session persistence is exercised by the baseline and pricing specs through the existing finalizer.",
+      "unusedReason": "Only coverage of the existing final pricing persistence; no agent definition or finalizer code changes."
+    }
+  ],
+  "droppedFunctionalAreas": [],
+  "interfaceChanges": [],
+  "dataModelChanges": [],
+  "decisions": [
+    {
+      "slug": "cr-14-pin-baseline-first",
+      "title": "Pin cost outputs in a phase of their own",
+      "context": "R1 requires today's cost outputs pinned before pricing changes, and every later baseline diff must name its plan step. Both members put the baseline first.",
+      "decision": "The baseline fixture and its specs land as the first phase, alone, green on unchanged pricing code; its commit is the pinned commit. The original mixed fixture's outputs do not move in CR-14; a separate subscription-on-snapshot-model case moves only under the R4 step.",
+      "consequences": "Pricing work starts on a known baseline; any reader drift shows as a named diff. Adds one phase before any value is delivered.",
+      "reversibility": "two_way",
+      "areas": [
+        "cross-domain-specs",
+        "api-test-kit"
+      ],
+      "tags": [],
+      "id": "CD1",
+      "derivedRequirements": [
+        {
+          "id": "D1",
+          "statement": [
+            "The baseline phase lands before any pricing change and records its commit as the pinned commit.",
+            "Every later change to a pinned expectation names, beside it, the plan step that moved it and why."
+          ],
+          "rationale": "R1-AC1 and R1-AC2 make the baseline a precondition and an audit trail."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-snapshot-scope-and-exact-identity",
+      "title": "Snapshot covers non-metered subscription models, matched exactly",
+      "context": "The snapshot must cover catalog models needing rates and leave Claude out without branching on a harness id; aliases and unit slips silently mislead.",
+      "decision": "A model needs a row when a catalog profile runs it on subscription auth on a harness not declared usdMetered. Rows are keyed by exact model id with USD-per-token prompt, completion, nullable cache-read, source, source model id and as-of date. Matching is exact; answered model, else requested.",
+      "consequences": "Claude is excluded by declaration; aliased answered ids stay unpriced until named. A gate spec validates every row.",
+      "reversibility": "two_way",
+      "areas": [
+        "providers",
+        "execution-profiles"
+      ],
+      "tags": [],
+      "id": "CD2",
+      "derivedRequirements": [
+        {
+          "id": "D2",
+          "statement": [
+            "The snapshot carries a row for every model a subscription-auth profile runs on a harness not declared usdMetered, keyed by exact model id.",
+            "Every row carries USD-per-token prompt and completion, nullable cache-read, a source of litellm or openrouter and an as-of date, and a gate spec validates them.",
+            "Model lookup is exact, using the answered model when present and the requested model otherwise."
+          ],
+          "rationale": "R2 and R2-AC1, with the harness-id rule forbidding a branch on ids."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-refresh-all-or-nothing",
+      "title": "Refresh writes the snapshot only when complete",
+      "context": "An incomplete refresh could replace reviewed rates with a partial or mixed file; the refresh must never run in a gate.",
+      "decision": "prices:refresh fetches LiteLLM then OpenRouter, prefers valid first-party LiteLLM rows, prints disagreements, and atomically writes the snapshot only when both fetches parsed and every needed model is priced. Otherwise it exits non-zero, naming missing models, and leaves the file untouched.",
+      "consequences": "The snapshot is always a complete reviewed artifact; a missing model blocks a refresh until resolved.",
+      "reversibility": "two_way",
+      "areas": [
+        "api-scripts",
+        "providers"
+      ],
+      "tags": [],
+      "id": "CD3",
+      "derivedRequirements": [
+        {
+          "id": "D3",
+          "statement": [
+            "prices:refresh exits non-zero naming every needed model neither source prices, and on any fetch or parse failure.",
+            "It replaces the snapshot only when every needed model is priced, and never runs in any gate."
+          ],
+          "rationale": "R2-AC2 and the gate exclusion in R2."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-global-override-table-by-model",
+      "title": "Global override table and contract by model id",
+      "context": "Overrides must outlive deploys, be editable for models with no provider entry, and be attributed to a verified actor.",
+      "decision": "Add an additive models-schema table keyed by exact model id: prompt, completion, nullable cache-read as decimals (scale 12, 0–1000 USD per token), updatedBy and updatedAt, with no provider foreign key. Read, set (complete upsert) and clear (idempotent delete) routes on the models feature use existing Providers access and actorOf(req).",
+      "consequences": "Saved rows and the wire contract outlive a code revert; old binaries ignore the table; rollback keeps rows and reprices nothing.",
+      "reversibility": "one_way",
+      "areas": [
+        "providers",
+        "database",
+        "migrations",
+        "models"
+      ],
+      "tags": [],
+      "id": "CD4",
+      "derivedRequirements": [
+        {
+          "id": "D4",
+          "statement": [
+            "One additive, schema-qualified migration creates the override table and changes nothing else.",
+            "Set validates rates as finite, non-negative and within scale and range before writing, and records the editor from the verified actor.",
+            "Clear deletes the row idempotently, returning the model to its snapshot rate or to unavailable."
+          ],
+          "rationale": "R3 and MC4/MC6: stored shape, bounds, attribution and rollback must be explicit."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-rates-port-read-once-per-call",
+      "title": "Overrides read once per pricing call",
+      "context": "Api and worker both price; an edit must reach both without an invalidation channel, and one batch must see one rate version.",
+      "decision": "A models core port answers effective rates (override over snapshot, with origin) for a set of models. The pricer receives it by injection at the composition root and reads overrides once per price call in one bounded query, with no cross-call cache. A failed read is not absence: that call prices nothing by model rates.",
+      "consequences": "An edit is seen at the next call in either process; a store outage leaves subscription requests unpriced for that call, never mispriced.",
+      "reversibility": "two_way",
+      "areas": [
+        "providers",
+        "harnesses",
+        "shared"
+      ],
+      "tags": [],
+      "id": "CD5",
+      "derivedRequirements": [
+        {
+          "id": "D5",
+          "statement": [
+            "The pricer reaches rates only through a models core port injected at the composition root.",
+            "Each price call reads overrides once and uses one immutable answer for all its requests, with no cross-call override cache.",
+            "A failed or timed-out override read prices no request by model rates in that call and logs a warning."
+          ],
+          "rationale": "MC5 and QD2: freshness across processes and consistency within a batch."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-subscription-step-before-route",
+      "title": "Subscription rates step between free and route",
+      "context": "Today a subscription request without a provider row returns unpriced before any rate is read. Estimates written by final pricing persist on request and session records and are never repriced.",
+      "decision": "Per request: authMode none → 0, no source. Subscription with no error, positive token usage, a model and effective rates that price it → estimated. Everything else, and every api_key request, → today's route path unchanged. No subscription budget is added.",
+      "consequences": "Subscription requests gain persisted estimated costs a code revert does not remove; API-key charging and unknown-stays-null are preserved.",
+      "reversibility": "one_way",
+      "areas": [
+        "harnesses",
+        "providers"
+      ],
+      "tags": [],
+      "id": "CD6",
+      "derivedRequirements": [
+        {
+          "id": "D6",
+          "statement": [
+            "authMode none prices at 0 with no cost source before any rate is read.",
+            "A subscription request with tokens, no error, a model and effective rates is priced at those rates with cost source estimated, cached input priced separately.",
+            "Any request the model rates cannot price, and every api_key request, takes today's route path unchanged."
+          ],
+          "rationale": "R4 and its acceptance criteria, with MC7's ordering and preservation of API-key behaviour."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-readers-left-to-c4",
+      "title": "Leave cost readers to the carriage CR",
+      "context": "Accepted intake D4 wants estimated carried apart from charged; run-history baselines sum record cost today. Binding intake limits CR-14 to R1–R4.",
+      "decision": "CR-14 changes no cost reader. The charged/estimated split in run-history baselines and its consumers is assigned to C4, coordinated with C2/C3. A subscription estimate that reaches a reader before C4 moves a pinned output only under the R4 step's name.",
+      "consequences": "An interim, bounded mixing of estimates into averages; the pinned mixed fixture keeps its outputs.",
+      "reversibility": "two_way",
+      "areas": [
+        "cross-domain-specs"
+      ],
+      "tags": [],
+      "id": "CD7",
+      "derivedRequirements": [
+        {
+          "id": "D7",
+          "statement": [
+            "No cost reader code changes in CR-14, and the original pinned fixture's reader outputs stay exactly as pinned."
+          ],
+          "rationale": "MC9: preserve the baseline here and name C4 as owner of the reader contract."
+        }
+      ]
+    },
+    {
+      "slug": "cr-14-model-rates-section",
+      "title": "A Model rates section on the Providers page",
+      "context": "The Providers page lists provider entries, while subscription models need no provider row; an entry-only editor makes required overrides unreachable.",
+      "decision": "Add a Model rates section listing the union of needed catalog models, snapshot rows and overrides, with snapshot rates, source, date, override and effective rates. Entry is in USD per 1M tokens, converted exactly to per token; blank cache-read means unknown.",
+      "consequences": "Overrides are reachable without provider rows; per-million entry avoids per-token typing slips.",
+      "reversibility": "two_way",
+      "areas": [
+        "providers"
+      ],
+      "tags": [],
+      "id": "CD8",
+      "derivedRequirements": [
+        {
+          "id": "D8",
+          "statement": [
+            "The Providers page lets an admin read, set and clear an override for every needed catalog model, snapshot row and saved override, with or without a provider entry.",
+            "It shows the unit, the effective rates and their origin, and the snapshot fallback a clear returns to."
+          ],
+          "rationale": "R3 and MC6."
+        }
+      ]
+    }
+  ],
+  "derivedRequirements": [
+    {
+      "id": "D1",
+      "statement": [
+        "The baseline phase lands before any pricing change and records its commit as the pinned commit.",
+        "Every later change to a pinned expectation names, beside it, the plan step that moved it and why."
+      ],
+      "rationale": "R1-AC1 and R1-AC2 make the baseline a precondition and an audit trail.",
+      "fromDecisionId": "CD1"
+    },
+    {
+      "id": "D2",
+      "statement": [
+        "The snapshot carries a row for every model a subscription-auth profile runs on a harness not declared usdMetered, keyed by exact model id.",
+        "Every row carries USD-per-token prompt and completion, nullable cache-read, a source of litellm or openrouter and an as-of date, and a gate spec validates them.",
+        "Model lookup is exact, using the answered model when present and the requested model otherwise."
+      ],
+      "rationale": "R2 and R2-AC1, with the harness-id rule forbidding a branch on ids.",
+      "fromDecisionId": "CD2"
+    },
+    {
+      "id": "D3",
+      "statement": [
+        "prices:refresh exits non-zero naming every needed model neither source prices, and on any fetch or parse failure.",
+        "It replaces the snapshot only when every needed model is priced, and never runs in any gate."
+      ],
+      "rationale": "R2-AC2 and the gate exclusion in R2.",
+      "fromDecisionId": "CD3"
+    },
+    {
+      "id": "D4",
+      "statement": [
+        "One additive, schema-qualified migration creates the override table and changes nothing else.",
+        "Set validates rates as finite, non-negative and within scale and range before writing, and records the editor from the verified actor.",
+        "Clear deletes the row idempotently, returning the model to its snapshot rate or to unavailable."
+      ],
+      "rationale": "R3 and MC4/MC6: stored shape, bounds, attribution and rollback must be explicit.",
+      "fromDecisionId": "CD4"
+    },
+    {
+      "id": "D5",
+      "statement": [
+        "The pricer reaches rates only through a models core port injected at the composition root.",
+        "Each price call reads overrides once and uses one immutable answer for all its requests, with no cross-call override cache.",
+        "A failed or timed-out override read prices no request by model rates in that call and logs a warning."
+      ],
+      "rationale": "MC5 and QD2: freshness across processes and consistency within a batch.",
+      "fromDecisionId": "CD5"
+    },
+    {
+      "id": "D6",
+      "statement": [
+        "authMode none prices at 0 with no cost source before any rate is read.",
+        "A subscription request with tokens, no error, a model and effective rates is priced at those rates with cost source estimated, cached input priced separately.",
+        "Any request the model rates cannot price, and every api_key request, takes today's route path unchanged."
+      ],
+      "rationale": "R4 and its acceptance criteria, with MC7's ordering and preservation of API-key behaviour.",
+      "fromDecisionId": "CD6"
+    },
+    {
+      "id": "D7",
+      "statement": [
+        "No cost reader code changes in CR-14, and the original pinned fixture's reader outputs stay exactly as pinned."
+      ],
+      "rationale": "MC9: preserve the baseline here and name C4 as owner of the reader contract.",
+      "fromDecisionId": "CD7"
+    },
+    {
+      "id": "D8",
+      "statement": [
+        "The Providers page lets an admin read, set and clear an override for every needed catalog model, snapshot row and saved override, with or without a provider entry.",
+        "It shows the unit, the effective rates and their origin, and the snapshot fallback a clear returns to."
+      ],
+      "rationale": "R3 and MC6.",
+      "fromDecisionId": "CD8"
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "risk": "Answered model ids may differ from catalog ids (dated or vendor-prefixed), leaving requests unpriced despite a snapshot row.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Exact matching keeps the failure visible as unpriced, never wrong; an override or a new snapshot row names the exact id.",
+      "owner": "design",
+      "trigger": "C2/C3 extraction reports answered ids that miss the snapshot."
+    },
+    {
+      "id": "R2",
+      "risk": "Per-million versus per-token confusion, decimal scale or a missing cache-read rate could yield plausible but wrong estimates.",
+      "severity": "high",
+      "accepted": false,
+      "mitigation": "Per-token contract with declared unit, exact decimal conversion at the UI boundary, gate validation of snapshot bounds, null cache-read never read as zero, and the R4-AC1 arithmetic spec.",
+      "owner": "design",
+      "trigger": "An estimate differs from a provider's published per-token price by orders of magnitude."
+    },
+    {
+      "id": "R3",
+      "risk": "Until C4, subscription estimates sum into run-history averages beside charged cost, contrary to D4's end state.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Bounded: Claude excluded, Codex and Grok emit no per-call requests until C2/C3; C4 owns the split and is coordinated with them.",
+      "owner": "requester",
+      "trigger": "C2 or C3 merges before C4."
+    },
+    {
+      "id": "R4",
+      "risk": "Saved overrides and the new table outlive a code revert, and old binaries ignore overrides during a mixed rollout.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Additive migration, no down migration, no repricing; edits are meaningful once api and worker are both replaced.",
+      "owner": "operator",
+      "trigger": "A rollback or a partial rollout of CR-14."
+    },
+    {
+      "id": "R5",
+      "risk": "One of the three required models has no LiteLLM or OpenRouter entry, so the snapshot cannot cover it.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Refresh exits non-zero naming it and writes nothing; an admin override covers it until a source lists it.",
+      "owner": "design",
+      "trigger": "prices:refresh exits non-zero in the snapshot phase."
+    },
+    {
+      "id": "R6",
+      "risk": "Any signed-in user can change rates, as with providers today.",
+      "severity": "low",
+      "accepted": true,
+      "mitigation": "Every edit records the verified actor; a role system is out of scope (adopted QR1).",
+      "owner": "requester",
+      "trigger": "A rate change by someone who should not make one."
+    },
+    {
+      "id": "R7",
+      "risk": "An override store outage leaves otherwise priceable subscription requests unpriced for that call.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Unpriced, never mispriced; warning logged; the next call reads again.",
+      "owner": "operator",
+      "trigger": "Pricing warnings for failed override reads appear in the logs."
+    },
+    {
+      "id": "R8",
+      "risk": "An override edit during a run means an earlier pricing call and the final one use different rates.",
+      "severity": "low",
+      "accepted": true,
+      "mitigation": "Subscription runs have no live budget pricing; the final call's view is what the record keeps.",
+      "owner": "design",
+      "trigger": "An override is edited while a subscription run is in flight."
+    },
+    {
+      "id": "R9",
+      "risk": "Constant base token rates omit long-context uplifts and non-token fees the sources publish.",
+      "severity": "medium",
+      "accepted": true,
+      "mitigation": "Amounts are labelled API-equivalent estimates at standard base rates; refresh reports unsupported variants.",
+      "owner": "requester",
+      "trigger": "Long-context requests become a large share of subscription usage."
+    },
+    {
+      "id": "R10",
+      "risk": "A resume boundary error or a cost outside the stored range could double-count a drive or lose persistence.",
+      "severity": "medium",
+      "accepted": false,
+      "mitigation": "Resume subtraction is pinned by the baseline and unchanged; out-of-range or nonfinite results stay unpriced with a warning.",
+      "owner": "design",
+      "trigger": "A resumed subscription run's session total exceeds the sum of its drives."
+    }
+  ],
+  "assumptions": {
+    "none": false,
+    "items": [
+      {
+        "assumption": "Reading overrides once per pricing call is cheap enough: the table holds a few dozen rows and subscription runs are priced once at run end.",
+        "insteadOfAsking": "Should overrides be cached across pricing calls?"
+      },
+      {
+        "assumption": "None of the three models carries a flat per-request charge; the per-request rate is 0 for every snapshot and override row.",
+        "insteadOfAsking": "Do any of the three models carry a per-request charge?"
+      },
+      {
+        "assumption": "A subscription request the model rates cannot price keeps today's route path, so a subscription model that does have a provider row with URL and key stays route-priced as today.",
+        "insteadOfAsking": "Must subscription requests never consult a provider row?"
+      }
+    ]
+  },
+  "verification": [],
+  "openQuestions": [],
+  "notAddressed": [],
+  "documentConformance": [
+    {
+      "documentId": "arch.code-harness",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "packages/api-schemas/src/agent-execution/agent.ts:43",
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:190",
+            "apps/api/src/agent-execution/core/domain/profile-catalog.ts"
+          ],
+          "judgeReply": "A design is answerable for what it changes: this obligation is met by a change that adds no harness part beyond the five and edits none of them. The design says so item by item, and its only edits sit in agents/pricing/ and the composition root, neither of which is a harness part. The cited files show the five parts already in place; proving the whole system invariant anew is not what a change that leaves them alone owes."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "packages/api-schemas/src/agent-execution/agent.ts:43",
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:59"
+          ],
+          "judgeReply": "The check's own excerpt shows the set written once in the shared package with HarnessId inferred from it (agent.ts:43–44), and execution-profile.ts:59 states the import-time assertion that every member has a declaration. Whether core derives its type and whether packages import apps is unaffected by this change, which adds no id, no second set, no import across that boundary and touches neither file; the obligation asks the change not to break the invariant, and it does not."
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/core/domain/execution-profile.ts:190"
+          ],
+          "judgeReply": "At high level there is no changed code yet; the design is the commitment. It commits that no harness id is compared, switched on or enumerated anywhere the change touches, and that its one per-harness distinction reads the declared usdMetered field (execution-profile.ts:190) instead of an id. The detailed design and code review hold the files to it; the repository's lint for harness-id branching enforces it in the gate."
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts"
+          ],
+          "judgeReply": "The cited runner is the one headless runner for every ACP harness, as its header states. This change adds no harness, runner, session or launch profile and edits nothing under harnesses/, so every spawned harness keeps the shared driver; the LaunchProfile's fields are untouched and not something this change needs to re-prove."
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The change adds no harness configuration at all, so there is nothing to write per run or to keep elsewhere. The one new file, the rate snapshot, is pricing data the models domain reads, not a harness settings file; it is never handed to, mounted into or written for a harness."
+        },
+        {
+          "n": 6,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The obligation constrains where routes and keys are read; this change reads none. The design states the new subscription step prices from model rates with no URL and no key, adds no ROGO_PROVIDER_* variable, parses none anywhere new and leaves the existing route path and child-environment handling exactly as they are. A change that touches no route or key reading cannot move it out of its one place; re-proving how routes are parsed today is outside what this change owes. (Reviewers may note that route.ts's own comment says URLs resolve from provider rows the seed fills, which the architecture document does not mention; that drift predates and is untouched by this change.)"
+        },
+        {
+          "n": 7,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The change makes no harness keep or write anything new, in the data folder or the container. The only new persistent data is the rate override table in the models database schema, which is Rogo's pricing state, not harness state."
+        },
+        {
+          "n": 8,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harness-root.ts"
+          ],
+          "judgeReply": "The change does not reach harness-runtimes/ at all: no workspace, lockfile, allowBuilds, install script, import or mount is added, and runtime discovery stays the cited marker walk. A change that leaves runtimes untouched cannot break their isolation, which is what this obligation asks of it."
+        },
+        {
+          "n": 9,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:110",
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:173",
+            "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/SessionToolHttpHost.ts:188"
+          ],
+          "judgeReply": "The cited lines show the host binding loopback only (110), refusing a second listen (`if (this.http !== undefined) return;`), comparing the per-session bearer in constant time (173) and answering 404 otherwise (188). This change adds no session tool, host, path or token and does not edit that file; the new admin routes are ordinary authenticated api routes, so the door is exactly as it was and nothing here can weaken it."
+        },
+        {
+          "n": 10,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The change does not touch awaitOwnerAnswer or any session host; pricing runs after a drive's requests are recorded and never parks or answers an owner question. The behaviour the obligation describes is therefore left exactly as it is."
+        },
+        {
+          "n": 11,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "No tool handler or submit gate is added or edited, and no hook seam is introduced; pricing is not a tool call. The gate placement the obligation requires is untouched by this change."
+        },
+        {
+          "n": 12,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "locators": [
+            "apps/api/src/infrastructure/wiring.ts:3769"
+          ],
+          "judgeReply": "Registration is the loop at wiring.ts:3769, `for (const harness of declaredHarnessIds())`, registering every declared harness for each of its modes with no environment condition. This change's only composition-root edit wires the model-rates port and does not touch that loop."
+        },
+        {
+          "n": 13,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The change does not edit session resume or its worktree binding. On resume it relies on the existing behaviour only to skip already-priced history requests (design: Live, final and resumed pricing), and the baseline pins that resume subtraction unchanged."
+        },
+        {
+          "n": 14,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact",
+          "judgeReply": "The change moves no assignment, profile or mode, so no step that was not headless on Claude Code becomes so. It only changes the cost figure of runs that already exist; the execution-mode policy the obligation states is outside what this change edits."
+        }
+      ]
+    },
+    {
+      "documentId": "rule.acp-launch-profile-only",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.actor-from-req-actor",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Overrides and administration"
+    },
+    {
+      "documentId": "rule.harness-config-per-run",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-id-not-branched",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.harness-state-under-data-dir",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "rule.session-tool-host-per-session-token",
+      "status": "holds",
+      "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Harness impact"
+    },
+    {
+      "documentId": "check.functional-area-list",
+      "status": "holds",
+      "items": [
+        {
+          "n": 1,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas",
+          "judgeReply": "The section lists each one with its reason: the shared type is the new model-rates wire schema, listed as `models` (touched, \"The new model-rates wire schema file lands in the models schemas folder\"); the callers are the request pricer, `harnesses` (touched), and the composition root, `shared` (touched); the tests are the baseline specs and fixture, listed as `cross-domain-specs`, `api-test-kit` and `cr-page`, with `acp` and `agents` for resume and final-persistence coverage. Every area in every component's areas is on the list."
+        },
+        {
+          "n": 2,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+        },
+        {
+          "n": 3,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+        },
+        {
+          "n": 4,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+        },
+        {
+          "n": 5,
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/design.md#Functional areas"
+        }
+      ]
+    }
+  ],
+  "mustCoverEcho": [
+    {
+      "id": "MC1",
+      "item": "Place the R1 fixture and every named baseline assertion before pricing changes, record the pinned commit, and define how later baseline diffs name their authorizing step.",
+      "where": "design.md#Baseline first"
+    },
+    {
+      "id": "MC2",
+      "item": "Define snapshot format, catalog selection without harness-id branching, exact model matching, first-party source selection, cache-read semantics, units, precision and source/date validation.",
+      "where": "design.md#Rate snapshot and model identity"
+    },
+    {
+      "id": "MC3",
+      "item": "Specify refresh parsing, disagreement reporting, missing-model nonzero exit, network/invalid-data failures and whether incomplete refreshes can replace the reviewed snapshot. Keep refresh outside gates.",
+      "where": "design.md#Refresh"
+    },
+    {
+      "id": "MC4",
+      "item": "Design the global per-model override schema, numeric bounds/scale, metadata, upsert/delete behavior, schema-qualified migration, old/new binary coexistence and data-preserving rollback.",
+      "where": "design.md#Overrides and administration"
+    },
+    {
+      "id": "MC5",
+      "item": "Define models core ports for rates and override access, adapter composition through ports, lookup failure semantics, and override freshness across api/worker processes and within one pricing batch.",
+      "where": "design.md#Model-rates port and freshness"
+    },
+    {
+      "id": "MC6",
+      "item": "Specify read/set/clear wire contracts, authorization and actorOf(req) attribution. Make overrides editable for subscription catalog models with no provider entry, showing effective rates, units and snapshot fallback.",
+      "where": "design.md#Overrides and administration"
+    },
+    {
+      "id": "MC7",
+      "item": "Order none before subscription before existing route pricing. Define answered-model preference, missing models/rates, zero or absent usage, cached tokens and failed requests. Preserve API-key charging and subscription budget behavior.",
+      "where": "design.md#Pricing order"
+    },
+    {
+      "id": "MC8",
+      "item": "Trace new estimates through live ACP pricing, final priceRun, resume subtraction and persisted requests/sessions. Preserve whole-run fallback and historical records, and explain when override changes take effect.",
+      "where": "design.md#Live, final and resumed pricing"
+    },
+    {
+      "id": "MC9",
+      "item": "Reconcile accepted D4 with baselines.ts currently summing record cost.usd: assign charged/estimated separation to the correct CR and prevent accidental reader changes while preserving R1 baseline outputs here.",
+      "where": "design.md#Readers and D4"
+    },
+    {
+      "id": "MC10",
+      "item": "Answer all harness-change checklist items, including five-part impact, modes, pricing/failure signals, unchanged configuration/state/deploy obligations, relevant smoke/spec coverage and stale seeds. Keep cr:test a release gate.",
+      "where": "design.md#Harness impact"
+    },
+    {
+      "id": "MC11",
+      "item": "Complete the functional-area list for actual file placement, including database for schema.prisma and shared for wiring.ts, plus mapped baseline tests and any new shared schema file.",
+      "where": "design.md#Functional areas"
+    }
+  ],
+  "weakestPoints": [
+    {
+      "text": "Unpriceable subscription requests still fall to the route path (m1), not straight to unpriced (m2); a subscription model with a provider row stays route-priced."
+    },
+    {
+      "text": "The CR-14-to-C4 window mixes estimates into run-history averages; bounded only while C2/C3 have not landed."
+    },
+    {
+      "text": "Needed-model set reads usdMetered plus subscription auth; a future non-metered harness on subscription joins the set automatically.",
+      "obligationIds": [
+        "rule.harness-id-not-branched#1",
+        "arch.code-harness#3"
+      ]
+    },
+    {
+      "text": "Snapshot decision called two-way although its rates feed persisted estimates; the one-way door is placed on the pricing order (CD6)."
+    },
+    {
+      "text": "Harness impact claims no harness part changes while the pricer lives under the agents folder; reviewers should confirm nothing under harnesses/ moves.",
+      "obligationIds": [
+        "arch.code-harness#1",
+        "rule.acp-launch-profile-only#1"
+      ]
+    }
+  ],
+  "depth": "full",
+  "alternatives": [
+    {
+      "id": "A0",
+      "title": "Do nothing",
+      "isDoNothing": true,
+      "approach": [
+        "Leave pricing as it is: subscription requests stay unpriced unless a provider row with URL and key exists.",
+        "No baseline is pinned, no snapshot, no overrides and no refresh script are added.",
+        "Codex and Grok subscription runs keep reporting no API-equivalent cost.",
+        "Successor CRs C2–C6 would have no rate source to price their per-call requests against.",
+        "Cost readers keep summing what exists today, unchanged."
+      ],
+      "tradeoffs": {
+        "pros": [
+          "No migration, no new stored shape and no risk to existing cost outputs.",
+          "No interim mixing of estimates into averages."
+        ],
+        "cons": [
+          "Fails R1–R4 outright.",
+          "Blocks the rest of E-18, which depends on a model-rate source.",
+          "Subscription value stays invisible to admins."
+        ]
+      },
+      "whyRejected": [
+        "It delivers none of R1–R4 and leaves the rest of the epic with nothing to price against."
+      ]
+    },
+    {
+      "id": "A1",
+      "title": "Price subscriptions through synthetic provider rows",
+      "isDoNothing": false,
+      "approach": [
+        "Seed one provider row per subscription model family with a pseudo URL and published rates, and reuse today's route path.",
+        "Rates live on the provider row instead of a separate snapshot; overrides edit the provider row.",
+        "The pricer stays unchanged: subscription requests find a row and price from its rate table.",
+        "A refresh script would update those provider rows from LiteLLM and OpenRouter.",
+        "The Providers page needs no new section, since rates edit through the existing provider form."
+      ],
+      "tradeoffs": {
+        "pros": [
+          "Little pricer change; one editing surface.",
+          "Reuses the existing route rate cache."
+        ],
+        "cons": [
+          "The route path asks the provider's own API for rates and charges with a key; a pseudo row has neither, so it needs special-casing anyway.",
+          "Mixes billing routes with rate data, breaking the meaning of a provider row.",
+          "Rates in the database, not a reviewed file, defeat the reviewed-snapshot requirement."
+        ]
+      },
+      "whyRejected": [
+        "Requirements demand a reviewed snapshot in the repository with overrides on top, which provider rows cannot be.",
+        "A provider row without a reachable URL and key would need a branch in the route path, the very coupling this design avoids."
+      ]
+    },
+    {
+      "id": "A2",
+      "title": "Overrides as settings with a per-process cache",
+      "isDoNothing": false,
+      "approach": [
+        "Store each model's override as a scoped setting through the existing settings override store, keyed by model id.",
+        "Each process caches overrides with a TTL, as the route rate table is cached today.",
+        "The pricer reads cached overrides per request instead of once per call.",
+        "The Providers page would edit through the settings routes, or the Settings screen would host the rates.",
+        "No new table or migration is needed."
+      ],
+      "tradeoffs": {
+        "pros": [
+          "No new table, reuses existing persistence and its cache.",
+          "Fewer database reads per pricing call."
+        ],
+        "cons": [
+          "Settings are scalar knobs; a rate triple with attribution and bounds fits poorly.",
+          "A TTL cache lets api and worker price the same edit differently for up to the TTL.",
+          "A per-request read lets one batch mix two rate versions."
+        ]
+      },
+      "whyRejected": [
+        "It weakens the cross-process freshness and per-batch consistency that MC5 asks for, for no material saving: the override table holds a few dozen rows.",
+        "Rate overrides would hide in the settings registry instead of beside the providers they relate to."
+      ]
+    }
+  ]
+}

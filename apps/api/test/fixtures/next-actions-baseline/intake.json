@@ -1,0 +1,42 @@
+{
+  "asking": {
+    "tool": "intake_answer",
+    "why": "The analyst asks q1: answer them (or intake_skip)."
+  },
+  "reading, live": null,
+  "reading, not live": {
+    "tool": "intake_rerun",
+    "why": "It is reading and nothing is running: run the analyst again."
+  },
+  "drafting, not live": {
+    "tool": "intake_rerun",
+    "why": "It is drafting and nothing is running: run the analyst again."
+  },
+  "submitted, proceed": {
+    "tool": "intake_approve",
+    "why": "Version 2 proposes 1 change request(s): approve it with that version."
+  },
+  "submitted, needs_epic": {
+    "tool": "intake_decide_shape",
+    "why": "The analyst suggests an Epic; the shape is the person’s call: `shape: one` keeps it as one change request and runs the analyst again, or intake_continue_as_epic goes on as an Epic."
+  },
+  "submitted, needs_epic, owner epic": {
+    "tool": "intake_continue_as_epic",
+    "why": "The owner decided an Epic: make the work item an Epic (convert_to_epic) and go on as one."
+  },
+  "submitted, reject": {
+    "tool": "intake_close",
+    "why": "The verdict is reject: close it, or intake_comment to ask the analyst again."
+  },
+  "approving": null,
+  "approved": null,
+  "closed": null,
+  "cancelled": {
+    "tool": "intake_restart",
+    "why": "It is cancelled: start a new one on its work item."
+  },
+  "failed": {
+    "tool": "intake_rerun",
+    "why": "Its last run failed (boom): run the analyst again, or intake_restart to start over."
+  }
+}

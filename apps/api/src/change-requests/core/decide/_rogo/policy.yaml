@@ -1,0 +1,13 @@
+functionalAreas: [decide]
+# Evidence: answers are advisory or shadow until a reviewed threshold acts
+# (rule.decision-model-never-sole-gate); a wrong answer costs a person ignoring it, but the state
+# sent leaves the box, so what is in it matters.
+# agent-loop/: Evidence: shadow — a wrong answer is never read; but the commands, the files written and the
+#   turn's text leave the box in the state sent, so what goes in it matters.
+# gate-ledger/: Evidence: shadow — a wrong answer is never read; but the delivery and the items leave the box in
+#   the state sent, so what goes in it matters.
+risk: medium
+files:
+  agent-loop/: { functionalAreas: [agent-loop] }
+  gate-ledger/: { functionalAreas: [gate-ledger] }
+  park-triage/: { functionalAreas: [park-triage] }

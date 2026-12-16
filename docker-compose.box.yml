@@ -1,0 +1,48 @@
+# Rogo's per-box stack: what belongs to the machine, not to one environment.
+#
+#   docker compose -f docker-compose.box.yml up -d        # from the box's prod checkout
+#
+# One per box, whatever environments the box runs (local, develop, prod, e2e — any of them, or
+# none). Its project is `rogo-box`, so `docker compose ls` on a box shows it beside only the
+# environments that really run there. A new per-box service goes here, never into an
+# environment's compose file. Read `_docs/environments.md`, "Disk on the box", first.
+#
+# Run it from the prod checkout (`_repos/rogo-mvp-prod`), like the host check: the edit clone
+# changes branch under it. After a change to anything it mounts, `up -d --force-recreate`.
+name: rogo-core-box
+
+services:
+  # The box janitor's Docker side (docker/janitor/janitor.sh; _docs/environments.md, "The
+  # janitor sidecar"). Every stack on the box shares this one daemon, so it runs once per box —
+  # as a container loop with the host's socket. A pass at start, then one every
+  # JANITOR_INTERVAL_SECONDS.
+  #
+  # It MAY remove only what its labels prove is Rogo's and disposable:
+  #   - exited containers labelled `rogo.stack` and `rogo.cr-id`, more than
+  #     JANITOR_EXITED_HOURS after they exited, that belong to no compose project;
+  #   - images labelled `rogo.stack` and `rogo.cr-id` that no container uses, created more than
+  #     max(JANITOR_IMAGE_DAYS, JANITOR_FAILED_GRACE_DAYS) days ago.
+  # It may NOT remove an unlabelled object, a base image, another project's object (nexus,
+  # ollama, …), a volume, a network, a stopped compose stack (previews included) or the build
+  # cache, and never prunes. It reads no CR status: a labelled object of an ended or failed CR is
+  # the per-stack leftover reaper's (apps/api/src/change-requests/core/cleanup/). Unlabelled
+  # `cr<N>-*` images, dangling volumes and the largest images are only reported, in its log.
+  #
+  # Knobs are optional, from the shell or a `.env` beside this file. JANITOR_MODE=report-only is
+  # the brake: each pass then logs what it would remove and removes nothing.
+  janitor:
+    image: docker:29.4.0-cli
+    restart: unless-stopped
+    environment:
+      JANITOR_MODE: "${JANITOR_MODE:-report-only}"
+      JANITOR_INTERVAL_SECONDS: "${JANITOR_INTERVAL_SECONDS:-86400}"
+      JANITOR_EXITED_HOURS: "${JANITOR_EXITED_HOURS:-24}"
+      JANITOR_IMAGE_DAYS: "${JANITOR_IMAGE_DAYS:-7}"
+      # Mirrors the reaper's workflow.leftoverReaperFailedGraceDays (CR_REAPER_FAILED_GRACE_DAYS).
+      JANITOR_FAILED_GRACE_DAYS: "${JANITOR_FAILED_GRACE_DAYS:-${CR_REAPER_FAILED_GRACE_DAYS:-7}}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker/janitor/janitor.sh:/janitor.sh:ro
+    entrypoint: ["/bin/sh", "/janitor.sh"]
+    # The docker CLI talks over the socket; the janitor needs no network.
+    network_mode: none

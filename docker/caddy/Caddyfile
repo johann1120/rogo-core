@@ -1,0 +1,29 @@
+# One origin for prod (production-deploy.md decision 3). Tailscale terminates
+# TLS and forwards `443 → 127.0.0.1:8080` (tailnet-only) plus the funnel path
+# for the GitHub webhook (decision 4) — Caddy itself speaks plain HTTP on the
+# compose network and never touches certificates.
+{
+	auto_https off
+}
+
+:8080 {
+	handle /api/* {
+		reverse_proxy api:4500
+	}
+
+	handle /socket.io/* {
+		reverse_proxy api:4500
+	}
+
+	handle /livez {
+		reverse_proxy api:4500
+	}
+
+	handle /health {
+		reverse_proxy api:4500
+	}
+
+	handle {
+		reverse_proxy web:3500
+	}
+}

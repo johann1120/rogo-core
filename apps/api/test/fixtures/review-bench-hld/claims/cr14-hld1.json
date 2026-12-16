@@ -1,0 +1,173 @@
+[
+  {
+    "id": "cr14-hld1-k01",
+    "kind": "area",
+    "statement": "The request pricer's folder is mapped to harnesses",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts"
+    },
+    "locators": ["design.md:291"],
+    "expected": "harnesses",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/_rogo/policy.yaml:20 `pricing/: { functionalAreas: [harnesses] }`"
+  },
+  {
+    "id": "cr14-hld1-k02",
+    "kind": "area",
+    "statement": "The models schemas folder's root maps to models",
+    "subject": {
+      "path": "packages/api-schemas/src/models/model-rates.ts"
+    },
+    "locators": ["design.md:295"],
+    "expected": "models",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "packages/api-schemas/src/models/_rogo/policy.yaml:3 `functionalAreas: [models]`; only model-uses.ts, provider.ts and subscription.ts are named apart"
+  },
+  {
+    "id": "cr14-hld1-k03",
+    "kind": "area",
+    "statement": "The assembled Prisma schema is the database area",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma"
+    },
+    "locators": ["design.md:293"],
+    "expected": "database",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/prisma/_rogo/policy.yaml:12 `schema.prisma: { functionalAreas: [database] }`"
+  },
+  {
+    "id": "cr14-hld1-k04",
+    "kind": "area",
+    "statement": "A migration lands in the migrations area",
+    "subject": {
+      "path": "apps/api/prisma/migrations/migration_lock.toml"
+    },
+    "locators": ["design.md:292"],
+    "expected": "migrations",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/prisma/_rogo/policy.yaml:11 `migrations/: { functionalAreas: [migrations] }`"
+  },
+  {
+    "id": "cr14-hld1-k05",
+    "kind": "area",
+    "statement": "The composition root is the shared area",
+    "subject": {
+      "path": "apps/api/src/infrastructure/wiring.ts"
+    },
+    "locators": ["design.md:294"],
+    "expected": "shared",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/infrastructure/_rogo/policy.yaml `functionalAreas: [shared]`"
+  },
+  {
+    "id": "cr14-hld1-k06",
+    "kind": "area",
+    "statement": "An api script lands in api-scripts",
+    "subject": {
+      "path": "apps/api/scripts/execute-activity.ts"
+    },
+    "locators": ["design.md:296"],
+    "expected": "api-scripts",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/scripts/_rogo/policy.yaml:3 `functionalAreas: [api-scripts]`"
+  },
+  {
+    "id": "cr14-hld1-k07",
+    "kind": "area",
+    "statement": "The api fixtures are the api test kit",
+    "subject": {
+      "path": "apps/api/test/fixtures/prior-outputs/cr-3/solution_architect.json"
+    },
+    "locators": ["design.md:298"],
+    "expected": "api-test-kit",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/test/fixtures/_rogo/policy.yaml `functionalAreas: [api-test-kit]`"
+  },
+  {
+    "id": "cr14-hld1-k08",
+    "kind": "area",
+    "statement": "The Providers routes are the providers area",
+    "subject": {
+      "path": "apps/api/src/models/features/providers/providers.routes.ts"
+    },
+    "locators": ["design.md:290"],
+    "expected": "providers",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/models/_rogo/policy.yaml:22 `features/providers/providers.routes.ts: { functionalAreas: [providers] }`"
+  },
+  {
+    "id": "cr14-hld1-k09",
+    "kind": "area",
+    "statement": "The ACP shared runner is the acp area",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts"
+    },
+    "locators": ["design.md:300"],
+    "expected": "acp",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/src/agent-execution/infrastructure/agents/_rogo/policy.yaml:12 `harnesses/acp/: { functionalAreas: [acp] }`"
+  },
+  {
+    "id": "cr14-hld1-k10",
+    "kind": "area",
+    "statement": "The cross-domain baseline specs are cross-domain-specs",
+    "subject": {
+      "path": "apps/api/test/unit/cost-baseline.spec.ts"
+    },
+    "locators": ["design.md:297"],
+    "expected": "cross-domain-specs",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/api/test/unit/_rogo/policy.yaml:3 `functionalAreas: [cross-domain-specs]` (the file is new: the lookup of its path)"
+  },
+  {
+    "id": "cr14-hld1-k11",
+    "kind": "area",
+    "statement": "A spec beside the change request page's overview is cr-page",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/CrLiveView.overview.spec.tsx"
+    },
+    "locators": ["design.md:299"],
+    "expected": "cr-page",
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "apps/web/src/change-requests/_rogo/policy.yaml:8 `components/: { functionalAreas: [cr-page] }`; no deeper entry names CrLiveView.overview.spec.tsx"
+  },
+  {
+    "id": "cr14-hld1-k12",
+    "kind": "exists",
+    "statement": "The request pricer already receives authMode",
+    "subject": {
+      "path": "apps/api/src/models/core/ports/ModelRequestPricer.port.ts",
+      "symbol": "authMode"
+    },
+    "locators": ["design.md:88"],
+    "expected": true,
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "ModelRequestPricer.port.ts:25 `readonly authMode: ProfileAuthMode | null;`"
+  },
+  {
+    "id": "cr14-hld1-k13",
+    "kind": "exists",
+    "statement": "Who edited comes from the verified actor through actorOf(req)",
+    "subject": {
+      "path": "apps/api/src/platform/features/middleware/actor.ts",
+      "symbol": "actorOf"
+    },
+    "locators": ["design.md:154"],
+    "expected": true,
+    "label": true,
+    "findingIds": [],
+    "confirmedBy": "actor.ts:59 `export function actorOf(req: Request): Actor {`"
+  }
+]

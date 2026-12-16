@@ -1,0 +1,20 @@
+# Defines `looking-back-on-runs`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/run-retrospectives` sorts before its
+# infrastructure, features and web folders.
+functionalArea: looking-back-on-runs
+name: Looking back on runs
+purpose: >
+  The Run Retrospective Service: standard retrospectives of a change request's run — what in the
+  workflow can be improved, where the cost went — run through the Run Analysis Service and kept
+  with the change request. Each has a synopsis and findings citing the record and the code;
+  people and bots ask follow-up questions in it, bots propose work items for findings, and a
+  person decides.
+features:
+  - "Retrospectives run by themselves when a change request completes, one at a time"
+  - "Offered on a failed or cancelled change request; any type by hand, any time"
+  - "Follow-up questions from people and bots, each answer kept in order"
+  - "Bots propose; a person accepts (Tech debt filed or the accepted item linked) or says not now"
+  - "A feed of what changed, for bots"
+# Evidence: models read every transcript of the customer's runs through the analysis service,
+# and an accept files a work item in the customer's backlog (`rule.retrospectives-never-file-work`).
+risk: medium

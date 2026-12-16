@@ -1,0 +1,20 @@
+# Defines `tracking-the-work`. The compiler picks the shallowest folder naming
+# an id, alphabetically first at equal depth: `core/work-items` sorts
+# before `features/work-items`.
+functionalArea: tracking-the-work
+name: Tracking the work
+purpose: >
+  Work items: the Initiatives, Epics, Requests, Bugs and Tech debt a
+  customer wants done, kept as work items in one list, before any of them
+  becomes a change request. Its own line (R44): its own tables in the Postgres
+  schema `work_items`, reading org data and code maps only through its ports.
+features:
+  - "Adding, editing and deleting Initiatives, Epics, Requests, Bugs and Tech debt"
+  - "One list of a customer's work items, grouped by kind, with filters"
+  - "Numbers like B-17 that find a work item on their own"
+  - "Canceling a work item that will not be done, with the reason"
+  - "Which change requests a work item has, in an Epic's order, and an Epic's plan"
+  - "Making a Request, a Bug or Tech debt an Epic when it needs several change requests"
+# Evidence: its own schema and routes, reached by nothing else in the api
+# (the `work-items-not-imported` depcruise rule), so a mistake here stays here.
+risk: low

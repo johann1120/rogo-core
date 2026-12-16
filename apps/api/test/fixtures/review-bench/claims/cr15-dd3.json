@@ -1,0 +1,323 @@
+[
+  {
+    "id": "cr15-dd3-k01",
+    "kind": "exists",
+    "statement": "A record Codex flushes after a drive's final read is priced by the next resumed drive, because it sits above that drive's baseline",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "baselineOf"
+    },
+    "locators": ["detailed-design.md:235"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr15-r3-c1"],
+    "confirmedBy": "AcpHeadlessRunner.ts:715-720 baselineOf re-reads the current rollout (recordedSessionFor) and takes Math.max of its indices; :1546 sinceBaseline keeps only `r.index > since` — a record completed before the next drive opens is in that baseline and is dropped. AcpSession.ts:555-557 readBaseline and :534 recordedRequests apply the same rule"
+  },
+  {
+    "id": "cr15-dd3-k02",
+    "kind": "fields",
+    "statement": "harness.run.error (AcpHeadlessRunner.logRunError) carries the runLogFields (model, attempt, purpose, activityType), err, provider, model, errorClass and sessionId, and no top-level reason",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:177"],
+    "expected": [
+      "model",
+      "attempt",
+      "purpose",
+      "activityType",
+      "err",
+      "provider",
+      "errorClass",
+      "sessionId"
+    ],
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:1123-1138 logRunError — `...runLog, err, provider, model, errorClass, sessionId`, no reason; :1844-1851 runLogFields — model, attempt, purpose?, activityType?"
+  },
+  {
+    "id": "cr15-dd3-k03",
+    "kind": "doc_fact",
+    "statement": "The one Grafana rule on harness.run.error counts lines matching \"errorClass\":\"(rate_limited|exhausted)\" or a bare 429",
+    "subject": {
+      "path": "docker/grafana/provisioning/alerting/harness.yaml",
+      "symbol": "harness.run.error"
+    },
+    "locators": ["detailed-design.md:178"],
+    "expected": "|= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429`",
+    "label": true,
+    "confirmedBy": "harness.yaml:60 `sum(count_over_time({stack=\"rogo\", service=~\"worker.*|api\"} |= \"harness.run.error\" |~ `\"errorClass\":\"(rate_limited|exhausted)\"|429` [15m]))`"
+  },
+  {
+    "id": "cr15-dd3-k04",
+    "kind": "fields",
+    "statement": "acp.session.boot_failed and acp.session.prompt_failed each carry err plus logFields(): harness, model, sessionId, and correlationId / ticketId when set",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+      "symbol": "logFields"
+    },
+    "locators": ["detailed-design.md:179"],
+    "expected": ["err", "harness", "model", "sessionId", "correlationId", "ticketId"],
+    "label": true,
+    "confirmedBy": "AcpSession.ts:337 `{ err: error, ...this.logFields() }, 'acp.session.boot_failed'`; :441 same for 'acp.session.prompt_failed'; :695-703 logFields returns harness, model, sessionId, correlationId?, ticketId?"
+  },
+  {
+    "id": "cr15-dd3-k05",
+    "kind": "command",
+    "statement": "pnpm harness:smoke needs --model for Codex: harness-smoke.ts defaults a model only for dsh",
+    "subject": {
+      "path": "apps/api/scripts/harness-smoke.ts",
+      "symbol": "--model"
+    },
+    "locators": ["detailed-design.md:187"],
+    "expected": {
+      "script": "harness:smoke",
+      "flag": "--model"
+    },
+    "label": true,
+    "confirmedBy": "harness-smoke.ts:47 `const model = values.model ?? (harness === 'dsh' ? defaultDshModel() : undefined);` :49 throws \"--model is required for harness '${harness}'\"; package.json:72 defines harness:smoke"
+  },
+  {
+    "id": "cr15-dd3-k06",
+    "kind": "exists",
+    "statement": "The harness smoke runs one no-tool PONG prompt straight through runner.run (harness-turn.ts), with no BaseAgent, pricing or trace persistence",
+    "subject": {
+      "path": "apps/api/scripts/harness-turn.ts",
+      "symbol": "runPongTurn"
+    },
+    "locators": ["detailed-design.md:187"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "harness-turn.ts:19 PONG_PROMPT 'Reply with exactly the word PONG … Do not call any tool.'; :39-43 runPongTurn → getHeadlessRunner(...) → runner.run({ prompt: PONG_PROMPT, … })"
+  },
+  {
+    "id": "cr15-dd3-k07",
+    "kind": "setting",
+    "statement": "workflow.agentStep.maximumAttempts defaults to 1",
+    "subject": {
+      "path": "apps/api/src/platform/core/domain/settings/workflow.ts",
+      "symbol": "workflow.agentStep.maximumAttempts"
+    },
+    "locators": ["detailed-design.md:213"],
+    "expected": 1,
+    "label": true,
+    "confirmedBy": "workflow.ts:188 `key: 'workflow.agentStep.maximumAttempts'`, :193 `default: 1`"
+  },
+  {
+    "id": "cr15-dd3-k08",
+    "kind": "order",
+    "statement": "recordAgentTrace writes the requests (recordRequests) before the turns (recordTurns)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts",
+      "symbol": "recordAgentTrace"
+    },
+    "locators": ["detailed-design.md:217"],
+    "expected": ["recordRequests", "recordTurns"],
+    "label": true,
+    "confirmedBy": "recordAgentTrace.ts:94 `await recordRequests(input.agentSessionId, owner, input);` then :107 `await getAgentTraceRepository().recordTurns({`"
+  },
+  {
+    "id": "cr15-dd3-k09",
+    "kind": "exists",
+    "statement": "Each trace write catches and logs its own error and never rethrows: agent_trace.requests.persist.failed and agent_trace.persist.failed",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/trace/recordAgentTrace.ts",
+      "symbol": "agent_trace.requests.persist.failed"
+    },
+    "locators": ["detailed-design.md:217"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "recordAgentTrace.ts:226-233 catch → getLogger().error({…, err}, 'agent_trace.requests.persist.failed') with no rethrow; :113-120 catch → 'agent_trace.persist.failed'"
+  },
+  {
+    "id": "cr15-dd3-k10",
+    "kind": "order",
+    "statement": "Headless: BaseAgent files the session row with its cost (tracker.endSession) before ActivityExecutor.persistAgentTrace records the requests",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "symbol": "tracker.endSession"
+    },
+    "locators": ["detailed-design.md:218"],
+    "expected": ["tracker.endSession", "persistAgentTrace"],
+    "label": true,
+    "confirmedBy": "base-agent.ts:130 withPricedSession, :137 `await tracker.endSession(...)` inside BaseAgent.execute; activity-executor.ts:1408/1431 call persistAgentTrace after execute returns, :1596 `recordAgentTrace({`"
+  },
+  {
+    "id": "cr15-dd3-k11",
+    "kind": "order",
+    "statement": "A thrown run files its session as failed (base-agent.ts:96) and then writes its partial through recordFailedRun (base-agent.ts:113)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "symbol": "recordFailedRun"
+    },
+    "locators": ["detailed-design.md:218"],
+    "expected": ["tracker.endSession", "recordFailedRun"],
+    "label": true,
+    "confirmedBy": "base-agent.ts:96-97 `await tracker.endSession(session.id, { status: 'failed', …`, then :113 `await recordFailedRun(session.id, context, partial, …)`"
+  },
+  {
+    "id": "cr15-dd3-k12",
+    "kind": "order",
+    "statement": "Hosted: FeatureRunRecorder.finish writes the trace (recordAgentTrace) before it files the session row (endSession)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "symbol": "finish"
+    },
+    "locators": ["detailed-design.md:225"],
+    "expected": ["recordAgentTrace", "endSession"],
+    "label": true,
+    "confirmedBy": "feature-run-recorder.ts:86 `await recordAgentTrace({`, :99 `await getSessionTracker().endSession(agentSessionId, {`"
+  },
+  {
+    "id": "cr15-dd3-k13",
+    "kind": "exists",
+    "statement": "FeatureRunRecorder runs once: a finished flag stops a second finish",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "symbol": "finished"
+    },
+    "locators": ["detailed-design.md:229"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "feature-run-recorder.ts:49 `private finished = false;`, :68 `if (this.finished) return;`, :69 `this.finished = true;`"
+  },
+  {
+    "id": "cr15-dd3-k14",
+    "kind": "setting",
+    "statement": "workflow.agentStep.startToCloseTimeoutMs defaults to 7 200 000 ms (range 30 min to 24 h)",
+    "subject": {
+      "path": "apps/api/src/platform/core/domain/settings/workflow.ts",
+      "symbol": "workflow.agentStep.startToCloseTimeoutMs"
+    },
+    "locators": ["detailed-design.md:232"],
+    "expected": 7200000,
+    "label": true,
+    "confirmedBy": "workflow.ts:93 key, :100 `default: 7_200_000`, :101 `min: 1_800_000`, :102 `max: 86_400_000`"
+  },
+  {
+    "id": "cr15-dd3-k15",
+    "kind": "setting",
+    "statement": "workflow.agentStep.heartbeatTimeoutMs defaults to 90 000 ms",
+    "subject": {
+      "path": "apps/api/src/platform/core/domain/settings/workflow.ts",
+      "symbol": "workflow.agentStep.heartbeatTimeoutMs"
+    },
+    "locators": ["detailed-design.md:232"],
+    "expected": 90000,
+    "label": true,
+    "confirmedBy": "workflow.ts:108 key, :116 `default: 90_000`"
+  },
+  {
+    "id": "cr15-dd3-k16",
+    "kind": "exists",
+    "statement": "Both agent-step timeouts are frozen when the change request starts and applied to the agent-step activity (v9-workflow.ts:92-93)",
+    "subject": {
+      "path": "apps/api/src/change-requests/infrastructure/temporal/workflows/v9-workflow.ts",
+      "symbol": "AGENT_STEP_START_TO_CLOSE_TIMEOUT_MS"
+    },
+    "locators": ["detailed-design.md:232"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "v9-workflow.ts:92 `startToCloseTimeout: frozenValue(settings, AGENT_STEP_START_TO_CLOSE_TIMEOUT_MS)`, :93 `heartbeatTimeout: frozenValue(settings, AGENT_STEP_HEARTBEAT_TIMEOUT_MS)`"
+  },
+  {
+    "id": "cr15-dd3-k17",
+    "kind": "exists",
+    "statement": "HostedSessions launches recorder.finish fire-and-forget (void entry.recorder?.finish(...)) after close() or onClosed(), outside any activity",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/HostedSessions.ts",
+      "symbol": "recorder?.finish"
+    },
+    "locators": ["detailed-design.md:233"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "HostedSessions.ts:753 `void entry.recorder?.finish(session, result);` and :800 `void entry.recorder?.finish(entry.session);`"
+  },
+  {
+    "id": "cr15-dd3-k18",
+    "kind": "exists",
+    "statement": "model_requests rows are deleted by foreign-key cascade when their agent_sessions or activity_records row is deleted",
+    "subject": {
+      "path": "apps/api/prisma/schema.prisma",
+      "symbol": "ModelRequest.agentSession"
+    },
+    "locators": ["detailed-design.md:243"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "schema.prisma:1412 `agentSession AgentSession @relation(... onDelete: Cascade)`, :1413 `activityRecord ActivityRecord? @relation(... onDelete: Cascade)`"
+  },
+  {
+    "id": "cr15-dd3-k19",
+    "kind": "exists",
+    "statement": "Trace retention (deleteOlderThan) deletes agent_turns only, never model_requests",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/data/prisma/PrismaAgentTraceRepository.ts",
+      "symbol": "deleteOlderThan"
+    },
+    "locators": ["detailed-design.md:243"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "PrismaAgentTraceRepository.ts:216 `async deleteOlderThan(before: Date)`, :219 `DELETE FROM agent_execution.agent_turns t` — the only statement"
+  },
+  {
+    "id": "cr15-dd3-k20",
+    "kind": "order",
+    "statement": "harness.run.end is written in AcpHeadlessRunner.run's finally, before the runner returns and so before BaseAgent prices the requests (agent.requests.priced)",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts",
+      "symbol": "harness.run.end"
+    },
+    "locators": ["detailed-design.md:254"],
+    "expected": ["harness.run.end", "agent.requests.priced"],
+    "label": true,
+    "confirmedBy": "AcpHeadlessRunner.ts:600 `} finally {`, :602-608 logger.info(runEndFields(...), 'harness.run.end') inside run(); base-agent.ts:130 withPricedSession (→ priceRun, price-run.ts:65 'agent.requests.priced') runs after the runner returned"
+  },
+  {
+    "id": "cr15-dd3-k21",
+    "kind": "fields",
+    "statement": "agent.requests.priced (priceRun) carries route, requests, charged, estimated, free, unpriced, costUsd and durationMs",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+      "symbol": "agent.requests.priced"
+    },
+    "locators": ["detailed-design.md:255"],
+    "expected": [
+      "route",
+      "requests",
+      "charged",
+      "estimated",
+      "free",
+      "unpriced",
+      "costUsd",
+      "durationMs"
+    ],
+    "label": true,
+    "confirmedBy": "price-run.ts:54-65 log.info({ route, requests, charged, estimated, free, unpriced, costUsd, durationMs }, 'agent.requests.priced')"
+  },
+  {
+    "id": "cr15-dd3-k22",
+    "kind": "exists",
+    "statement": "A thrown headless run logs agent.session.end.failed (base-agent.ts:83); agent.session.end is on the return path only",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+      "symbol": "agent.session.end.failed"
+    },
+    "locators": ["detailed-design.md:258"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "base-agent.ts:81-83 log.error({ sessionId, durationMs, err, failure }, 'agent.session.end.failed') in the catch; :154 'agent.session.end' after the success-path endSession"
+  },
+  {
+    "id": "cr15-dd3-k23",
+    "kind": "doc_fact",
+    "statement": "Loki retention is 30 days on prod and 72 h elsewhere",
+    "subject": {
+      "path": "_docs/observability-framework.md",
+      "symbol": "LOKI_RETENTION_PERIOD"
+    },
+    "locators": ["detailed-design.md:246"],
+    "expected": "| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |",
+    "label": true,
+    "confirmedBy": "_docs/observability-framework.md:41 `| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |`"
+  }
+]

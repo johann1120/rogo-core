@@ -1,0 +1,219 @@
+[
+  {
+    "id": "cr10-dd1-k01",
+    "kind": "exists",
+    "statement": "Browser errors in the watch view (the separate window at /conversations/<id>) reach the existing browser error reporting",
+    "subject": {
+      "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+      "symbol": "ClientHealthReporter"
+    },
+    "locators": ["detailed-design.md:145"],
+    "expected": true,
+    "label": false,
+    "findingIds": ["cr10-r1-c1"],
+    "confirmedBy": "apps/web/app/(authed)/layout.tsx:59 is the only mount of `<ClientHealthReporter …/>` (`git grep ClientHealthReporter 32f67c1d -- apps/web/app` finds only that file); the window route apps/web/app/(agent-execution)/conversations/[id]/ (layout.tsx, page.tsx) and apps/web/app/layout.tsx do not mount it"
+  },
+  {
+    "id": "cr10-dd1-k02",
+    "kind": "exists",
+    "statement": "usePopOut opens the chat window named rogo-conversation-<id>",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+      "symbol": "usePopOut"
+    },
+    "locators": ["detailed-design.md:224", "detailed-design.md:67"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "popout.ts:117 `export function usePopOut(conversationId: string | null): PopOut {`; :138-140 `globalThis.open(conversationPopOutPath(conversationId), `rogo-conversation-${conversationId}`, …)`"
+  },
+  {
+    "id": "cr10-dd1-k03",
+    "kind": "exists",
+    "statement": "readPlacement reads the remembered window geometry from localStorage with a sanitised fallback",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+      "symbol": "readPlacement"
+    },
+    "locators": ["detailed-design.md:225"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "popout.ts:40 `function readPlacement(): Placement {`, :42 `globalThis.localStorage.getItem(PLACEMENT_KEY)`, :43 `return DEFAULT_PLACEMENT`"
+  },
+  {
+    "id": "cr10-dd1-k04",
+    "kind": "exists",
+    "statement": "writePlacement stores the child window's geometry, on pagehide",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.ts",
+      "symbol": "writePlacement"
+    },
+    "locators": ["detailed-design.md:226"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "popout.ts:66 `function writePlacement(child: Window)`, :68 `localStorage.setItem(PLACEMENT_KEY, …outerWidth…)`; :154 `child.addEventListener('pagehide', …)`"
+  },
+  {
+    "id": "cr10-dd1-k05",
+    "kind": "exists",
+    "statement": "Dialog's size map has a 'full' width",
+    "subject": {
+      "path": "apps/web/src/shared/components/ui/dialog.tsx",
+      "symbol": "SIZE_CLASS"
+    },
+    "locators": ["detailed-design.md:242"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "dialog.tsx:23 `const SIZE_CLASS = {`, :27 `full: 'w-[96vw] max-w-[96vw]'`"
+  },
+  {
+    "id": "cr10-dd1-k06",
+    "kind": "exists",
+    "statement": "Dialog's body is `max-h-[calc(90vh-2.75rem)] overflow-auto p-4`",
+    "subject": {
+      "path": "apps/web/src/shared/components/ui/dialog.tsx",
+      "symbol": "Dialog"
+    },
+    "locators": ["detailed-design.md:51"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "dialog.tsx:131 `<div className=\"max-h-[calc(90vh-2.75rem)] overflow-auto p-4\">{children}</div>`"
+  },
+  {
+    "id": "cr10-dd1-k07",
+    "kind": "exists",
+    "statement": "StepInPanel's conversationId falls back to offer?.conversationId",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx",
+      "symbol": "conversationId"
+    },
+    "locators": ["detailed-design.md:262", "detailed-design.md:21"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "StepInPanel.tsx:101-104 `const conversationId = (… state.stepIn.conversationId) ?? offer?.conversationId ?? null;`"
+  },
+  {
+    "id": "cr10-dd1-k08",
+    "kind": "exists",
+    "statement": "runThreadKey builds the step:<id> session key StepChat already uses",
+    "subject": {
+      "path": "apps/web/src/change-requests/lib/runThreadClient.ts",
+      "symbol": "runThreadKey"
+    },
+    "locators": ["detailed-design.md:276"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "runThreadClient.ts:15-16 `export function runThreadKey(conversationId) { return `step:${conversationId}`; }`; StepChat.tsx:31 `sessionKey: runThreadKey(conversationId)`"
+  },
+  {
+    "id": "cr10-dd1-k09",
+    "kind": "exists",
+    "statement": "Nothing but RunThread uses runThreadSource",
+    "subject": {
+      "path": "apps/web/src/change-requests/lib/runThreadClient.ts",
+      "symbol": "runThreadSource"
+    },
+    "locators": ["detailed-design.md:81"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "`git grep -n runThreadSource 32f67c1d -- apps/web` outside runThreadClient.ts: only RunThread.tsx:15 (import) and :31"
+  },
+  {
+    "id": "cr10-dd1-k10",
+    "kind": "fields",
+    "statement": "Conversation's baseRow mounts QuestionSet, PermissionAsk and ApprovalCard (and a retry on a failed owner message) for items",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx",
+      "symbol": "baseRow"
+    },
+    "locators": ["detailed-design.md:166"],
+    "expected": ["QuestionSet", "PermissionAsk", "ApprovalCard"],
+    "label": true,
+    "confirmedBy": "Conversation.tsx:184 `const baseRow = (item: TimelineItem)`, :188 `<QuestionSet`, :204 `<PermissionAsk`, :210 `<ApprovalCard`, :224-227 `<OwnerMessage … onRetry=`"
+  },
+  {
+    "id": "cr10-dd1-k11",
+    "kind": "order",
+    "statement": "The conversation page reads the conversation (pageRead) before the cr_step ticket lookup, which comes before popOutOf",
+    "subject": {
+      "path": "apps/web/app/(agent-execution)/conversations/[id]/page.tsx",
+      "symbol": "ConversationPopOutPage"
+    },
+    "locators": ["detailed-design.md:69"],
+    "expected": ["pageRead", "cr_step ticket lookup"],
+    "label": true,
+    "confirmedBy": "page.tsx:45 `const read = await pageRead(`, :54-56 `if (conversation.purpose === 'cr_step') { const ticket = await pageRead(serverFetch<TicketLookup>(`/api/interactive-tickets/${path}/context`)`, :74 `{popOutOf(conversation)}`"
+  },
+  {
+    "id": "cr10-dd1-k12",
+    "kind": "exists",
+    "statement": "The repository already tests a server page with app/(agent-execution)/sessions/[ticketId]/page.spec.tsx",
+    "subject": {
+      "path": "apps/web/app/(agent-execution)/sessions/[ticketId]/page.spec.tsx"
+    },
+    "locators": ["detailed-design.md:19"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "`git ls-tree 32f67c1d \"apps/web/app/(agent-execution)/sessions/[ticketId]/\"` lists page.spec.tsx beside page.tsx"
+  },
+  {
+    "id": "cr10-dd1-k13",
+    "kind": "area",
+    "statement": "popout.ts lands in the sessions functional area",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/agent-session/popout.ts"
+    },
+    "locators": ["detailed-design.md:124"],
+    "expected": "sessions",
+    "label": true,
+    "confirmedBy": "apps/web/src/agent-execution/_rogo/policy.yaml:6 `components/agent-session/: { functionalAreas: [sessions] }`"
+  },
+  {
+    "id": "cr10-dd1-k14",
+    "kind": "area",
+    "statement": "The conversation components (Conversation.tsx and its siblings) land in the conversations functional area",
+    "subject": {
+      "path": "apps/web/src/agent-execution/components/conversation/Conversation.tsx"
+    },
+    "locators": ["detailed-design.md:122"],
+    "expected": "conversations",
+    "label": true,
+    "confirmedBy": "apps/web/src/agent-execution/_rogo/policy.yaml:8 `components/conversation/: { functionalAreas: [conversations] }`"
+  },
+  {
+    "id": "cr10-dd1-k15",
+    "kind": "area",
+    "statement": "dialog.tsx lands in the primitives functional area",
+    "subject": {
+      "path": "apps/web/src/shared/components/ui/dialog.tsx"
+    },
+    "locators": ["detailed-design.md:125"],
+    "expected": "primitives",
+    "label": true,
+    "confirmedBy": "apps/web/src/shared/_rogo/policy.yaml:8 `components/: { functionalAreas: [primitives] }` (no deeper entry for components/ui/)"
+  },
+  {
+    "id": "cr10-dd1-k16",
+    "kind": "area",
+    "statement": "StepInPanel and runThreadClient.ts land in cr-page (the change-requests policy's components/ and lib/ entries)",
+    "subject": {
+      "path": "apps/web/src/change-requests/components/cr-detail/step-in/StepInPanel.tsx"
+    },
+    "locators": ["detailed-design.md:123"],
+    "expected": "cr-page",
+    "label": true,
+    "confirmedBy": "apps/web/src/change-requests/_rogo/policy.yaml:8 `components/: { functionalAreas: [cr-page] }` and :78 `lib/: { functionalAreas: [cr-page] }`; no entry names step-in/ or runThreadClient.ts"
+  },
+  {
+    "id": "cr10-dd1-k17",
+    "kind": "doc_fact",
+    "statement": "Loki retention is 30 days on prod and 72 h on local, develop and e2e",
+    "subject": {
+      "path": "_docs/observability-framework.md",
+      "symbol": "LOKI_RETENTION_PERIOD"
+    },
+    "locators": ["detailed-design.md:147"],
+    "expected": "| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |",
+    "label": true,
+    "confirmedBy": "_docs/observability-framework.md:41 `| Loki (`LOKI_RETENTION_PERIOD`) | 30 days | 72 h | 72 h |`, :42 the same for Tempo"
+  }
+]

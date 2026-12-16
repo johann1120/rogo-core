@@ -1,0 +1,15 @@
+# Defines the `change-requests` area, the PARENT of the five pipeline stages.
+# It lives here because the compiler takes the shallowest folder naming an id
+# and, at equal depth, the alphabetically first — and `apps/api/src/features/
+# change-requests` sorts before the web folders that join it.
+functionalArea: change-requests
+name: Change requests
+purpose: >
+  The unit of work. One request against one repository, from filed to shipped,
+  with the pipeline that moves it, the documents each step wrote and the record
+  of every decision taken on the way.
+features:
+  - "Filing a change against a repository and following it through to a merged pull request"
+  - "The change request list, its detail page, and a live view of the step it is on now"
+  - "Cancelling, re-running or re-scoping a change that has gone the wrong way"
+  - "Every step's documents, gates and decisions kept against the change that produced them"

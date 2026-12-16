@@ -1,0 +1,15 @@
+# The `work-tracking` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [work-tracking]
+files:
+  attachments.spec.ts: { functionalAreas: [attachments] }
+  carried-section.spec.ts: { functionalAreas: [work-order] }
+  target-chat-form.spec.ts: { functionalAreas: [target-chat] }
+  target-chat-service.spec.ts: { functionalAreas: [target-chat] }
+  work-chain-order.spec.ts: { functionalAreas: [work-order] }
+  work-chain-readiness.spec.ts: { functionalAreas: [work-order] }
+  work-item-chat-tools.spec.ts: { functionalAreas: [target-chat] }
+  work-items-convert-to-epic.spec.ts: { functionalAreas: [work-items] }
+  work-items-links.spec.ts: { functionalAreas: [work-items] }
+  work-items-signal.spec.ts: { functionalAreas: [work-order] }
+  work-items-validation.spec.ts: { functionalAreas: [work-items] }

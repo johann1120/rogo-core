@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.shyfox.rogo.host-check</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@SOURCE_ROOT@/shyfox/rogo/_repos/rogo-mvp-prod/scripts/box-janitor/rogo-host-check</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd's PATH has no docker: OrbStack's CLI is /usr/local/bin/docker -->
+    <key>PATH</key>
+    <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>9</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/dev/null</string>
+  <!-- only a failure to start lands here; the script's own record is host-check.log -->
+  <key>StandardErrorPath</key>
+  <string>@SOURCE_ROOT@/shyfox/rogo/_prod/data/host-check/launchd.err</string>
+</dict>
+</plist>

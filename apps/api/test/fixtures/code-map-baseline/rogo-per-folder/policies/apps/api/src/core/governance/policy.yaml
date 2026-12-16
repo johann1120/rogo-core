@@ -1,0 +1,17 @@
+# Defines `telling-rogo-your-rules`.
+functionalArea: telling-rogo-your-rules
+name: Telling Rogo your rules
+purpose: >
+  What a target repository authors under `_rogo/` to govern Rogo - its code map
+  of functional areas and the rules for touching each folder, the control
+  documents a step is held to, and the design decisions it must not contradict.
+features:
+  - "A code map - the functional areas of your repository, and the rules for touching each folder"
+  - "Control documents delivered into a step's prompt, with the change held to them"
+  - "Design decisions recorded in your repository and read back on the next change"
+  - "Read scope - naming the files a step should read, before it starts reading"
+# Evidence: every target repository authors `_rogo/` against these schemas, so a
+# shape change breaks repositories outside this one — that is what
+# contractSurface means.
+contractSurface: true
+risk: medium

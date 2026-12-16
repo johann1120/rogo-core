@@ -1,0 +1,1937 @@
+{
+  "id": "9efa1a19-3f58-4481-8aa9-7f50ab367641",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "solution_architect",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "panel": {
+      "key": "m2",
+      "role": "member"
+    },
+    "phaseId": null,
+    "stepKey": "default-cr-2--solution_architect~m2/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1
+    },
+    "activityType": "solution_architect",
+    "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47"
+  },
+  "outputData": {
+    "depth": "full",
+    "shape": "structured",
+    "payload": {
+      "depth": "full",
+      "goals": [
+        "Return one request per valid Grok usage turn through recorded-session accounting.",
+        "Preserve valid reported subscription estimates in all existing pricing callers.",
+        "Retain useful partial detail without allowing a subset sum to read as complete session cost."
+      ],
+      "risks": [
+        {
+          "id": "K1",
+          "risk": "Fallback subset results could attach to the wrong original request or broaden preservation beyond valid subscription estimates.",
+          "owner": "design",
+          "trigger": "The detailed positional merge or preservation predicate is not established.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "Keep original positions and require authentication, provenance and value validity together."
+        },
+        {
+          "id": "K2",
+          "risk": "The pinned runtime may lack the required four-turn evidence or may encode counters differently from current expectations.",
+          "owner": "design",
+          "trigger": "The real fixture is unavailable or contradicts a proposed mapping.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "Block detailed mapping approval until D3 is resolved and retain unsupported attribution as unknown."
+        },
+        {
+          "id": "K3",
+          "risk": "Skipped turns, unavailable totals or overflow could produce a plausible but incomplete session sum.",
+          "owner": "design",
+          "trigger": "Accounting completeness is lost or a numeric value cannot be represented safely.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "Propagate explicit incompleteness and preserve only the independent whole-run fallback."
+        },
+        {
+          "id": "K4",
+          "risk": "New request rows and estimates remain after rollback, alongside intentional partial trace states.",
+          "owner": "operator",
+          "trigger": "Producer rollback or interruption between existing persistence writes.",
+          "accepted": true,
+          "severity": "medium",
+          "mitigation": "Keep historical facts and accepted cascaded deletion without backfill, repricing, reconciliation or a new retry."
+        },
+        {
+          "id": "K5",
+          "risk": "Headless partial failures, segment pricing or feature-hosted completion could drop completeness or overwrite reports.",
+          "owner": "design",
+          "trigger": "Any existing result transformation or final-pricing caller fails to carry accounting metadata.",
+          "accepted": false,
+          "severity": "high",
+          "mitigation": "Detailed failure-mode work must cover every existing propagation path and preserve accepted null-timing semantics."
+        }
+      ],
+      "context": [
+        "Grok currently returns session totals without requests, and shared final pricing overwrites request prices.",
+        "The owner requires non-zero reported ticks to count as estimated USD and zero or absent ticks to use subscription fallback pricing.",
+        "The existing recorded-session boundary already serves shared ACP headless and hosted consumers.",
+        "The checked-in example has no populated turns, so real four-turn evidence remains a detailed-design prerequisite.",
+        "New request rows and reported costs survive a code revert in existing storage."
+      ],
+      "altitude": "high",
+      "approach": {
+        "summary": [
+          "Return Grok turn requests and preserve their valid subscription estimates before pricing the remaining requests.",
+          "Carry request-accounting completeness through both recording paths so partial detail cannot become a complete session sum.",
+          "Require real four-turn evidence before approving the detailed turn mapping."
+        ],
+        "diagrams": [],
+        "narrative": "### Turn mapping\nThe existing evidence establishes an envelope with a session identifier, update time, session counters and a turns array. The checked-in example has no turns. No populated-turn field names, model field, prompt identifier, timestamp semantics or tick encoding have yet been established. D3 is a prerequisite for detailed-design approval: obtain a scrubbed four-turn usage.json from a local run of the pinned Grok runtime and settle those facts before implementing the mapping. This design does not claim that a recording has been captured.\n\nEmit one request per supported valid turn in array order. Request indices are the original one-based array positions, so skipping a bad entry leaves a gap and does not renumber later requests. Distinct array entries remain distinct even when their counters match. Prompt indices follow first-seen observed prompt identity, with zero for unknown identity under D4. A model comes only from context demonstrably applicable to that turn. A final session model must not be retrospectively assigned to earlier turns. Requested and answered models remain distinct where the evidence distinguishes them.\n\nProvider, response identity, stop reason, error and timestamps remain null when unavailable. Starts and first-token times require actual corresponding observations. An end time requires a turn completion observation, not the file update time. Missing tool-call detail remains an empty list and unreported retries use the existing zero convention. Neither convention claims measured absence. Null-start requests retain counts, tokens, costs and after-submit counts but contribute no model interval, wait or overlap, following the accepted timing decision.\n\nThe fixture must establish whether input includes cached reads. When it does, uncached input is inclusive input minus cached reads. Otherwise map the observed counters according to their demonstrated meaning. Output and any reasoning already included in output are counted once. Counters must be finite, nonnegative safe integers, with cached reads no greater than inclusive input and sums remaining safe. Missing required counters are unknown, not fabricated zeros.\n\n### Reader failures\nRead and parse one snapshot of the existing record. A missing file is normal absence. Other read failures retain the existing warning and absence fallback. Invalid or truncated JSON yields no parsed result with a bounded diagnostic, without substring recovery or a polling retry. Validate session totals independently of turns, so valid requests can be returned with unavailable session usage and valid totals can survive unusable turns.\n\nSkip structurally invalid turns or turns with invalid required counters and retain the other requests with original indices. Mark accounting incomplete whenever a turn is skipped, reconciliation is unavailable, the turns collection is unusable, or valid turn totals differ from valid session totals. Compare inclusive input, cached input and output independently. Preserve valid session totals instead of replacing them with a subset. Do not create a balancing request.\n\nA positive costUsdTicks report converts at ten billion ticks per USD and carries estimated provenance. Accept only an observed integer encoding that can be validated without precision loss and whose converted value is positive and representable in the existing USD storage. Zero or missing ticks provide no price. Negative, fractional, unsafe, non-finite or out-of-range reports also provide no price and generate a bounded diagnostic. A malformed price alone does not discard an otherwise valid token record. Decimal strings are supported only if the real fixture demonstrates them and their integer conversion is lossless. Validate aggregate cost range before persistence as well. No session cost is manufactured from session ticks.\n\n### Recorded boundary\nThe Grok launch profile returns usage, requests and request-accounting completeness together through its existing recorded-session callback. Usage may be null while requests remain available. Shared ACP transports the optional completeness fact through headless results and hosted recorded requests without a harness-id branch. An omitted fact preserves other producers' present behavior.\n\nCarry explicit incompleteness through successful result conversion, partial failures, existing baseline transformations and segment pricing wherever requests already pass. Pass it to final pricing from headless finalization and the feature-owned hosted recorder. This is a shared accounting-contract extension available to every harness, not another session implementation. Existing resume subtraction remains unchanged for current producers. Grok continues to declare no resume support.\n\n### Price preservation\nPreserve a report precisely when run authentication is subscription, its source is estimated and its USD amount is finite, strictly positive and representable at existing stored precision and range. Rate availability, missing model attribution and a later run failure do not erase a qualifying report. Charged-source values do not qualify. The predicate contains no harness identity.\n\nSeparate qualifying reports from fallback requests while retaining original array positions. Send only the ordered fallback subset to the existing pricer with the original route, authentication and cancellation context. Merge its results back by the saved positions, never by model or a newly numbered request index. Missing results leave those requests unpriced with null cost and source. Discard surplus results with a bounded warning. Only valid results of the existing pricing contract may be used.\n\nAn all-reported batch returns its reports without calling or requiring a pricer. In a mixed batch, an absent or throwing pricer leaves fallback positions unpriced while returning preserved reports. A short response retains valid returned positions and leaves missing ones unpriced. With no qualifying reports, keep the existing absent-pricer and thrown-pricer behavior. API-key and unauthenticated requests take their existing complete pricing path, including the existing free result for unauthenticated access. Zero ticks on a subscription never imply free usage.\n\nFor complete request accounting, retain runCostOf's existing rule: a fully priced list supplies its rounded sum, otherwise use an independently reported whole-run cost or null. Explicit incompleteness disables the list-sum candidate even when all retained requests have prices. Only an independent whole-run figure may then supply session cost. Never use a subset sum as the whole-run fallback. This guard surrounds the existing aggregation policy rather than redefining its arithmetic, rates, exact model matching or subscription budgets.\n\n### Persistence and rollback\nHeadless success, partial failure and existing segment finalization retain the merged request prices and the same session-cost outcome. The feature-owned hosted recorder uses the same pricing boundary before its existing request and session writes. The change does not create recording for hosted owners that currently have no feature recorder.\n\nA reported price reaches existing request storage with estimated provenance. Existing session storage receives the complete request sum or independent whole-run fallback, never a partial sum. The shared request contract describes harness-reported estimates and unknown prompt attribution. No schema migration is required.\n\nRetain the accepted best-effort trace policy exactly. A session may remain active, session cost may exist without request rows, requests may exist without turns, and hosted requests may exist under an active session. Request insertion remains one batch per session without retry or reconciliation. Headless writes retain their activity-attempt bounds, while hosted completion remains fire-and-forget without a new deadline. Retention remains until parent deletion through existing cascades, without a new age bound or repair process.\n\nNew Grok request rows, estimated prices and unknown prompt indices survive a producer rollback. Reverting code neither deletes nor reprices historical rows or sealed records. Existing null-timing readers remain required. Transient completeness metadata introduces no persistent shape to migrate.\n\n### Harness impact\n1. Five parts: only the existing Grok adapter changes. Its shared-schema id, capability declaration, catalog entries and pinned runtime remain unchanged. Shared accounting contracts and callers change outside the harness's own folder.\n2. The closed id set remains defined once in shared schemas, with core deriving its type and retaining a capability declaration and boot assertion for every member.\n3. Grok record parsing stays in its own adapter. Shared code carries accounting completeness and preserves reports using authentication, provenance and value validity, all meaningful for every harness. Shared behavior never branches on a harness id.\n4. The launch profile changes its recorded-session result. Command, arguments, environment, per-run files, configuration options, tool-name map, resume, close, state directory and provider retain their existing values. The shared callback contract gains optional completeness; no driver is added.\n5. No environment variable or native configuration document is added. Existing per-run documents continue to derive from execution parameters, the provider map and cwd in the run temporary directory and are removed afterwards. No settings file is tracked, mounted or copied into an image. Provider URL/key pairs remain parsed centrally once and children receive only their own route's credential after provider keys are stripped.\n6. Read the existing usage record under $DATA_DIR/harness/grok/. Add no retained harness state, cache, credential file, mount or host path. Completeness metadata stays in process and run temporaries stay inside the container. Newly retained state would have to be resume-required under the existing harness data contract; this change adds none.\n7. There is no new box, compose, image-build, runtime installation or deploy requirement. Existing runtime installation remains self-contained, independent of provider credentials, with marker-based discovery rather than directory counting.\n8. Grok declares headless and auto_session, with no user_session or resume. Headless accounting changes directly. The shared hosted accounting path changes where a feature-owned recorder already exists; declaring auto_session does not enable a new hosted Grok use or step-in. There is no new developer launch or delivery procedure.\n9. Positive valid reports are estimated USD. Zero, missing and invalid reports use existing subscription fallback pricing. Unknown costs stay null. No subscription dollar budget is introduced.\n10. Accounting failures remain diagnostics rather than execution failures. Headless execution failures retain harness.run.error with harness, provider, model, errorClass and reason; the existing alert matches rate_limited, exhausted and 429 only. Hosted boot failures retain acp.session.boot_failed with error, harness and correlation id; prompt failures retain acp.session.prompt_failed with error only. Neither hosted line has a matching alert. Pricing failure retains agent.requests.pricing_failed, and persistence failures retain their existing trace and feature-recorder diagnostics. Diagnostics contain bounded structural facts and scrubbed errors, never raw usage content.\n11. Detailed design must assign behavioral evidence for four real turns producing four requests with reconciled input, cached and output totals, 1.2 USD preservation from twelve billion ticks with and without rates, mixed positional merging, malformed and missing records, invalid numbers, absent and throwing pricers, short results and incomplete accounting. It must cover fake ACP headless success and partial failure, plus hosted recorded requests reaching feature recording, while retaining API-key/free baselines and null-start behavior. Suggested case labels are “keeps reported estimates when fallback fails” and “incomplete accounting never becomes a session sum.” The existing Grok harness smoke must expose recorded requests; the real rig supplies pipeline behavior fakes cannot establish. Exact spec assignments belong to detailed design.\n12. Headless accounting changes, so cached headless outputs after an affected agent boundary require seed-currency review. The affected scenario families are readme-status, readme-status-decline, readme-status-timer, new-area-proposed and ledgerly-payments when their stored basis predates this change; rebuild affected cached boundaries rather than claiming these scenarios all select Grok. Detailed design identifies those boundaries from seed metadata. Repository quick and managed smoke gates apply, and the full gate is required for the completed phase. A real cr:test PASS on deployed develop remains a release-management obligation, never a plan phase or a run in this look-only step.\n\nHarness ids may be named only in the owning harness adapter and the composition root; all other behavior reads declarations or shared contracts. Every spawned harness uses the shared ACP session and headless runner, with Claude Code's existing SDK adapters as the standing exception. Every harness remains registered unconditionally, without an environment-variable registration gate.\n\nThe existing pinned runtime remains a self-contained installed workspace with its own lockfile and build allowlist, never imported or bind-mounted. Its install reaches no network, provider or credential, and discovery uses the existing marker walk.\n\nArchitecture Constraints 1–9 and 12 are addressed by the placement, single id declaration, shared ACP driver, per-run configuration, centrally isolated provider credentials, existing data directory, self-contained runtime, private session tool host and unconditional registration above. The existing private host remains loopback-only, one listener per process, with a per-session secret path and constant-time-checked bearer token, removed at session end; every other request returns 404.\n\nConstraints 10, 11 and 13 remain boundaries of this change: owner-question calls block for answers and only close or idle reclaim returns pending with open question ids, handler-owned submit gates remain the first tool-handler checks with model-visible thrown errors, and supported resumes remain within the same change request lifetime and worktree. This change adds no tool surface or HTTP route and changes no verified-actor handling.\n\nConstraint 14 does not apply to these modifications: this change adds no Claude Code mode, assignment or runner selection. The delivered architecture's absolute statement conflicts with the user-provided repository instructions and current capability declaration that allow assigned headless Claude Code. This design follows those instructions and makes no change to that established configuration.\n\n### Detailed-design prerequisites\nThe required failure-mode analysis belongs to detailed design. It must resolve missing and torn records, invalid counters, precision and storage overflow, skipped turns, missing reconciliation, token mismatch, all-reported and mixed pricing, fallback outage or incomplete replies, and both persistence orders against D1–D4 and risks K1–K5. The accepted best-effort persistence states are intentional exceptions, not defects to repair.\n\nThe local fixture must preserve numeric values and structural relationships while scrubbing user content, paths and identifiers. It must establish the real token inclusion and tick encoding, and record which attribution and timing facts remain unavailable. If the pinned runtime cannot supply the four-turn evidence, approval of the detailed mapping is blocked and the evidence gap must be surfaced. This high-level design claims neither fixture capture nor executable verification.\n\n### Functional area obligations\nKeep grok primary and harnesses touched from intake. Add acp for shared accounting transport, agents for the request/result contract and finalization, and sessions for hosted propagation. Include api-test-kit for the real fixture and traces for persistence evidence. All are existing declared areas; no new capability, map amendment, unmapped code or changed process floor is proposed. Fixture and trace-test areas have explicit supporting roles without standalone runtime components. Detailed design must retain these per-file classifications when assigning evidence and add any newly reached area before implementation.\n\nEvery area reached by a runtime component, shared contract, caller, fixture or assigned evidence is listed in Functional areas. There are no new or amended functional areas, so no existing capability is renamed and no new capability or parent/folder claim is introduced. No rigor or sensitivity floor is set or lowered. Every component is mapped, and the supporting api-test-kit and traces entries state why they have no standalone runtime component."
+      },
+      "nonGoals": [
+        "Change Codex parsing, model-rate sources, rate identity or subscription budget policy.",
+        "Add Grok resume, user-session support, live pricing or a second ACP driver.",
+        "Backfill, reprice or repair historical traces.",
+        "Implement the Epic's remaining UI, audit, Grafana or plan-value work."
+      ],
+      "decisions": [
+        {
+          "id": "cr16-preserve-reported-estimates",
+          "slug": "cr-16-preserve-reported-estimates",
+          "tags": [],
+          "areas": ["grok", "harnesses"],
+          "title": "Keep valid subscription request estimates",
+          "context": "Grok reports notional subscription costs, and shared final pricing currently overwrites every request price. Filtering a fallback batch also changes positional correspondence.",
+          "decision": "Preserve a request only for subscription auth, estimated provenance and finite positive USD representable at existing storage precision. Price the remaining ordered subset and merge by original position. Keep reports when fallback pricing is unavailable or fails.",
+          "consequences": "New estimated request rows survive producer rollback and must remain historical facts. API-key and unauthenticated requests retain their existing pricing path. Rate lookup and subscription budgets do not change.",
+          "reversibility": "one_way",
+          "derivedRequirements": [
+            {
+              "id": "D1",
+              "rationale": "Headless success, partial failure, segment pricing and feature-owned hosted completion share this boundary.",
+              "statement": [
+                "Preserve qualifying reported estimates and original request associations in every existing final-pricing caller, including absent, failing and incomplete fallback pricing."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cr16-carry-completeness",
+          "slug": "cr-16-carry-completeness",
+          "tags": [],
+          "areas": ["grok", "acp", "agents", "harnesses", "sessions"],
+          "title": "Carry request accounting completeness",
+          "context": "Valid turns from a damaged record remain useful, but a fully priced subset must not become the entire session cost.",
+          "decision": "Carry optional harness-neutral accounting completeness through recorded-session results, shared ACP transport, finalization and final pricing. Explicit incompleteness disables the request-sum candidate and keeps the independent whole-run fallback.",
+          "consequences": "Existing producers retain current behavior when the fact is absent. Valid partial requests remain available. The metadata is transient, with no stored column, balancing request or persistence repair.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D2",
+              "rationale": "The complete-sum or independent whole-run fallback invariant must survive skipped turns, missing reconciliation and token-total mismatch.",
+              "statement": [
+                "Explicitly incomplete request accounting must never produce a session cost from the retained subset, even when all retained requests are priced."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cr16-observed-turn-boundary",
+          "slug": "cr-16-observed-turn-boundary",
+          "tags": [],
+          "areas": ["grok", "api-test-kit", "acp"],
+          "title": "Require observed Grok turn evidence",
+          "context": "The current Grok example proves only session totals and an empty turns array. It establishes no populated-turn schema, prompt identity, per-turn timing or numeric tick encoding.",
+          "decision": "Keep parsing in the Grok adapter behind its existing recorded-session callback. Require a scrubbed four-turn local recording from the pinned runtime before detailed mapping is approved. Retain valid requests without totals and leave unsupported facts unknown.",
+          "consequences": "Detailed design must resolve the evidence prerequisite instead of inventing fields or token inclusion. Both modes reuse the shared ACP driver. Grok resume remains disabled, and no new runtime or launch mechanism is introduced.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D3",
+              "rationale": "The fixture must establish model attribution, prompt identity, timestamps, cached-token inclusion and tick representation.",
+              "statement": [
+                "Establish turn schema and token reconciliation from a scrubbed local four-turn usage.json produced by the pinned Grok runtime before approving the detailed mapping."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cr16-unknown-prompt-index",
+          "slug": "cr-16-unknown-prompt-index",
+          "tags": [],
+          "areas": ["agents", "grok"],
+          "title": "Reserve zero for unknown prompts",
+          "context": "The shared request contract and existing storage require an integer prompt index, but model-turn order alone does not establish which user prompt a request answered.",
+          "decision": "Use zero for unknown prompt attribution and positive indices for first-seen observed prompt identities. Document this alongside harness-reported estimated costs in the shared request contract.",
+          "consequences": "No nullable-column migration is required. Positive prompt indices retain their existing meaning. Newly stored zero indices remain unknown after rollback, so readers must not reinterpret zero as the first prompt.",
+          "reversibility": "one_way",
+          "derivedRequirements": [
+            {
+              "id": "D4",
+              "rationale": "The integer contract needs an explicit unknown convention without fabricated identity.",
+              "statement": [
+                "Preserve unknown prompt attribution as zero throughout request recording and do not infer a user prompt from model-turn order."
+              ]
+            }
+          ]
+        }
+      ],
+      "highLevel": {
+        "views": [
+          {
+            "why": "Shows the shared accounting boundary that preserves reports in headless and hosted completion.",
+            "kind": "flow",
+            "steps": [
+              {
+                "to": "P1",
+                "from": "Grok",
+                "what": "Session totals and individual usage turns",
+                "change": "unchanged"
+              },
+              {
+                "to": "P2",
+                "from": "P1",
+                "what": "Requests, reported estimates and accounting completeness",
+                "change": "changed"
+              },
+              {
+                "to": "P3",
+                "from": "P2",
+                "what": "Headless accounting for final pricing",
+                "change": "changed"
+              },
+              {
+                "to": "P5",
+                "from": "P2",
+                "what": "Hosted recorded requests and completeness",
+                "change": "changed"
+              },
+              {
+                "to": "P3",
+                "from": "P5",
+                "what": "Same preservation and whole-session aggregation policy",
+                "change": "changed"
+              }
+            ],
+            "title": "Recorded costs through both callers",
+            "actors": ["Grok", "P1", "P2", "P3", "P5"]
+          },
+          {
+            "why": "A priced request subset remains useful without claiming it accounts for the whole session.",
+            "kind": "contract",
+            "title": "Detail versus complete accounting",
+            "between": ["P2", "P3"],
+            "carries": [
+              {
+                "item": "Reported request estimates",
+                "note": "Positive valid subscription estimates survive fallback pricing.",
+                "change": "changed"
+              },
+              {
+                "item": "Accounting completeness",
+                "note": "Explicit incompleteness permits only an independent whole-run fallback.",
+                "change": "added"
+              }
+            ]
+          }
+        ],
+        "profile": {
+          "scale": "large",
+          "shape": "behaviour"
+        },
+        "headline": "Grok records each usage turn with its reported estimate, and incomplete request accounting cannot become a complete session cost."
+      },
+      "components": [
+        {
+          "key": "P1",
+          "kind": "integration",
+          "name": "Grok recorded usage adapter",
+          "areas": ["grok"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R1", "R2", "D3", "D4"],
+          "responsibility": [
+            "Read usage and turn requests together, retaining valid reported estimates and explicit accounting completeness.",
+            "Validate counters and ticks with stable source ordering and observed attribution."
+          ]
+        },
+        {
+          "key": "P2",
+          "kind": "integration",
+          "name": "Shared ACP recorded accounting",
+          "areas": ["acp", "harnesses"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R1", "D2"],
+          "responsibility": [
+            "Carry requests and accounting completeness through headless and hosted recorded results.",
+            "Retain shared-driver behavior and keep harness-specific parsing behind the launch profile."
+          ]
+        },
+        {
+          "key": "P3",
+          "kind": "service",
+          "name": "Shared final request pricing",
+          "areas": ["harnesses"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R2", "D1", "D2"],
+          "responsibility": [
+            "Preserve qualifying reports and merge fallback prices by original position.",
+            "Retain reports through fallback failures and prevent incomplete accounting from supplying a session sum."
+          ]
+        },
+        {
+          "key": "P4",
+          "kind": "service",
+          "name": "Agent accounting finalization",
+          "areas": ["agents"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["D1", "D2", "D4"],
+          "responsibility": [
+            "Carry accounting metadata into headless success, partial failure and existing segment finalization.",
+            "Document reported estimates and unknown prompt attribution in the shared request contract."
+          ]
+        },
+        {
+          "key": "P5",
+          "kind": "service",
+          "name": "Feature session recording",
+          "areas": ["sessions"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["D1", "D2"],
+          "responsibility": [
+            "Pass hosted accounting completeness to shared final pricing and retain its request and session costs.",
+            "Keep existing feature ownership and best-effort persistence behavior."
+          ]
+        }
+      ],
+      "readyCheck": [
+        {
+          "ref": "arch.code-harness#1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Five parts: only the existing Grok adapter changes. Its shared-schema id, capability declaration, catalog entries and pinned runtime remain unchanged.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “The closed id set remains defined once in shared schemas, with core deriving its type and retaining a capability declaration and boot assertion for every member.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Harness ids may be named only in the owning harness adapter and the composition root; all other behavior reads declarations or shared contracts.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#4",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Every spawned harness uses the shared ACP session and headless runner, with Claude Code's existing SDK adapters as the standing exception.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Existing per-run documents continue to derive from execution parameters, the provider map and cwd in the run temporary directory and are removed afterwards.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#6",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Provider URL/key pairs remain parsed centrally once and children receive only their own route's credential after provider keys are stripped.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#7",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Read the existing usage record under $DATA_DIR/harness/grok/. Add no retained harness state, cache, credential file, mount or host path. Completeness metadata stays in process and run temporaries stay inside the container.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#8",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “The existing pinned runtime remains a self-contained installed workspace with its own lockfile and build allowlist, never imported or bind-mounted.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#9",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “The existing private host remains loopback-only, one listener per process, with a per-session secret path and constant-time-checked bearer token, removed at session end; every other request returns 404.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#10",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “owner-question calls block for answers and only close or idle reclaim returns pending with open question ids”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#11",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “handler-owned submit gates remain the first tool-handler checks with model-visible thrown errors”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#12",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Every harness remains registered unconditionally, without an environment-variable registration gate.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "arch.code-harness#13",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “supported resumes remain within the same change request lifetime and worktree”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "arch.code-harness#14",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Constraint 14 does not apply to these modifications: this change adds no Claude Code mode, assignment or runner selection.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.acp-launch-profile-only",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Recorded boundary — “This is a shared accounting-contract extension available to every harness, not another session implementation.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.actor-from-req-actor",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “This change adds no tool surface or HTTP route and changes no verified-actor handling.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.harness-config-per-run",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Existing per-run documents continue to derive from execution parameters, the provider map and cwd in the run temporary directory and are removed afterwards.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.harness-id-not-branched",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Price preservation — “The predicate contains no harness identity.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.harness-state-under-data-dir",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “Read the existing usage record under $DATA_DIR/harness/grok/. Add no retained harness state, cache, credential file, mount or host path.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "rule.session-tool-host-per-session-token",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact — “The existing private host remains loopback-only, one listener per process, with a per-session secret path and constant-time-checked bearer token, removed at session end; every other request returns 404.”",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "check.functional-area-list#1",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations — “Every area reached by a runtime component, shared contract, caller, fixture or assigned evidence is listed in Functional areas.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#2",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations — “There are no new or amended functional areas, so no existing capability is renamed and no new capability or parent/folder claim is introduced.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#3",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations — “There are no new or amended functional areas, so no existing capability is renamed and no new capability or parent/folder claim is introduced.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#4",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations — “No rigor or sensitivity floor is set or lowered.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "check.functional-area-list#5",
+          "proof": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations — “Every component is mapped, and the supporting api-test-kit and traces entries state why they have no standalone runtime component.”",
+          "outcome": "changed"
+        },
+        {
+          "ref": "weakest-1",
+          "proof": "apps/api/test/unit/agent-execution/grok-harness.spec.ts:179 — turns: [], proves that the current example has no populated turns. D3 remains an explicit prerequisite, not a claim that the real schema has been established.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-2",
+          "proof": "Four existing calls were confirmed: base-agent.ts at 308 and 331, model-agent.ts at 280, and sessions/feature-run-recorder.ts at 77 under apps/api/src/agent-execution/infrastructure/agents/. Recorded boundary requires completeness through success, partial results, baseline transformations and segment pricing. Implementation proof remains owed by detailed design.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-3",
+          "proof": "apps/api/src/agent-execution/core/domain/agent.ts:453 — // 1-based prompt the request answered: 1 is the run's prompt, 2 on its. Existing storage is an Int at apps/api/prisma/schema.prisma:1377, and the trace adapter passes prompt through directly. D4 explicitly changes the convention; reader review remains required.",
+          "outcome": "confirmed"
+        },
+        {
+          "ref": "weakest-4",
+          "proof": "apps/api/src/agent-execution/core/domain/execution-profile.ts:239 — modes: Object.freeze(['headless', 'auto_session', 'user_session'] as const), for claude_code. User-provided instructions likewise allow assigned headless Claude Code. This design changes no Claude Code mode or selection.",
+          "outcome": "confirmed"
+        }
+      ],
+      "assumptions": {
+        "none": true,
+        "reason": [
+          "No additional requester assumption is needed because cost meaning is settled and missing runtime evidence remains an explicit detailed-design prerequisite."
+        ]
+      },
+      "mapProposal": [],
+      "alternatives": [
+        {
+          "id": "A0",
+          "title": "Keep session totals only",
+          "approach": [
+            "Continue reading only Grok session usage without per-turn request rows.",
+            "Leave shared pricing's current replacement of all incoming request prices intact."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Grok request detail remains absent.",
+              "Reported estimates remain unavailable and cannot satisfy R1 or R2."
+            ],
+            "pros": [
+              "Avoids new shared accounting transport and preserves present operational behavior."
+            ]
+          },
+          "isDoNothing": true,
+          "whyRejected": ["It leaves both requested behaviors unimplemented."]
+        },
+        {
+          "id": "A1",
+          "title": "Reprice every turn by rates",
+          "approach": [
+            "Expose one request per Grok turn while ignoring turn tick prices.",
+            "Price all requests using current snapshot or override rates through the existing shared boundary."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Replaces the runtime's reported estimate and loses it when rates are unavailable.",
+              "Changes historical meaning with the rate snapshot used at recording time."
+            ],
+            "pros": [
+              "Keeps a single numeric rate source for every subscription estimate.",
+              "Avoids the preservation predicate and fallback-subset merge."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "It contradicts the owner's requirement that valid reported prices survive with or without rates."
+          ]
+        },
+        {
+          "id": "A2",
+          "title": "Reject inconsistent request batches",
+          "approach": [
+            "Return Grok requests only when every turn is valid and totals reconcile.",
+            "Discard the entire request list on a bad turn or mismatch, while retaining independent session usage."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "One bad entry discards valid reported estimates and useful request detail.",
+              "Missing session totals suppress valid requests even though the recorded boundary can carry them."
+            ],
+            "pros": [
+              "Avoids completeness propagation through shared ACP and finalization.",
+              "Prevents a partial request sum from becoming the session cost with current aggregation."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "Explicit completeness retains useful requests without misrepresenting the session total."
+          ]
+        },
+        {
+          "id": "A3",
+          "title": "Declare report-preservation capability",
+          "approach": [
+            "Add a harness capability declaring whether reported request estimates should be kept.",
+            "Use that declaration in shared pricing before sending remaining requests to the rate pricer."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Adds a second declaration for facts already carried by auth mode and estimated provenance.",
+              "Still requires numeric validation, positional merging and incomplete-accounting handling."
+            ],
+            "pros": [
+              "Makes opt-in policy visible in the harness capability catalog.",
+              "Can distinguish a future producer whose request prices should never be trusted."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "The request's existing provenance and run authentication express the required policy without another capability."
+          ]
+        }
+      ],
+      "notAddressed": [],
+      "verification": [],
+      "mustCoverEcho": [
+        {
+          "id": "turn-mapping",
+          "item": "Specify the observed turn schema, stable request and prompt indices, model attribution, cached versus uncached tokens, and timing fields. Keep unsupported facts null rather than inventing model intervals.",
+          "where": "Turn mapping"
+        },
+        {
+          "id": "reader-failures",
+          "item": "Define missing, malformed and partial file/turn handling, numeric validation and safe tick conversion. Reconcile valid turn totals with session totals without synthesizing requests or silently claiming complete pricing.",
+          "where": "Reader failures"
+        },
+        {
+          "id": "recorded-boundary",
+          "item": "Return usage and requests together through recordedSession, including requests when totals are unavailable. Reuse shared ACP recording in headless and hosted paths and retain the declared lack of resume support.",
+          "where": "Recorded boundary"
+        },
+        {
+          "id": "price-preservation",
+          "item": "Define which subscription request prices qualify for preservation, their source, and zero/missing/invalid handling. Price only the remaining requests and merge by original position without changing API-key or unauthenticated behavior.",
+          "where": "Price preservation"
+        },
+        {
+          "id": "pricing-failures",
+          "item": "Settle all-reported, mixed and unpriced batches when the pricer is absent, throws, or returns incomplete results. Preserve reported estimates and retain runCostOf's complete-sum or whole-run fallback semantics.",
+          "where": "Price preservation"
+        },
+        {
+          "id": "persistence",
+          "item": "Trace reported prices through headless and feature-run recording into request/session costs. Preserve accepted best-effort persistence and null timing policies, and state rollback behavior for already filed rows without backfill or repricing.",
+          "where": "Persistence and rollback"
+        },
+        {
+          "id": "harness-checklist",
+          "item": "Answer all 12 items with evidence: five parts, id set, shared/own split, launch fields, config, state, box requirements, modes, costs, failure logs/alerts, tests and release gates. Identify affected headless rig seeds.",
+          "where": "Harness impact"
+        },
+        {
+          "id": "proof-and-scope",
+          "item": "Specify the real scrubbed fixture and four-request token reconciliation, 1.2 USD preservation with/without rates, mixed fallback and failure tests, and fake ACP hosted/headless coverage. Amend the functional area list for every shared type, fixture and test touched.",
+          "where": "Harness impact; Detailed-design prerequisites; Functional areas"
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "design",
+          "blocking": true,
+          "question": "Before detailed mapping approval, what does a scrubbed local four-turn record establish about turn fields, cached-token inclusion, prompt identity, model attribution, timestamps and tick encoding?",
+          "requirementId": "D3"
+        }
+      ],
+      "weakestPoints": [
+        {
+          "text": "The populated-turn schema remains unobserved; D3 must resolve it before detailed mapping approval."
+        },
+        {
+          "text": "Completeness must survive every result conversion and all four existing final-pricing entry points."
+        },
+        {
+          "text": "Unknown prompt index zero changes a stored convention and needs reader review alongside the request contract."
+        },
+        {
+          "text": "Architecture item 14 conflicts with current instructions; this change leaves Claude Code configuration untouched.",
+          "obligationIds": ["arch.code-harness#14"]
+        }
+      ],
+      "functionalAreas": [
+        {
+          "role": "primary",
+          "reason": "Owns the usage-turn reader, launch-profile callback and Grok behavior evidence.",
+          "status": "existing",
+          "functionalAreaId": "grok"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns shared request pricing and the runner-port accounting contract.",
+          "status": "existing",
+          "functionalAreaId": "harnesses"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns shared recorded-session completeness transport and fake ACP evidence.",
+          "status": "existing",
+          "functionalAreaId": "acp"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns request/result contracts, headless finalization and mapped pricing evidence.",
+          "status": "existing",
+          "functionalAreaId": "agents"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns feature-hosted accounting propagation and its recording evidence.",
+          "status": "existing",
+          "functionalAreaId": "sessions"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns the scrubbed real four-turn usage fixture.",
+          "status": "existing",
+          "unusedReason": "The fixture supports the Grok runtime component and is not a standalone runtime component.",
+          "functionalAreaId": "api-test-kit"
+        },
+        {
+          "role": "touched",
+          "reason": "Owns persistence evidence for reported prices and accepted partial trace states.",
+          "status": "existing",
+          "unusedReason": "Existing trace behavior is exercised without a new or modified runtime persistence component.",
+          "functionalAreaId": "traces"
+        }
+      ],
+      "dataModelChanges": [],
+      "interfaceChanges": [],
+      "derivedRequirements": [
+        {
+          "id": "D1",
+          "rationale": "Headless success, partial failure, segment pricing and feature-owned hosted completion share this boundary.",
+          "statement": [
+            "Preserve qualifying reported estimates and original request associations in every existing final-pricing caller, including absent, failing and incomplete fallback pricing."
+          ],
+          "fromDecisionId": "cr16-preserve-reported-estimates"
+        },
+        {
+          "id": "D2",
+          "rationale": "The complete-sum or independent whole-run fallback invariant must survive skipped turns, missing reconciliation and token-total mismatch.",
+          "statement": [
+            "Explicitly incomplete request accounting must never produce a session cost from the retained subset, even when all retained requests are priced."
+          ],
+          "fromDecisionId": "cr16-carry-completeness"
+        },
+        {
+          "id": "D3",
+          "rationale": "The fixture must establish model attribution, prompt identity, timestamps, cached-token inclusion and tick representation.",
+          "statement": [
+            "Establish turn schema and token reconciliation from a scrubbed local four-turn usage.json produced by the pinned Grok runtime before approving the detailed mapping."
+          ],
+          "fromDecisionId": "cr16-observed-turn-boundary"
+        },
+        {
+          "id": "D4",
+          "rationale": "The integer contract needs an explicit unknown convention without fabricated identity.",
+          "statement": [
+            "Preserve unknown prompt attribution as zero throughout request recording and do not infer a user prompt from model-turn order."
+          ],
+          "fromDecisionId": "cr16-unknown-prompt-index"
+        }
+      ],
+      "documentConformance": [
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 2,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 5,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 6,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 7,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 8,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 9,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 10,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 11,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 12,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 13,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact"
+            },
+            {
+              "n": 14,
+              "reason": "No Claude Code mode, assignment or runner selection changes. Harness impact explains the conflict between this legacy absolute statement and user-provided repository instructions allowing assigned headless Claude Code.",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.code-harness"
+        },
+        {
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Recorded boundary",
+          "documentId": "rule.acp-launch-profile-only"
+        },
+        {
+          "reason": "No route, middleware, actor resolution or caller-token handling is added or edited.",
+          "status": "not_applicable",
+          "documentId": "rule.actor-from-req-actor"
+        },
+        {
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+          "documentId": "rule.harness-config-per-run"
+        },
+        {
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Price preservation",
+          "documentId": "rule.harness-id-not-branched"
+        },
+        {
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+          "documentId": "rule.harness-state-under-data-dir"
+        },
+        {
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+          "documentId": "rule.session-tool-host-per-session-token"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations"
+            },
+            {
+              "n": 2,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations"
+            },
+            {
+              "n": 3,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations"
+            },
+            {
+              "n": 4,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations"
+            },
+            {
+              "n": 5,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.functional-area-list"
+        }
+      ],
+      "droppedFunctionalAreas": []
+    },
+    "summary": "Solution design (full): 5 component(s), 4 decision(s), one-way door",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/design.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/alternatives.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/decisions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/risks.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/traceability.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/open-questions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/review-summary.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-cr-16-preserve-reported-estimates.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-cr-16-carry-completeness.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-cr-16-observed-turn-boundary.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/steps/default-cr-2--solution_architect~m2/cycle-1/dm-16-cr-16-unknown-prompt-index.md"
+    ],
+    "contractId": "solution_design@1",
+    "oneWayDoor": true,
+    "validation": {
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-05T01:32:30.810Z",
+          "questions": [
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "must",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "must",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "must",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "must",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "must",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "must",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "must",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "must",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "must",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "must",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "rule.acp-launch-profile-only",
+              "level": "must"
+            },
+            {
+              "ref": "rule.actor-from-req-actor",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-config-per-run",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-id-not-branched",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-state-under-data-dir",
+              "level": "must"
+            },
+            {
+              "ref": "rule.session-tool-host-per-session-token",
+              "level": "must"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "must",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "must",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "must",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "weakest-4"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "proposedAreas": [],
+    "obligationLedger": {
+      "digest": "c931f2ed468273f9",
+      "obligations": [
+        {
+          "n": 1,
+          "id": "arch.code-harness#1",
+          "text": "**A harness is five parts and nothing else.**\n  - Its id in `harnessIdSchema` (`packages/api-schemas/src/agent-execution/agent.ts`).\n  - A `HarnessCapabilities` entry (`agent-execution/core/domain/execution-profile.ts`).\n  - Catalog entries (`agent-execution/core/domain/profile-catalog.ts`).\n  - A runtime folder under `harness-runtimes/<id>/`, if it ships one.\n  - An adapter under `agent-execution/infrastructure/agents/harnesses/<id>/`.",
+          "level": "must",
+          "title": "A harness is five parts and nothing else",
+          "digest": "30422e1f",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 2,
+          "id": "arch.code-harness#2",
+          "text": "**The set of harness ids is written once.** It lives in the shared schemas package and core derives its type from it. Every harness has a capability declaration.\n  - The set is in `@rogo/api-schemas`; `HarnessId` in core is inferred from it.\n  - Every member has a capability declaration, asserted at import.\n  - A package never imports from an app, so the derivation never runs the other way.",
+          "level": "must",
+          "title": "The set of harness ids is written once",
+          "digest": "ac9634e9",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 3,
+          "id": "arch.code-harness#3",
+          "text": "**A change names harness ids in two places.** The change names a harness by id only in that harness's own adapter folder and the composition root. Everywhere else it reads the declaration.\n  - The composition root is `infrastructure/wiring.ts`.\n  - Core validates against the declaration.\n  - The executor, engine, seed, web, schemas, compose files and the deploy recipe read the declaration.",
+          "level": "must",
+          "title": "A change names harness ids in two places",
+          "digest": "5e7c0e49",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 4,
+          "id": "arch.code-harness#4",
+          "text": "**One shared driver runs every spawned harness.** A new harness brings a launch profile, never a session or headless runner of its own. Claude Code's SDK adapters are the one standing exception.\n  - A spawned harness is driven over ACP by `harnesses/acp/`.\n  - A `LaunchProfile` holds the command, args, env, per-run files, config options, tool-name map, resume and close capabilities, state dir and provider.",
+          "level": "must",
+          "title": "One shared driver runs every spawned harness",
+          "digest": "0600feab",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 5,
+          "id": "arch.code-harness#5",
+          "text": "**Harness configuration is written fresh for each run.** It goes into the run's temp directory and is removed afterwards. No harness settings file is kept anywhere else.\n  - It is written from the profile, the provider map and the run's cwd.\n  - No harness settings file is tracked in this repo, mounted into a container, or edited in place.",
+          "level": "must",
+          "title": "Harness configuration is written fresh for each run",
+          "digest": "af087159",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 6,
+          "id": "arch.code-harness#6",
+          "text": "**Provider routes are read in one place.** A route is a URL and key pair from the environment, parsed once and handed to the adapters. A child process sees only its own route's key.\n  - The variables are `ROGO_PROVIDER_<ID>_URL` and `ROGO_PROVIDER_<ID>_KEY`.\n  - They are parsed in `models/core/domain/providers/route.ts` alone and handed to adapters as a `Providers` map.\n  - An adapter strips every `ROGO_PROVIDER_*_KEY` from a child's environment and sets back only the one its route names.",
+          "level": "must",
+          "title": "Provider routes are read in one place",
+          "digest": "53cede87",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 7,
+          "id": "arch.code-harness#7",
+          "text": "**A harness keeps only what resume needs.** What it must keep across a container recreation lives in its own data folder, and only what resume needs. Everything else it writes stays inside the container.\n  - The folder is `$DATA_DIR/harness/<id>/`.",
+          "level": "must",
+          "title": "A harness keeps only what resume needs",
+          "digest": "74c18cee",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 8,
+          "id": "arch.code-harness#8",
+          "text": "**A harness runtime stands on its own.** It is installed, never imported and never bind-mounted, and its install reaches nothing outside.\n  - `harness-runtimes/<id>/` is a self-contained pnpm workspace with its own lockfile and its own `allowBuilds`.\n  - `install.sh` reaches no network, provider or credential.\n  - The folder is found by the marker walk in `agent-execution/infrastructure/agents/harness-root.ts`, never by counting directory levels.",
+          "level": "must",
+          "title": "A harness runtime stands on its own",
+          "digest": "6d8d32b7",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 9,
+          "id": "arch.code-harness#9",
+          "text": "**Session tools are reached over a private loopback door.** Each session has its own secret path and token. Anything else is answered not found.\n  - The host is `SessionToolHttpHost`: loopback HTTP, one listener per process.\n  - One unguessable path and bearer token per session, compared in constant time.\n  - Anything else is answered 404.",
+          "level": "must",
+          "title": "Session tools are reached over a private loopback door",
+          "digest": "de3411e0",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 10,
+          "id": "arch.code-harness#10",
+          "text": "**A question to the owner waits for the answers.** The call blocks and returns the answers. Only closing or reclaiming an idle session while it waits ends it early, and every host does that the same way.\n  - The call is `awaitOwnerAnswer`.\n  - Only a close or idle reclaim while a call is parked resolves it `pending`, with the open question ids.\n  - Every host — `AcpSession`, `ClaudeSdkInteractiveSession`, the fake and the recorded runner — resolves a parked ask the same way.",
+          "level": "must",
+          "title": "A question to the owner waits for the answers",
+          "digest": "8b9cbdd8",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 11,
+          "id": "arch.code-harness#11",
+          "text": "**A submit gate lives in its own tool handler.** There is no hook seam before a tool runs: the gate is the first lines of the tool's own handler. A thrown error is what the model sees.\n  - There is no `PreToolUse` seam.\n  - A thrown error is the model-visible `isError` result.",
+          "level": "must",
+          "title": "A submit gate lives in its own tool handler",
+          "digest": "3e4eccde",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 12,
+          "id": "arch.code-harness#12",
+          "text": "**Every harness is always registered.** Registration is unconditional; no environment variable gates a harness into existence.",
+          "level": "must",
+          "title": "Every harness is always registered",
+          "digest": "b68c71a7",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 13,
+          "id": "arch.code-harness#13",
+          "text": "**A session resumes only within its change request.** A session resumes only within its change request's lifetime and on the same worktree.",
+          "level": "must",
+          "title": "A session resumes only within its change request",
+          "digest": "ce7024e0",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 14,
+          "id": "arch.code-harness#14",
+          "text": "**Headless mode never runs on Claude Code.** `headless` never runs on Claude Code.",
+          "level": "must",
+          "title": "Headless mode never runs on Claude Code",
+          "digest": "44bf496c",
+          "evidence": "cite_file",
+          "documentId": "arch.code-harness",
+          "documentPath": "_rogo/architecture/code-harness-architecture.md",
+          "documentTitle": "The code harness architecture — five parts, one ACP boundary"
+        },
+        {
+          "n": 1,
+          "id": "rule.acp-launch-profile-only#1",
+          "text": "A spawned harness the change adds or edits is driven by the shared session and headless runner, and the change adds to that harness's own folder only a launch profile and a user-session launcher.\n\n- The shared session and runner are `AcpSession` and `AcpHeadlessRunner`, in `harnesses/acp/`. - A launch profile is a `LaunchProfile`.\n\nThree folders under `harnesses/` are not harnesses, and are outside this rule's \"own folder\":\n\n- `harnesses/acp/`, the shared implementation. - `harnesses/record-replay/`, a cassette of whichever harness recorded it. - `harnesses/scripted/`, the scripted session runner the e2e stack plays turns from, refused in production.\n\nThe last two wrap the runner ports rather than a harness, so they implement `IAgentSessionRunner` by design.",
+          "level": "must",
+          "title": "A new harness brings a launch profile, not a session implementation",
+          "digest": "33e4b20f",
+          "evidence": "cite_file",
+          "documentId": "rule.acp-launch-profile-only",
+          "documentPath": "_rogo/rules/acp-harness-adds-a-launch-profile.md",
+          "documentTitle": "A new harness brings a launch profile, not a session implementation"
+        },
+        {
+          "n": 1,
+          "id": "rule.actor-from-req-actor#1",
+          "text": "`platform/features/middleware/actor.ts` turns what auth verified into `req.actor`; every route the change adds or edits reads the caller through `actorOf(req)`, and the change reads `req.auth` nowhere else.",
+          "level": "must",
+          "title": "Who is calling comes only from the verified actor",
+          "digest": "2939b7ea",
+          "evidence": "cite_file",
+          "documentId": "rule.actor-from-req-actor",
+          "documentPath": "_rogo/rules/actor-from-req-actor.md",
+          "documentTitle": "Who is calling comes only from the verified actor"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-config-per-run#1",
+          "text": "Harness configuration the change adds or edits is built per run into that run's temp directory from the execution profile, the `Providers` map and the run's cwd; the change tracks no such file in this repo, bind-mounts none into a container and edits none in place.",
+          "level": "must",
+          "title": "A harness's native configuration is written per run, never tracked or mounted",
+          "digest": "909524d8",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-config-per-run",
+          "documentPath": "_rogo/rules/harness-config-written-per-run.md",
+          "documentTitle": "A harness's native configuration is written per run, never tracked or mounted"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-id-not-branched#1",
+          "text": "The change compares, switches on or enumerates a harness id only inside that harness's adapter folder under `apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/` and in the composition root `apps/api/src/infrastructure/wiring.ts`.",
+          "level": "must",
+          "title": "Only a harness's own adapter folder names it",
+          "digest": "130c1748",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-id-not-branched",
+          "documentPath": "_rogo/rules/harness-id-not-branched.md",
+          "documentTitle": "Only a harness's own adapter folder names it"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-state-under-data-dir#1",
+          "text": "Everything the change makes a harness keep across a container recreation lives under `$DATA_DIR/harness/<id>/` and is only what resume needs; everything else the change makes it write stays inside the container.",
+          "level": "must",
+          "title": "A harness keeps what must survive in its data folder",
+          "digest": "fdf6a9d9",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-state-under-data-dir",
+          "documentPath": "_rogo/rules/harness-state-under-data-dir.md",
+          "documentTitle": "A harness keeps what must survive in its data folder"
+        },
+        {
+          "n": 1,
+          "id": "rule.session-tool-host-per-session-token#1",
+          "text": "Rogo's session tools reach a spawned harness through `SessionToolHttpHost` on loopback, one listener per process, with an unguessable path and a bearer token minted per session, compared in constant time and dropped when the session ends.",
+          "level": "must",
+          "title": "A harness reaches Rogo's session tools only with its own session's token",
+          "digest": "ca3a3e3a",
+          "evidence": "cite_file",
+          "documentId": "rule.session-tool-host-per-session-token",
+          "documentPath": "_rogo/rules/session-tools-per-session-token.md",
+          "documentTitle": "A harness reaches Rogo's session tools only with its own session's token"
+        },
+        {
+          "n": 1,
+          "id": "check.functional-area-list#1",
+          "text": "**Every functional area the change reaches is listed.** Each functional area a component (or a file) lands in is on the list.\n  - That includes the shared type, the caller and the test the change has to touch.\n  - Each of those is a touched entry, with its reason.",
+          "level": "must",
+          "title": "Every functional area the change reaches is listed",
+          "digest": "a177fc30",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 2,
+          "id": "check.functional-area-list#2",
+          "text": "**A new functional area is not an existing one renamed.** No new entry describes what a declared functional area already does.\n  - A new entry is one marked `new`.\n  - An existing functional area whose definition no longer holds is an `amend` entry, not a new one.",
+          "level": "must",
+          "title": "A new functional area is not an existing one renamed",
+          "digest": "0e79568d",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 3,
+          "id": "check.functional-area-list#3",
+          "text": "**A new functional area is a real capability.** A new entry names something a requester would ask for by name.\n  - A capability of an existing functional area is that area's child (`parent`).\n  - It has the folder that is its code (`dir`) once the detailed design places it.",
+          "level": "must",
+          "title": "A new functional area is a real capability",
+          "digest": "62c5e298",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 4,
+          "id": "check.functional-area-list#4",
+          "text": "**Every floor an entry sets is justified.** A floor a new or amended entry sets is justified by what the code does, and never lowers one.\n  - The floors are `rigor` and `sensitivity`.",
+          "level": "must",
+          "title": "Every floor an entry sets is justified",
+          "digest": "0da5ecf1",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 5,
+          "id": "check.functional-area-list#5",
+          "text": "**Nothing is left unmapped, and nothing is padded.** On a repository with a code map, no entry or component stays unmapped. An entry nothing lands in says why it is listed.\n  - Unmapped is the value `unmapped`.\n  - The reason is the entry's `unusedReason`.",
+          "level": "explain",
+          "title": "Nothing is left unmapped, and nothing is padded",
+          "digest": "457f8522",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        }
+      ]
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [],
+        "replies": [],
+        "results": []
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-05T01:32:30.810Z",
+          "questions": [
+            {
+              "ref": "arch.code-harness#1",
+              "level": "must",
+              "obligationId": "arch.code-harness#1"
+            },
+            {
+              "ref": "arch.code-harness#2",
+              "level": "must",
+              "obligationId": "arch.code-harness#2"
+            },
+            {
+              "ref": "arch.code-harness#3",
+              "level": "must",
+              "obligationId": "arch.code-harness#3"
+            },
+            {
+              "ref": "arch.code-harness#4",
+              "level": "must",
+              "obligationId": "arch.code-harness#4"
+            },
+            {
+              "ref": "arch.code-harness#5",
+              "level": "must",
+              "obligationId": "arch.code-harness#5"
+            },
+            {
+              "ref": "arch.code-harness#6",
+              "level": "must",
+              "obligationId": "arch.code-harness#6"
+            },
+            {
+              "ref": "arch.code-harness#7",
+              "level": "must",
+              "obligationId": "arch.code-harness#7"
+            },
+            {
+              "ref": "arch.code-harness#8",
+              "level": "must",
+              "obligationId": "arch.code-harness#8"
+            },
+            {
+              "ref": "arch.code-harness#9",
+              "level": "must",
+              "obligationId": "arch.code-harness#9"
+            },
+            {
+              "ref": "arch.code-harness#10",
+              "level": "must",
+              "obligationId": "arch.code-harness#10"
+            },
+            {
+              "ref": "arch.code-harness#11",
+              "level": "must",
+              "obligationId": "arch.code-harness#11"
+            },
+            {
+              "ref": "arch.code-harness#12",
+              "level": "must",
+              "obligationId": "arch.code-harness#12"
+            },
+            {
+              "ref": "arch.code-harness#13",
+              "level": "must",
+              "obligationId": "arch.code-harness#13"
+            },
+            {
+              "ref": "arch.code-harness#14",
+              "level": "must",
+              "obligationId": "arch.code-harness#14"
+            },
+            {
+              "ref": "rule.acp-launch-profile-only",
+              "level": "must"
+            },
+            {
+              "ref": "rule.actor-from-req-actor",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-config-per-run",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-id-not-branched",
+              "level": "must"
+            },
+            {
+              "ref": "rule.harness-state-under-data-dir",
+              "level": "must"
+            },
+            {
+              "ref": "rule.session-tool-host-per-session-token",
+              "level": "must"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "must",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "must",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "must",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "weakest-4"
+            }
+          ]
+        }
+      ],
+      "activityRecordId": "9efa1a19-3f58-4481-8aa9-7f50ab367641",
+      "droppedFollowUps": []
+    },
+    "renderedDocuments": {
+      "risks.md": "## Risk register\n\n| Id | Risk | Severity | Owner | Trigger | Disposition |\n| --- | --- | --- | --- | --- | --- |\n| K1 | Fallback subset results could attach to the wrong original request or broaden preservation beyond valid subscription estimates. | high | design | The detailed positional merge or preservation predicate is not established. | mitigated — Keep original positions and require authentication, provenance and value validity together. |\n| K2 | The pinned runtime may lack the required four-turn evidence or may encode counters differently from current expectations. | high | design | The real fixture is unavailable or contradicts a proposed mapping. | mitigated — Block detailed mapping approval until D3 is resolved and retain unsupported attribution as unknown. |\n| K3 | Skipped turns, unavailable totals or overflow could produce a plausible but incomplete session sum. | high | design | Accounting completeness is lost or a numeric value cannot be represented safely. | mitigated — Propagate explicit incompleteness and preserve only the independent whole-run fallback. |\n| K4 | New request rows and estimates remain after rollback, alongside intentional partial trace states. | medium | operator | Producer rollback or interruption between existing persistence writes. | accepted |\n| K5 | Headless partial failures, segment pricing or feature-hosted completion could drop completeness or overwrite reports. | high | design | Any existing result transformation or final-pricing caller fails to carry accounting metadata. | mitigated — Detailed failure-mode work must cover every existing propagation path and preserve accepted null-timing semantics. |\n\n## Threat model (STRIDE)\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Failure matrix\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Capacity math\n\nIn the detailed design (`detailed-design.md#Analyses`).\n",
+      "design.md": "## High-level design\n\n**Profile:** behaviour · large\n\nGrok records each usage turn with its reported estimate, and incomplete request accounting cannot become a complete session cost.\n\n### Recorded costs through both callers\n\nShows the shared accounting boundary that preserves reports in headless and hosted completion.\n\n```mermaid\nsequenceDiagram\n  autonumber\n  participant x1 as Grok\n  participant P1 as Grok recorded usage adapter\n  participant P2 as Shared ACP recorded accounting\n  participant P3 as Shared final request pricing\n  participant P5 as Feature session recording\n  x1->>P1: Session totals and individual usage turns\n  P1->>P2: Requests, reported estimates and accounting completeness (changed)\n  P2->>P3: Headless accounting for final pricing (changed)\n  P2->>P5: Hosted recorded requests and completeness (changed)\n  P5->>P3: Same preservation and whole-session aggregation policy (changed)\n```\n\n### Detail versus complete accounting\n\nA priced request subset remains useful without claiming it accounts for the whole session.\n\nBetween **Shared ACP recorded accounting** and **Shared final request pricing**\n\n| Item | Change | Note |\n| --- | --- | --- |\n| Reported request estimates | changed | Positive valid subscription estimates survive fallback pricing. |\n| Accounting completeness | added | Explicit incompleteness permits only an independent whole-run fallback. |\n\n## Context\n\n- Grok currently returns session totals without requests, and shared final pricing overwrites request prices.\n- The owner requires non-zero reported ticks to count as estimated USD and zero or absent ticks to use subscription fallback pricing.\n- The existing recorded-session boundary already serves shared ACP headless and hosted consumers.\n- The checked-in example has no populated turns, so real four-turn evidence remains a detailed-design prerequisite.\n- New request rows and reported costs survive a code revert in existing storage.\n\n## Goals\n\n- Return one request per valid Grok usage turn through recorded-session accounting.\n- Preserve valid reported subscription estimates in all existing pricing callers.\n- Retain useful partial detail without allowing a subset sum to read as complete session cost.\n\n## Non-goals\n\n- Change Codex parsing, model-rate sources, rate identity or subscription budget policy.\n- Add Grok resume, user-session support, live pricing or a second ACP driver.\n- Backfill, reprice or repair historical traces.\n- Implement the Epic's remaining UI, audit, Grafana or plan-value work.\n\n## Approach\n\n- Return Grok turn requests and preserve their valid subscription estimates before pricing the remaining requests.\n- Carry request-accounting completeness through both recording paths so partial detail cannot become a complete session sum.\n- Require real four-turn evidence before approving the detailed turn mapping.\n\n### Turn mapping\nThe existing evidence establishes an envelope with a session identifier, update time, session counters and a turns array. The checked-in example has no turns. No populated-turn field names, model field, prompt identifier, timestamp semantics or tick encoding have yet been established. D3 is a prerequisite for detailed-design approval: obtain a scrubbed four-turn usage.json from a local run of the pinned Grok runtime and settle those facts before implementing the mapping. This design does not claim that a recording has been captured.\n\nEmit one request per supported valid turn in array order. Request indices are the original one-based array positions, so skipping a bad entry leaves a gap and does not renumber later requests. Distinct array entries remain distinct even when their counters match. Prompt indices follow first-seen observed prompt identity, with zero for unknown identity under D4. A model comes only from context demonstrably applicable to that turn. A final session model must not be retrospectively assigned to earlier turns. Requested and answered models remain distinct where the evidence distinguishes them.\n\nProvider, response identity, stop reason, error and timestamps remain null when unavailable. Starts and first-token times require actual corresponding observations. An end time requires a turn completion observation, not the file update time. Missing tool-call detail remains an empty list and unreported retries use the existing zero convention. Neither convention claims measured absence. Null-start requests retain counts, tokens, costs and after-submit counts but contribute no model interval, wait or overlap, following the accepted timing decision.\n\nThe fixture must establish whether input includes cached reads. When it does, uncached input is inclusive input minus cached reads. Otherwise map the observed counters according to their demonstrated meaning. Output and any reasoning already included in output are counted once. Counters must be finite, nonnegative safe integers, with cached reads no greater than inclusive input and sums remaining safe. Missing required counters are unknown, not fabricated zeros.\n\n### Reader failures\nRead and parse one snapshot of the existing record. A missing file is normal absence. Other read failures retain the existing warning and absence fallback. Invalid or truncated JSON yields no parsed result with a bounded diagnostic, without substring recovery or a polling retry. Validate session totals independently of turns, so valid requests can be returned with unavailable session usage and valid totals can survive unusable turns.\n\nSkip structurally invalid turns or turns with invalid required counters and retain the other requests with original indices. Mark accounting incomplete whenever a turn is skipped, reconciliation is unavailable, the turns collection is unusable, or valid turn totals differ from valid session totals. Compare inclusive input, cached input and output independently. Preserve valid session totals instead of replacing them with a subset. Do not create a balancing request.\n\nA positive costUsdTicks report converts at ten billion ticks per USD and carries estimated provenance. Accept only an observed integer encoding that can be validated without precision loss and whose converted value is positive and representable in the existing USD storage. Zero or missing ticks provide no price. Negative, fractional, unsafe, non-finite or out-of-range reports also provide no price and generate a bounded diagnostic. A malformed price alone does not discard an otherwise valid token record. Decimal strings are supported only if the real fixture demonstrates them and their integer conversion is lossless. Validate aggregate cost range before persistence as well. No session cost is manufactured from session ticks.\n\n### Recorded boundary\nThe Grok launch profile returns usage, requests and request-accounting completeness together through its existing recorded-session callback. Usage may be null while requests remain available. Shared ACP transports the optional completeness fact through headless results and hosted recorded requests without a harness-id branch. An omitted fact preserves other producers' present behavior.\n\nCarry explicit incompleteness through successful result conversion, partial failures, existing baseline transformations and segment pricing wherever requests already pass. Pass it to final pricing from headless finalization and the feature-owned hosted recorder. This is a shared accounting-contract extension available to every harness, not another session implementation. Existing resume subtraction remains unchanged for current producers. Grok continues to declare no resume support.\n\n### Price preservation\nPreserve a report precisely when run authentication is subscription, its source is estimated and its USD amount is finite, strictly positive and representable at existing stored precision and range. Rate availability, missing model attribution and a later run failure do not erase a qualifying report. Charged-source values do not qualify. The predicate contains no harness identity.\n\nSeparate qualifying reports from fallback requests while retaining original array positions. Send only the ordered fallback subset to the existing pricer with the original route, authentication and cancellation context. Merge its results back by the saved positions, never by model or a newly numbered request index. Missing results leave those requests unpriced with null cost and source. Discard surplus results with a bounded warning. Only valid results of the existing pricing contract may be used.\n\nAn all-reported batch returns its reports without calling or requiring a pricer. In a mixed batch, an absent or throwing pricer leaves fallback positions unpriced while returning preserved reports. A short response retains valid returned positions and leaves missing ones unpriced. With no qualifying reports, keep the existing absent-pricer and thrown-pricer behavior. API-key and unauthenticated requests take their existing complete pricing path, including the existing free result for unauthenticated access. Zero ticks on a subscription never imply free usage.\n\nFor complete request accounting, retain runCostOf's existing rule: a fully priced list supplies its rounded sum, otherwise use an independently reported whole-run cost or null. Explicit incompleteness disables the list-sum candidate even when all retained requests have prices. Only an independent whole-run figure may then supply session cost. Never use a subset sum as the whole-run fallback. This guard surrounds the existing aggregation policy rather than redefining its arithmetic, rates, exact model matching or subscription budgets.\n\n### Persistence and rollback\nHeadless success, partial failure and existing segment finalization retain the merged request prices and the same session-cost outcome. The feature-owned hosted recorder uses the same pricing boundary before its existing request and session writes. The change does not create recording for hosted owners that currently have no feature recorder.\n\nA reported price reaches existing request storage with estimated provenance. Existing session storage receives the complete request sum or independent whole-run fallback, never a partial sum. The shared request contract describes harness-reported estimates and unknown prompt attribution. No schema migration is required.\n\nRetain the accepted best-effort trace policy exactly. A session may remain active, session cost may exist without request rows, requests may exist without turns, and hosted requests may exist under an active session. Request insertion remains one batch per session without retry or reconciliation. Headless writes retain their activity-attempt bounds, while hosted completion remains fire-and-forget without a new deadline. Retention remains until parent deletion through existing cascades, without a new age bound or repair process.\n\nNew Grok request rows, estimated prices and unknown prompt indices survive a producer rollback. Reverting code neither deletes nor reprices historical rows or sealed records. Existing null-timing readers remain required. Transient completeness metadata introduces no persistent shape to migrate.\n\n### Harness impact\n1. Five parts: only the existing Grok adapter changes. Its shared-schema id, capability declaration, catalog entries and pinned runtime remain unchanged. Shared accounting contracts and callers change outside the harness's own folder.\n2. The closed id set remains defined once in shared schemas, with core deriving its type and retaining a capability declaration and boot assertion for every member.\n3. Grok record parsing stays in its own adapter. Shared code carries accounting completeness and preserves reports using authentication, provenance and value validity, all meaningful for every harness. Shared behavior never branches on a harness id.\n4. The launch profile changes its recorded-session result. Command, arguments, environment, per-run files, configuration options, tool-name map, resume, close, state directory and provider retain their existing values. The shared callback contract gains optional completeness; no driver is added.\n5. No environment variable or native configuration document is added. Existing per-run documents continue to derive from execution parameters, the provider map and cwd in the run temporary directory and are removed afterwards. No settings file is tracked, mounted or copied into an image. Provider URL/key pairs remain parsed centrally once and children receive only their own route's credential after provider keys are stripped.\n6. Read the existing usage record under $DATA_DIR/harness/grok/. Add no retained harness state, cache, credential file, mount or host path. Completeness metadata stays in process and run temporaries stay inside the container. Newly retained state would have to be resume-required under the existing harness data contract; this change adds none.\n7. There is no new box, compose, image-build, runtime installation or deploy requirement. Existing runtime installation remains self-contained, independent of provider credentials, with marker-based discovery rather than directory counting.\n8. Grok declares headless and auto_session, with no user_session or resume. Headless accounting changes directly. The shared hosted accounting path changes where a feature-owned recorder already exists; declaring auto_session does not enable a new hosted Grok use or step-in. There is no new developer launch or delivery procedure.\n9. Positive valid reports are estimated USD. Zero, missing and invalid reports use existing subscription fallback pricing. Unknown costs stay null. No subscription dollar budget is introduced.\n10. Accounting failures remain diagnostics rather than execution failures. Headless execution failures retain harness.run.error with harness, provider, model, errorClass and reason; the existing alert matches rate_limited, exhausted and 429 only. Hosted boot failures retain acp.session.boot_failed with error, harness and correlation id; prompt failures retain acp.session.prompt_failed with error only. Neither hosted line has a matching alert. Pricing failure retains agent.requests.pricing_failed, and persistence failures retain their existing trace and feature-recorder diagnostics. Diagnostics contain bounded structural facts and scrubbed errors, never raw usage content.\n11. Detailed design must assign behavioral evidence for four real turns producing four requests with reconciled input, cached and output totals, 1.2 USD preservation from twelve billion ticks with and without rates, mixed positional merging, malformed and missing records, invalid numbers, absent and throwing pricers, short results and incomplete accounting. It must cover fake ACP headless success and partial failure, plus hosted recorded requests reaching feature recording, while retaining API-key/free baselines and null-start behavior. Suggested case labels are “keeps reported estimates when fallback fails” and “incomplete accounting never becomes a session sum.” The existing Grok harness smoke must expose recorded requests; the real rig supplies pipeline behavior fakes cannot establish. Exact spec assignments belong to detailed design.\n12. Headless accounting changes, so cached headless outputs after an affected agent boundary require seed-currency review. The affected scenario families are readme-status, readme-status-decline, readme-status-timer, new-area-proposed and ledgerly-payments when their stored basis predates this change; rebuild affected cached boundaries rather than claiming these scenarios all select Grok. Detailed design identifies those boundaries from seed metadata. Repository quick and managed smoke gates apply, and the full gate is required for the completed phase. A real cr:test PASS on deployed develop remains a release-management obligation, never a plan phase or a run in this look-only step.\n\nHarness ids may be named only in the owning harness adapter and the composition root; all other behavior reads declarations or shared contracts. Every spawned harness uses the shared ACP session and headless runner, with Claude Code's existing SDK adapters as the standing exception. Every harness remains registered unconditionally, without an environment-variable registration gate.\n\nThe existing pinned runtime remains a self-contained installed workspace with its own lockfile and build allowlist, never imported or bind-mounted. Its install reaches no network, provider or credential, and discovery uses the existing marker walk.\n\nArchitecture Constraints 1–9 and 12 are addressed by the placement, single id declaration, shared ACP driver, per-run configuration, centrally isolated provider credentials, existing data directory, self-contained runtime, private session tool host and unconditional registration above. The existing private host remains loopback-only, one listener per process, with a per-session secret path and constant-time-checked bearer token, removed at session end; every other request returns 404.\n\nConstraints 10, 11 and 13 remain boundaries of this change: owner-question calls block for answers and only close or idle reclaim returns pending with open question ids, handler-owned submit gates remain the first tool-handler checks with model-visible thrown errors, and supported resumes remain within the same change request lifetime and worktree. This change adds no tool surface or HTTP route and changes no verified-actor handling.\n\nConstraint 14 does not apply to these modifications: this change adds no Claude Code mode, assignment or runner selection. The delivered architecture's absolute statement conflicts with the user-provided repository instructions and current capability declaration that allow assigned headless Claude Code. This design follows those instructions and makes no change to that established configuration.\n\n### Detailed-design prerequisites\nThe required failure-mode analysis belongs to detailed design. It must resolve missing and torn records, invalid counters, precision and storage overflow, skipped turns, missing reconciliation, token mismatch, all-reported and mixed pricing, fallback outage or incomplete replies, and both persistence orders against D1–D4 and risks K1–K5. The accepted best-effort persistence states are intentional exceptions, not defects to repair.\n\nThe local fixture must preserve numeric values and structural relationships while scrubbing user content, paths and identifiers. It must establish the real token inclusion and tick encoding, and record which attribution and timing facts remain unavailable. If the pinned runtime cannot supply the four-turn evidence, approval of the detailed mapping is blocked and the evidence gap must be surfaced. This high-level design claims neither fixture capture nor executable verification.\n\n### Functional area obligations\nKeep grok primary and harnesses touched from intake. Add acp for shared accounting transport, agents for the request/result contract and finalization, and sessions for hosted propagation. Include api-test-kit for the real fixture and traces for persistence evidence. All are existing declared areas; no new capability, map amendment, unmapped code or changed process floor is proposed. Fixture and trace-test areas have explicit supporting roles without standalone runtime components. Detailed design must retain these per-file classifications when assigning evidence and add any newly reached area before implementation.\n\nEvery area reached by a runtime component, shared contract, caller, fixture or assigned evidence is listed in Functional areas. There are no new or amended functional areas, so no existing capability is renamed and no new capability or parent/folder claim is introduced. No rigor or sensitivity floor is set or lowered. Every component is mapped, and the supporting api-test-kit and traces entries state why they have no standalone runtime component.\n\n## Components\n\n- **Grok recorded usage adapter** (modified)\n  - Read usage and turn requests together, retaining valid reported estimates and explicit accounting completeness.\n  - Validate counters and ticks with stable source ordering and observed attribution.\n  - satisfies: R1, R2, D3, D4\n  - area: `grok`\n- **Shared ACP recorded accounting** (modified)\n  - Carry requests and accounting completeness through headless and hosted recorded results.\n  - Retain shared-driver behavior and keep harness-specific parsing behind the launch profile.\n  - satisfies: R1, D2\n  - area: `acp`, `harnesses`\n- **Shared final request pricing** (modified)\n  - Preserve qualifying reports and merge fallback prices by original position.\n  - Retain reports through fallback failures and prevent incomplete accounting from supplying a session sum.\n  - satisfies: R2, D1, D2\n  - area: `harnesses`\n- **Agent accounting finalization** (modified)\n  - Carry accounting metadata into headless success, partial failure and existing segment finalization.\n  - Document reported estimates and unknown prompt attribution in the shared request contract.\n  - satisfies: D1, D2, D4\n  - area: `agents`\n- **Feature session recording** (modified)\n  - Pass hosted accounting completeness to shared final pricing and retain its request and session costs.\n  - Keep existing feature ownership and best-effort persistence behavior.\n  - satisfies: D1, D2\n  - area: `sessions`\n\n## Functional areas\n\n- **`grok`** — existing, primary: Owns the usage-turn reader, launch-profile callback and Grok behavior evidence.\n- **`harnesses`** — existing, touched: Owns shared request pricing and the runner-port accounting contract.\n- **`acp`** — existing, touched: Owns shared recorded-session completeness transport and fake ACP evidence.\n- **`agents`** — existing, touched: Owns request/result contracts, headless finalization and mapped pricing evidence.\n- **`sessions`** — existing, touched: Owns feature-hosted accounting propagation and its recording evidence.\n- **`api-test-kit`** — existing, touched: Owns the scrubbed real four-turn usage fixture.\n  - no code lands in it: The fixture supports the Grok runtime component and is not a standalone runtime component.\n- **`traces`** — existing, touched: Owns persistence evidence for reported prices and accepted partial trace states.\n  - no code lands in it: Existing trace behavior is exercised without a new or modified runtime persistence component.\n\n## Interface changes\n\nIn the detailed design (`detailed-design.md`).\n\n## Data model changes\n\nIn the detailed design (`detailed-design.md`).\n\n## Assumptions\n\nNone — No additional requester assumption is needed because cost meaning is settled and missing runtime evidence remains an explicit detailed-design prerequisite.\n",
+      "decisions.md": "## One-way doors\n\n**cr16-preserve-reported-estimates — Keep valid subscription request estimates**\n\n- context: Grok reports notional subscription costs, and shared final pricing currently overwrites every request price. Filtering a fallback batch also changes positional correspondence.\n- decision: Preserve a request only for subscription auth, estimated provenance and finite positive USD representable at existing storage precision. Price the remaining ordered subset and merge by original position. Keep reports when fallback pricing is unavailable or fails.\n- consequences: New estimated request rows survive producer rollback and must remain historical facts. API-key and unauthenticated requests retain their existing pricing path. Rate lookup and subscription budgets do not change.\n- derived requirement **D1**: Preserve qualifying reported estimates and original request associations in every existing final-pricing caller, including absent, failing and incomplete fallback pricing. (Headless success, partial failure, segment pricing and feature-owned hosted completion share this boundary.)\n\n**cr16-unknown-prompt-index — Reserve zero for unknown prompts**\n\n- context: The shared request contract and existing storage require an integer prompt index, but model-turn order alone does not establish which user prompt a request answered.\n- decision: Use zero for unknown prompt attribution and positive indices for first-seen observed prompt identities. Document this alongside harness-reported estimated costs in the shared request contract.\n- consequences: No nullable-column migration is required. Positive prompt indices retain their existing meaning. Newly stored zero indices remain unknown after rollback, so readers must not reinterpret zero as the first prompt.\n- derived requirement **D4**: Preserve unknown prompt attribution as zero throughout request recording and do not infer a user prompt from model-turn order. (The integer contract needs an explicit unknown convention without fabricated identity.)\n\n\n## Two-way doors\n\n**cr16-carry-completeness — Carry request accounting completeness**\n\n- context: Valid turns from a damaged record remain useful, but a fully priced subset must not become the entire session cost.\n- decision: Carry optional harness-neutral accounting completeness through recorded-session results, shared ACP transport, finalization and final pricing. Explicit incompleteness disables the request-sum candidate and keeps the independent whole-run fallback.\n- consequences: Existing producers retain current behavior when the fact is absent. Valid partial requests remain available. The metadata is transient, with no stored column, balancing request or persistence repair.\n- derived requirement **D2**: Explicitly incomplete request accounting must never produce a session cost from the retained subset, even when all retained requests are priced. (The complete-sum or independent whole-run fallback invariant must survive skipped turns, missing reconciliation and token-total mismatch.)\n\n**cr16-observed-turn-boundary — Require observed Grok turn evidence**\n\n- context: The current Grok example proves only session totals and an empty turns array. It establishes no populated-turn schema, prompt identity, per-turn timing or numeric tick encoding.\n- decision: Keep parsing in the Grok adapter behind its existing recorded-session callback. Require a scrubbed four-turn local recording from the pinned runtime before detailed mapping is approved. Retain valid requests without totals and leave unsupported facts unknown.\n- consequences: Detailed design must resolve the evidence prerequisite instead of inventing fields or token inclusion. Both modes reuse the shared ACP driver. Grok resume remains disabled, and no new runtime or launch mechanism is introduced.\n- derived requirement **D3**: Establish turn schema and token reconciliation from a scrubbed local four-turn usage.json produced by the pinned Grok runtime before approving the detailed mapping. (The fixture must establish model attribution, prompt identity, timestamps, cached-token inclusion and tick representation.)\n",
+      "alternatives.md": "## Do nothing\n\n**A0 — Keep session totals only**\n\n- Continue reading only Grok session usage without per-turn request rows.\n- Leave shared pricing's current replacement of all incoming request prices intact.\n\n- pro: Avoids new shared accounting transport and preserves present operational behavior.\n- con: Grok request detail remains absent.\n- con: Reported estimates remain unavailable and cannot satisfy R1 or R2.\n\nWhy rejected: It leaves both requested behaviors unimplemented.\n\n\n## Alternatives considered\n\n**A1 — Reprice every turn by rates**\n\n- Expose one request per Grok turn while ignoring turn tick prices.\n- Price all requests using current snapshot or override rates through the existing shared boundary.\n\n- pro: Keeps a single numeric rate source for every subscription estimate.\n- pro: Avoids the preservation predicate and fallback-subset merge.\n- con: Replaces the runtime's reported estimate and loses it when rates are unavailable.\n- con: Changes historical meaning with the rate snapshot used at recording time.\n\nWhy rejected: It contradicts the owner's requirement that valid reported prices survive with or without rates.\n\n**A2 — Reject inconsistent request batches**\n\n- Return Grok requests only when every turn is valid and totals reconcile.\n- Discard the entire request list on a bad turn or mismatch, while retaining independent session usage.\n\n- pro: Avoids completeness propagation through shared ACP and finalization.\n- pro: Prevents a partial request sum from becoming the session cost with current aggregation.\n- con: One bad entry discards valid reported estimates and useful request detail.\n- con: Missing session totals suppress valid requests even though the recorded boundary can carry them.\n\nWhy rejected: Explicit completeness retains useful requests without misrepresenting the session total.\n\n**A3 — Declare report-preservation capability**\n\n- Add a harness capability declaring whether reported request estimates should be kept.\n- Use that declaration in shared pricing before sending remaining requests to the rate pricer.\n\n- pro: Makes opt-in policy visible in the harness capability catalog.\n- pro: Can distinguish a future producer whose request prices should never be trusted.\n- con: Adds a second declaration for facts already carried by auth mode and estimated provenance.\n- con: Still requires numeric validation, positional merging and incomplete-accounting handling.\n\nWhy rejected: The request's existing provenance and run authentication express the required policy without another capability.\n",
+      "traceability.md": "## Coverage\n\n| Requirement | Satisfied by | State |\n| --- | --- | --- |\n| D1 | Shared final request pricing, Agent accounting finalization, Feature session recording | satisfied |\n| D2 | Shared ACP recorded accounting, Shared final request pricing, Agent accounting finalization, Feature session recording | satisfied |\n| D3 | Grok recorded usage adapter | satisfied |\n| D4 | Grok recorded usage adapter, Agent accounting finalization | satisfied |\n| R1 | Grok recorded usage adapter, Shared ACP recorded accounting | satisfied |\n| R2 | Grok recorded usage adapter, Shared final request pricing | satisfied |\n\n## Not addressed\n\nNone — every requirement is answered by a component.\n\n## Verification\n\nIn the detailed design (`detailed-design.md#Verification`).\n\n## Impact neighbors\n\n| Path | Co-changed in | Last commit |\n| --- | --- | --- |\n| `_docs/observability-framework.md` | 7 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/core/ports/HeadlessAgentRunner.port.ts` | 7 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/infrastructure/agents/execution/context-gatherer.ts` | 7 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/infrastructure/wiring.ts` | 7 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `_rogo/architecture/code-harness-architecture.md` | 6 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `_rogo/architecture/decision-model.md` | 6 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `_rogo/architecture/work-chains-and-dispatcher.md` | 6 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `apps/api/src/agent-execution/core/domain/agent.ts` | 6 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeAgentSdkRunner.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/headless-host.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionService.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/core/activities/release-plan/contract.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/core/structured-contract/build-config.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/core/structured-contract/engine.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `apps/api/src/change-requests/core/structured-contract/index.ts` | 6 commit(s) | `16ad3f0d58497cd94dbc660ac826b234e38d8d57` |\n| `_docs/features/document-driven-governance.md` | 5 commit(s) | `6934b072b5276e7fefd4b878c34f7209ec966d58` |\n| `_rogo/architecture/observability-framework.md` | 5 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `_rogo/architecture/run-audit.md` | 5 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n| `_rogo/architecture/run-record-and-analysis.md` | 5 commit(s) | `e0d892d69675dddebb6e73bd5ffc363420be29dd` |\n\n_500 commit(s) scanned._\n",
+      "open-questions.md": "## Open questions\n\n- Before detailed mapping approval, what does a scrubbed local four-turn record establish about turn fields, cached-token inclusion, prompt identity, model attribution, timestamps and tick encoding?\n  - owner: design · **blocking** · about D3\n",
+      "review-summary.md": "## Summary\n\n- Return Grok turn requests and preserve their valid subscription estimates before pricing the remaining requests.\n- Carry request-accounting completeness through both recording paths so partial detail cannot become a complete session sum.\n- Require real four-turn evidence before approving the detailed turn mapping.\n\n## Coverage state\n\n- 6 requirement(s) satisfied by a component\n- 0 deliberately not addressed\n- 4 derived by design decisions\n- 1 blocking open question(s)\n\n## Must read\n\n- `design.md` — the design itself\n- `alternatives.md` — what else was weighed, and why not\n- `risks.md` — what could go wrong and who owns it\n\n## Audit trail\n\n- `decisions.md` — the ADRs this design proposes\n- `traceability.md` — requirement × component coverage and verification\n- `open-questions.md` — what is still unsettled\n\n## What changed\n\nRevision 1 — the first design submitted for this change request.\n\n## Critic findings\n\n_Pending._\n"
+    },
+    "unmappedComponents": 0,
+    "documentConformance": [
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 6,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 7,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 8,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 9,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 10,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 11,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 12,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 13,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+            "verified": "checked"
+          },
+          {
+            "n": 14,
+            "reason": "No Claude Code mode, assignment or runner selection changes. Harness impact explains the conflict between this legacy absolute statement and user-provided repository instructions allowing assigned headless Claude Code.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "dependencies", "integration", "secrets"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "arch.code-harness"
+      },
+      {
+        "scoped": true,
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Recorded boundary",
+        "concerns": ["architecture", "boundaries", "integration"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.acp-launch-profile-only"
+      },
+      {
+        "reason": "No route, middleware, actor resolution or caller-token handling is added or edited.",
+        "scoped": true,
+        "status": "not_applicable",
+        "concerns": ["security", "architecture"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.actor-from-req-actor"
+      },
+      {
+        "scoped": true,
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+        "concerns": ["architecture", "boundaries", "secrets", "state"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-config-per-run"
+      },
+      {
+        "scoped": true,
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Price preservation",
+        "concerns": ["architecture", "boundaries", "conventions"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-id-not-branched"
+      },
+      {
+        "scoped": true,
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+        "concerns": ["state", "architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-state-under-data-dir"
+      },
+      {
+        "scoped": true,
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Harness impact",
+        "concerns": ["security", "authn-authz", "boundaries", "state"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.session-tool-host-per-session-token"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations",
+            "verified": "checked"
+          },
+          {
+            "n": 2,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations",
+            "verified": "checked"
+          },
+          {
+            "n": 3,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations",
+            "verified": "checked"
+          },
+          {
+            "n": 4,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations",
+            "verified": "checked"
+          },
+          {
+            "n": 5,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/design/design.md#Functional area obligations",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.functional-area-list"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f0684bf1-aede-4cbb-85cd-fecb3f317094",
+  "deliveredSha": "c195934efafb1cd811cce29a830f2be402a8a24c",
+  "startedAt": "2026-11-05T01:28:52.539Z",
+  "completedAt": "2026-11-05T01:33:30.148Z",
+  "createdAt": "2026-11-05T01:28:52.546Z",
+  "submitAttempts": 2,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "7df1e5215300ec146ed97e48202eeae629d76ab7",
+  "timing": {
+    "contextMs": 1357,
+    "deliverMs": 1748,
+    "agentLoopMs": 276220
+  },
+  "caps": {
+    "budget": {
+      "tokens": 8,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-2--solution_architect~m2",
+    "stepKey": "default-cr-2--solution_architect~m2/cycle-1",
+    "trigger": "resume",
+    "attemptOfStep": 2,
+    "previousError": "Interrupted: the worker shut down while the step ran",
+    "temporalAttempt": 1,
+    "previousRecordId": "d5dff129-8037-4835-a0ec-17325181ca02",
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.code-harness",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "apps/api/src/agent-execution/core/domain/execution-profile.ts",
+          "apps/api/src/agent-execution/core/domain/profile-catalog.ts",
+          "apps/api/src/infrastructure/wiring.ts",
+          "packages/api-schemas/src/agent-execution/agent.ts",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "subscriptions", "traces"]
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "paths": ["apps/api/src/agent-execution/infrastructure/agents/harnesses"],
+        "excludePaths": [],
+        "functionalAreas": ["acp", "codex", "grok", "dsh"]
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "paths": [
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/features",
+          "apps/api/src/run-insights/features",
+          "apps/api/src/models/features",
+          "apps/api/src/organization/features",
+          "apps/api/src/dispatch/features",
+          "apps/api/src/work-tracking/features",
+          "apps/api/src/platform/features/client-events",
+          "apps/api/src/platform/features/debug",
+          "apps/api/src/platform/features/diagnostics",
+          "apps/api/src/platform/features/invariants",
+          "apps/api/src/platform/features/notifications",
+          "apps/api/src/platform/features/operator",
+          "apps/api/src/platform/features/reliability",
+          "apps/api/src/platform/features/settings",
+          "apps/api/src/platform/features/system-status",
+          "apps/api/src/platform/features/triage",
+          "apps/api/src/change-requests/features",
+          "apps/api/src/governance/features",
+          "apps/api/src/agent-execution/features",
+          "apps/api/src/shared/features"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "change-requests",
+          "agent-execution",
+          "work-items",
+          "systems",
+          "in-flight",
+          "middleware",
+          "work-order"
+        ]
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "apps/api/Dockerfile",
+          "apps/api/Dockerfile.dev",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents",
+          "harness-runtimes",
+          "docker-compose.yml",
+          "docker-compose.prod.yml",
+          "docker-compose.e2e.yml",
+          "_rogo/deploy.sh",
+          "apps/api/src/models/infrastructure/agents",
+          "apps/api/src/change-requests/infrastructure/agents"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "agents", "traces"]
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "paths": [
+          "apps/api/src/agent-execution/infrastructure/agents/harnesses/acp",
+          "apps/api/src/infrastructure/wiring.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["acp"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.code-harness",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "models", "agents", "assignments", "traces"]
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.code-harness",
+        "digest": "318ab4fe",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.acp-launch-profile-only",
+        "digest": "170b118d",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.actor-from-req-actor",
+        "digest": "73999b9c",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-config-per-run",
+        "digest": "4bf82394",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "0de7c2b9",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-state-under-data-dir",
+        "digest": "81b91968",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.session-tool-host-per-session-token",
+        "digest": "1f2e1929",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "ref.code-harness",
+        "digest": "b6aa92db",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "a57ac28abf983e7b"
+  },
+  "deploySha": "ff4aad477ba28256bed77378061ee4d31fda32bb",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-05T01:33:31.894Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "2f2d9589-6b0c-4f8b-8be1-ce04541e3516",
+  "runId": "823bcfc3-2664-4c14-9111-ecbc77c94360",
+  "seatKey": "m2",
+  "seatKind": "panel_member"
+}

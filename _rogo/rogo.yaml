@@ -1,0 +1,10 @@
+schemaVersion: 1
+# `audit`: the audit facts, the run record and its audit — narrower than
+# `compliance` (which is about external obligations) and not `observability`
+# (which is about seeing the running system).
+concerns: [audit]
+# The base set (skills/rogo-documents/schema.md, "The base set"): rogo-mvp holds it at `required`,
+# so a missing slot or `_docs/architecture/` file fails `pnpm documents:lint`.
+documents:
+  docsRoot: _docs/architecture
+  baseSet: required

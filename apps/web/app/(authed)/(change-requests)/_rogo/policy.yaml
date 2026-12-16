@@ -1,0 +1,7 @@
+# The `change-requests` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [change-requests]
+files:
+  # The routes for the list, the detail page and creating one.
+  change-requests/: { functionalAreas: [cr-list] }
+  change-requests/new/: { functionalAreas: [pane] }

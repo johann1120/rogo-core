@@ -1,0 +1,517 @@
+import {
+  type InFlightChangeRequestItem,
+  type InFlightIntakeItem,
+  type InFlightItem,
+  STATION_IDS,
+  STATIONS,
+  type StationId,
+  stationIndex,
+} from '@rogo/api-schemas';
+import type {
+  SiteActivity,
+  SiteReleased,
+  SiteStation,
+  SiteStationState,
+  SiteStatus,
+  SiteWorkflow,
+  SiteWorkflowStation,
+} from '@rogo/site-api';
+import {
+  allReleased,
+  type CustomerReleaseAnswer,
+  type CustomerReleaseAnswers,
+} from '../../../change-requests/core/ports/CustomerReleaseAnswers.port.js';
+import type {
+  ChangeHistory,
+  FinishedActivities,
+  FinishedActivity,
+  RunningActivity,
+} from '../../../change-requests/core/ports/FinishedActivities.port.js';
+import type { ProgressRequest, RequestProgress } from '../ports/RequestProgress.port.js';
+import { activityName, sentencesOf, type TemplateFacts } from './templates.js';
+
+export interface InFlightSnapshot {
+  items: InFlightItem[];
+  holding: boolean;
+  unreadable: readonly string[];
+}
+
+export interface ProductProgressDeps {
+  inFlight: (customerId: string) => Promise<InFlightSnapshot>;
+  finished: () => FinishedActivities;
+  releases: () => CustomerReleaseAnswers;
+  now?: () => Date;
+  warn?: (message: string, fields: Record<string, unknown>) => void;
+}
+
+export const WITH_DELIVERY = 'With the delivery team';
+const WAITING: ReadonlySet<string> = new Set(['yours', 'stuck', 'held', 'paused']);
+const NOT_RELEASED: SiteReleased = { state: 'not_released', at: null };
+const UNAVAILABLE: SiteReleased = { state: 'unavailable', at: null };
+
+const STATION_SENTENCES: ReadonlyMap<StationId, string> = new Map<StationId, string>([
+  ['intake', 'The request is being read and made clear.'],
+  ['queued', 'The change is waiting for its turn.'],
+  ['design', 'The design is being written.'],
+  ['design_review', 'The design is being reviewed.'],
+  ['plan', 'The work is being planned.'],
+  ['plan_review', 'The plan is being reviewed.'],
+  ['build', 'The change is being built.'],
+  ['final_review', 'The whole change is being reviewed.'],
+  ['done', 'The change is finished.'],
+]);
+
+interface Live {
+  items: Map<string, InFlightChangeRequestItem>;
+  intakes: Map<string, InFlightIntakeItem>;
+  holding: boolean;
+  unreadable: ReadonlySet<string>;
+}
+
+interface Change {
+  id: string;
+  live: InFlightChangeRequestItem | null;
+  history: ChangeHistory | null;
+}
+
+interface Place {
+  station: StationId;
+  waiting: boolean;
+  changedAt: string;
+  sentence: string;
+}
+
+function liveOf(snapshot: InFlightSnapshot): Live {
+  const items = new Map<string, InFlightChangeRequestItem>();
+  const intakes = new Map<string, InFlightIntakeItem>();
+  for (const item of snapshot.items) {
+    if (item.type === 'change_request') items.set(item.id, item);
+    if (item.type === 'intake') intakes.set(item.workItemId, item);
+  }
+  return {
+    items,
+    intakes,
+    holding: snapshot.holding,
+    unreadable: new Set(snapshot.unreadable),
+  };
+}
+
+function releasedOf(answer: CustomerReleaseAnswer | undefined): SiteReleased {
+  if (answer === undefined) return UNAVAILABLE;
+  return { state: answer.state, at: answer.state === 'released' ? answer.at : null };
+}
+
+function stationName(id: StationId): string {
+  return STATIONS.find((station) => station.id === id)?.label ?? id;
+}
+
+function statesAt(current: StationId | null, all: SiteStationState): SiteStatus['stations'] {
+  return STATION_IDS.map((id) => {
+    if (current === null) return { id, state: all };
+    const at = stationIndex(id) - stationIndex(current);
+    if (at === 0) return { id, state: 'current' };
+    return { id, state: at < 0 ? 'done' : 'ahead' };
+  });
+}
+
+function finishedLive(item: InFlightChangeRequestItem): boolean {
+  return item.state === 'done' || item.station === 'done';
+}
+
+function liveActivity(item: InFlightChangeRequestItem): RunningActivity | null {
+  const { activityType, cycle, phase } = item.step;
+  if (activityType === null || finishedLive(item)) return null;
+  return {
+    activityType,
+    station: item.station,
+    rounds: cycle?.number ?? 1,
+    phaseNumber: phase?.number ?? null,
+    startedAt: item.since,
+  };
+}
+
+function placeOfActivity(activity: RunningActivity, title: string, changedAt: string): Place {
+  return {
+    station: activity.station,
+    waiting: false,
+    changedAt,
+    sentence: runningOf(activity, title, false).happened,
+  };
+}
+
+function placeOfChange(item: InFlightChangeRequestItem, title: string): Place {
+  const activity = liveActivity(item);
+  const changedAt = item.lastProgressAt ?? item.since;
+  const place = activity
+    ? placeOfActivity(activity, title, changedAt)
+    : { station: item.station, changedAt, sentence: STATION_SENTENCES.get(item.station) ?? '' };
+  return { ...place, waiting: WAITING.has(item.state) };
+}
+
+function placeOfIntake(item: InFlightIntakeItem): Place {
+  return {
+    station: 'intake',
+    waiting: item.state === 'yours',
+    changedAt: item.since,
+    sentence: STATION_SENTENCES.get('intake') ?? '',
+  };
+}
+
+function furthestBehind(places: readonly Place[]): Place | null {
+  return places.toSorted((a, b) => stationIndex(a.station) - stationIndex(b.station)).at(0) ?? null;
+}
+
+function dayOf(iso: string | null): string | null {
+  return iso === null ? null : iso.slice(0, 10);
+}
+
+function overlaps(a: FinishedActivity, b: FinishedActivity): boolean {
+  if (!a.startedAt || !a.finishedAt || !b.startedAt || !b.finishedAt) return false;
+  return a.startedAt < b.finishedAt && b.startedAt < a.finishedAt;
+}
+
+function activityOf(
+  activity: FinishedActivity,
+  beside: readonly FinishedActivity[],
+  title: string,
+): SiteActivity {
+  const facts: TemplateFacts = {
+    title,
+    rounds: activity.rounds,
+    phase: activity.phaseNumber,
+    date: dayOf(activity.finishedAt),
+  };
+  return {
+    name: activityName(activity.activityType, facts),
+    outcome: activity.outcome,
+    ...sentencesOf(activity.activityType, activity.outcome, facts),
+    finishedAt: activity.finishedAt,
+    rounds: activity.rounds,
+    sideBySide: beside.some((other) => other !== activity && overlaps(activity, other)),
+  };
+}
+
+function runningOf(activity: RunningActivity, title: string, stuck: boolean): SiteActivity {
+  const facts: TemplateFacts = {
+    title,
+    rounds: activity.rounds,
+    phase: activity.phaseNumber,
+    date: null,
+  };
+  const outcome = stuck ? 'failed' : 'running';
+  return {
+    name: activityName(activity.activityType, facts),
+    outcome,
+    ...sentencesOf(activity.activityType, outcome, facts),
+    finishedAt: null,
+    rounds: facts.rounds,
+    sideBySide: false,
+  };
+}
+
+function currentOf(change: Change): StationId | null {
+  if (change.live) return finishedLive(change.live) ? null : change.live.station;
+  return change.history?.running?.station ?? null;
+}
+
+function stationState(
+  id: StationId,
+  change: Change,
+  activities: readonly SiteActivity[],
+): SiteStationState {
+  const current = currentOf(change);
+  if (current === id) return 'current';
+  if (activities.length > 0 && activities.every((activity) => activity.outcome === 'skipped'))
+    return 'skipped';
+  const finished =
+    (change.live !== null && finishedLive(change.live)) || change.history?.ending === 'completed';
+  if (finished) return 'done';
+  if (current !== null) return stationIndex(id) < stationIndex(current) ? 'done' : 'ahead';
+  return activities.length > 0 ? 'done' : 'ahead';
+}
+
+function stationSummary(id: StationId, state: SiteStationState): string {
+  if (state === 'current') return STATION_SENTENCES.get(id) ?? 'This step is in progress.';
+  if (state === 'done') return 'This step is finished.';
+  if (state === 'skipped') return 'This step was not needed.';
+  return 'This step has not started yet.';
+}
+
+function stationsOf(change: Change, title: string): SiteWorkflowStation[] {
+  const finished = change.history?.activities ?? [];
+  const recorded = change.history?.running;
+  const running = change.live ? (liveActivity(change.live) ?? recorded) : recorded;
+  return STATIONS.map((station) => {
+    const here = finished.filter((activity) => activity.station === station.id);
+    const activities = here.map((activity) => activityOf(activity, here, title));
+    if (running?.station === station.id && currentOf(change) === station.id)
+      activities.push(runningOf(running, title, change.live?.state === 'stuck'));
+    const state = stationState(station.id, change, activities);
+    const summary = activities.at(-1)?.happened ?? stationSummary(station.id, state);
+    return { id: station.id, name: station.label, state, summary, activities };
+  });
+}
+
+type Placed = Pick<SiteStatus, 'bucket' | 'label' | 'station' | 'sentence' | 'stations'> &
+  Partial<Pick<SiteStatus, 'waitingOn' | 'changedAt'>>;
+
+const DELIVERY_WAIT = {
+  label: WITH_DELIVERY,
+  waitingOn: 'delivery',
+  sentence: 'This is with the delivery team. Nothing is needed from you.',
+} as const;
+
+const WITH_THE_TEAM: Placed = {
+  ...DELIVERY_WAIT,
+  bucket: 'in_flight',
+  station: null,
+  stations: statesAt(null, 'ahead'),
+};
+
+const NEEDS_YOU: Pick<SiteStatus, 'label' | 'waitingOn' | 'sentence'> = {
+  label: 'Needs you',
+  waitingOn: 'you',
+  sentence: 'A question is waiting for your answer.',
+};
+
+function atPlace(place: Place): Placed {
+  return {
+    bucket: 'in_flight',
+    label: place.waiting ? WITH_DELIVERY : stationName(place.station),
+    station: place.station,
+    waitingOn: place.waiting ? 'delivery' : null,
+    changedAt: place.changedAt,
+    sentence: place.waiting ? WITH_THE_TEAM.sentence : place.sentence,
+    stations: statesAt(place.station, 'ahead'),
+  };
+}
+
+function finishing(unmerged: boolean): Placed {
+  return {
+    bucket: 'in_flight',
+    label: unmerged ? 'Waiting to be merged' : 'Finishing',
+    station: 'done',
+    sentence: unmerged
+      ? 'The work is finished and waits to be merged.'
+      : 'The work is finished and the request is being closed.',
+    stations: statesAt('done', 'done'),
+  };
+}
+
+function untouched(started: boolean): Placed {
+  return {
+    bucket: started ? 'in_flight' : 'not_started',
+    label: started ? 'In progress' : 'Not started',
+    station: null,
+    sentence: started ? 'Work has started.' : 'No work has started yet.',
+    stations: statesAt(null, 'ahead'),
+  };
+}
+
+export class ProductProgress implements RequestProgress {
+  constructor(private readonly deps: ProductProgressDeps) {}
+
+  stations(): SiteStation[] {
+    return STATIONS.map((station) => ({ id: station.id, name: station.label }));
+  }
+
+  private async live(customerId: string): Promise<Live | null> {
+    return this.deps.inFlight(customerId).then(
+      (snapshot) => liveOf(snapshot),
+      (error: unknown) => {
+        this.deps.warn?.('product_progress.in_flight_unavailable', { err: error, customerId });
+        return null;
+      },
+    );
+  }
+
+  private async histories(ids: readonly string[]): Promise<Map<string, ChangeHistory> | null> {
+    if (ids.length === 0) return new Map();
+    return this.deps
+      .finished()
+      .of(ids)
+      .then(
+        (found) => found,
+        (error: unknown) => {
+          this.deps.warn?.('product_progress.history_unavailable', { err: error });
+          return null;
+        },
+      );
+  }
+
+  private async releases(
+    ids: readonly string[],
+  ): Promise<Map<string, CustomerReleaseAnswer> | null> {
+    if (ids.length === 0) return new Map();
+    return this.deps
+      .releases()
+      .releasedOf(ids)
+      .then(
+        (found) => found,
+        (error: unknown) => {
+          this.deps.warn?.('product_progress.releases_unavailable', { err: error });
+          return null;
+        },
+      );
+  }
+
+  private released(
+    request: ProgressRequest,
+    answers: Map<string, CustomerReleaseAnswer> | null,
+  ): SiteReleased {
+    if (request.changeRequestIds.length === 0) return NOT_RELEASED;
+    if (answers === null) return UNAVAILABLE;
+    const mine = request.changeRequestIds.map(
+      (id): CustomerReleaseAnswer => answers.get(id) ?? { state: 'unavailable' },
+    );
+    return releasedOf(allReleased(mine));
+  }
+
+  private status(
+    request: ProgressRequest,
+    live: Live | null,
+    histories: Map<string, ChangeHistory> | null,
+    released: SiteReleased,
+    computedAt: string,
+  ): SiteStatus {
+    const base = { released, computedAt, changedAt: request.changedAt, waitingOn: null };
+    if (request.state === 'done')
+      return {
+        ...base,
+        bucket: 'done',
+        label: 'Done',
+        station: 'done',
+        sentence: 'This request is done.',
+        stations: statesAt(null, 'done'),
+        upToDate: true,
+      };
+    if (request.state === 'canceled')
+      return {
+        ...base,
+        bucket: 'done',
+        label: 'Canceled',
+        station: null,
+        sentence: 'This request was canceled.',
+        stations: statesAt(null, 'skipped'),
+        upToDate: true,
+      };
+    if (request.kind === 'idea')
+      return {
+        ...base,
+        bucket: 'not_started',
+        label: 'Idea',
+        station: null,
+        sentence: 'This is an idea. No work has started.',
+        stations: statesAt(null, 'ahead'),
+        upToDate: true,
+      };
+    const status: SiteStatus =
+      live === null
+        ? {
+            ...base,
+            bucket: request.state === 'in_progress' ? 'in_flight' : 'not_started',
+            label: request.state === 'in_progress' ? 'In progress' : 'Not started',
+            station: null,
+            sentence: 'Where this request stands cannot be read right now.',
+            stations: statesAt(null, 'ahead'),
+            upToDate: false,
+          }
+        : this.open(request, live, histories, base);
+    if (!request.question) return status;
+    return { ...status, ...(request.question === 'you' ? NEEDS_YOU : DELIVERY_WAIT) };
+  }
+
+  private open(
+    request: ProgressRequest,
+    live: Live,
+    histories: Map<string, ChangeHistory> | null,
+    base: Pick<SiteStatus, 'released' | 'computedAt' | 'changedAt' | 'waitingOn'>,
+  ): SiteStatus {
+    const items = request.changeRequestIds.flatMap((id) => live.items.get(id) ?? []);
+    const moving = items.filter((item) => !finishedLive(item));
+    const intake = live.intakes.get(request.id);
+    const absent = request.changeRequestIds.filter((id) => !live.items.has(id));
+    const recorded = absent.flatMap((id) => histories?.get(id)?.running ?? []);
+    const places = [
+      ...moving.map((item) => placeOfChange(item, request.title)),
+      ...recorded.map((activity) =>
+        placeOfActivity(activity, request.title, activity.startedAt ?? request.changedAt),
+      ),
+      ...(intake ? [placeOfIntake(intake)] : []),
+    ];
+    const unknown = absent.some((id) => live.unreadable.has(id) || !histories?.has(id));
+    const upToDate = !unknown && !live.holding && recorded.length === 0;
+    const place = furthestBehind(places);
+    if (place !== null) return { ...base, ...atPlace(place), upToDate };
+    const endings = absent.map((id) => histories?.get(id)?.ending ?? 'open');
+    if (endings.some((ending) => ending === 'failed' || ending === 'open'))
+      return { ...base, ...WITH_THE_TEAM, upToDate };
+    if (items.length > 0 || endings.includes('completed'))
+      return { ...base, ...finishing(items.some((item) => item.done?.merged === false)), upToDate };
+    return { ...base, ...untouched(request.state === 'in_progress'), upToDate };
+  }
+
+  async statusOf(
+    customerId: string,
+    requests: readonly ProgressRequest[],
+  ): Promise<Map<string, SiteStatus>> {
+    const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
+    const open = requests.filter(
+      (request) => request.state !== 'done' && request.state !== 'canceled',
+    );
+    const live = open.length > 0 ? await this.live(customerId) : null;
+    const absent = open.flatMap((request) =>
+      request.changeRequestIds.filter((id) => !live?.items.has(id)),
+    );
+    const all = requests.flatMap((request) => request.changeRequestIds);
+    const [histories, releases] = await Promise.all([
+      this.histories(live === null ? [] : absent),
+      this.releases(all),
+    ]);
+    return new Map(
+      requests.map((request) => [
+        request.id,
+        this.status(request, live, histories, this.released(request, releases), computedAt),
+      ]),
+    );
+  }
+
+  async workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow> {
+    const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
+    const ids = [...request.changeRequestIds];
+    const [live, histories, releases] = await Promise.all([
+      this.live(customerId),
+      this.histories(ids),
+      this.releases(ids),
+    ]);
+    const changes = ids.map(
+      (id): Change => ({
+        id,
+        live: live?.items.get(id) ?? null,
+        history: histories?.get(id) ?? null,
+      }),
+    );
+    const unknown = changes.some(
+      (change) =>
+        change.history === null || (change.live === null && change.history.ending === 'open'),
+    );
+    const changeView = live && { ...live, intakes: new Map<string, InFlightIntakeItem>() };
+    return {
+      changes: changes.map((change) => {
+        const startedAt = change.history?.startedAt ?? null;
+        const released = releasedOf(releases?.get(change.id));
+        const stations = stationsOf(change, request.title);
+        const input = { ...request, changeRequestIds: [change.id] };
+        const status = this.status(input, changeView, histories, released, computedAt);
+        return {
+          startedAt,
+          released,
+          stations,
+          status: { ...status, stations: stations.map(({ id, state }) => ({ id, state })) },
+        };
+      }),
+      computedAt,
+      upToDate: live !== null && !live.holding && !unknown,
+    };
+  }
+}

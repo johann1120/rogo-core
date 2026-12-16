@@ -1,0 +1,711 @@
+{
+  "id": "0054f263-7c07-468a-af20-ccc85b081a3a",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "request_intake",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 1,
+  "inputData": {
+    "origin": "cr-intake:4e2a36a9-a8bb-4920-b7ef-d06491e265f3:C1"
+  },
+  "outputData": {
+    "kind": "change",
+    "areas": [
+      {
+        "area": "cr-page",
+        "role": "primary",
+        "reason": "apps/web/src/components/cr-detail/ joins change-requests (its _rogo/policy.yaml). ActivityDetailPanel, RedoHistory, CyclePicker and stepPanelKit all live there."
+      }
+    ],
+    "shape": "structured",
+    "payload": {
+      "areas": [
+        {
+          "area": "cr-page",
+          "role": "primary",
+          "reason": "apps/web/src/components/cr-detail/ joins change-requests (its _rogo/policy.yaml). ActivityDetailPanel, RedoHistory, CyclePicker and stepPanelKit all live there."
+        }
+      ],
+      "scope": {
+        "in": [
+          "The step card's summary, header line and footer (ActivityDetailPanel, PanelHeader, CyclePicker tooltip)",
+          "The redo history entries (RedoHistory)",
+          "Their unit specs: ActivityDetailPanel.spec, CyclePicker.spec, RedoHistory.spec, CrLiveView.redo.spec, RedoHost.spec",
+          "All three views (Steps, Graph, Focus), since they share the detail column"
+        ],
+        "out": [
+          "Showing the requester's name instead of the raw Auth0 id, which needs an api-side name lookup (D10)",
+          "Rewording the 'Working. A headless step…' notice for system steps (D12)",
+          "The header, stage strip and control bar, beyond the control bar being the one place Redo is offered",
+          "Bespoke step panels (review, design, planning, developer, preview deploy)",
+          "No 'Done when' lines exist to trace. The acceptance criteria above stand in for them."
+        ]
+      },
+      "smells": [
+        {
+          "code": "ambiguous",
+          "where": "title",
+          "excerpt": "Request view in focus view",
+          "suggestedRewrite": "The change request page's detail column (step card and redo requests) is too cluttered, in every view"
+        },
+        {
+          "code": "vague_term",
+          "where": "title",
+          "excerpt": "too cluttered",
+          "suggestedRewrite": "Show each fact once: one run list, one Redo button, redo entries collapsed, empty token line hidden."
+        },
+        {
+          "code": "dangling_reference",
+          "where": "What's needed",
+          "excerpt": "[text](url)",
+          "suggestedRewrite": "Remove the template placeholder link, or replace it with the intended link."
+        },
+        {
+          "code": "unverifiable",
+          "where": "Done when",
+          "excerpt": "(no \"Done when\" lines)",
+          "suggestedRewrite": "Done when the detail column shows each fact once and the redo history is collapsed by default."
+        }
+      ],
+      "request": {
+        "kind": "change",
+        "restated": [
+          "The change request page's detail column (the step card and the redo requests beneath it) says the same things several times and shows everything open, which makes it hard to read.",
+          "The screenshot shows CR-1's Preview Deploy step in the Focus view: running, on cycle 5 of 5, with 2 redo requests.",
+          "The same five runs are listed twice, as the 'cycle 1 … cycle 5' chips and again as the 'Runs (5)' list, where every line reads 'attempt 1'.",
+          "'Redo from Preview Deploy…' appears twice: in the header's control bar and at the foot of the step card.",
+          "Every redo request is shown open, 4–6 lines each, and names the requester by a raw Auth0 id.",
+          "Lines that say nothing are shown at full weight: '0 tokens (0 in / 0 out) cost not reported' and 'attempt 1'.",
+          "Steps, Graph and Focus share this detail column, and the owner wants it decluttered in all three."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of RQ-2.",
+          "One change request in rogo-mvp's web app can declutter the change request page's detail column.",
+          "Everything in the screenshot comes from ActivityDetailPanel and RedoHistory under apps/web/src/components/cr-detail/.",
+          "No other repository is involved, so the work does not need an Epic."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "CrLiveView's detail column: ActivityDetailPanel plus RedoHistory, under apps/web/src/components/cr-detail/",
+          "reason": "Every element in the screenshot is rendered there.",
+          "source": "code",
+          "decision": "Where the cluttered view lives",
+          "location": "apps/web/src/components/cr-detail/CrLiveView.tsx:521-545"
+        },
+        {
+          "id": "D2",
+          "chosen": "change-requests (primary)",
+          "reason": "cr-detail/_rogo/policy.yaml makes the folder join change-requests.",
+          "source": "code",
+          "decision": "Functional area",
+          "location": "apps/web/src/components/cr-detail/_rogo/policy.yaml"
+        },
+        {
+          "id": "D3",
+          "chosen": "change",
+          "reason": "The page already exists and works. Only what it shows, and how, moves.",
+          "source": "default",
+          "decision": "Kind"
+        },
+        {
+          "id": "D4",
+          "chosen": "The whole detail column: the step card and the redo requests beneath it",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "What 'Request view' means",
+          "questionId": "Q1"
+        },
+        {
+          "id": "D5",
+          "chosen": "Same content, collapsed by default: only what matters most stays visible, and the rest opens on click",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "How the redo requests history shows",
+          "questionId": "Q2"
+        },
+        {
+          "id": "D6",
+          "chosen": "One line: 'Redo n: <step> · <requested at> · <outcome>'. A waiting, failed or conflicted entry stays open.",
+          "reason": "Those facts say what happened. A redo that needs a person must not hide its action.",
+          "source": "default",
+          "decision": "What 'the most important to see' is in a collapsed redo entry",
+          "location": "apps/web/src/components/cr-detail/RedoHistory.tsx:70-209"
+        },
+        {
+          "id": "D7",
+          "chosen": "Keep the cycle chips. Drop the 'Runs (n)' list. The start time moves into the chip tooltip.",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Duplicate run list",
+          "questionId": "Q3"
+        },
+        {
+          "id": "D8",
+          "chosen": "Keep the header's Redo. Drop the card's RedoStepButton.",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Duplicate Redo button",
+          "questionId": "Q4"
+        },
+        {
+          "id": "D9",
+          "chosen": "Every view (Steps, Graph, Focus)",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Which views change",
+          "questionId": "Q5"
+        },
+        {
+          "id": "D10",
+          "chosen": "Out of scope. The id moves into the collapsed detail.",
+          "reason": "A name needs an api-side lookup, which is a separate fix.",
+          "source": "default",
+          "decision": "Requester shown as a raw Auth0 id",
+          "location": "apps/api/src/features/change-requests/control.ts:401-402"
+        },
+        {
+          "id": "D11",
+          "chosen": "Hide the footer at 0 tokens and no cost. Show the attempt only when it is greater than 1.",
+          "reason": "Part of the 'whole detail column' option chosen in Q1. Neither line tells the reader anything.",
+          "source": "default",
+          "decision": "Empty token footer and 'attempt 1'",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:394-426, stepPanelKit.tsx:366-375"
+        },
+        {
+          "id": "D12",
+          "chosen": "Out of scope",
+          "reason": "One line of wrong wording, not clutter. Rewording it is a separate fix.",
+          "source": "default",
+          "decision": "The 'Working. A headless step…' notice on a system step",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:694-701"
+        }
+      ],
+      "constraints": [
+        {
+          "why": [
+            "apps/web lint allows one <details>/<summary> pair, in components/ui/disclosure.tsx."
+          ],
+          "constraint": "Folding uses the shared Disclosure component, not a raw <details>."
+        },
+        {
+          "why": [
+            "Decluttering must not remove an operator's way to act on a stalled or wrong run."
+          ],
+          "constraint": "Every action stays reachable: Redo from the header, earlier cycles from the chips, and a conflicted redo's resolve and Redo… buttons without a click."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "Redo entries collapsed by default",
+          "statement": [
+            "Each redo request under the step card is collapsed by default to one line: its number, step, request time and outcome.",
+            "Opening a collapsed entry shows the same details it shows today: requester, instructions, reset, cleared items, update from main and outcome.",
+            "A redo request that is waiting, failed or whose update from main conflicted is shown open, with its merge-conflict actions visible."
+          ],
+          "derivedFrom": "D5, D6",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/RedoHistory.tsx:70-249",
+            "description": "RedoHistory renders every entry open: a heading plus 2–5 bullet lines and the instructions, for every redo, under the step card in every view."
+          },
+          "proposedBehavior": {
+            "citation": "apps/web/src/components/ui/disclosure.tsx",
+            "description": "Each entry is a Disclosure whose summary is the one-line headline. It is open by default only when its outcome is null (waiting), failed or update_conflicted."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "Two applied redos (Redo 2: Preview Deploy, Redo 1: Final review) show as two one-line entries, e.g. 'Redo 2: Preview Deploy · Oct 9, 16:39 · applied', with no reset or 'No instructions.' lines visible."
+            },
+            {
+              "id": "R1-AC2",
+              "shape": "example",
+              "criterion": "Clicking 'Redo 2: Preview Deploy' shows its requester, 'No instructions.', the branch reset from a072a9e to 62bd871, 'Not updated from main.' and 'Applied Oct 9, 16:39'."
+            },
+            {
+              "id": "R1-AC3",
+              "shape": "example",
+              "criterion": "A redo whose outcome is update_conflicted is shown open, with its conflicted files and its resolve and Redo… buttons visible without a click."
+            },
+            {
+              "id": "R1-AC4",
+              "shape": "invariant",
+              "criterion": "Every detail a redo entry shows today must remain reachable within one click."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "One list of a step's runs",
+          "statement": [
+            "When the cycle picker is shown, the step card does not also show the 'Runs (n)' list.",
+            "Each cycle chip's tooltip names its run's start time beside the headline it shows today."
+          ],
+          "derivedFrom": "D7",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:599-615, CyclePicker.tsx:89-116",
+            "description": "SummaryBody lists every record as 'state · attempt N · start time' whenever there is more than one, under CyclePicker chips for the same records."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "Preview Deploy with 5 runs at cycles 1–5 shows the five cycle chips and no 'Runs (5)' list."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "example",
+              "criterion": "Hovering 'cycle 4' shows its start time, 10/9/2026, 5:28:28 PM, in the tooltip."
+            }
+          ]
+        },
+        {
+          "id": "R3",
+          "type": "functional",
+          "title": "One Redo button on the page",
+          "statement": [
+            "The step card does not show its own 'Redo from <step>…' button, because the header's control bar offers the same redo for the step on screen."
+          ],
+          "derivedFrom": "D8",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:617-625, CrLiveView.tsx:221-227, CrControlBar.tsx:266-278",
+            "description": "RedoStepButton renders at the foot of the card for the same step and phase as the control bar's redo-selected-step button."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R3-AC1",
+              "shape": "example",
+              "criterion": "On a running change request showing Preview Deploy, 'Redo from Preview Deploy…' appears exactly once, in the header."
+            },
+            {
+              "id": "R3-AC2",
+              "shape": "invariant",
+              "criterion": "A redo must always be reachable from the header for every step the card can show while the change request is not over."
+            }
+          ]
+        },
+        {
+          "id": "R4",
+          "type": "functional",
+          "title": "Lines that say nothing are hidden",
+          "statement": [
+            "The token footer is not shown when the run reported 0 tokens and no cost.",
+            "The card's header line shows the attempt only when it is greater than 1."
+          ],
+          "derivedFrom": "D11",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:394-426, stepPanelKit.tsx:368-375",
+            "description": "SessionFooter renders whenever the record has a session, and PanelHeader always prints 'attempt N'."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R4-AC1",
+              "shape": "example",
+              "criterion": "A Preview Deploy run with 0 tokens and no reported cost shows no '0 tokens (0 in / 0 out) cost not reported' line."
+            },
+            {
+              "id": "R4-AC2",
+              "shape": "example",
+              "criterion": "A run on attempt 1 shows no 'attempt 1' in its header line, and a run on attempt 2 shows 'attempt 2'."
+            },
+            {
+              "id": "R4-AC3",
+              "shape": "invariant",
+              "criterion": "A run that reported tokens or a cost always shows its footer as today."
+            }
+          ]
+        }
+      ],
+      "openQuestions": []
+    },
+    "summary": "Request intake: proceed — 4 requirement(s), kind change",
+    "verdict": "proceed",
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/requirements.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/decisions.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/facts.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/scope.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/areas.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/open-questions.md",
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/assessment/constraints.md"
+    ],
+    "factSheet": {
+      "crSlug": "declutter-the-change-request-page-s-step-card-and-redo-history",
+      "crTitle": "Declutter the change request page's step card and redo history",
+      "crNumber": 2,
+      "pathTokens": [],
+      "priorCrDocs": [
+        "CR-1-header-tenant-switcher-stop-showing-the-customer-name-on-product",
+        "CR-2-declutter-the-change-request-page-s-step-card-and-redo-history"
+      ],
+      "worktreePath": "/srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-2-declutter-the-change-request-page-s-step-card-and-redo-history",
+      "testFileCount": 880,
+      "testFramework": "@playwright/test",
+      "repositoryName": "rogo-mvp",
+      "ownerSelectedAreas": ["change-requests"],
+      "topLevelFileCounts": {
+        ".": 27,
+        "_wip": 1,
+        "apps": 2997,
+        "_docs": 73,
+        "_rogo": 172,
+        ".codex": 1,
+        ".husky": 1,
+        "docker": 31,
+        "skills": 5,
+        ".agents": 16,
+        ".claude": 16,
+        "scripts": 28,
+        "packages": 131,
+        "harness-runtimes": 19
+      }
+    },
+    "submitted": {
+      "areas": [
+        {
+          "area": "cr-page",
+          "role": "primary",
+          "reason": "apps/web/src/components/cr-detail/ joins change-requests (its _rogo/policy.yaml). ActivityDetailPanel, RedoHistory, CyclePicker and stepPanelKit all live there."
+        }
+      ],
+      "scope": {
+        "in": [
+          "The step card's summary, header line and footer (ActivityDetailPanel, PanelHeader, CyclePicker tooltip)",
+          "The redo history entries (RedoHistory)",
+          "Their unit specs: ActivityDetailPanel.spec, CyclePicker.spec, RedoHistory.spec, CrLiveView.redo.spec, RedoHost.spec",
+          "All three views (Steps, Graph, Focus), since they share the detail column"
+        ],
+        "out": [
+          "Showing the requester's name instead of the raw Auth0 id, which needs an api-side name lookup (D10)",
+          "Rewording the 'Working. A headless step…' notice for system steps (D12)",
+          "The header, stage strip and control bar, beyond the control bar being the one place Redo is offered",
+          "Bespoke step panels (review, design, planning, developer, preview deploy)",
+          "No 'Done when' lines exist to trace. The acceptance criteria above stand in for them."
+        ]
+      },
+      "smells": [
+        {
+          "code": "ambiguous",
+          "where": "title",
+          "excerpt": "Request view in focus view",
+          "suggestedRewrite": "The change request page's detail column (step card and redo requests) is too cluttered, in every view"
+        },
+        {
+          "code": "vague_term",
+          "where": "title",
+          "excerpt": "too cluttered",
+          "suggestedRewrite": "Show each fact once: one run list, one Redo button, redo entries collapsed, empty token line hidden."
+        },
+        {
+          "code": "dangling_reference",
+          "where": "What's needed",
+          "excerpt": "[text](url)",
+          "suggestedRewrite": "Remove the template placeholder link, or replace it with the intended link."
+        },
+        {
+          "code": "unverifiable",
+          "where": "Done when",
+          "excerpt": "(no \"Done when\" lines)",
+          "suggestedRewrite": "Done when the detail column shows each fact once and the redo history is collapsed by default."
+        }
+      ],
+      "request": {
+        "kind": "change",
+        "restated": [
+          "The change request page's detail column (the step card and the redo requests beneath it) says the same things several times and shows everything open, which makes it hard to read.",
+          "The screenshot shows CR-1's Preview Deploy step in the Focus view: running, on cycle 5 of 5, with 2 redo requests.",
+          "The same five runs are listed twice, as the 'cycle 1 … cycle 5' chips and again as the 'Runs (5)' list, where every line reads 'attempt 1'.",
+          "'Redo from Preview Deploy…' appears twice: in the header's control bar and at the foot of the step card.",
+          "Every redo request is shown open, 4–6 lines each, and names the requester by a raw Auth0 id.",
+          "Lines that say nothing are shown at full weight: '0 tokens (0 in / 0 out) cost not reported' and 'attempt 1'.",
+          "Steps, Graph and Focus share this detail column, and the owner wants it decluttered in all three."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of RQ-2.",
+          "One change request in rogo-mvp's web app can declutter the change request page's detail column.",
+          "Everything in the screenshot comes from ActivityDetailPanel and RedoHistory under apps/web/src/components/cr-detail/.",
+          "No other repository is involved, so the work does not need an Epic."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "CrLiveView's detail column: ActivityDetailPanel plus RedoHistory, under apps/web/src/components/cr-detail/",
+          "reason": "Every element in the screenshot is rendered there.",
+          "source": "code",
+          "decision": "Where the cluttered view lives",
+          "location": "apps/web/src/components/cr-detail/CrLiveView.tsx:521-545"
+        },
+        {
+          "id": "D2",
+          "chosen": "change-requests (primary)",
+          "reason": "cr-detail/_rogo/policy.yaml makes the folder join change-requests.",
+          "source": "code",
+          "decision": "Functional area",
+          "location": "apps/web/src/components/cr-detail/_rogo/policy.yaml"
+        },
+        {
+          "id": "D3",
+          "chosen": "change",
+          "reason": "The page already exists and works. Only what it shows, and how, moves.",
+          "source": "default",
+          "decision": "Kind"
+        },
+        {
+          "id": "D4",
+          "chosen": "The whole detail column: the step card and the redo requests beneath it",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "What 'Request view' means",
+          "questionId": "Q1"
+        },
+        {
+          "id": "D5",
+          "chosen": "Same content, collapsed by default: only what matters most stays visible, and the rest opens on click",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "How the redo requests history shows",
+          "questionId": "Q2"
+        },
+        {
+          "id": "D6",
+          "chosen": "One line: 'Redo n: <step> · <requested at> · <outcome>'. A waiting, failed or conflicted entry stays open.",
+          "reason": "Those facts say what happened. A redo that needs a person must not hide its action.",
+          "source": "default",
+          "decision": "What 'the most important to see' is in a collapsed redo entry",
+          "location": "apps/web/src/components/cr-detail/RedoHistory.tsx:70-209"
+        },
+        {
+          "id": "D7",
+          "chosen": "Keep the cycle chips. Drop the 'Runs (n)' list. The start time moves into the chip tooltip.",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Duplicate run list",
+          "questionId": "Q3"
+        },
+        {
+          "id": "D8",
+          "chosen": "Keep the header's Redo. Drop the card's RedoStepButton.",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Duplicate Redo button",
+          "questionId": "Q4"
+        },
+        {
+          "id": "D9",
+          "chosen": "Every view (Steps, Graph, Focus)",
+          "reason": "Owner's answer.",
+          "source": "owner",
+          "decision": "Which views change",
+          "questionId": "Q5"
+        },
+        {
+          "id": "D10",
+          "chosen": "Out of scope. The id moves into the collapsed detail.",
+          "reason": "A name needs an api-side lookup, which is a separate fix.",
+          "source": "default",
+          "decision": "Requester shown as a raw Auth0 id",
+          "location": "apps/api/src/features/change-requests/control.ts:401-402"
+        },
+        {
+          "id": "D11",
+          "chosen": "Hide the footer at 0 tokens and no cost. Show the attempt only when it is greater than 1.",
+          "reason": "Part of the 'whole detail column' option chosen in Q1. Neither line tells the reader anything.",
+          "source": "default",
+          "decision": "Empty token footer and 'attempt 1'",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:394-426, stepPanelKit.tsx:366-375"
+        },
+        {
+          "id": "D12",
+          "chosen": "Out of scope",
+          "reason": "One line of wrong wording, not clutter. Rewording it is a separate fix.",
+          "source": "default",
+          "decision": "The 'Working. A headless step…' notice on a system step",
+          "location": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:694-701"
+        }
+      ],
+      "constraints": [
+        {
+          "why": [
+            "apps/web lint allows one <details>/<summary> pair, in components/ui/disclosure.tsx."
+          ],
+          "constraint": "Folding uses the shared Disclosure component, not a raw <details>."
+        },
+        {
+          "why": [
+            "Decluttering must not remove an operator's way to act on a stalled or wrong run."
+          ],
+          "constraint": "Every action stays reachable: Redo from the header, earlier cycles from the chips, and a conflicted redo's resolve and Redo… buttons without a click."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "Redo entries collapsed by default",
+          "statement": [
+            "Each redo request under the step card is collapsed by default to one line: its number, step, request time and outcome.",
+            "Opening a collapsed entry shows the same details it shows today: requester, instructions, reset, cleared items, update from main and outcome.",
+            "A redo request that is waiting, failed or whose update from main conflicted is shown open, with its merge-conflict actions visible."
+          ],
+          "derivedFrom": "D5, D6",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/RedoHistory.tsx:70-249",
+            "description": "RedoHistory renders every entry open: a heading plus 2–5 bullet lines and the instructions, for every redo, under the step card in every view."
+          },
+          "proposedBehavior": {
+            "citation": "apps/web/src/components/ui/disclosure.tsx",
+            "description": "Each entry is a Disclosure whose summary is the one-line headline. It is open by default only when its outcome is null (waiting), failed or update_conflicted."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "Two applied redos (Redo 2: Preview Deploy, Redo 1: Final review) show as two one-line entries, e.g. 'Redo 2: Preview Deploy · Oct 9, 16:39 · applied', with no reset or 'No instructions.' lines visible."
+            },
+            {
+              "id": "R1-AC2",
+              "shape": "example",
+              "criterion": "Clicking 'Redo 2: Preview Deploy' shows its requester, 'No instructions.', the branch reset from a072a9e to 62bd871, 'Not updated from main.' and 'Applied Oct 9, 16:39'."
+            },
+            {
+              "id": "R1-AC3",
+              "shape": "example",
+              "criterion": "A redo whose outcome is update_conflicted is shown open, with its conflicted files and its resolve and Redo… buttons visible without a click."
+            },
+            {
+              "id": "R1-AC4",
+              "shape": "invariant",
+              "criterion": "Every detail a redo entry shows today must remain reachable within one click."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "One list of a step's runs",
+          "statement": [
+            "When the cycle picker is shown, the step card does not also show the 'Runs (n)' list.",
+            "Each cycle chip's tooltip names its run's start time beside the headline it shows today."
+          ],
+          "derivedFrom": "D7",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:599-615, CyclePicker.tsx:89-116",
+            "description": "SummaryBody lists every record as 'state · attempt N · start time' whenever there is more than one, under CyclePicker chips for the same records."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "Preview Deploy with 5 runs at cycles 1–5 shows the five cycle chips and no 'Runs (5)' list."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "example",
+              "criterion": "Hovering 'cycle 4' shows its start time, 10/9/2026, 5:28:28 PM, in the tooltip."
+            }
+          ]
+        },
+        {
+          "id": "R3",
+          "type": "functional",
+          "title": "One Redo button on the page",
+          "statement": [
+            "The step card does not show its own 'Redo from <step>…' button, because the header's control bar offers the same redo for the step on screen."
+          ],
+          "derivedFrom": "D8",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:617-625, CrLiveView.tsx:221-227, CrControlBar.tsx:266-278",
+            "description": "RedoStepButton renders at the foot of the card for the same step and phase as the control bar's redo-selected-step button."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R3-AC1",
+              "shape": "example",
+              "criterion": "On a running change request showing Preview Deploy, 'Redo from Preview Deploy…' appears exactly once, in the header."
+            },
+            {
+              "id": "R3-AC2",
+              "shape": "invariant",
+              "criterion": "A redo must always be reachable from the header for every step the card can show while the change request is not over."
+            }
+          ]
+        },
+        {
+          "id": "R4",
+          "type": "functional",
+          "title": "Lines that say nothing are hidden",
+          "statement": [
+            "The token footer is not shown when the run reported 0 tokens and no cost.",
+            "The card's header line shows the attempt only when it is greater than 1."
+          ],
+          "derivedFrom": "D11",
+          "currentBehavior": {
+            "citation": "apps/web/src/components/cr-detail/ActivityDetailPanel.tsx:394-426, stepPanelKit.tsx:368-375",
+            "description": "SessionFooter renders whenever the record has a session, and PanelHeader always prints 'attempt N'."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R4-AC1",
+              "shape": "example",
+              "criterion": "A Preview Deploy run with 0 tokens and no reported cost shows no '0 tokens (0 in / 0 out) cost not reported' line."
+            },
+            {
+              "id": "R4-AC2",
+              "shape": "example",
+              "criterion": "A run on attempt 1 shows no 'attempt 1' in its header line, and a run on attempt 2 shows 'attempt 2'."
+            },
+            {
+              "id": "R4-AC3",
+              "shape": "invariant",
+              "criterion": "A run that reported tokens or a cost always shows its footer as today."
+            }
+          ]
+        }
+      ],
+      "openQuestions": []
+    },
+    "contractId": "request_intake@1",
+    "openQuestions": 0,
+    "requirementIds": ["R1", "R2", "R3", "R4"]
+  },
+  "errorMessage": null,
+  "correlationId": null,
+  "deliveredSha": "3351246bcb479c34456b64054d8f5e9506929f0e",
+  "startedAt": "2026-10-09T22:06:51.626Z",
+  "completedAt": "2026-10-09T22:06:51.626Z",
+  "createdAt": "2026-10-09T22:06:51.628Z",
+  "submitAttempts": null,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": null,
+  "headAtStart": null,
+  "timing": null,
+  "caps": null,
+  "trigger": null,
+  "documentsDelivered": null,
+  "deploySha": null,
+  "taskQueue": null,
+  "captureReadyAt": "2026-10-09T22:06:53.234Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

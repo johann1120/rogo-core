@@ -1,0 +1,2242 @@
+{
+  "id": "7a839876-2369-41c4-85da-f23eb2f09bea",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "solution_architect",
+  "agentId": "00000000-0000-4000-8000-000000000048",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "panel": {
+      "keys": ["m1", "m2"],
+      "role": "consolidator",
+      "level": 2,
+      "assignmentId": "e5c41418-29c8-4b2f-a353-073e6c6351f1",
+      "memberRecordIds": [
+        "dca01715-2962-4eb5-b93d-48dbaf2764ea",
+        "9b484996-f29f-44a3-a5fa-e4d92b1d26ea"
+      ]
+    },
+    "phaseId": null,
+    "stepKey": "default-cr-2--solution_architect/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "family": "anthropic",
+      "agentId": "00000000-0000-4000-8000-000000000048",
+      "harness": "claude_code"
+    },
+    "parameters": {
+      "cycle": 1
+    },
+    "activityType": "solution_architect",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "depth": "full",
+    "panel": {
+      "role": "consolidator",
+      "disposition": [
+        {
+          "into": "decision:DG1",
+          "itemId": "decision:DD1",
+          "member": "m1",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG1",
+          "itemId": "decision:SA1",
+          "member": "m2",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG2",
+          "itemId": "decision:DD2",
+          "member": "m1",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG2",
+          "itemId": "decision:SA2",
+          "member": "m2",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG3",
+          "itemId": "decision:DD3",
+          "member": "m1",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG3",
+          "itemId": "decision:SA3",
+          "member": "m2",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG4",
+          "itemId": "decision:DD4",
+          "member": "m1",
+          "outcome": "merged"
+        },
+        {
+          "into": "decision:DG4",
+          "itemId": "decision:SA4",
+          "member": "m2",
+          "outcome": "merged"
+        },
+        {
+          "into": "risk:RS1",
+          "itemId": "risk:RK1",
+          "member": "m1",
+          "outcome": "merged"
+        },
+        {
+          "into": "risk:RS1",
+          "itemId": "risk:RK1",
+          "member": "m2",
+          "outcome": "merged"
+        },
+        {
+          "into": "risk:RS5",
+          "itemId": "risk:RK2",
+          "member": "m1",
+          "outcome": "kept"
+        },
+        {
+          "into": "risk:RS3",
+          "itemId": "risk:RK3",
+          "member": "m1",
+          "outcome": "kept"
+        },
+        {
+          "into": "risk:RS4",
+          "itemId": "risk:RK4",
+          "member": "m1",
+          "outcome": "kept"
+        },
+        {
+          "into": "risk:RS2",
+          "itemId": "risk:RK2",
+          "member": "m2",
+          "outcome": "kept"
+        },
+        {
+          "into": "risk:RS3",
+          "itemId": "risk:RK3",
+          "member": "m2",
+          "outcome": "kept"
+        }
+      ]
+    },
+    "shape": "structured",
+    "payload": {
+      "depth": "full",
+      "goals": [
+        "Disable Create on a new work item while any decidable Assist suggestion waits, on every submit path.",
+        "Say in the footer how many suggestions wait, as a button that jumps to the topmost waiting field's Accept.",
+        "Make every waiting suggestion reachable and decidable in the form.",
+        "Make Accept a primary-style button, keeping Dismiss and Show current ghost.",
+        "Keep stored-item saving and click-time required-field validation exactly as today."
+      ],
+      "risks": [
+        {
+          "id": "RS1",
+          "risk": "A suggestion on a field the descriptor declares but the form fails to render with AssistedField would keep Create disabled with nothing to decide.",
+          "owner": "design",
+          "trigger": "A kind's form gains a field Assist is told about without an AssistedField around it.",
+          "accepted": false,
+          "severity": "medium",
+          "mitigation": "Descriptor filter plus revealing folded and wrapping choice fields; the detailed design's failure-modes analysis checks every declared field per kind."
+        },
+        {
+          "id": "RS2",
+          "risk": "Modal focus restoration or a suggestion settling mid-jump could send focus to a stale or unrelated target.",
+          "owner": "design",
+          "trigger": "Jump clicked while the narrow Assist dialog is open or a decision is in flight.",
+          "accepted": false,
+          "severity": "medium",
+          "mitigation": "Close the narrow dialog first, resolve the target after its focus restore, re-read the waiting list at resolve time and skip vanished targets."
+        },
+        {
+          "id": "RS3",
+          "risk": "Scrolling in the split layout might move the page instead of the form region, leaving the field out of view.",
+          "owner": "design",
+          "trigger": "Pane layout changes its scroll container.",
+          "accepted": false,
+          "severity": "low",
+          "mitigation": "Scroll the form region explicitly; a browser spec proves it at wide and narrow widths."
+        },
+        {
+          "id": "RS4",
+          "risk": "A decide call that keeps failing leaves Create disabled.",
+          "owner": "operator",
+          "trigger": "The proposal decision route errors repeatedly.",
+          "accepted": true,
+          "severity": "low",
+          "mitigation": "The person retries Accept or Dismiss, as today for a failed decision; the count never drops on a local click alone."
+        },
+        {
+          "id": "RS5",
+          "risk": "The primary Accept in the merge-conflict tool may read as approving the conflict.",
+          "owner": "requester",
+          "trigger": "A person reports approving a conflict by mistake.",
+          "accepted": true,
+          "severity": "low",
+          "mitigation": "Behaviour unchanged; approval stays a separate action (adopted QR1)."
+        },
+        {
+          "id": "RS6",
+          "risk": "An alternate submit path or an optimistic local decrement could create while suggestions still wait.",
+          "owner": "design",
+          "trigger": "A new submit entry point is added to the pane.",
+          "accepted": false,
+          "severity": "medium",
+          "mitigation": "One gated submit for every entry point and a count driven only by settled decision state; specs cover each path."
+        }
+      ],
+      "context": [
+        "Clicking Create on a new work item does nothing visible while Assist suggestions wait, because the waiting field hides its input and the click-time required-field check cannot focus it.",
+        "useFormAssist already knows the waiting fields (pendingFields), in proposal arrival order, but the new-item footer disables Create only while saving.",
+        "Create, Mod+Enter, Mod+S and the leave dialog's Create (Save on leaving) all reach the same save submit, so disabling the button alone would be bypassed.",
+        "Assist is told about folded text fields and the kind's choice field, but an empty folded field is hidden and the choice controls have no Accept or Dismiss.",
+        "AssistedField is shared with the merge-conflict tool, so a restyled Accept shows there too (adopted assumption QR1).",
+        "In the narrow layout Assist opens as a modal dialog over the pane; in the wide layout the form side is its own scroll region.",
+        "The change is web-only and presentational: no stored shape, api, suggestion generation or Dispatcher behaviour changes."
+      ],
+      "altitude": "high",
+      "approach": {
+        "summary": [
+          "One waiting list (pendingFields kept to the current kind's form fields) disables Create, drives the footer count and is checked by one gated new-item submit that every entry point uses.",
+          "The footer note '1 suggestion / N suggestions to accept or dismiss' is a button that jumps to the topmost waiting field, found in the pane's own form region in document order.",
+          "Empty folded text fields with a waiting suggestion are shown, and stay shown for the draft visit; the kind's choice control is wrapped in AssistedField.",
+          "AssistedField's Accept becomes the shared primary Button and carries a marker the jump focuses; Dismiss and Show current stay ghost.",
+          "The leave dialog's Create is disabled while suggestions wait, and the gated submit refuses anyway, so Save on leaving cannot bypass the gate."
+        ],
+        "diagrams": [],
+        "narrative": "### Submission gate\n\nThe work item pane already builds the form-assist binding. For a new work item only it derives one *waiting* list: the pending fields, kept to those the current kind's form descriptor declares. A new item's conversation is keyed by its kind, so a kind switch opens a fresh conversation; the descriptor filter is the second guard, so a proposal for a field the form does not render can never strand creation (D1).\n\nThe length of that list is the one gate. It is handed to the new-item footer (Create disabled, count shown) and checked by one gated new-item submit that the Create button, Mod+Enter, Mod+S and the unsaved guard's Save all go through. While anything waits it refuses before the existing save runs; for Save on leaving it reports not saved, so the draft stays and the navigation does not happen. The leave dialog for a new item also disables its Create action while suggestions wait, leaving Discard and stay; the shared confirm dialog already supports a disabled action (D2). The count only falls when the proposal decision state settles, never on a local click alone. Stored work items keep their save path untouched, and once nothing waits the save hook's click-time required-field check and focus are exactly as today (R5).\n\n### Reaching every waiting field\n\nThe gate counts fields, so each counted field must be decidable on screen (D3):\n\n- **Folded text fields.** The text section shows a folded field while it has a waiting suggestion, as if filled. Once revealed it stays shown for the draft visit after Accept or Dismiss, so a dismissed empty field does not vanish under the person's focus; a fresh draft resets this.\n- **Choice fields.** The kind's choice control (Request type, Bug severity, Tech debt category) is wrapped in AssistedField, so its suggestion appears in place with Accept, Dismiss and Show current. Accept uses the existing apply, which patches the draft.\n\n### Jump to the first waiting field\n\nThe footer note is a button. Its action looks only inside the pane's form region for marked Accept controls, in document order, filtered against the current waiting list, and takes the first (D4). Because the search is rooted at this pane's own form region, an AssistedField rendered anywhere else (the merge-conflict tool, the Assist conversation, another pane) is never a candidate. Rendered order is form order (title, properties, text), so proposal arrival order never decides the target. It scrolls that field into view within the form region — not the page, not the conversation, not a sibling pane — and focuses Accept without a second scroll. A target that vanished before the click is skipped for the next; with none left focus stays where it is. Jumping never accepts anything. If the narrow Assist dialog is open, the jump closes it and resolves the target after the dialog's focus restore, so the restore cannot steal Accept's focus; this is a guard, since the modal normally covers the footer. The marker is also on the 'Replace yours' confirmation phase of Accept.\n\n### Accept style\n\nIn AssistedField, Accept and its 'Replace yours' confirmation use the shared Button's default (primary) variant; Dismiss and Show current stay ghost with their names. The changed-since confirmation is unchanged. The merge-conflict tool receives the same look; its Accept still only hands suggested text into the conflict draft, and approving the conflict stays a separate action (D5, QR1).\n\n### Failure modes\n\n- Suggestion for a field the form does not render: not counted (D1).\n- Suggestion on an empty folded field or a choice: revealed or wrapped (D3).\n- Decide call slow or failing: the field stays waiting and Create stays disabled; the person retries Accept or Dismiss, today's behaviour for a failed decision.\n- Target gone before the jump: skipped (D4).\n- Narrow Assist dialog open: closed before focus is placed (D4).\n- Save-on-leave bypass: the gated submit and the dialog's disabled Create (D2).\n\n### Tests\n\nThe detailed design specifies (D6): footer count singular/plural, hidden at zero, Create disabled; Create, Mod+Enter, Mod+S and the leave dialog's Create send nothing while waiting; counts going 2 → 1 → 0 on accept and dismiss, then creating; unchanged title error and focus with no suggestions; stored-item save unchanged; folded and all three choice suggestions decidable; Accept default variant, Dismiss ghost, confirmation kept, conflict Accept semantics kept; jump picks the topmost by form order regardless of proposal order, skips a vanished target, closes the narrow dialog. A browser spec proves the form region actually scrolls and Accept takes focus, wide and narrow.\n\n### Governance boundaries\n\nAll components are browser UI in the work item pane and the shared AssistedField; none calls an api route that is new or changed.\n\n- Creating a work item from the New pane stays an explicit signed-in person's action; no System filing, bot proposal or proposal-accept path is added or changed.\n- No order link (change request or work item) is added, removed or written, and chain readiness is neither read nor derived: the waiting-suggestion gate is a local precondition of the New form, not readiness.\n- No change request is started, claimed or admitted, and no carried requirements are written; creating a work item is not a linked start.\n- No api route is added or edited, so caller resolution and system access are untouched.\n- Out-of-date bases, landed work, the overlap hold and its permissions, merges seen, and the start and release admission are untouched.\n- No Dispatcher finding, record, judgement, unattended action, port, dependency or acting lock changes.\n- Redo, plan rework, capabilities, the stop point and the workflow are untouched.\n- Base-conflict detection, storage and apply are untouched; only AssistedField's look changes in the conflict tool.\n\n### Harness impact\n\nNone. The change depends only on pending suggestions and existing form actions; it compares, switches on or enumerates no harness id and changes no capability declaration."
+      },
+      "nonGoals": [
+        "Changing how Assist generates proposals, the form descriptor or proposal persistence.",
+        "Gating saves of stored work items on suggestions.",
+        "Changing what Accept means in the merge-conflict tool.",
+        "Disabling Create for missing required fields before a click.",
+        "Changing chain readiness, start admission or any Dispatcher behaviour."
+      ],
+      "decisions": [
+        {
+          "id": "DG1",
+          "slug": "one-gate-over-the-forms-waiting-fields",
+          "tags": [],
+          "areas": ["pane"],
+          "title": "One new-item gate over the form's waiting fields",
+          "context": "pendingFields can hold proposals for fields the form does not render, and four entry points (button, Mod+Enter, Mod+S, leave dialog's Create) reach the same save submit.",
+          "decision": "Derive one waiting list from pendingFields kept to the current kind's descriptor fields; its length disables Create, drives the count and is checked by one gated new-item submit every entry point uses, with the leave dialog's Create also disabled.",
+          "consequences": "No second suggestion state; a proposal outside the form cannot strand creation; Save on leaving keeps the draft instead of creating. Stored items and click-time validation are untouched.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D1",
+              "rationale": "A counted suggestion with nothing to decide on screen would disable Create for good.",
+              "statement": [
+                "The waiting list is pendingFields kept to the fields the current kind's form declares, and it alone drives Create disabling and the count."
+              ]
+            },
+            {
+              "id": "D2",
+              "rationale": "The unsaved guard calls the save submit directly, so a button-only gate is bypassed.",
+              "statement": [
+                "Every new-item submit path refuses while the waiting list is non-empty.",
+                "The paths are the Create button, Mod+Enter, Mod+S and the leave dialog's Create, whose action is also disabled while suggestions wait."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DG2",
+          "slug": "reveal-folded-and-wrap-choices",
+          "tags": [],
+          "areas": ["pane"],
+          "title": "Reveal folded fields and wrap choices in AssistedField",
+          "context": "Assist proposes into folded text fields and the kind's choice field, but an empty folded field is hidden and choices have no Accept or Dismiss.",
+          "decision": "Show a folded text field while it has a waiting suggestion and keep it shown for the draft visit; wrap the kind's choice control in AssistedField. Suggestion generation and the descriptor stay as they are.",
+          "consequences": "Every counted suggestion is decidable in place; choices gain the same Accept, Dismiss and Show current as text.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D3",
+              "rationale": "The gate counts fields; the person must be able to settle each one.",
+              "statement": [
+                "Every field counted in the waiting list shows its suggestion with Accept and Dismiss.",
+                "An empty folded text field is shown while its suggestion waits and stays shown for the draft visit.",
+                "Request type, Bug severity and Tech debt category are wrapped in AssistedField."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DG3",
+          "slug": "jump-by-dom-order-in-pane-form",
+          "tags": [],
+          "areas": ["pane", "primitives"],
+          "title": "Jump target found in the pane form's DOM order",
+          "context": "pendingFields is in proposal order; the target must be the topmost field in form order, in this pane only, in wide and narrow layouts.",
+          "decision": "The note's action finds marked Accept controls inside the pane's form region in document order, filtered by the waiting list, scrolls that region and focuses the first; it skips a vanished target and closes the narrow Assist dialog before placing focus.",
+          "consequences": "No per-field ref registry; form order is rendered order by construction. AssistedField must carry a stable marker.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D4",
+              "rationale": "Proposal order, page scroll or modal focus return would each land focus somewhere else.",
+              "statement": [
+                "The jump focuses the Accept of the topmost waiting field in the pane's own form region, after scrolling that region only.",
+                "A target gone before the click is skipped; jumping never accepts anything.",
+                "With the narrow Assist dialog open, the jump closes it and places focus after its focus restore."
+              ]
+            },
+            {
+              "id": "D6",
+              "rationale": "jsdom cannot prove scrolling; the triage requires a browser proof.",
+              "statement": [
+                "Automated specs cover both shortcuts, the leave dialog, count transitions, accept and dismiss, unchanged validation and stored saves, folded and choice suggestions, and form-order targeting.",
+                "A browser spec proves the form region actually scrolls and Accept takes focus, wide and narrow."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DG4",
+          "slug": "primary-accept-in-shared-assistedfield",
+          "tags": [],
+          "areas": ["primitives"],
+          "title": "Accept is the primary Button in shared AssistedField",
+          "context": "Accept is a ghost button on a muted line; AssistedField is shared with the merge-conflict tool (adopted QR1).",
+          "decision": "Accept and its 'Replace yours' confirmation use the shared Button's default variant; Dismiss and Show current stay ghost; behaviour and changed-since confirmation are unchanged in every consumer.",
+          "consequences": "The merge-conflict tool gets the same look; its Accept still only hands text into the conflict draft.",
+          "reversibility": "two_way",
+          "derivedRequirements": [
+            {
+              "id": "D5",
+              "rationale": "R4 and the adopted QR1 assumption, without changing what accepting means anywhere.",
+              "statement": [
+                "Accept renders as the shared primary Button in every AssistedField consumer, with Dismiss and Show current ghost.",
+                "Accept's behaviour and the changed-since confirmation are unchanged, including in the merge-conflict tool."
+              ]
+            }
+          ]
+        }
+      ],
+      "highLevel": {
+        "views": [
+          {
+            "why": "Shows where the count sits, what a hidden suggestion becomes, and how Accept changes.",
+            "kind": "wireframe",
+            "after": [
+              {
+                "items": [
+                  {
+                    "type": "text",
+                    "label": "Suggested value",
+                    "change": "unchanged"
+                  },
+                  {
+                    "note": "primary",
+                    "type": "button",
+                    "label": "Accept",
+                    "change": "changed"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Dismiss",
+                    "change": "unchanged"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Show current",
+                    "change": "unchanged"
+                  }
+                ],
+                "label": "Waiting field",
+                "change": "changed",
+                "layout": "column"
+              },
+              {
+                "items": [
+                  {
+                    "note": "shown while its suggestion waits",
+                    "type": "heading",
+                    "label": "Out of scope",
+                    "change": "added"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Accept",
+                    "change": "added"
+                  }
+                ],
+                "label": "Folded field with a suggestion",
+                "change": "changed",
+                "layout": "column"
+              },
+              {
+                "items": [
+                  {
+                    "type": "input",
+                    "label": "Create another",
+                    "change": "unchanged"
+                  },
+                  {
+                    "note": "jumps to first waiting Accept",
+                    "type": "button",
+                    "label": "2 suggestions to accept or dismiss",
+                    "change": "added"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Discard",
+                    "change": "unchanged"
+                  },
+                  {
+                    "note": "disabled while suggestions wait",
+                    "type": "button",
+                    "label": "Create request ⌘↵",
+                    "change": "changed"
+                  }
+                ],
+                "label": "Footer",
+                "change": "changed",
+                "layout": "row"
+              }
+            ],
+            "title": "New work item with suggestions waiting",
+            "before": [
+              {
+                "items": [
+                  {
+                    "type": "text",
+                    "label": "Suggested value",
+                    "change": "unchanged"
+                  },
+                  {
+                    "note": "ghost on a muted line",
+                    "type": "button",
+                    "label": "Accept",
+                    "change": "changed"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Dismiss",
+                    "change": "unchanged"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Show current",
+                    "change": "unchanged"
+                  }
+                ],
+                "label": "Waiting field",
+                "change": "changed",
+                "layout": "column"
+              },
+              {
+                "items": [
+                  {
+                    "note": "hides a waiting suggestion",
+                    "type": "button",
+                    "label": "+ Out of scope",
+                    "change": "changed"
+                  }
+                ],
+                "label": "Folded fields",
+                "change": "changed",
+                "layout": "row"
+              },
+              {
+                "items": [
+                  {
+                    "type": "input",
+                    "label": "Create another",
+                    "change": "unchanged"
+                  },
+                  {
+                    "type": "button",
+                    "label": "Discard",
+                    "change": "unchanged"
+                  },
+                  {
+                    "note": "enabled; click does nothing visible",
+                    "type": "button",
+                    "label": "Create request ⌘↵",
+                    "change": "changed"
+                  }
+                ],
+                "label": "Footer",
+                "change": "changed",
+                "layout": "row"
+              }
+            ],
+            "surface": "New work item pane: a waiting field, a folded field and the footer"
+          },
+          {
+            "why": "The target is chosen by form order inside the pane, not by proposal order.",
+            "kind": "flow",
+            "steps": [
+              {
+                "to": "P2",
+                "from": "Person",
+                "what": "Clicks '2 suggestions to accept or dismiss'",
+                "change": "new"
+              },
+              {
+                "to": "P4",
+                "from": "P2",
+                "what": "Asks for the first waiting field",
+                "change": "new"
+              },
+              {
+                "to": "P5",
+                "from": "P4",
+                "what": "Topmost marked Accept in form order; scroll region, focus",
+                "change": "new"
+              },
+              {
+                "to": "P5",
+                "from": "Person",
+                "what": "Accepts or dismisses; count drops, Create enables at zero",
+                "change": "changed"
+              }
+            ],
+            "title": "Jumping to the first waiting suggestion",
+            "actors": ["Person", "P2", "P4", "P5"]
+          }
+        ],
+        "profile": {
+          "scale": "medium",
+          "shape": "ui"
+        },
+        "headline": "A new work item's Create is disabled while Assist suggestions wait, the footer counts them and jumps to the first, and Accept stands out."
+      },
+      "components": [
+        {
+          "key": "P1",
+          "kind": "ui",
+          "name": "New-item submission gate in the work item pane",
+          "areas": ["pane"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R1", "R5", "D1", "D2", "D6"],
+          "responsibility": [
+            "Derives one waiting list for a new work item and refuses every new-item submit while it is non-empty.",
+            "Keeps pending fields only where the current kind's form descriptor declares the field.",
+            "Routes the Create button, Mod+Enter, Mod+S and the leave guard's Save through one gated submit.",
+            "Disables the leave dialog's Create while suggestions wait, keeping Discard and stay.",
+            "Leaves stored-item saving and click-time required-field validation unchanged."
+          ]
+        },
+        {
+          "key": "P2",
+          "kind": "ui",
+          "name": "New-item footer with the waiting note",
+          "areas": ["pane"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R1", "R2", "R3"],
+          "responsibility": [
+            "Shows 'N suggestions to accept or dismiss' (singular for one) beside a disabled Create while suggestions wait.",
+            "Renders the note as a keyboard-operable button that asks the pane to jump.",
+            "Shows no note when nothing waits."
+          ]
+        },
+        {
+          "key": "P3",
+          "kind": "ui",
+          "name": "Waiting suggestions reachable in text and properties",
+          "areas": ["pane"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["D3", "R5"],
+          "responsibility": [
+            "Makes every counted field decidable on screen while its suggestion waits.",
+            "Shows an empty folded text field while it has a waiting suggestion, and keeps it shown for the draft visit.",
+            "Wraps the kind's choice control (type, severity, category) in AssistedField."
+          ]
+        },
+        {
+          "key": "P4",
+          "kind": "ui",
+          "name": "Jump to the first waiting field",
+          "areas": ["pane"],
+          "change": "new",
+          "citations": [],
+          "satisfies": ["R3", "D4", "D6"],
+          "responsibility": [
+            "Finds the topmost waiting field's marked Accept in the pane's form region by document order and focuses it.",
+            "Scrolls that field into view within the form region only, in the split and narrow layouts.",
+            "Closes the narrow Assist dialog first and places focus after its focus restore.",
+            "Skips a field whose suggestion vanished and never accepts as a side effect."
+          ]
+        },
+        {
+          "key": "P5",
+          "kind": "ui",
+          "name": "AssistedField Accept as primary",
+          "areas": ["primitives"],
+          "change": "modified",
+          "citations": [],
+          "satisfies": ["R4", "D4", "D5"],
+          "responsibility": [
+            "Renders Accept and its 'Replace yours' confirmation as the default Button variant; Dismiss and Show current stay ghost.",
+            "Marks the Accept control so the pane's jump finds it without matching its label.",
+            "Keeps the changed-since confirmation and accept and dismiss behaviour, including in the merge-conflict tool."
+          ]
+        }
+      ],
+      "assumptions": {
+        "none": false,
+        "items": [
+          {
+            "assumption": "While suggestions wait, the leave dialog for a new item offers Discard or staying, with its Create disabled rather than hidden.",
+            "insteadOfAsking": "How should Save on leaving behave for a new item with waiting suggestions?"
+          },
+          {
+            "assumption": "Assist only proposes into fields of the form descriptor it was sent; anything else is excluded from the count.",
+            "insteadOfAsking": "Can Assist propose into fields outside the descriptor?"
+          },
+          {
+            "assumption": "A folded field revealed by a suggestion stays shown for the rest of the draft visit after it is settled.",
+            "insteadOfAsking": "Should a dismissed empty folded field fold again?"
+          }
+        ]
+      },
+      "mapProposal": [],
+      "alternatives": [
+        {
+          "id": "A0",
+          "title": "Do nothing",
+          "approach": [
+            "Leave Create enabled while suggestions wait and keep Accept as a ghost button.",
+            "Create keeps failing click-time validation silently because the waiting field hides its input.",
+            "People keep discovering on their own that each suggestion must be settled first.",
+            "No code, test or area changes."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Every Done-when line stays unmet.",
+              "Create still appears broken on any new item Assist touched."
+            ],
+            "pros": ["No risk and no work."]
+          },
+          "isDoNothing": true,
+          "whyRejected": [
+            "The request is exactly this silent failure; doing nothing leaves Create looking broken."
+          ]
+        },
+        {
+          "id": "A1",
+          "title": "Explicit refs registry for the jump",
+          "approach": [
+            "Each AssistedField registers its Accept with a pane-level registry through a context and a ref callback.",
+            "The registry keeps field keys in a declared form order list maintained beside the descriptor.",
+            "The jump reads the first waiting key from that list and focuses its registered ref.",
+            "Scrolling uses the registered element's container, passed through the same context.",
+            "Folded and choice fields still need revealing and wrapping as in the chosen approach."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "A second order list can drift from what the form actually renders.",
+              "AssistedField gains a context dependency its merge-conflict consumer must also satisfy or ignore.",
+              "More moving parts for the same outcome."
+            ],
+            "pros": [
+              "No DOM querying; focus targets are typed references.",
+              "Order is explicit and testable without layout."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "A declared order can drift from rendered order, which is what R3 asks for.",
+            "It couples shared AssistedField to a pane-specific registry the conflict tool does not need."
+          ]
+        },
+        {
+          "id": "A2",
+          "title": "Count only suggestions already visible",
+          "approach": [
+            "Leave folded text fields hidden and choice controls unwrapped.",
+            "Count only waiting fields that already render an AssistedField, and ignore the rest for the gate.",
+            "Suggestions on hidden folded fields or choices are left in place, undecided, when the item is created.",
+            "The jump and Accept restyle work as in the chosen approach over the visible fields only.",
+            "Fewer pane files change."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Assist's choice and folded suggestions stay invisible and are silently dropped at creation.",
+              "DW1 says every suggestion, not the visible ones."
+            ],
+            "pros": [
+              "Smaller change; no layout change in the text or properties sections.",
+              "No risk of a counted field being undecidable."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "It breaks DW1: suggestions Assist made would be waiting yet not counted, and never seen.",
+            "The triage requires every pending field to be reachable and decidable."
+          ]
+        },
+        {
+          "id": "A3",
+          "title": "Auto-dismiss undecidable suggestions",
+          "approach": [
+            "Before Create, dismiss every waiting suggestion that has no rendered Accept control.",
+            "Count and gate only what remains on screen.",
+            "Leave folded and choice fields as they render today.",
+            "The dismissals are sent through the existing decision call when Create is clicked.",
+            "The jump and Accept restyle work as in the chosen approach."
+          ],
+          "tradeoffs": {
+            "cons": [
+              "Decides on the person's behalf, which the request says is theirs to make.",
+              "Silent dismissals look like lost Assist work."
+            ],
+            "pros": [
+              "No new controls in the properties section.",
+              "Create cannot be stranded by a hidden suggestion."
+            ]
+          },
+          "isDoNothing": false,
+          "whyRejected": [
+            "The request wants each suggestion accepted or dismissed by the person; dismissing for them hides Assist's work."
+          ]
+        }
+      ],
+      "notAddressed": [],
+      "verification": [],
+      "mustCoverEcho": [
+        {
+          "id": "MC1",
+          "item": "Use the same pending state for Create disabling and singular/plural count, and prevent new-item submission through both shortcuts and any Save-on-leave path without changing stored-item saving or required-field validation.",
+          "where": "design.md#Submission gate"
+        },
+        {
+          "id": "MC2",
+          "item": "Make every pending field reachable and decidable, including empty folded fields and kind-specific choice fields advertised to Assist. Settle how to reveal them without changing suggestion generation.",
+          "where": "design.md#Reaching every waiting field"
+        },
+        {
+          "id": "MC3",
+          "item": "Choose pane-scoped targeting in rendered form order, scroll the form region and focus Accept. Compare DOM targeting with refs, cover narrow Assist layout, and handle a suggestion disappearing before the jump.",
+          "where": "design.md#Jump to the first waiting field"
+        },
+        {
+          "id": "MC4",
+          "item": "Apply the primary Accept style through shared Button, retain changed-since confirmation and ghost secondary actions, and preserve merge-conflict acceptance behavior.",
+          "where": "design.md#Accept style"
+        },
+        {
+          "id": "MC5",
+          "item": "Correct the area list to include primitives, where form-assist is mapped. Include any additional caller or test areas reached, including work-items-screen if usePaneSave changes and base-conflicts if its specs change.",
+          "where": "design.md#Functional areas"
+        },
+        {
+          "id": "MC6",
+          "item": "Specify tests for both shortcuts, count transitions, acceptance and dismissal, unchanged validation, hidden/choice suggestions, and first-field focus independent of proposal order. Prove actual scrolling in a browser.",
+          "where": "design.md#Tests"
+        }
+      ],
+      "openQuestions": [],
+      "weakestPoints": [
+        {
+          "text": "DOM-order targeting relies on a stable Accept marker in shared AssistedField; the search is rooted at this pane's form region, so other consumers are excluded."
+        },
+        {
+          "text": "Keeping a revealed folded field shown for the whole draft visit is a product guess (assumed, not asked)."
+        },
+        {
+          "text": "Closing the narrow Assist dialog on jump is a guard; the modal normally covers the footer, so the path is rare."
+        },
+        {
+          "text": "base-conflicts and work-tracking are listed with no component code; the detailed design may land specs there.",
+          "obligationIds": ["check.functional-area-list#5"]
+        }
+      ],
+      "functionalAreas": [
+        {
+          "role": "primary",
+          "reason": "The new-item footer, the submit gate, the text and properties fields and the jump all live in the work item pane.",
+          "status": "existing",
+          "functionalAreaId": "pane"
+        },
+        {
+          "role": "touched",
+          "reason": "Shared AssistedField under components/form-assist is mapped to primitives; its Accept is restyled and marked for the jump.",
+          "status": "existing",
+          "functionalAreaId": "primitives"
+        },
+        {
+          "role": "touched",
+          "reason": "The browser spec proving real scrolling and focus lands in the work-tracking web e2e folder.",
+          "status": "existing",
+          "unusedReason": "Only the browser spec proving scroll and focus lands here; no component's code does.",
+          "functionalAreaId": "work-tracking"
+        },
+        {
+          "role": "touched",
+          "reason": "The merge-conflict tool renders AssistedField and receives the primary Accept; its acceptance behaviour must stay unchanged.",
+          "status": "existing",
+          "unusedReason": "No base-conflict code changes; listed so its reviewers see the shared restyle and any regression spec the detailed design adds.",
+          "functionalAreaId": "base-conflicts"
+        }
+      ],
+      "dataModelChanges": [],
+      "interfaceChanges": [],
+      "derivedRequirements": [
+        {
+          "id": "D1",
+          "rationale": "A counted suggestion with nothing to decide on screen would disable Create for good.",
+          "statement": [
+            "The waiting list is pendingFields kept to the fields the current kind's form declares, and it alone drives Create disabling and the count."
+          ],
+          "fromDecisionId": "DG1"
+        },
+        {
+          "id": "D2",
+          "rationale": "The unsaved guard calls the save submit directly, so a button-only gate is bypassed.",
+          "statement": [
+            "Every new-item submit path refuses while the waiting list is non-empty.",
+            "The paths are the Create button, Mod+Enter, Mod+S and the leave dialog's Create, whose action is also disabled while suggestions wait."
+          ],
+          "fromDecisionId": "DG1"
+        },
+        {
+          "id": "D3",
+          "rationale": "The gate counts fields; the person must be able to settle each one.",
+          "statement": [
+            "Every field counted in the waiting list shows its suggestion with Accept and Dismiss.",
+            "An empty folded text field is shown while its suggestion waits and stays shown for the draft visit.",
+            "Request type, Bug severity and Tech debt category are wrapped in AssistedField."
+          ],
+          "fromDecisionId": "DG2"
+        },
+        {
+          "id": "D4",
+          "rationale": "Proposal order, page scroll or modal focus return would each land focus somewhere else.",
+          "statement": [
+            "The jump focuses the Accept of the topmost waiting field in the pane's own form region, after scrolling that region only.",
+            "A target gone before the click is skipped; jumping never accepts anything.",
+            "With the narrow Assist dialog open, the jump closes it and places focus after its focus restore."
+          ],
+          "fromDecisionId": "DG3"
+        },
+        {
+          "id": "D6",
+          "rationale": "jsdom cannot prove scrolling; the triage requires a browser proof.",
+          "statement": [
+            "Automated specs cover both shortcuts, the leave dialog, count transitions, accept and dismiss, unchanged validation and stored saves, folded and choice suggestions, and form-order targeting.",
+            "A browser spec proves the form region actually scrolls and Accept takes focus, wide and narrow."
+          ],
+          "fromDecisionId": "DG3"
+        },
+        {
+          "id": "D5",
+          "rationale": "R4 and the adopted QR1 assumption, without changing what accepting means anywhere.",
+          "statement": [
+            "Accept renders as the shared primary Button in every AssistedField consumer, with Dismiss and Show current ghost.",
+            "Accept's behaviour and the changed-since confirmation are unchanged, including in the merge-conflict tool."
+          ],
+          "fromDecisionId": "DG4"
+        }
+      ],
+      "documentConformance": [
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No order link is added, removed or written; the change is browser UI in the New work item form (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 2,
+              "reason": "Readiness is neither read nor derived; the waiting-suggestion gate is a local form precondition, not readiness (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "No change request is started; creating a work item is not a linked start (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "reason": "No change request is started, claimed or admitted (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "reason": "No start happens and no carried requirements are written (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 6,
+              "reason": "No api route is added or edited; all components are browser UI (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 7,
+              "reason": "No api route is added or edited, so system access is untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 8,
+              "reason": "Out-of-date bases and landed work are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 9,
+              "reason": "The overlap hold and its permissions are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 10,
+              "reason": "Merges seen are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 11,
+              "reason": "No Dispatcher finding or record changes (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 12,
+              "reason": "No Dispatcher judgement changes (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 13,
+              "reason": "No unattended Dispatcher action is added (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 14,
+              "reason": "No Dispatcher port or dependency changes (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 15,
+              "reason": "Redo is untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 16,
+              "reason": "Base-conflict detection, storage and apply are untouched; only AssistedField's look changes in the conflict tool (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 17,
+              "reason": "Plan rework is untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 18,
+              "reason": "Capabilities are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 19,
+              "reason": "No Dispatcher acting lock changes (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 20,
+              "reason": "The start and release admission are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            },
+            {
+              "n": 21,
+              "reason": "The stop point and the workflow are untouched (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "arch.work-chains-and-dispatcher"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "reason": "No System filing, bot proposal or proposal-accept path is added or changed; creating from the New pane stays a signed-in person's own action (design.md#Governance boundaries).",
+              "status": "not_applicable"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.bot-files-only-on-approval"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Harness impact"
+            }
+          ],
+          "status": "holds",
+          "documentId": "rule.harness-id-not-branched"
+        },
+        {
+          "items": [
+            {
+              "n": 1,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+              "judgeReply": "The change touches no shared type: it is web-only UI with no wire schema, api type or stored shape change (Context: 'no stored shape, api ... changes'). The one shared piece it reaches is the shared AssistedField component, listed as the touched entry primitives with its reason; its caller in the merge-conflict tool is the touched entry base-conflicts, and the browser spec's folder is the touched entry work-tracking, each with its reason. Every component lands in pane or primitives, both on the list."
+            },
+            {
+              "n": 2,
+              "reason": "The Functional areas section has no entry marked new; all four are existing.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 3,
+              "reason": "The Functional areas section has no entry marked new.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 4,
+              "reason": "No entry is new or amended, so no rigor or sensitivity floor is set.",
+              "status": "not_applicable"
+            },
+            {
+              "n": 5,
+              "status": "holds",
+              "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas"
+            }
+          ],
+          "status": "holds",
+          "documentId": "check.functional-area-list"
+        }
+      ],
+      "droppedFunctionalAreas": [
+        {
+          "reason": "Replaced by its child primitives, the functional area form-assist is actually mapped to.",
+          "functionalAreaId": "web-ui-kit"
+        }
+      ]
+    },
+    "summary": "Solution design (full): 5 component(s), 4 decision(s)",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/alternatives.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/decisions.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/risks.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/traceability.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/open-questions.md",
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/review-summary.md",
+      "_rogo/decisions/dm-13-one-gate-over-the-forms-waiting-fields.md",
+      "_rogo/decisions/dm-13-reveal-folded-and-wrap-choices.md",
+      "_rogo/decisions/dm-13-jump-by-dom-order-in-pane-form.md",
+      "_rogo/decisions/dm-13-primary-accept-in-shared-assistedfield.md"
+    ],
+    "contractId": "solution_design@1",
+    "oneWayDoor": false,
+    "validation": {
+      "judge": {
+        "calls": 2,
+        "rounds": 1,
+        "answers": [
+          {
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "it compares, switches on or enumerates no harness id",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Harness impact",
+            "sentence": "The excerpt explicitly states that the change performs none of the harness-id operations whose locations the obligation restricts.",
+            "documentId": "rule.harness-id-not-branched",
+            "workDigest": "3b4f5c52c590a707",
+            "obligationId": "rule.harness-id-not-branched#1"
+          },
+          {
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "",
+            "reply": "The change touches no shared type: it is web-only UI with no wire schema, api type or stored shape change (Context: 'no stored shape, api ... changes'). The one shared piece it reaches is the shared AssistedField component, listed as the touched entry primitives with its reason; its caller in the merge-conflict tool is the touched entry base-conflicts, and the browser spec's folder is the touched entry work-tracking, each with its reason. Every component lands in pane or primitives, both on the list.",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+            "sentence": "The excerpt needs to identify the shared type the change touches and list its functional area as a touched entry with its reason.",
+            "documentId": "check.functional-area-list",
+            "workDigest": "508bca81364cbfe2",
+            "obligationId": "check.functional-area-list#1"
+          }
+        ]
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-03T02:29:13.348Z",
+          "questions": [
+            {
+              "ref": "arch.work-chains-and-dispatcher#1",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#1"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#2",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#2"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#3",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#3"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#4",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#4"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#5",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#5"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#6",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#6"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#7",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#7"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#8",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#8"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#9",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#9"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#10",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#10"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#11",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#11"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#12",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#12"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#13",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#13"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#14",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#14"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#15",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#15"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#16",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#16"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#17",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#17"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#18",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#18"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#19",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#19"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#20",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#20"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#21",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#21"
+            },
+            {
+              "ref": "rule.bot-files-only-on-approval#1",
+              "level": "must",
+              "obligationId": "rule.bot-files-only-on-approval#1"
+            },
+            {
+              "ref": "rule.harness-id-not-branched#1",
+              "level": "must",
+              "obligationId": "rule.harness-id-not-branched#1"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "must",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "must",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "must",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "weakest-4"
+            }
+          ]
+        }
+      ],
+      "droppedFollowUps": []
+    },
+    "proposedAreas": [],
+    "obligationLedger": {
+      "digest": "2bfe77899ec3d79a",
+      "obligations": [
+        {
+          "n": 1,
+          "id": "arch.work-chains-and-dispatcher#1",
+          "text": "**The order lives in one table per kind.** Only a draft gains or loses a link, and no link closes a cycle.\n  - What a change request comes after is `change_request_order`, what a work item comes after `work_item_order`; a link's `after` is read back from the rows.\n  - A row names two ends of the same customer.\n  - Only a draft (`status = 'draft'`, `started_by` null) gains or loses one.\n  - No row closes a cycle over the customer's graph, where a work item is two nodes (its start and its done).\n  - The store takes the customer's lock (its `counters` row) for every order write.",
+          "level": "must",
+          "title": "The order lives in one table per kind",
+          "digest": "18bf8b53",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 2,
+          "id": "arch.work-chains-and-dispatcher#2",
+          "text": "**Readiness is decided once.** Whether a draft's turn has come is decided in one place, from its chain alone, and no screen decides it again.\n  - Where: `work-tracking/core/work-items/readiness.ts`, over `ChainFacts`.\n  - The chain: a draft's own predecessors, and, in its work item's first wave, the change requests of the work items its work item comes after (a work item with none counts itself).\n  - Ended outranks waits.\n  - A failed predecessor ends its successors until a person cancels it or starts each anyway.\n  - The pane and the Dashboard read it from the api; no screen derives it again.\n  - The overlap hold is a fact of its own beside it and never feeds it.",
+          "level": "must",
+          "title": "Readiness is decided once",
+          "digest": "2fae6254",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 3,
+          "id": "arch.work-chains-and-dispatcher#3",
+          "text": "**Every linked start goes through one path.** The change starts a draft with a work item only through that one path, whoever starts it.\n  - The path is `startLinked`.\n  - Its callers: the pane's Start and Start anyway, the Dashboard's, the old start route (which delegates), change request intake's approval of a single change request, and the Dispatcher.\n  - Approving an Epic's plan starts none of its change requests; approving a single change request starts it (through admission).\n  - It refuses `NOT_READY` and, without `anyway`, `PREDECESSOR_ENDED`.\n  - It builds what the start carries and records the Epic's plan version it starts under.",
+          "level": "must",
+          "title": "Every linked start goes through one path",
+          "digest": "fdef5839",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 4,
+          "id": "arch.work-chains-and-dispatcher#4",
+          "text": "**A start is claimed once, by the admission.** The admission decides the hold and claims the start under one lock before the branch is cut, so a second start is refused.\n  - `startChangeRequest` asks the start admission (`StartAdmission`), which decides the overlap hold and sets `started_by` under one per-customer lock before the branch is cut.\n  - A second start is refused `ALREADY_STARTED`.\n  - The claim is given back when the workflow was never asked for, a `SystemDownError` before Temporal is asked included.\n  - `base_sha` is the cut branch's head.",
+          "level": "must",
+          "title": "A start is claimed once, by the admission",
+          "digest": "c713212e",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 5,
+          "id": "arch.work-chains-and-dispatcher#5",
+          "text": "**A start writes down what it carries.** It is written on every attempt and committed only when it changed.\n  - It goes into `requirements.md` under \"Before you begin: what this comes after\".\n  - No step changes: every design step already reads `requirements.md`.",
+          "level": "must",
+          "title": "A start writes down what it carries",
+          "digest": "daf0a4a5",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 6,
+          "id": "arch.work-chains-and-dispatcher#6",
+          "text": "**Who is calling is read once.** One middleware reads the caller, and no route the change adds or edits reads the raw authentication.\n  - It is read into `req.actor` by `platform/features/middleware/actor.ts`.\n  - Routes read `actorOf(req)` and never `req.auth`.",
+          "level": "must",
+          "title": "Who is calling is read once",
+          "digest": "785d9a7e",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 7,
+          "id": "arch.work-chains-and-dispatcher#7",
+          "text": "**Systems are denied by default.** A machine caller must be a registered system, and it reaches only the routes that allow systems, for its own customer only.\n  - An Auth0 machine token (`<client id>@clients`) is the active system registered for that client, or refused `UNKNOWN_SYSTEM`.\n  - A system reaches only the routes that declare `allowsSystems()`: creating a Request, a Bug or Tech debt, reading the work items it created, the choices and functional areas its form needs.\n  - It reaches them for its own customer only, and no socket.\n  - The rule: `rule.systems-default-deny`.",
+          "level": "must",
+          "title": "Systems are denied by default",
+          "digest": "10fd6661",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 8,
+          "id": "arch.work-chains-and-dispatcher#8",
+          "text": "**Out of date has one meaning.** Something landed after the change request's basis in a functional area it touches; a basis that cannot be found is never guessed.\n  - Landed means on the default branch after its basis (`base_sha`, else `brief_sha`, else its creation time).\n  - Touches means a functional area it declared or changed: the same, under it or above it.\n  - Commits of what it comes after are left out.\n  - A basis no longer on the branch is said to be unknown, never guessed.\n  - `plan_moved` is raised only by a rework's `affected`.",
+          "level": "must",
+          "title": "Out of date has one meaning",
+          "digest": "f3cf1e94",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 9,
+          "id": "arch.work-chains-and-dispatcher#9",
+          "text": "**Overlapping work waits.** A change request is held while its functional areas meet those of implementing work, unless a person lets the pair run together. The hold is decided in one place and derived on read, never stored.\n  - Where: `dispatch/core/overlap/hold.ts`, decided there and nowhere else.\n  - Held while a functional area it declares, or its detailed design lands in, meets a functional area of implementing work, with no live permission for the pair.\n  - Implementing work: running, parked, paused, a draft its start has claimed, or completed with its merge not yet seen.\n  - With a stop point, only once released (`overlap/work.ts`: one designing toward its stop holds nothing and is held by nothing).\n  - Meet is the same, under or above, at any depth; siblings never; across repositories only through a capability.\n  - Cross-cutting functional areas and everything under one, and a change reached only through the central list's hub files, are reported and never hold.\n  - One work item is no exemption.\n  - Every blocker is listed.\n  - A permission carries the earlier, the later, both one's declared functional areas resolved and sorted, and where the two met.\n  - A permission lapses when either one's scope changes or they come to meet anywhere they did not meet at the grant (a hierarchy change, or further work).\n  - A repository whose code map cannot be trusted holds every start of its own (`code_map_invalid`).",
+          "level": "must",
+          "title": "Overlapping work waits",
+          "digest": "8b53f061",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 10,
+          "id": "arch.work-chains-and-dispatcher#10",
+          "text": "**A merge is seen in one of two ways.** The closer recorded it, or a landed commit names the change request; either releases what waits for it.\n  - The closer recorded `merged`.\n  - Or a landed commit names the change request (`BaseMoves`): by the closer's `mergeSha`, by the pull request its subject names, or by the branch its second parent heads.\n  - The Dispatcher's evaluation records each one it sees.\n  - A PR closed unmerged keeps holding until a person releases it (`POST /api/dispatch/released`, recorded as its merge seen) or a permission lets the waiting one run beside it.",
+          "level": "must",
+          "title": "A merge is seen in one of two ways",
+          "digest": "6419b976",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 11,
+          "id": "arch.work-chains-and-dispatcher#11",
+          "text": "**Findings are derived on read and kept nowhere.** The Dispatcher stores only its own records, never a finding.\n  - It stores its switch, its judgements (one per change request, basis and landed head), the dismissals (hidden until the key naming their facts changes), its log, the permissions to run together, the merges it has seen and the pauses it made.\n  - The report is cached one second and dropped on every signal for the customer.",
+          "level": "must",
+          "title": "Findings are derived on read and kept nowhere",
+          "digest": "f57ea41a",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 12,
+          "id": "arch.work-chains-and-dispatcher#12",
+          "text": "**The judgement only advises.** It is asked within limits, and nothing blocks on it but the Dispatcher's own resume of a change request it paused.\n  - It is asked for a started change request or a draft whose turn has come, once per key, within `DISPATCH_JUDGE_MAX_PER_DAY` per customer.\n  - A failed one is asked once more after `DISPATCH_JUDGE_RETRY_MS`.\n  - `no_model` costs nothing and is asked again once a model is set.\n  - A change request the Dispatcher paused that is out of date and not judged `unaffected` waits for a person's redo, which takes main in and so moves its basis.\n  - A draft's start never waits on it: it starts fresh, its branch cut at start.\n  - A started one is suggested the redo of the step the judgement names, design when it names none — its detailed design, or its high-level design on a change request frozen before the design split.\n  - For one waiting at its stop point the judgement decides the Dispatcher's own redo (`design-currency/currency.ts`).\n  - There it counts for the current arrival only (its key carries the arrival), and with no usable judgement taking main in is the default.",
+          "level": "must",
+          "title": "The judgement only advises",
+          "digest": "afb7bbea",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 13,
+          "id": "arch.work-chains-and-dispatcher#13",
+          "text": "**What the Dispatcher does alone is one list.** It does a short, fixed list of things without a person, and nothing else. Any other unattended action is added to that list and to this document first.\n  - The list is `dispatch/core/act.ts`.\n  - (1) Start a draft whose turn has come: `ready` only, every declared functional area still in the code map, not held (being out of date holds no draft).\n  - (1) A start made earlier in the same pass counts as started work, so a pass logs no refusal.\n  - (1) Only while the customer's switch is on, new work may start (nothing refuses it and no holding check fails), and fewer than `DISPATCH_MAX_STARTS_PER_HOUR` starts were made in the last hour.\n  - (2) Pause the later-started of two running change requests that came to overlap with no permission, through `DispatcherControl` (never a park), and record that it paused it.\n  - (2) Resume only what it paused, once nothing it waits for is started work or a permission lets the pair run together, and what landed meanwhile is judged `unaffected` or redone.\n  - (2) For one with a stop point the later-released is the one paused.\n  - (3) Resume a change request parked because its step was interrupted — the worker under it shut down or died, `cause: 'interrupted'` on the park (_plans/mvp-rework/01-session-resume.md, Decision 8).\n  - (3) It goes through the park's own Resume (`ParkResumer`, the control route's checks and signal, as `system:dispatcher`), which resumes the step's session.\n  - (3) Only while the switch is on and new work may start, only the change request's current park, read through `ParkFacts`, and fewer than `DISPATCH_MAX_INTERRUPT_RESUMES` (default\n  2) resumes recorded for that step of that change request, counted with no window.\n  - (3) Recorded `resume_interrupted`, `pending`, before it is sent (one per park); the park re-read right before the signal; the record settled with what came of it.\n  - (3) The Resume's checks refuse a workflow a person paused, so it never releases a person's pause.\n  - (3) Past the bound the park waits for a person, and a park whose step FAILED is still a person's to resume.\n  - (3) `resume_interrupted` is not (2)'s `resume` of a run it paused itself.\n  - (3) Park triage leaves an interrupted park to it (one owner acts).\n  - (4) Release a change request waiting at its stop point into implementation through `DispatcherControl.release`: its design current, not held against implementing work, its code map trusted, its repository under `maxImplementing` (releases of the same pass counted, checked again under the admission lock).\n  - (4) Longest waiting first; a claimed one's release sent again once an hour.\n  - (5) Redo the high-level or the detailed design of a change request waiting at its stop point through `DispatcherControl.redoDesign` when the design currency names the step.\n  - (5) Never twice for one landed head and at most `maxRedosPerChangeRequest` times; never of one implementing, which stays a suggestion.\n  - (3), (4) and (5) stop only for `switched_off` and `no_new_work`, never for the hour's starts.\n  - (6) Nothing else.\n  - Every attempt is logged (`dispatch.actions` kinds `resume_interrupted`, `release` and `redo`, a redo's reason keyed `redo:<step>:<head>`).\n  - Switched off, the report suggests the pause, the permission and the release instead.\n  - It acts on no change request a person stepped into (`stepped_in`, _plans/mvp-rework/04-join-any-session.md): that wait ends only on the person's own Carry on (the `carryOn` signal, which no System sends).\n  - `DispatcherControl.parked()` reads the live `steppedIn`, so the pause rule neither pauses nor resumes it.\n  - A stepped-in run publishes `cr.stepped_in`, never `cr.blocked`, so (3) and park triage never see a park.\n  - A stepped-in change request still counts as started work.",
+          "level": "must",
+          "title": "What the Dispatcher does alone is one list",
+          "digest": "49666334",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 14,
+          "id": "arch.work-chains-and-dispatcher#14",
+          "text": "**The Dispatcher reads only published ports.** Its dependency rule names everything it may read, and the facts of work in flight never read the Dispatcher.\n  - The rule is its depcruise rule.\n  - The ports: `WorkInFlight`, `BaseMoves`, `ChangeRequestGateway`, `WorkItemChangeRequests`, `WorkItemsInFlight`, `CapabilityMap`, `WorkSignal`, `OrgDirectory`, `ProducedDocumentRepository`.\n  - `DispatcherControl`: its pause and resume, the release of a change request waiting at its stop point and the redo of its design.\n  - `ParkFacts`, `ParkResumer` and `RedoRequests`, with park triage's re-read of a park (`park-staleness.ts`; its resume of an interrupted park).\n  - Ask, the functional area store and the system status.\n  - The merges it has seen reach `WorkInFlight` as ids it hands in; the pipeline's facts never read the Dispatcher's store.\n  - In-flight never reads the Dispatcher.\n  - It never wakes itself: its consumer skips the `dispatch` work signal it sends.",
+          "level": "must",
+          "title": "The Dispatcher reads only published ports",
+          "digest": "41f583fd",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 15,
+          "id": "arch.work-chains-and-dispatcher#15",
+          "text": "**A redo is a request and the one redo.** A redo is written down as a request and made by `CrRecovery.redoFrom`, which prepares the branch once and marks the request applied.\n  - Every entry point (`POST /redo`, Restart, the tools, the Dispatcher) calls `redoFrom`; no redo is signalled to a running workflow.\n  - `redoFrom` terminates the open run, waits for its running attempt, files the `redo_requests` row and calls `prepareRedo` once, then starts the next generation's run at the step, every step before it kept.\n  - It resets the branch to the head the target step's latest run started from (`head_at_start`, written by the executor), and keeps the old head under its ref.\n  - It cleans, updates from main when asked, supersedes phases and marks the request applied.\n  - The request's instructions reach the redone step's first cycle only (for `implementation`, each phase's first step a model runs).\n  - A conflict blocks the change request's next activity with the files named.",
+          "level": "must",
+          "title": "A redo is a request and the one redo",
+          "digest": "83d490de",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 16,
+          "id": "arch.work-chains-and-dispatcher#16",
+          "text": "**A merge conflict is found by the server.** The server finds it, never a reviewer, and stores what it found. A model proposes each fix, a person decides every one, and the merge is written once.\n  - Who checks: the final review (an activity that declares `needsMergeableBase`) and the closer, before it integrates an approved close.\n  - How: fetch origin and trial-merge the CR's target branch into its head (`change-requests/core/pipeline/base-conflict`, `IGitService.mergeConflicts`, no checkout touched).\n  - A redo whose update from the target conflicted raises the same one for every activity.\n  - Stored: a `base_conflicts` row with the target sha, the CR head, the target's commits and the files, and a `base_conflict_items` row per conflict (a text region, or a whole file for a deletion, binary, rename or anything over the limits).\n  - The step is refused \"Merge conflict with <target> in <files>\", which parks the CR on the existing failed-step path.\n  - A check that cannot be made (the fetch failed or took too long, no target ref) stores nothing, clears nothing and refuses with why.\n  - A clean check, a newer one or a filed redo supersedes a stored one.\n  - Claude proposes a fix per conflict and a person decides every one; the model only proposes.\n  - The merge is written once, by the base-conflict feature's own apply after a person's Merge and resume — never by the proposer, the chat or a check.\n  - No workflow code changes for any of it.",
+          "level": "must",
+          "title": "A merge conflict is found by the server",
+          "digest": "b2d651f8",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 17,
+          "id": "arch.work-chains-and-dispatcher#17",
+          "text": "**A rework proposes the whole next plan.** A rework of an Epic's plan proposes every change request that goes on, and never restates or drops a started one.\n  - A rework is an intake with `purpose: 'rework'`.\n  - Every change request that goes on is an entry with `existing` (`keep`, or `restate` for a draft); new ones sit beside them.\n  - `rework.drop` names the drafts it drops; `rework.affected` says what changes for a running one.\n  - Approving records the plan version with `affected`, restates drafts through `ChangeRequestGateway.restateDraft` (their links moved to the new version), cancels drops, and starts what is ready through `startLinked`.",
+          "level": "must",
+          "title": "A rework proposes the whole next plan",
+          "digest": "4a0d7ac0",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 18,
+          "id": "arch.work-chains-and-dispatcher#18",
+          "text": "**A capability groups functional areas across repositories.** Its members count as one, but a work item never targets a capability.\n  - A capability groups functional areas of one customer's repositories; a member counts with everything under it.\n  - No branch of a code map is in two capabilities.\n  - Overlaps, `landed` (another repository read from the change request's start, or its creation) and the functional area question treat a capability's members as one.\n  - A work item still targets functional areas, never a capability.",
+          "level": "must",
+          "title": "A capability groups functional areas across repositories",
+          "digest": "83a10a5c",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 19,
+          "id": "arch.work-chains-and-dispatcher#19",
+          "text": "**Acting holds a per-customer lock.** A second evaluation skips; the lock only saves wasted work, and the claim is what stops a double start.\n  - The lock is a per-customer Postgres advisory lock, in its own transaction with a 30 s timeout.",
+          "level": "must",
+          "title": "Acting holds a per-customer lock",
+          "digest": "25ecf34d",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 20,
+          "id": "arch.work-chains-and-dispatcher#20",
+          "text": "**Every start passes the start admission.** It reads the started work under its own lock and claims inside it, so of two overlapping starts the second sees the first. A held start is refused; with the switch off a person may start it anyway.\n  - The port is `StartAdmission`; its decision is `dispatch/core/admission.ts` over `hold.ts`, its adapter `dispatch/infrastructure/data/prisma/PrismaStartAdmission.ts`.\n  - `startChangeRequest` asks it in place of the bare claim.\n  - It waits on a per-customer advisory lock of its own (`admission:<customer>`), never the acting lock's key, so a pass holding that one is not deadlocked.\n  - It reads the started work, the permissions and the switch on its transaction, never git; a merge counts as seen once the Dispatcher recorded it.\n  - It claims inside the lock, so of two overlapping starts at once the second reads the first's claim.\n  - Held, a start is refused `OVERLAP_HELD` with the switch on (a permission is the way on) and `OVERLAP_WARNING` with it off, which a person's Start anyway (`anyway`) starts.\n  - A code map that cannot be trusted, with no blocker, only warns whatever the switch.\n  - The Dispatcher and intake's approval never acknowledge.\n  - The dev start routes (cr:test's among them) and dev-seeds are exempt; what they start is started work for every other start.\n  - A start with a stop point asks no hold and claims its stop with it.\n  - The hold is asked at the release instead (`admitRelease`, the same lock): over implementing work, the candidate's declared and designed areas, the same codes and switch rule.\n  - The release adds `NOT_AT_STOP_POINT`, `ALREADY_RELEASED` and — asked by the Dispatcher only — `IMPLEMENTATION_CAP`; its claim is `released_by` / `released_at`.",
+          "level": "must",
+          "title": "Every start passes the start admission",
+          "digest": "d1b948d3",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 21,
+          "id": "arch.work-chains-and-dispatcher#21",
+          "text": "**A run can stop after its detailed design.** With a stop point set, a change request waits there until it is released into implementation. A waiting change request is not a paused one: no Resume, no Stuck.\n  - The setting: `dispatcher.stopAfter` (`none` | `detailed_design`), global, customer or repository.\n  - The start admission reads it at the claim and keeps it on the row (`stop_after`); the start hands it to the workflow (`CrWorkflowInput.stopAfter`).\n  - Under `wf.patched('dispatch-stop-point')` the run waits in front of the step after the last row whose activity or gate producer is the stop (`stop-point.ts`, `index >= stopIndex`, so a forward redo past an unreleased stop waits at its target).\n  - It waits `paused` with the stop's reason.\n  - Each arrival bumps `stopEpoch` and records `stopped_at` (any earlier release cleared, `recordStopPoint`).\n  - `releaseStop { epoch }` is refused on the record unless it names the current arrival.\n  - A redo to a step before the stop goes through it again.\n  - A run with no stop to wait at records the pass (`released_by: system:no-stop`).\n  - A release is claimed under the admission lock and given back only when its signal was never sent.\n  - `recover_cr` carries the row's stop while no release has passed and keeps the claim after one.",
+          "level": "must",
+          "title": "A run can stop after its detailed design",
+          "digest": "98ba0cc9",
+          "evidence": "cite_file",
+          "documentId": "arch.work-chains-and-dispatcher",
+          "documentPath": "_rogo/architecture/work-chains-and-dispatcher.md",
+          "documentTitle": "Work chains and the Dispatcher — the order of work, what it was written against, and who starts it"
+        },
+        {
+          "n": 1,
+          "id": "rule.bot-files-only-on-approval#1",
+          "text": "In what the change adds or edits, a System (a bot) by itself only proposes. A proposal is inert: the change files nothing until a signed-in person accepts it. Then Rogo files the draft as that person, with the System as reporter.\n\n- A System proposes with `work_item_propose`, on the bots' toolset and the ops toolset alike; it writes a proposal. - The person accepts on the Work items page or its person HTTP route. - The filing is in `work-tracking/core/work-items/proposals.ts`. - The people's proposal routes take no System.\n\nThe change files a work item for a bot only on a person's approval, recorded. Three paths are that:\n\n- **An accept on the Work items page**, of a proposal. The accept is written before the filing, as the person. - **The analyst's filing door**, on the operator's explicit approval in their chat. Its calls are `work_item_create`, then `finding_decide` with `approvedBy`. The decision carries `approvedBy`, and the System proposed on that finding (`finding_propose`). An accept links the work item the System filed in the finding's customer, recorded as `<approvedBy> via <system>`. - **A customer's System filing through `POST /api/work-items`** (stage 4, 11), as Postmortems does, for its own customer, after the person's approval it was built around.\n\nThe change never calls `TechDebtFiler` for a System.\n\nThe operator's own editor is a person, not a System. After Claude Code or Codex asks before the act:\n\n- `work_item_create` files as that authenticated person. - `finding_decide` accepts through the existing person decision path, which calls `TechDebtFiler` when filing is needed.\n\nA person supplying the System-only `approvedBy` or `workItemId` fields is refused. Shared editor acts record a request approved immediately by the same person; conversation acts keep their approval cards.\n\nPeople also have a proposal path through the editor:\n\n- Their proposals remain inert until a person accepts on the existing page or person HTTP route. - Keys and lists are scoped by person and customer. - A person's proposal writes no System hook signal.\n\nThe System requirements above are unchanged (`_plans/every-tool-in-my-editor.md`, decided 2026-10-21).",
+          "level": "must",
+          "title": "A bot only proposes; a person approves the filing",
+          "digest": "e4c8fd47",
+          "evidence": "cite_file",
+          "documentId": "rule.bot-files-only-on-approval",
+          "documentPath": "_rogo/rules/bot-files-only-on-approval.md",
+          "documentTitle": "A bot only proposes; a person approves the filing"
+        },
+        {
+          "n": 1,
+          "id": "rule.harness-id-not-branched#1",
+          "text": "The change compares, switches on or enumerates a harness id only inside that harness's adapter folder under `apps/api/src/agent-execution/infrastructure/agents/harnesses/<id>/` and in the composition root `apps/api/src/infrastructure/wiring.ts`.",
+          "level": "must",
+          "title": "Only a harness's own adapter folder names it",
+          "digest": "130c1748",
+          "evidence": "cite_file",
+          "documentId": "rule.harness-id-not-branched",
+          "documentPath": "_rogo/rules/harness-id-not-branched.md",
+          "documentTitle": "Only a harness's own adapter folder names it"
+        },
+        {
+          "n": 1,
+          "id": "check.functional-area-list#1",
+          "text": "**Every functional area the change reaches is listed.** Each functional area a component (or a file) lands in is on the list.\n  - That includes the shared type, the caller and the test the change has to touch.\n  - Each of those is a touched entry, with its reason.",
+          "level": "must",
+          "title": "Every functional area the change reaches is listed",
+          "digest": "a177fc30",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 2,
+          "id": "check.functional-area-list#2",
+          "text": "**A new functional area is not an existing one renamed.** No new entry describes what a declared functional area already does.\n  - A new entry is one marked `new`.\n  - An existing functional area whose definition no longer holds is an `amend` entry, not a new one.",
+          "level": "must",
+          "title": "A new functional area is not an existing one renamed",
+          "digest": "0e79568d",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 3,
+          "id": "check.functional-area-list#3",
+          "text": "**A new functional area is a real capability.** A new entry names something a requester would ask for by name.\n  - A capability of an existing functional area is that area's child (`parent`).\n  - It has the folder that is its code (`dir`) once the detailed design places it.",
+          "level": "must",
+          "title": "A new functional area is a real capability",
+          "digest": "62c5e298",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 4,
+          "id": "check.functional-area-list#4",
+          "text": "**Every floor an entry sets is justified.** A floor a new or amended entry sets is justified by what the code does, and never lowers one.\n  - The floors are `rigor` and `sensitivity`.",
+          "level": "must",
+          "title": "Every floor an entry sets is justified",
+          "digest": "0da5ecf1",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        },
+        {
+          "n": 5,
+          "id": "check.functional-area-list#5",
+          "text": "**Nothing is left unmapped, and nothing is padded.** On a repository with a code map, no entry or component stays unmapped. An entry nothing lands in says why it is listed.\n  - Unmapped is the value `unmapped`.\n  - The reason is the entry's `unusedReason`.",
+          "level": "explain",
+          "title": "Nothing is left unmapped, and nothing is padded",
+          "digest": "457f8522",
+          "evidence": "cite_file",
+          "documentId": "check.functional-area-list",
+          "documentPath": "_rogo/checklists/functional-area-list.md",
+          "documentTitle": "The functional area list names every area the change reaches, and each new one is real",
+          "answeredInWork": true
+        }
+      ]
+    },
+    "validationRecord": {
+      "judge": {
+        "rounds": [
+          {
+            "asked": [
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Harness impact",
+                "documentId": "rule.harness-id-not-branched",
+                "workDigest": "3b4f5c52c590a707",
+                "obligationId": "rule.harness-id-not-branched#1",
+                "excerptDigest": "66ce9f57b9b08d7b"
+              },
+              {
+                "level": "must",
+                "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+                "documentId": "check.functional-area-list",
+                "workDigest": "508bca81364cbfe2",
+                "obligationId": "check.functional-area-list#1",
+                "excerptDigest": "b40adb93f2f09f94"
+              }
+            ],
+            "calls": 2,
+            "round": 1,
+            "exchange": "sent",
+            "startedAt": "2026-11-03T02:31:06.257Z",
+            "finishedAt": "2026-11-03T02:31:24.093Z"
+          }
+        ],
+        "replies": [
+          {
+            "at": "2026-11-03T02:32:54.084Z",
+            "reply": "The change touches no shared type: it is web-only UI with no wire schema, api type or stored shape change (Context: 'no stored shape, api ... changes'). The one shared piece it reaches is the shared AssistedField component, listed as the touched entry primitives with its reason; its caller in the merge-conflict tool is the touched entry base-conflicts, and the browser spec's folder is the touched entry work-tracking, each with its reason. Every component lands in pane or primitives, both on the list.",
+            "round": 1,
+            "workDigest": "508bca81364cbfe2",
+            "obligationId": "check.functional-area-list#1"
+          }
+        ],
+        "results": [
+          {
+            "at": "2026-11-03T02:31:24.093Z",
+            "call": "supports",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "it compares, switches on or enumerates no harness id",
+            "round": 1,
+            "family": "openai",
+            "result": "supports",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Harness impact",
+            "sentence": "The excerpt explicitly states that the change performs none of the harness-id operations whose locations the obligation restricts.",
+            "documentId": "rule.harness-id-not-branched",
+            "workDigest": "3b4f5c52c590a707",
+            "obligationId": "rule.harness-id-not-branched#1",
+            "excerptDigest": "66ce9f57b9b08d7b"
+          },
+          {
+            "at": "2026-11-03T02:31:24.093Z",
+            "call": "unsupported",
+            "level": "must",
+            "model": "codex/gpt-6.1-sol",
+            "quote": "",
+            "round": 1,
+            "family": "openai",
+            "result": "unsupported",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+            "sentence": "The excerpt needs to identify the shared type the change touches and list its functional area as a touched entry with its reason.",
+            "documentId": "check.functional-area-list",
+            "workDigest": "508bca81364cbfe2",
+            "obligationId": "check.functional-area-list#1",
+            "excerptDigest": "b40adb93f2f09f94"
+          }
+        ]
+      },
+      "version": 1,
+      "readyCheck": [
+        {
+          "issuedAt": "2026-11-03T02:29:13.348Z",
+          "questions": [
+            {
+              "ref": "arch.work-chains-and-dispatcher#1",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#1"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#2",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#2"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#3",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#3"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#4",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#4"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#5",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#5"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#6",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#6"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#7",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#7"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#8",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#8"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#9",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#9"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#10",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#10"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#11",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#11"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#12",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#12"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#13",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#13"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#14",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#14"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#15",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#15"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#16",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#16"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#17",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#17"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#18",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#18"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#19",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#19"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#20",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#20"
+            },
+            {
+              "ref": "arch.work-chains-and-dispatcher#21",
+              "level": "must",
+              "obligationId": "arch.work-chains-and-dispatcher#21"
+            },
+            {
+              "ref": "rule.bot-files-only-on-approval#1",
+              "level": "must",
+              "obligationId": "rule.bot-files-only-on-approval#1"
+            },
+            {
+              "ref": "rule.harness-id-not-branched#1",
+              "level": "must",
+              "obligationId": "rule.harness-id-not-branched#1"
+            },
+            {
+              "ref": "check.functional-area-list#1",
+              "level": "must",
+              "obligationId": "check.functional-area-list#1"
+            },
+            {
+              "ref": "check.functional-area-list#2",
+              "level": "must",
+              "obligationId": "check.functional-area-list#2"
+            },
+            {
+              "ref": "check.functional-area-list#3",
+              "level": "must",
+              "obligationId": "check.functional-area-list#3"
+            },
+            {
+              "ref": "check.functional-area-list#4",
+              "level": "must",
+              "obligationId": "check.functional-area-list#4"
+            },
+            {
+              "ref": "check.functional-area-list#5",
+              "level": "explain",
+              "obligationId": "check.functional-area-list#5"
+            },
+            {
+              "ref": "weakest-1"
+            },
+            {
+              "ref": "weakest-2"
+            },
+            {
+              "ref": "weakest-3"
+            },
+            {
+              "ref": "weakest-4"
+            }
+          ]
+        }
+      ],
+      "activityRecordId": "7a839876-2369-41c4-85da-f23eb2f09bea",
+      "droppedFollowUps": []
+    },
+    "renderedDocuments": {
+      "risks.md": "## Risk register\n\n| Id | Risk | Severity | Owner | Trigger | Disposition |\n| --- | --- | --- | --- | --- | --- |\n| RS1 | A suggestion on a field the descriptor declares but the form fails to render with AssistedField would keep Create disabled with nothing to decide. | medium | design | A kind's form gains a field Assist is told about without an AssistedField around it. | mitigated — Descriptor filter plus revealing folded and wrapping choice fields; the detailed design's failure-modes analysis checks every declared field per kind. |\n| RS2 | Modal focus restoration or a suggestion settling mid-jump could send focus to a stale or unrelated target. | medium | design | Jump clicked while the narrow Assist dialog is open or a decision is in flight. | mitigated — Close the narrow dialog first, resolve the target after its focus restore, re-read the waiting list at resolve time and skip vanished targets. |\n| RS3 | Scrolling in the split layout might move the page instead of the form region, leaving the field out of view. | low | design | Pane layout changes its scroll container. | mitigated — Scroll the form region explicitly; a browser spec proves it at wide and narrow widths. |\n| RS4 | A decide call that keeps failing leaves Create disabled. | low | operator | The proposal decision route errors repeatedly. | accepted |\n| RS5 | The primary Accept in the merge-conflict tool may read as approving the conflict. | low | requester | A person reports approving a conflict by mistake. | accepted |\n| RS6 | An alternate submit path or an optimistic local decrement could create while suggestions still wait. | medium | design | A new submit entry point is added to the pane. | mitigated — One gated submit for every entry point and a count driven only by settled decision state; specs cover each path. |\n\n## Threat model (STRIDE)\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Failure matrix\n\nIn the detailed design (`detailed-design.md#Analyses`).\n\n## Capacity math\n\nIn the detailed design (`detailed-design.md#Analyses`).\n",
+      "design.md": "## High-level design\n\n**Profile:** ui · medium\n\nA new work item's Create is disabled while Assist suggestions wait, the footer counts them and jumps to the first, and Accept stands out.\n\n### New work item with suggestions waiting\n\nShows where the count sits, what a hidden suggestion becomes, and how Accept changes.\n\nSurface: New work item pane: a waiting field, a folded field and the footer\n\n**Before**\n\n| Region | Item | Type | Change | Note |\n| --- | --- | --- | --- | --- |\n| **Waiting field** (column) | — | — | changed | — |\n|  | Suggested value | text | unchanged | — |\n|  | Accept | button | changed | ghost on a muted line |\n|  | Dismiss | button | unchanged | — |\n|  | Show current | button | unchanged | — |\n| **Folded fields** (row) | — | — | changed | — |\n|  | + Out of scope | button | changed | hides a waiting suggestion |\n| **Footer** (row) | — | — | changed | — |\n|  | Create another | input | unchanged | — |\n|  | Discard | button | unchanged | — |\n|  | Create request ⌘↵ | button | changed | enabled; click does nothing visible |\n\n**After**\n\n| Region | Item | Type | Change | Note |\n| --- | --- | --- | --- | --- |\n| **Waiting field** (column) | — | — | changed | — |\n|  | Suggested value | text | unchanged | — |\n|  | Accept | button | changed | primary |\n|  | Dismiss | button | unchanged | — |\n|  | Show current | button | unchanged | — |\n| **Folded field with a suggestion** (column) | — | — | changed | — |\n|  | Out of scope | heading | added | shown while its suggestion waits |\n|  | Accept | button | added | — |\n| **Footer** (row) | — | — | changed | — |\n|  | Create another | input | unchanged | — |\n|  | 2 suggestions to accept or dismiss | button | added | jumps to first waiting Accept |\n|  | Discard | button | unchanged | — |\n|  | Create request ⌘↵ | button | changed | disabled while suggestions wait |\n\n### Jumping to the first waiting suggestion\n\nThe target is chosen by form order inside the pane, not by proposal order.\n\n```mermaid\nsequenceDiagram\n  autonumber\n  participant x1 as Person\n  participant P2 as New-item footer with the waiting note\n  participant P4 as Jump to the first waiting field\n  participant P5 as AssistedField Accept as primary\n  x1->>P2: Clicks '2 suggestions to accept or dismiss' (new)\n  P2->>P4: Asks for the first waiting field (new)\n  P4->>P5: Topmost marked Accept in form order#59; scroll region, focus (new)\n  x1->>P5: Accepts or dismisses#59; count drops, Create enables at zero (changed)\n```\n\n## Context\n\n- Clicking Create on a new work item does nothing visible while Assist suggestions wait, because the waiting field hides its input and the click-time required-field check cannot focus it.\n- useFormAssist already knows the waiting fields (pendingFields), in proposal arrival order, but the new-item footer disables Create only while saving.\n- Create, Mod+Enter, Mod+S and the leave dialog's Create (Save on leaving) all reach the same save submit, so disabling the button alone would be bypassed.\n- Assist is told about folded text fields and the kind's choice field, but an empty folded field is hidden and the choice controls have no Accept or Dismiss.\n- AssistedField is shared with the merge-conflict tool, so a restyled Accept shows there too (adopted assumption QR1).\n- In the narrow layout Assist opens as a modal dialog over the pane; in the wide layout the form side is its own scroll region.\n- The change is web-only and presentational: no stored shape, api, suggestion generation or Dispatcher behaviour changes.\n\n## Goals\n\n- Disable Create on a new work item while any decidable Assist suggestion waits, on every submit path.\n- Say in the footer how many suggestions wait, as a button that jumps to the topmost waiting field's Accept.\n- Make every waiting suggestion reachable and decidable in the form.\n- Make Accept a primary-style button, keeping Dismiss and Show current ghost.\n- Keep stored-item saving and click-time required-field validation exactly as today.\n\n## Non-goals\n\n- Changing how Assist generates proposals, the form descriptor or proposal persistence.\n- Gating saves of stored work items on suggestions.\n- Changing what Accept means in the merge-conflict tool.\n- Disabling Create for missing required fields before a click.\n- Changing chain readiness, start admission or any Dispatcher behaviour.\n\n## Approach\n\n- One waiting list (pendingFields kept to the current kind's form fields) disables Create, drives the footer count and is checked by one gated new-item submit that every entry point uses.\n- The footer note '1 suggestion / N suggestions to accept or dismiss' is a button that jumps to the topmost waiting field, found in the pane's own form region in document order.\n- Empty folded text fields with a waiting suggestion are shown, and stay shown for the draft visit; the kind's choice control is wrapped in AssistedField.\n- AssistedField's Accept becomes the shared primary Button and carries a marker the jump focuses; Dismiss and Show current stay ghost.\n- The leave dialog's Create is disabled while suggestions wait, and the gated submit refuses anyway, so Save on leaving cannot bypass the gate.\n\n### Submission gate\n\nThe work item pane already builds the form-assist binding. For a new work item only it derives one *waiting* list: the pending fields, kept to those the current kind's form descriptor declares. A new item's conversation is keyed by its kind, so a kind switch opens a fresh conversation; the descriptor filter is the second guard, so a proposal for a field the form does not render can never strand creation (D1).\n\nThe length of that list is the one gate. It is handed to the new-item footer (Create disabled, count shown) and checked by one gated new-item submit that the Create button, Mod+Enter, Mod+S and the unsaved guard's Save all go through. While anything waits it refuses before the existing save runs; for Save on leaving it reports not saved, so the draft stays and the navigation does not happen. The leave dialog for a new item also disables its Create action while suggestions wait, leaving Discard and stay; the shared confirm dialog already supports a disabled action (D2). The count only falls when the proposal decision state settles, never on a local click alone. Stored work items keep their save path untouched, and once nothing waits the save hook's click-time required-field check and focus are exactly as today (R5).\n\n### Reaching every waiting field\n\nThe gate counts fields, so each counted field must be decidable on screen (D3):\n\n- **Folded text fields.** The text section shows a folded field while it has a waiting suggestion, as if filled. Once revealed it stays shown for the draft visit after Accept or Dismiss, so a dismissed empty field does not vanish under the person's focus; a fresh draft resets this.\n- **Choice fields.** The kind's choice control (Request type, Bug severity, Tech debt category) is wrapped in AssistedField, so its suggestion appears in place with Accept, Dismiss and Show current. Accept uses the existing apply, which patches the draft.\n\n### Jump to the first waiting field\n\nThe footer note is a button. Its action looks only inside the pane's form region for marked Accept controls, in document order, filtered against the current waiting list, and takes the first (D4). Because the search is rooted at this pane's own form region, an AssistedField rendered anywhere else (the merge-conflict tool, the Assist conversation, another pane) is never a candidate. Rendered order is form order (title, properties, text), so proposal arrival order never decides the target. It scrolls that field into view within the form region — not the page, not the conversation, not a sibling pane — and focuses Accept without a second scroll. A target that vanished before the click is skipped for the next; with none left focus stays where it is. Jumping never accepts anything. If the narrow Assist dialog is open, the jump closes it and resolves the target after the dialog's focus restore, so the restore cannot steal Accept's focus; this is a guard, since the modal normally covers the footer. The marker is also on the 'Replace yours' confirmation phase of Accept.\n\n### Accept style\n\nIn AssistedField, Accept and its 'Replace yours' confirmation use the shared Button's default (primary) variant; Dismiss and Show current stay ghost with their names. The changed-since confirmation is unchanged. The merge-conflict tool receives the same look; its Accept still only hands suggested text into the conflict draft, and approving the conflict stays a separate action (D5, QR1).\n\n### Failure modes\n\n- Suggestion for a field the form does not render: not counted (D1).\n- Suggestion on an empty folded field or a choice: revealed or wrapped (D3).\n- Decide call slow or failing: the field stays waiting and Create stays disabled; the person retries Accept or Dismiss, today's behaviour for a failed decision.\n- Target gone before the jump: skipped (D4).\n- Narrow Assist dialog open: closed before focus is placed (D4).\n- Save-on-leave bypass: the gated submit and the dialog's disabled Create (D2).\n\n### Tests\n\nThe detailed design specifies (D6): footer count singular/plural, hidden at zero, Create disabled; Create, Mod+Enter, Mod+S and the leave dialog's Create send nothing while waiting; counts going 2 → 1 → 0 on accept and dismiss, then creating; unchanged title error and focus with no suggestions; stored-item save unchanged; folded and all three choice suggestions decidable; Accept default variant, Dismiss ghost, confirmation kept, conflict Accept semantics kept; jump picks the topmost by form order regardless of proposal order, skips a vanished target, closes the narrow dialog. A browser spec proves the form region actually scrolls and Accept takes focus, wide and narrow.\n\n### Governance boundaries\n\nAll components are browser UI in the work item pane and the shared AssistedField; none calls an api route that is new or changed.\n\n- Creating a work item from the New pane stays an explicit signed-in person's action; no System filing, bot proposal or proposal-accept path is added or changed.\n- No order link (change request or work item) is added, removed or written, and chain readiness is neither read nor derived: the waiting-suggestion gate is a local precondition of the New form, not readiness.\n- No change request is started, claimed or admitted, and no carried requirements are written; creating a work item is not a linked start.\n- No api route is added or edited, so caller resolution and system access are untouched.\n- Out-of-date bases, landed work, the overlap hold and its permissions, merges seen, and the start and release admission are untouched.\n- No Dispatcher finding, record, judgement, unattended action, port, dependency or acting lock changes.\n- Redo, plan rework, capabilities, the stop point and the workflow are untouched.\n- Base-conflict detection, storage and apply are untouched; only AssistedField's look changes in the conflict tool.\n\n### Harness impact\n\nNone. The change depends only on pending suggestions and existing form actions; it compares, switches on or enumerates no harness id and changes no capability declaration.\n\n## Components\n\n- **New-item submission gate in the work item pane** (modified)\n  - Derives one waiting list for a new work item and refuses every new-item submit while it is non-empty.\n  - Keeps pending fields only where the current kind's form descriptor declares the field.\n  - Routes the Create button, Mod+Enter, Mod+S and the leave guard's Save through one gated submit.\n  - Disables the leave dialog's Create while suggestions wait, keeping Discard and stay.\n  - Leaves stored-item saving and click-time required-field validation unchanged.\n  - satisfies: R1, R5, D1, D2, D6\n  - area: `pane`\n- **New-item footer with the waiting note** (modified)\n  - Shows 'N suggestions to accept or dismiss' (singular for one) beside a disabled Create while suggestions wait.\n  - Renders the note as a keyboard-operable button that asks the pane to jump.\n  - Shows no note when nothing waits.\n  - satisfies: R1, R2, R3\n  - area: `pane`\n- **Waiting suggestions reachable in text and properties** (modified)\n  - Makes every counted field decidable on screen while its suggestion waits.\n  - Shows an empty folded text field while it has a waiting suggestion, and keeps it shown for the draft visit.\n  - Wraps the kind's choice control (type, severity, category) in AssistedField.\n  - satisfies: D3, R5\n  - area: `pane`\n- **Jump to the first waiting field** (new)\n  - Finds the topmost waiting field's marked Accept in the pane's form region by document order and focuses it.\n  - Scrolls that field into view within the form region only, in the split and narrow layouts.\n  - Closes the narrow Assist dialog first and places focus after its focus restore.\n  - Skips a field whose suggestion vanished and never accepts as a side effect.\n  - satisfies: R3, D4, D6\n  - area: `pane`\n- **AssistedField Accept as primary** (modified)\n  - Renders Accept and its 'Replace yours' confirmation as the default Button variant; Dismiss and Show current stay ghost.\n  - Marks the Accept control so the pane's jump finds it without matching its label.\n  - Keeps the changed-since confirmation and accept and dismiss behaviour, including in the merge-conflict tool.\n  - satisfies: R4, D4, D5\n  - area: `primitives`\n\n## Functional areas\n\n- **`pane`** — existing, primary: The new-item footer, the submit gate, the text and properties fields and the jump all live in the work item pane.\n- **`primitives`** — existing, touched: Shared AssistedField under components/form-assist is mapped to primitives; its Accept is restyled and marked for the jump.\n- **`work-tracking`** — existing, touched: The browser spec proving real scrolling and focus lands in the work-tracking web e2e folder.\n  - no code lands in it: Only the browser spec proving scroll and focus lands here; no component's code does.\n- **`base-conflicts`** — existing, touched: The merge-conflict tool renders AssistedField and receives the primary Accept; its acceptance behaviour must stay unchanged.\n  - no code lands in it: No base-conflict code changes; listed so its reviewers see the shared restyle and any regression spec the detailed design adds.\n- dropped `web-ui-kit`: Replaced by its child primitives, the functional area form-assist is actually mapped to.\n\n## Interface changes\n\nIn the detailed design (`detailed-design.md`).\n\n## Data model changes\n\nIn the detailed design (`detailed-design.md`).\n\n## Assumptions\n\n- While suggestions wait, the leave dialog for a new item offers Discard or staying, with its Create disabled rather than hidden.\n  - asked nobody: How should Save on leaving behave for a new item with waiting suggestions? (req §36)\n- Assist only proposes into fields of the form descriptor it was sent; anything else is excluded from the count.\n  - asked nobody: Can Assist propose into fields outside the descriptor? (req §36)\n- A folded field revealed by a suggestion stays shown for the rest of the draft visit after it is settled.\n  - asked nobody: Should a dismissed empty folded field fold again? (req §36)\n\n**Adopted by Rogo.** The design triage asked the requester these questions and marked them non-blocking. Rogo adopted the assumption stated with each, and this design proceeds on it:\n\n- `QR1` Should primary-style Accept also appear in the merge-conflict tool?\n  - adopted: Apply the primary Accept style in shared AssistedField so the merge-conflict tool receives it too.\n",
+      "decisions.md": "## One-way doors\n\nNone.\n\n## Two-way doors\n\n**DG1 — One new-item gate over the form's waiting fields**\n\n- context: pendingFields can hold proposals for fields the form does not render, and four entry points (button, Mod+Enter, Mod+S, leave dialog's Create) reach the same save submit.\n- decision: Derive one waiting list from pendingFields kept to the current kind's descriptor fields; its length disables Create, drives the count and is checked by one gated new-item submit every entry point uses, with the leave dialog's Create also disabled.\n- consequences: No second suggestion state; a proposal outside the form cannot strand creation; Save on leaving keeps the draft instead of creating. Stored items and click-time validation are untouched.\n- derived requirement **D1**: The waiting list is pendingFields kept to the fields the current kind's form declares, and it alone drives Create disabling and the count. (A counted suggestion with nothing to decide on screen would disable Create for good.)\n- derived requirement **D2** (The unsaved guard calls the save submit directly, so a button-only gate is bypassed.)\n  - Every new-item submit path refuses while the waiting list is non-empty.\n  - The paths are the Create button, Mod+Enter, Mod+S and the leave dialog's Create, whose action is also disabled while suggestions wait.\n\n**DG2 — Reveal folded fields and wrap choices in AssistedField**\n\n- context: Assist proposes into folded text fields and the kind's choice field, but an empty folded field is hidden and choices have no Accept or Dismiss.\n- decision: Show a folded text field while it has a waiting suggestion and keep it shown for the draft visit; wrap the kind's choice control in AssistedField. Suggestion generation and the descriptor stay as they are.\n- consequences: Every counted suggestion is decidable in place; choices gain the same Accept, Dismiss and Show current as text.\n- derived requirement **D3** (The gate counts fields; the person must be able to settle each one.)\n  - Every field counted in the waiting list shows its suggestion with Accept and Dismiss.\n  - An empty folded text field is shown while its suggestion waits and stays shown for the draft visit.\n  - Request type, Bug severity and Tech debt category are wrapped in AssistedField.\n\n**DG3 — Jump target found in the pane form's DOM order**\n\n- context: pendingFields is in proposal order; the target must be the topmost field in form order, in this pane only, in wide and narrow layouts.\n- decision: The note's action finds marked Accept controls inside the pane's form region in document order, filtered by the waiting list, scrolls that region and focuses the first; it skips a vanished target and closes the narrow Assist dialog before placing focus.\n- consequences: No per-field ref registry; form order is rendered order by construction. AssistedField must carry a stable marker.\n- derived requirement **D4** (Proposal order, page scroll or modal focus return would each land focus somewhere else.)\n  - The jump focuses the Accept of the topmost waiting field in the pane's own form region, after scrolling that region only.\n  - A target gone before the click is skipped; jumping never accepts anything.\n  - With the narrow Assist dialog open, the jump closes it and places focus after its focus restore.\n- derived requirement **D6** (jsdom cannot prove scrolling; the triage requires a browser proof.)\n  - Automated specs cover both shortcuts, the leave dialog, count transitions, accept and dismiss, unchanged validation and stored saves, folded and choice suggestions, and form-order targeting.\n  - A browser spec proves the form region actually scrolls and Accept takes focus, wide and narrow.\n\n**DG4 — Accept is the primary Button in shared AssistedField**\n\n- context: Accept is a ghost button on a muted line; AssistedField is shared with the merge-conflict tool (adopted QR1).\n- decision: Accept and its 'Replace yours' confirmation use the shared Button's default variant; Dismiss and Show current stay ghost; behaviour and changed-since confirmation are unchanged in every consumer.\n- consequences: The merge-conflict tool gets the same look; its Accept still only hands text into the conflict draft.\n- derived requirement **D5** (R4 and the adopted QR1 assumption, without changing what accepting means anywhere.)\n  - Accept renders as the shared primary Button in every AssistedField consumer, with Dismiss and Show current ghost.\n  - Accept's behaviour and the changed-since confirmation are unchanged, including in the merge-conflict tool.\n",
+      "alternatives.md": "## Do nothing\n\n**A0 — Do nothing**\n\n- Leave Create enabled while suggestions wait and keep Accept as a ghost button.\n- Create keeps failing click-time validation silently because the waiting field hides its input.\n- People keep discovering on their own that each suggestion must be settled first.\n- No code, test or area changes.\n\n- pro: No risk and no work.\n- con: Every Done-when line stays unmet.\n- con: Create still appears broken on any new item Assist touched.\n\nWhy rejected: The request is exactly this silent failure; doing nothing leaves Create looking broken.\n\n\n## Alternatives considered\n\n**A1 — Explicit refs registry for the jump**\n\n- Each AssistedField registers its Accept with a pane-level registry through a context and a ref callback.\n- The registry keeps field keys in a declared form order list maintained beside the descriptor.\n- The jump reads the first waiting key from that list and focuses its registered ref.\n- Scrolling uses the registered element's container, passed through the same context.\n- Folded and choice fields still need revealing and wrapping as in the chosen approach.\n\n- pro: No DOM querying; focus targets are typed references.\n- pro: Order is explicit and testable without layout.\n- con: A second order list can drift from what the form actually renders.\n- con: AssistedField gains a context dependency its merge-conflict consumer must also satisfy or ignore.\n- con: More moving parts for the same outcome.\n\nWhy rejected:\n\n- A declared order can drift from rendered order, which is what R3 asks for.\n- It couples shared AssistedField to a pane-specific registry the conflict tool does not need.\n\n**A2 — Count only suggestions already visible**\n\n- Leave folded text fields hidden and choice controls unwrapped.\n- Count only waiting fields that already render an AssistedField, and ignore the rest for the gate.\n- Suggestions on hidden folded fields or choices are left in place, undecided, when the item is created.\n- The jump and Accept restyle work as in the chosen approach over the visible fields only.\n- Fewer pane files change.\n\n- pro: Smaller change; no layout change in the text or properties sections.\n- pro: No risk of a counted field being undecidable.\n- con: Assist's choice and folded suggestions stay invisible and are silently dropped at creation.\n- con: DW1 says every suggestion, not the visible ones.\n\nWhy rejected:\n\n- It breaks DW1: suggestions Assist made would be waiting yet not counted, and never seen.\n- The triage requires every pending field to be reachable and decidable.\n\n**A3 — Auto-dismiss undecidable suggestions**\n\n- Before Create, dismiss every waiting suggestion that has no rendered Accept control.\n- Count and gate only what remains on screen.\n- Leave folded and choice fields as they render today.\n- The dismissals are sent through the existing decision call when Create is clicked.\n- The jump and Accept restyle work as in the chosen approach.\n\n- pro: No new controls in the properties section.\n- pro: Create cannot be stranded by a hidden suggestion.\n- con: Decides on the person's behalf, which the request says is theirs to make.\n- con: Silent dismissals look like lost Assist work.\n\nWhy rejected: The request wants each suggestion accepted or dismissed by the person; dismissing for them hides Assist's work.\n",
+      "traceability.md": "## Coverage\n\n| Requirement | Satisfied by | State |\n| --- | --- | --- |\n| D1 | New-item submission gate in the work item pane | satisfied |\n| D2 | New-item submission gate in the work item pane | satisfied |\n| D3 | Waiting suggestions reachable in text and properties | satisfied |\n| D4 | Jump to the first waiting field, AssistedField Accept as primary | satisfied |\n| D5 | AssistedField Accept as primary | satisfied |\n| D6 | New-item submission gate in the work item pane, Jump to the first waiting field | satisfied |\n| R1 | New-item submission gate in the work item pane, New-item footer with the waiting note | satisfied |\n| R2 | New-item footer with the waiting note | satisfied |\n| R3 | New-item footer with the waiting note, Jump to the first waiting field | satisfied |\n| R4 | AssistedField Accept as primary | satisfied |\n| R5 | New-item submission gate in the work item pane, Waiting suggestions reachable in text and properties | satisfied |\n\n## Not addressed\n\nNone — every requirement is answered by a component.\n\n## Verification\n\nIn the detailed design (`detailed-design.md#Verification`).\n\n## Impact neighbors\n\n| Path | Co-changed in | Last commit |\n| --- | --- | --- |\n| `_docs/deploy.md` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `_docs/environments.md` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `_docs/repo-management.md` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `_rogo/architecture/target-chat.md` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `_rogo/deploy.sh` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `.dependency-cruiser.cjs` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `AGENTS.md` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/prisma/schema.prisma` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/agent-execution/core/domain/execution-profile.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/agent-execution/core/ports/AgentSessionRunner.port.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/agent-execution/core/ports/HeadlessAgentRunner.port.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/sdk.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/change-requests/core/activities/solution-design/gate.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/change-requests/core/domain/worktree-layout.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/change-requests/core/pipeline/base-conflict/chat-tools.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/change-requests/core/pipeline/base-conflict/index.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/change-requests/infrastructure/git/cr-intake/ReadOnlyCheckouts.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/index.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n| `apps/api/src/infrastructure/wiring.ts` | 2 commit(s) | `ffc7853998f190c91eccde7cffa9107575234dc1` |\n\n_500 commit(s) scanned._\n",
+      "open-questions.md": "## Open questions\n\nNone — the design settled everything it raised.\n",
+      "review-summary.md": "## Summary\n\n- One waiting list (pendingFields kept to the current kind's form fields) disables Create, drives the footer count and is checked by one gated new-item submit that every entry point uses.\n- The footer note '1 suggestion / N suggestions to accept or dismiss' is a button that jumps to the topmost waiting field, found in the pane's own form region in document order.\n- Empty folded text fields with a waiting suggestion are shown, and stay shown for the draft visit; the kind's choice control is wrapped in AssistedField.\n- AssistedField's Accept becomes the shared primary Button and carries a marker the jump focuses; Dismiss and Show current stay ghost.\n- The leave dialog's Create is disabled while suggestions wait, and the gated submit refuses anyway, so Save on leaving cannot bypass the gate.\n\n## Coverage state\n\n- 11 requirement(s) satisfied by a component\n- 0 deliberately not addressed\n- 6 derived by design decisions\n- 0 blocking open question(s)\n\n## Must read\n\n- `design.md` — the design itself\n- `alternatives.md` — what else was weighed, and why not\n- `risks.md` — what could go wrong and who owns it\n\n## Audit trail\n\n- `decisions.md` — the ADRs this design proposes\n- `traceability.md` — requirement × component coverage and verification\n- `open-questions.md` — what is still unsettled\n\n## What changed\n\nRevision 1 — the first design submitted for this change request.\n\n## Critic findings\n\n_Pending._\n"
+    },
+    "unmappedComponents": 0,
+    "documentConformance": [
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No order link is added, removed or written; the change is browser UI in the New work item form (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 2,
+            "reason": "Readiness is neither read nor derived; the waiting-suggestion gate is a local form precondition, not readiness (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "No change request is started; creating a work item is not a linked start (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "reason": "No change request is started, claimed or admitted (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "reason": "No start happens and no carried requirements are written (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 6,
+            "reason": "No api route is added or edited; all components are browser UI (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 7,
+            "reason": "No api route is added or edited, so system access is untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 8,
+            "reason": "Out-of-date bases and landed work are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 9,
+            "reason": "The overlap hold and its permissions are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 10,
+            "reason": "Merges seen are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 11,
+            "reason": "No Dispatcher finding or record changes (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 12,
+            "reason": "No Dispatcher judgement changes (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 13,
+            "reason": "No unattended Dispatcher action is added (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 14,
+            "reason": "No Dispatcher port or dependency changes (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 15,
+            "reason": "Redo is untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 16,
+            "reason": "Base-conflict detection, storage and apply are untouched; only AssistedField's look changes in the conflict tool (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 17,
+            "reason": "Plan rework is untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 18,
+            "reason": "Capabilities are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 19,
+            "reason": "No Dispatcher acting lock changes (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 20,
+            "reason": "The start and release admission are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 21,
+            "reason": "The stop point and the workflow are untouched (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "process", "dependencies"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "arch.work-chains-and-dispatcher"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "reason": "No System filing, bot proposal or proposal-accept path is added or changed; creating from the New pane stays a signed-in person's own action (design.md#Governance boundaries).",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["security", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.bot-files-only-on-approval"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Harness impact",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries", "conventions"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "rule.harness-id-not-branched"
+      },
+      {
+        "items": [
+          {
+            "n": 1,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+            "verified": "checked",
+            "judgeReply": "The change touches no shared type: it is web-only UI with no wire schema, api type or stored shape change (Context: 'no stored shape, api ... changes'). The one shared piece it reaches is the shared AssistedField component, listed as the touched entry primitives with its reason; its caller in the merge-conflict tool is the touched entry base-conflicts, and the browser spec's folder is the touched entry work-tracking, each with its reason. Every component lands in pane or primitives, both on the list."
+          },
+          {
+            "n": 2,
+            "reason": "The Functional areas section has no entry marked new; all four are existing.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 3,
+            "reason": "The Functional areas section has no entry marked new.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 4,
+            "reason": "No entry is new or amended, so no rigor or sensitivity floor is set.",
+            "status": "not_applicable",
+            "verified": "not_checked"
+          },
+          {
+            "n": 5,
+            "status": "holds",
+            "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/design.md#Functional areas",
+            "verified": "checked"
+          }
+        ],
+        "scoped": true,
+        "status": "holds",
+        "concerns": ["architecture", "boundaries"],
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.functional-area-list"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "be0cd6f35d01c2d33917147f6d14c8079f4439f1",
+  "startedAt": "2026-11-03T02:25:35.863Z",
+  "completedAt": "2026-11-03T02:32:54.903Z",
+  "createdAt": "2026-11-03T02:25:35.865Z",
+  "submitAttempts": 4,
+  "lastRejection": "submit_design schema invalid — alternatives.1.isDoNothing: Invalid input: expected boolean, received undefined; alternatives.2.isDoNothing: Invalid input: expected boolean, received undefined; alternatives.3.isDoNothing: Invalid input: expected boolean, received undefined — expected shapes: alternatives.1.isDoNothing is a boolean, e.g. false; alternatives.2.isDoNothing is a boolean, e.g. false; a…",
+  "sessionPath": null,
+  "submitRejections": [
+    {
+      "kind": "schema",
+      "codes": ["invalid_type"],
+      "issues": [
+        {
+          "code": "invalid_type",
+          "path": "alternatives.1.isDoNothing"
+        },
+        {
+          "code": "invalid_type",
+          "path": "alternatives.2.isDoNothing"
+        },
+        {
+          "code": "invalid_type",
+          "path": "alternatives.3.isDoNothing"
+        }
+      ]
+    }
+  ],
+  "headAtStart": "135030eab2d95de27d71dea1c1c75c9219bf0224",
+  "timing": {
+    "contextMs": 1171,
+    "deliverMs": 2570,
+    "agentLoopMs": 437849
+  },
+  "caps": {
+    "budget": {
+      "tokens": 58916,
+      "costUsd": 3.2900272000000004,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxTurns",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-2--solution_architect",
+    "stepKey": "default-cr-2--solution_architect/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "paths": [
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/dispatch/core/DispatchService.ts",
+          "apps/api/src/dispatch/core/_rogo",
+          "apps/api/src/dispatch/core/act.ts",
+          "apps/api/src/dispatch/core/admission.ts",
+          "apps/api/src/dispatch/core/capabilities",
+          "apps/api/src/dispatch/core/facts",
+          "apps/api/src/dispatch/core/overlap",
+          "apps/api/src/dispatch/core/design-currency",
+          "apps/api/src/dispatch/core/loop.ts",
+          "apps/api/src/dispatch/core/ports/CapabilityMap.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatchStore.port.ts",
+          "apps/api/src/dispatch/core/ports/DispatcherControl.port.ts",
+          "apps/api/src/dispatch/core/ports/WorkInFlight.port.ts",
+          "apps/api/src/dispatch/core/ports/__fakes__",
+          "apps/api/src/dispatch/core/report.ts",
+          "apps/api/src/dispatch/core/rules",
+          "apps/api/src/dispatch/core/suggestions.ts",
+          "apps/api/src/change-requests/core/pipeline/start-change-request.ts",
+          "apps/api/src/change-requests/core/pipeline/release-change-request.ts",
+          "apps/api/src/change-requests/infrastructure/temporal/workflows/stop-point.ts",
+          "apps/api/src/change-requests/core/pipeline/carried-section.ts",
+          "apps/api/src/change-requests/core/pipeline/base-conflict",
+          "apps/api/src/change-requests/core/ports/BaseConflicts.port.ts",
+          "apps/api/src/change-requests/core/ports/BaseMoves.port.ts",
+          "apps/api/src/change-requests/core/cr-intake/gate/rework.ts",
+          "apps/api/src/platform/features/middleware/actor.ts",
+          "apps/api/src/platform/features/middleware/systems.ts",
+          "apps/api/src/organization/core/identity",
+          "packages/api-schemas/src/work-tracking/work-items/order.ts",
+          "packages/api-schemas/src/dispatch/report.ts"
+        ],
+        "excludePaths": [],
+        "functionalAreas": [
+          "work-tracking",
+          "dispatch",
+          "overlap",
+          "design-currency",
+          "base-conflicts",
+          "organization",
+          "middleware",
+          "pipeline-view",
+          "cr-intake"
+        ]
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "paths": [
+          "apps/api/src/run-insights/features/bot-tools",
+          "apps/api/src/run-insights/core/run-retrospectives",
+          "apps/api/src/run-insights/features/run-retrospectives",
+          "apps/api/src/work-tracking/core/work-items",
+          "apps/api/src/work-tracking/features/work-items"
+        ],
+        "excludePaths": [],
+        "functionalAreas": ["work-tracking", "run-retrospectives", "bot-hooks"]
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "paths": ["apps/api/src", "apps/web/src", "packages/api-schemas/src"],
+        "excludePaths": [],
+        "functionalAreas": ["harnesses", "assignments", "agents", "admin-shell", "traces"]
+      },
+      {
+        "id": "check.functional-area-list",
+        "paths": ["_rogo"],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "arch.work-chains-and-dispatcher",
+        "digest": "046841d6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.bot-files-only-on-approval",
+        "digest": "31627cf5",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.harness-id-not-branched",
+        "digest": "0de7c2b9",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.functional-area-list",
+        "digest": "97cb2fe7",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T02:32:57.471Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "7022365e-bc15-4618-be2d-0eb653e723ca",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "consolidator",
+  "seatKind": "panel_consolidator"
+}

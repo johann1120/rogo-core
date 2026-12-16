@@ -1,0 +1,684 @@
+name: rogo-core-local
+
+networks:
+  rogo:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+  web_next_cache:
+  git_data:
+  # SOURCE_ROOT's default backing. A stack that governs no product still needs
+  # somewhere to clone `file://` fixtures (e2e, the unit suites), and it must
+  # NOT be a host path: a per-product bind is added per box, outside this file.
+  source_data:
+  loki_data:
+  alloy_data:
+  grafana_data:
+  tempo_data:
+  prometheus_data:
+  # ROGO_ADMIN_DIR's default backing: empty, so a stack with no admin snapshot
+  # (e2e, a slot, a local without the key) mounts a folder with no file in it.
+  admin_snapshot:
+
+# ─────────────────────────────────────────────────────────────
+# Shared by `api` and `worker` — one image (apps/api/Dockerfile.dev), one env,
+# one set of mounts. Written ONCE here; each service pulls it in by anchor
+# (`worker` overlays WORKER_PORT on top with a YAML merge key). Edit here,
+# never on one service alone, or the two processes drift.
+# ─────────────────────────────────────────────────────────────
+x-api-env: &api-env
+  WATCHPACK_POLLING: "true"
+  # Containers log JSON, always. pino-pretty writes ANSI text to the SAME stdout
+  # Alloy scrapes, so a "pretty in dev" default does not make dev consoles
+  # nicer — it makes the logs unqueryable: Alloy's json stage cannot parse the
+  # coloured text, no `level` label is ever attached, and `pnpm logs errors`
+  # silently returns nothing no matter what the stack is doing. Read them pretty
+  # with `pnpm logs`, which formats on the way out.
+  LOG_PRETTY: "false"
+  DATABASE_POOL_MAX: "${DATABASE_POOL_MAX:-10}"
+  API_METRICS_PORT: "4502"
+  DATABASE_URL: postgresql://rogo:rogo@postgres:5432/rogo
+  REDIS_URL: redis://redis:6379
+  TEMPORAL_ADDRESS: temporal:7233
+  NODE_OPTIONS: "--inspect=0.0.0.0:9229"
+  # DEV-ONLY: skip Auth0 JWT verification while building out the app.
+  # Override with `AUTH_BYPASS=false docker compose up` to turn off.
+  AUTH_BYPASS: "${AUTH_BYPASS:-true}"
+  ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
+  ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-}"
+  SITE_PORT: "4503"
+  SITE_HOST: "0.0.0.0"
+  SITE_TLS_CERT_FILE: "${SITE_TLS_CERT_FILE:-}"
+  SITE_TLS_KEY_FILE: "${SITE_TLS_KEY_FILE:-}"
+  SITE_TLS_CA_FILE: "${SITE_TLS_CA_FILE:-}"
+  # Where bare clones + worktrees live INSIDE the container. Under the host
+  # bind-mount this must be the SAME string as the host path (see the mount
+  # below), so ROGO_DATA_DIR sets both ends at once.
+  DATA_DIR: "${ROGO_DATA_DIR:-/data/rogo}"
+  PROMPT_ROOT: "${ROGO_DATA_DIR:-/data/rogo}/prompts"
+  # Where CODE lives — every repo's clone and worktrees. Same host==container
+  # identity rule as DATA_DIR below, and for the same reason: `git worktree add`
+  # writes absolute paths. Host binds are per GOVERNED PRODUCT and live outside
+  # this file (dev: docker-compose.override.yml; prod: `_prod/mounts.yml`,
+  # appended by the recipe) — never a bind of SOURCE_ROOT itself, which would
+  # hand a container every product on the box and every `_<env>/` beside them.
+  SOURCE_ROOT: "${ROGO_SOURCE_ROOT:-/data/rogo/source}"
+  # Process umask for api + worker. Unset = leave the OS default (022) alone,
+  # so nothing changes for the named-volume dev stack. Set to 002 alongside a
+  # shared git group under the bind-mount on a MULTI-USER box, or every file
+  # git writes into a worktree comes out group-read-only and the developer
+  # on the other end of the SSH session cannot commit in it.
+  ROGO_UMASK: "${ROGO_UMASK:-}"
+  # Tailnet hostname of this box, for the VS Code Remote-SSH deep link.
+  # Unset = no "Open in VS Code" button anywhere, which is the truth when
+  # there is no box to SSH into.
+  ROGO_SSH_HOST: "${ROGO_SSH_HOST:-}"
+  # The host a browser resolves to reach a CR preview started on THIS box
+  # (`scripts/preview/deploy-local.sh`). A box fact, so it lives here and not
+  # in any repo's `_rogo/deploy.yaml` (repo-management R16); a repo whose
+  # preview runs elsewhere overrides it with `env: PREVIEW_URL_HOST` there.
+  # Unset = a preview on this box has no URL to report, and refuses.
+  ROGO_PREVIEW_URL_HOST: "${ROGO_PREVIEW_URL_HOST:-}"
+  # SINGLE-USER override: the one unix account every VS Code link SSHes as.
+  # Right for a box with one human; on a shared box leave it unset and map
+  # each person instead, or everyone lands in this account's home directory.
+  ROGO_SSH_USER: "${ROGO_SSH_USER:-}"
+  # This API as reachable FROM THE BOX. Only used to put a reconcile nudge
+  # in the dev worktree's `/rogo-verdict`, so a pushed result resolves at
+  # once instead of on the next reconcile sweep. Unset = no curl line.
+  ROGO_API_URL: "${ROGO_API_URL:-}"
+  # Phase 7 — Claude Code (session modes, and headless where assigned). The
+  # `worker` service runs the SDK on the operator's subscription only:
+  # CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`), supplied via `.env`
+  # (env_file above). No Anthropic API key, anywhere (llm-provider-design D13).
+  # Subagent fan-out ceilings for every Claude Code subprocess the worker
+  # spawns. Depth 1 = a subagent cannot spawn its own.
+  CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: "${CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH:-1}"
+  CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: "${CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS:-3}"
+  # Harness runtimes live under /app/harness-runtimes (apps/api/Dockerfile.dev)
+  # and the api finds them itself; nothing here names one. Provider routes and
+  # credentials arrive through `env_file` (`ROGO_PROVIDER_<ID>_URL` / `_KEY`,
+  # `.env.example`); the Ollama route on ml01 is unauthenticated.
+  # The seed's default harness for headless steps (`.env.example`). Passed
+  # through as written; the e2e override blanks it so that stack stays Null.
+  ROGO_DEFAULT_HARNESS: "${ROGO_DEFAULT_HARNESS:-}"
+  LLM_E2E: "${LLM_E2E:-false}"
+  # GitHub webhook signing secret. Dev default enables the endpoint locally;
+  # set a real value in .env / prod. Empty would disable the endpoint (501).
+  GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-dev-webhook-secret}"
+  # Reconciler sweep (webhook safety net). Dev default every 5 min for
+  # pending interactive tickets older than 10 min. 0 interval disables it.
+  WEBHOOK_RECONCILE_INTERVAL_MS: "${WEBHOOK_RECONCILE_INTERVAL_MS:-300000}"
+  # I1 — OpenTelemetry trace spine → Tempo. On in the dev stack; the api
+  # exports spans over OTLP/HTTP. DEPLOY_SHA tags every span (and agent
+  # runs) for I4 deploy-diffing; defaults to "dev" locally,
+  # set DEPLOY_SHA=$(git rev-parse --short HEAD) to stamp a real commit.
+  OTEL_ENABLED: "${OTEL_ENABLED:-true}"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  DEPLOY_SHA: "${DEPLOY_SHA:-dev}"
+  # Which stack wrote an audit line (`source.stack`, _plans/cr-retro/detailed-design.md §3):
+  # the compose project — rogo, rogo-local, rogo-develop, rogo-e2e-<n> (one per e2e shard,
+  # scripts/e2e-stack.sh). Develop and prod merge
+  # this anchor, so each stamps its own project name.
+  ROGO_STACK: "${COMPOSE_PROJECT_NAME:-unknown}"
+  # J3 — game-day fault injection. Empty = off. Staged via
+  # `pnpm gameday stage <scenario>` (force-recreates api + worker).
+  PORT_FAULT_INJECTION: "${PORT_FAULT_INJECTION:-}"
+  # Scripted subscription harnesses for the e2e specs — the failover spec's steps,
+  # and per-CR session scripts under $DATA_DIR/e2e-scripts/; refused in production.
+  SUBSCRIPTION_STUB: "${SUBSCRIPTION_STUB:-}"
+  # J4/Phase 10 — the in-process invariant monitor sweeps every active change
+  # request once a minute in dev (on by default; 0 turns it off). This is the
+  # one monitor mode the dev stack runs; the Temporal-scheduled mode stays off.
+  INVARIANT_MONITOR_INTERVAL_MS: "${INVARIANT_MONITOR_INTERVAL_MS:-60000}"
+  # K1 — the on-call triage agent's log-spine evidence tool queries Loki
+  # in-cluster. Optional: unset yields an explicit "logs unavailable" slice,
+  # never a silent empty default. Its LLM verdict (`TRIAGE_LLM`) is retired
+  # (llm-provider-design D13): the api refuses to boot with it on.
+  LOKI_URL: "${LOKI_URL:-http://loki:3100}"
+  # Intake similarity (Phase 4). Explicit choice, no env-sniffing: the
+  # stack defaults to the in-process lexical adapter so it stays
+  # credential-free; set pgvector + VOYAGE_API_KEY to run the real path
+  # (the api refuses to boot on pgvector without the key).
+  SIMILARITY_ADAPTER: "${SIMILARITY_ADAPTER:-lexical}"
+  VOYAGE_API_KEY: "${VOYAGE_API_KEY:-}"
+
+x-api-volumes: &api-volumes
+  # Bind-mount source so it's available at container start; Compose Watch
+  # also syncs on subsequent changes via the develop.watch block below.
+  # node_modules is NOT mounted — the image's pnpm install layout (with the
+  # `.pnpm` symlink store at /app/node_modules) must stay intact.
+  - ./apps/api/src:/app/apps/api/src
+  # harness-runtimes/ is NOT mounted: a runtime is code, installed for linux
+  # in the image, and a change there rebuilds it (harness-runtimes/README.md).
+  - ./apps/api/prisma:/app/apps/api/prisma
+  - ./apps/api/scripts:/app/apps/api/scripts
+  # The fixtures the api reads at runtime — an operator's recorded session
+  # traces for AGENT_SESSION_REPLAY among them. Mounted so the file on disk is
+  # the file that runs (a baked copy went stale silently). The e2e stack's
+  # hosted sessions play scripts from $DATA_DIR/e2e-scripts/sessions/ instead
+  # (AGENT_SESSION_SCRIPTED in docker-compose.e2e.yml).
+  - ./apps/api/test/fixtures:/app/apps/api/test/fixtures
+  # `pnpm test:live` runs the live spec INSIDE the api container, against the
+  # stack's own database, Temporal and provider routes — so the spec and the
+  # vitest config that names its project have to be the files on disk.
+  - ./apps/api/test/live:/app/apps/api/test/live
+  - ./apps/api/vitest.config.ts:/app/apps/api/vitest.config.ts
+  - ./apps/api/prisma.config.ts:/app/apps/api/prisma.config.ts
+  - ./apps/api/tsconfig.json:/app/apps/api/tsconfig.json
+  - ./apps/api/package.json:/app/apps/api/package.json
+  # Workspace packages are COMPILED INTO THE IMAGE, so without this their
+  # dist/ goes stale the moment their source changes — the container then
+  # runs new app source against old schemas and dies with "does not
+  # provide an export named ...". Mounting the build output makes
+  # `pnpm --filter @rogo/api-schemas build` on the host take effect at once.
+  - ./packages/api-schemas/dist:/app/packages/api-schemas/dist
+  - ./packages/audit-events/dist:/app/packages/audit-events/dist
+  - ./packages/site-api/dist:/app/packages/site-api/dist
+  # Bare clones + worktrees survive `docker compose down`. Nuke with
+  # `docker volume rm rogo_git_data` to start fresh.
+  # Two backings, one env var:
+  #   unset  → the named volume `git_data` (dev default; survives
+  #            `docker compose down`).
+  #   a path → a HOST BIND-MOUNT, which is what makes worktrees reachable
+  #            over SSH (_plans/vscode-remote-sessions.md Phase 1).
+  #
+  # What must hold is HOST PATH == CONTAINER PATH, not the literal string
+  # `/data/rogo`: `git worktree add` writes an ABSOLUTE `gitdir:` into each
+  # worktree's `.git` file and an absolute back-pointer into the bare's
+  # `worktrees/<n>/gitdir`. Mount host /srv/rogo-data at container
+  # /data/rogo and every `git status` from an SSH session fails.
+  # ROGO_DATA_DIR names that one path and drives both this target and
+  # DATA_DIR above, so a box whose root filesystem is read-only (macOS)
+  # can use e.g. /Users/you/rogo-data on both sides and keep identity.
+  #
+  # Compose's short syntax discriminates on the leading `/`, so a bare name
+  # is a volume and an absolute path is a bind.
+  # Migrate the volume's contents BEFORE flipping this:
+  #   scripts/migrate-git-data-to-bindmount.sh
+  # Changing the path ALSO strands the absolute paths already stored in the
+  # DB (change_requests / interactive_tickets `worktree_path`) and in each
+  # worktree's `.git` pointer — rewrite both, or start fresh CRs.
+  # Rollback is unsetting the vars again — the volume is never destroyed.
+  - ${ROGO_GIT_DATA:-git_data}:${ROGO_DATA_DIR:-/data/rogo}
+  # SOURCE_ROOT's default backing — a named volume, never a bind of the host's
+  # source root (D9). Per-product `_repos` binds are added per box alongside it;
+  # each is one line, host path == container path:
+  #   - ${ROGO_SOURCE_ROOT}/<customer>/<product>/_repos:${ROGO_SOURCE_ROOT}/<customer>/<product>/_repos
+  - ${ROGO_SOURCE_VOLUME:-source_data}:${ROGO_SOURCE_ROOT:-/data/rogo/source}
+  # Prompt templates are read-only from the repo so edits flow live in dev.
+  # Sits INSIDE the mount above and stays a nested mount either way; under a
+  # bind-mount the host must leave `<ROGO_DATA_DIR>/prompts` alone (docker
+  # creates it as the mountpoint) or it shadows PROMPT_ROOT.
+  - ./_docs/prompts:${ROGO_DATA_DIR:-/data/rogo}/prompts:ro
+  # The instance folder's `admin/`, where the admin's agent writes the deployment
+  # snapshot Rogo shows (`deployment.json`, _plans/deploy-instances.md 3.2):
+  # read-only, and a DIRECTORY because the admin replaces the file atomically.
+  # Local sets ROGO_ADMIN_DIR in its `.env` to `<product>/_local/admin`; unset
+  # (e2e, slots) it is the empty named volume `admin_snapshot`, so Rogo reads no
+  # file and says so. The api is what reads it — the worker carries the mount
+  # only because the two share this one list. Develop and prod bind their own
+  # `_<env>/admin/` (docker-compose.develop.yml, docker-compose.prod.yml).
+  - ${ROGO_ADMIN_DIR:-admin_snapshot}:/run/rogo/admin:ro
+
+services:
+  postgres:
+    # pgvector's image tracks upstream Postgres and adds the `vector`
+    # extension the intake similarity index needs (Phase 4). The e2e stack
+    # inherits this image from here — only its ports are overridden.
+    image: pgvector/pgvector:pg18
+    # One server holds local, develop, both Temporals and the admin's ledger on mac02;
+    # Postgres's default of 100 is less than their pools add up to.
+    command: ["postgres", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-300}"]
+    environment:
+      POSTGRES_USER: rogo
+      POSTGRES_PASSWORD: rogo
+      POSTGRES_DB: rogo
+    volumes:
+      # Postgres 18+ mounts at the parent dir, not /data.
+      # https://github.com/docker-library/postgres/pull/1259
+      - pg_data:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-19303}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rogo -d rogo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [rogo]
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-19304}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [rogo]
+
+  # One-shot: creates Temporal's `temporal` + `temporal_visibility` databases and
+  # applies the bundled schema. Replaces what `temporalio/auto-setup` used to do.
+  # Runs to completion, then exits.
+  temporal-schema-setup:
+    image: temporalio/admin-tools:${TEMPORAL_ADMINTOOLS_VERSION:-1.31.0}
+    environment:
+      SQL_PLUGIN: postgres12
+      SQL_HOST: postgres
+      SQL_PORT: 5432
+      SQL_USER: rogo
+      SQL_PASSWORD: rogo
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for db in temporal temporal_visibility; do
+          temporal-sql-tool --database "$$db" create-database || true
+        done
+        temporal-sql-tool --database temporal setup-schema -v 0.0
+        temporal-sql-tool --database temporal update-schema -d /etc/temporal/schema/postgresql/v12/temporal/versioned
+        temporal-sql-tool --database temporal_visibility setup-schema -v 0.0
+        temporal-sql-tool --database temporal_visibility update-schema -d /etc/temporal/schema/postgresql/v12/visibility/versioned
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [rogo]
+    restart: "no"
+
+  temporal:
+    image: temporalio/server:${TEMPORAL_VERSION:-1.31.0}
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: rogo
+      POSTGRES_PWD: rogo
+      POSTGRES_SEEDS: postgres
+      BIND_ON_IP: 0.0.0.0
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/docker.yaml
+    depends_on:
+      postgres: { condition: service_healthy }
+      temporal-schema-setup: { condition: service_completed_successfully }
+    ports:
+      - "127.0.0.1:${TEMPORAL_PORT:-19305}:7233"
+    volumes:
+      - ./docker/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/docker.yaml:ro
+    networks: [rogo]
+
+  # One-shot: registers the `default` namespace using the modern `temporal` CLI.
+  # Runs to completion, then exits. Also the `temporal` CLI host for the
+  # cancel/terminate recipes in CLAUDE.md (docker compose run temporal-bootstrap ...).
+  # Phase 8: no custom search attributes — the CR status lives in Postgres
+  # (`statusOf` projection), Temporal keeps no copy.
+  temporal-bootstrap:
+    image: temporalio/admin-tools:${TEMPORAL_ADMINTOOLS_VERSION:-1.31.0}
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      NODE_OPTIONS: "--inspect=0.0.0.0:9229"
+      TEMPORAL_CLI_ADDRESS: temporal:7233
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until temporal operator cluster health --address temporal:7233 >/dev/null 2>&1; do sleep 1; done
+        temporal operator namespace describe -n default --address temporal:7233 >/dev/null 2>&1 || \
+          temporal operator namespace create -n default --retention 24h --address temporal:7233
+        echo "namespace default ready"
+    depends_on: [temporal]
+    networks: [rogo]
+    restart: "no"
+
+  temporal-ui:
+    image: temporalio/ui:${TEMPORAL_UI_VERSION:-2.50.0}
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      NODE_OPTIONS: "--inspect=0.0.0.0:9229"
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    depends_on: [temporal]
+    ports:
+      - "127.0.0.1:${TEMPORAL_UI_PORT:-19306}:8080"
+    networks: [rogo]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.dev
+      # The image makes `source_data`'s mountpoint node-owned, and every folder
+      # between it and the data bind's mountpoint nested inside it, so it must
+      # know where both go below — the same expressions (Dockerfile.dev, at its end).
+      args:
+        SOURCE_ROOT: ${ROGO_SOURCE_ROOT:-/data/rogo/source}
+        DATA_DIR: ${ROGO_DATA_DIR:-/data/rogo}
+    # One image for api + worker: the worker service names the same image and
+    # has no build block, so `docker compose build api` (and the e2e rebuild)
+    # produce the only image and the worker never triggers a second, identical
+    # build. Project-prefixed so the dev and e2e stacks keep separate images.
+    image: ${COMPOSE_PROJECT_NAME:-rogo-core-local}-api
+    env_file: .env
+    environment: *api-env
+    # Room for the shutdown to park its hosted sessions and release their leases (index.ts's 10 s
+    # watchdog) before Docker's SIGKILL; Docker's default is 10 s
+    # (_plans/mvp-rework/01-session-resume.md, Decision 7).
+    stop_grace_period: 30s
+    # Docker's init (tini) is PID 1: it hands `docker stop`/`restart`'s SIGTERM to the process the
+    # entrypoint execs and reaps the harness children that outlive their parent. The dev command
+    # (Dockerfile.dev's CMD) execs tsx itself, never through pnpm: pnpm as PID 1 exited on the
+    # signal and took the whole PID namespace down before node could run its shutdown (01's
+    # by-hand run, step 2). `extends` and the overlays carry this to e2e, develop and prod.
+    init: true
+    # A container that is "Up" is not a container that WORKS. `tsx watch`
+    # keeps the process alive after a module-load error, so without this the
+    # stack reports healthy while the API serves nothing. /livez is shallow
+    # and unauthenticated: it fails only when the process cannot serve HTTP.
+    # start_interval probes every 2s during start_period, so a broken boot is
+    # visible in ~15s instead of whenever a human opens the browser.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4500/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
+    ports:
+      - "127.0.0.1:${API_PORT:-19301}:4500"
+      - "127.0.0.1:${SITE_API_PORT:-19313}:4503"
+      - "127.0.0.1:${INSPECT_PORT:-19302}:9229"
+    volumes: *api-volumes
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      temporal: { condition: service_started }
+      tempo: { condition: service_started }
+    networks: [rogo]
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/api/src
+          target: /app/apps/api/src
+        # NOTE: no `sync ./packages` rule. The workspace package is bind-mounted
+        # above, and Compose refuses to watch a path that overlaps a bind mount
+        # (docker/compose#12400) — the rule would be silently inert. Syncing
+        # ./packages wholesale is also unsafe under pnpm: it would copy
+        # packages/*/node_modules, a tree of symlinks into the .pnpm store.
+        - action: rebuild
+          path: ./apps/api/package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+
+  # Phase 4 (architecture-review) — the Temporal worker as its own process.
+  # Runs the workflows + activities (`apps/api/src/worker.ts`, task queue
+  # rogo-v<WORKFLOW_VERSION>); the api only starts/signals/queries them. Same
+  # image, env and mounts as the api (anchors above); no published ports.
+  #
+  # NOT WATCHED on purpose: a workflow/activity edit takes effect only on
+  # `pnpm worker:restart`, which must follow a green `pnpm test:replay` —
+  # Temporal replays every in-flight CR's history against the new code on
+  # restart, and a non-deterministic edit wedges them all (CLAUDE.md,
+  # "Workflow code edits"). The api keeps its watch; it no longer hosts a worker.
+  worker:
+    # Same image as the api (built by the api service — see its `image:`).
+    image: ${COMPOSE_PROJECT_NAME:-rogo-core-local}-api
+    env_file: .env
+    environment:
+      <<: *api-env
+      WORKER_PORT: "4501"
+    # node runs worker.ts itself (tsx as a loader), straight under tini: `docker compose restart
+    # worker` / `pnpm worker:restart` must deliver SIGTERM to worker.ts, whose graceful shutdown
+    # parks the running step as interrupted and releases its session lease (01, Decision 7).
+    # Through `pnpm --filter @rogo/api worker` it never did: pnpm (PID 1) exited on the signal,
+    # its `sh -c` died, and the namespace went with it (01's by-hand run, step 2). Develop and prod
+    # override this with the built `node apps/api/dist/src/worker.js`.
+    command: ["sh", "-c", "cd apps/api && exec node --import tsx src/worker.ts"]
+    init: true
+    # Past the worker's own force exit (25 s, worker.ts) and Temporal's shutdownForceTime (20 s),
+    # so an interrupted step reports its result before Docker's SIGKILL; Docker's default is 10 s
+    # (_plans/mvp-rework/01-session-resume.md, Decision 7).
+    stop_grace_period: 30s
+    # /livez answers only while the Temporal worker is RUNNING — a container
+    # that is "Up" but not polling the task queue moves nothing, and the api
+    # would still look healthy. Same probe shape as the api's, on 4501.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4501/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
+    volumes: *api-volumes
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      temporal: { condition: service_started }
+      tempo: { condition: service_started }
+    networks: [rogo]
+
+  # Previous-version worker. Enable for the days an old CR must finish on the
+  # PREVIOUS workflow version: after a breaking workflow change bumps
+  # WORKFLOW_VERSION to N (apps/api/src/change-requests/infrastructure/temporal/workflows/
+  # version.ts), the new `worker` serves rogo-v<N> and this one keeps draining
+  # rogo-v<N-1> from the OLD code (check out the previous commit in its own
+  # clone, or point `build.context` at it). Remove again once no CR on the old
+  # queue is Running. Same image/env/mounts as `worker`; explicit
+  # TEMPORAL_TASK_QUEUE is the ONLY difference (env.ts allows the override).
+  # worker-prev:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/api/Dockerfile.dev
+  #     args:   # as api's build, above
+  #       SOURCE_ROOT: ${ROGO_SOURCE_ROOT:-/data/rogo/source}
+  #       DATA_DIR: ${ROGO_DATA_DIR:-/data/rogo}
+  #   env_file: .env
+  #   environment:
+  #     <<: *api-env
+  #     WORKER_PORT: "4501"
+  #     TEMPORAL_TASK_QUEUE: rogo-v<N-1>
+  #   command: ["sh", "-c", "cd apps/api && exec node --import tsx src/worker.ts"]
+  #   init: true
+  #   healthcheck:
+  #     test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4501/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  #     interval: 10s
+  #     timeout: 3s
+  #     retries: 3
+  #     start_period: 90s
+  #     start_interval: 2s
+  #   volumes: *api-volumes
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #     redis: { condition: service_healthy }
+  #     temporal: { condition: service_started }
+  #     tempo: { condition: service_started }
+  #   networks: [rogo]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
+    env_file: .env
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      BROWSER_API_URL: http://localhost:${API_PORT:-19301}         # used by the browser (read at run time, apps/web/src/env.ts)
+      API_URL_INTERNAL: http://api:4500              # used by RSCs / Server Actions inside the docker network
+      PORT: "3500"        # override the API's PORT=4500 from .env
+      NODE_OPTIONS: "--max-old-space-size=3072"
+      AUTH_BYPASS: "${AUTH_BYPASS:-true}"
+      # The web's build identity, as the api and worker have it (x-api-env):
+      # `dev` on a working tree (_plans/deploy-instances.md 3.3).
+      DEPLOY_SHA: "${DEPLOY_SHA:-dev}"
+    # `next dev` grows for as long as it runs (6+ GB on local after 15 h) and
+    # turbopackMemoryLimit is only a target. This is the ceiling: past it the
+    # dev server is OOM-killed and comes back on its own, its Turbopack cache
+    # on disk making the restart cheap.
+    mem_limit: 4g
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-19300}:3500"
+    volumes:
+      # Bind-mount source only; node_modules stays as installed in the image.
+      - ./apps/web/app:/app/apps/web/app
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/proxy.ts:/app/apps/web/proxy.ts
+      - ./apps/web/next.config.mjs:/app/apps/web/next.config.mjs
+      - ./apps/web/postcss.config.mjs:/app/apps/web/postcss.config.mjs
+      - ./apps/web/tsconfig.json:/app/apps/web/tsconfig.json
+      # Same mount as the api: web previously had NONE, so its bundle silently
+      # resolved whatever dist was baked into the image.
+      - ./packages/api-schemas/dist:/app/packages/api-schemas/dist
+      - web_next_cache:/app/apps/web/.next
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3500/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 3s
+    depends_on:
+      # service_healthy, not service_started: a started container may be one
+      # that is about to die, which is precisely the case this guards.
+      api: { condition: service_healthy }
+    networks: [rogo]
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/web/app
+          target: /app/apps/web/app
+        - action: sync
+          path: ./apps/web/src
+          target: /app/apps/web/src
+        # NOTE: no `sync ./packages` rule. The workspace package is bind-mounted
+        # above, and Compose refuses to watch a path that overlaps a bind mount
+        # (docker/compose#12400) — the rule would be silently inert. Syncing
+        # ./packages wholesale is also unsafe under pnpm: it would copy
+        # packages/*/node_modules, a tree of symlinks into the .pnpm store.
+        - action: rebuild
+          path: ./apps/web/package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+
+  # ─────────────────────────────────────────────────────────────
+  # Central logging — Loki + Alloy + Grafana
+  # ─────────────────────────────────────────────────────────────
+
+  loki:
+    image: grafana/loki:3.2.0
+    # -config.expand-env reads `retention_period` from the environment below, as
+    # Tempo reads its block retention (docker/loki/loki-config.yaml).
+    command: -config.file=/etc/loki/config.yaml -config.expand-env=true
+    environment:
+      # 30 days unless the stack says otherwise: production keeps the default;
+      # local (its `.env`, which develop shares) and e2e (docker-compose.e2e.yml)
+      # run 72h (_plans/box-disk-maintenance.md, 6.2). Move it with
+      # TEMPO_BLOCK_RETENTION, so a log line's trace link still resolves, and
+      # with RUN_RECORD_LOG_RETENTION_HOURS, which a run record trusts.
+      LOKI_RETENTION_PERIOD: "${LOKI_RETENTION_PERIOD:-720h}"
+    volumes:
+      - ./docker/loki/loki-config.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-19307}:3100"
+    networks: [rogo]
+
+  # Grafana Alloy — the log collector (Promtail's replacement; Promtail is EOL).
+  # Loads the config DIRECTORY /etc/rogo-alloy/: this file mounts base.alloy
+  # and box.alloy (the box's own `rogo-box` project, so every stack's Loki has
+  # the janitor's lines), and docker-compose.develop-logs.yml drops develop.alloy
+  # beside them on local. Alloy has no conditionals; the set of mounted files is how a stack
+  # opts into a branch.
+  # Not /etc/alloy/: the image ships a default config.alloy there, and a
+  # directory load would pick it up as a second config (its `logging` block
+  # collides with ours and the load fails).
+  #
+  # --stability.level=public-preview is what the audit overlay's file-backed
+  # queue (otelcol.storage.file) needs; harmless without it. --storage.path is
+  # where read positions live, so a restart neither duplicates nor drops lines.
+  alloy:
+    image: grafana/alloy:v1.19.2
+    command:
+      - run
+      - --stability.level=public-preview
+      - --storage.path=/var/lib/alloy/data
+      - /etc/rogo-alloy/
+    environment:
+      # The discovery filter names THIS stack's compose project, never a literal.
+      # Local runs as `rogo-local` while production runs as `rogo` on the
+      # same box, so a literal `rogo` once made dev's collector scrape
+      # PRODUCTION's containers and ignore every dev container — `pnpm logs`
+      # answered dev questions with prod lines, and `pnpm logs errors` was blind.
+      # Compose does not pass its project name into containers; hand it over
+      # explicitly. Empty is a bug, not a default — the filter would match
+      # nothing and the stack would log into the void. Same trick as tempo.
+      COMPOSE_PROJECT: "${COMPOSE_PROJECT_NAME:?must be set - a Core project is required}"
+    volumes:
+      - ./docker/alloy/base.alloy:/etc/rogo-alloy/base.alloy:ro
+      - ./docker/alloy/box.alloy:/etc/rogo-alloy/box.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      # Read Docker engine API to discover containers + tail their stdout.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+    networks: [rogo]
+
+  # I1 — Grafana Tempo, the OTLP trace backend (sibling to Loki). The api
+  # exports spans to http://tempo:4318. Grafana links logs↔traces both ways on
+  # the shared correlationId (see docker/grafana/provisioning/datasources).
+  tempo:
+    image: grafana/tempo:2.6.1
+    # -config.expand-env lets prod tune retention/sizing via env without editing
+    # the config file (see docker/tempo/tempo-config.yaml).
+    command: -config.file=/etc/tempo/config.yaml -config.expand-env=true
+    environment:
+      # 30 days unless the stack says otherwise (audit-pipeline Phase 6): on
+      # production an audit line up to a month old still links to its trace.
+      # Local (its `.env`, which develop shares) and e2e (docker-compose.e2e.yml)
+      # run 72h, with Loki, so there a trace link older than three days finds
+      # nothing (_docs/observability-framework.md, "Retention, per stack").
+      TEMPO_BLOCK_RETENTION: "${TEMPO_BLOCK_RETENTION:-720h}"
+    volumes:
+      - ./docker/tempo/tempo-config.yaml:/etc/tempo/config.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "127.0.0.1:${TEMPO_HTTP_PORT:-19308}:3200" # Tempo HTTP API (TraceQL / readiness)
+      - "127.0.0.1:${TEMPO_OTLP_HTTP_PORT:-19309}:4318" # OTLP/HTTP ingest
+      - "127.0.0.1:${TEMPO_OTLP_GRPC_PORT:-19310}:4317" # OTLP/gRPC ingest
+    networks: [rogo]
+
+  # I3 — Prometheus stores Tempo's span-metrics + service-graph (with exemplars)
+  # for exemplar-driven navigation. Push-only (Tempo remote-writes); no scrape.
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    # Both limits, on every stack (_plans/box-disk-maintenance.md, 6.4): a size
+    # limit alone drops Prometheus's 15-day default and lets the volume fill to
+    # the size; whichever is reached first deletes the oldest blocks.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-500MB}
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-19311}:9090"
+    networks: [rogo]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      # Anonymous viewer access — dev only. Disable for any shared/remote use.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_FEATURE_TOGGLES_ENABLE: "logsExploreTableVisualisation traceqlEditor"
+      # The run audit's read-only role (docker/grafana/provisioning/datasources/rogo-postgres.yaml);
+      # the api's entrypoint gives the role this login. Empty: the datasource cannot connect.
+      GRAFANA_ROGO_RO_PASSWORD: "${GRAFANA_ROGO_RO_PASSWORD:-}"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-19312}:3000"
+    depends_on: [loki, tempo, prometheus]
+    networks: [rogo]

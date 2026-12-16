@@ -1,0 +1,21 @@
+# Defines `the-dashboard-screen`, a part of `watching-the-work` (defined in
+# apps/api/src/core/in-flight/), as the Work Items screen is a part of
+# `tracking-the-work`: one area over the api and the web was too large a read
+# set to scope a change to. The compiler picks the shallowest folder naming an
+# id, alphabetically first at equal depth: `app/(authed)/…` sorts before
+# `src/…`.
+functionalArea: the-dashboard-screen
+name: The Dashboard screen
+purpose: >
+  The signed-in home: the line of stations with every change request in flight
+  for the customer in the header and every open intake, the column of what
+  waits for a person and what is stuck, the outage line, the filters kept in
+  the link, and the Functional areas view. It reads one view from the api and
+  turns its facts into words.
+parent: watching-the-work
+features:
+  - "The line: a row per change request, its rail across the stations, grouped by work item"
+  - "Your turn and Stuck, longest waiting first, each one click from where it is done"
+  - "Live: the page re-reads when the customer's room says something changed"
+  - "Functional areas: what open work touches each area, and the answer for one"
+risk: low

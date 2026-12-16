@@ -1,0 +1,16 @@
+# Defines `attachments`. The compiler picks the shallowest folder naming an id, alphabetically
+# first at equal depth: `apps/api/src/core/attachments` sorts before its features and
+# infrastructure folders.
+functionalArea: attachments
+name: Attachments
+purpose: >
+  Files a person pastes, drops or picks where text is written: checked (type, size, magic bytes),
+  stored once under their customer, referenced by the work item or conversation they belong to,
+  read back behind auth, and swept when nothing has linked to them for a day.
+features:
+  - "Upload, read, an owner's list and remove under /api/attachments; Systems refused"
+  - "Links written by the owner's own save, idempotent, at most 20 files an owner"
+  - "The sweep of files nothing links to, and of bytes with no row, under a lease"
+# Evidence: the files are customer data (screenshots, logs) served over HTTP and kept on disk
+# (`arch.attachments`); a mistake serves one customer's file without auth or keeps it forever.
+risk: medium

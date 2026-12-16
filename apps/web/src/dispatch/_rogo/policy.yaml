@@ -1,0 +1,17 @@
+# The `dispatch` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [dispatch]
+files:
+  components/: { functionalAreas: [dispatcher] }
+  components/in-flight/: { functionalAreas: [in-flight] }
+  components/startRefusal.spec.ts: { functionalAreas: [start-admission] }
+  components/startRefusal.ts: { functionalAreas: [start-admission] }
+  features/in-flight/: { functionalAreas: [in-flight] }
+  features/in-flight/dispatchModel.spec.ts: { functionalAreas: [dispatcher] }
+  features/in-flight/dispatchModel.ts: { functionalAreas: [dispatcher] }
+  features/in-flight/useDispatch.spec.tsx: { functionalAreas: [dispatcher] }
+  features/in-flight/useDispatch.ts: { functionalAreas: [dispatcher] }
+  features/in-flight/useDispatchPermissions.ts: { functionalAreas: [dispatcher] }
+  lib/: { functionalAreas: [capabilities] }
+  lib/dispatchClient.ts: { functionalAreas: [dispatcher] }
+  lib/inFlightClient.ts: { functionalAreas: [in-flight] }

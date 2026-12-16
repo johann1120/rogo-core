@@ -1,0 +1,145 @@
+{
+  "listed": [
+    {
+      "id": "cb000001-0000-4000-8000-000000000401",
+      "changeRequestId": "00000000-0000-4000-8000-000000000070",
+      "phaseId": null,
+      "activityType": "solution_architect",
+      "stepKey": "default-cr-2--solution_architect/cycle-1",
+      "activityRecordId": "cb000001-0000-4000-8000-000000000302",
+      "state": "asked",
+      "ticketId": "cb000001-0000-4000-8000-000000000501",
+      "sessionId": "provider-000401",
+      "sessionKey": "step:cb000001-0000-4000-8000-000000000302",
+      "items": [
+        {
+          "item": {
+            "kind": "question",
+            "id": "q1",
+            "question": "Partial payments: one ledger row each?",
+            "why": "The design depends on it.",
+            "affects": ["design"],
+            "options": [
+              {
+                "id": "o1",
+                "label": "Yes",
+                "detail": "Choose Yes."
+              },
+              {
+                "id": "o2",
+                "label": "No",
+                "detail": "Choose No."
+              }
+            ]
+          },
+          "mark": "ask"
+        }
+      ],
+      "judge": {
+        "status": "judged",
+        "model": "fake/judge",
+        "tries": 1,
+        "verdicts": []
+      },
+      "answers": [
+        {
+          "itemId": "q1",
+          "answer": {
+            "optionId": "o1"
+          }
+        }
+      ],
+      "claimedAt": "2026-10-01T08:35:00.000Z",
+      "answeredBy": "ann",
+      "answeredAt": "2026-10-01T08:35:00.000Z",
+      "deliveredAt": "2026-10-01T08:40:00.000Z",
+      "createdAt": "2026-10-01T08:20:00.000Z"
+    },
+    {
+      "id": "cb000001-0000-4000-8000-000000000402",
+      "changeRequestId": "00000000-0000-4000-8000-000000000070",
+      "phaseId": null,
+      "activityType": "detailed_design",
+      "stepKey": "default-cr-4--detailed_design/cycle-1",
+      "activityRecordId": "cb000001-0000-4000-8000-000000000305",
+      "state": "asked",
+      "ticketId": "cb000001-0000-4000-8000-000000000502",
+      "sessionId": "provider-000402",
+      "sessionKey": "step:cb000001-0000-4000-8000-000000000305",
+      "items": [
+        {
+          "item": {
+            "kind": "question",
+            "id": "q1",
+            "question": "Refunds: a negative row or a reversal?",
+            "why": "The design depends on it.",
+            "affects": ["design"],
+            "options": [
+              {
+                "id": "o1",
+                "label": "Negative row",
+                "detail": "Choose Negative row."
+              },
+              {
+                "id": "o2",
+                "label": "Reversal",
+                "detail": "Choose Reversal."
+              }
+            ]
+          },
+          "mark": "ask"
+        }
+      ],
+      "judge": {
+        "status": "judged",
+        "model": "fake/judge",
+        "tries": 1,
+        "verdicts": []
+      },
+      "answers": null,
+      "claimedAt": null,
+      "answeredBy": null,
+      "answeredAt": null,
+      "deliveredAt": null,
+      "createdAt": "2026-10-01T09:10:00.000Z"
+    }
+  ],
+  "runs": {
+    "default-cr-2--solution_architect/cycle-1": {
+      "maxPerStep": 2,
+      "judgeDeadlineMs": 60000,
+      "judgeMaxAttempts": 2,
+      "judgeMaxFallbacks": 1,
+      "judgeSlotWaitMs": 30000,
+      "askedSoFar": 1,
+      "priorItems": ["Partial payments: one ledger row each?"]
+    },
+    "default-cr-4--detailed_design/cycle-1": {
+      "maxPerStep": 2,
+      "judgeDeadlineMs": 60000,
+      "judgeMaxAttempts": 2,
+      "judgeMaxFallbacks": 1,
+      "judgeSlotWaitMs": 30000,
+      "askedSoFar": 1,
+      "priorItems": ["Partial payments: one ledger row each?"]
+    },
+    "default-cr-3--solution_architect/cycle-2": {
+      "maxPerStep": 2,
+      "judgeDeadlineMs": 60000,
+      "judgeMaxAttempts": 2,
+      "judgeMaxFallbacks": 1,
+      "judgeSlotWaitMs": 30000,
+      "askedSoFar": 0,
+      "priorItems": ["Partial payments: one ledger row each?"]
+    },
+    "default-cr-6--release_planner/cycle-1": {
+      "maxPerStep": 2,
+      "judgeDeadlineMs": 60000,
+      "judgeMaxAttempts": 2,
+      "judgeMaxFallbacks": 1,
+      "judgeSlotWaitMs": 30000,
+      "askedSoFar": 0,
+      "priorItems": ["Partial payments: one ledger row each?"]
+    }
+  }
+}

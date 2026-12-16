@@ -1,0 +1,31 @@
+# The `platform` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+functionalAreas: [platform]
+files:
+  audit-emitter.spec.ts: { functionalAreas: [audit] }
+  audit-step-trigger.spec.ts: { functionalAreas: [audit] }
+  cr-capsule.spec.ts: { functionalAreas: [telemetry] }
+  cr-timing-cost.spec.ts: { functionalAreas: [api-scripts] }
+  cr-timing-panel-labels.spec.ts: { functionalAreas: [api-scripts] }
+  cr-why-and-timing-rejections.spec.ts: { functionalAreas: [api-scripts] }
+  deployment/: { functionalAreas: [deploy] }
+  env-boot.spec.ts: { functionalAreas: [health-and-status] }
+  flight-recorder.spec.ts: { functionalAreas: [telemetry] }
+  frozen-settings.spec.ts: { functionalAreas: [registry] }
+  grafana-role.spec.ts: { functionalAreas: [telemetry] }
+  operator-policy.spec.ts: { functionalAreas: [diagnostics] }
+  otel-customer.spec.ts: { functionalAreas: [telemetry] }
+  otel-disabled.spec.ts: { functionalAreas: [telemetry] }
+  port-faults.spec.ts: { functionalAreas: [reliability] }
+  reliability-plan.spec.ts: { functionalAreas: [reliability] }
+  schema-references.spec.ts: { functionalAreas: [database] }
+  setting-overrides-cache.spec.ts: { functionalAreas: [overrides] }
+  settings-boot.spec.ts: { functionalAreas: [overrides] }
+  settings-readiness.spec.ts: { functionalAreas: [overrides] }
+  settings-registry-env-declarations.spec.ts: { functionalAreas: [registry] }
+  settings-registry.spec.ts: { functionalAreas: [registry] }
+  settings-scope-chain.spec.ts: { functionalAreas: [overrides] }
+  settings-service.spec.ts: { functionalAreas: [overrides] }
+  system-status.spec.ts: { functionalAreas: [health-and-status] }
+  toolset-catalog.spec.ts: { functionalAreas: [agent-toolsets] }
+  triage-verdict.spec.ts: { functionalAreas: [diagnostics] }

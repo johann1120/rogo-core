@@ -1,0 +1,36 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "exclude": ["exports", "types"],
+  "ignoreUnresolved": ["next"],
+  "ignoreBinaries": ["deploy"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/prod-browser-check.mjs",
+        "scripts/e2e-boot-diagnostics.mjs",
+        "scripts/e2e-build-context.mjs",
+        "scripts/e2e-ownership.mjs",
+        "scripts/prod-copy/transcripts.mjs"
+      ],
+      "ignore": ["harness-runtimes/**"]
+    },
+    "apps/api": {
+      "entry": ["scripts/**/*.ts", "prisma/verify.ts", "test/_helpers/acp/fake-acp-agent-child.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"],
+      "ignore": [
+        "src/core/domain/interactive-session.ts",
+        "src/core/ports/InteractiveSessionRunner.port.ts",
+        "src/run-insights/infrastructure/data/prisma/run-record/PrismaRunRecordPurge.ts"
+      ],
+      "ignoreDependencies": ["pino-pretty", "playwright-core"]
+    },
+    "apps/web": {
+      "entry": ["scripts/**/*.ts"]
+    },
+    "packages/api-schemas": {},
+    "packages/audit-events": {},
+    "packages/site-api": { "entry": ["compat/check.mjs"] },
+    "packages/eslint-config": {},
+    "packages/typescript-config": {}
+  }
+}

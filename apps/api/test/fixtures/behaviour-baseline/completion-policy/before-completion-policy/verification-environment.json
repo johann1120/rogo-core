@@ -1,0 +1,65 @@
+{
+  "source": {
+    "delivery": "cr-23-shaped-readme-only",
+    "plan": "P1/S1: README.md",
+    "tree": "readme-one-line",
+    "generation": 1
+  },
+  "disposition": "phase-2",
+  "input": {
+    "packageManager": "pnpm",
+    "checks": [
+      {
+        "name": "check",
+        "command": "pnpm check",
+        "ok": false,
+        "exitCode": 1,
+        "outputTail": "src/unrelated.ts: diagnostic suggestion",
+        "environmentFailure": "immutable base lacks the executable"
+      }
+    ]
+  },
+  "completion": {
+    "checkId": "developer.repo-checks-pass",
+    "message": "The repository's own checks fail on your change:\n\n$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion\n\nFix these in the worktree and run the failing commands yourself until they pass. Then call `submit_file_changes` again so the report lists every file you changed."
+  },
+  "managed": {
+    "status": "blocked",
+    "parkOutcome": {
+      "kind": "failure",
+      "reason": "environment"
+    },
+    "outputData": {
+      "shape": "system_result",
+      "summary": "verification could not run",
+      "environmentFailure": true,
+      "packageManager": "pnpm",
+      "checks": [
+        {
+          "name": "check",
+          "command": "pnpm check",
+          "ok": false,
+          "exitCode": 1,
+          "outputTail": "src/unrelated.ts: diagnostic suggestion",
+          "environmentFailure": "immutable base lacks the executable"
+        }
+      ]
+    },
+    "errorMessage": "immutable base lacks the executable",
+    "artifacts": []
+  },
+  "invocations": [
+    {
+      "consumer": "completion",
+      "options": {
+        "timeoutMs": 300000
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "changeRequestId": "cr-23-shaped"
+      }
+    }
+  ]
+}

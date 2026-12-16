@@ -1,0 +1,153 @@
+{
+  "base": {
+    "recordId": "cr14-detailed-design-c1",
+    "digest": "615dd9c742b2b00d",
+    "failedEntries": 4
+  },
+  "envelope": {
+    "edits": [
+      "replace narrative request-pricer-p8",
+      "replace narrative side-effects",
+      "replace narrative harness-impact",
+      "replace narrative rollout-and-rollback"
+    ],
+    "fixes": [
+      "narrative harness-impact",
+      "narrative side-effects",
+      "narrative request-pricer-p8",
+      "narrative rollout-and-rollback"
+    ]
+  },
+  "whole": {
+    "toolOnRevise": {
+      "kind": "whole",
+      "payloadDigest": "dadd6cfd67a2ff59"
+    },
+    "toolOnFirstRun": {
+      "kind": "whole",
+      "payloadDigest": "dadd6cfd67a2ff59"
+    },
+    "personFile": {
+      "kind": "whole",
+      "payloadDigest": "dadd6cfd67a2ff59"
+    },
+    "cycle2Digest": "dadd6cfd67a2ff59"
+  },
+  "merged": {
+    "tool": {
+      "kind": "merged",
+      "payloadDigest": "dadd6cfd67a2ff59",
+      "keys": [
+        "summary",
+        "narrative",
+        "diagrams",
+        "files",
+        "otherArtifacts",
+        "functionalAreas",
+        "droppedFunctionalAreas",
+        "interfaceChanges",
+        "dataModelChanges",
+        "verification",
+        "openQuestions",
+        "documentConformance",
+        "depth",
+        "analyses",
+        "weakestPoints",
+        "fixes"
+      ],
+      "baseRecordId": "cr14-detailed-design-c1",
+      "storedSchemaReadsIt": true,
+      "differsFromCycle2At": [],
+      "equalsCycle2": true
+    },
+    "personFile": {
+      "kind": "merged",
+      "payloadDigest": "dadd6cfd67a2ff59",
+      "keys": [
+        "summary",
+        "narrative",
+        "diagrams",
+        "files",
+        "otherArtifacts",
+        "functionalAreas",
+        "droppedFunctionalAreas",
+        "interfaceChanges",
+        "dataModelChanges",
+        "verification",
+        "openQuestions",
+        "documentConformance",
+        "depth",
+        "analyses",
+        "weakestPoints",
+        "fixes"
+      ],
+      "baseRecordId": "cr14-detailed-design-c1",
+      "storedSchemaReadsIt": true,
+      "differsFromCycle2At": [],
+      "equalsCycle2": true
+    }
+  },
+  "refused": {
+    "notARevise": {
+      "kind": "refused",
+      "code": "revise_without_base",
+      "reason": "This run is not a revise — there is no previous delivery to edit. Call `submit_detailed_design` with the whole payload, without `base`, `edits` or `fixes`."
+    },
+    "staleBase": {
+      "kind": "refused",
+      "code": "revise_stale_base",
+      "reason": "The base is stale: this revise edits record `cr14-detailed-design-c1` (digest `615dd9c742b2b00d`), and the envelope names `cr14-detailed-design-c1` (`0000000000000000`). Send `base: {\"recordId\":\"cr14-detailed-design-c1\",\"digest\":\"615dd9c742b2b00d\"}` with every edit, all of them again — the edits merge onto that base."
+    },
+    "editCannotApply": {
+      "kind": "refused",
+      "code": "revise_not_applied",
+      "reason": "An edit could not be applied to your previous work — edits[0] (replace `narrative no-such-part`): no `narrative no-such-part` in the previous work. Its parts: `summary`, `diagrams`, `functionalAreas`, `droppedFunctionalAreas`, `interfaceChanges`, `dataModelChanges`, `verification`, `openQuestions`, `depth`, `analyses`, `narrative overview`, `narrative baseline-p1`, `narrative rate-snapshot-p2`, `narrative refresh-p3`, `narrative override-store-p4`, `narrative model-rates-port-p5`, `narrative routes-and-wire-contract-p6`, `narrative providers-page-p7`, `narrative request-pricer-p8`, `narrative wiring-p9`, `narrative readers-and-d4`, `narrative where-the-members-differed`, `narrative side-effects`, `narrative observability`, `narrative harness-impact`, `narrative functional-area-placement`, `narrative rollout-and-rollback`, `file apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts`, `file apps/api/test/unit/cost-baseline.spec.ts`, `file apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts`, `file apps/api/test/unit/agent-execution/base-agent-request-pricing.spec.ts`, `file apps/api/src/models/infrastructure/providers/rates-snapshot.json`, `file apps/api/src/models/core/domain/model-rates.ts`, `file apps/api/src/models/core/ports/RatesSnapshot.port.ts`, `file apps/api/src/models/infrastructure/providers/FileRatesSnapshot.ts`, `file apps/api/test/unit/models/rates-snapshot.spec.ts`, `file apps/api/src/models/core/domain/rates-refresh.ts`, `file apps/api/test/unit/models/rates-refresh.spec.ts`, `file apps/api/scripts/prices-refresh.ts`, `file package.json`, … and 29 more. Fix it and send every edit again."
+    },
+    "envelopeShape": {
+      "kind": "invalid",
+      "issues": ["edits.0.op: invalid_union"]
+    }
+  },
+  "answers": {
+    "mergedOntoCycle1": "698a84221e460d79",
+    "equalsCycle2": true
+  },
+  "variant": {
+    "isItsOwn": true,
+    "whole": {
+      "description": "984c853a6e6d398a",
+      "inputSchema": "9fecc2f9a16984f9",
+      "outputSchemaSection": "4e7ae1f1b3342767",
+      "fileSchemaSection": "fb758ccecd22de8c"
+    },
+    "revise": {
+      "description": "9fbda2940b3cb8a7",
+      "inputSchema": "9585235cb10deb7f",
+      "outputSchemaSection": "1019b300d7f4bdd4",
+      "fileSchemaSection": "797cc6b7c6f3e955"
+    }
+  },
+  "scope": {
+    "entryIds": [
+      "reviewer:detailed_design:check.harness-change#10",
+      "reviewer:detailed_design:check.side-effects#3",
+      "reviewer:detailed_design:check.side-effects#4",
+      "reviewer:detailed_design:check.side-effects#6"
+    ],
+    "bounded": true,
+    "permitted": [
+      "narrative *",
+      "narrative harness-impact",
+      "narrative side-effects",
+      "answer check.harness-change#10",
+      "answer check.side-effects#3",
+      "answer check.side-effects#4",
+      "answer check.side-effects#6"
+    ],
+    "outside": [],
+    "accepted": [],
+    "unjustified": [],
+    "unnamed": [],
+    "badRows": []
+  }
+}

@@ -1,0 +1,20 @@
+# Defines `auditing-runs`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/run-audit` sorts before the
+# infrastructure and features folders later phases add to the area.
+functionalArea: auditing-runs
+name: Auditing runs
+purpose: >
+  The Run Audit Service: the standard rule checks run on every sealed run record, the same way
+  every time — were the documents delivered and answered, did every review sign off, was a gate
+  failed or bypassed, were submits refused, did a step fail or overrun, what did the run cost.
+  The checks are pure, versioned and grouped in check sets (audit@1); they run through the Run
+  Analysis Service, and their results are kept as derived data that Grafana reads.
+features:
+  - "Document checks: unanswered, missing, not checked, truncated, fresh fallback, disputed, unattested"
+  - "Gate, submit, step and ticket checks: failed or bypassed gates, refused submits, failed and overrunning steps, long ticket waits"
+  - "Cost, failovers and record gaps, with the run's numbers, document ledger and attempts as rows"
+  - "Versioned check sets, defined on the analysis service's registry"
+# Evidence: the audit reads every customer's records through the analysis service and decides
+# what an alert says about a run (`arch.run-audit`); it changes nothing, but a check that drifts
+# silently mis-reports every run after it.
+risk: medium

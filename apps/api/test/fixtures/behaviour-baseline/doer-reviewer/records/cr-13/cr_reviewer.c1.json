@@ -1,0 +1,2079 @@
+{
+  "id": "6a478f71-8826-4bd5-9959-fb312f1b2792",
+  "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46",
+  "phaseId": null,
+  "activityType": "cr_reviewer",
+  "agentId": "00000000-0000-4000-8000-000000000049",
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-9--cr_reviewer/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-000000000049",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "gateBudget": {
+        "reviewRounds": 1,
+        "checkFailures": 0,
+        "physicalCycle": 1,
+        "checkAllowance": 5,
+        "roundAllowance": 4,
+        "baseRoundAllowance": 4
+      },
+      "assuranceLevel": 2
+    },
+    "activityType": "cr_reviewer",
+    "changeRequestId": "f8a7cbe9-a424-48f2-a259-2cbcc2729f46"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "issues": [],
+      "comments": [
+        "Approved: the shared submission gate, waiting count and focused jump satisfy R1–R5 across the new-item creation paths.",
+        "QR1 holds: shared AssistedField gives the merge-conflict tool primary Accept styling while preserving its separate approval action.",
+        "The review's pnpm check passed 12 of 13 stages, with only two unchanged deployment-lock tests failing because this environment lacks ps."
+      ],
+      "coverage": {
+        "checked": [
+          "Full application diff against origin/main: all fourteen changed web files.",
+          "R1: Create, Mod+Enter, Mod+S and leave-save share the waiting gate in WorkItemPane.tsx.",
+          "R2–R3: footer wording, DOM order, form-only scrolling, focus and narrow-dialog restoration.",
+          "R4–R5: primary Accept, settled decisions, required-field validation and stored-item save behavior.",
+          "Folded fields, all kind-specific choices, unknown-field filtering and fresh-draft reset.",
+          "QR1: AssistedField.tsx and ConflictPane.spec.tsx preserve conflict acceptance semantics.",
+          "All 83 upstream obligations and presentation-only observability scope.",
+          "Managed final verification result: lint, typecheck, tests and browser smoke passed, including both assist-waiting.spec.ts cases.",
+          "S4 is unchanged; S6 fixes the nested dialog locator; S7 records verification without expanding runtime scope.",
+          "pnpm check: 4,448 web tests and 14,476 API tests passed, with one API test skipped; lint, typecheck and build passed.",
+          "test:deploy: 81 passed and 2 failed; scripts/deploy:618 requires ps, and a direct ps check reports command not found."
+        ],
+        "notChecked": [
+          "Browser smoke was not rerun in this review; its managed verification execution report was inspected."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The nested Assist locator is consistent with the pane/dialog structure, and final managed verification reports both the 1280px and 700px cases passing without retries or skipped cases.",
+            "index": 1
+          }
+        ]
+      },
+      "decision": "approved",
+      "upstreamConformance": [
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Alloy labels or logging configuration change.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record lifecycle changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No session, workflow or request event contract is changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or span is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No new metric is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or audit event schema changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, compose or environment configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        },
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "P1.S7 explicitly preserves the label set, and no Alloy configuration is changed.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "P1.S7 explicitly preserves 30-day production and 72-hour nonproduction retention, and no retention configuration changes.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        },
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Alloy labels or logging configuration change.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record lifecycle changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No session, workflow or request event contract is changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or span is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No new metric is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or audit event schema changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, compose or environment configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "summary": "Approved for merge — 0 issue(s), none blocking.",
+    "comments": "Approved for merge — 0 issue(s), none blocking.\nApproved: the shared submission gate, waiting count and focused jump satisfy R1–R5 across the new-item creation paths.\nQR1 holds: shared AssistedField gives the merge-conflict tool primary Accept styling while preserving its separate approval action.\nThe review's pnpm check passed 12 of 13 stages, with only two unchanged deployment-lock tests failing because this environment lacks ps.",
+    "decision": "approved",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/final-review.md"
+    ],
+    "contractId": "cr_review@1",
+    "failedList": [],
+    "attestedLedgers": {
+      "detailed_design": "9e777f6b0c120a8f",
+      "release_planner": "4a47645a613a6e1c",
+      "developer@phase-1": "f47e59bfc5e40cde",
+      "solution_architect": "2bfe77899ec3d79a"
+    },
+    "structuredVerdict": {
+      "issues": [],
+      "comments": [
+        "Approved: the shared submission gate, waiting count and focused jump satisfy R1–R5 across the new-item creation paths.",
+        "QR1 holds: shared AssistedField gives the merge-conflict tool primary Accept styling while preserving its separate approval action.",
+        "The review's pnpm check passed 12 of 13 stages, with only two unchanged deployment-lock tests failing because this environment lacks ps."
+      ],
+      "coverage": {
+        "checked": [
+          "Full application diff against origin/main: all fourteen changed web files.",
+          "R1: Create, Mod+Enter, Mod+S and leave-save share the waiting gate in WorkItemPane.tsx.",
+          "R2–R3: footer wording, DOM order, form-only scrolling, focus and narrow-dialog restoration.",
+          "R4–R5: primary Accept, settled decisions, required-field validation and stored-item save behavior.",
+          "Folded fields, all kind-specific choices, unknown-field filtering and fresh-draft reset.",
+          "QR1: AssistedField.tsx and ConflictPane.spec.tsx preserve conflict acceptance semantics.",
+          "All 83 upstream obligations and presentation-only observability scope.",
+          "Managed final verification result: lint, typecheck, tests and browser smoke passed, including both assist-waiting.spec.ts cases.",
+          "S4 is unchanged; S6 fixes the nested dialog locator; S7 records verification without expanding runtime scope.",
+          "pnpm check: 4,448 web tests and 14,476 API tests passed, with one API test skipped; lint, typecheck and build passed.",
+          "test:deploy: 81 passed and 2 failed; scripts/deploy:618 requires ps, and a direct ps check reports command not found."
+        ],
+        "notChecked": [
+          "Browser smoke was not rerun in this review; its managed verification execution report was inspected."
+        ],
+        "weakestPointResponses": [
+          {
+            "text": "The nested Assist locator is consistent with the pane/dialog structure, and final managed verification reports both the 1280px and 700px cases passing without retries or skipped cases.",
+            "index": 1
+          }
+        ]
+      },
+      "decision": "approved",
+      "upstreamConformance": [
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "detailed_design",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Alloy labels or logging configuration change.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record lifecycle changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "detailed_design",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No session, workflow or request event contract is changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or span is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No new metric is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or audit event schema changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, compose or environment configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "detailed_design",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "detailed_design",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        },
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "release_planner",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "P1.S7 explicitly preserves the label set, and no Alloy configuration is changed.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "P1.S7 explicitly preserves 30-day production and 72-hour nonproduction retention, and no retention configuration changes.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "release_planner",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "release_planner",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        },
+        {
+          "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#1"
+        },
+        {
+          "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#2"
+        },
+        {
+          "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#3"
+        },
+        {
+          "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#4"
+        },
+        {
+          "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#5"
+        },
+        {
+          "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#6"
+        },
+        {
+          "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#7"
+        },
+        {
+          "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+          "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+          "assessment": "confirmed",
+          "documentId": "check.observability-design",
+          "activityType": "developer@phase-1",
+          "obligationId": "check.observability-design#8"
+        },
+        {
+          "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#1"
+        },
+        {
+          "reason": "No audit fact or emitter call is added.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#2"
+        },
+        {
+          "reason": "No audit contract, version or fixture changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#3"
+        },
+        {
+          "reason": "No Alloy labels or logging configuration change.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#4"
+        },
+        {
+          "reason": "No Grafana database query, role or run-audit view changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#5"
+        },
+        {
+          "reason": "No span, trace helper or export configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#6"
+        },
+        {
+          "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#7"
+        },
+        {
+          "reason": "No retention setting or run-record lifecycle changes.",
+          "assessment": "confirmed",
+          "documentId": "arch.observability-framework",
+          "activityType": "developer@phase-1",
+          "obligationId": "arch.observability-framework#8"
+        },
+        {
+          "reason": "No log line is added or changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#1"
+        },
+        {
+          "reason": "No session, workflow or request event contract is changed.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#2"
+        },
+        {
+          "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#3"
+        },
+        {
+          "reason": "No new server unit of work or span is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#4"
+        },
+        {
+          "reason": "No new metric is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#5"
+        },
+        {
+          "reason": "No audit fact or audit event schema changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#6"
+        },
+        {
+          "reason": "No Loki label is added.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#7"
+        },
+        {
+          "reason": "No dashboard or alert changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#8"
+        },
+        {
+          "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#9"
+        },
+        {
+          "reason": "No port, compose or environment configuration changes.",
+          "assessment": "confirmed",
+          "documentId": "std.telemetry-conventions",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.telemetry-conventions#10"
+        },
+        {
+          "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#1"
+        },
+        {
+          "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#2"
+        },
+        {
+          "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#3"
+        },
+        {
+          "reason": "No script or compose file creating Docker objects is added.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#4"
+        },
+        {
+          "reason": "No image build or content-tagged shared image is introduced.",
+          "assessment": "confirmed",
+          "documentId": "std.docker-objects-in-a-change-request",
+          "activityType": "developer@phase-1",
+          "obligationId": "std.docker-objects-in-a-change-request#5"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "upstreamConformance": [
+      {
+        "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#1"
+      },
+      {
+        "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#2"
+      },
+      {
+        "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#3"
+      },
+      {
+        "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#4"
+      },
+      {
+        "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#5"
+      },
+      {
+        "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#6"
+      },
+      {
+        "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#7"
+      },
+      {
+        "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "detailed_design",
+        "obligationId": "check.observability-design#8"
+      },
+      {
+        "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#1"
+      },
+      {
+        "reason": "No audit fact or emitter call is added.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#2"
+      },
+      {
+        "reason": "No audit contract, version or fixture changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "No Alloy labels or logging configuration change.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#4"
+      },
+      {
+        "reason": "No Grafana database query, role or run-audit view changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "No span, trace helper or export configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#6"
+      },
+      {
+        "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#7"
+      },
+      {
+        "reason": "No retention setting or run-record lifecycle changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "detailed_design",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No log line is added or changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#1"
+      },
+      {
+        "reason": "No session, workflow or request event contract is changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#2"
+      },
+      {
+        "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#3"
+      },
+      {
+        "reason": "No new server unit of work or span is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#4"
+      },
+      {
+        "reason": "No new metric is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#5"
+      },
+      {
+        "reason": "No audit fact or audit event schema changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#6"
+      },
+      {
+        "reason": "No Loki label is added.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#7"
+      },
+      {
+        "reason": "No dashboard or alert changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#8"
+      },
+      {
+        "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#9"
+      },
+      {
+        "reason": "No port, compose or environment configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "detailed_design",
+        "obligationId": "std.telemetry-conventions#10"
+      },
+      {
+        "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "No script or compose file creating Docker objects is added.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "No image build or content-tagged shared image is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "detailed_design",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      },
+      {
+        "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#1"
+      },
+      {
+        "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#2"
+      },
+      {
+        "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#3"
+      },
+      {
+        "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#4"
+      },
+      {
+        "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#5"
+      },
+      {
+        "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#6"
+      },
+      {
+        "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#7"
+      },
+      {
+        "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "release_planner",
+        "obligationId": "check.observability-design#8"
+      },
+      {
+        "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#1"
+      },
+      {
+        "reason": "No audit fact or emitter call is added.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#2"
+      },
+      {
+        "reason": "No audit contract, version or fixture changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "P1.S7 explicitly preserves the label set, and no Alloy configuration is changed.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#4"
+      },
+      {
+        "reason": "No Grafana database query, role or run-audit view changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "No span, trace helper or export configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#6"
+      },
+      {
+        "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#7"
+      },
+      {
+        "reason": "P1.S7 explicitly preserves 30-day production and 72-hour nonproduction retention, and no retention configuration changes.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/plan.yaml#P1.S7",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "release_planner",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "No script or compose file creating Docker objects is added.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "No image build or content-tagged shared image is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "release_planner",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      },
+      {
+        "reason": "No log lines or logger calls are added in the fourteen web files, matching Observability item 1.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#1"
+      },
+      {
+        "reason": "The gate, count and jump run locally in the browser without a server operation to log; existing create and decision requests and their event contracts are untouched.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#2"
+      },
+      {
+        "reason": "No server work, span or attribute is added, so API OTel helpers have no new work to wrap; create and decision retain their existing HTTP spans.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#3"
+      },
+      {
+        "reason": "Observability item 4 explicitly retains existing Tempo RED coverage and adds no metric, consistent with the web-only diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#4"
+      },
+      {
+        "reason": "Observability item 5 states that audit facts do not change, and packages/audit-events is absent from the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#5"
+      },
+      {
+        "reason": "Observability item 6 requires no new operator view or alert because there is no new server failure mode; the UI regression is covered by browser smoke.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#6"
+      },
+      {
+        "reason": "Presentation-only: no API, persisted shape or event contract changes; apps/web/test/e2e/work-tracking/assist-waiting.spec.ts supplies wide and narrow regression coverage.",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#7"
+      },
+      {
+        "reason": "Observability item 8 specifies zero new lines and spans, no new labels and unchanged retention, consistent with the diff.",
+        "locator": "_rogo/change-requests/CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-/design/detailed-design.md#Observability",
+        "verified": "checked",
+        "assessment": "confirmed",
+        "documentId": "check.observability-design",
+        "activityType": "developer@phase-1",
+        "obligationId": "check.observability-design#8"
+      },
+      {
+        "reason": "No ordinary or audit log line is added by this browser-only change, so no new logger usage needs enforcement.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#1"
+      },
+      {
+        "reason": "No audit fact or emitter call is added.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#2"
+      },
+      {
+        "reason": "No audit contract, version or fixture changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#3"
+      },
+      {
+        "reason": "No Alloy labels or logging configuration change.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#4"
+      },
+      {
+        "reason": "No Grafana database query, role or run-audit view changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#5"
+      },
+      {
+        "reason": "No span, trace helper or export configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#6"
+      },
+      {
+        "reason": "No Grafana dashboard, datasource or alert configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#7"
+      },
+      {
+        "reason": "No retention setting or run-record lifecycle changes.",
+        "assessment": "confirmed",
+        "documentId": "arch.observability-framework",
+        "activityType": "developer@phase-1",
+        "obligationId": "arch.observability-framework#8"
+      },
+      {
+        "reason": "No log line is added or changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#1"
+      },
+      {
+        "reason": "No session, workflow or request event contract is changed.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#2"
+      },
+      {
+        "reason": "The browser gate and jump write no new log line, span attribute or audit fact.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#3"
+      },
+      {
+        "reason": "No new server unit of work or span is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#4"
+      },
+      {
+        "reason": "No new metric is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#5"
+      },
+      {
+        "reason": "No audit fact or audit event schema changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#6"
+      },
+      {
+        "reason": "No Loki label is added.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#7"
+      },
+      {
+        "reason": "No dashboard or alert changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#8"
+      },
+      {
+        "reason": "No log-reading tooling or log-reading command is introduced by this change.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#9"
+      },
+      {
+        "reason": "No port, compose or environment configuration changes.",
+        "assessment": "confirmed",
+        "documentId": "std.telemetry-conventions",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.telemetry-conventions#10"
+      },
+      {
+        "reason": "No Docker object is created by the delivered web change; browser smoke uses the existing managed lease.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#1"
+      },
+      {
+        "reason": "No Docker-creation command or compose file is added, so no new object needs labels.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#2"
+      },
+      {
+        "reason": "The developer reports starting no Docker objects, and the delivered change contains no Docker lifecycle operation.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#3"
+      },
+      {
+        "reason": "No script or compose file creating Docker objects is added.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#4"
+      },
+      {
+        "reason": "No image build or content-tagged shared image is introduced.",
+        "assessment": "confirmed",
+        "documentId": "std.docker-objects-in-a-change-request",
+        "activityType": "developer@phase-1",
+        "obligationId": "std.docker-objects-in-a-change-request#5"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "f319a467-6878-48e6-beba-cca46db51a6c",
+  "deliveredSha": "43e73e03a6846ec4f8935bf719d1382cc10850f6",
+  "startedAt": "2026-11-03T05:00:22.201Z",
+  "completedAt": "2026-11-03T05:07:58.802Z",
+  "createdAt": "2026-11-03T05:00:22.202Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "a7737e58258a513229bbd554a106bfe1ee56dbc7",
+  "timing": {
+    "contextMs": 475,
+    "deliverMs": 2171,
+    "agentLoopMs": 455553
+  },
+  "caps": {
+    "budget": {
+      "tokens": 4,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 1000,
+    "maxBudgetUsd": null,
+    "maxTurnsSetting": "harnesses.headless.maxToolCalls",
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-9--cr_reviewer",
+    "stepKey": "default-cr-9--cr_reviewer/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "scopes": [
+      {
+        "id": "check.observability-design",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "arch.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      },
+      {
+        "id": "ref.observability-framework",
+        "paths": [],
+        "excludePaths": [],
+        "functionalAreas": []
+      }
+    ],
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "00c1c871",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "283b9c9a",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.docker-objects-in-a-change-request",
+        "digest": "344b0d77",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "fb229fe6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "6ecde7ee0a8f78dd"
+  },
+  "deploySha": "af50a9c1d446a4b3070863171632ed178fb3dce1",
+  "taskQueue": "rogo-v9",
+  "captureReadyAt": "2026-11-03T05:08:00.972Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": "8d2fd332-64a9-4640-a0bc-a3c455668d67",
+  "runId": "dcb469dd-f416-4aee-b12a-37f83e412e1b",
+  "seatKey": "main",
+  "seatKind": "single"
+}

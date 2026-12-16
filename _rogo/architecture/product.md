@@ -1,0 +1,251 @@
+---
+id: arch.product
+title: Product context and Delivery
+description: Domain ownership, idempotent mutations, attachment recovery, published delivery reads and shared Ask tools.
+kind: architecture
+status: active
+concerns: [architecture, boundaries, persistence, security]
+functionalAreas: [product]
+paths:
+  - apps/api/src/product
+  - apps/web/src/work-tracking/features/create-work
+  - apps/web/app/(authed)/(change-requests)/change-requests/new
+  - packages/api-schemas/src/product
+severity: blocking
+delivery: summary
+evidence: cite_file
+activities:
+  designer: Design against Ownership, Writes and recovery, Reads and pages, and Ask and tools below.
+  planner: Keep ports before their users and include receipt replay, scope, stale and failure contracts.
+  coder: Follow the domain ports and customer-scoped receipt rules below; never import a foreign store.
+  reviewer: Check each section against the proposed behavior and cite any departure.
+  code_review_l1: &review Check domain boundaries, customer scope, idempotency, stale checks and recoverable partial writes.
+  code_review_l2: *review
+  code_review_l3: *review
+owner: product
+---
+
+## Summary
+
+Product organizes a customer's product context and shapes work. A product contains an arbitrary-depth
+area tree; a work item is created from the product and may link directly to several areas. An area
+belongs to a repository — product → project → repository → area: its mapping (repository id +
+functional-area id) names the repository, a child inherits its nearest mapped ancestor's, and the
+project is that repository's. The first N levels (`product-subjects.areaSyncDepth`, default 2) are
+that repository's functional areas; reconciliation links an existing area of the same name and
+place instead of reflecting a duplicate. The tree read returns the repository and project for each area through
+`ProductAreaReads`. Delivery composes the existing work and
+change-request ports.
+
+## Constraints
+
+1. **Product owns only its schema and reads foreign facts through published ports.**
+2. **Customer-scoped receipts precede stale checks; destructive content changes are atomic.**
+3. **Every cross-domain partial write is recoverable by retry with the original operation id.**
+4. **Shipped means merged; ready-to-close is independent of history windows.**
+5. **Reversible Ask edits retain their original inverse and refuse stale Undo.**
+6. **Native Product reads and writes require the verified offline activation attestation.**
+
+## Ownership
+
+Product owns nested areas, ideas, descriptions with append-only revisions, notes, product work
+context, direct work-area sets, repository-qualified mappings and synchronization operations.
+Products/projects/repositories belong to organization: read `OrgDirectory`, write projects through
+`OrgWrites`; never import frozen organization CRUD or a foreign store/model into Product.
+
+`subjectKinds` resolves product, project, area and idea identities within the customer. Unknown,
+missing and foreign subjects return 404. Area parents must belong to the same customer/product;
+the storage transaction prevents cycles. Areas retain content, archive state and idea provenance.
+Duplicate titles are permitted: identity and full path distinguish areas. Ideas remain attached
+to execution projects; conversion creates an area through the same synchronization owner.
+
+Legacy feature tables and raw adapters remain conversion sources and diagnostic history, without
+a runtime feature lifecycle/work writer. Converted features retain their area id. New commands use native area subject kinds.
+
+## Writes and recovery
+
+`AreaService` owns lifecycle/content admission. `ProductWorkService` owns product/execution scope,
+creation, explicit files and classification. Their mutations carry customer-scoped operation ids.
+Identical replay returns its original answer, changed payload is `OP_MISMATCH`, and a conflicting
+version is `STALE`. Area deletion refuses children, live work links and published mappings; subject
+content/attachment outbox changes are atomic. Missing-work repair uses the link owner.
+
+Work context persists product and selected execution project even with an empty area set. Store
+only normalized direct links; replacing the complete set is atomic and versioned, with an empty-set
+tombstone. Never materialize ancestor links or split work because it crosses areas. A work item's
+execution project stays its own choice; a selected area shows which project it belongs to but does
+not set it. Product creation requires exactly one explicit project;
+the shared work form still supports other work-tracking flows.
+
+Creation reserves the original command, calls `WorkItemCreator` with its operation id, retains
+empty product context, writes the selected area set, copies only confirmed files, and reads full
+detail. Interactive creation additionally starts intake once. `createAndLink`, used by plan filing,
+starts no intake. Retries resume committed steps, preserving ids and command identity after a lost
+reply. `product.link.failed` records failures. The browser never duplicates this sequence.
+
+Attachments retain the existing ordered leased outbox: link before unlink, fence deleted targets,
+retain source ids and cap retries. Converted areas can read their source idea's files while
+relinking is pending. Revisions pin files until removed. Inactive customers' operations are skipped
+before processing, without consuming attempts. See [attachments](attachments.md).
+
+## Repository alignment
+
+`AreaSynchronizationService` owns mapped creation/rename/reparent/alignment, participating repository
+selection, guarded depth changes and reconciliation. `PRODUCT_AREA_SYNC_DEPTH` is a customer-only
+positive integer, default 2, resolved through the existing settings registry. Roots are level 1.
+Every area through N must map by repository id plus functional-area id in explicitly selected
+product repositories; parent mappings must agree in the same repository. No title matching or
+implicit write to every repository. Stronger N is refused while its preview has unresolved gaps.
+
+At N=1, creating a Payments root either reuses a selected published definition or publishes a new
+Payments definition with its purpose in the selected repository. Below N, existing functional
+areas are suggested first and custom areas remain valid; optional alignment preserves area identity.
+Canonical definitions remain in the repository's code map. Read work-tracking's
+`RepositoryFunctionalAreas`; publish through governance's narrow `FunctionalAreaPublication`, which
+reuses the canonical map renderer/validator and non-force default-branch publication. Rendering
+YAML or updating a cache is not success. Durable operations retain pending/failed/conflicting state
+and original command/basis for retries across process restart.
+
+Governance emits published refresh completion after revision CAS/cache replacement for webhook,
+timer and unchanged refreshes. Product reconciles mapped labels/parents and newly enforced nodes
+from the published map, with startup catch-up and retry sweeps. Missing definitions expose a
+conflict without deleting content. Customer synchronization serialization is separate from short
+product transactions; it fences settings and repository publication together.
+
+## Reads and pages
+
+`ProductReadService` and `ProductAreaReads` compose organization, published work reads and
+`InFlightItems`. The shared traversal/membership helpers derive full paths and ancestor rollups,
+deduplicating by work-item id across sibling or parent-plus-child links. Product association is
+authoritative even with no links; infer old unassociated work only where execution context is
+unambiguous. Uncategorized is a valid empty direct set. Search, counts, activity and shipped work
+read the same complete work set, including paged work sources.
+
+The API flags unavailable activity and preserves content. Linked open work carries its
+queued, intake or ready state before a CR exists. Shipped requires a merge and uses merge time.
+
+Delivery groups the same cached rows with `deliveryGroupOf`; its badge uses the same rule.
+Ready-to-close work items are independent of the Done window. Terminal history is paged from
+the CR store, including completed without merge, failed and cancelled. The Dispatcher reads
+`WorkInFlight`, which retains its live-only contract. Peek and the independent CR window render
+the CR page's existing controls and live snapshot, never separate ticket-resolution logic.
+
+Delivery's list sections have one owner, `deliverySections()` (`apps/web/src/dispatch/lib`):
+Status (by `deliveryGroupOf`), Area (a CR's first declared, else designed, functional area) or
+Work item; drafts, intakes, ready work items and the step-in slot are placed there, and the list,
+its keyboard order and the peek's area all read it. The grouping and the folded sections per
+grouping are the person's `delivery.list` preference, never the URL. Done is a section in every
+grouping, folded by default; in Pipeline it is the one switch for finished work — history is
+read only while it is unfolded, and the State filter offers Done in Functional areas only.
+
+The CR monitor is the chrome-less window `/windows/delivery-monitor`, opened from the list's
+toolbar through `openWindow` (its own placement). It reads the same live view through
+`useInFlight` every 20 s (Matrix, Board, Timeline; finished CRs on the Timeline through the Done
+read) and shows Delivery's unreadable and outage warnings. A click peeks the CR and posts a
+`select` hint on the customer's `deliveryChannel`; Delivery selects it by id. "Open in Delivery"
+focuses the opener, or opens `/delivery?cr=<id>`, which Delivery reads once on load.
+
+Preferences live in platform per person/key, with local cache and retry while disconnected.
+Capture creates a project idea or a subject note through existing attachment owners. Accepted
+System proposals become captured ideas.
+
+Delivery’s **Create work** opens `/change-requests/new`. The route resolves the header
+customer and selected or first product, reads its area tree and keys the work-tracking pane
+by customer and product. Creation uses `ProductWorkService` once per operation. Close returns to
+Delivery, save opens the item and Create another clears the review for a new draft. The Work
+page’s New menu uses its existing direct create path.
+
+## Ask and tools
+
+Product contributes native subject starts and one `product` toolset to the shared conversation
+base. Scoped arguments are `productId`, `projectId`, `areaId`, `ideaId` and their `to…Id`
+destinations; retain their dedicated customer resolvers. Do not reuse `id` (work item) or `subject`
+(next actions). Tools carry `work.view`/`work.edit`; editor acts retain approval policy.
+
+The work pane reuses the shared form conversation to propose existing area ids with short reasons.
+Only ids from `product_work_area_options` are eligible; the person confirms or adjusts the complete
+set and explicit files before creation. Suggestions create no area and change no links. Manual
+selection remains usable without AI. Changed drafts/selections reject stale proposals, and an
+uncertain create freezes its original payload/operation id for recovery.
+
+Reversible acts preserve the pre-edit inverse before acting, including after a lost reply. Undo
+uses the resulting revision/version and refuses later edits. Description previews, capture and
+starter prompts use shared chat. Costly/irreversible acts retain approval.
+
+## The site API
+
+A customer's Product site calls Core under `/site/v1`, on a listener of its own (`SITE_PORT`,
+mutual TLS, off unless grants are stored and the port and its three certificate files are set). The
+main listener serves no `/site/v1` route. Every route is declared with `declareSite` in
+`platform/features/middleware/route-access.ts`: a permission, at the person (`sitePerson`) or at a
+product place (`sitePlace`). A person with no role at the place gets `NOT_FOUND`; with a role that
+lacks the permission, `NOT_ALLOWED`. One mapping (`site-errors.ts`) turns every refusal into
+`{ error: { code, message, retryAt?, reason? } }`; no internal message or detail leaves Core.
+
+`packages/site-api` owns the schemas, route table, client and stream reader. Product copies
+its sources unchanged. The quick gate checks compatibility with `compat/recorded.json` and
+runs the recorded client against Core. [Local fixture instructions](../../_docs/environments.md#local-product-site)
+cover the development key source and the three site roles.
+
+The following services live in `product/core/site/` unless a path says otherwise.
+
+- `SiteRequests` reads work through `RequestReads`, including a bug's expected result and
+  severity. Ideas have no number or area links. Older done pages take `done=before:<cursor>`
+  using the preceding reply's `olderDone` value.
+- `ProductProgress` (`dispatch/core/product-progress/`, port `RequestProgress`) supplies
+  status for lists, detail, related work and each change in a workflow. Only a caller with
+  `cr.answer` sees “Needs you” for an open question. Others see “With the delivery team”.
+  `FinishedActivities` supplies the actual start (null when unknown) and running activity.
+  Each station summary describes its recorded activities or state.
+- `SiteSimilar` caches match ids and reasons. The current caller's listing supplies the
+  status of each match. A related read takes up to 20 ids and omits missing requests.
+- `SiteSettings` (`platform/core/site-settings/`) stores the work list per person and place.
+  The richer `grouping` keeps `groupBy` readable by older clients as `area` or `none`.
+- `SiteEvents` filters `PlaceEvents` by place and person for polls and held streams.
+  On replay, the opening heartbeat carries the requested cursor and each event carries its
+  own. A gap or a new epoch calls for a reread. Heartbeats recheck access.
+- `siteAreaTree` and the area store share `canAddArea` for `canAddRoot` and `canAdd`.
+  The store checks the enforced depth, archived ancestors and any supplied
+  `parentVersion` under its write lock. Receipt replay precedes the version check.
+- `SiteWrites` passes supplied operation ids to the write owner as
+  `s:<site>:<person>:<opId>`. Uploads send raw bytes, name and content type. Their owner
+  recognises retries by content. The client's download serves request files and conversation images.
+- `SiteQuestions` — the open questions for a product person as one versioned batch, and their
+  answers as one batch: an intake's waiting batch when every question of it is at product level
+  (`IntakeActions`), and questions a Delivery operator forwards (`ForwardedQuestions`,
+  work-tracking). A partial batch, an unknown choice and an older version are refused; the first
+  answer stays.
+- `CustomerReleases` (`change-requests/core/customer-releases/`) — whether a change is released.
+- `SiteConversations` uses the `site` entry of the Ask access policy and filters outgoing
+  events field by field (`agent-execution/core/assist/site-filter.ts`). `SiteMessageLedger`
+  records a text digest per conversation and `clientId`. Matching text returns `duplicate`.
+  Different text or a legacy entry without a digest returns `INVALID` with `operation_reused`.
+
+Product imports other domains only through the ports its fence lists
+(`product-imports-only-its-ports`).
+
+## Plan filing and cutover
+
+Native plans declare `Rogo format: 2`: independent Product area definitions, standalone Work item
+sections with complete Product areas sets, and a phase/work-item/functional-area/dependency grid.
+`PlanContextReader` captures paths/content/open work and mapping depth/scope/identities/revisions.
+Pure rules share alignment policy with the coordinator. The fit judge evaluates area reuse and
+work cohesion/deliverability; several area links alone never require splitting.
+
+`PlanFiler` consumes a stored clean check, freezes its organization execution scope, resolves new
+areas in parent order, calls `ProductWorkService.createAndLink` once per work item and records
+dependencies through `WorkItemOrders`. The filing identity includes repository, path and digest;
+retries resume the reservation's original check/command, with one final audit event and no intake.
+Format-1 checks/filings remain tagged raw history via `plan_history`, never new commands. An
+unfinished format-1 filing blocks native reservation and conversion; finish it with the retained
+pre-cutover owner before stopping old writers.
+
+`IProductAreaActivation` is a narrow runtime read authority. Only format 2, `active` status and a
+non-null `verifiedAt` admit native reads/writes, filing replay, synchronization/recovery and sweeps.
+No missing-row default, startup conversion or seed conversion. The one-time operator script in
+`_wip` backs up and atomically converts a declared customer scope, aligns through the shared
+publisher, verifies preservation/mappings and explicitly activates. Its narrow offline capability
+requires a converted marker and exact source/backup digests. Keep writers stopped until activation;
+failed verification remains inactive. Fresh customers require explicit zero-legacy initialization.
+Follow [`../../_wip/product-area-cutover.md`](../../_wip/product-area-cutover.md); real-data execution
+is an operational action, separate from implementation verification.

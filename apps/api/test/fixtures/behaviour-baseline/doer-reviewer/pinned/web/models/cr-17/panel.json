@@ -1,0 +1,842 @@
+{
+  "stepRecords": [
+    "detailed_design.c1-consolidator",
+    "detailed_design_review_l3.c1",
+    "release_planner.c1",
+    "plan_review_l3.c1",
+    "cr_reviewer.c1",
+    "developer.c2",
+    "cr_reviewer.c2",
+    "developer.p1-c3",
+    "code_review_l3.p1-c3",
+    "developer.p1-c4",
+    "code_review_l3.p1-c4"
+  ],
+  "records": {
+    "detailed_design.c1-consolidator": {
+      "panelOf": {
+        "role": "consolidator",
+        "keys": ["m1", "m2"],
+        "memberRecordIds": [
+          "985dcc3c-8870-49fd-aeb8-da6a4b9ee9be",
+          "fd764583-a279-4de0-b69e-1bba586a7b65"
+        ],
+        "assignmentId": "9132a8a4-f144-4cb9-a7b7-f1cc7ecb0eee",
+        "level": 3
+      },
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "anthropic",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000048",
+      "runVerdictOf": null,
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-design.md"
+      ],
+      "panelRun": {
+        "consolidator": "detailed_design.c1-consolidator",
+        "members": [],
+        "disposition": [
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/models/core/domain/session-cost.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/models/core/domain/session-cost.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/models/session-cost.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/models/session-cost.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/snapshot-cost.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/core/domain/snapshot.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/snapshot.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/prisma/schema.prisma",
+            "outcome": "kept",
+            "into": "file:apps/api/prisma/schema.prisma"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql",
+            "outcome": "kept",
+            "into": "file:apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/core/domain/inputs/execution.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/inputs/execution.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/store/agents.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/port-contracts/SessionTracker.contract.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/port-contracts/SessionTracker.contract.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/base-agent.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/agent-execution/base-agent-session-end.baseline.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/agent-execution/session-tracker-owner.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/core/run-history/baselines.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/run-history/baselines.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:packages/api-schemas/src/change-requests/run-baselines.ts",
+            "outcome": "kept",
+            "into": "file:packages/api-schemas/src/change-requests/run-baselines.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/checks/index.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/checks/index.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/check-sets.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/check-sets.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/run-insights/run-numbers-v2.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/unit/cost-baseline.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/cost-baseline.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/features/bot-tools/ops-tools.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/api/test/integration/ops-tools.int.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/integration/ops-tools.int.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/shared/lib/formatUsage.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/shared/lib/formatUsage.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/shared/lib/formatUsage.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/shared/lib/formatUsage.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/lib/snapshotTypes/activities.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/features/run-baselines/api.spec.tsx"
+          },
+          {
+            "member": "m1",
+            "itemId": "file:apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts"
+          },
+          {
+            "member": "m1",
+            "itemId": "artifact:other:audit@10 re-audit of existing final records",
+            "outcome": "kept",
+            "into": "artifact:other:audit@10 re-audit of existing final records"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/prisma/schema.prisma",
+            "outcome": "kept",
+            "into": "file:apps/api/prisma/schema.prisma"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/prisma/migrations/20261105000000_session_usage_provenance/migration.sql",
+            "outcome": "merged",
+            "into": "file:apps/api/prisma/migrations/20261105120000_agent_session_usage_columns/migration.sql"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/core/domain/inputs/execution.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/inputs/execution.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/data/prisma/PrismaSessionTracker.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/base-agent.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/base-agent.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+            "outcome": "merged",
+            "into": "file:apps/api/src/change-requests/infrastructure/agents/execution/feature-headless-runs.ts",
+            "reason": "Kept the authMode writes; the move of the row's creation before the run is not taken, as the row is only opened after the run today and no interrupted row exists to keep a route."
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/FakeSessionTracker.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/store/agents.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/store/agents.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/port-contracts/SessionTracker.contract.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/port-contracts/SessionTracker.contract.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/port-contracts/SessionTracker.fake.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/port-contracts/SessionTracker.fake.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/agent-execution/session-usage-writers.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/agent-execution/session-usage-writers.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/models/core/domain/session-usage.ts",
+            "outcome": "merged",
+            "into": "file:apps/api/src/models/core/domain/session-cost.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/models/session-usage.spec.ts",
+            "outcome": "merged",
+            "into": "file:apps/api/test/unit/models/session-cost.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/core/domain/snapshot-cost.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/snapshot-cost.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/core/domain/snapshot.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/domain/snapshot.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaCrSnapshotService.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/shared/core/ports/__fakes__/FakeCrSnapshotService.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/lib/snapshotTypes/activities.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/lib/snapshotTypes/activities.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/change-requests/snapshot-run-tree.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/integration/snapshot-usage.int.spec.ts",
+            "outcome": "merged",
+            "into": "file:apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/core/run-history/baselines.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/core/run-history/baselines.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/change-requests/infrastructure/data/prisma/PrismaRunBaselineSource.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:packages/api-schemas/src/change-requests/run-baselines.ts",
+            "outcome": "kept",
+            "into": "file:packages/api-schemas/src/change-requests/run-baselines.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/change-requests/activity-data-model/run-baselines.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/port-contracts/RunBaselineSource.contract.ts",
+            "outcome": "dropped",
+            "reason": "The baseline source is a change-requests port whose fake only stores the core rows a spec hands it; no fake behaviour needs pinning, and run-baselines.e2e.spec.ts proves the Prisma selects carry the new fields."
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/port-contracts/RunBaselineSource.fake.spec.ts",
+            "outcome": "dropped",
+            "reason": "Falls with the dropped RunBaselineSource contract."
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/e2e/change-requests/run-baseline-source.contract.e2e.spec.ts",
+            "outcome": "dropped",
+            "reason": "Falls with the dropped RunBaselineSource contract; run-baselines.e2e.spec.ts covers the Postgres read."
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/fixtures/cost-baseline/mixed-cost-cr.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/cost-baseline.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/cost-baseline.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/checks/reads-v2.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/checks/index.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/checks/index.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/run-insights/core/run-audit/check-sets.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/core/run-audit/check-sets.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/run-insights/run-audit-check-sets.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/unit/run-insights/run-numbers-v2.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/unit/run-insights/run-numbers-v2.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/run-insights/features/bot-tools/ops-tools.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/test/integration/ops-tools.int.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/test/integration/ops-tools.int.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/shared/lib/formatUsage.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/shared/lib/formatUsage.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/shared/lib/formatUsage.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/shared/lib/formatUsage.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/facts.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/CrOverview.spec.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.spec.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/summary/StepSummary.spec.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/lib/runTree.runs.spec.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/lib/runTree.runs.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/components/cr-detail/overview/__fixtures__/journeyRuns.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/shared/lib/__fixtures__/runTree.ts",
+            "outcome": "kept",
+            "into": "file:apps/web/src/shared/lib/__fixtures__/runTree.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/src/change-requests/features/run-baselines/api.spec.tsx",
+            "outcome": "kept",
+            "into": "file:apps/web/src/change-requests/features/run-baselines/api.spec.tsx"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/web/test/e2e/change-requests/change-requests/usage-rollups.spec.ts",
+            "outcome": "merged",
+            "into": "file:apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/continuation-accounting.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:packages/api-schemas/src/agent-execution/session-event.ts",
+            "outcome": "kept",
+            "into": "file:packages/api-schemas/src/agent-execution/session-event.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeSdkInteractiveSession.ts"
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.ts",
+            "outcome": "dropped",
+            "reason": "AcpSession's session usage carries only input and output tokens (its usage.tick at turn end has no cached count), so there is nothing to forward; ACP headless runs already carry cached through their RunResult."
+          },
+          {
+            "member": "m2",
+            "itemId": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts",
+            "outcome": "kept",
+            "into": "file:apps/api/src/agent-execution/infrastructure/agents/sessions/session-turns.ts"
+          }
+        ],
+        "overruledDisputes": [],
+        "shape": "0 + 1",
+        "pendingNote": null,
+        "isDoer": true
+      },
+      "panelView": {
+        "consolidator": "detailed_design.c1-consolidator",
+        "members": [],
+        "revisedBy": null
+      }
+    },
+    "detailed_design_review_l3.c1": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "revise",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/design/detailed-review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "release_planner.c1": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": null,
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/plan.yaml"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "plan_review_l3.c1": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "approve",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/planning/review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "developer.p1-c3": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "anthropic",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000048",
+      "runVerdictOf": null,
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/implementation/changes.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "code_review_l3.p1-c3": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "revise",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/implementation/code-review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "developer.p1-c4": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "anthropic",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000048",
+      "runVerdictOf": null,
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/implementation/changes.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "code_review_l3.p1-c4": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "approve",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/implementation/code-review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "cr_reviewer.c1": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "rejected",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/final-review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "developer.c2": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "anthropic",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000048",
+      "runVerdictOf": null,
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/implementation/changes.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    },
+    "cr_reviewer.c2": {
+      "panelOf": null,
+      "isPanelMember": false,
+      "isPanelStandIn": false,
+      "panelMemberKey": null,
+      "ranOnFamily": "openai",
+      "ranAsAgentId": "00000000-0000-4000-8000-000000000049",
+      "runVerdictOf": "approved",
+      "runDocuments": [
+        "_rogo/change-requests/CR-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/final-review.md"
+      ],
+      "panelRun": null,
+      "panelView": null
+    }
+  }
+}

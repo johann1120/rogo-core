@@ -1,0 +1,139 @@
+[
+  {
+    "id": "cr5-cr-p5c1-k01",
+    "kind": "failure",
+    "statement": "When the agent_sessions insert fails in FeatureRunRecorder.begin, the error is caught and only logged as agent_session.feature_run.start_failed; begin returns undefined.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "symbol": "getSessionTracker().startSession({ agentId, owner })"
+    },
+    "locators": ["code-review.md:33", "code-review.md:38"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "FeatureRunRecorder.begin"
+    },
+    "label": true,
+    "confirmedBy": "feature-run-recorder.ts:137-149 `try { const { id } = await getSessionTracker().startSession({ agentId, owner }); return id; } catch (error) { this.logger.warn(…, 'agent_session.feature_run.start_failed'); return undefined; }`"
+  },
+  {
+    "id": "cr5-cr-p5c1-k02",
+    "kind": "can_throw",
+    "statement": "FeatureRunRecorder.begin can reject when the session row cannot be inserted.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "symbol": "FeatureRunRecorder.begin"
+    },
+    "locators": ["code-review.md:33"],
+    "expected": true,
+    "label": false,
+    "confirmedBy": "feature-run-recorder.ts:137-149 the only await (startSession) is inside try and the catch returns undefined after a warn; nothing else in begin can throw"
+  },
+  {
+    "id": "cr5-cr-p5c1-k03",
+    "kind": "can_throw",
+    "statement": "FeatureRunRecorder.finish never throws to its caller: a missing session row returns early and every read, pricing and trace write failure is caught and logged.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/feature-run-recorder.ts",
+      "symbol": "FeatureRunRecorder.finish"
+    },
+    "locators": ["code-review.md:38"],
+    "expected": false,
+    "label": true,
+    "confirmedBy": "feature-run-recorder.ts:67-118: :70 awaits sessionRow, which is begin() and never rejects (:137-149); :71 returns on undefined; :73-117 every other await is inside try whose catch only warns 'agent_session.feature_run.record_failed'"
+  },
+  {
+    "id": "cr5-cr-p5c1-k04",
+    "kind": "failure",
+    "statement": "In RunConversations.close a failure to close the hosted session is caught and logged as run_conversation.close_failed, and close carries on.",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "this.deps.host().close(conversation.sessionKey)"
+    },
+    "locators": ["RunConversations.ts:150-155"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "RunConversations.close"
+    },
+    "label": true,
+    "confirmedBy": "RunConversations.ts:150-155 `await this.deps.host().close(conversation.sessionKey).catch((error) => { this.deps.logger.warn({ conversationId, err: error }, 'run_conversation.close_failed'); });`"
+  },
+  {
+    "id": "cr5-cr-p5c1-k05",
+    "kind": "retention",
+    "statement": "When a run conversation's session parks for idle, RunConversations keeps the conversation's queue of analyses still to answer in turns (parked returns early and fails nothing).",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "turns"
+    },
+    "locators": ["code-review.md:19", "result.json"],
+    "expected": {
+      "retained": true,
+      "after": "the conversation's hosted session parks for idle"
+    },
+    "label": true,
+    "confirmedBy": "RunConversations.ts:177-182 `if (why === 'idle') return;` comes before `this.turns.delete(conversationId)` at :181; the map is declared at :74"
+  },
+  {
+    "id": "cr5-cr-p5c1-k06",
+    "kind": "retention",
+    "statement": "Closing a run conversation removes its entry from turns.",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "turns"
+    },
+    "locators": ["RunConversations.ts:146-165"],
+    "expected": {
+      "retained": false,
+      "after": "the conversation is closed (RunConversations.close)"
+    },
+    "label": true,
+    "confirmedBy": "RunConversations.ts:157 `this.turns.delete(conversationId);` in close()"
+  },
+  {
+    "id": "cr5-cr-p5c1-k07",
+    "kind": "retention",
+    "statement": "When a run conversation's session parks for any reason (idle, error, restart), its queue of analyses in turns is kept for the next open.",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "turns"
+    },
+    "locators": ["code-review.md:19"],
+    "expected": {
+      "retained": true,
+      "after": "the conversation's hosted session parks for a reason other than idle"
+    },
+    "label": false,
+    "confirmedBy": "RunConversations.ts:180-181 for a non-idle park: `await this.failRunning(conversationId, …); this.turns.delete(conversationId);`"
+  },
+  {
+    "id": "cr5-cr-p5c1-k08",
+    "kind": "reachable",
+    "statement": "RunConversations.parked is reached in production: wiring registers it as the run-analysis feature's park handler and HostedSessions.park calls that handler.",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "RunConversations.parked"
+    },
+    "locators": ["code-review.md:19"],
+    "expected": {
+      "reachable": true
+    },
+    "label": true,
+    "confirmedBy": "wiring.ts:1939-1941 `hostedSessions.onParked(RUN_ANALYSIS_SESSION_FEATURE, (key, why) => conversations.parked(key, why))`; HostedSessions.ts:280 stores it, :386 park → tellFeature, :525-528 `await handler(key, why)`"
+  },
+  {
+    "id": "cr5-cr-p5c1-k09",
+    "kind": "reachable",
+    "statement": "RunConversations.recover runs when the api boots: index.ts calls RunAnalysisService.recoverConversations, which calls it.",
+    "subject": {
+      "path": "apps/api/src/run-insights/core/run-analysis/conversations/RunConversations.ts",
+      "symbol": "RunConversations.recover"
+    },
+    "locators": ["RunConversations.ts:167-168"],
+    "expected": {
+      "reachable": true,
+      "from": "apps/api/src/index.ts:105"
+    },
+    "label": true,
+    "confirmedBy": "index.ts:105 `await getRunAnalysisService().recoverConversations();`; RunAnalysisService.ts:234-235 `return this.deps.conversations === undefined ? 0 : this.deps.conversations.recover();`; wiring.ts:1947-1949 passes the RunConversations instance as conversations"
+  }
+]

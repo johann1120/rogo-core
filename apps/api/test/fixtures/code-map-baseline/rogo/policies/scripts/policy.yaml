@@ -1,0 +1,16 @@
+functionalAreas:
+  - dev-tooling
+  # Temporary: check-all.sh, sast.sh, lint-style.sh, replay.sh, test-live.sh, stack-verify.sh,
+  # lint-no-product-management.sh (proving-rogo-works); cr-exec.sh, cr-watch.sh
+  # (the-cr-test-rig); provision-git-group.sh, migrate-git-data-to-bindmount.sh, dev-account.sh
+  # (working-in-your-repo); logs.sh (observability); harness-runtimes.sh (code-harnesses);
+  # repro-cr.sh (the-change-workflow), until refactor 7 moves them to
+  # scripts/{gates,cr,repo,logs,harness,workflow}
+files:
+  deploy: { functionalAreas: [deploy] }
+  logs.sh: { functionalAreas: [telemetry] }
+  migrate-git-data-to-bindmount.sh: { functionalAreas: [deploy] }
+  prod-browser-check.mjs: { functionalAreas: [deploy] }
+  prod-smoke.sh: { functionalAreas: [deploy] }
+  provision-git-group.sh: { functionalAreas: [deploy] }
+  rogo-deploy-rogo: { functionalAreas: [deploy] }

@@ -1,0 +1,697 @@
+{
+  "id": "79791359-22a8-4ab8-a711-33ac842cdc80",
+  "changeRequestId": "987edcc9-80ee-459c-9f2d-85f224cf5e47",
+  "phaseId": null,
+  "activityType": "request_intake",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 1,
+  "inputData": {
+    "origin": "cr-intake:7b86cc6e-9eec-45c0-94d0-8945e651158a:C3"
+  },
+  "outputData": {
+    "kind": "feature",
+    "areas": [
+      {
+        "area": "grok",
+        "role": "primary",
+        "reason": "The usage reader and launch profile are the Grok harness's.",
+        "status": "existing"
+      },
+      {
+        "area": "harnesses",
+        "role": "touched",
+        "reason": "priceRun is shared harness pricing.",
+        "status": "existing"
+      }
+    ],
+    "shape": "structured",
+    "payload": {
+      "areas": [
+        {
+          "area": "grok",
+          "role": "primary",
+          "reason": "The usage reader and launch profile are the Grok harness's.",
+          "status": "existing"
+        },
+        {
+          "area": "harnesses",
+          "role": "touched",
+          "reason": "priceRun is shared harness pricing.",
+          "status": "existing"
+        }
+      ],
+      "scope": {
+        "in": [
+          "Grok session reader for turns",
+          "priceRun keeps reported prices",
+          "One local Grok run, kept as a scrubbed fixture"
+        ],
+        "out": ["Codex (C2)"]
+      },
+      "smells": [],
+      "request": {
+        "kind": "feature",
+        "restated": [
+          "Every run must show its tokens and its cost, marked charged or API-equivalent estimated, and admins must see what each plan, model and step is worth.",
+          "Pricing comes from a reviewed rate snapshot in the repo with an admin override per model, never a live fetch at pricing time.",
+          "Codex rollouts and Grok usage files become one priced model request per call or turn instead of one session total.",
+          "Estimated dollars are carried apart from charged dollars to every reader: rollups, the run audit, MCP tools, the web surfaces and Grafana.",
+          "Plan value is the API-equivalent cost of a plan's sessions in a calendar month, divided by the plan's monthly price, counted by session start.",
+          "The plan file is a guide: phases 0 and 1 are merged here, because a baseline alone builds no component."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of E-18.",
+          "E-18 is an Epic in rogo-mvp alone and is done by six change requests in four waves.",
+          "Its claims hold against the code: subscription requests are priced only from a route's published rates today, and a subscription session without a route row stays unpriced (RouteRequestPricer.ts:250-269).",
+          "Two gaps the plan names are real: agent_sessions has no cached-input token column and no link to the subscription it ran on (schema.prisma:1219-1297)."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "Six change requests: baseline with rates, Codex, Grok, carriage, surfaces, admin figures",
+          "reason": "A baseline alone builds no component, so it travels with the first pricing change. Codex and Grok are split so the Grok fixture run cannot hold Codex.",
+          "source": "default",
+          "decision": "How the plan's phases map to change requests"
+        },
+        {
+          "id": "D2",
+          "chosen": "No: only model_requests has tokens_cached_input, so C4 adds the column to agent_sessions",
+          "reason": "AgentSession has tokens_input and tokens_output only.",
+          "source": "code",
+          "decision": "Do agent sessions record cached input tokens today?",
+          "location": "apps/api/prisma/schema.prisma:1219-1297"
+        },
+        {
+          "id": "D3",
+          "chosen": "A column written at session start, as the plan says",
+          "reason": "Subscriptions are keyed by harness. A session's harness column exists, but a harness may run on a key route, so the harness alone does not prove the session ran on the plan.",
+          "source": "code",
+          "decision": "How a session links to its subscription",
+          "location": "apps/api/prisma/schema.prisma:350 (Subscription @id harness), :1259 (AgentSession.harness)"
+        },
+        {
+          "id": "D4",
+          "chosen": "Keep estimated cost apart in the baselines, so the usual charged cost stays put",
+          "reason": "This answers the plan's 0.3 question without a cut-over date. It matches the rule that estimated is never summed with charged without the mark.",
+          "source": "default",
+          "decision": "Whether baselines.ts averages shift when subscription runs become estimated"
+        },
+        {
+          "id": "D5",
+          "chosen": "Global, one row per model in the models schema",
+          "reason": "Subscriptions and providers are global admin settings. The plan names one row per model.",
+          "source": "default",
+          "decision": "Scope of a rate override"
+        },
+        {
+          "id": "D6",
+          "chosen": "UTC calendar month by session started_at",
+          "reason": "Nothing names a timezone. UTC matches the timestamptz columns.",
+          "source": "default",
+          "decision": "Calendar month for plan value"
+        },
+        {
+          "id": "D7",
+          "chosen": "Non-zero costUsdTicks counts as estimated. Zero or missing ticks fall to snapshot pricing.",
+          "reason": "The plan says SuperGrok's cost is notional, not a charge. A zero would otherwise read as free.",
+          "source": "owner",
+          "decision": "How Grok's reported cost counts"
+        },
+        {
+          "id": "D8",
+          "chosen": "A new run_insights view granted to grafana_rogo_ro by name",
+          "reason": "The repository's blocking rule forbids Grafana from reading tables.",
+          "source": "code",
+          "decision": "Grafana access for plan value",
+          "location": "_rogo/rules/grafana-reads-run-audit-only.md"
+        },
+        {
+          "id": "D9",
+          "chosen": "No back-fill: plan value counts sessions from the change on",
+          "reason": "Old sessions carry no proof of which login they used.",
+          "source": "default",
+          "decision": "Whether to back-fill the subscription link onto old sessions"
+        },
+        {
+          "id": "D10",
+          "chosen": "None: every component is in rogo-mvp",
+          "reason": "The boundaries between components are each change request's own design.",
+          "source": "code",
+          "decision": "Cross-repository contracts",
+          "location": "Work item repositories: rogo-mvp only"
+        },
+        {
+          "id": "ED3",
+          "chosen": "It survives pricing and counts as estimated",
+          "reason": "Decided in the plan of E-18, over: Always re-price from the snapshot (It would throw away the harness's own figure.), Count it as charged (A plan bills nothing per request.).",
+          "source": "carried",
+          "decision": "How a harness's own reported cost counts",
+          "derivedFrom": "E-18/ED3"
+        }
+      ],
+      "constraints": [
+        {
+          "why": ["On SuperGrok, the cost is the plan's notional price, not a bill."],
+          "constraint": "Inherits ED3: Grok's own non-zero cost counts as estimated, never charged."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "One request per Grok turn",
+          "statement": [
+            "Each entry of a Grok session's turns becomes one model request.",
+            "The recorded session returns these requests.",
+            "The fixture is a scrubbed usage.json from one Grok run on local."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21 usageOfGrokSession",
+            "description": "Only the session's totals are read from usage.json."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "A fixture usage.json with 4 turns yields 4 requests whose tokens sum to the session totals."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "A reported request price survives priceRun",
+          "statement": [
+            "A turn's non-zero costUsdTicks, at 10^10 ticks per USD, is the request's cost with source estimated.",
+            "priceRun keeps a price a subscription harness reported and asks the pricer only for requests without one.",
+            "A turn with zero or no ticks is priced through C1's estimated pricing."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45-52",
+            "description": "priceRun overwrites every request's cost and source with the pricer's answer."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "A turn reporting 12 000 000 000 ticks keeps cost 1.2 USD and source estimated after priceRun, with or without a snapshot rate for grok-4.6."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "invariant",
+              "criterion": "A reported price must never be replaced by the pricer's answer."
+            }
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "operator",
+          "blocking": false,
+          "question": "On SuperGrok, is costUsdTicks a notional API price or zero? Settle it on the first local Grok run."
+        }
+      ]
+    },
+    "summary": "Request intake: proceed — 2 requirement(s), kind feature",
+    "verdict": "proceed",
+    "documents": [
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/requirements.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/decisions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/facts.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/scope.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/areas.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/open-questions.md",
+      "_rogo/change-requests/CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-/assessment/constraints.md"
+    ],
+    "factSheet": {
+      "crSlug": "grok-one-model-request-per-usage-json-turn-with-grok-s-reported-",
+      "crTitle": "Grok: one model request per usage.json turn, with Grok's reported cost kept",
+      "crNumber": 16,
+      "pathTokens": [
+        {
+          "token": "usage.json",
+          "exists": false
+        },
+        {
+          "token": "rogo-mvp/_plans/tokens-and-cost-everywhere.md",
+          "exists": false
+        },
+        {
+          "token": "apps/api/src/models/core/ports/ModelRates.port.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/models/infrastructure/providers/rates-snapshot.json",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/models/infrastructure/providers/SnapshotModelRates.ts",
+          "exists": false
+        },
+        {
+          "token": "models/infrastructure/data",
+          "exists": false
+        },
+        {
+          "token": "apps/api/src/models/infrastructure/data/prisma/PrismaModelRateOverrides.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/scripts/prices-refresh.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/run-insights/core/run-audit/checks/run-numbers-v2.ts",
+          "exists": false
+        },
+        {
+          "token": "apps/web/src/shared/lib/formatUsage.ts",
+          "exists": false
+        },
+        {
+          "token": "apps/api/src/infrastructure/wiring.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/pricing/RouteRequestPricer.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/rollout.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/launch-profile.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/change-requests/core/timing/timing-report.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/change-requests/core/domain/snapshot.ts",
+          "exists": true
+        },
+        {
+          "token": "snapshot-cost.ts",
+          "exists": false
+        },
+        {
+          "token": "PrismaCrSnapshotService.ts",
+          "exists": false
+        },
+        {
+          "token": "apps/api/src/run-insights/core/run-audit/checks/index.ts",
+          "exists": true
+        },
+        {
+          "token": "check-sets.ts",
+          "exists": false
+        },
+        {
+          "token": "apps/api/src/run-insights/features/bot-tools/ops-tools.ts",
+          "exists": true
+        },
+        {
+          "token": "packages/api-schemas/src/change-requests/agent-interface/read-tools.ts",
+          "exists": true
+        },
+        {
+          "token": "packages/api-schemas/src/change-requests/change-request.ts",
+          "exists": true
+        },
+        {
+          "token": "packages/api-schemas/src/dispatch/in-flight/view.ts",
+          "exists": true
+        },
+        {
+          "token": "packages/api-schemas/src/agent-execution/session-event.ts",
+          "exists": true
+        },
+        {
+          "token": "packages/api-schemas/src/models/subscription.ts",
+          "exists": true
+        },
+        {
+          "token": "apps/api/src/models/features/subscriptions/subscriptions.routes.ts",
+          "exists": true
+        },
+        {
+          "token": "PrismaSubscriptionStore.ts",
+          "exists": false
+        },
+        {
+          "token": "read/write",
+          "exists": false
+        },
+        {
+          "token": "read/write/clear",
+          "exists": false
+        },
+        {
+          "token": "apps/web/src/change-requests/components/cr-detail/overview/CrOverview.tsx",
+          "exists": true
+        },
+        {
+          "token": "facts.ts",
+          "exists": false
+        },
+        {
+          "token": "apps/web/src/change-requests/components/cr-detail/summary/OwnerLine.tsx",
+          "exists": true
+        },
+        {
+          "token": "RedoPreview.tsx",
+          "exists": false
+        },
+        {
+          "token": "apps/web/src/dispatch/features/in-flight/FlightCard.tsx",
+          "exists": true
+        },
+        {
+          "token": "apps/web/src/agent-execution/components/agent-session/ActivityLine.tsx",
+          "exists": true
+        },
+        {
+          "token": "ActivityDetailPanel.tsx",
+          "exists": false
+        },
+        {
+          "token": "apps/web/src/change-requests/features/cr-intake/IntakeConversation.tsx",
+          "exists": true
+        },
+        {
+          "token": "apps/web/src/run-insights/components/run-retrospectives/RetrospectivesView.tsx",
+          "exists": true
+        },
+        {
+          "token": "docker/grafana/provisioning/dashboards/runs.json",
+          "exists": true
+        },
+        {
+          "token": "run-audit.json",
+          "exists": false
+        },
+        {
+          "token": "charged/estimated",
+          "exists": false
+        },
+        {
+          "token": "apps/api/prisma/schema.prisma",
+          "exists": true
+        },
+        {
+          "token": "run-history/baselines.ts",
+          "exists": false
+        },
+        {
+          "token": "request-cost.ts",
+          "exists": false
+        },
+        {
+          "token": "Codex/Grok",
+          "exists": false
+        },
+        {
+          "token": "baselines.ts",
+          "exists": false
+        }
+      ],
+      "priorCrDocs": [
+        "CR-1-header-tenant-switcher-stop-showing-the-customer-name-on-product",
+        "CR-12-review-follow-ups-get-a-model-written-plain-title-and-summary-ra",
+        "CR-13-new-work-item-block-create-while-assist-suggestions-are-waiting-",
+        "CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests",
+        "CR-15-codex-one-priced-model-request-per-rollout-token-usage-record",
+        "CR-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-",
+        "CR-2-declutter-the-change-request-page-s-step-card-and-redo-history",
+        "CR-3-size-pages-from-the-shared-layout-so-they-fit-the-browser-window",
+        "CR-6-model-uses-move-the-page-intro-behind-a-help-button-beside-the-h",
+        "CR-8-add-end-as-the-last-line-of-readme-md",
+        "CR-9-proposals-open-in-a-list-and-detail-dialog-from-a-header-count"
+      ],
+      "worktreePath": "/srv/rogo/source/shyfox/rogo/_repos/rogo-mvp-worktrees/cr-16-grok-one-model-request-per-usage-json-turn-with-grok-s-reported-",
+      "testFileCount": 1879,
+      "testFramework": "@playwright/test",
+      "repositoryName": "rogo-mvp",
+      "ownerSelectedAreas": ["grok", "harnesses"],
+      "topLevelFileCounts": {
+        ".": 30,
+        "apps": 5006,
+        "_docs": 83,
+        "_rogo": 3108,
+        ".codex": 1,
+        ".husky": 1,
+        "docker": 37,
+        "skills": 8,
+        ".claude": 2,
+        "scripts": 73,
+        "packages": 235,
+        "eslint-rules": 7,
+        "harness-runtimes": 19
+      }
+    },
+    "submitted": {
+      "areas": [
+        {
+          "area": "grok",
+          "role": "primary",
+          "reason": "The usage reader and launch profile are the Grok harness's.",
+          "status": "existing"
+        },
+        {
+          "area": "harnesses",
+          "role": "touched",
+          "reason": "priceRun is shared harness pricing.",
+          "status": "existing"
+        }
+      ],
+      "scope": {
+        "in": [
+          "Grok session reader for turns",
+          "priceRun keeps reported prices",
+          "One local Grok run, kept as a scrubbed fixture"
+        ],
+        "out": ["Codex (C2)"]
+      },
+      "smells": [],
+      "request": {
+        "kind": "feature",
+        "restated": [
+          "Every run must show its tokens and its cost, marked charged or API-equivalent estimated, and admins must see what each plan, model and step is worth.",
+          "Pricing comes from a reviewed rate snapshot in the repo with an admin override per model, never a live fetch at pricing time.",
+          "Codex rollouts and Grok usage files become one priced model request per call or turn instead of one session total.",
+          "Estimated dollars are carried apart from charged dollars to every reader: rollups, the run audit, MCP tools, the web surfaces and Grafana.",
+          "Plan value is the API-equivalent cost of a plan's sessions in a calendar month, divided by the plan's monthly price, counted by session start.",
+          "The plan file is a guide: phases 0 and 1 are merged here, because a baseline alone builds no component."
+        ]
+      },
+      "verdict": {
+        "reason": [
+          "Shaped by intake 1 of E-18.",
+          "E-18 is an Epic in rogo-mvp alone and is done by six change requests in four waves.",
+          "Its claims hold against the code: subscription requests are priced only from a route's published rates today, and a subscription session without a route row stays unpriced (RouteRequestPricer.ts:250-269).",
+          "Two gaps the plan names are real: agent_sessions has no cached-input token column and no link to the subscription it ran on (schema.prisma:1219-1297)."
+        ],
+        "outcome": "proceed"
+      },
+      "decisions": [
+        {
+          "id": "D1",
+          "chosen": "Six change requests: baseline with rates, Codex, Grok, carriage, surfaces, admin figures",
+          "reason": "A baseline alone builds no component, so it travels with the first pricing change. Codex and Grok are split so the Grok fixture run cannot hold Codex.",
+          "source": "default",
+          "decision": "How the plan's phases map to change requests"
+        },
+        {
+          "id": "D2",
+          "chosen": "No: only model_requests has tokens_cached_input, so C4 adds the column to agent_sessions",
+          "reason": "AgentSession has tokens_input and tokens_output only.",
+          "source": "code",
+          "decision": "Do agent sessions record cached input tokens today?",
+          "location": "apps/api/prisma/schema.prisma:1219-1297"
+        },
+        {
+          "id": "D3",
+          "chosen": "A column written at session start, as the plan says",
+          "reason": "Subscriptions are keyed by harness. A session's harness column exists, but a harness may run on a key route, so the harness alone does not prove the session ran on the plan.",
+          "source": "code",
+          "decision": "How a session links to its subscription",
+          "location": "apps/api/prisma/schema.prisma:350 (Subscription @id harness), :1259 (AgentSession.harness)"
+        },
+        {
+          "id": "D4",
+          "chosen": "Keep estimated cost apart in the baselines, so the usual charged cost stays put",
+          "reason": "This answers the plan's 0.3 question without a cut-over date. It matches the rule that estimated is never summed with charged without the mark.",
+          "source": "default",
+          "decision": "Whether baselines.ts averages shift when subscription runs become estimated"
+        },
+        {
+          "id": "D5",
+          "chosen": "Global, one row per model in the models schema",
+          "reason": "Subscriptions and providers are global admin settings. The plan names one row per model.",
+          "source": "default",
+          "decision": "Scope of a rate override"
+        },
+        {
+          "id": "D6",
+          "chosen": "UTC calendar month by session started_at",
+          "reason": "Nothing names a timezone. UTC matches the timestamptz columns.",
+          "source": "default",
+          "decision": "Calendar month for plan value"
+        },
+        {
+          "id": "D7",
+          "chosen": "Non-zero costUsdTicks counts as estimated. Zero or missing ticks fall to snapshot pricing.",
+          "reason": "The plan says SuperGrok's cost is notional, not a charge. A zero would otherwise read as free.",
+          "source": "owner",
+          "decision": "How Grok's reported cost counts"
+        },
+        {
+          "id": "D8",
+          "chosen": "A new run_insights view granted to grafana_rogo_ro by name",
+          "reason": "The repository's blocking rule forbids Grafana from reading tables.",
+          "source": "code",
+          "decision": "Grafana access for plan value",
+          "location": "_rogo/rules/grafana-reads-run-audit-only.md"
+        },
+        {
+          "id": "D9",
+          "chosen": "No back-fill: plan value counts sessions from the change on",
+          "reason": "Old sessions carry no proof of which login they used.",
+          "source": "default",
+          "decision": "Whether to back-fill the subscription link onto old sessions"
+        },
+        {
+          "id": "D10",
+          "chosen": "None: every component is in rogo-mvp",
+          "reason": "The boundaries between components are each change request's own design.",
+          "source": "code",
+          "decision": "Cross-repository contracts",
+          "location": "Work item repositories: rogo-mvp only"
+        },
+        {
+          "id": "ED3",
+          "chosen": "It survives pricing and counts as estimated",
+          "reason": "Decided in the plan of E-18, over: Always re-price from the snapshot (It would throw away the harness's own figure.), Count it as charged (A plan bills nothing per request.).",
+          "source": "carried",
+          "decision": "How a harness's own reported cost counts",
+          "derivedFrom": "E-18/ED3"
+        }
+      ],
+      "constraints": [
+        {
+          "why": ["On SuperGrok, the cost is the plan's notional price, not a bill."],
+          "constraint": "Inherits ED3: Grok's own non-zero cost counts as estimated, never charged."
+        }
+      ],
+      "requirements": [
+        {
+          "id": "R1",
+          "type": "functional",
+          "title": "One request per Grok turn",
+          "statement": [
+            "Each entry of a Grok session's turns becomes one model request.",
+            "The recorded session returns these requests.",
+            "The fixture is a scrubbed usage.json from one Grok run on local."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/api/src/agent-execution/infrastructure/agents/harnesses/grok/session-usage.ts:21 usageOfGrokSession",
+            "description": "Only the session's totals are read from usage.json."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R1-AC1",
+              "shape": "example",
+              "criterion": "A fixture usage.json with 4 turns yields 4 requests whose tokens sum to the session totals."
+            }
+          ]
+        },
+        {
+          "id": "R2",
+          "type": "functional",
+          "title": "A reported request price survives priceRun",
+          "statement": [
+            "A turn's non-zero costUsdTicks, at 10^10 ticks per USD, is the request's cost with source estimated.",
+            "priceRun keeps a price a subscription harness reported and asks the pricer only for requests without one.",
+            "A turn with zero or no ticks is priced through C1's estimated pricing."
+          ],
+          "derivedFrom": "DW4",
+          "currentBehavior": {
+            "citation": "apps/api/src/agent-execution/infrastructure/agents/pricing/price-run.ts:45-52",
+            "description": "priceRun overwrites every request's cost and source with the pricer's answer."
+          },
+          "acceptanceCriteria": [
+            {
+              "id": "R2-AC1",
+              "shape": "example",
+              "criterion": "A turn reporting 12 000 000 000 ticks keeps cost 1.2 USD and source estimated after priceRun, with or without a snapshot rate for grok-4.6."
+            },
+            {
+              "id": "R2-AC2",
+              "shape": "invariant",
+              "criterion": "A reported price must never be replaced by the pricer's answer."
+            }
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "owner": "operator",
+          "blocking": false,
+          "question": "On SuperGrok, is costUsdTicks a notional API price or zero? Settle it on the first local Grok run."
+        }
+      ]
+    },
+    "contractId": "request_intake@1",
+    "openQuestions": 1,
+    "requirementIds": ["R1", "R2"]
+  },
+  "errorMessage": null,
+  "correlationId": null,
+  "deliveredSha": "b6cab06dc01d1f8db0de6355fa79ada64d691c3b",
+  "startedAt": "2026-11-03T16:57:08.264Z",
+  "completedAt": "2026-11-03T16:57:08.264Z",
+  "createdAt": "2026-11-03T16:57:08.265Z",
+  "submitAttempts": null,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": null,
+  "headAtStart": null,
+  "timing": null,
+  "caps": null,
+  "trigger": null,
+  "documentsDelivered": null,
+  "deploySha": null,
+  "taskQueue": null,
+  "captureReadyAt": "2026-11-05T01:20:22.930Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

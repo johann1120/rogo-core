@@ -1,0 +1,7 @@
+# A `files:` key cannot name a path holding `[` (read as a pattern), so this route folder
+# points its own files at their functional areas; every label is the parent folder's.
+functionalAreas: [cr-page]
+files:
+  activities/: { functionalAreas: [activities] }
+  merge-conflict/: { functionalAreas: [base-conflicts] }
+  plan/: { functionalAreas: [planning] }

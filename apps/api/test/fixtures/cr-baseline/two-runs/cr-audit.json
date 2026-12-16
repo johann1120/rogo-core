@@ -1,0 +1,386 @@
+{
+  "says": "Audited 2026-10-01T12:00:00.000Z: 0 blocking checks and 2 advisory checks failed, 8 findings.",
+  "changeRequestId": "00000000-0000-4000-8000-000000000083",
+  "audit": {
+    "state": "audited",
+    "audit": {
+      "id": "00000000-0000-4000-9000-000000000015",
+      "recordId": "00000000-0000-4000-9000-000000000004",
+      "generation": 1,
+      "changeRequestId": "00000000-0000-4000-8000-000000000083",
+      "crNumber": 4,
+      "checkSet": "audit@14",
+      "crStatus": "completed",
+      "sealedAt": "2026-10-01T12:00:00.000Z",
+      "auditedAt": "2026-10-01T12:00:00.000Z",
+      "rebuild": false,
+      "complete": true,
+      "blockingFailed": 0,
+      "advisoryFailed": 2,
+      "errored": 0,
+      "passed": 13,
+      "checks": [
+        {
+          "checkId": "documents.unanswered@1",
+          "title": "Every blocking document a step was given was answered",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "documents.missing@1",
+          "title": "An allowed step filed a conformance row for every blocking document it was given",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "documents.not_checked@1",
+          "title": "The gate verified every blocking document's conformance row",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "documents.truncated@1",
+          "title": "No step had documents cut by the delivery cap",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "documents.fresh_fallback@1",
+          "title": "Every step that should read the pinned document profile read it",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "obligations.unanswered@1",
+          "title": "Every doer answered every must and explain obligation on its list",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "obligations.unattested@2",
+          "title": "A review attested, or carried its earlier confirm of, every must and explain obligation of each record it reviewed",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "obligations.disputed@1",
+          "title": "No obligation stood disputed when the run sealed",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "obligations.ledger_mismatch@1",
+          "title": "Every review attested the very list its producer stamped",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "findings.off_list@1",
+          "title": "Every blocking review finding names an obligation the review disputed",
+          "severity": "blocking",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "threads.unanswered@1",
+          "title": "Every review thread was answered by the doer",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "threads.escalated@1",
+          "title": "No review thread had to go to a person",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "review.ready_check@2",
+          "title": "What each run's gate, ready-for-review turn and judge caught, against later disputes",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "attestation.quality@1",
+          "title": "How each reviewer attested, and no consolidator confirmed what its member disputed",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "doer.claims@1",
+          "title": "What backed each of a doer's claims, and no judge's call left standing on one",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "gates.failed@1",
+          "title": "No review loop ran out of rounds or passed falsely",
+          "severity": "blocking",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "gates.bypassed@1",
+          "title": "No review gate was overridden and no concern lens left out",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "submits.rejected@1",
+          "title": "No attempt had 3 or more submits refused",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "steps.failed@1",
+          "title": "No step failed, and none had to run again",
+          "severity": "advisory",
+          "status": "fail",
+          "error": null
+        },
+        {
+          "checkId": "steps.overran@2",
+          "title": "No attempt worked longer than 75% of its step timeout (90 minutes at the default)",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "tickets.waited@1",
+          "title": "No ticket waited on a person longer than 24 hours",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "cost.unpriced@1",
+          "title": "Every model session on a billed route has a price",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "subscriptions.failovers@1",
+          "title": "No run failed over between subscriptions",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "panels.one_family@1",
+          "title": "No panel ran all its agents on one model family",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "record.gaps@1",
+          "title": "The record has no gap it was not expected to have",
+          "severity": "advisory",
+          "status": "fail",
+          "error": null
+        },
+        {
+          "checkId": "run.numbers@2",
+          "title": "The run's time, tokens and cost — charged apart from estimated — by step, model, harness and subscription",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "run.obligation_ledger@1",
+          "title": "Obligations × attempts: listed, answered, attested, standing",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "run.coverage@2",
+          "title": "Coverage: changed code no obligation reached, findings no obligation covers, functional area list drift",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "run.review_threads@1",
+          "title": "Review threads, questions and follow-ups: states, cycles, escalations",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "run.attempts@1",
+          "title": "Every attempt, its trigger, its route and its ticket waits",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "steps.stepped_in@1",
+          "title": "Every step-in: who, on which run, how long it took to stop, and whether it carried on",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "gates.rounds@1",
+          "title": "How many review rounds each gate took",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "findings.origin@1",
+          "title": "Where each review round’s blocking findings came from: a repeat, the fix, or missed",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        },
+        {
+          "checkId": "verdicts.flipped@1",
+          "title": "No review turned an earlier verdict on an unchanged answer",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "findings.escaped@2",
+          "title": "No gate let through a defect a later round or gate found",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "fixes.bad@1",
+          "title": "Bad fixes: the parts a revise changed that the next round found a new problem on",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "designs.size@1",
+          "title": "How many pages and claims each design ran to",
+          "severity": "advisory",
+          "status": "not_applicable",
+          "error": null
+        },
+        {
+          "checkId": "run.check_waivers@1",
+          "title": "Checks accepted by a person",
+          "severity": "advisory",
+          "status": "pass",
+          "error": null
+        }
+      ],
+      "findings": [
+        {
+          "id": "00000000-0000-4000-9000-000000000007",
+          "checkId": "steps.failed@1",
+          "severity": "advisory",
+          "step": "solution_architect",
+          "key": "failed",
+          "title": "solution_architect failed: The model ended without calling submit_solution_design.",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000008",
+          "checkId": "steps.failed@1",
+          "severity": "advisory",
+          "step": "Design triage",
+          "key": "redo",
+          "title": "ann asked for \"Design triage\" to be redone, applied",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000009",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "logs",
+          "key": "logs:unavailable",
+          "title": "The record is missing logs (unavailable) for logs",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000010",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "design_triage",
+          "key": "transcript:not_reported",
+          "title": "The record is missing transcript (not_reported) for transcripts/cb000004-0000-4000-8000-000000000301#1/cb000004-0000-4000-8000-000000000901",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000011",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "solution_architect",
+          "key": "transcript:not_reported",
+          "title": "The record is missing transcript (not_reported) for transcripts/cb000004-0000-4000-8000-000000000302#1/cb000004-0000-4000-8000-000000000902",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000012",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "design_triage",
+          "key": "transcript:not_reported",
+          "title": "The record is missing transcript (not_reported) for transcripts/cb000004-0000-4000-8000-000000000311#1/cb000004-0000-4000-8000-000000000911",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000013",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "solution_architect",
+          "key": "transcript:not_reported",
+          "title": "The record is missing transcript (not_reported) for transcripts/cb000004-0000-4000-8000-000000000312#1/cb000004-0000-4000-8000-000000000912",
+          "suggestion": null
+        },
+        {
+          "id": "00000000-0000-4000-9000-000000000014",
+          "checkId": "record.gaps@1",
+          "severity": "advisory",
+          "step": "detailed_design",
+          "key": "transcript:not_reported",
+          "title": "The record is missing transcript (not_reported) for transcripts/cb000004-0000-4000-8000-000000000314#1/cb000004-0000-4000-8000-000000000914",
+          "suggestion": null
+        }
+      ],
+      "cost": {
+        "costUsd": 2.44,
+        "unpricedSessions": 0,
+        "subscriptionSessions": 0,
+        "tokensIn": 97300,
+        "tokensCached": 0,
+        "tokensOut": 13580,
+        "attempts": 9,
+        "retries": 0,
+        "redos": 1,
+        "wallMs": 12000000
+      },
+      "obligations": [],
+      "coverage": [],
+      "attestations": [],
+      "panelDivergences": [],
+      "doerClaims": [],
+      "judgeRuns": [],
+      "readyChecks": [],
+      "stepIns": []
+    }
+  }
+}

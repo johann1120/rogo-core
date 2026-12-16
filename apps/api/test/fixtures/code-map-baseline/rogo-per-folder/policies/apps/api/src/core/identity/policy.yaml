@@ -1,0 +1,17 @@
+# Defines `who-is-calling`. The compiler picks the shallowest folder naming an id, alphabetically
+# first at equal depth: `apps/api/src/core/identity` sorts before `apps/api/src/features/identity`.
+functionalArea: who-is-calling
+name: Who is calling
+purpose: >
+  Who a request comes from: a person, by the verified token's subject, or a registered system,
+  by its Auth0 machine client id, filing work items for its one customer. It keeps the systems,
+  resolves a token to an actor for the actor middleware, and names systems for the screens. A
+  system reaches only the routes that allow systems, for its own customer, and no socket.
+features:
+  - "Resolve a verified token to a person or an active registered system; refuse any other machine token"
+  - "Systems: add, edit and deactivate the systems that may file work items"
+  - "Default deny: a system reaches only routes that declare allowsSystems(), for its customer"
+# Evidence: it decides who a caller is and what a machine token reaches; a mistake here lets a
+# system read or write outside its customer (`middleware/systems.ts`, the rule
+# `systems-default-deny`).
+risk: medium

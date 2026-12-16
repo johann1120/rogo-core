@@ -1,0 +1,39 @@
+# The `work-tracking` domain root: its shared areas and rules. A folder or file below that belongs
+# to another functional area is named under `files:`; a deeper policy says only what differs.
+#
+# Folders below, by what they hold:
+#   features/attachments/ — The routes under `/api/attachments`, the upload's raw body its own.
+#   features/target-chat/ — The routes under `/api/target-chats`.
+#   infrastructure/data/disk/target-chat/ — Each conversation's working folder under $DATA_DIR/target-chat, on
+#     the on-disk document and artifact store.
+#   infrastructure/data/prisma/attachments/ — Its store, schema `work_tracking`, and the bytes under $DATA_DIR/attachments.
+#   infrastructure/data/prisma/target-chat/ — Its store, schema `work_tracking`.
+functionalAreas: [work-tracking]
+files:
+  core/: { functionalAreas: [work-items] }
+  core/activities/target-chat/definition.ts: { functionalAreas: [target-chat] }
+  core/domain/carried.ts: { functionalAreas: [work-order] }
+  core/ports/Attachments.port.ts: { functionalAreas: [attachments] }
+  core/ports/ChatTargets.port.ts: { functionalAreas: [target-chat] }
+  core/ports/WorkItemChangeRequests.port.ts: { functionalAreas: [work-order] }
+  core/ports/WorkItemsInFlight.port.ts: { functionalAreas: [work-order] }
+  core/work-items/aids/: { functionalAreas: [model-aids] }
+  core/work-items/carried.ts: { functionalAreas: [work-order] }
+  core/work-items/chain.ts: { functionalAreas: [work-order] }
+  core/work-items/order-service.ts: { functionalAreas: [work-order] }
+  core/work-items/order.ts: { functionalAreas: [work-order] }
+  core/work-items/readiness.ts: { functionalAreas: [work-order] }
+  core/work-items/signal.ts: { functionalAreas: [work-order] }
+  core/work-items/start-linked.ts: { functionalAreas: [work-order] }
+  core/work-items/work-item-change-requests.ts: { functionalAreas: [work-order] }
+  core/work-items/work-items-in-flight.ts: { functionalAreas: [work-order] }
+  features/attachments/attachments.routes.ts: { functionalAreas: [attachments] }
+  features/target-chat/target-chat.routes.ts: { functionalAreas: [target-chat] }
+  # The work item routes under /api/work-items, and /api/tenants.
+  features/work-items/: { functionalAreas: [work-items] }
+  features/work-items/aids.routes.ts: { functionalAreas: [model-aids] }
+  features/work-items/change-requests.routes.ts: { functionalAreas: [work-order] }
+  infrastructure/data/: { functionalAreas: [target-chat] }
+  infrastructure/data/prisma/attachments/PrismaAttachmentStore.ts: { functionalAreas: [attachments] }
+  # The work item store in the Postgres schema `work_tracking`, and the org directory.
+  infrastructure/data/prisma/work-items/: { functionalAreas: [work-items] }

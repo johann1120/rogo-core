@@ -1,0 +1,15 @@
+# The api's operator and developer scripts, one or more per functional area; the folder has no
+# owner of its own, so its scripts are `api-scripts` unless named under `files:`.
+functionalAreas: [api-scripts]
+files:
+  gameday.ts: { functionalAreas: [reliability] }
+  grafana-role.ts: { functionalAreas: [telemetry] }
+  logs-explain.ts: { functionalAreas: [telemetry] }
+  reliability-agent.ts: { functionalAreas: [reliability] }
+  schema-refs.ts: { functionalAreas: [database] }
+  similarity-backfill.ts: { functionalAreas: [similarity] }
+  skills-lint.ts: { functionalAreas: [agent-skills] }
+  skills-sync.ts: { functionalAreas: [agent-skills] }
+  skills-verify/: { functionalAreas: [agent-skills] }
+  triage.ts: { functionalAreas: [diagnostics] }
+  site-local.ts: { functionalAreas: [product-site] }

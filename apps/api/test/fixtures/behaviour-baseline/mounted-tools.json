@@ -1,0 +1,861 @@
+{
+  "code_review@1": {
+    "serves": [
+      "code_review_l1",
+      "code_review_l2",
+      "code_review_l3"
+    ],
+    "server": "rogo_code_review",
+    "hosted": [
+      "submit_code_review"
+    ],
+    "run": [
+      "run_check",
+      "check_status",
+      "check_results",
+      "check_environment",
+      "base_checks",
+      "check_submission",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "phase_steps",
+      "parts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "cr_review@1": {
+    "serves": [
+      "cr_reviewer"
+    ],
+    "server": "rogo_cr_review",
+    "hosted": [
+      "submit_review"
+    ],
+    "run": [
+      "run_check",
+      "check_status",
+      "check_results",
+      "check_environment",
+      "base_checks",
+      "check_submission",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "phase_changes",
+      "seams",
+      "requirement_trace"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "design_review@1": {
+    "serves": [
+      "design_review_l1",
+      "design_review_l2",
+      "design_review_l3"
+    ],
+    "server": "rogo_design_review",
+    "hosted": [
+      "submit_design_review"
+    ],
+    "run": [
+      "check_submission",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "parts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "design_triage@1": {
+    "serves": [
+      "design_triage"
+    ],
+    "server": "rogo_design_triage",
+    "hosted": [
+      "submit_design_triage"
+    ],
+    "run": [
+      "check_submission",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "triage_floors",
+      "area_files"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "detailed_design_review@1": {
+    "serves": [
+      "detailed_design_review_l1",
+      "detailed_design_review_l2",
+      "detailed_design_review_l3"
+    ],
+    "server": "rogo_detailed_design_review",
+    "hosted": [
+      "submit_detailed_design_review"
+    ],
+    "run": [
+      "check_submission",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "parts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "detailed_design@1": {
+    "serves": [
+      "detailed_design"
+    ],
+    "server": "rogo_detailed_design",
+    "hosted": [
+      "submit_detailed_design"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "detailed_design@1 (revise)": {
+    "serves": [
+      "detailed_design"
+    ],
+    "server": "rogo_detailed_design",
+    "hosted": [
+      "submit_detailed_design"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "developer@1": {
+    "serves": [
+      "developer"
+    ],
+    "server": "rogo_developer",
+    "hosted": [
+      "submit_file_changes",
+      "write_functional_area",
+      "add_touched_functional_area",
+      "settle_functional_area"
+    ],
+    "run": [
+      "run_check",
+      "check_status",
+      "check_results",
+      "check_environment",
+      "base_checks",
+      "check_submission",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "file_at",
+      "history",
+      "read_file",
+      "restore_file",
+      "edit_files",
+      "format_files",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "spec_files",
+      "verification_facts",
+      "phase_steps"
+    ],
+    "builtIn": [
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "TodoWrite"
+    ],
+    "disallowed": [
+      "Bash(git:*)",
+      "Bash(sed -i:*)",
+      "Bash(sed --in-place:*)",
+      "Bash(perl -i:*)",
+      "Bash(perl -pi:*)"
+    ]
+  },
+  "developer@1 (revise)": {
+    "serves": [
+      "developer"
+    ],
+    "server": "rogo_developer",
+    "hosted": [
+      "submit_file_changes",
+      "write_functional_area",
+      "add_touched_functional_area",
+      "settle_functional_area"
+    ],
+    "run": [
+      "run_check",
+      "check_status",
+      "check_results",
+      "check_environment",
+      "base_checks",
+      "check_submission",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "file_at",
+      "history",
+      "read_file",
+      "restore_file",
+      "edit_files",
+      "format_files",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "spec_files",
+      "verification_facts",
+      "phase_steps"
+    ],
+    "builtIn": [
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "TodoWrite"
+    ],
+    "disallowed": [
+      "Bash(git:*)",
+      "Bash(sed -i:*)",
+      "Bash(sed --in-place:*)",
+      "Bash(perl -i:*)",
+      "Bash(perl -pi:*)"
+    ]
+  },
+  "plan_review@1": {
+    "serves": [
+      "plan_review_l1",
+      "plan_review_l2",
+      "plan_review_l3"
+    ],
+    "server": "rogo_plan_review",
+    "hosted": [
+      "submit_plan_review"
+    ],
+    "run": [
+      "check_submission",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "parts"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "planning_triage@1": {
+    "serves": [
+      "planning_triage"
+    ],
+    "server": "rogo_planning_triage",
+    "hosted": [
+      "submit_planning_triage"
+    ],
+    "run": [
+      "check_submission",
+      "cr_record",
+      "document",
+      "obligations"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "release_plan@1": {
+    "serves": [
+      "release_planner"
+    ],
+    "server": "rogo_release_plan",
+    "hosted": [
+      "submit_release_plan"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "classify_done_means",
+      "performer_of"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "release_plan@1 (revise)": {
+    "serves": [
+      "release_planner"
+    ],
+    "server": "rogo_release_plan",
+    "hosted": [
+      "submit_release_plan"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "changes",
+      "diff",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references",
+      "spec_files",
+      "verification_facts",
+      "classify_done_means",
+      "performer_of"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "request_intake@1": {
+    "serves": [
+      "request_intake"
+    ],
+    "server": "rogo_assessment",
+    "hosted": [
+      "ask_owner",
+      "record_decision",
+      "submit_assessment"
+    ],
+    "run": [
+      "check_submission",
+      "cr_record",
+      "document",
+      "obligations"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "solution_design@1": {
+    "serves": [
+      "solution_architect"
+    ],
+    "server": "rogo_solution_design",
+    "hosted": [
+      "record_design_decision",
+      "submit_design"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "solution_design@1 (revise)": {
+    "serves": [
+      "solution_architect"
+    ],
+    "server": "rogo_solution_design",
+    "hosted": [
+      "record_design_decision",
+      "submit_design"
+    ],
+    "run": [
+      "check_submission",
+      "preview_document",
+      "check_claims",
+      "answer_ready_check",
+      "file_at",
+      "history",
+      "read_file",
+      "cr_record",
+      "document",
+      "obligations",
+      "code_map",
+      "decisions",
+      "check_citation",
+      "quote_at",
+      "locate_symbol",
+      "references"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "cr_intake@1": {
+    "serves": [
+      "cr_intake"
+    ],
+    "server": "rogo_cr_intake",
+    "hosted": [
+      "update_proposal",
+      "ask_owner",
+      "record_decision",
+      "record_owner_shape",
+      "submit_proposal"
+    ],
+    "run": [
+      "check_submission",
+      "read_file",
+      "obligations",
+      "code_map"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "run_question@1": {
+    "serves": [
+      "run_analysis"
+    ],
+    "server": "run_record",
+    "hosted": [
+      "run_overview",
+      "run_timeline",
+      "run_attempt",
+      "run_transcript",
+      "run_search",
+      "run_diff",
+      "run_events",
+      "run_findings",
+      "runs_find",
+      "runs_step_history",
+      "run_costs_by",
+      "run_rework",
+      "run_parts",
+      "check_answer",
+      "submit_analysis"
+    ],
+    "run": [
+      "check_submission"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  },
+  "merge_resolution@1": {
+    "serves": [
+      "merge_resolution"
+    ],
+    "server": "rogo_merge_resolution",
+    "hosted": [
+      "submit_merge_resolution"
+    ],
+    "run": [
+      "check_submission",
+      "obligations",
+      "conflict",
+      "file_at",
+      "history",
+      "diff",
+      "changes",
+      "preview_resolution",
+      "check_resolution",
+      "run_check",
+      "check_status",
+      "check_results"
+    ],
+    "builtIn": [
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "disallowed": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Task"
+    ]
+  }
+}

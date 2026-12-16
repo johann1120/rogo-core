@@ -1,0 +1,18 @@
+# Defines `who-does-each-step`. Shallowest-then-alphabetical at depth 5:
+# `core/assignments` sorts before `features/*` and `infrastructure/agents`.
+functionalArea: who-does-each-step
+name: Who does each step
+purpose: >
+  Which agent runs a step, in which mode, on which harness and model. The
+  execution profiles, the assignment rules that pick one, and the trace of what
+  the agent actually did with it.
+features:
+  - "Assigning an agent to a step, per repository or per change request"
+  - "Execution profiles - mode, harness, model, effort and caps, declared in one place"
+  - "Running a step unattended, as a hosted session, or in your own editor"
+  - "The agent trace - every turn, tool call and token a step spent"
+# Evidence: CLAUDE.md's release gate names `infrastructure/agents/` — a change
+# there ships only after `pnpm cr:test` reports PASS. The labels are repeated on
+# that folder, because they resolve per FOLDER and not per area.
+rigor: full
+risk: high

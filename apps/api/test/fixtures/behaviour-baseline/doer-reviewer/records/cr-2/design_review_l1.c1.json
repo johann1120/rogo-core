@@ -1,0 +1,338 @@
+{
+  "id": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": null,
+  "activityType": "design_review_l1",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": null,
+    "stepKey": "default-cr-3--design_review_l1/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "family": "openai",
+      "agentId": "00000000-0000-4000-8000-00000000004c",
+      "harness": "codex"
+    },
+    "parameters": {
+      "cycle": 1,
+      "assuranceLevel": 1
+    },
+    "activityType": "design_review_l1",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/design.md",
+          "kind": "must_fix",
+          "comment": [
+            "Keep the header Redo reachable while lifecycle signals are pending before removing the card button.",
+            "CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request.",
+            "Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests."
+          ],
+          "sectionId": "design#components"
+        },
+        {
+          "id": "c2",
+          "doc": "design/risks.md",
+          "kind": "must_fix",
+          "comment": [
+            "Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded.",
+            "The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions.",
+            "Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered."
+          ],
+          "sectionId": "risks#risk-register"
+        },
+        {
+          "id": "c3",
+          "doc": "design/design.md",
+          "kind": "must_fix",
+          "comment": [
+            "Correct the architect's observability conformance locator to cite the design containing the eight checklist answers.",
+            "The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check.",
+            "The checklist's designer instruction explicitly requires citing the Observability section of the design."
+          ],
+          "sectionId": "design#observability"
+        }
+      ],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [
+        {
+          "reason": "Observability answers all eight items for this presentation change and names the proposed browser-check FAIL lines and screenshot.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        },
+        {
+          "reason": "The proposed components touch web UI and the browser-check script, outside apps/api/src, and change no audit emission.",
+          "status": "not_applicable",
+          "documentId": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "reason": "The proposed change is outside apps/api/src and adds no API or worker logging.",
+          "status": "not_applicable",
+          "documentId": "rule.log-through-getlogger"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "reason": "The cited scripts/prod-browser-check.mjs does not contain the eight design answers or the proposed detail-page check; the blocking checklist explicitly requires the producer to cite the design's Observability section.",
+          "assessment": "disputed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "summary": "Revision requested (revision 1) — 3 comment(s).",
+    "comments": "Revision requested (revision 1) — 3 comment(s).\n[design#components] must_fix: Keep the header Redo reachable while lifecycle signals are pending before removing the card button. CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request. Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests.\n[risks#risk-register] must_fix: Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded. The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions. Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered.\n[design#observability] must_fix: Correct the architect's observability conformance locator to cite the design containing the eight checklist answers. The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check. The checklist's designer instruction explicitly requires citing the Observability section of the design.",
+    "decision": "rejected",
+    "degraded": false,
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/review.md"
+    ],
+    "contractId": "design_review@1",
+    "structuredVerdict": {
+      "verdict": "revise",
+      "comments": [
+        {
+          "id": "c1",
+          "doc": "design/design.md",
+          "kind": "must_fix",
+          "comment": [
+            "Keep the header Redo reachable while lifecycle signals are pending before removing the card button.",
+            "CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request.",
+            "Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests."
+          ],
+          "sectionId": "design#components"
+        },
+        {
+          "id": "c2",
+          "doc": "design/risks.md",
+          "kind": "must_fix",
+          "comment": [
+            "Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded.",
+            "The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions.",
+            "Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered."
+          ],
+          "sectionId": "risks#risk-register"
+        },
+        {
+          "id": "c3",
+          "doc": "design/design.md",
+          "kind": "must_fix",
+          "comment": [
+            "Correct the architect's observability conformance locator to cite the design containing the eight checklist answers.",
+            "The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check.",
+            "The checklist's designer instruction explicitly requires citing the Observability section of the design."
+          ],
+          "sectionId": "design#observability"
+        }
+      ],
+      "conditions": [],
+      "mustAnswer": [],
+      "revisionId": 1,
+      "documentConformance": [
+        {
+          "reason": "Observability answers all eight items for this presentation change and names the proposed browser-check FAIL lines and screenshot.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+          "documentId": "check.observability-design"
+        },
+        {
+          "reason": "The proposed components touch web UI and the browser-check script, outside apps/api/src, and change no audit emission.",
+          "status": "not_applicable",
+          "documentId": "rule.audit-emit-never-fails-step"
+        },
+        {
+          "reason": "The proposed change is outside apps/api/src and adds no API or worker logging.",
+          "status": "not_applicable",
+          "documentId": "rule.log-through-getlogger"
+        }
+      ],
+      "upstreamConformance": [
+        {
+          "reason": "The cited scripts/prod-browser-check.mjs does not contain the eight design answers or the proposed detail-page check; the blocking checklist explicitly requires the producer to cite the design's Observability section.",
+          "assessment": "disputed",
+          "documentId": "check.observability-design",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.audit-emit-never-fails-step",
+          "activityType": "solution_architect"
+        },
+        {
+          "assessment": "confirmed",
+          "documentId": "rule.log-through-getlogger",
+          "activityType": "solution_architect"
+        }
+      ]
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [
+      {
+        "reason": "Observability answers all eight items for this presentation change and names the proposed browser-check FAIL lines and screenshot.",
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      },
+      {
+        "reason": "The proposed components touch web UI and the browser-check script, outside apps/api/src, and change no audit emission.",
+        "status": "not_applicable",
+        "evidence": "name_test",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.audit-emit-never-fails-step"
+      },
+      {
+        "reason": "The proposed change is outside apps/api/src and adds no API or worker logging.",
+        "status": "not_applicable",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "not_checked",
+        "documentId": "rule.log-through-getlogger"
+      }
+    ],
+    "upstreamConformance": [
+      {
+        "reason": "The cited scripts/prod-browser-check.mjs does not contain the eight design answers or the proposed detail-page check; the blocking checklist explicitly requires the producer to cite the design's Observability section.",
+        "assessment": "disputed",
+        "documentId": "check.observability-design",
+        "activityType": "solution_architect"
+      },
+      {
+        "assessment": "confirmed",
+        "documentId": "rule.audit-emit-never-fails-step",
+        "activityType": "solution_architect"
+      },
+      {
+        "assessment": "confirmed",
+        "documentId": "rule.log-through-getlogger",
+        "activityType": "solution_architect"
+      }
+    ]
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "a262985b086be1cbe4add20a9e77705b5144faef",
+  "startedAt": "2026-10-09T22:23:29.364Z",
+  "completedAt": "2026-10-09T22:25:04.946Z",
+  "createdAt": "2026-10-09T22:23:29.364Z",
+  "submitAttempts": 0,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "76fd298e4fdc043b2847911a199fc720e0cfad9c",
+  "timing": {
+    "contextMs": 80,
+    "deliverMs": 1201,
+    "agentLoopMs": 95494
+  },
+  "caps": {
+    "budget": {
+      "tokens": 16,
+      "costUsd": null,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 300,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "default-cr-3--design_review_l1",
+    "stepKey": "default-cr-3--design_review_l1/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "rule.audit-emit-never-fails-step",
+        "digest": "10aae42e",
+        "delivery": "inline",
+        "evidence": "name_test",
+        "severity": "blocking"
+      },
+      {
+        "id": "rule.log-through-getlogger",
+        "digest": "c95209ab",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T22:25:06.146Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

@@ -1,0 +1,285 @@
+// `mountToolsets` (_plans/mvp-rework/11-rogo-toolsets.md, R5, "Mounting into a conversation"): the
+// Rogo toolsets a conversation's session is handed at each open, first or resume.
+//
+//   candidates  the purpose's allow-list (`ConversationPurpose.toolsets(conv)`), each a catalog
+//               row that exists; a System's tool (`callers: 'systems'`, 12's `sys`) is never one
+//   offered     `ConversationAccess.offeredTools` for the person whose action opened the session
+//               (12: their grants ∩ the conversation's scope; `rogo-x` only with no customer)
+//   mounted     one server per toolset, `serverName` = the toolset id, so the wire names are the
+//               HTTP MCPs' (`mcp__rogo-cr__explain_cr`); each tool through 12's guard
+//               (`guardedServer`): the caller of every call is the sender of the running turn
+//               (`ConversationCallers.current`), the permission read again, the customer filled
+//               in (strip, fill, then the full schema), subjects held to it, the answer redacted;
+//               a refusal is a tool error through the toolset's own mapping, then redacted.
+//
+// The opener — whose grants decide what is offered — is the person whose action opens the session
+// (a ticket's start route), else the latest delivered sender in the transcript, else the
+// conversation's opener; nobody: nothing is mounted. A later writer with more grants gets more
+// only at the next open; one with fewer is refused per call.
+
+import { getLogger } from '../../../logger.js';
+import { resolveSitePlace } from '../../../organization/core/grants/site-place.js';
+import { readGrants } from '../../../organization/core/ports/Grants.port.js';
+import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import {
+  getToolset,
+  TOOLSET_IDS,
+  type ToolsetId,
+  toolsets,
+  toolWireNameIn,
+} from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
+import { type AskAccessPolicy, askAccessPolicy } from '../assist/access-policy.js';
+import {
+  findSiteAskReads,
+  SiteAskNotFound,
+  type SiteAskRead,
+  type SiteAskSeen,
+} from '../assist/site-ask-reads.js';
+import { siteImageTool } from '../assist/site-images.js';
+import { SITE_READS_SERVER } from '../assist/site-tools.js';
+import { PeopleBook } from '../domain/model-redaction.js';
+import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
+import type { IConversationAccess } from '../ports/ConversationAccess.port.js';
+import type { ConversationCallers } from '../ports/ConversationCallers.port.js';
+import {
+  type ConversationPurpose,
+  purposeById,
+  type ToolRef,
+} from '../ports/ConversationPurposes.port.js';
+import type { ConversationView } from '../ports/Conversations.port.js';
+import {
+  type ConversationToolsets,
+  type MountedToolsets,
+  type MountToolsetsInput,
+  NOTHING_MOUNTED,
+} from '../ports/ConversationToolsets.port.js';
+import type { SessionToolDefinition, SessionToolServer } from '../ports/session-tools.js';
+import { personOfBy, scopeCustomerOf } from './access.js';
+import { guardedServer, offeredTools, ToolErrorForModel } from './tool-guard.js';
+
+// How far back the room's people are read (their subs are replaced in free text, `redactForModel`).
+const ROOM_TAIL = 500;
+
+export interface ConversationToolsetsDeps {
+  access: () => IConversationAccess;
+  // Whose turn runs; none (a spec): every call is the opener's.
+  callers?: () => ConversationCallers | undefined;
+  log: () => IAgentSessionLog;
+  // How long an act's card holds the model's call at most (11 A2); 10 minutes by default.
+  cardWaitMs?: number;
+}
+
+function isToolsetId(value: string): value is ToolsetId {
+  return (TOOLSET_IDS as readonly string[]).includes(value);
+}
+
+// The refs of the allow-list the catalog serves a person: a registered toolset, a row by that name,
+// never a System's (`callers: 'systems'`).
+function mountable(refs: readonly ToolRef[]): ToolRef[] {
+  const registered = new Map(toolsets().map((toolset) => [toolset.id as string, toolset]));
+  return refs.filter((ref) => {
+    if (!isToolsetId(ref.toolset)) return false;
+    const tool = registered.get(ref.toolset)?.tools.find((t) => t.name === ref.tool);
+    return tool?.callers === 'any' && !tool.editorOnly && (tool.effect === 'read' || tool.card);
+  });
+}
+
+// The prompt line naming what is mounted (11: "the base adds one line naming the mounted toolsets").
+function promptLineOf(offered: readonly ToolRef[]): string {
+  const byToolset = new Map<string, string[]>();
+  for (const ref of offered) {
+    byToolset.set(ref.toolset, [...(byToolset.get(ref.toolset) ?? []), ref.tool]);
+  }
+  const named = [...byToolset].map(([toolset, tools]) => `${toolset} (${tools.join(', ')})`);
+  return [
+    `Rogo tools you may call for the person you are talking with: ${named.join('; ')}.`,
+    'They answer for this conversation’s customer only, and only what that person may see.',
+  ].join(' ');
+}
+
+function siteReadTool(
+  read: SiteAskRead,
+  conversationId: string,
+  reader: { customerId: string; openedBy: string },
+  callerOf: () => string | null,
+): SessionToolDefinition {
+  return {
+    name: read.name,
+    description: read.description,
+    inputSchema: read.inputSchema,
+    handler: async (input) => {
+      const sub = callerOf();
+      if (sub !== reader.openedBy) throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+      try {
+        return await read.run(
+          { seen: (productId) => siteSeen(sub, reader.customerId, productId) },
+          input,
+        );
+      } catch (error) {
+        if (error instanceof SiteAskNotFound)
+          throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+        getLogger().warn(
+          { conversationId, tool: read.name, err: error },
+          'conversation.site_read_failed',
+        );
+        throw new ToolErrorForModel('UNAVAILABLE', 'Not available right now.');
+      }
+    },
+  };
+}
+
+async function siteSeen(sub: string, customerId: string, productId: string): Promise<SiteAskSeen> {
+  const subject = parseSiteSubject(sub);
+  if (subject === null) throw new SiteAskNotFound();
+  const answer = await resolveSitePlace(
+    await readGrants(sub),
+    { id: subject.siteId, customerId },
+    { productId, project: undefined },
+    'work.view',
+    getOrgDirectory(),
+  );
+  if (answer.status !== 200) throw new SiteAskNotFound();
+  return { place: answer.place, personId: subject.personId };
+}
+
+function siteReadsServer(
+  conversation: ConversationView,
+  callerOf: () => string | null,
+): SessionToolServer | null {
+  const reads = findSiteAskReads()?.tools() ?? [];
+  const { customerId, openedBy } = conversation;
+  if (reads.length === 0 || customerId === null || openedBy === null) return null;
+  const image = siteImageTool(conversation, callerOf);
+  return {
+    serverName: SITE_READS_SERVER,
+    tools: [
+      ...reads.map((read) =>
+        siteReadTool(read, conversation.id, { customerId, openedBy }, callerOf),
+      ),
+      ...(image === null ? [] : [image]),
+    ],
+  };
+}
+
+function candidatesOf(
+  policy: AskAccessPolicy,
+  purpose: ConversationPurpose | undefined,
+  conversation: ConversationView,
+): readonly ToolRef[] {
+  if (policy.everyTool)
+    return toolsets().flatMap((set) =>
+      set.tools.map((tool) => ({ toolset: set.id, tool: tool.name })),
+    );
+  return mountable(policy.tools ?? purpose?.toolsets?.(conversation) ?? []);
+}
+
+function hiddenFromOpener(
+  policy: AskAccessPolicy,
+  opener: string,
+  conversation: ConversationView,
+): boolean {
+  return policy.ownerOnly && opener !== conversation.openedBy;
+}
+
+export class ConversationToolsetsService implements ConversationToolsets {
+  constructor(private readonly deps: ConversationToolsetsDeps) {}
+
+  async mount(input: MountToolsetsInput): Promise<MountedToolsets> {
+    const { conversation, model } = input;
+    const purpose = purposeById(conversation.purpose);
+    const policy = askAccessPolicy(
+      conversation.purpose === 'assist' ? conversation.askAccess : undefined,
+    );
+    const candidates = candidatesOf(policy, purpose, conversation);
+    const siteReads = policy.access === 'site';
+    if (purpose === undefined || (candidates.length === 0 && !siteReads)) return NOTHING_MOUNTED;
+
+    const key = conversation.sessionKey;
+    const callers = this.deps.callers?.();
+    const opener = await this.openerOf(input, callers);
+    if (opener === null || hiddenFromOpener(policy, opener, conversation)) return NOTHING_MOUNTED;
+    const way = {
+      way: 'conversation' as const,
+      conversationId: conversation.id,
+      customerId: await scopeCustomerOf(purpose.access, conversation),
+      model,
+      ...(conversation.purpose === 'assist' && { access: policy.access }),
+    };
+    const offered = policy.everyTool
+      ? await offeredTools(
+          opener,
+          way,
+          toolsets().flatMap((set) => set.tools.map((tool) => ({ toolset: set.id, tool }))),
+        )
+      : await this.deps
+          .access()
+          .offeredTools({ kind: 'person', sub: opener }, conversation, candidates);
+    const callerOf = () => (callers === undefined ? opener : callers.current(key));
+    const reads = siteReads ? siteReadsServer(conversation, callerOf) : null;
+    if (offered.length === 0 && reads === null) return NOTHING_MOUNTED;
+
+    const roomPeople = await this.roomPeople(key);
+    const ctx = {
+      way,
+      // The sender of the running turn, read on every call; with no callers wired, the opener.
+      callerOf,
+      book: PeopleBook.rebuild(opener, roomPeople),
+      roomPeople: () => roomPeople,
+      ...(this.deps.cardWaitMs !== undefined && { cardWaitMs: this.deps.cardWaitMs }),
+    };
+    const servers: SessionToolServer[] = [];
+    for (const id of TOOLSET_IDS) {
+      if (!offered.some((ref) => ref.toolset === id)) continue;
+      servers.push(guardedServer(getToolset(id), offered, ctx));
+    }
+    const named = [
+      ...(reads?.tools.map((tool) => ({ toolset: SITE_READS_SERVER, tool: tool.name })) ?? []),
+      ...offered,
+    ];
+    if (reads !== null) servers.unshift(reads);
+    getLogger().info(
+      {
+        conversationId: conversation.id,
+        purpose: conversation.purpose,
+        ...(conversation.purpose === 'assist' && { access: policy.access }),
+        tools: offered.map((ref) => `${ref.toolset}.${ref.tool}`),
+      },
+      'conversation.toolsets.mounted',
+    );
+    return {
+      toolsets: servers,
+      allowedTools: named.map((ref) => toolWireNameIn(ref.toolset as ToolsetId, ref.tool)),
+      promptLine: promptLineOf(named),
+    };
+  }
+
+  // Whose grants decide the offer, and the running turn's sender until the first message is taken.
+  private async openerOf(
+    input: MountToolsetsInput,
+    callers: ConversationCallers | undefined,
+  ): Promise<string | null> {
+    const key = input.conversation.sessionKey;
+    const given = input.opener ?? null;
+    if (given !== null && personOfBy(given) !== null) {
+      callers?.consumed(key, given);
+      return given;
+    }
+    if (callers !== undefined) return callers.restore(key, input.conversation.openedBy);
+    const openedBy = input.conversation.openedBy;
+    return openedBy !== null && personOfBy(openedBy) !== null ? openedBy : null;
+  }
+
+  // The people who wrote in the room, in order of their first message.
+  private async roomPeople(key: string): Promise<string[]> {
+    const events = await this.deps.log().readLatest(key, ROOM_TAIL);
+    const people: string[] = [];
+    for (const event of events) {
+      if (event.kind !== 'owner.text' && event.kind !== 'owner.answer') continue;
+      const by = event.by;
+      if (by === undefined || personOfBy(by) === null || people.includes(by)) continue;
+      people.push(by);
+    }
+    return people;
+  }
+}

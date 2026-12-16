@@ -1,0 +1,26 @@
+# The harness adapters. Labels repeated here rather than inherited from the
+# area, because they resolve per FOLDER — and this folder is the one the release
+# gate names. `rigor` is a FLOOR, so the two sub-areas below (`sessions/`,
+# `execution/`) can only match or exceed it, never lower it. That is accepted: a
+# session adapter sitting next to the agent adapters is release-gated code.
+functionalAreas: [agents]
+rigor: full
+risk: high
+files:
+  eval/: { functionalAreas: [traces] }
+  harness-root.ts: { functionalAreas: [harnesses] }
+  harnesses/acp/: { functionalAreas: [acp] }
+  harnesses/claude-code/: { functionalAreas: [claude-code] }
+  harnesses/codex/: { functionalAreas: [codex] }
+  harnesses/dsh/: { functionalAreas: [dsh] }
+  harnesses/grok/: { functionalAreas: [grok] }
+  harnesses/record-replay/: { functionalAreas: [record-replay] }
+  # Not a harness: wraps the session runner port, as record-replay/ does (e2e only).
+  harnesses/scripted/: { functionalAreas: [scripted-sessions] }
+  pricing/: { functionalAreas: [harnesses] }
+  # The hosted-session adapter. It sits under `infrastructure/agents/`, so it
+  # inherits that folder's `rigor: full, risk: high`. `rigor` is a FLOOR and this
+  # folder could not lower it even if it wanted to — accepted deliberately: a session
+  # adapter beside the agent adapters is release-gated code.
+  sessions/: { functionalAreas: [sessions] }
+  trace/: { functionalAreas: [traces] }

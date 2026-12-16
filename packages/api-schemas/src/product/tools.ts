@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import {
+  areaAlignInputSchema,
+  areaAlignmentFields,
+  areaCreateInputSchema,
+  areaEditInputSchema,
+} from './areas.js';
+import { PLAN_ACT_INPUTS, PLAN_READ_INPUTS } from './plan-grid.js';
+import { nativeSubjectKindSchema } from './subject.js';
+import { productWorkAreaSetBodySchema, productWorkCreateBodySchema } from './work.js';
+
+const customer = { customerId: z.uuid() };
+const write = { ...customer, opId: z.string().min(1).max(200) };
+const version = { ...write, baseVersion: z.number().int().min(0) };
+const title = z.string().trim().min(1).max(255);
+export const productSubjectArgs = {
+  subjectKind: nativeSubjectKindSchema,
+  productId: z.uuid().optional(),
+  projectId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  ideaId: z.uuid().optional(),
+};
+const destination = {
+  toKind: nativeSubjectKindSchema,
+  toProductId: z.uuid().optional(),
+  toProjectId: z.uuid().optional(),
+  toAreaId: z.uuid().optional(),
+  toIdeaId: z.uuid().optional(),
+};
+export const PRODUCT_READ_INPUTS = {
+  product_tree: z.object({ ...customer, productId: z.uuid() }),
+  product_work_area_options: z.object({ ...customer, productId: z.uuid() }),
+  explain_area: z.object({ ...customer, areaId: z.uuid() }),
+  explain_idea: z.object({ ...customer, ideaId: z.uuid() }),
+  subject_read: z.object({ ...customer, ...productSubjectArgs }),
+  search_product: z.object({
+    ...customer,
+    productId: z.uuid().optional(),
+    query: z.string().min(1),
+  }),
+  plan_history: z.object({
+    ...customer,
+    repositoryId: z.uuid(),
+    planPath: z.string().trim().min(1).max(500),
+  }),
+  // A plan written in Rogo's work units (_plans/plans-in-rogo-work-units.md, Phase 4).
+  ...PLAN_READ_INPUTS,
+};
+export const PRODUCT_ACT_INPUTS = {
+  area_align: areaAlignInputSchema,
+  area_create: areaCreateInputSchema,
+  area_rename: areaEditInputSchema,
+  area_reparent: z.object({ ...version, areaId: z.uuid(), parentId: z.uuid().nullable() }),
+  area_archive: z.object({ ...version, areaId: z.uuid(), archived: z.boolean() }),
+  area_delete: z.object({ ...version, areaId: z.uuid() }),
+  product_repositories_select: z.object({
+    ...write,
+    productId: z.uuid(),
+    repositoryIds: z.array(z.uuid()),
+  }),
+  product_work_create: productWorkCreateBodySchema.extend({ productId: z.uuid() }),
+  work_item_areas_set: productWorkAreaSetBodySchema.extend({ workItemId: z.uuid() }),
+  project_create: z.object({ ...write, productId: z.uuid(), name: title }),
+  project_rename: z.object({ ...version, projectId: z.uuid(), name: title }),
+  idea_capture: z.object({
+    ...write,
+    projectId: z.uuid(),
+    title,
+    body: z.string().max(20_000).default(''),
+    fileIds: z.array(z.uuid()).default([]),
+  }),
+  idea_edit: z.object({
+    ...version,
+    ideaId: z.uuid(),
+    title: title.optional(),
+    toProjectId: z.uuid().optional(),
+  }),
+  idea_delete: z.object({ ...version, ideaId: z.uuid() }),
+  idea_convert: z.object({
+    ...version,
+    ideaId: z.uuid(),
+    parentId: z.uuid().nullable().default(null),
+    ...areaAlignmentFields,
+  }),
+  description_edit: z.object({
+    ...write,
+    ...productSubjectArgs,
+    baseRevision: z.number().int().min(0),
+    body: z.string().max(100_000),
+    sourceNoteIds: z.array(z.uuid()).default([]),
+  }),
+  description_restore: z.object({
+    ...write,
+    ...productSubjectArgs,
+    baseRevision: z.number().int().min(0),
+    revision: z.number().int().positive(),
+  }),
+  note_add: z.object({
+    ...write,
+    ...productSubjectArgs,
+    body: z.string().trim().min(1).max(20_000),
+  }),
+  note_edit: z.object({
+    ...version,
+    ...productSubjectArgs,
+    noteId: z.uuid(),
+    body: z.string().trim().min(1).max(20_000),
+  }),
+  note_delete: z.object({ ...version, ...productSubjectArgs, noteId: z.uuid() }),
+  note_move: z.object({ ...version, ...productSubjectArgs, ...destination, noteId: z.uuid() }),
+  attachment_add: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
+  attachment_remove: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
+  attachment_move: z.object({ ...write, ...productSubjectArgs, ...destination, fileId: z.uuid() }),
+  // A checked plan filed as features and work items (_plans/plans-in-rogo-work-units.md, Phase 5).
+  ...PLAN_ACT_INPUTS,
+};
+export type ProductActName = keyof typeof PRODUCT_ACT_INPUTS;
+export type ProductReadName = keyof typeof PRODUCT_READ_INPUTS;

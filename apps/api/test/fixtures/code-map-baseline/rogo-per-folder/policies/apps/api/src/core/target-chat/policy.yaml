@@ -1,0 +1,19 @@
+# Defines `talking-to-a-target`. The compiler picks the shallowest folder naming an id,
+# alphabetically first at equal depth: `apps/api/src/core/target-chat` sorts before its features
+# and infrastructure folders.
+functionalArea: talking-to-a-target
+name: Talking to a target
+purpose: >
+  A person's conversation with a hosted model about a target — a form draft today — where the
+  model reads the target and proposes changes, and a person accepts or dismisses each field. One
+  engine: the conversation, the session, the transcript, the files, the propose tool, the
+  decisions, the sweep; a target is one adapter.
+features:
+  - "Open a conversation about a target, its customer and assistant settled; the session opens on the first message"
+  - "Proposals checked against the target, one decision per field, nothing applied on the server"
+  - "The generic form target; the work item's extension with its read tools"
+  - "Idle conversations closed, their folders and file links gone"
+# Evidence: a model reads a customer's draft and files and proposes changes to it
+# (`arch.target-chat`, `rule.chat-proposes-never-writes`); a mistake lets a model write or reads
+# another customer's data.
+risk: medium

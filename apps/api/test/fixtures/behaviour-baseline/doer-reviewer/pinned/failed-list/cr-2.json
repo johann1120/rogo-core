@@ -1,0 +1,202 @@
+{
+  "design_review_l1.c1": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "design_review_l1",
+          "recordId": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+          "comment": "Keep the header Redo reachable while lifecycle signals are pending before removing the card button. CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request. Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests.",
+          "anchor": "design#components",
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "design_review_l1",
+          "recordId": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+          "comment": "Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded. The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions. Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered.",
+          "anchor": "risks#risk-register",
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "design_review_l1",
+          "recordId": "39bd1525-e5ae-55fe-97be-e0cb0f7a806b",
+          "comment": "Correct the architect's observability conformance locator to cite the design containing the eight checklist answers. The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check. The checklist's designer instruction explicitly requires citing the Observability section of the design.",
+          "anchor": "design#observability",
+          "toHold": null
+        }
+      ],
+      "ids": [
+        "person:design_review_l1:1",
+        "person:design_review_l1:2",
+        "person:design_review_l1:3"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (design_review_l1): Keep the header Redo reachable while lifecycle signals are pending before removing the card button. CrControlBar.tsx's busy branch replaces all controls with pendingLabel, and DD-3 accepts this loss despite assessment/requirements.md R3-AC2 requiring header access throughout a nonterminal change request. Specify the control-bar adjustment and verify pending pause, resume and cancel states in the header parity tests.\n   Where: design#components\n2. A person (design_review_l1): Mitigate RISK-1 instead of accepting a transition that leaves a newly conflicted redo folded. The design promises in D1 that outcome changes discard earlier toggles, but RISK-1 explicitly permits a delayed toggle to be attributed to the new outcome and hide its actions. Specify how a user toggle is associated with the outcome at interaction time and test a collapse followed by an outcome update before the native toggle is delivered.\n   Where: risks#risk-register\n3. A person (design_review_l1): Correct the architect's observability conformance locator to cite the design containing the eight checklist answers. The producer cites scripts/prod-browser-check.mjs, whose main currently checks the list, tenant switcher, New request and socket without the proposed change-request detail check. The checklist's designer instruction explicitly requires citing the Observability section of the design.\n   Where: design#observability"
+    }
+  },
+  "design_review_l1.c2": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "design_review_l1",
+          "recordId": "e561fffa-5bb5-5ca2-adae-5ce251fb4394",
+          "comment": "Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.",
+          "anchor": "traceability#verification",
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "design_review_l1",
+          "recordId": "e561fffa-5bb5-5ca2-adae-5ce251fb4394",
+          "comment": "Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.",
+          "anchor": "design#components",
+          "toHold": null
+        }
+      ],
+      "ids": ["person:design_review_l1:1", "person:design_review_l1:2"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (design_review_l1): Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.\n   Where: traceability#verification\n2. A person (design_review_l1): Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.\n   Where: design#components"
+    }
+  },
+  "plan_review_l1.c1": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "plan_review_l1",
+          "recordId": "4ae491d7-6e4d-5703-9f86-47d00db5ce3b",
+          "comment": "Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.",
+          "anchor": "step-card",
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "plan_review_l1",
+          "recordId": "4ae491d7-6e4d-5703-9f86-47d00db5ce3b",
+          "comment": "Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires.",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": ["person:plan_review_l1:1", "person:plan_review_l1:2"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l1): Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.\n   Where: step-card\n2. A person (plan_review_l1): Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires."
+    }
+  },
+  "plan_review_l1.c2": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "plan_review_l1",
+          "recordId": "427b14e6-d789-5a34-b134-301d3dc51536",
+          "comment": "Make S5 and step-card T9 require a green e2e:smoke result after any fix. plan.yaml currently allows phase completion when the first failure is diagnosed and fixed without explicitly requiring verification of that fix, whereas T10 explicitly requires a rerun.",
+          "anchor": "redo-history",
+          "toHold": null
+        }
+      ],
+      "ids": ["person:plan_review_l1:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l1): Make S5 and step-card T9 require a green e2e:smoke result after any fix. plan.yaml currently allows phase completion when the first failure is diagnosed and fixed without explicitly requiring verification of that fix, whereas T10 explicitly requires a rerun.\n   Where: redo-history"
+    }
+  },
+  "code_review_l1.p1-c1": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "code_review_l1",
+          "recordId": "b0a18508-f5a8-57c8-998f-1e73d653066d",
+          "comment": "Approved — 0 finding(s), none blocking.\nPhase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.\nRedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.\nThe summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.\nRedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.\nMouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.\nObservability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase.",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": ["person:code_review_l1:1"],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (code_review_l1): Approved — 0 finding(s), none blocking.\nPhase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.\nRedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.\nThe summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.\nRedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.\nMouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.\nObservability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase."
+    }
+  },
+  "cr_reviewer.c1": {
+    "round": {
+      "entries": [],
+      "ids": [],
+      "rendered": null
+    },
+    "byPerson": {
+      "entries": [
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+          "comment": "The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy. It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1. CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587). While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read. This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one.",
+          "anchor": null,
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+          "comment": "Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser. Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231). Someone should run the check by hand on a dev stack serving this branch, around the merge.",
+          "anchor": null,
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+          "comment": "None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8). All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it.",
+          "anchor": null,
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+          "comment": "The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok. A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust.",
+          "anchor": null,
+          "toHold": null
+        },
+        {
+          "source": "person",
+          "reviewer": "cr_reviewer",
+          "recordId": "a255523a-9ddd-5aa0-9a1e-611fc8e85fb8",
+          "comment": "The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card. RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it.",
+          "anchor": null,
+          "toHold": null
+        }
+      ],
+      "ids": [
+        "person:cr_reviewer:1",
+        "person:cr_reviewer:2",
+        "person:cr_reviewer:3",
+        "person:cr_reviewer:4",
+        "person:cr_reviewer:5"
+      ],
+      "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (cr_reviewer): The new checkChangeRequestPage fails the post-deploy browser check whenever the newest change request has no step card, which is a false alarm on a healthy deploy. It opens the first row (CrTable.tsx:237-238 sorts by crNumber, newest first), then waits 30 s for step-card and for a GET of /redo/requests (scripts/prod-browser-check.mjs:410-428). If either never comes, the catch prints a FAIL line and the script exits 1. CrLiveView renders no step-card when no step is shown. That covers a draft, and a cancelled or paused change request with no failed or running record (defaultStepOf, CrLiveView.tsx:575-587). While an L1 design-review ticket is open, page.tsx:80-94 renders DesignReviewSurface, which has neither the step card nor the redo history read. This goes against the design's own assumption that the check reports nothing to check rather than failing. Print a 'skipped' line when the page has no step card, or pick the first change request whose page shows one.\n2. A person (cr_reviewer): Design review condition cond-1, which says it is checked at final_review, has no evidence: mouse, Enter and Space on a redo summary, a fold followed by a live conflict, and body actions, all in a real browser. Phase 1 step S4 is blocked because the runner had no Chrome, and this review's browser tool also failed to launch Chrome. The behaviour is proven only in jsdom (RedoHistory.spec.tsx:172-231). Someone should run the check by hand on a dev stack serving this branch, around the merge.\n3. A person (cr_reviewer): None of the plan's closing gates ran to the end: e2e:smoke failed at stack startup in both phases (S5, T9), e2e:all never ran (T10), and the browser check was never run on a local stack, with or without a deliberate regression (T8). All of these failed on the environment, not on the code, and only pnpm check passed. CLAUDE.md makes e2e:smoke the gate for each phase, so this change is merging without it.\n4. A person (cr_reviewer): The browser check finds the session footer by a Tailwind class (':scope > div.border-t') and the header line by the card's first child div. A styling change would quietly turn those checks into 'skipped' or a false ok. A data-testid on SessionFooter and on PanelHeader's meta line would make the checks in scripts/prod-browser-check.mjs:337-361 robust.\n5. A person (cr_reviewer): The comment at disclosure.tsx:7-9 is out of date: it still says a controlled Disclosure is used in one place only, the plan-progress phase card. RedoHistory is now a second controlled caller and depends on the onClick spread and on the guard that drops a toggle restating the open value. The comment should name it, so a later edit to the primitive does not break it."
+    }
+  }
+}

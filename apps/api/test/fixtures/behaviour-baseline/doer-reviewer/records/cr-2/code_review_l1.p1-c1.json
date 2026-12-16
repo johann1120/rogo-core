@@ -1,0 +1,185 @@
+{
+  "id": "b0a18508-f5a8-57c8-998f-1e73d653066d",
+  "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347",
+  "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+  "activityType": "code_review_l1",
+  "agentId": null,
+  "status": "success",
+  "attemptNumber": 1,
+  "maxAttempts": 3,
+  "inputData": {
+    "phaseId": "624a4c42-dc5e-4dc8-b80b-c1525aefd1b0",
+    "stepKey": "phase-1--default-phase-2--code_review_l1/cycle-1",
+    "execution": {
+      "link": 0,
+      "mode": "headless",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "family": "anthropic",
+      "agentId": "00000000-0000-4000-8000-000000000046",
+      "harness": "claude_code"
+    },
+    "parameters": {
+      "cycle": 1,
+      "assuranceLevel": 1
+    },
+    "activityType": "code_review_l1",
+    "changeRequestId": "bbc721e7-1b15-49f8-9ac7-1bd4e25ac347"
+  },
+  "outputData": {
+    "shape": "structured",
+    "payload": {
+      "summary": [
+        "Phase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.",
+        "RedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.",
+        "The summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.",
+        "RedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.",
+        "Mouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.",
+        "Observability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase."
+      ],
+      "verdict": "approve",
+      "findings": [],
+      "changedLoc": 347,
+      "suppressedNitCount": 0,
+      "documentConformance": [
+        {
+          "reason": "Design answers all eight items. Phase 1 adds no log, span, metric or fact, as designed; the browser-check signal for failure belongs to a later phase.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md:55 — 1. Log lines: none added or changed.",
+          "documentId": "check.observability-design"
+        }
+      ],
+      "upstreamConformance": []
+    },
+    "summary": "Approved — 0 finding(s), none blocking.",
+    "comments": "Approved — 0 finding(s), none blocking.\nPhase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.\nRedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.\nThe summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.\nRedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.\nMouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.\nObservability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase.",
+    "decision": "approved",
+    "degraded": false,
+    "evidence": [],
+    "documents": [
+      "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/implementation/code-review.md"
+    ],
+    "contractId": "code_review@1",
+    "structuredVerdict": {
+      "summary": [
+        "Phase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.",
+        "RedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.",
+        "The summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.",
+        "RedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.",
+        "Mouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.",
+        "Observability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase."
+      ],
+      "verdict": "approve",
+      "findings": [],
+      "changedLoc": 347,
+      "suppressedNitCount": 0,
+      "documentConformance": [
+        {
+          "reason": "Design answers all eight items. Phase 1 adds no log, span, metric or fact, as designed; the browser-check signal for failure belongs to a later phase.",
+          "status": "holds",
+          "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md:55 — 1. Log lines: none added or changed.",
+          "documentId": "check.observability-design"
+        }
+      ],
+      "upstreamConformance": []
+    },
+    "claimsNotDelivered": [],
+    "documentConformance": [
+      {
+        "reason": "Design answers all eight items. Phase 1 adds no log, span, metric or fact, as designed; the browser-check signal for failure belongs to a later phase.",
+        "status": "holds",
+        "locator": "_rogo/change-requests/CR-2-declutter-the-change-request-page-s-step-card-and-redo-history/design/design.md:55 — 1. Log lines: none added or changed.",
+        "evidence": "cite_file",
+        "severity": "blocking",
+        "verified": "checked",
+        "documentId": "check.observability-design"
+      }
+    ],
+    "droppedFindingCount": 0,
+    "upstreamConformance": []
+  },
+  "errorMessage": null,
+  "correlationId": "03eb6bf9-7662-4b91-ad01-15663ac9bb41",
+  "deliveredSha": "5499cad05a72e458f855d108d71f305ff68a0edc",
+  "startedAt": "2026-10-09T23:12:52.348Z",
+  "completedAt": "2026-10-09T23:13:17.453Z",
+  "createdAt": "2026-10-09T23:12:52.348Z",
+  "submitAttempts": 1,
+  "lastRejection": null,
+  "sessionPath": null,
+  "submitRejections": [],
+  "headAtStart": "84f3d480612ddf63e6189188e40f4f6b03ed391e",
+  "timing": {
+    "contextMs": 339,
+    "deliverMs": 1204,
+    "agentLoopMs": 24757
+  },
+  "caps": {
+    "budget": {
+      "tokens": 2571,
+      "costUsd": 0.346369,
+      "costShare": null,
+      "tokenShare": null,
+      "maxBudgetUsd": null,
+      "taskBudgetTokens": null
+    },
+    "maxTurns": 100,
+    "maxBudgetUsd": null,
+    "taskBudgetTokens": null
+  },
+  "trigger": {
+    "cycle": 1,
+    "stepId": "phase-1--default-phase-2--code_review_l1",
+    "stepKey": "phase-1--default-phase-2--code_review_l1/cycle-1",
+    "trigger": "first",
+    "attemptOfStep": 1,
+    "temporalAttempt": 1,
+    "priorCommentCount": 0
+  },
+  "documentsDelivered": {
+    "mode": "pinned",
+    "delivered": [
+      {
+        "id": "check.observability-design",
+        "digest": "037d09d8",
+        "delivery": "inline",
+        "evidence": "cite_file",
+        "severity": "blocking"
+      },
+      {
+        "id": "arch.observability-framework",
+        "digest": "aa3fc49b",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "std.telemetry-conventions",
+        "digest": "3d5457a6",
+        "delivery": "summary",
+        "evidence": "cite_file",
+        "severity": "advisory"
+      },
+      {
+        "id": "ref.observability-framework",
+        "digest": "57af78c2",
+        "delivery": "reference",
+        "evidence": "cite_file",
+        "severity": "info"
+      }
+    ],
+    "truncated": [],
+    "profileDigest": "3e5b2239eecf1584"
+  },
+  "deploySha": "2a2ce9a6bd6567b7e4425f60085e15620a9b2f0f",
+  "taskQueue": "rogo-v7",
+  "captureReadyAt": "2026-10-09T23:13:18.656Z",
+  "deliveryError": null,
+  "failureClass": null,
+  "errorDetail": null,
+  "reviewThreads": null,
+  "roundId": null,
+  "runId": null,
+  "seatKey": null,
+  "seatKind": null
+}

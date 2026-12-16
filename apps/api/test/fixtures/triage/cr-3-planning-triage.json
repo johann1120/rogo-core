@@ -1,0 +1,95 @@
+{
+  "phases": [
+    {
+      "id": "server-core",
+      "goal": "The payment API is live and proven end to end: both Invoice type mirrors carry the optional payments list and agree under typecheck, one invoiceBalance() helper in server/amounts/ feeds the detail read, the guard, the flip and the dashboard, addPayment() is the sole writer of payments with rollback on a failed persist, the route enforces 401/404/400/409 with note and paidAt validation, and every named case passes under npm test.",
+      "after": [],
+      "satisfies": ["R1", "R2", "R3", "R4", "R5", "D1", "D2", "D3", "D4", "D5", "D6"],
+      "beyondCode": [
+        "Design-review must_fix: note validation (cond-note-validation) with the named 400 case.",
+        "Design-review must_fix: list projection omits payments (cond-1 / cond-list-omits-payments) with the list test.",
+        "Design-review must_fix: persist-failure rollback in addPayment (cond-persist-rollback) with a named test.",
+        "No migration and no seed change: payments absence is normalised at the read edge; data/seed.json stays unchanged (R5-AC2); the float cases are built in-test.",
+        "Rollout note in the plan: reverting the code leaves payments and paid flips in data/db.json (one-way door, stored-shape-one-way-door) — no data reshaping is available as rollback."
+      ],
+      "riskiestPart": "addPayment()'s single persist: the persist-failure rollback (cond-persist-rollback), the integer-cents guard and flip, and the payments array surviving the shared Object.assign patch path PATCH already uses.",
+      "revisitsRisks": [],
+      "addressesConditions": []
+    },
+    {
+      "id": "web-ui",
+      "goal": "A person can read and record payments on the detail page: the payments list (amount, date, note when present), the cents-rounded balance, and a Record payment form (amount, date, note) whose server error shows inline, keeps typed values on failure, disables submit while in flight and reloads on success — verified by typecheck and the manual R3 walk.",
+      "after": [
+        {
+          "why": "recordPayment() posts to the POST route server-core creates, the page renders payments and balance only server-core's detail read adds, and the web type mirror must agree with server-core's server Invoice in the same change (arch.layering) — none of it can be built or typechecked without the endpoint existing.",
+          "phaseId": "server-core"
+        }
+      ],
+      "satisfies": ["R3", "R5"],
+      "beyondCode": [
+        "Manual R3 verification walk: record 500 on INV-0002 with a note, submit 99999 to see the inline error with fields kept, dashboard reads 5,510.00.",
+        "No new folder or styles: the form reuses src/invoices/getting-paid/ and the existing card/label/.error classes; no new _rogo/policy.yaml is owed."
+      ],
+      "riskiestPart": "The form's failure path: the inline error while amount, date and note stay in the fields — and the in-flight submit guard that keeps a double click from recording two payments.",
+      "revisitsRisks": [],
+      "addressesConditions": []
+    },
+    {
+      "id": "closeout",
+      "goal": "The full diff is reviewable: npm test and npm run typecheck pass, every behaviour change has its named case, and the boundary holds — package.json and data/seed.json unchanged, README, CI and _rogo/ untouched, data/db.json never in the diff.",
+      "after": [
+        {
+          "why": "There is no full diff to review until the server half — routes, mutation, tests — has landed; the boundary check has nothing to measure against before it.",
+          "phaseId": "server-core"
+        },
+        {
+          "why": "The typecheck gate covers src/, so the web form, page and api additions must exist before the whole-diff review can pass.",
+          "phaseId": "web-ui"
+        }
+      ],
+      "satisfies": ["R4", "R5"],
+      "beyondCode": [],
+      "riskiestPart": "The checklist.pr-review items that only a finished diff can satisfy: rule.api-change-has-test's named cases beside the route and rule.no-new-dependencies on package.json.",
+      "revisitsRisks": [],
+      "addressesConditions": []
+    }
+  ],
+  "request": {
+    "restated": [
+      "Invoices gain an optional payments list ({ id, amount, paidAt, note? }) plus a derived balance — total minus payments, rounded to cents — and a data/db.json written before this change must still load unchanged, absent meaning no payments.",
+      "A new POST /api/invoices/:id/payments records a payment: amount above 0 and at most the current balance (else 400), drafts refused 409, paidAt defaults to now, 201 with the full read shape.",
+      "GET /api/invoices/:id returns the payments and the balance, status flips to paid once the balance reaches zero, and the list endpoint stays unchanged.",
+      "The detail page lists payments, shows the balance, and offers a Record payment form (amount, date, note) with inline server errors and typed values kept on failure.",
+      "The dashboard outstanding becomes the sum of balances instead of the sum of totals.",
+      "Named API tests for the endpoint live beside the route (R4's four scenarios plus 401), and the change stays inside server/ and src/ with no new dependencies."
+    ]
+  },
+  "thinnestSlice": {
+    "why": [
+      "End to end: an HTTP request is validated, one mutation persists a payment, the read and the dashboard report it — all checked by npm test without any UI or other phase.",
+      "It depends on nothing: no phase precedes it.",
+      "It front-loads the unproven work — the integer-cents guard and flip (sub-cent-rounding-residue), the persist-failure rollback (cond-persist-rollback), and loading pre-change invoices (D5, pre-change-data-file).",
+      "It front-loads the two must_fix wire-shape conditions: note validation (cond-note-validation) and the list projection omitting payments (cond-1 / cond-list-omits-payments).",
+      "The web phase then builds on a stable, tested API, so its integration risk is cheap to find."
+    ],
+    "phaseId": "server-core"
+  },
+  "carriedQuestions": [
+    {
+      "owner": "requester",
+      "blocking": false,
+      "question": "A payment against an invoice whose balance is already 0 — 400 as designed (amount exceeds the remaining balance of 0) or 409? Proceeding on 400."
+    },
+    {
+      "owner": "requester",
+      "blocking": false,
+      "question": "Should a paid invoice with a remaining balance still count as outstanding on the dashboard? Proceeding on no — isOutstanding() and the status vocabulary stay unchanged."
+    },
+    {
+      "owner": "design",
+      "blocking": false,
+      "question": "The note length cap is pinned as 'a few hundred characters' (cond-note-validation) but not to a number the test can assert — proceeding on 500 characters."
+    }
+  ],
+  "designWasSkipped": false
+}

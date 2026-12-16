@@ -1,0 +1,262 @@
+[
+  {
+    "id": "cr5-cr-p4c1-k01",
+    "kind": "failure",
+    "statement": "When ownerMessage fails for a typed user_message in handleClientMessage, the error is caught there and only logged as agent_session.bridge.client_message_failed; it is not rethrown.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "this.ownerMessage(ticketId, message)"
+    },
+    "locators": ["code-review.md:19", "result.json"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "handleClientMessage"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:393 `await this.ownerMessage(ticketId, message);` inside the try opened at :385; the catch at :429-441 warns 'agent_session.bridge.client_message_failed', records inbound.failed and dumps the recorder, with no rethrow"
+  },
+  {
+    "id": "cr5-cr-p4c1-k02",
+    "kind": "failure",
+    "statement": "In recordOwnerTurn a failed transcript append (this.record, which awaits this.log.append) is not caught: the error leaves recordOwnerTurn to its caller.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "this.record(ticketId, body)"
+    },
+    "locators": ["code-review.md:19", "code-review.md:10"],
+    "expected": {
+      "outcome": "propagates",
+      "within": "recordOwnerTurn"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:661-665 recordOwnerTurn `const event = await this.record(ticketId, body);` with no try; :652-657 record returns `await this.log.append(ticketId, draft)` for a non-transient event"
+  },
+  {
+    "id": "cr5-cr-p4c1-k03",
+    "kind": "failure",
+    "statement": "In echoOwnerTurn (the card-answer echo) a failed append of the owner's turn is caught and logged as agent_session.bridge.owner_echo_failed, and not rethrown.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "this.record(ticketId, body)"
+    },
+    "locators": ["code-review.md:8", "code-review.md:21"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "echoOwnerTurn"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:671-679 `try { const event = await this.record(ticketId, body); … } catch (error) { this.loggerFactory().warn({ ticketId, error }, 'agent_session.bridge.owner_echo_failed'); }`"
+  },
+  {
+    "id": "cr5-cr-p4c1-k04",
+    "kind": "failure",
+    "statement": "In handleOwnerMessage a failed owner.text recordOwnerTurn is caught and logged as owner_echo_failed, and the typed text is still sent to the session.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "this.recordOwnerTurn(ticketId, { kind: 'owner.text', … })"
+    },
+    "locators": ["code-review.md:21"],
+    "expected": {
+      "outcome": "caught_logged",
+      "within": "handleOwnerMessage"
+    },
+    "label": false,
+    "confirmedBy": "AgentSessionBridge.ts:575-606 handleOwnerMessage has no try: :598 `await this.recordOwnerTurn(ticketId, { kind: 'owner.text', …` rejects out of it before :605 `await this.orchestrator.sendMessage(…)`; owner_echo_failed is logged only by echoOwnerTurn (:677)"
+  },
+  {
+    "id": "cr5-cr-p4c1-k05",
+    "kind": "failure",
+    "statement": "withOwnerMessageLock chains the next owner message behind the previous one's promise and drops that previous promise's failure with an empty .catch, logging nothing there.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "previous"
+    },
+    "locators": ["code-review.md:11"],
+    "expected": {
+      "outcome": "caught_silent",
+      "within": "withOwnerMessageLock"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:552-557 `const previous = this.ownerMessages.get(ticketId) ?? Promise.resolve(); const current = previous.catch(() => { // The previous caller receives its error; later admission can proceed. }).then(run);`"
+  },
+  {
+    "id": "cr5-cr-p4c1-k06",
+    "kind": "can_throw",
+    "statement": "echoOwnerTurn cannot throw to its caller: an append or emit failure inside it is caught and logged.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "echoOwnerTurn"
+    },
+    "locators": ["code-review.md:8"],
+    "expected": false,
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:671-679 the whole body (record, transport.emit, trackQuestionState) is inside try; the catch only calls loggerFactory().warn"
+  },
+  {
+    "id": "cr5-cr-p4c1-k07",
+    "kind": "can_throw",
+    "statement": "ownerMessage can reject to its caller: a failed owner.text append in handleOwnerMessage propagates through withOwnerMessageLock's await.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "ownerMessage"
+    },
+    "locators": ["code-review.md:10"],
+    "expected": true,
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:544-549 ownerMessage returns withOwnerMessageLock(…handleOwnerMessage…); :559-563 `try { await current; } finally { … }` has no catch; :598 recordOwnerTurn rejects on a failed append (:661-662)"
+  },
+  {
+    "id": "cr5-cr-p4c1-k08",
+    "kind": "can_throw",
+    "statement": "emitSystemStatus can throw to its caller when appending the bridge's session.status event to the transcript fails.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "emitSystemStatus"
+    },
+    "locators": ["AgentSessionBridge.ts:684"],
+    "expected": true,
+    "label": false,
+    "confirmedBy": "AgentSessionBridge.ts:689-699 the record and transport.emit calls are inside try; the catch warns 'agent_session.bridge.status_emit_failed' and does not rethrow"
+  },
+  {
+    "id": "cr5-cr-p4c1-k09",
+    "kind": "reachable",
+    "statement": "recordOwnerTurn is reached when handleClientMessage handles a user_message: handleClientMessage → ownerMessage → withOwnerMessageLock → handleOwnerMessage → recordOwnerTurn.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "recordOwnerTurn"
+    },
+    "locators": ["code-review.md:19"],
+    "expected": {
+      "reachable": true,
+      "from": "handleClientMessage"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:393 `await this.ownerMessage(ticketId, message);`; :548 `this.withOwnerMessageLock(ticketId, () => this.handleOwnerMessage(ticketId, message))`; :583 and :598 `await this.recordOwnerTurn(ticketId, {`"
+  },
+  {
+    "id": "cr5-cr-p4c1-k10",
+    "kind": "reachable",
+    "statement": "echoOwnerTurn is still reached from handleOwnerMessage: a typed owner message is echoed through echoOwnerTurn before it is sent.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "echoOwnerTurn"
+    },
+    "locators": ["code-review.md:21"],
+    "expected": {
+      "reachable": true,
+      "from": "handleOwnerMessage"
+    },
+    "label": false,
+    "confirmedBy": "AgentSessionBridge.ts:575-606 handleOwnerMessage calls only recordOwnerTurn (:583, :598), orchestrator.answerOwnerQuestion, turnFor().next() and orchestrator.sendMessage; echoOwnerTurn's only callers are :400 (owner_answer case of handleClientMessage) and :616 (recordOwnerEvent)"
+  },
+  {
+    "id": "cr5-cr-p4c1-k11",
+    "kind": "reachable",
+    "statement": "AgentSessionBridge.nextDocumentRevision is dead code: nothing in the repository calls it.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "nextDocumentRevision"
+    },
+    "locators": ["AgentSessionBridge.ts:622"],
+    "expected": {
+      "reachable": false
+    },
+    "label": true,
+    "confirmedBy": "`git grep -nF nextDocumentRevision c4e8c411` matches only its declaration at AgentSessionBridge.ts:622 (no caller in apps/, packages/ or scripts/, tests included)"
+  },
+  {
+    "id": "cr5-cr-p4c1-k12",
+    "kind": "reachable",
+    "statement": "AgentSessionBridge.pendingQuestionBatchFor is called outside its own file (the scripted-owner harness and diagnostics read it).",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "pendingQuestionBatchFor"
+    },
+    "locators": ["AgentSessionBridge.ts:270-273"],
+    "expected": {
+      "reachable": true
+    },
+    "label": false,
+    "confirmedBy": "`git grep -nF pendingQuestionBatchFor c4e8c411` matches only its declaration at AgentSessionBridge.ts:273; the comment at :270-272 names callers that do not exist"
+  },
+  {
+    "id": "cr5-cr-p4c1-k13",
+    "kind": "reachable",
+    "statement": "AgentSessionBridge.recordOwnerEvent is reached in production: SessionHost.emit (HostedSessions.emit) goes through the attached relay's recordOwnerEvent.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "recordOwnerEvent"
+    },
+    "locators": ["AgentSessionBridge.ts:615"],
+    "expected": {
+      "reachable": true
+    },
+    "label": true,
+    "confirmedBy": "HostedSessions.ts:248-254 emit → `await this.relay.recordOwnerEvent(key, event);`; setupRealtime.ts:75 `hosted?.attachRelay(bridge);`; TargetChatService.ts:157 `await this.deps.host().emit(conversation.sessionKey, {`"
+  },
+  {
+    "id": "cr5-cr-p4c1-k14",
+    "kind": "retention",
+    "statement": "When a ticket's relay detaches, the bridge removes that ticket's turn clock from turnClocks.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "turnClocks"
+    },
+    "locators": ["AgentSessionBridge.ts:445-449"],
+    "expected": {
+      "retained": false,
+      "after": "the ticket's relay detaches (terminal status, relay failure or idle park)"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:453-463 detach: `this.turnClocks.delete(ticketId);` (:458); detach is called at :249, :367 and :536"
+  },
+  {
+    "id": "cr5-cr-p4c1-k15",
+    "kind": "retention",
+    "statement": "When the owner.text append fails in handleOwnerMessage, the turn cursor that was advanced for it stays advanced in turnClocks; nothing rolls it back.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "turnClocks"
+    },
+    "locators": ["code-review.md:29", "code-review.md:30"],
+    "expected": {
+      "retained": true,
+      "after": "an owner.text append fails in handleOwnerMessage"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:597 `this.turnFor(ticketId).next();` runs before :598 `await this.recordOwnerTurn(…)`; session-event-envelope.ts:29-33 next() does `this.turn += 1; this.id = …` unconditionally; :575-606 has no catch or rollback"
+  },
+  {
+    "id": "cr5-cr-p4c1-k16",
+    "kind": "retention",
+    "statement": "A ticket's relay stays attached (its entry in attached is kept) when the viewer's socket merely disconnects; only a terminal relay, a relay failure or an idle park detaches it.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "attached"
+    },
+    "locators": ["AgentSessionBridge.ts:449-452"],
+    "expected": {
+      "retained": true,
+      "after": "the client's socket disconnects"
+    },
+    "label": true,
+    "confirmedBy": "AgentSessionBridge.ts:456 `this.attached.delete(ticketId)` is only in detach(), which is private and called only at :249 (relay_unhandled), :367 (relay finally) and :536 (idle park); comment :449-452 'a socket merely disconnecting does NOT reach here'"
+  },
+  {
+    "id": "cr5-cr-p4c1-k17",
+    "kind": "retention",
+    "statement": "The ticket's correlation id is kept in correlationIds after its relay detaches, so a later inbound message still logs under it.",
+    "subject": {
+      "path": "apps/api/src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.ts",
+      "symbol": "correlationIds"
+    },
+    "locators": ["AgentSessionBridge.ts:166-168"],
+    "expected": {
+      "retained": true,
+      "after": "the ticket's relay detaches"
+    },
+    "label": false,
+    "confirmedBy": "AgentSessionBridge.ts:459 detach(): `this.correlationIds.delete(ticketId);`"
+  }
+]

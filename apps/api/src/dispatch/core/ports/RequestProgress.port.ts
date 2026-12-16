@@ -1,0 +1,35 @@
+import type { SiteStation, SiteStatus, SiteWorkflow } from '@rogo/site-api';
+
+export interface ProgressRequest {
+  id: string;
+  kind: 'request' | 'bug' | 'idea';
+  state: 'todo' | 'in_progress' | 'done' | 'canceled' | null;
+  title: string;
+  changedAt: string;
+  changeRequestIds: readonly string[];
+  question?: 'you' | 'delivery';
+}
+
+export interface RequestProgress {
+  statusOf(
+    customerId: string,
+    requests: readonly ProgressRequest[],
+  ): Promise<Map<string, SiteStatus>>;
+  workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow>;
+  stations(): SiteStation[];
+}
+
+let implementation: RequestProgress | undefined;
+
+export function registerRequestProgress(port: RequestProgress): void {
+  implementation = port;
+}
+
+export function getRequestProgress(): RequestProgress {
+  if (!implementation) throw new Error('RequestProgress not wired');
+  return implementation;
+}
+
+export function resetRequestProgress(): void {
+  implementation = undefined;
+}

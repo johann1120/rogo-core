@@ -803,10 +803,15 @@ verify() {
   # `--redeliver`: a delivery that failed while this very deploy had the api
   # down is a 502 that says nothing about the App. The check redelivers it once
   # and judges the redelivery (a duplicate push is a no-op in the handler).
-  if out="$(docker compose exec -T -u node -e NODE_OPTIONS= "$ROGO_API_SERVICE" \
-      pnpm --filter @rogo/api exec tsx scripts/check-github-webhook.ts --expect-url "$WEBHOOK_URL" --redeliver 2>&1)"; then :; else webhook=FAIL; fi
-  webhook_why="$(printf '%s\n' "$out" | sed -n 's/^webhook: //p' | tail -n 1)"
-  [ -n "$webhook_why" ] || webhook_why="the check gave no reason; its last lines: $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ')"
+  if [ "$(env_key ROGO_WEBHOOK)" = off ]; then
+    webhook=off
+    webhook_why="ROGO_WEBHOOK=off: this environment receives no webhooks; the reconciler reads GitHub"
+  else
+    if out="$(docker compose exec -T -u node -e NODE_OPTIONS= "$ROGO_API_SERVICE" \
+        pnpm --filter @rogo/api exec tsx scripts/check-github-webhook.ts --expect-url "$WEBHOOK_URL" --redeliver 2>&1)"; then :; else webhook=FAIL; fi
+    webhook_why="$(printf '%s\n' "$out" | sed -n 's/^webhook: //p' | tail -n 1)"
+    [ -n "$webhook_why" ] || webhook_why="the check gave no reason; its last lines: $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ')"
+  fi
 
   # What an authed route answers with no token, which is a statement about the
   # stack actually running rather than about the config: 401 on prod, where
@@ -840,7 +845,7 @@ verify() {
   [ -n "$models_why" ] || models_why="the check gave no reason; its last lines: $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ')"
 
   local verdict=PASS
-  if [ "$stack" != ok ] || [ "$webhook" != ok ] || [ "$auth" != ok ] || [ "$models" = FAIL ]; then verdict=FAIL; fi
+  if [ "$stack" != ok ] || { [ "$webhook" != ok ] && [ "$webhook" != off ]; } || [ "$auth" != ok ] || [ "$models" = FAIL ]; then verdict=FAIL; fi
   echo "rogo: verify $verdict" >&2
   printf 'rogo:   %-8s %-4s  %s\n' \
     stack "$stack" "$stack_why" \

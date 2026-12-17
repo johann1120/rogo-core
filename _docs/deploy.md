@@ -1621,7 +1621,8 @@ Core is its own product on the box: `~/_source/shyfox/rogo-core/` with `_prod/.e
 (mode 600), the box checkout `_repos/rogo-core` and the deploy checkout
 `_repos/rogo-core-prod`. Deploy with `_repos/rogo-core/scripts/deploy shyfox/rogo-core prod`.
 The operator UI is tailnet only: `tailscale serve --bg --https=4444 http://127.0.0.1:19500`.
-Core has no funnel; the reconciler reads GitHub on its interval.
+Core has no funnel; the reconciler reads GitHub on its interval. `ROGO_WEBHOOK=off` in
+`_prod/.env` says so to verify, which then reports the webhook as off instead of checking it.
 
 Issue the site certificates on the operator's machine with `scripts/site-pki.sh <dir> server
 rogo-core-site.tail1bf17.ts.net` and `scripts/site-pki.sh <dir> client <site>`. The CA key

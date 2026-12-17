@@ -256,3 +256,73 @@ describe('the work-list settings', () => {
     expect(bad.body).toEqual({ error: { code: 'INVALID', message: expect.any(String) } });
   });
 });
+
+describe('the work-list density', () => {
+  it('keeps condensed and leaves it out when never chosen', async () => {
+    const f = await siteFixture();
+    const { headers } = await f.person('ada@example.com', 'viewer');
+    const http = request(f.app);
+    const list = { areaIds: [], groupBy: 'area', status: 'label', owner: 'everyone' };
+    const condensed = { ...list, density: 'condensed' };
+    await http.put(path(productId)).set(headers).send(condensed).expect(200, { data: condensed });
+    await http.get(path(productId)).set(headers).expect(200, { data: condensed });
+    await http
+      .put(path(productId))
+      .set(headers)
+      .send({ ...list, density: 'tight' })
+      .expect(400);
+  });
+});
+
+const CONVERSATION = '/site/v1/me/settings/conversation';
+
+describe('the conversation settings', () => {
+  const defaults = {
+    placement: 'panels',
+    panels: { nav: { open: true, width: 260 }, dock: { open: true, width: 400 } },
+  };
+  const bar = {
+    placement: 'bar',
+    panels: { nav: { open: false, width: 240 }, dock: { open: true, width: 520 } },
+  };
+
+  it('follows the person across places, and no one else', async () => {
+    const f = await siteFixture();
+    const ada = await f.person('ada@example.com', 'viewer');
+    const grace = await f.person('grace@example.com', 'viewer');
+    const http = request(f.app);
+    await http.get(CONVERSATION).set(ada.headers).expect(200, { data: defaults });
+    await http.put(CONVERSATION).set(ada.headers).send(bar).expect(200, { data: bar });
+    await http.get(CONVERSATION).set(ada.headers).expect(200, { data: bar });
+    await http.get(CONVERSATION).set(grace.headers).expect(200, { data: defaults });
+    await http
+      .put(CONVERSATION)
+      .set(ada.headers)
+      .send({ ...bar, placement: 'full' })
+      .expect(200);
+    expect((await http.get(CONVERSATION).set(ada.headers)).body.data.placement).toBe('full');
+  });
+
+  it('remembers where the conversation window was', async () => {
+    const f = await siteFixture();
+    const ada = await f.person('ada@example.com', 'viewer');
+    const http = request(f.app);
+    const windowed = { ...bar, window: { width: 480, height: 720, left: -1200, top: 40 } };
+    await http.put(CONVERSATION).set(ada.headers).send(windowed).expect(200, { data: windowed });
+    await http.get(CONVERSATION).set(ada.headers).expect(200, { data: windowed });
+  });
+
+  it.each([
+    ['a placement that is not one', { ...bar, placement: 'window' }],
+    ['a panel too narrow', { ...bar, panels: { ...bar.panels, dock: { open: true, width: 20 } } }],
+    ['no panels', { placement: 'bar' }],
+    ['a window too small', { ...bar, window: { width: 20, height: 720, left: 0, top: 0 } }],
+    ['a window without a position', { ...bar, window: { width: 480, height: 720 } }],
+  ])('refuses %s', async (_, body) => {
+    const f = await siteFixture();
+    const { headers } = await f.person('ada@example.com', 'viewer');
+    const refused = await request(f.app).put(CONVERSATION).set(headers).send(body).expect(400);
+    expect(refused.body).toEqual({ error: { code: 'INVALID', message: expect.any(String) } });
+    await request(f.app).get(CONVERSATION).set(headers).expect(200, { data: defaults });
+  });
+});

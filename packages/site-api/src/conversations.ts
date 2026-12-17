@@ -1,9 +1,49 @@
 import { z } from 'zod';
 import { knownOnly } from './known.js';
+import { siteFileSchema } from './requests.js';
 import { sitePlaceQuerySchema } from './settings.js';
 
 export const SITE_MESSAGE_MAX = 20_000;
 export const SITE_CONVERSATION_EVENTS_PAGE = 200;
+
+export const SITE_MESSAGE_FILES_MAX = 10;
+export const SITE_AGENT_FILE_MAX_BYTES = 1024 * 1024;
+
+export const siteAgentFileFormatSchema = z.enum(['markdown', 'csv']);
+export type SiteAgentFileFormat = z.infer<typeof siteAgentFileFormatSchema>;
+
+export const siteAgentFileSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  format: siteAgentFileFormatSchema,
+  version: z.number().int().positive(),
+  bytes: z.number().int().nonnegative(),
+});
+export type SiteAgentFile = z.infer<typeof siteAgentFileSchema>;
+
+export const siteConversationFileSchema = siteAgentFileSchema.extend({
+  at: z.string(),
+  versions: z.array(
+    z.object({
+      id: z.string(),
+      version: z.number().int().positive(),
+      bytes: z.number().int().nonnegative(),
+      at: z.string(),
+    }),
+  ),
+});
+export type SiteConversationFile = z.infer<typeof siteConversationFileSchema>;
+
+export const siteConversationFilesReplySchema = z.object({
+  data: z.object({ files: z.array(siteConversationFileSchema) }),
+});
+
+export const siteConversationUploadQuerySchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  contentType: z.string().min(1).max(120),
+});
+export type SiteConversationUploadQuery = z.infer<typeof siteConversationUploadQuerySchema>;
 
 export const siteConversationSubjectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('product') }),
@@ -27,6 +67,7 @@ export const siteConversationSchema = z.object({
   state: siteConversationStateSchema,
   startedAt: z.string(),
   lastActivityAt: z.string(),
+  current: z.boolean().optional(),
 });
 export type SiteConversation = z.infer<typeof siteConversationSchema>;
 
@@ -98,11 +139,16 @@ export const siteConversationEventSchema = z.discriminatedUnion('type', [
     id: z.string(),
     text: z.string(),
     clientId: z.string().optional(),
+    viewing: z.array(z.string()).optional(),
+    files: z.array(siteFileSchema).optional(),
   }),
   z.object({
     ...placed,
     type: z.literal('answer'),
     comparison: comparison.optional(),
+    summarised: z.object({ upToSeq: z.number().int().nonnegative() }).optional(),
+    file: siteAgentFileSchema.optional(),
+    notAnswered: z.literal(true).optional(),
     id: z.string(),
     text: z.string(),
   }),
@@ -150,13 +196,33 @@ export const siteConversationOpenBodySchema = z.object({ subject: siteConversati
 export type SiteConversationOpenBody = z.infer<typeof siteConversationOpenBodySchema>;
 
 export const siteConversationReplySchema = z.object({ data: siteConversationSchema });
-export const siteConversationsReplySchema = z.object({
-  data: z.object({ conversations: z.array(siteConversationSchema) }),
+export const SITE_CONVERSATIONS_PAGE = 50;
+export const siteConversationsQuerySchema = sitePlaceQuerySchema.extend({
+  before: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,400}$/)
+    .optional(),
 });
+export type SiteConversationsQuery = z.infer<typeof siteConversationsQuerySchema>;
+export const siteConversationsReplySchema = z.object({
+  data: z.object({
+    conversations: z.array(siteConversationSchema),
+    older: z.string().nullable().optional(),
+  }),
+});
+
+export const SITE_VIEWING_MAX = 3;
+export const siteViewingSchema = z.object({
+  kind: z.enum(['area', 'request']),
+  id: z.string().min(1).max(100),
+});
+export type SiteViewing = z.infer<typeof siteViewingSchema>;
 
 export const siteMessageBodySchema = z.object({
   clientId: z.string().min(1).max(100),
   text: z.string().trim().min(1).max(SITE_MESSAGE_MAX),
+  viewing: z.array(siteViewingSchema).max(SITE_VIEWING_MAX).optional(),
+  fileIds: z.array(z.uuid()).max(SITE_MESSAGE_FILES_MAX).optional(),
 });
 export type SiteMessageBody = z.infer<typeof siteMessageBodySchema>;
 

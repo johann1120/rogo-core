@@ -18,6 +18,8 @@
 //   customer's — read with Read, Grep and Glob, nothing else.
 
 import { wireframeViewSchema } from '@rogo/api-schemas';
+import { z } from 'zod';
+import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import { sessionSubjectPlace } from '../ports/ConversationAccess.port.js';
 import type {
@@ -25,12 +27,26 @@ import type {
   ConversationScope,
   PurposeAccess,
 } from '../ports/ConversationPurposes.port.js';
-import type { ConversationView } from '../ports/Conversations.port.js';
+import {
+  ConversationRefusedError,
+  type ConversationView,
+  type DeliverInput,
+  type HeldMessage,
+} from '../ports/Conversations.port.js';
 import type { AskService } from './AskService.js';
 import { askAccessPolicy } from './access-policy.js';
 import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature.js';
 import { personTools } from './person-tools.js';
-import { SITE_COMPARISON_EVENT, SITE_IMAGE_EVENT, siteImagePayloadSchema } from './site-filter.js';
+import { filesBlock, findSiteFiles, SiteFileRefused } from './site-files.js';
+import {
+  SITE_COMPARISON_EVENT,
+  SITE_FILE_EVENT,
+  SITE_IMAGE_EVENT,
+  SITE_SUMMARISED_EVENT,
+  siteFilePayloadSchema,
+  siteImagePayloadSchema,
+} from './site-filter.js';
+import { siteSummarisedPayloadSchema } from './site-primer.js';
 import { type AskStarts, askRefOf } from './starts.js';
 
 // 12's purpose rules: open and write `work.edit`; read and join the kind's permission (`cr.view`
@@ -56,7 +72,41 @@ export function assistAccess(starts: AskStarts): PurposeAccess {
   };
 }
 
-export function buildAssistPurpose(service: AskService): ConversationPurpose {
+export const assistContextSchema = z
+  .object({
+    viewing: z
+      .array(
+        z.object({
+          kind: z.enum(['area', 'request']),
+          id: z.string().min(1),
+          label: z.string().min(1).max(300),
+        }),
+      )
+      .max(3)
+      .optional(),
+  })
+  .optional();
+export type AssistContext = z.infer<typeof assistContextSchema>;
+
+export function viewingBlock(labels: readonly string[]): string {
+  return [
+    '<viewing>',
+    'What the person has open as they write:',
+    ...labels.map((label) => `- ${label}`),
+    '</viewing>',
+  ].join('\n');
+}
+
+function turnLabels(input: DeliverInput<AssistContext> | HeldMessage): readonly string[] {
+  if ('contextLabels' in input) return input.contextLabels ?? [];
+  return 'context' in input ? labelsOf(input.context) : [];
+}
+
+function labelsOf(context: AssistContext): string[] {
+  return context?.viewing?.map((entry) => entry.label) ?? [];
+}
+
+export function buildAssistPurpose(service: AskService): ConversationPurpose<AssistContext> {
   return {
     id: ASSIST_PURPOSE,
     keyPrefix: ASSIST_FEATURE,
@@ -69,11 +119,37 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose {
     events: {
       [SITE_COMPARISON_EVENT]: wireframeViewSchema,
       [SITE_IMAGE_EVENT]: siteImagePayloadSchema,
+      [SITE_SUMMARISED_EVENT]: siteSummarisedPayloadSchema,
+      [SITE_FILE_EVENT]: siteFilePayloadSchema,
     },
     defaultPriority: 'next',
     // The words as they are, the current time before them; the echo, written before this, stays
     // the person's own words.
-    turnText: (_conv, input) => Promise.resolve(service.timed(input.text)),
+    contextSchema: assistContextSchema,
+    contextLabels: labelsOf,
+    accept: async (conv, input) => {
+      const ids = input.attachmentIds ?? [];
+      const files = findSiteFiles();
+      if (askSiteOf(conv.ref) === null || ids.length === 0 || files === undefined) return;
+      try {
+        await files.accept(conv, input.by, ids);
+      } catch (error) {
+        if (error instanceof SiteFileRefused)
+          throw new ConversationRefusedError('NOT_FOUND', 'Not found.', 404);
+        throw error;
+      }
+    },
+    turnText: async (conv, input) => {
+      const timed = service.timed(input.text);
+      if (askSiteOf(conv.ref) === null) return timed;
+      const labels = turnLabels(input);
+      const files = (await findSiteFiles()?.named(input.attachmentIds ?? [])) ?? [];
+      return [
+        ...(labels.length > 0 ? [viewingBlock(labels)] : []),
+        ...(files.length > 0 ? [filesBlock(files)] : []),
+        timed,
+      ].join('\n');
+    },
     reopen: (conv, firstMessage, by) => service.reopen(conv.id, firstMessage, by),
   };
 }

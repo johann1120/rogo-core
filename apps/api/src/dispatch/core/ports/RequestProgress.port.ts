@@ -15,6 +15,12 @@ export interface ProgressRequest extends ProgressPart {
   parts?: readonly ProgressPart[];
 }
 
+export interface RequestFunctionalArea {
+  projectId: string;
+  repositoryId: string;
+  id: string;
+}
+
 export interface RequestProgress {
   statusOf(
     customerId: string,
@@ -22,6 +28,10 @@ export interface RequestProgress {
   ): Promise<Map<string, SiteStatus>>;
   workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow>;
   stations(): SiteStation[];
+  functionalAreasOf(
+    customerId: string,
+    requests: readonly ProgressRequest[],
+  ): Promise<Map<string, RequestFunctionalArea[]>>;
 }
 
 let implementation: RequestProgress | undefined;

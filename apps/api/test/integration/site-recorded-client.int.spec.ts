@@ -191,8 +191,8 @@ describe('the client recorded on 2026-12-15 against today’s Core', () => {
         { method: 'POST', path: '/products/:productId/conversations', reply: null },
         { params: { productId }, body: { subject } },
       );
-    await open({ kind: 'product' });
-    const limited = await refusal(open({ kind: 'request', id: w.itemId }));
+    await open({ kind: 'request', id: w.itemId });
+    const limited = await refusal(open({ kind: 'area', id: w.areaId }));
     expect(limited).toMatchObject({ code: 'LIMIT_REACHED', status: 429 });
     expect(limited.reason).toEqual(expect.any(String));
   });

@@ -92,6 +92,13 @@ export interface SiteUpload extends SiteFileInput {
   data: Uint8Array<ArrayBuffer>;
 }
 
+export interface SiteConversationUpload {
+  params: { productId: string };
+  query: { name: string; contentType: string };
+  data: Uint8Array<ArrayBuffer>;
+  signal?: AbortSignal;
+}
+
 async function download(options: SiteApiOptions, input: SiteFileInput) {
   const reply = await request(options, SITE_ROUTES.file, input);
   const disposition = reply.headers.get('content-disposition');
@@ -139,6 +146,12 @@ export function createSiteApi(options: SiteApiOptions) {
     call,
     upload: async (input: SiteUpload) => {
       const route = SITE_ROUTES.addFile;
+      const reply = await request(options, route, input, input.data, 'application/octet-stream');
+      const parsed = await parseReply(route, reply);
+      return parsed.data;
+    },
+    uploadToConversation: async (input: SiteConversationUpload) => {
+      const route = SITE_ROUTES.uploadConversationFile;
       const reply = await request(options, route, input, input.data, 'application/octet-stream');
       const parsed = await parseReply(route, reply);
       return parsed.data;

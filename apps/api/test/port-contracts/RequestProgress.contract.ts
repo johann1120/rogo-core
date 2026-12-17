@@ -35,5 +35,19 @@ export function describeRequestProgress(name: string, setup: () => RequestProgre
         progress.stations().map((s) => s.id),
       );
     });
+
+    it('answers every asked request with its functional areas, empty when none', async () => {
+      const progress = setup();
+      const request: ProgressRequest = {
+        id: randomUUID(),
+        kind: 'request',
+        state: 'todo',
+        title: 'Import',
+        changedAt: '2026-12-15T12:00:00.000Z',
+        changeRequestIds: [],
+      };
+      const found = await progress.functionalAreasOf(randomUUID(), [request]);
+      expect(found.get(request.id)).toEqual([]);
+    });
   });
 }

@@ -42,6 +42,15 @@ export class FakeWorkItemNoteStore implements IWorkItemNoteStore {
     );
   }
 
+  remove(customerId: string, workItemId: string, noteId: string): Promise<WorkItemNote | null> {
+    const at = this.notes.findIndex(
+      (row) => row.customerId === customerId && row.workItemId === workItemId && row.id === noteId,
+    );
+    if (at === -1) return Promise.resolve(null);
+    const [removed] = this.notes.splice(at, 1);
+    return Promise.resolve(removed === undefined ? null : this.copy(removed));
+  }
+
   private copy({ opId: _opId, ...note }: WorkItemNote & { opId: string }): WorkItemNote {
     return structuredClone(note);
   }

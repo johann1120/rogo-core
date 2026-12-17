@@ -193,7 +193,7 @@ export class HostedSessions implements SessionHost {
   async open(
     input: OpenHostedSessionInput,
     hooks?: HostedSessionHooks,
-  ): Promise<{ sessionId: string; session: AgentSession }> {
+  ): Promise<{ sessionId: string; session: AgentSession; resumed: boolean }> {
     // Before the lease: a re-open in this process is refused at once (intended change 8).
     this.assertCanOpen(input.key);
     this.opening.add(input.key);
@@ -209,7 +209,7 @@ export class HostedSessions implements SessionHost {
   private async openHeld(
     input: OpenHostedSessionInput,
     hooks?: HostedSessionHooks,
-  ): Promise<{ sessionId: string; session: AgentSession }> {
+  ): Promise<{ sessionId: string; session: AgentSession; resumed: boolean }> {
     const { key, owner } = input;
     const runner = getSessionRunner(input.harness);
     const timings = this.timings();
@@ -223,12 +223,14 @@ export class HostedSessions implements SessionHost {
     });
     let session: AgentSession;
     let maxBudgetUsd: number | undefined;
+    let resumed = false;
     try {
       // A row that cannot be read refuses the open (intended change 6): the anchor is what keeps
       // two transcripts from splitting, and a guess is no anchor.
       const row = await this.store().get(key);
       const forked = await this.forkSourceOf(input, row);
       const resume = forked?.providerSessionId ?? this.resumeFor(input, row);
+      resumed = resume !== undefined;
       if (resume !== undefined) {
         const from = forked ?? row;
         emitSessionResumed(ownerSubject(owner), {
@@ -310,7 +312,7 @@ export class HostedSessions implements SessionHost {
     if (owner.kind === 'feature') {
       this.relay?.attach(key, input.params.correlationId ?? key);
     }
-    return { sessionId: session.id, session };
+    return { sessionId: session.id, session, resumed };
   }
 
   // The session a fork open copies (`input.fork`): the source key's anchored row, while this key

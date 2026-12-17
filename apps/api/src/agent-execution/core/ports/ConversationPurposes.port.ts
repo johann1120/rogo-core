@@ -86,6 +86,7 @@ export interface ConversationPurpose<Context = unknown, Accepted = unknown> {
   access: PurposeAccess;
   // The REST `context` (target chat: the form's state and descriptor).
   contextSchema?: ZodType<Context>;
+  contextLabels?(context: Context): string[];
   // 'next' = queued behind the turn in progress (target chat).
   defaultPriority?: 'now' | 'next';
   // Its own checks and records, before any echo; throws `ConversationRefusedError` to refuse.

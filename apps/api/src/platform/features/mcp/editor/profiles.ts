@@ -59,8 +59,8 @@ export const EDITOR_PROFILES = {
   },
   prod: {
     env: 'prod',
-    apiUrl: 'https://rogo-core.invalid',
-    webUrl: 'https://rogo-core.invalid',
+    apiUrl: 'https://mac03.tail1bf17.ts.net:4444',
+    webUrl: 'https://mac03.tail1bf17.ts.net:4444',
     auth: { mode: 'device' },
   },
   // The isolated e2e stack (`docker-compose.e2e.yml`): what the bridge's own e2e spec reads.

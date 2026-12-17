@@ -104,6 +104,11 @@ port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tra
    belongs to links it in its own write path. An owner that goes unlinks its files.
    - A work item's save links the files it names in its own transaction.
    - A conversation links a message's files when it records the message.
+   - The site conversation links each file a message names under a `site_message` owner, and each
+     version the agent makes under a `site_agent_file` owner; the owner id is derived from the
+     conversation and the file (`messageFileOwner`, `agentFileOwner`), so "is this file in this
+     conversation" is one owner check and every version of an agent file stays its own file.
+     These owners are private to the conversation: a subject's customer is never read from them.
    - A link checks the file is of the owner's customer, and is idempotent.
    - Product subject add/remove/move routes call `SubjectAttachmentService`, validate both owners,
      enforce the destination limit and persist an idempotent outbox operation. Supported subject

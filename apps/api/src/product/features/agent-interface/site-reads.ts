@@ -111,4 +111,29 @@ async function startOf(
   return kind === null ? null : { kind, subjectId: subject.id };
 }
 
-export const siteAskReads: SiteAskReads = { tools: () => READS, startOf };
+async function labelOf(
+  place: SiteAskPlace,
+  personId: string,
+  subject: SiteAskSubject,
+): Promise<string | null> {
+  if (subject.kind === 'product') return null;
+  if (subject.kind === 'area') {
+    const areas = await getProductReadService().siteAreas(place);
+    const byId = new Map(areas.map((area) => [area.id, area]));
+    const path: string[] = [];
+    const seen = new Set<string>();
+    for (let at = byId.get(subject.id); at !== undefined && !seen.has(at.id); ) {
+      seen.add(at.id);
+      path.unshift(at.name);
+      at = at.parentId === null ? undefined : byId.get(at.parentId);
+    }
+    return path.length === 0 ? null : `Area ${path.join(' › ')}`;
+  }
+  const found = await getSiteRequests().one(place, personId, subject.id);
+  if (found === null) return null;
+  return found.number === null
+    ? `Request ${found.title}`
+    : `Request ${found.number} ${found.title}`;
+}
+
+export const siteAskReads: SiteAskReads = { tools: () => READS, startOf, labelOf };

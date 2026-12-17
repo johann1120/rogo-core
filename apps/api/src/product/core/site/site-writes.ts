@@ -75,15 +75,20 @@ export interface SiteWritesDeps {
   work: () => Pick<ProductWorkService, 'create'>;
   captureIdea: (input: IdeaCapture) => Promise<Idea>;
   captureNote: (input: NoteCapture) => Promise<Note>;
+  removeNote: (
+    input: Omit<NoteCapture, 'body' | 'fileIds'> & { noteId: string },
+  ) => Promise<{ text: string } | 'gone' | null>;
   requestWrites: () => RequestWrites;
   areas: () => Pick<AreaService, 'create' | 'rename' | 'reparent' | 'archive'>;
   siteAreas: (place: SiteWorkPlace) => Promise<SiteArea[]>;
   attachments: () => Pick<Attachments, 'upload' | 'ofOwner'>;
-  subjectFiles: () => Pick<SubjectAttachmentService, 'add'>;
+  subjectFiles: () => Pick<SubjectAttachmentService, 'add' | 'remove'>;
   authors: () => RecordedAuthors;
 }
 
 const notFound = () => new SiteWriteRefused('NOT_FOUND');
+
+export type SiteFileTarget = { kind: 'request'; id: string } | { kind: 'area'; id: string };
 
 export function siteOpId(by: SiteWriter, opId: string): string {
   return `s:${by.siteId}:${by.personId}:${opId}`;
@@ -318,6 +323,97 @@ export class SiteWrites {
       for (const predecessor of earlier)
         if (!(await this.deps.requestWrites().putAfter(scope, member, predecessor, by.actor)))
           throw notFound();
+  }
+
+  private async ownerOf(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    to: SiteFileTarget,
+  ): Promise<{ kind: 'work_item' | 'idea' | 'area'; id: string; label: string }> {
+    if (to.kind === 'area') {
+      const area = await this.area(place, to.id);
+      return { kind: 'area', id: area.id, label: area.name };
+    }
+    const found = await this.detail(place, by, to.id);
+    return { kind: found.kind === 'idea' ? 'idea' : 'work_item', id: found.id, label: found.title };
+  }
+
+  async attachFile(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    to: SiteFileTarget,
+    fileId: string,
+    opId: string,
+  ): Promise<{ added: boolean }> {
+    const owner = await this.ownerOf(place, by, to);
+    const held = await this.deps.attachments().ofOwner({ kind: owner.kind, id: owner.id });
+    if (held.some((file) => file.id === fileId)) return { added: false };
+    if (owner.kind === 'work_item') {
+      if (
+        !(await this.deps.requestWrites().linkFile(await this.scope(place, by), owner.id, fileId))
+      )
+        throw notFound();
+      return { added: true };
+    }
+    await this.deps.subjectFiles().add({
+      ...this.write(place, by, opId),
+      subject: { kind: owner.kind, id: owner.id },
+      fileId,
+    });
+    return { added: true };
+  }
+
+  async detachFile(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    to: SiteFileTarget,
+    fileId: string,
+    opId: string,
+  ): Promise<void> {
+    const owner = await this.ownerOf(place, by, to);
+    if (owner.kind === 'work_item') {
+      if (
+        !(await this.deps.requestWrites().unlinkFile(await this.scope(place, by), owner.id, fileId))
+      )
+        throw notFound();
+      return;
+    }
+    const held = await this.deps.attachments().ofOwner({ kind: owner.kind, id: owner.id });
+    if (!held.some((file) => file.id === fileId)) return;
+    await this.deps.subjectFiles().remove({
+      ...this.write(place, by, opId),
+      subject: { kind: owner.kind, id: owner.id },
+      fileId,
+    });
+  }
+
+  async removeNote(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    noteId: string,
+    opId: string,
+  ): Promise<{ text: string } | null> {
+    const found = await this.detail(place, by, id);
+    const removed =
+      found.kind === 'idea'
+        ? await this.deps.removeNote({
+            customerId: place.customerId,
+            opId: siteOpId(by, opId),
+            by: by.actor.sub,
+            subject: { kind: 'idea', id: found.id },
+            noteId,
+          })
+        : await this.deps
+            .requestWrites()
+            .removeNote(await this.scope(place, by), found.id, by.actor, noteId);
+    if (removed === null) throw notFound();
+    return removed === 'gone' ? null : removed;
+  }
+
+  async targetLabel(place: SiteWorkPlace, by: SiteWriter, to: SiteFileTarget): Promise<string> {
+    const owner = await this.ownerOf(place, by, to);
+    return owner.kind === 'area' ? `the area ${owner.label}` : `the request ${owner.label}`;
   }
 
   private async area(place: SiteWorkPlace, id: string): Promise<SiteArea> {

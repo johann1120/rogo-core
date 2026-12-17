@@ -16,6 +16,7 @@ import {
   type InFlightSnapshot,
   ProductProgress,
 } from '../../src/dispatch/core/product-progress/ProductProgress.js';
+import { componentKey } from '../../src/product/core/site/site-functional-areas.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import type { FakeWorkItemStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemStore.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
@@ -32,6 +33,7 @@ interface Rig {
   snapshot: InFlightSnapshot;
   histories: FakeFinishedActivities;
   releases: FakeCustomerReleaseAnswers;
+  repositories: { id: string; projectId: string }[];
 }
 
 function rig(): Rig {
@@ -39,12 +41,15 @@ function rig(): Rig {
     snapshot: { items: [], holding: false, unreadable: [] },
     histories: new FakeFinishedActivities(),
     releases: new FakeCustomerReleaseAnswers(),
+    repositories: [],
   };
   registerRequestProgress(
     new ProductProgress({
       inFlight: () => Promise.resolve(made.snapshot),
       finished: () => made.histories,
       releases: () => made.releases,
+      changedAreas: () => Promise.resolve(new Map()),
+      repositories: () => Promise.resolve(made.repositories),
     }),
   );
   return made;
@@ -363,6 +368,8 @@ describe('the status of a request row', () => {
         inFlight: () => Promise.reject(new Error('down')),
         finished: () => new FakeFinishedActivities(),
         releases: () => new FakeCustomerReleaseAnswers(),
+        changedAreas: () => Promise.resolve(new Map()),
+        repositories: () => Promise.resolve([]),
       }),
     );
     const ada = await f.person('ada@example.com', 'viewer');
@@ -374,5 +381,40 @@ describe('the status of a request row', () => {
     expect((one.body as { data: { status: unknown } }).data.status).toMatchObject({
       upToDate: false,
     });
+  });
+});
+
+describe('GET /site/v1/products/{id}/requests — components', () => {
+  it('gives each request its functional areas as components, empty until determined', async () => {
+    const f = await siteFixture();
+    const made = rig();
+    made.repositories = [{ id: repositoryId, projectId }];
+    const ada = await f.person('ada@example.com', 'viewer');
+    const determined = await linked('Export');
+    const undetermined = await linked('Import');
+    made.snapshot = {
+      items: [
+        {
+          ...building(determined.changeRequestId),
+          repositoryId,
+          areas: { declared: ['billing'], changed: [], unclaimed: 0, designed: ['ledger'] },
+        },
+        {
+          ...building(undetermined.changeRequestId),
+          repositoryId,
+          areas: { declared: [], changed: [], unclaimed: 0 },
+        },
+      ],
+      holding: false,
+      unreadable: [],
+    };
+    const reply = await request(f.app).get(`${base()}/requests`).set(ada.headers).expect(200);
+    const { data } = siteRequestsReplySchema.parse(reply.body);
+    const byId = new Map(data.requests.map((row) => [row.id, row]));
+    expect(byId.get(determined.item.id)?.components).toEqual([
+      { projectId, key: componentKey(repositoryId, 'billing') },
+      { projectId, key: componentKey(repositoryId, 'ledger') },
+    ]);
+    expect(byId.get(undetermined.item.id)?.components).toEqual([]);
   });
 });

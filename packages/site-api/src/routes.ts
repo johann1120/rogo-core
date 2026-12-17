@@ -1,12 +1,16 @@
 import type { z } from 'zod';
 import { siteAreasReplySchema } from './areas.js';
+import { siteComponentsReplySchema } from './components.js';
 import {
   siteAnswersBodySchema,
   siteConversationEventsQuerySchema,
   siteConversationEventsReplySchema,
+  siteConversationFilesReplySchema,
   siteConversationOpenBodySchema,
   siteConversationReplySchema,
+  siteConversationsQuerySchema,
   siteConversationsReplySchema,
+  siteConversationUploadQuerySchema,
   siteDoneReplySchema,
   siteMessageBodySchema,
   siteMessageReplySchema,
@@ -24,6 +28,8 @@ import {
   siteSimilarReplySchema,
 } from './requests.js';
 import {
+  siteConversationSettingsReplySchema,
+  siteConversationSettingsSchema,
   sitePlaceQuerySchema,
   workListSettingsReplySchema,
   workListSettingsSchema,
@@ -61,6 +67,17 @@ export const SITE_PLACE_PATH = '/products/:productId';
 export const SITE_ROUTES = {
   me: { method: 'GET', path: '/me', reply: meReplySchema },
   rememberPlace: { method: 'PUT', path: '/me/last-place', body: siteLastPlaceSchema, reply: null },
+  conversationSettings: {
+    method: 'GET',
+    path: '/me/settings/conversation',
+    reply: siteConversationSettingsReplySchema,
+  },
+  saveConversationSettings: {
+    method: 'PUT',
+    path: '/me/settings/conversation',
+    body: siteConversationSettingsSchema,
+    reply: siteConversationSettingsReplySchema,
+  },
   workListSettings: {
     method: 'GET',
     path: `${SITE_PLACE_PATH}/me/settings/work-list`,
@@ -79,6 +96,12 @@ export const SITE_ROUTES = {
     path: `${SITE_PLACE_PATH}/areas`,
     query: sitePlaceQuerySchema,
     reply: siteAreasReplySchema,
+  },
+  components: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/components`,
+    query: sitePlaceQuerySchema,
+    reply: siteComponentsReplySchema,
   },
   requests: {
     method: 'GET',
@@ -130,10 +153,16 @@ export const SITE_ROUTES = {
     body: siteConversationOpenBodySchema,
     reply: siteConversationReplySchema,
   },
+  conversation: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/conversation`,
+    query: sitePlaceQuerySchema,
+    reply: siteConversationReplySchema,
+  },
   conversations: {
     method: 'GET',
     path: `${SITE_PLACE_PATH}/conversations`,
-    query: sitePlaceQuerySchema,
+    query: siteConversationsQuerySchema,
     reply: siteConversationsReplySchema,
   },
   sendConversationMessage: {
@@ -254,6 +283,17 @@ export const SITE_ROUTES = {
     query: sitePlaceQuerySchema,
     body: siteArchiveAreaBodySchema,
     reply: siteAreaReplySchema,
+  },
+  uploadConversationFile: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/conversation/files`,
+    query: siteConversationUploadQuerySchema,
+    reply: siteFileReplySchema,
+  },
+  conversationFiles: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/conversation/files`,
+    reply: siteConversationFilesReplySchema,
   },
   file: {
     method: 'GET',

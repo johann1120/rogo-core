@@ -12,7 +12,15 @@ const args = {
   idea: 'ideaId',
   description_revision: 'descriptionRevisionId',
   site_conversation: 'conversationId',
+  site_message: 'conversationId',
+  site_agent_file: 'conversationId',
 } satisfies Record<AttachmentOwnerKind, string>;
+
+const PRIVATE_OWNERS: ReadonlySet<AttachmentOwnerKind> = new Set([
+  'site_conversation',
+  'site_message',
+  'site_agent_file',
+]);
 
 export function attachmentSubjectResolvers(
   subjects: () => { placeOf(name: string, id: string): Promise<Place | null> },
@@ -22,7 +30,7 @@ export function attachmentSubjectResolvers(
     const file = await files.get(id);
     if (!file) return null;
     const linked = await files.ownersOf(id);
-    const owners = linked.filter((owner) => owner.kind !== 'site_conversation');
+    const owners = linked.filter((owner) => !PRIVATE_OWNERS.has(owner.kind));
     if (linked.length > 0 && owners.length === 0) return null;
     let place: Place | undefined;
     let multiple = false;

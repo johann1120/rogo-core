@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   SITE_EVENT_KINDS,
+  SITE_NOT_ANSWERED,
   siteEventsOf,
   siteStateOf,
   withoutCodeBlocks,
@@ -363,6 +364,29 @@ describe('the site conversation filter', () => {
     ]);
     const text = JSON.stringify(out);
     for (const hidden of ['sess-abc', 'Read', 'session.ts', 'harness asked', 'batch-1']) {
+      expect(text).not.toContain(hidden);
+    }
+  });
+
+  it('says a turn the agent could not take, without its reason, each time it fails', () => {
+    const out = sent([
+      system({ kind: 'session.status', status: 'reopening' }),
+      system({
+        kind: 'session.status',
+        status: 'error',
+        reason: 'authMode="subscription" requires CLAUDE_CODE_OAUTH_TOKEN',
+      }),
+      system({ kind: 'session.status', status: 'error', reason: 'busy elsewhere, try again' }),
+    ]);
+    expect(
+      out.map((event) =>
+        event.type === 'state'
+          ? event.state
+          : event.type === 'answer' && event.notAnswered && event.text,
+      ),
+    ).toEqual(['thinking', SITE_NOT_ANSWERED, 'waiting_for_you', SITE_NOT_ANSWERED]);
+    const text = JSON.stringify(out);
+    for (const hidden of ['CLAUDE_CODE_OAUTH_TOKEN', 'subscription', 'busy elsewhere']) {
       expect(text).not.toContain(hidden);
     }
   });

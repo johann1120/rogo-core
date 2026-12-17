@@ -117,7 +117,12 @@ export class FakeTargetChatStore implements TargetChatStore {
         .toSorted(lastActiveFirst);
     return {
       create,
-      listOf: (match, limit) => Promise.resolve(matching(match).slice(0, limit)),
+      listOf: (match, limit, after) =>
+        Promise.resolve(
+          matching(match)
+            .filter((row) => after === undefined || lastActiveFirst(after, row) < 0)
+            .slice(0, limit),
+        ),
       countOpen: (match) =>
         Promise.resolve(matching(match).filter((row) => row.state === 'open').length),
       get: (id) => {

@@ -71,6 +71,14 @@ export interface RequestWrites {
     by: PersonActor,
     upload: RequestUpload,
   ): Promise<RequestFile | null>;
+  linkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean>;
+  unlinkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean>;
+  removeNote(
+    scope: RequestScope,
+    id: string,
+    by: PersonActor,
+    noteId: string,
+  ): Promise<{ text: string } | 'gone' | null>;
   putAfter(scope: RequestScope, id: string, afterId: string, by: PersonActor): Promise<boolean>;
 }
 

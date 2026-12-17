@@ -10,6 +10,10 @@ const PRODUCT_WRITES = [
   'product_work_create',
   'product_work_edit',
   'note_add',
+  'site_file_attach',
+  'site_file_detach',
+  'site_note_add',
+  'site_note_remove',
 ] as const;
 
 export const SITE_ASK_TOOLS: readonly ToolRef[] = PRODUCT_WRITES.map((tool) => ({

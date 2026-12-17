@@ -37,6 +37,8 @@ function byId(x: string, y: string): number {
 const PNG = Buffer.from('89504e470d0a1a0a010203', 'hex');
 const FUTURE = (): Date => new Date(Date.now() + 60_000);
 
+const byText = (a: string, b: string) => a.localeCompare(b);
+
 export function describeAttachmentStoreContract(
   name: string,
   factory: () => Promise<AttachmentStoreContractHarness>,
@@ -96,6 +98,17 @@ export function describeAttachmentStoreContract(
       expect(file.unreferencedSince).toBeInstanceOf(Date);
       expect(await h.store.get(file.id)).toEqual(file);
       expect(await h.store.content(file.id)).toEqual(PNG);
+    });
+
+    it('reads several files at once, leaving out ids with no file', async () => {
+      const one = await add();
+      const two = await add();
+      const found = await h.store.getMany([two.id, randomUUID(), one.id, two.id, 'not-an-id']);
+      expect(found.map((file) => file.id).toSorted(byText)).toEqual(
+        [one.id, two.id].toSorted(byText),
+      );
+      expect(found.find((file) => file.id === one.id)).toEqual(one);
+      expect(await h.store.getMany([])).toEqual([]);
     });
 
     it('answers null for a file that is not there', async () => {

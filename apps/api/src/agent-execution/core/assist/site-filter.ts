@@ -1,10 +1,11 @@
 import { type SessionEvent, wireframeViewSchema } from '@rogo/api-schemas';
-import type {
-  SiteAnswer,
-  SiteConversationEvent,
-  SiteConversationState,
-  SiteProposalOutcome,
-  SiteQuestion,
+import {
+  type SiteAnswer,
+  type SiteConversationEvent,
+  type SiteConversationState,
+  type SiteProposalOutcome,
+  type SiteQuestion,
+  siteAgentFileFormatSchema,
 } from '@rogo/site-api';
 import { z } from 'zod';
 import { ASSIST_PURPOSE } from './feature.js';
@@ -17,6 +18,19 @@ type Builder<K extends SessionEvent['kind']> = (event: Of<K>) => SiteConversatio
 
 export const SITE_COMPARISON_EVENT = 'site.comparison';
 export const SITE_IMAGE_EVENT = 'site.image';
+export const SITE_SUMMARISED_EVENT = 'site.summarised';
+export const SUMMARISED_TEXT = 'I continue from a summary of our earlier conversation.';
+export const SITE_FILE_EVENT = 'site.file';
+export const siteFilePayloadSchema = z.object({
+  fileId: z.string().min(1),
+  fileKey: z.string().min(1),
+  name: z.string().min(1).max(120),
+  format: siteAgentFileFormatSchema,
+  version: z.number().int().positive(),
+  bytes: z.number().int().nonnegative(),
+  sha256: z.string().length(64),
+});
+export type SiteFilePayload = z.infer<typeof siteFilePayloadSchema>;
 export const siteImagePayloadSchema = z.object({
   fileId: z.uuid(),
   label: z.string().trim().max(200),
@@ -83,6 +97,24 @@ const PROPOSAL_WORDS: ReadonlyMap<string, Words> = new Map<string, Words>([
   ],
   ['product_work_edit', (args) => `Update the request to ${quoted(args['title'], 'a new title')}`],
   ['note_add', () => 'Add a note'],
+  [
+    'site_file_attach',
+    (args) =>
+      `Attach ${quoted(args['fileName'], 'a file')} to ${text(args['destination']) ?? 'it'}`,
+  ],
+  [
+    'site_file_detach',
+    (args) => `Take ${quoted(args['fileName'], 'a file')} off ${text(args['destination']) ?? 'it'}`,
+  ],
+  [
+    'site_note_add',
+    (args) =>
+      `Add the note ${quoted(args['text'], 'with no text')} to ${text(args['destination']) ?? 'the request'}`,
+  ],
+  [
+    'site_note_remove',
+    (args) => `Remove a note from ${text(args['destination']) ?? 'the request'}`,
+  ],
 ]);
 
 const STATES: ReadonlyMap<string, SiteConversationState> = new Map<string, SiteConversationState>([
@@ -143,6 +175,7 @@ const message: Builder<'owner.text'> = (event) => ({
   id: event.id,
   text: event.text,
   ...(event.clientId !== undefined && { clientId: event.clientId }),
+  ...(event.contextLabels !== undefined && { viewing: event.contextLabels }),
 });
 
 const answer: Builder<'agent.text'> = (event) => {
@@ -165,6 +198,31 @@ const image: Builder<'purpose.event'> = (event) => {
       id: event.id,
       text: title,
       comparison: { title, surface, why, before, after },
+    };
+  }
+  if (event.name === SITE_SUMMARISED_EVENT) {
+    const upToSeq = field(event.payload, 'upToSeq');
+    if (typeof upToSeq !== 'number' || !Number.isInteger(upToSeq) || upToSeq < 0) return null;
+    return {
+      type: 'answer',
+      seq: event.seq,
+      at: event.ts,
+      id: event.id,
+      text: SUMMARISED_TEXT,
+      summarised: { upToSeq },
+    };
+  }
+  if (event.name === SITE_FILE_EVENT) {
+    const made = siteFilePayloadSchema.safeParse(event.payload);
+    if (!made.success) return null;
+    const { fileId, fileKey, name, format, version, bytes } = made.data;
+    return {
+      type: 'answer',
+      seq: event.seq,
+      at: event.ts,
+      id: event.id,
+      text: name,
+      file: { id: fileId, key: fileKey, name, format, version, bytes },
     };
   }
   if (event.name !== SITE_IMAGE_EVENT) return null;
@@ -278,12 +336,25 @@ function built(event: SessionEvent): SiteConversationEvent | null {
   return builder(event);
 }
 
+export const SITE_NOT_ANSWERED =
+  'The agent could not answer just now. Your message is kept: it goes with the next one you send.';
+
 export function siteEventsOf(stored: readonly SessionEvent[]): SiteConversationEvent[] {
   const out: SiteConversationEvent[] = [];
   let state: SiteConversationState | null = null;
   for (const event of stored) {
     const next = built(event);
     if (next === null) continue;
+    if (event.kind === 'session.status' && event.status === 'error') {
+      out.push({
+        type: 'answer',
+        seq: event.seq,
+        at: event.ts,
+        id: `not-answered-${String(event.seq)}`,
+        text: SITE_NOT_ANSWERED,
+        notAnswered: true,
+      });
+    }
     if (next.type === 'state') {
       if (next.state === state) continue;
       state = next.state;

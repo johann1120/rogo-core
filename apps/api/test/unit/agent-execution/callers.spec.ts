@@ -57,10 +57,10 @@ class QueueHost implements SessionHost {
     return next?.text;
   }
 
-  open(input: OpenHostedSessionInput): Promise<{ sessionId: string }> {
+  open(input: OpenHostedSessionInput): Promise<{ sessionId: string; resumed: boolean }> {
     this.live.add(input.key);
     this.opened.push(input.params.initialPrompt);
-    return Promise.resolve({ sessionId: 's-1' });
+    return Promise.resolve({ sessionId: 's-1', resumed: false });
   }
 
   send(

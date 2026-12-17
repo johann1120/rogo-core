@@ -30,6 +30,7 @@ import type { IIdeaStore } from '../ports/IdeaStore.port.js';
 import type { INoteStore } from '../ports/NoteStore.port.js';
 import { ProductRequests } from '../requests/ProductRequests.js';
 import { visibleSiteAreas } from './site-areas.js';
+import { componentKey } from './site-functional-areas.js';
 import { siteProjectsAt } from './site-scope.js';
 
 export interface SiteWorkPlace {
@@ -78,7 +79,7 @@ type ReadScope = RequestScope & { canAnswer?: SiteWorkPlace['canAnswer'] };
 
 type Areas = (workItemId: string) => string[];
 
-type Unplaced = Omit<SiteRequest, 'status'>;
+type Unplaced = Omit<SiteRequest, 'status' | 'components'>;
 
 interface Draft {
   parts?: Draft[];
@@ -343,12 +344,22 @@ export class SiteRequests {
   }
 
   private async placed(scope: ReadScope, drafts: readonly Draft[]): Promise<SiteRequest[]> {
-    const statuses = await this.deps
-      .progress()
-      .statusOf(scope.customerId, await this.progressRequests(scope, drafts));
+    const requests = await this.progressRequests(scope, drafts);
+    const progress = this.deps.progress();
+    const [statuses, areas] = await Promise.all([
+      progress.statusOf(scope.customerId, requests),
+      progress.functionalAreasOf(scope.customerId, requests),
+    ]);
+    const visible = new Set(scope.projectIds);
     return drafts.flatMap((draft) => {
       const status = statuses.get(draft.request.id);
-      return status ? [{ ...draft.request, status }] : [];
+      const components = (areas.get(draft.request.id) ?? [])
+        .filter((area) => visible.has(area.projectId))
+        .map((area) => ({
+          projectId: area.projectId,
+          key: componentKey(area.repositoryId, area.id),
+        }));
+      return status ? [{ ...draft.request, components, status }] : [];
     });
   }
 

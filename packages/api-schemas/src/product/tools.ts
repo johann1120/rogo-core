@@ -14,6 +14,17 @@ const customer = { customerId: z.uuid() };
 const write = { ...customer, opId: z.string().min(1).max(200) };
 const version = { ...write, baseVersion: z.number().int().min(0) };
 const title = z.string().trim().min(1).max(255);
+const siteLabel = z.string().max(300).optional();
+const siteFileArgs = z.object({
+  ...write,
+  productId: z.uuid(),
+  conversationFileId: z.uuid(),
+  toKind: z.enum(['request', 'area']),
+  requestId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  fileName: z.string().max(255).optional(),
+  destination: siteLabel,
+});
 export const productSubjectArgs = {
   subjectKind: nativeSubjectKindSchema,
   productId: z.uuid().optional(),
@@ -136,6 +147,22 @@ export const PRODUCT_ACT_INPUTS = {
   attachment_add: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
   attachment_remove: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
   attachment_move: z.object({ ...write, ...productSubjectArgs, ...destination, fileId: z.uuid() }),
+  site_file_attach: siteFileArgs,
+  site_file_detach: siteFileArgs,
+  site_note_add: z.object({
+    ...write,
+    productId: z.uuid(),
+    requestId: z.uuid(),
+    text: z.string().trim().min(1).max(10_000),
+    destination: siteLabel,
+  }),
+  site_note_remove: z.object({
+    ...write,
+    productId: z.uuid(),
+    requestId: z.uuid(),
+    requestNoteId: z.uuid(),
+    destination: siteLabel,
+  }),
   // A checked plan filed as features and work items (_plans/plans-in-rogo-work-units.md, Phase 5).
   ...PLAN_ACT_INPUTS,
 };

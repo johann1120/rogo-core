@@ -18,6 +18,7 @@ import { argsOf, refOf } from './common.js';
 import { contentActs } from './content-acts.js';
 import { planActs } from './plan-acts.js';
 import { recordActs } from './record-acts.js';
+import { siteActs } from './site-acts.js';
 
 const read = { effect: 'read' as const, card: false, callers: 'any' as const };
 function readTool<S extends ZodObject>(
@@ -157,12 +158,20 @@ async function noteCaptureDestinations(customerId: string) {
     textArg: 'body',
   }));
 }
+const SITE_ONLY: ReadonlySet<string> = new Set([
+  'site_file_attach',
+  'site_file_detach',
+  'site_note_add',
+  'site_note_remove',
+]);
+
 export function registerProductToolset() {
-  const acts = [...recordActs(), ...areaActs(), ...contentActs(), ...planActs()];
+  const acts = [...recordActs(), ...areaActs(), ...contentActs(), ...planActs(), ...siteActs()];
   const tools = [
     ...reads(),
     ...acts.map((entry) => {
-      if (entry.tool.name === 'product_work_edit') return { ...entry.tool, siteOnly: true };
+      if (entry.tool.name === 'product_work_edit' || SITE_ONLY.has(entry.tool.name))
+        return { ...entry.tool, siteOnly: true };
       if (entry.tool.name === 'idea_capture')
         return { ...entry.tool, capture: { destinations: ideaCaptureDestinations } };
       if (entry.tool.name === 'note_add')
@@ -181,6 +190,12 @@ export function registerProductToolset() {
 }
 
 export function registerProductActExecutors() {
-  for (const entry of [...recordActs(), ...areaActs(), ...contentActs(), ...planActs()])
+  for (const entry of [
+    ...recordActs(),
+    ...areaActs(),
+    ...contentActs(),
+    ...planActs(),
+    ...siteActs(),
+  ])
     entry.register();
 }

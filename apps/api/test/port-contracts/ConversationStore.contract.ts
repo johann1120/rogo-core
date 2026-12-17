@@ -212,6 +212,25 @@ export function describeConversationStoreContract(
         expect(await h.store.listOf({ ...match, ref: {} }, 10)).toHaveLength(4);
       });
 
+      it('pages a match after a position, in the same order, with no row twice or missed', async () => {
+        const rows = [];
+        for (let index = 0; index < 5; index += 1) rows.push(await add(mine()));
+        await add(mine({ openedBy: 'bob@example.com' }));
+        const seen: string[] = [];
+        let after: ConversationRecord | undefined;
+        for (;;) {
+          const page = await h.store.listOf(match, 2, after);
+          if (page.length === 0) break;
+          seen.push(...page.map((row) => row.id));
+          after = page.at(-1);
+        }
+        const whole = (await h.store.listOf(match, 10)).map((row) => row.id);
+        expect(seen).toEqual(whole);
+        expect(seen.toSorted((a, b) => a.localeCompare(b))).toEqual(
+          rows.map((row) => row.id).toSorted((a, b) => a.localeCompare(b)),
+        );
+      });
+
       it('counts the open rows a match names, never a closed one', async () => {
         expect(await h.store.countOpen(match)).toBe(0);
         await add(mine());

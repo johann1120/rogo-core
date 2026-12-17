@@ -1,4 +1,5 @@
 import {
+  functionalAreasOf,
   type InFlightChangeRequestItem,
   type InFlightIntakeItem,
   type InFlightItem,
@@ -27,9 +28,11 @@ import type {
   FinishedActivity,
   RunningActivity,
 } from '../../../change-requests/core/ports/FinishedActivities.port.js';
+import type { ChangedAreas } from '../../../change-requests/core/ports/PipelineView.port.js';
 import type {
   ProgressPart,
   ProgressRequest,
+  RequestFunctionalArea,
   RequestProgress,
 } from '../ports/RequestProgress.port.js';
 import {
@@ -50,6 +53,8 @@ export interface ProductProgressDeps {
   inFlight: (customerId: string) => Promise<InFlightSnapshot>;
   finished: () => FinishedActivities;
   releases: () => CustomerReleaseAnswers;
+  changedAreas: (changeRequestIds: string[]) => Promise<Map<string, ChangedAreas>>;
+  repositories: (customerId: string) => Promise<readonly { id: string; projectId: string }[]>;
   now?: () => Date;
   warn?: (message: string, fields: Record<string, unknown>) => void;
 }
@@ -557,6 +562,64 @@ export class ProductProgress implements RequestProgress {
             released,
           ),
         ] as const;
+      }),
+    );
+  }
+
+  private async changed(ids: readonly string[]): Promise<Map<string, ChangedAreas>> {
+    if (ids.length === 0) return new Map();
+    return this.deps.changedAreas([...ids]).then(
+      (found) => found,
+      (error: unknown) => {
+        this.deps.warn?.('product_progress.changed_areas_unavailable', { err: error });
+        return new Map();
+      },
+    );
+  }
+
+  private async projectsOf(customerId: string): Promise<Map<string, string>> {
+    return this.deps.repositories(customerId).then(
+      (found) => new Map(found.map((repository) => [repository.id, repository.projectId])),
+      (error: unknown) => {
+        this.deps.warn?.('product_progress.repositories_unavailable', { err: error, customerId });
+        return new Map<string, string>();
+      },
+    );
+  }
+
+  async functionalAreasOf(
+    customerId: string,
+    requests: readonly ProgressRequest[],
+  ): Promise<Map<string, RequestFunctionalArea[]>> {
+    const idsOf = (request: ProgressRequest) =>
+      members(request).flatMap((part) => part.changeRequestIds);
+    const all = [...new Set(requests.flatMap((request) => idsOf(request)))];
+    if (all.length === 0) return new Map(requests.map((request) => [request.id, []]));
+    const [live, projects] = await Promise.all([
+      this.live(customerId),
+      this.projectsOf(customerId),
+    ]);
+    const changed = await this.changed(all.filter((id) => !live?.items.has(id)));
+    const sourceOf = (id: string): ChangedAreas | undefined => {
+      const item = live?.items.get(id);
+      return item ? { repositoryId: item.repositoryId, areas: item.areas } : changed.get(id);
+    };
+    return new Map(
+      requests.map((request) => {
+        const seen = new Set<string>();
+        const out: RequestFunctionalArea[] = [];
+        for (const id of idsOf(request)) {
+          const source = sourceOf(id);
+          const projectId = source && projects.get(source.repositoryId);
+          if (!source || projectId === undefined) continue;
+          for (const areaId of functionalAreasOf(source.areas)) {
+            const key = `${source.repositoryId}:${areaId}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ projectId, repositoryId: source.repositoryId, id: areaId });
+          }
+        }
+        return [request.id, out] as const;
       }),
     );
   }

@@ -11,6 +11,7 @@ import { buildDefaultDefinition } from '../../../src/change-requests/core/pipeli
 import { FakeCustomerReleaseAnswers } from '../../../src/change-requests/core/ports/__fakes__/FakeCustomerReleaseAnswers.js';
 import { FakeFinishedActivities } from '../../../src/change-requests/core/ports/__fakes__/FakeFinishedActivities.js';
 import type { FinishedActivity } from '../../../src/change-requests/core/ports/FinishedActivities.port.js';
+import type { ChangedAreas } from '../../../src/change-requests/core/ports/PipelineView.port.js';
 import type { ProgressRequest } from '../../../src/dispatch/core/ports/RequestProgress.port.js';
 import {
   type InFlightSnapshot,
@@ -91,6 +92,8 @@ describe('the product view of progress', () => {
   let histories: FakeFinishedActivities;
   let releases: FakeCustomerReleaseAnswers;
   let progress: ProductProgress;
+  let changedAreas: Map<string, ChangedAreas>;
+  let repositories: { id: string; projectId: string }[];
   const warned: string[] = [];
 
   const live = (...items: InFlightItem[]) => {
@@ -105,6 +108,8 @@ describe('the product view of progress', () => {
 
   beforeEach(() => {
     warned.length = 0;
+    changedAreas = new Map();
+    repositories = [];
     live();
     histories = new FakeFinishedActivities();
     releases = new FakeCustomerReleaseAnswers();
@@ -113,6 +118,9 @@ describe('the product view of progress', () => {
         snapshot instanceof Error ? Promise.reject(snapshot) : Promise.resolve(snapshot),
       finished: () => histories,
       releases: () => releases,
+      changedAreas: (ids) =>
+        Promise.resolve(new Map([...changedAreas].filter(([id]) => ids.includes(id)))),
+      repositories: () => Promise.resolve(repositories),
       now: () => NOW,
       warn: (message) => {
         warned.push(message);
@@ -578,5 +586,96 @@ describe('the templates', () => {
     for (const sentence of said)
       for (const pattern of forbidden) expect(sentence).not.toMatch(pattern);
     for (const type of activityTypes()) expect(said.join('\n')).not.toContain(type);
+  });
+});
+
+function areas(declared: string[], changed: string[] = [], designed?: string[]) {
+  return {
+    declared,
+    changed: changed.map((areaId) => ({ areaId, files: 1, undeclared: false })),
+    unclaimed: 0,
+    ...(designed && { designed }),
+  };
+}
+
+function progressWith(
+  items: InFlightItem[],
+  changed: Map<string, ChangedAreas>,
+  repositories: { id: string; projectId: string }[],
+) {
+  return new ProductProgress({
+    inFlight: () => Promise.resolve({ items, holding: false, unreadable: [] }),
+    finished: () => new FakeFinishedActivities(),
+    releases: () => new FakeCustomerReleaseAnswers(),
+    changedAreas: (ids) =>
+      Promise.resolve(new Map([...changed].filter(([id]) => ids.includes(id)))),
+    repositories: () => Promise.resolve(repositories),
+  });
+}
+
+describe("a request's functional areas", () => {
+  const repoA = randomUUID();
+  const repoB = randomUUID();
+  const repoC = randomUUID();
+  const project = randomUUID();
+  const other = randomUUID();
+  it('keeps the same area id apart in two repositories of one project', async () => {
+    const live = change('build', { id: 'a', repositoryId: repoA, areas: areas(['api']) });
+    const done = new Map<string, ChangedAreas>([
+      ['b', { repositoryId: repoB, areas: areas(['ui'], ['api']) }],
+    ]);
+    const asked = request({ changeRequestIds: ['a', 'b'] });
+    const found = await progressWith([live], done, [
+      { id: repoA, projectId: project },
+      { id: repoB, projectId: project },
+    ]).functionalAreasOf(CUSTOMER, [asked]);
+    expect(found.get(asked.id)).toEqual([
+      { projectId: project, repositoryId: repoA, id: 'api' },
+      { projectId: project, repositoryId: repoB, id: 'api' },
+      { projectId: project, repositoryId: repoB, id: 'ui' },
+    ]);
+  });
+
+  it('answers empty for undetermined requests beside determined ones', async () => {
+    const live = change('design', {
+      id: 'a',
+      repositoryId: repoA,
+      areas: areas([], [], ['billing']),
+    });
+    const blank = change('queued', { id: 'c', repositoryId: repoA, areas: areas([]) });
+    const determined = request({ changeRequestIds: ['a'] });
+    const undetermined = request({ changeRequestIds: ['c'] });
+    const none = request();
+    const found = await progressWith([live, blank], new Map(), [
+      { id: repoA, projectId: other },
+    ]).functionalAreasOf(CUSTOMER, [determined, undetermined, none]);
+    expect(found.get(determined.id)).toEqual([
+      { projectId: other, repositoryId: repoA, id: 'billing' },
+    ]);
+    expect(found.get(undetermined.id)).toEqual([]);
+    expect(found.get(none.id)).toEqual([]);
+  });
+
+  it('gives nothing for a repository with no code map', async () => {
+    const done = new Map<string, ChangedAreas>([['a', { repositoryId: repoC, areas: areas([]) }]]);
+    const asked = request({ changeRequestIds: ['a'] });
+    const found = await progressWith([], done, [
+      { id: repoC, projectId: project },
+    ]).functionalAreasOf(CUSTOMER, [asked]);
+    expect(found.get(asked.id)).toEqual([]);
+  });
+
+  it('reads every part of a grouped request', async () => {
+    const first = request({ changeRequestIds: ['a'] });
+    const second = request({ changeRequestIds: ['b'] });
+    const grouped = { ...first, parts: [first, second] };
+    const done = new Map<string, ChangedAreas>([
+      ['a', { repositoryId: repoA, areas: areas(['one']) }],
+      ['b', { repositoryId: repoA, areas: areas(['two', 'one']) }],
+    ]);
+    const found = await progressWith([], done, [
+      { id: repoA, projectId: project },
+    ]).functionalAreasOf(CUSTOMER, [grouped]);
+    expect(found.get(grouped.id)?.map((area) => area.id)).toEqual(['one', 'two']);
   });
 });

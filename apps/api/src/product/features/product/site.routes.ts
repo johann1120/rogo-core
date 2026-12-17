@@ -23,6 +23,7 @@ import {
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getSiteEvents } from '../../core/site/site-events.js';
+import { getSiteFunctionalAreas } from '../../core/site/site-functional-areas.js';
 import { getSiteRequests, SiteCursorError } from '../../core/site/site-requests.js';
 import { getSiteSimilar, SiteLimitReached } from '../../core/site/site-similar.js';
 import { getProductReadService } from '../../core/subjects/ProductReadService.js';
@@ -35,6 +36,10 @@ const notFound = () => new HttpError(404, 'NOT_FOUND', 'Not found.');
 
 siteProductRouter.get(`${PLACE}/areas`, async (req, res) => {
   res.json(await getProductReadService().siteAreaTree(sitePlaceOf(req)));
+});
+
+siteProductRouter.get(`${PLACE}/components`, async (req, res) => {
+  res.json({ data: { projects: await getSiteFunctionalAreas().of(sitePlaceOf(req)) } });
 });
 
 siteProductRouter.get(

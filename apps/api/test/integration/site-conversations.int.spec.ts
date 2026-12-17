@@ -1,18 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import pino from 'pino';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAskService } from '../../src/agent-execution/core/assist/AskService.js';
 import { ConversationToolsetsService } from '../../src/agent-execution/core/conversations/toolsets.js';
 import { ConversationWorkspacesService } from '../../src/agent-execution/core/conversations/workspaces.js';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
 import { getConversationAccess } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
+import {
+  getConversations,
+  registerConversations,
+} from '../../src/agent-execution/core/ports/Conversations.port.js';
 import { registerConversationWorkspaces } from '../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
 import { getSessionHost } from '../../src/agent-execution/core/ports/SessionHost.port.js';
 import type { SessionEventBody } from '../../src/agent-execution/core/ports/session-tools.js';
 import { ASK_ACCESS } from '../../src/platform/core/domain/settings/ask.js';
 import { getSettings } from '../../src/platform/core/ports/Settings.port.js';
+import { withPlaces } from '../../src/shared/core/domain/access-scope.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { byText, OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
@@ -36,6 +41,7 @@ interface Shown {
   state: string;
   startedAt: string;
   lastActivityAt: string;
+  current?: boolean;
 }
 
 interface SentEvent {
@@ -144,6 +150,7 @@ describe('site conversations', () => {
       }),
     );
     const shown = await opened(f, ada.headers);
+    await started(f, ada.headers, shown.id);
     const params = f.h.intake.sessions.lastOpen(keyOf(shown.id)).params;
     expect(pinned.toSorted(byText)).toEqual(ids.toSorted(byText));
     expect(params.additionalDirectories?.toSorted(byText)).toEqual(
@@ -172,6 +179,7 @@ describe('site conversations', () => {
       state: expect.any(String) as string,
       startedAt: expect.any(String) as string,
       lastActivityAt: expect.any(String) as string,
+      current: true,
     });
     const row = await getConversationStore().get(shown.id);
     expect(row).toMatchObject({
@@ -182,6 +190,10 @@ describe('site conversations', () => {
     });
     const view = await getAskService().conversationOf(shown.id);
     expect(view?.askAccess).toBe('site');
+    expect(f.h.intake.sessions.given(keyOf(shown.id))).toEqual([]);
+    await started(f, ada.headers, shown.id);
+    expect(f.h.intake.sessions.given(keyOf(shown.id))).toHaveLength(1);
+    expect(f.h.intake.sessions.given(keyOf(shown.id))[0]).toContain('Hello');
     const session = f.h.intake.sessions.lastOpen(keyOf(shown.id));
     const prompt = JSON.stringify(session.params);
     expect(prompt).toContain('site_requests');
@@ -194,14 +206,15 @@ describe('site conversations', () => {
     const ada = await f.person('ada@example.com', 'requester');
     const bob = await f.person('bob@example.com', 'requester');
     const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
-    const first = await opened(f, ada.headers);
-    const again = await opened(f, ada.headers);
-    expect(again.id).toBe(first.id);
     const onArea = await open(f, ada.headers, { kind: 'area', id: area.id });
     expect(onArea.status, JSON.stringify(onArea.body)).toBe(201);
     const areaShown = (onArea.body as { data: Shown }).data;
     expect(areaShown.subject).toEqual({ kind: 'area', id: area.id });
     expect(areaShown.title).toBe('Payments');
+    expect(areaShown.current).toBe(false);
+    const first = await opened(f, ada.headers);
+    const again = await opened(f, ada.headers);
+    expect(again.id).toBe(first.id);
     const bobs = await opened(f, bob.headers);
     expect(bobs.id).not.toBe(first.id);
     const mine = await request(f.app).get(base()).set(ada.headers).expect(200);
@@ -209,7 +222,7 @@ describe('site conversations', () => {
     expect(listed.map((row) => row.id).toSorted(byText)).toEqual(
       [first.id, areaShown.id].toSorted(byText),
     );
-    expect(f.h.intake.sessions.opened.filter((s) => s.key === keyOf(first.id))).toHaveLength(1);
+    expect(f.h.intake.sessions.opened.filter((s) => s.key === keyOf(first.id))).toHaveLength(0);
   });
 
   it('writes one row for two opens at once', async () => {
@@ -321,8 +334,8 @@ describe('site conversations', () => {
     const changed = await send('c-1', 'Another message');
     expect(changed.status).toBe(400);
     expect(changed.body).toMatchObject({ error: { code: 'INVALID', reason: 'operation_reused' } });
-    const sent = f.h.intake.sessions.sent.filter((row) => row.key === keyOf(shown.id));
-    expect(sent.filter((row) => row.text.includes('Add an export button'))).toHaveLength(1);
+    const given = f.h.intake.sessions.given(keyOf(shown.id));
+    expect(given.filter((text) => text.includes('Add an export button'))).toHaveLength(1);
     const page = await events(f, ada.headers, shown.id);
     expect(page.more).toBe(true);
     expect(page.events.filter((event) => event.type === 'message')).toEqual([
@@ -455,19 +468,24 @@ describe('site conversations', () => {
     expect(JSON.stringify(elsewhere.body)).not.toContain(shown.id);
   });
 
-  it('closes it: ended, no more messages, and the next open is a new one', async () => {
+  it('closes one on a subject: ended, no more messages, and the next open is a new one', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'requester');
-    const shown = await opened(f, ada.headers);
+    const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+    const onArea = async () => {
+      const reply = await open(f, ada.headers, { kind: 'area', id: area.id });
+      expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+      return (reply.body as { data: Shown }).data;
+    };
+    const shown = await onArea();
     await request(f.app).post(`${base()}/${shown.id}/close`).set(ada.headers).expect(200);
     expect((await events(f, ada.headers, shown.id)).state).toBe('ended');
     const late = await request(f.app)
       .post(`${base()}/${shown.id}/messages`)
       .set(ada.headers)
       .send({ clientId: 'c-9', text: 'still there?' });
-    expect(late.status).toBe(400);
-    expect((late.body as { error: { code: string } }).error.code).toBe('INVALID');
-    const next = await opened(f, ada.headers);
+    expect(late.status).toBe(404);
+    const next = await onArea();
     expect(next.id).not.toBe(shown.id);
   });
 
@@ -476,8 +494,12 @@ describe('site conversations', () => {
     await setting(f, 'ask.site.openPerPerson', 1);
     const ada = await f.person('ada@example.com', 'requester');
     const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
-    const first = await opened(f, ada.headers);
-    expect((await opened(f, ada.headers)).id).toBe(first.id);
+    const other = await f.area('Refunds', { repositoryId: await f.repository(projectId) });
+    const firstReply = await open(f, ada.headers, { kind: 'area', id: other.id });
+    expect(firstReply.status, JSON.stringify(firstReply.body)).toBe(201);
+    const first = (firstReply.body as { data: Shown }).data;
+    const again = await open(f, ada.headers, { kind: 'area', id: other.id });
+    expect((again.body as { data: Shown }).data.id).toBe(first.id);
     const second = await open(f, ada.headers, { kind: 'area', id: area.id });
     expect(second.status).toBe(429);
     expect(second.body).toEqual({
@@ -535,6 +557,358 @@ describe('site conversations', () => {
   });
 });
 
+const currentPath = (product: string = productId) => `/site/v1/products/${product}/conversation`;
+
+async function current(f: SiteFixture, headers: Record<string, string>): Promise<Shown> {
+  const reply = await request(f.app).get(currentPath()).set(headers);
+  expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+  return (reply.body as { data: Shown }).data;
+}
+
+async function onSubject(
+  f: SiteFixture,
+  headers: Record<string, string>,
+  subject: Record<string, string>,
+): Promise<Shown> {
+  const reply = await open(f, headers, subject);
+  expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+  return (reply.body as { data: Shown }).data;
+}
+
+describe('site conversations: one per person and place', () => {
+  it('finds or opens the current one and closes the earlier ones, which stay readable', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const bob = await f.person('bob@example.com', 'requester');
+    const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+    const earlier = await onSubject(f, ada.headers, { kind: 'area', id: area.id });
+    const bobs = await onSubject(f, bob.headers, { kind: 'area', id: area.id });
+    const shown = await current(f, ada.headers);
+    expect(shown).toMatchObject({ subject: { kind: 'product' }, current: true });
+    expect((await current(f, ada.headers)).id).toBe(shown.id);
+    const listed = (
+      (await request(f.app).get(base()).set(ada.headers).expect(200)).body as {
+        data: { conversations: Shown[] };
+      }
+    ).data.conversations;
+    expect(listed.map((row) => [row.id, row.state === 'ended', row.current])).toEqual(
+      expect.arrayContaining([
+        [shown.id, false, true],
+        [earlier.id, true, false],
+      ]),
+    );
+    expect((await events(f, ada.headers, earlier.id)).state).toBe('ended');
+    expect((await getConversationStore().get(bobs.id))?.state).toBe('open');
+    expect((await current(f, bob.headers)).id).not.toBe(shown.id);
+  });
+
+  it('pages the person’s conversations past the first 50 and refuses a cursor it did not give', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const earlier = await onSubject(f, ada.headers, PRODUCT);
+    const row = await getConversationStore().get(earlier.id);
+    if (row === null) throw new Error('Expected the row');
+    const record = {
+      ...row,
+      state: undefined,
+      createdAt: undefined,
+      lastActivityAt: undefined,
+      closedAt: undefined,
+    };
+    for (let index = 0; index < 55; index += 1) {
+      const id = randomUUID();
+      await getConversationStore().create({ ...record, id, sessionKey: keyOf(id) });
+    }
+    const first = (await request(f.app).get(base()).set(ada.headers).expect(200)).body as {
+      data: { conversations: Shown[]; older: string | null };
+    };
+    expect(first.data.older).toEqual(expect.any(String));
+    const second = (
+      await request(f.app)
+        .get(`${base()}?before=${first.data.older ?? ''}`)
+        .set(ada.headers)
+        .expect(200)
+    ).body as { data: { conversations: Shown[]; older: string | null } };
+    expect(second.data.older).toBeNull();
+    const ids = [...first.data.conversations, ...second.data.conversations].map((item) => item.id);
+    expect(ids.filter((id) => id === earlier.id)).toHaveLength(1);
+    const refused = await request(f.app).get(`${base()}?before=bm90LWEtY3Vyc29y`).set(ada.headers);
+    expect(refused.status).toBe(400);
+    expect((refused.body as { error: { code: string } }).error.code).toBe('INVALID');
+  });
+
+  it('opens one for two calls at once', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const [a, b] = await Promise.all([
+      request(f.app).get(currentPath()).set(ada.headers),
+      request(f.app).get(currentPath()).set(ada.headers),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const id = (a.body as { data: Shown }).data.id;
+    expect((b.body as { data: Shown }).data.id).toBe(id);
+    await started(f, ada.headers, id);
+    expect(f.h.intake.sessions.opened.filter((s) => s.key === keyOf(id))).toHaveLength(1);
+  });
+
+  it('finishes an interrupted cleanup on the next call', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+    const earlier = await onSubject(f, ada.headers, { kind: 'area', id: area.id });
+    const real = getConversations();
+    let failures = 1;
+    registerConversations(
+      new Proxy(real, {
+        get(target, name, receiver) {
+          if (name === 'close')
+            return (id: string, by: string) => {
+              if (failures > 0) {
+                failures -= 1;
+                return Promise.reject(new Error('store down'));
+              }
+              return target.close(id, by);
+            };
+          return Reflect.get(target, name, receiver) as unknown;
+        },
+      }),
+    );
+    const shown = await current(f, ada.headers);
+    expect((await getConversationStore().get(earlier.id))?.state).toBe('open');
+    expect((await current(f, ada.headers)).id).toBe(shown.id);
+    expect((await getConversationStore().get(earlier.id))?.state).toBe('closed');
+  });
+
+  it('refuses a Viewer and a person with no role at the place', async () => {
+    const f = await setup();
+    const vera = await f.person('vera@example.com', 'viewer');
+    const nobody = await f.person('nobody@example.com');
+    await request(f.app).get(currentPath()).set(vera.headers).expect(403);
+    await request(f.app).get(currentPath()).set(nobody.headers).expect(404);
+    await request(f.app).get(currentPath(f.other.productId)).set(vera.headers).expect(404);
+  });
+
+  it('refuses messages, answers, decisions and undo on a closed one, and keeps its events', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+    const earlier = await onSubject(f, ada.headers, { kind: 'area', id: area.id });
+    await current(f, ada.headers);
+    const one = `${base()}/${earlier.id}`;
+    await request(f.app)
+      .post(`${one}/messages`)
+      .set(ada.headers)
+      .send({ clientId: 'c-1', text: 'hello' })
+      .expect(404);
+    await request(f.app)
+      .post(`${one}/answers`)
+      .set(ada.headers)
+      .send({ questionId: 'q', answers: [{ questionId: 'a', text: 'Yes' }] })
+      .expect(404);
+    for (const act of ['accept', 'dismiss', 'undo'])
+      await request(f.app)
+        .post(`${one}/proposals/${randomUUID()}/${act}`)
+        .set(ada.headers)
+        .expect(404);
+    expect((await events(f, ada.headers, earlier.id)).state).toBe('ended');
+  });
+
+  it('keeps an old client working beside a new one: open hands back the current, close refuses it', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+    const shown = await current(f, ada.headers);
+    expect((await onSubject(f, ada.headers, { kind: 'area', id: area.id })).id).toBe(shown.id);
+    expect((await opened(f, ada.headers)).id).toBe(shown.id);
+    const closing = await request(f.app).post(`${base()}/${shown.id}/close`).set(ada.headers);
+    expect(closing.status).toBe(403);
+    expect((closing.body as { error: { code: string } }).error.code).toBe('NOT_ALLOWED');
+    expect((await current(f, ada.headers)).id).toBe(shown.id);
+    await request(f.app)
+      .post(`${base()}/${shown.id}/messages`)
+      .set(ada.headers)
+      .send({ clientId: 'c-1', text: 'Where is the export?' })
+      .expect(202);
+  });
+});
+
+async function talked(f: SiteFixture, headers: Record<string, string>): Promise<Shown> {
+  const shown = await current(f, headers);
+  const emit = (event: Record<string, unknown>) =>
+    getSessionHost().emit(keyOf(shown.id), event as never);
+  await request(f.app)
+    .post(`${base()}/${shown.id}/messages`)
+    .set(headers)
+    .send({ clientId: 'c-1', text: 'Where is the export?' })
+    .expect(202);
+  await emit({
+    kind: 'agent.text',
+    actor: 'agent',
+    refId: 'a1',
+    state: 'done',
+    text: 'On the Orders page.',
+  });
+  await request(f.app)
+    .post(`${base()}/${shown.id}/messages`)
+    .set(headers)
+    .send({ clientId: 'c-2', text: 'And as a CSV?' })
+    .expect(202);
+  return shown;
+}
+
+describe('site conversations: re-open', () => {
+  it('starts fresh with the earlier conversation before the message, and marks it summarised', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await talked(f, ada.headers);
+    f.h.intake.sessions.resumes = false;
+    await getAskService().reopen(shown.id, 'And as a CSV?', siteSubject(f.site.id, ada.id));
+    const reopened = f.h.intake.sessions.lastOpen(keyOf(shown.id));
+    expect(reopened.resumePrompt).toBe('And as a CSV?');
+    expect(reopened.params.initialPrompt).toContain('<earlier-conversation>');
+    expect(reopened.params.initialPrompt).toContain('Where is the export?');
+    expect(reopened.params.initialPrompt).toContain('On the Orders page.');
+    expect(reopened.params.initialPrompt.endsWith('And as a CSV?')).toBe(true);
+    const sent = await events(f, ada.headers, shown.id);
+    const marker = sent.events.find((event) => event['summarised'] !== undefined);
+    const lastBefore = sent.events.findLast(
+      (event) => event.type === 'answer' && event['summarised'] === undefined,
+    );
+    expect(marker).toMatchObject({ type: 'answer', summarised: { upToSeq: lastBefore?.seq } });
+  });
+
+  it('resumes with the message alone and no marker', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await talked(f, ada.headers);
+    f.h.intake.sessions.resumes = true;
+    await getAskService().reopen(shown.id, 'And as a CSV?', siteSubject(f.site.id, ada.id));
+    expect(f.h.intake.sessions.lastOpen(keyOf(shown.id)).resumePrompt).toBe('And as a CSV?');
+    const sent = await events(f, ada.headers, shown.id);
+    expect(sent.events.some((event) => event['summarised'] !== undefined)).toBe(false);
+  });
+
+  it('re-opens an Ask outside a site as before', async () => {
+    const f = await setup();
+    const reply = await request(f.h.app)
+      .post('/api/assist')
+      .set(OPERATOR)
+      .send({ kind: 'product', subjectId: productId });
+    expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+    const id = (reply.body as { data: { id: string } }).data.id;
+    await getAskService().reopen(id, 'again', 'auth0|operator');
+    const reopened = f.h.intake.sessions.lastOpen(keyOf(id));
+    expect(reopened.params.initialPrompt).toBe('again');
+    expect(reopened.resumePrompt).toBeUndefined();
+  });
+});
+
+async function viewed(f: SiteFixture) {
+  const ada = await f.person('ada@example.com', 'requester');
+  const parent = await f.area('Payments', { repositoryId: await f.repository(projectId) });
+  const area = await f.area('Cards', { parentId: parent.id });
+  const shown = await current(f, ada.headers);
+  const send = (body: Record<string, unknown>) =>
+    request(f.app).post(`${base()}/${shown.id}/messages`).set(ada.headers).send(body);
+  return { ada, area, shown, send };
+}
+
+describe('site conversations: what the person is looking at', () => {
+  it('frames the turn with what is open, shows the labels and not the framing', async () => {
+    const f = await setup();
+    const { ada, area, shown, send } = await viewed(f);
+    await send({
+      clientId: 'c-1',
+      text: 'Rename this',
+      viewing: [
+        { kind: 'area', id: area.id },
+        { kind: 'area', id: area.id },
+      ],
+    }).expect(202);
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    const sent = f.h.intake.sessions.given(keyOf(shown.id)).at(-1);
+    expect(sent).toContain('<viewing>');
+    expect(sent).toContain('- Area Payments › Cards');
+    expect(sent?.endsWith('Rename this')).toBe(true);
+    const message = (await events(f, ada.headers, shown.id)).events.find(
+      (event) => event.type === 'message',
+    );
+    expect(message).toMatchObject({ text: 'Rename this', viewing: ['Area Payments › Cards'] });
+    expect(JSON.stringify(message)).not.toContain('<viewing>');
+  });
+
+  it('refuses an entry the person cannot read before anything is echoed', async () => {
+    const f = await setup();
+    const { ada, shown, send } = await viewed(f);
+    for (const viewing of [
+      [{ kind: 'area', id: randomUUID() }],
+      [{ kind: 'request', id: randomUUID() }],
+    ])
+      await send({ clientId: 'c-1', text: 'Hello', viewing }).expect(404);
+    expect(
+      (await events(f, ada.headers, shown.id)).events.filter((event) => event.type === 'message'),
+    ).toEqual([]);
+    await send({ clientId: 'c-1', text: 'Hello' }).expect(202);
+  });
+
+  it('answers a retry as a duplicate and a changed retry as reused', async () => {
+    const f = await setup();
+    const { area, send } = await viewed(f);
+    const body = { clientId: 'c-1', text: 'Hello', viewing: [{ kind: 'area', id: area.id }] };
+    expect((await send(body).expect(202)).body).toEqual({ data: { outcome: 'sent' } });
+    expect((await send(body).expect(202)).body).toEqual({ data: { outcome: 'duplicate' } });
+    const changed = await send({ clientId: 'c-1', text: 'Hello' });
+    expect(changed.status).toBe(400);
+    expect(changed.body).toMatchObject({ error: { reason: 'operation_reused' } });
+  });
+
+  it('keeps the viewing of a held message when the answers flush it', async () => {
+    const f = await setup();
+    const { ada, area, shown, send } = await viewed(f);
+    await getSessionHost().emit(keyOf(shown.id), {
+      kind: 'agent.questions',
+      actor: 'agent',
+      refId: 'b-1',
+      questions: [{ id: 'q1', question: 'Which one?' }],
+      status: 'asked',
+    } as never);
+    await send({
+      clientId: 'c-1',
+      text: 'Also this',
+      viewing: [{ kind: 'area', id: area.id }],
+    }).expect(202);
+    const held = f.h.intake.sessions.sent.filter((row) => row.key === keyOf(shown.id));
+    expect(held.some((row) => row.text.includes('Also this'))).toBe(false);
+    await f.h.intake.sessions.park(keyOf(shown.id), 'idle');
+    await request(f.app)
+      .post(`${base()}/${shown.id}/answers`)
+      .set(ada.headers)
+      .send({ questionId: 'b-1', answers: [{ questionId: 'q1', text: 'Cards' }] })
+      .expect(202);
+    await vi.waitFor(() => {
+      const prompt = f.h.intake.sessions.lastOpen(keyOf(shown.id)).params.initialPrompt;
+      expect(prompt).toContain('Also this');
+      expect(prompt).toContain('- Area Payments › Cards');
+    });
+  });
+
+  it('leaves the turn of an Ask outside a site as it was', async () => {
+    const f = await setup();
+    const reply = await request(f.h.app)
+      .post('/api/assist')
+      .set(OPERATOR)
+      .send({ kind: 'product', subjectId: productId });
+    const id = (reply.body as { data: { id: string } }).data.id;
+    await request(f.h.app)
+      .post(`/api/conversations/${id}/messages`)
+      .set(OPERATOR)
+      .send({ text: 'Plain question' })
+      .expect(202);
+    const sent = f.h.intake.sessions.sent.findLast((row) => row.key === keyOf(id));
+    expect(sent?.text).toMatch(/^\[[^\]]+\] Plain question$/u);
+  });
+});
+
 async function mounted(id: string, sub: string) {
   const conversation = await getAskService().conversationOf(id);
   if (conversation === null) throw new Error('no conversation');
@@ -542,6 +916,15 @@ async function mounted(id: string, sub: string) {
     access: getConversationAccess,
     log: getAgentSessionLog,
   }).mount({ conversation, model: 'fake-model', opener: sub });
+}
+
+async function started(f: SiteFixture, headers: Record<string, string>, id: string) {
+  await request(f.app)
+    .post(`${base()}/${id}/messages`)
+    .set(headers)
+    .send({ clientId: randomUUID(), text: 'Hello' })
+    .expect(202);
+  await f.h.intake.sessions.untilOpen(keyOf(id));
 }
 
 async function settle(): Promise<void> {
@@ -658,6 +1041,49 @@ describe('site conversations: proposals', () => {
     expect(await read()).toMatchObject({ data: { title: 'Export', text: 'Export the list' } });
   });
 
+  it('lists for the agent the requests the person sees on the page', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const made = await request(f.app)
+      .post(`/site/v1/products/${productId}/requests`)
+      .set(ada.headers)
+      .send({
+        opId: randomUUID(),
+        kind: 'request',
+        title: 'Export',
+        text: 'Export the list',
+        projectId,
+      })
+      .expect(201);
+    const id = (made.body as { data: { id: string } }).data.id;
+    const page = await request(f.app)
+      .get(`/site/v1/products/${productId}/requests`)
+      .set(ada.headers)
+      .expect(200);
+    const pageIds = (page.body as { data: { requests: { id: string }[] } }).data.requests.map(
+      (row) => row.id,
+    );
+    expect(pageIds).toContain(id);
+    const shown = await current(f, ada.headers);
+    const tools = await mounted(shown.id, siteSubject(f.site.id, ada.id));
+    const list = tools.toolsets
+      .flatMap((server) => server.tools)
+      .find((tool) => tool.name === 'site_requests');
+    if (list === undefined) throw new Error('site_requests not mounted');
+    let resume!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let call!: Promise<unknown>;
+    await withPlaces({ placesWith: () => [] }, () => {
+      call = gate.then(() => list.handler({}, {} as never));
+      return Promise.resolve();
+    });
+    resume();
+    const reply = (await call) as { requests: { id: string }[] };
+    expect(reply.requests.map((row) => row.id)).toEqual(pageIds);
+  });
+
   it('mounts the site list only, to its owner only', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'product_owner');
@@ -683,6 +1109,11 @@ describe('site conversations: proposals', () => {
         'site_requests',
         'site_show_image',
         'site_show_comparison',
+        'site_make_file',
+        'site_file_attach',
+        'site_file_detach',
+        'site_note_add',
+        'site_note_remove',
       ].toSorted(byText),
     );
     const peers = await mounted(shown.id, siteSubject(f.site.id, bob.id));
@@ -852,7 +1283,7 @@ describe('site conversations: proposals', () => {
     const served = await request(f.app).get(files).set(ada.headers).buffer(true).expect(200);
     expect(served.headers['content-type']).toBe('image/png');
     expect(served.headers['cache-control']).toBe('no-store');
-    expect(served.headers['content-disposition']).toBe('inline');
+    expect(served.headers['content-disposition']).toBe("inline; filename*=UTF-8''image.png");
     expect(Buffer.compare(served.body as Buffer, PNG)).toBe(0);
     await request(f.app).get(files).set(bob.headers).expect(404);
     await request(f.app)

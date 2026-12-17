@@ -1,23 +1,32 @@
-import { isAttachmentImage } from '@rogo/api-schemas';
+import { isAttachmentImage, isAttachmentMockup } from '@rogo/api-schemas';
 import {
+  SITE_FILE_MAX_BYTES,
   type SiteAnswersBody,
   type SiteConversationEventsQuery,
   type SiteConversationOpenBody,
+  type SiteConversationUploadQuery,
   type SiteMessageBody,
   siteAnswersBodySchema,
   siteConversationEventsQuerySchema,
   siteConversationOpenBodySchema,
+  siteConversationsQuerySchema,
+  siteConversationUploadQuerySchema,
   siteMessageBodySchema,
 } from '@rogo/site-api';
-import { type Router as ExpressRouter, type Request, Router } from 'express';
+import express, { type Router as ExpressRouter, type Request, Router } from 'express';
 import { z } from 'zod';
 import { siteCallerOf } from '../../../platform/features/middleware/site-caller.js';
 import { sitePlaceOf } from '../../../platform/features/middleware/site-decision.js';
 import { SiteError } from '../../../platform/features/middleware/site-errors.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import {
+  type AttachmentRefusal,
+  AttachmentRefusedError,
+} from '../../../work-tracking/core/ports/Attachments.port.js';
 import { AskRefusedError } from '../../core/assist/errors.js';
 import {
   getSiteConversations,
+  positionOf,
   type SiteAsker,
   SiteConversationLimit,
   SiteMessageReused,
@@ -49,6 +58,14 @@ function proposalOf(req: Request): { id: string; proposalId: string } {
   return { id: params.data.id, proposalId: params.data.pid };
 }
 
+const FILE_REASONS = new Map<AttachmentRefusal, 'file_too_large' | 'file_type' | 'too_many_files'>([
+  ['TOO_LARGE', 'file_too_large'],
+  ['EMPTY', 'file_type'],
+  ['UNSUPPORTED_TYPE', 'file_type'],
+  ['CONTENT_MISMATCH', 'file_type'],
+  ['TOO_MANY', 'too_many_files'],
+]);
+
 async function answered<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
@@ -65,6 +82,12 @@ async function answered<T>(run: () => Promise<T>): Promise<T> {
         },
         { cause: error },
       );
+    if (error instanceof AttachmentRefusedError) {
+      const reason = FILE_REASONS.get(error.refusal);
+      throw new SiteError('INVALID', undefined, reason === undefined ? {} : { reason }, {
+        cause: error,
+      });
+    }
     if (error instanceof AskRefusedError && error.code === 'NO_AGENT')
       throw new SiteError('UNAVAILABLE', undefined, {}, { cause: error });
     throw error;
@@ -83,10 +106,56 @@ siteConversationsRouter.post(
   },
 );
 
-siteConversationsRouter.get(LIST, async (req, res) => {
-  const conversations = await getSiteConversations().list(askerOf(req), sitePlaceOf(req));
-  res.json({ data: { conversations } });
+siteConversationsRouter.get('/products/:productId/conversation', async (req, res) => {
+  const data = await answered(() => getSiteConversations().current(askerOf(req), sitePlaceOf(req)));
+  res.json({ data });
 });
+
+const rawFile = express.raw({ type: () => true, limit: SITE_FILE_MAX_BYTES });
+
+siteConversationsRouter.post(
+  '/products/:productId/conversation/files',
+  validate({ query: siteConversationUploadQuerySchema }),
+  (req, res, next) => {
+    rawFile(req, res, (error?: unknown) => {
+      const { type } = (error ?? {}) as { type?: unknown };
+      if (type === 'entity.too.large') {
+        next(new SiteError('INVALID', undefined, { reason: 'file_too_large' }, { cause: error }));
+        return;
+      }
+      next(error);
+    });
+  },
+  async (req, res) => {
+    const { name, contentType } = req.query as unknown as SiteConversationUploadQuery;
+    const content = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const data = await answered(() =>
+      getSiteConversations().upload(askerOf(req), sitePlaceOf(req), {
+        name,
+        contentType,
+        content,
+      }),
+    );
+    res.status(201).json({ data });
+  },
+);
+
+siteConversationsRouter.get('/products/:productId/conversation/files', async (req, res) => {
+  const files = await getSiteConversations().files(askerOf(req), sitePlaceOf(req));
+  res.json({ data: { files } });
+});
+
+siteConversationsRouter.get(
+  LIST,
+  validate({ query: siteConversationsQuerySchema }),
+  async (req, res) => {
+    const { before } = req.query as { before?: string };
+    const after = before === undefined ? undefined : positionOf(before);
+    if (after === null) throw new SiteError('INVALID');
+    const data = await getSiteConversations().page(askerOf(req), sitePlaceOf(req), after);
+    res.json({ data });
+  },
+);
 
 siteConversationsRouter.post(
   `${ONE}/messages`,
@@ -158,17 +227,21 @@ siteConversationsRouter.get('/products/:productId/files/:id', async (req, res, n
     next();
     return;
   }
-  const found = await getSiteConversations().image(askerOf(req), sitePlaceOf(req), params.data.id);
+  const found = await getSiteConversations().file(askerOf(req), sitePlaceOf(req), params.data.id);
   if (found === null) {
     next();
     return;
   }
   const { file, content } = found;
-  if (!isAttachmentImage(file.contentType)) throw new SiteError('NOT_FOUND');
+  const disposition = isAttachmentImage(file.contentType) ? 'inline' : 'attachment';
   res.setHeader('Content-Type', file.contentType);
+  if (isAttachmentMockup(file.contentType)) res.setHeader('Content-Security-Policy', 'sandbox');
   res.setHeader('Content-Length', String(content.byteLength));
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader(
+    'Content-Disposition',
+    `${disposition}; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+  );
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).end(content);
 });

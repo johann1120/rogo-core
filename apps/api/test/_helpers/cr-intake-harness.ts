@@ -97,16 +97,23 @@ export class RecordingSessionHost implements SessionHost {
   // writes the transcript (the integration harness sets it to the session log).
   transcript: ((key: string, event: SessionEventBody) => Promise<void>) | undefined;
   private readonly live = new Map<string, OpenHostedSessionInput>();
+  private readonly texts: { key: string; text: string }[] = [];
   private readonly pending = new Map<string, PendingAsk>();
   private readonly handlers = new Map<string, FeatureParkHandler>();
   private calls = 0;
   // What `call` tells a tool its host's MCP client waits for one call (a spec of a capped wait).
   callCeilingMs: number | undefined;
 
-  open(input: OpenHostedSessionInput): Promise<{ sessionId: string }> {
+  resumes = false;
+
+  open(input: OpenHostedSessionInput): Promise<{ sessionId: string; resumed: boolean }> {
     this.opened.push(input);
+    this.texts.push({ key: input.key, text: input.params.initialPrompt });
     this.live.set(input.key, input);
-    return Promise.resolve({ sessionId: `session-${String(this.opened.length)}` });
+    return Promise.resolve({
+      sessionId: `session-${String(this.opened.length)}`,
+      resumed: this.resumes,
+    });
   }
 
   send(
@@ -116,6 +123,7 @@ export class RecordingSessionHost implements SessionHost {
   ): Promise<'sent' | 'parked'> {
     if (!this.live.has(key)) return Promise.resolve('parked');
     const priority = opts.priority ?? (opts.queue === true ? 'next' : undefined);
+    this.texts.push({ key, text });
     this.sent.push({
       key,
       text,
@@ -167,6 +175,18 @@ export class RecordingSessionHost implements SessionHost {
     this.stop(key);
     const feature = key.slice(0, key.indexOf(':'));
     await this.handlers.get(feature)?.(key, why);
+  }
+
+  // Every text the key's sessions were given, in order: each open's first prompt, then each send.
+  given(key: string): string[] {
+    return this.texts.filter((row) => row.key === key).map((row) => row.text);
+  }
+
+  // Waits for the background open a first message starts.
+  async untilOpen(key: string): Promise<void> {
+    for (let i = 0; i < 200 && !this.live.has(key); i += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+    if (!this.live.has(key)) throw new Error(`no session opened for ${key}`);
   }
 
   // The latest open of the key: what the session was told.

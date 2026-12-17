@@ -31,6 +31,24 @@ export const areaTouchSchema = z.object({
 });
 export type AreaTouch = z.infer<typeof areaTouchSchema>;
 
+export interface FunctionalAreaSources {
+  readonly declared: readonly string[];
+  readonly changed?: readonly { readonly areaId: string }[];
+  readonly designed?: readonly string[] | undefined;
+}
+
+export function functionalAreasOf(areas: FunctionalAreaSources): string[] {
+  const out = new Set<string>();
+  for (const change of areas.changed ?? []) out.add(change.areaId);
+  for (const id of areas.declared) out.add(id);
+  for (const id of areas.designed ?? []) out.add(id);
+  return [...out];
+}
+
+export function firstFunctionalArea(areas: FunctionalAreaSources): string | undefined {
+  return areas.declared[0] ?? areas.designed?.[0];
+}
+
 // The work a touch names, drawn as a chip.
 export const areaWorkItemRefSchema = z.object({
   id: z.uuid(),

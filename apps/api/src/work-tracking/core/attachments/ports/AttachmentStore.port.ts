@@ -21,6 +21,8 @@ export interface AttachmentStore {
   // Writes bytes first, then commits the row and its content reference, unreferenced from now.
   create(file: NewAttachment, content: Buffer): Promise<AttachmentFile>;
   get(id: string): Promise<AttachmentFile | null>;
+  // The files of these ids that are there, in no particular order.
+  getMany(ids: readonly string[]): Promise<AttachmentFile[]>;
   // The bytes; null when there are none.
   content(id: string): Promise<Buffer | null>;
   // The owner's files, in link order.

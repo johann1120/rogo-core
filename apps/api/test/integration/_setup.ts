@@ -216,6 +216,13 @@ import {
   registerSiteAskReads,
   resetSiteAskReads,
 } from '../../src/agent-execution/core/assist/site-ask-reads.js';
+import {
+  filesOf,
+  registerSiteFiles,
+  resetSiteFiles,
+  siteFilesFromPorts,
+} from '../../src/agent-execution/core/assist/site-files.js';
+import { sitePrimerFromPorts } from '../../src/agent-execution/core/assist/site-primer.js';
 import { AskStarts } from '../../src/agent-execution/core/assist/starts.js';
 import { ConversationAccessService } from '../../src/agent-execution/core/conversations/access.js';
 import { ConversationApprovalCardsService } from '../../src/agent-execution/core/conversations/approval-cards.js';
@@ -1026,6 +1033,8 @@ const TEST_CONTEXT_REQUIREMENTS = new Map<string, Record<string, string>[]>([
   ['cr_reviewer', [{ kind: 'requirements_doc' }, { kind: 'design_doc' }, { kind: 'plan_doc' }]],
 ]);
 
+export const siteFolderFiles: { conversationId: string; name: string; content: Buffer }[] = [];
+
 export interface TestHarness {
   product: ReturnType<typeof testProduct>;
   // A listening http.Server, NOT the Express app. See buildTestApp.
@@ -1596,6 +1605,12 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerSiteAskReads(siteAskReads);
   const siteMessages = new FakeSiteMessageLedger();
   registerSiteMessageLedger(siteMessages);
+  registerSiteFiles(
+    siteFilesFromPorts((conversation, name, content) => {
+      siteFolderFiles.push({ conversationId: conversation.id, name, content });
+      return Promise.resolve(name);
+    }),
+  );
   registerSiteConversations(siteConversationsFromPorts());
   const conversationImages = new FakeConversationImageFiles();
   registerConversationImageFiles(conversationImages);
@@ -1741,6 +1756,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       inFlight: (customerId) => inFlight.snapshot(customerId),
       finished: getFinishedActivities,
       releases: getCustomerReleaseAnswers,
+      changedAreas: (ids) => getPipelineView().changedAreas(ids),
+      repositories: (customerId) => getOrgDirectory().repositoriesOfCustomer(customerId),
     }),
   );
   const baseMoves = new FakeBaseMoves();
@@ -1908,6 +1925,9 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     }),
   ]);
   const ask = new AskService({
+    sitePrimer: sitePrimerFromPorts((events) =>
+      filesOf(events).map(({ name, format, version }) => ({ name, format, version })),
+    ),
     productCode: (customerId, productId) =>
       productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId),
     store: getConversationStore,
@@ -2141,6 +2161,8 @@ export function resetAllPorts(): void {
   resetSiteAskReads();
   resetSiteMessageLedger();
   resetSiteConversations();
+  resetSiteFiles();
+  siteFolderFiles.length = 0;
   resetConversationImageFiles();
   // The toolset catalog `buildTestApp` registers (11 R3): a unit spec of the same worker that
   // registers its own sees only its own.

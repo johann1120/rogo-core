@@ -4,9 +4,14 @@ import {
   type SiteAnswer,
   type SiteConversation,
   type SiteConversationEvents,
+  type SiteConversationFile,
   type SiteConversationState,
   type SiteConversationSubject,
+  type SiteFile,
+  type SiteViewing,
 } from '@rogo/site-api';
+import { z } from 'zod';
+import { getLogger } from '../../../logger.js';
 import {
   ASK_SITE_MESSAGES_PER_CUSTOMER_PER_DAY,
   ASK_SITE_MESSAGES_PER_PERSON_PER_DAY,
@@ -15,11 +20,13 @@ import {
 import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
-import { sha256 } from '../../../shared/core/domain/content-digest.js';
+import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import {
   type AttachmentFile,
   type Attachments,
   getAttachments,
+  inConversation,
+  inSomeConversation,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { undoConversationAct } from '../conversations/acts.js';
 import { decideConversationCard } from '../conversations/card-decision.js';
@@ -29,6 +36,7 @@ import {
   type IConversationAccess,
 } from '../ports/ConversationAccess.port.js';
 import {
+  type ConversationPosition,
   type ConversationRecord,
   type ConversationStore,
   getConversationStore,
@@ -42,6 +50,7 @@ import { getSiteMessageLedger, type SiteMessageLedger } from '../ports/SiteMessa
 import { type AskService, getAskService } from './AskService.js';
 import { ASSIST_PURPOSE } from './feature.js';
 import { findSiteAskReads, type SiteAskPlace, type SiteAskReads } from './site-ask-reads.js';
+import { filesOf, findSiteFiles, SiteFileRefused, type SiteFiles } from './site-files.js';
 import { APPROVED_ACT_PREFIX, siteEventsOf, siteStateOf } from './site-filter.js';
 import { SITE_IMAGE_OWNER } from './site-images.js';
 
@@ -74,9 +83,15 @@ export class SiteConversationLimit extends Error {
 
 export class SiteMessageReused extends Error {}
 
+const REFUSALS = new Map<403 | 404 | 503, string>([
+  [403, 'You are not allowed to do that.'],
+  [404, 'Not found.'],
+  [503, 'Not available right now.'],
+]);
+
 export class SiteConversationRefused extends Error {
-  constructor(readonly status: 404 | 503) {
-    super(status === 404 ? 'Not found.' : 'Not available right now.');
+  constructor(readonly status: 403 | 404 | 503) {
+    super(REFUSALS.get(status));
     this.name = 'SiteConversationRefused';
   }
 }
@@ -85,11 +100,13 @@ export interface SiteConversationsDeps {
   store: () => ConversationStore;
   ask: () => Pick<AskService, 'open' | 'conversationOf'>;
   conversations: () => Pick<Conversations, 'deliver' | 'answer' | 'close'>;
+  warn?: (message: string, fields: Record<string, unknown>) => void;
   access: () => Pick<IConversationAccess, 'canRead'>;
   log: () => IAgentSessionLog;
-  reads: () => Pick<SiteAskReads, 'startOf'> | undefined;
+  reads: () => Pick<SiteAskReads, 'startOf' | 'labelOf'> | undefined;
   ledger: () => SiteMessageLedger;
-  attachments: () => Pick<Attachments, 'ownersOf' | 'read'>;
+  attachments: () => Pick<Attachments, 'ownersOf' | 'read' | 'get' | 'getMany' | 'upload'>;
+  files: () => Pick<SiteFiles, 'check'> | undefined;
   limits: () => Promise<SiteConversationLimits>;
   undo: (
     conv: ConversationView,
@@ -100,6 +117,24 @@ export interface SiteConversationsDeps {
 }
 
 const LIST_MAX = 50;
+
+export function positionCursor({ lastActivityAt, createdAt, id }: ConversationPosition): string {
+  return Buffer.from(
+    [lastActivityAt.toISOString(), createdAt.toISOString(), id].join('|'),
+  ).toString('base64url');
+}
+
+const positionSchema = z.tuple([z.iso.datetime(), z.iso.datetime(), z.string().min(1).max(100)]);
+
+export function positionOf(cursor: string): ConversationPosition | null {
+  const parsed = positionSchema.safeParse(
+    Buffer.from(cursor, 'base64url').toString('utf8').split('|'),
+  );
+  if (!parsed.success) return null;
+  const [lastActivityAt, createdAt, id] = parsed.data;
+  return { lastActivityAt: new Date(lastActivityAt), createdAt: new Date(createdAt), id };
+}
+const CURRENT_KIND = 'product';
 const STATE_WINDOW = 50;
 const SCAN_PAGE = 500;
 
@@ -119,7 +154,34 @@ function subjectOf(ref: unknown): SiteConversationSubject | null {
   return null;
 }
 
+const byText = (a: string, b: string): number => a.localeCompare(b);
+
 const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
+
+function siteFileOf(file: AttachmentFile): SiteFile {
+  return {
+    id: file.id,
+    name: file.filename,
+    contentType: file.contentType,
+    bytes: file.bytes,
+    createdAt: file.createdAt.toISOString(),
+  };
+}
+
+export function messageDigest(
+  text: string,
+  viewing: readonly { kind: string; id: string }[] = [],
+  fileIds: readonly string[] = [],
+): string {
+  if (viewing.length === 0 && fileIds.length === 0) return sha256(text);
+  return sha256(
+    canonicalJson({
+      text,
+      viewing: viewing.map((entry) => `${entry.kind}:${entry.id}`).toSorted(byText),
+      fileIds: [...fileIds].toSorted(byText),
+    }),
+  );
+}
 
 function nextDay(at: Date): Date {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + 1));
@@ -167,6 +229,22 @@ export class SiteConversations {
     );
   }
 
+  private isCurrent(row: Pick<ConversationRecord, 'ref' | 'state'>, place: SiteAskPlace): boolean {
+    return (
+      row.state === 'open' &&
+      refField(row.ref, 'kind') === CURRENT_KIND &&
+      refField(row.ref, 'subjectId') === place.productId
+    );
+  }
+
+  private currentMatch(asker: SiteAsker, place: SiteAskPlace) {
+    return this.matchOf(asker, place, {
+      kind: CURRENT_KIND,
+      subjectId: place.productId,
+      siteProductId: place.productId,
+    });
+  }
+
   private async readable(conv: ConversationView, asker: SiteAsker): Promise<boolean> {
     const decision = await this.deps.access().canRead(person(asker.sub), conv);
     if (decision.ok) return true;
@@ -178,10 +256,12 @@ export class SiteConversations {
     asker: SiteAsker,
     place: SiteAskPlace,
     id: string,
+    writable = false,
   ): Promise<ConversationView> {
     const conv = await this.deps.ask().conversationOf(id);
     if (conv === null || !this.isOwn(conv, asker, place) || !(await this.readable(conv, asker)))
       throw new SiteConversationRefused(404);
+    if (writable && conv.state === 'closed') throw new SiteConversationRefused(404);
     return conv;
   }
 
@@ -194,6 +274,7 @@ export class SiteConversations {
   private async shown(
     row: ConversationRecord,
     sessionKey: string,
+    place: SiteAskPlace,
   ): Promise<SiteConversation | null> {
     const subject = subjectOf(row.ref);
     if (subject === null) return null;
@@ -204,14 +285,49 @@ export class SiteConversations {
       state: await this.stateOf({ sessionKey, state: row.state }),
       startedAt: row.createdAt.toISOString(),
       lastActivityAt: row.lastActivityAt.toISOString(),
+      current: this.isCurrent(row, place),
     };
   }
 
-  private async shownById(id: string, sessionKey: string): Promise<SiteConversation> {
+  private async shownById(
+    id: string,
+    sessionKey: string,
+    place: SiteAskPlace,
+  ): Promise<SiteConversation> {
     const row = await this.deps.store().get(id);
-    const shown = row === null ? null : await this.shown(row, sessionKey);
+    const shown = row === null ? null : await this.shown(row, sessionKey, place);
     if (shown === null) throw new SiteConversationRefused(404);
     return shown;
+  }
+
+  private async closeOthers(asker: SiteAsker, place: SiteAskPlace, keep: string): Promise<void> {
+    const rows = await this.deps
+      .store()
+      .listOf(this.matchOf(asker, place, { siteProductId: place.productId }), LIST_MAX);
+    for (const row of rows) {
+      if (row.id === keep || row.state !== 'open') continue;
+      try {
+        await this.deps.conversations().close(row.id, asker.sub);
+      } catch (error) {
+        this.deps.warn?.('site_conversations.close_earlier_failed', {
+          err: error,
+          conversationId: row.id,
+        });
+      }
+    }
+  }
+
+  async current(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversation> {
+    const start = await this.deps.reads()?.startOf(place, asker.personId, { kind: CURRENT_KIND });
+    if (start === undefined || start === null) throw new SiteConversationRefused(404);
+    const view = await this.locked(place.customerId, async () => {
+      const opened = await this.deps
+        .ask()
+        .open({ ...start, siteProductId: place.productId }, asker.sub);
+      await this.closeOthers(asker, place, opened.id);
+      return opened;
+    });
+    return this.shownById(view.id, view.sessionKey, place);
   }
 
   async open(
@@ -219,6 +335,12 @@ export class SiteConversations {
     place: SiteAskPlace,
     subject: SiteConversationSubject,
   ): Promise<SiteConversation> {
+    const current = await this.deps.store().findOpen(this.currentMatch(asker, place));
+    if (current?.sessionKey) {
+      const conv = await this.deps.ask().conversationOf(current.id);
+      if (conv !== null && (await this.readable(conv, asker)))
+        return this.shownById(conv.id, conv.sessionKey, place);
+    }
     const start = await this.deps.reads()?.startOf(place, asker.personId, subject);
     if (start === undefined || start === null) throw new SiteConversationRefused(404);
     const view = await this.locked(place.customerId, async () => {
@@ -231,33 +353,147 @@ export class SiteConversations {
       }
       return this.deps.ask().open({ ...start, siteProductId: place.productId }, asker.sub);
     });
-    return this.shownById(view.id, view.sessionKey);
+    return this.shownById(view.id, view.sessionKey, place);
   }
 
   async list(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversation[]> {
+    const { conversations } = await this.page(asker, place);
+    return conversations;
+  }
+
+  async page(
+    asker: SiteAsker,
+    place: SiteAskPlace,
+    after?: ConversationPosition,
+  ): Promise<{ conversations: SiteConversation[]; older: string | null }> {
     const rows = await this.deps
       .store()
-      .listOf(this.matchOf(asker, place, { siteProductId: place.productId }), LIST_MAX);
+      .listOf(this.matchOf(asker, place, { siteProductId: place.productId }), LIST_MAX, after);
+    const last = rows.at(-1);
+    const older = rows.length === LIST_MAX && last !== undefined ? positionCursor(last) : null;
+    return { conversations: await this.visibleOf(asker, place, rows), older };
+  }
+
+  private async visibleOf(
+    asker: SiteAsker,
+    place: SiteAskPlace,
+    rows: readonly ConversationRecord[],
+  ): Promise<SiteConversation[]> {
     const out: SiteConversation[] = [];
     for (const row of rows) {
       const conv = await this.deps.ask().conversationOf(row.id);
       if (conv === null || !(await this.readable(conv, asker))) continue;
-      const shown = await this.shown(row, conv.sessionKey);
+      const shown = await this.shown(row, conv.sessionKey, place);
       if (shown !== null) out.push(shown);
     }
     return out;
+  }
+
+  private async viewingOf(
+    asker: SiteAsker,
+    place: SiteAskPlace,
+    viewing: readonly SiteViewing[],
+  ): Promise<{ kind: 'area' | 'request'; id: string; label: string }[]> {
+    const reads = this.deps.reads();
+    const unique = [
+      ...new Map(viewing.map((entry) => [`${entry.kind}:${entry.id}`, entry])).values(),
+    ];
+    const out: { kind: 'area' | 'request'; id: string; label: string }[] = [];
+    for (const entry of unique) {
+      const start = await reads?.startOf(place, asker.personId, entry);
+      const label =
+        start === undefined || start === null
+          ? null
+          : await reads?.labelOf(place, asker.personId, entry);
+      if (label === undefined || label === null) throw new SiteConversationRefused(404);
+      out.push({ kind: entry.kind, id: entry.id, label });
+    }
+    return out;
+  }
+
+  private async checkedFiles(
+    conv: ConversationView,
+    asker: SiteAsker,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const files = this.deps.files();
+    if (files === undefined) throw new SiteConversationRefused(503);
+    try {
+      await files.check(conv, asker.sub, ids);
+    } catch (error) {
+      if (error instanceof SiteFileRefused) throw new SiteConversationRefused(404);
+      throw error;
+    }
+  }
+
+  private async withFiles(stored: readonly SessionEvent[]) {
+    const events = siteEventsOf(stored);
+    const idsOf = new Map<string, readonly string[]>();
+    for (const event of stored) {
+      if (event.kind === 'owner.text' && (event.attachmentIds?.length ?? 0) > 0)
+        idsOf.set(event.id, event.attachmentIds ?? []);
+    }
+    if (idsOf.size === 0) return events;
+    const found = await this.deps.attachments().getMany([...idsOf.values()].flat());
+    const byId = new Map(found.map((file) => [file.id, siteFileOf(file)]));
+    return events.map((event) => {
+      const ids = event.type === 'message' ? idsOf.get(event.id) : undefined;
+      if (ids === undefined) return event;
+      return { ...event, files: ids.flatMap((fileId) => byId.get(fileId) ?? []) };
+    });
+  }
+
+  async upload(
+    asker: SiteAsker,
+    place: SiteAskPlace,
+    upload: { name: string; contentType: string; content: Buffer },
+  ): Promise<SiteFile> {
+    const file = await this.deps.attachments().upload(person(asker.sub), {
+      customerId: place.customerId,
+      filename: upload.name,
+      contentType: upload.contentType,
+      content: upload.content,
+    });
+    return siteFileOf(file);
+  }
+
+  async files(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversationFile[]> {
+    const current = await this.deps.store().findOpen(this.currentMatch(asker, place));
+    if (current === null) return [];
+    const conv = await this.deps.ask().conversationOf(current.id);
+    if (conv === null || !this.isOwn(conv, asker, place) || !(await this.readable(conv, asker)))
+      return [];
+    const stored: SessionEvent[] = [];
+    let cursor = 0;
+    for (;;) {
+      const page = await this.deps.log().readSince(conv.sessionKey, cursor, SCAN_PAGE);
+      stored.push(...page);
+      const next = page.at(-1)?.seq ?? cursor;
+      if (page.length < SCAN_PAGE || next <= cursor) break;
+      cursor = next;
+    }
+    return filesOf(siteEventsOf(stored));
   }
 
   async message(
     asker: SiteAsker,
     place: SiteAskPlace,
     id: string,
-    input: { clientId: string; text: string },
+    input: {
+      clientId: string;
+      text: string;
+      viewing?: readonly SiteViewing[] | undefined;
+      fileIds?: readonly string[] | undefined;
+    },
   ): Promise<'sent' | 'duplicate'> {
-    const conv = await this.owned(asker, place, id);
+    const conv = await this.owned(asker, place, id, true);
+    const viewing = await this.viewingOf(asker, place, input.viewing ?? []);
+    const fileIds = [...new Set(input.fileIds)];
+    await this.checkedFiles(conv, asker, fileIds);
     const counted = await this.locked(place.customerId, async () => {
       const ledger = this.deps.ledger();
-      const digest = sha256(input.text);
+      const digest = messageDigest(input.text, viewing, fileIds);
       const duplicate = async () => {
         const saved = await ledger.digestOf(id, input.clientId);
         if (saved === null) return false;
@@ -289,6 +525,8 @@ export class SiteConversations {
         text: input.text,
         by: asker.sub,
         localId: input.clientId,
+        ...(viewing.length > 0 && { context: { viewing } }),
+        ...(fileIds.length > 0 && { attachmentIds: fileIds }),
       });
       return outcome === 'duplicate' ? 'duplicate' : 'sent';
     } catch (error) {
@@ -303,7 +541,7 @@ export class SiteConversations {
     id: string,
     input: { questionId: string; answers: readonly SiteAnswer[] },
   ): Promise<void> {
-    const conv = await this.owned(asker, place, id);
+    const conv = await this.owned(asker, place, id, true);
     const answers = input.answers.map((given) => ({
       questionId: given.questionId,
       ...(given.choiceId !== undefined && { optionId: given.choiceId }),
@@ -323,7 +561,7 @@ export class SiteConversations {
       .log()
       .readSince(conv.sessionKey, after, SITE_CONVERSATION_EVENTS_PAGE);
     return {
-      events: siteEventsOf(stored),
+      events: await this.withFiles(stored),
       cursor: stored.at(-1)?.seq ?? after,
       more: stored.length === SITE_CONVERSATION_EVENTS_PAGE,
       state: await this.stateOf(conv),
@@ -337,7 +575,7 @@ export class SiteConversations {
     proposalId: string,
     decision: 'approve' | 'reject',
   ): Promise<boolean> {
-    const conv = await this.owned(asker, place, id);
+    const conv = await this.owned(asker, place, id, true);
     const decided = await decideConversationCard(conv, asker.sub, proposalId, decision);
     return decided.changed;
   }
@@ -355,22 +593,28 @@ export class SiteConversations {
   }
 
   async undo(asker: SiteAsker, place: SiteAskPlace, id: string, proposalId: string): Promise<void> {
-    const conv = await this.owned(asker, place, id);
+    const conv = await this.owned(asker, place, id, true);
     const refId = `${APPROVED_ACT_PREFIX}${proposalId}`;
     const act = await this.actOf(conv.sessionKey, refId);
     if (act === null) throw new SiteConversationRefused(404);
     await this.deps.undo(conv, asker.sub, { refId, seq: act.seq });
   }
 
-  async image(
+  async file(
     asker: SiteAsker,
     place: SiteAskPlace,
     fileId: string,
   ): Promise<{ file: AttachmentFile; content: Buffer } | null> {
     const owners = await this.deps.attachments().ownersOf(fileId);
-    for (const owner of owners) {
-      if (owner.kind !== SITE_IMAGE_OWNER) continue;
-      const conv = await this.deps.ask().conversationOf(owner.id);
+    const ids = owners.flatMap((owner) => (owner.kind === SITE_IMAGE_OWNER ? [owner.id] : []));
+    if (inSomeConversation(owners)) {
+      const rows = await this.deps
+        .store()
+        .listOf(this.matchOf(asker, place, { siteProductId: place.productId }), LIST_MAX);
+      for (const row of rows) if (inConversation(owners, row.id, fileId)) ids.push(row.id);
+    }
+    for (const id of ids) {
+      const conv = await this.deps.ask().conversationOf(id);
       if (conv === null || !this.isOwn(conv, asker, place)) continue;
       if (!(await this.readable(conv, asker))) continue;
       const read = await this.deps.attachments().read(fileId);
@@ -381,6 +625,7 @@ export class SiteConversations {
 
   async close(asker: SiteAsker, place: SiteAskPlace, id: string): Promise<void> {
     const conv = await this.owned(asker, place, id);
+    if (this.isCurrent(conv, place)) throw new SiteConversationRefused(403);
     await this.deps.conversations().close(conv.id, asker.sub);
   }
 }
@@ -390,11 +635,15 @@ export function siteConversationsFromPorts(): SiteConversations {
     store: getConversationStore,
     ask: getAskService,
     conversations: getConversations,
+    warn: (message, fields) => {
+      getLogger().warn(fields, message);
+    },
     access: getConversationAccess,
     log: getAgentSessionLog,
     reads: findSiteAskReads,
     ledger: getSiteMessageLedger,
     attachments: getAttachments,
+    files: findSiteFiles,
     limits: async () => {
       const settings = getSettings();
       const [openPerPerson, messagesPerPersonPerDay, messagesPerCustomerPerDay] = await Promise.all(

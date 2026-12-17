@@ -61,11 +61,18 @@ export function isOpenMatch(row: ConversationRecord, match: OpenConversationMatc
 }
 
 // Of several that match (rows written before a purpose kept to one), the one used last first.
-export function lastActiveFirst(a: ConversationRecord, b: ConversationRecord): number {
+export function lastActiveFirst(a: ConversationPosition, b: ConversationPosition): number {
   return (
     b.lastActivityAt.getTime() - a.lastActivityAt.getTime() ||
-    b.createdAt.getTime() - a.createdAt.getTime()
+    b.createdAt.getTime() - a.createdAt.getTime() ||
+    b.id.localeCompare(a.id)
   );
+}
+
+export interface ConversationPosition {
+  lastActivityAt: Date;
+  createdAt: Date;
+  id: string;
 }
 
 export interface ConversationStore {
@@ -82,7 +89,11 @@ export interface ConversationStore {
   // The open row a match names (`isOpenMatch`), the one used last when several do; null when none
   // is open. A closed one never.
   findOpen(match: OpenConversationMatch): Promise<ConversationRecord | null>;
-  listOf(match: OpenConversationMatch, limit: number): Promise<ConversationRecord[]>;
+  listOf(
+    match: OpenConversationMatch,
+    limit: number,
+    after?: ConversationPosition,
+  ): Promise<ConversationRecord[]>;
   countOpen(match: OpenConversationMatch): Promise<number>;
   // Writes the row unless one the match names is open, which it hands back instead (`created`
   // false). One writer per match at a time, so two at once write one row.

@@ -1,5 +1,6 @@
 export * from './areas.js';
 export * from './client.js';
+export * from './components.js';
 export * from './conversations.js';
 export * from './errors.js';
 export * from './events.js';

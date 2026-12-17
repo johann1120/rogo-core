@@ -52,6 +52,7 @@ export interface QuestionBatch {
 export interface HeldMessage {
   text: string;
   attachmentIds?: string[];
+  contextLabels?: string[];
   by: string;
   localId?: string;
 }

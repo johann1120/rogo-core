@@ -39,6 +39,7 @@ export interface SiteAskReads {
     personId: string,
     subject: SiteAskSubject,
   ): Promise<SiteAskStart | null>;
+  labelOf(place: SiteAskPlace, personId: string, subject: SiteAskSubject): Promise<string | null>;
 }
 
 export class SiteAskNotFound extends Error {

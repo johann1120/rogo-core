@@ -98,6 +98,13 @@ export class PrismaAttachmentStore implements AttachmentStore {
     return row === null ? null : fileOf(row);
   }
 
+  async getMany(ids: readonly string[]): Promise<AttachmentFile[]> {
+    const wanted = [...new Set(ids)].filter((id) => UUID.test(id));
+    if (wanted.length === 0) return [];
+    const rows = await this.prisma.attachmentFile.findMany({ where: { id: { in: wanted } } });
+    return rows.map((row) => fileOf(row));
+  }
+
   async content(id: string): Promise<Buffer | null> {
     if (!UUID.test(id)) return null;
     const file = await this.prisma.attachmentFile.findUnique({ where: { id } });

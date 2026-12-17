@@ -186,6 +186,11 @@ export class AttachmentsService implements Attachments {
     return this.deps.store.get(id);
   }
 
+  getMany(ids: readonly string[]): Promise<AttachmentFile[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.deps.store.getMany([...new Set(ids)]);
+  }
+
   async read(id: string): Promise<{ file: AttachmentFile; content: Buffer } | null> {
     const file = await this.deps.store.get(id);
     if (file === null) return null;

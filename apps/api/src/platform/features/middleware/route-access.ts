@@ -426,7 +426,12 @@ declare('work.edit', 'workProposalId', [
   'POST /work-item-proposals/:id/reconsider',
 ]);
 
-declareSite('work.view', 'sitePerson', ['GET /me', 'PUT /me/last-place']);
+declareSite('work.view', 'sitePerson', [
+  'GET /me',
+  'PUT /me/last-place',
+  'GET /me/settings/conversation',
+  'PUT /me/settings/conversation',
+]);
 declareSite('work.edit', 'sitePlace', [
   `POST ${SITE_PLACE}/requests`,
   `PATCH ${SITE_PLACE}/requests/:id`,
@@ -449,6 +454,9 @@ declareSite('work.view', 'sitePlace', [
   `GET ${SITE_PLACE}/conversations/:id/events`,
 ]);
 declareSite('work.edit', 'sitePlace', [
+  `GET ${SITE_PLACE}/conversation`,
+  `POST ${SITE_PLACE}/conversation/files`,
+  `GET ${SITE_PLACE}/conversation/files`,
   `POST ${SITE_PLACE}/conversations`,
   `POST ${SITE_PLACE}/conversations/:id/messages`,
   `POST ${SITE_PLACE}/conversations/:id/answers`,
@@ -459,6 +467,7 @@ declareSite('work.edit', 'sitePlace', [
 ]);
 declareSite('work.view', 'sitePlace', [
   `GET ${SITE_PLACE}/areas`,
+  `GET ${SITE_PLACE}/components`,
   `GET ${SITE_PLACE}/requests`,
   `GET ${SITE_PLACE}/requests/similar`,
   `POST ${SITE_PLACE}/requests/related`,

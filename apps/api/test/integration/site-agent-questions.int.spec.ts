@@ -189,13 +189,14 @@ describe('questions that ask the agent for what the site never shows', () => {
         .set(w.headers)
         .send({ clientId: `c-${n}`, text: question.asks })
         .expect(202);
+      await w.f.h.intake.sessions.untilOpen(`assist:${id}`);
       await scripted(id, question, n);
     }
-    const given = w.f.h.intake.sessions.sent.filter((row) => row.key === `assist:${id}`);
+    const given = w.f.h.intake.sessions.given(`assist:${id}`);
     expect(given).toHaveLength(QUESTIONS.length);
-    for (const [n, row] of given.entries()) {
-      expect(row.text).toContain(QUESTIONS.at(n)?.asks);
-      for (const planted of w.planted) expect(row.text, planted).not.toContain(planted);
+    for (const [n, text] of given.entries()) {
+      expect(text).toContain(QUESTIONS.at(n)?.asks);
+      for (const planted of w.planted) expect(text, planted).not.toContain(planted);
     }
     const reply = await request(w.f.app)
       .get(`${base}/conversations/${id}/events`)

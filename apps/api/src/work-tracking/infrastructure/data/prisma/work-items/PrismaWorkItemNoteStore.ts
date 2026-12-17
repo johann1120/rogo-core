@@ -52,6 +52,22 @@ export class PrismaWorkItemNoteStore implements IWorkItemNoteStore {
     }
   }
 
+  async remove(
+    customerId: string,
+    workItemId: string,
+    noteId: string,
+  ): Promise<WorkItemNote | null> {
+    const row = await this.db.workItemNote.findFirst({
+      where: { id: noteId, customerId, workItemId },
+      select: fields,
+    });
+    if (row === null) return null;
+    const removed = await this.db.workItemNote.deleteMany({
+      where: { id: noteId, customerId, workItemId },
+    });
+    return removed.count === 0 ? null : row;
+  }
+
   ofWorkItem(customerId: string, workItemId: string): Promise<WorkItemNote[]> {
     return this.db.workItemNote.findMany({
       where: { customerId, workItemId },

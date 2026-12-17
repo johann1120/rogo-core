@@ -769,6 +769,8 @@ box_janitor() {
     docker rm -f $stale >/dev/null
   fi
   if [ -z "$(docker ps -q --filter label=com.docker.compose.project=rogo-box \
+    --filter label=com.docker.compose.service=janitor)" ] &&
+    [ -z "$(docker ps -q --filter label=com.docker.compose.project=rogo-core-box \
     --filter label=com.docker.compose.service=janitor)" ]; then
     echo "rogo: WARNING no rogo-box janitor runs on this box — from the prod checkout:" >&2
     echo "rogo:   docker compose -f docker-compose.box.yml up -d" >&2

@@ -18,6 +18,7 @@
 import {
   type DeliveryGroupBy,
   deliveryGroupOf,
+  firstFunctionalArea,
   type InFlightHistoryItem,
   type InFlightItem,
   type InFlightView,
@@ -87,7 +88,7 @@ export function areaOf(
   trees: readonly RepositoryFunctionalAreas[],
 ): { key: string; label: string } | null {
   if (item.type !== 'change_request' || !('areas' in item)) return null;
-  const areaId = item.areas.declared[0] ?? item.areas.designed?.[0];
+  const areaId = firstFunctionalArea(item.areas);
   if (areaId === undefined) return null;
   return {
     key: `${item.repositoryId}:${areaId}`,

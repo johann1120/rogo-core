@@ -205,8 +205,18 @@ The following services live in `product/core/site/` unless a path says otherwise
   Each station summary describes its recorded activities or state.
 - `SiteSimilar` caches match ids and reasons. The current caller's listing supplies the
   status of each match. A related read takes up to 20 ids and omits missing requests.
-- `SiteSettings` (`platform/core/site-settings/`) stores the work list per person and place.
-  The richer `grouping` keeps `groupBy` readable by older clients as `area` or `none`.
+- `SiteSettings` (`platform/core/site-settings/`) stores the work list per person and place,
+  with an optional `density` (`comfortable` or `condensed`). The richer `grouping` keeps
+  `groupBy` readable by older clients as `area` or `none`. The conversation layout
+  (`placement`: `panels`, `bar` or `full`; the navigator's and the dock's `open` and `width`) is
+  stored per person in the customer scope, beside the last place, so it follows the person across
+  places and devices. A window placement is live, never stored; only the window's last size and
+  position (optional `window`: `width`, `height`, `left`, `top`) are kept, for the next one.
+- Functional areas reach the site as components: `RequestProgress.functionalAreasOf` names the
+  areas a request's changes touched (the shared rule in `api-schemas` `dispatch/in-flight/areas.ts`),
+  and `site-functional-areas.ts` turns them into `{ key, name }` with a digest key. No repository,
+  path or area id leaves Core; `components` on a request is optional, and `GET …/components`
+  lists the product's.
 - `SiteEvents` filters `PlaceEvents` by place and person for polls and held streams.
   On replay, the opening heartbeat carries the requested cursor and each event carries its
   own. A gap or a new epoch calls for a reread. Heartbeats recheck access.
@@ -230,8 +240,33 @@ The following services live in `product/core/site/` unless a path says otherwise
   read its validated before and after regions through the conversation feed.
 - `SiteConversations` uses the `site` entry of the Ask access policy and filters outgoing
   events field by field (`agent-execution/core/assist/site-filter.ts`). `SiteMessageLedger`
-  records a text digest per conversation and `clientId`. Matching text returns `duplicate`.
-  Different text or a legacy entry without a digest returns `INVALID` with `operation_reused`.
+  records a digest per conversation and `clientId` over the text, what the person is viewing and
+  the file ids. Matching content returns `duplicate`. Different content or a legacy entry
+  without a digest returns `INVALID` with `operation_reused`.
+- One conversation per person and place: `GET …/conversation` opens or reopens the person's
+  current one, and creating another closes the rest (`closeOthers`). A closed conversation
+  refuses writes with `NOT_FOUND`; closing the current one is `NOT_ALLOWED`. The list pages by
+  50, newest activity first: a full page carries `older`, an opaque cursor the next call passes as
+  `before` (the store's `listOf` takes the last row's position). On reopening, the
+  session resumes when the host still holds it; otherwise a primer (`site-primer.ts`) carries the
+  conversation's earlier turns and files and the answer is marked `summarised`.
+- A message may name up to three subjects the person is viewing (an area or a request). Each is
+  checked against the person's reads, labelled by `SiteAskReads.labelOf` (`Area A › B`,
+  `Request 12 Title`), echoed on the message event as `contextLabels` and given to the agent as
+  a `<viewing>` block.
+- Files in: `POST …/conversation/files` takes raw bytes into the person's conversation; a message
+  names up to ten files by `fileIds`. `SiteFiles` (`agent-execution/core/assist/site-files.ts`)
+  checks each is the person's own upload or a file the person can read in this customer, links it
+  to the conversation and writes it into the session's folder, listed to the agent in a
+  `<files>` block. Files out: the agent's `site_make_file` writes Markdown or CSV (validated,
+  at most 1 MB) as a new version of a key and emits `site.file`, which the site reads as an
+  `answer` with `file`. `GET …/conversation/files` lists every file of the current conversation,
+  latest version first with the earlier ones; the file route downloads any file of the person's
+  own conversations at the place.
+- Site approval operations (`product/features/agent-interface/site-acts.ts`): attach a
+  conversation file to a request or an area, and add a note to a request or an idea. Each is a
+  card the person accepts, with its undo (detach, remove the note). `siteActTool` fills the
+  customer, product, place label and file name; the model gives only ids.
 
 Product imports other domains only through the ports its fence lists
 (`product-imports-only-its-ports`).

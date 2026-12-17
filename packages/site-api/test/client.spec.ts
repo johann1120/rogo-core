@@ -67,6 +67,35 @@ describe('the site API client', () => {
       denied.upload({ params, query: { name: file.name, contentType: file.contentType }, data }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
+  it('sends a file to the conversation of the place and reads its answer', async () => {
+    const seen: Request[] = [];
+    const data = new Uint8Array([1, 2]);
+    const file = {
+      id: 'f',
+      name: 'notes.md',
+      contentType: 'text/markdown',
+      bytes: 2,
+      createdAt: 'now',
+    };
+    const client = api(() => Response.json({ data: file }, { status: 201 }), seen);
+    const query = { name: file.name, contentType: file.contentType };
+    expect(await client.uploadToConversation({ params: { productId: 'p' }, query, data })).toEqual(
+      file,
+    );
+    const [sent] = seen;
+    if (!sent) throw new Error('Expected an upload');
+    expect(new URL(sent.url).pathname).toBe('/site/v1/products/p/conversation/files');
+    expect(sent.method).toBe('POST');
+    expect(sent.headers.get('content-type')).toBe('application/octet-stream');
+    expect(new Uint8Array(await sent.arrayBuffer())).toEqual(data);
+    const refused = api(() =>
+      Response.json({ error: { code: 'INVALID', message: 'Too large.' } }, { status: 400 }),
+    );
+    await expect(
+      refused.uploadToConversation({ params: { productId: 'p' }, query, data }),
+    ).rejects.toMatchObject({ code: 'INVALID', status: 400 });
+  });
+
   it('calls a route with the person’s token and parses the answer, unknown fields included', async () => {
     const seen: Request[] = [];
     const client = api(() => Response.json({ data: { ...me, later: 'field' }, extra: 1 }), seen);

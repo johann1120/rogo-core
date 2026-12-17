@@ -36,12 +36,13 @@ import {
   type SiteAskRead,
   type SiteAskSeen,
 } from '../assist/site-ask-reads.js';
+import { findSiteFiles, siteFileTool } from '../assist/site-files.js';
 import { comparisonTool, siteImageTool } from '../assist/site-images.js';
 import { SITE_READS_SERVER, siteProductOf } from '../assist/site-tools.js';
-import { siteWorkTool } from '../assist/site-work-tool.js';
+import { SITE_ACT_TOOLS, siteActTool, siteWorkTool } from '../assist/site-work-tool.js';
 import { PeopleBook } from '../domain/model-redaction.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
-import type { IConversationAccess } from '../ports/ConversationAccess.port.js';
+import { type IConversationAccess, withSessionGrants } from '../ports/ConversationAccess.port.js';
 import type { ConversationCallers } from '../ports/ConversationCallers.port.js';
 import {
   type ConversationPurpose,
@@ -121,9 +122,11 @@ function siteReadTool(
           input['productId'] !== reader.productId
         )
           throw new SiteAskNotFound();
-        return await read.run(
-          { seen: (productId) => siteSeen(sub, reader.customerId, productId) },
-          reader.productId ? { ...input, productId: reader.productId } : input,
+        return await withSessionGrants(sub, true, () =>
+          read.run(
+            { seen: (productId) => siteSeen(sub, reader.customerId, productId) },
+            reader.productId ? { ...input, productId: reader.productId } : input,
+          ),
         );
       } catch (error) {
         if (error instanceof SiteAskNotFound)
@@ -160,6 +163,9 @@ function siteReadsServer(
   const { customerId, openedBy } = conversation;
   if (reads.length === 0 || customerId === null || openedBy === null) return null;
   const image = siteImageTool(conversation, callerOf);
+  const siteFiles = findSiteFiles();
+  const file =
+    siteFiles === undefined ? null : siteFileTool(conversation, callerOf, () => siteFiles);
   return {
     serverName: SITE_READS_SERVER,
     tools: [
@@ -172,7 +178,25 @@ function siteReadsServer(
         ),
       ),
       ...(image === null ? [] : [image, comparisonTool(conversation, callerOf)]),
+      ...(file === null ? [] : [file]),
     ],
+  };
+}
+
+function siteLabels(customerId: string, productId: string, callerOf: () => string | null) {
+  return async (subject: { kind: 'area' | 'request'; id: string }): Promise<string | null> => {
+    const sub = callerOf();
+    const reads = findSiteAskReads();
+    if (sub === null || reads === undefined) return null;
+    try {
+      return await withSessionGrants(sub, true, async () => {
+        const seen = await siteSeen(sub, customerId, productId);
+        return reads.labelOf(seen.place, seen.personId, subject);
+      });
+    } catch (error) {
+      if (error instanceof SiteAskNotFound) return null;
+      throw error;
+    }
   };
 }
 
@@ -180,17 +204,21 @@ function bindSiteWork(
   server: SessionToolServer,
   conversation: ConversationView,
   site: boolean,
+  callerOf: () => string | null,
 ): SessionToolServer {
   const productId = site ? siteProductOf(conversation.ref) : null;
   const { customerId } = conversation;
   if (server.serverName !== 'product' || !productId || !customerId) return server;
+  const labelOf = siteLabels(customerId, productId, callerOf);
+  const place = { conversationId: conversation.id, customerId, productId };
   return {
     ...server,
-    tools: server.tools.map((tool) =>
-      tool.name === 'product_work_create' || tool.name === 'product_work_edit'
-        ? siteWorkTool(tool, customerId, productId)
-        : tool,
-    ),
+    tools: server.tools.map((tool) => {
+      if (tool.name === 'product_work_create' || tool.name === 'product_work_edit')
+        return siteWorkTool(tool, customerId, productId);
+      if (SITE_ACT_TOOLS.has(tool.name)) return siteActTool(tool, place, labelOf);
+      return tool;
+    }),
   };
 }
 
@@ -264,7 +292,7 @@ export class ConversationToolsetsService implements ConversationToolsets {
     for (const id of TOOLSET_IDS) {
       if (!offered.some((ref) => ref.toolset === id)) continue;
       const server = guardedServer(getToolset(id), offered, ctx);
-      servers.push(bindSiteWork(server, conversation, siteReads));
+      servers.push(bindSiteWork(server, conversation, siteReads, callerOf));
     }
     const named = [
       ...(reads?.tools.map((tool) => ({ toolset: SITE_READS_SERVER, tool: tool.name })) ?? []),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { siteRequestComponentSchema } from './components.js';
 import { siteStatusSchema } from './progress.js';
 
 export const siteAuthorSchema = z.object({
@@ -28,6 +29,7 @@ export const siteRequestSchema = z.object({
   doneAt: z.string().nullable(),
   areaIds: z.array(z.string()),
   projectIds: z.array(z.string()),
+  components: z.array(siteRequestComponentSchema).optional(),
   status: siteStatusSchema,
 });
 export type SiteRequest = z.infer<typeof siteRequestSchema>;

@@ -498,6 +498,10 @@ const productWrites: Record<keyof typeof PRODUCT_ACT_INPUTS, Permission> = {
   note_move: 'work.edit',
   attachment_add: 'work.edit',
   attachment_remove: 'work.edit',
+  site_file_attach: 'work.edit',
+  site_file_detach: 'work.edit',
+  site_note_add: 'work.edit',
+  site_note_remove: 'work.edit',
   attachment_move: 'work.edit',
 };
 

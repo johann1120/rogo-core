@@ -83,6 +83,7 @@ import type { SessionHost } from '../ports/SessionHost.port.js';
 import { askAccessPolicy } from './access-policy.js';
 import { AskRefusedError } from './errors.js';
 import { ASSIST_ACTIVITY, ASSIST_FEATURE, ASSIST_PURPOSE } from './feature.js';
+import type { SitePrimer } from './site-primer.js';
 import {
   type AskRef,
   type AskStart,
@@ -113,6 +114,7 @@ export interface AskServiceDeps {
   // The base's one inbound path, for a start's `firstAsk`: echoed, then delivered.
   deliver?: (key: string, input: DeliverInput) => Promise<DeliverOutcome>;
   logger: Pick<Logger, 'info' | 'warn'>;
+  sitePrimer?: SitePrimer;
   newId?: () => string;
   // The clock the model's turns are stamped with (_plans/cr-assist-tool-limits.md, Phase 7).
   now?: () => Date;
@@ -261,9 +263,11 @@ export class AskService {
     // Another open of theirs wrote it first: its session is that open's to start.
     if (!created) return this.delivered(this.reused(row, by), start, by);
     const view = this.viewOf(row, sessionKey);
-    // The opening prompt goes straight to the session, past `turnText`: stamped here.
-    const intro = shownSubject(subject, view.askAccess).intro;
-    await this.openSession(view, kind, agent, subject, this.timed(intro), by);
+    if (site === undefined) {
+      // The opening prompt goes straight to the session, past `turnText`: stamped here.
+      const intro = shownSubject(subject, view.askAccess).intro;
+      await this.openSession(view, kind, agent, subject, this.timed(intro), by);
+    }
     this.deps.logger.info({ id, by, kind: kind.kind }, 'assist.opened');
     return this.delivered({ ...view, live: this.deps.host().isOpen(sessionKey) }, start, by);
   }
@@ -310,7 +314,24 @@ export class AskService {
       if (kind === undefined || subject === null || agent === null) {
         throw new AskRefusedError('NOT_FOUND', 'Its subject or its agent is gone.');
       }
-      await this.openSession(view, kind, agent, subject, firstMessage, opener);
+      const primer =
+        askSiteOf(row.ref) === null || this.deps.sitePrimer === undefined
+          ? null
+          : await this.deps.sitePrimer.of(view);
+      if (primer === null) {
+        await this.openSession(view, kind, agent, subject, firstMessage, opener);
+        return;
+      }
+      const { resumed } = await this.openSession(
+        view,
+        kind,
+        agent,
+        subject,
+        `${primer.text}\n\n${firstMessage}`,
+        opener,
+        firstMessage,
+      );
+      if (!resumed) await this.deps.sitePrimer?.summarised(view, primer.upToSeq);
     });
   }
 
@@ -347,9 +368,10 @@ export class AskService {
     subject: AskSubject,
     initialPrompt: string,
     opener: string | null,
-  ): Promise<void> {
+    resumePrompt?: string,
+  ): Promise<{ resumed: boolean }> {
     return withRunContext(runIdsOf(kind, askRefOf(view.ref)?.subjectId), () =>
-      this.openSessionIn(view, kind, agent, subject, initialPrompt, opener),
+      this.openSessionIn(view, kind, agent, subject, initialPrompt, opener, resumePrompt),
     );
   }
 
@@ -360,7 +382,8 @@ export class AskService {
     subject: AskSubject,
     initialPrompt: string,
     opener: string | null,
-  ): Promise<void> {
+    resumePrompt?: string,
+  ): Promise<{ resumed: boolean }> {
     const config = agentConfigForAssignment(agent);
     if (config.model === null || config.authMode === null || config.harness === 'none') {
       throw new AskRefusedError('NO_AGENT', `${agent.name} cannot hold a hosted session.`);
@@ -392,8 +415,9 @@ export class AskService {
         })
       : NO_WORKSPACE;
     try {
-      await this.deps.host().open({
+      const opened = await this.deps.host().open({
         key: view.sessionKey,
+        ...(resumePrompt !== undefined && { resumePrompt }),
         // The key's own prefix: a conversation opened as the CR assistant keeps its owner.
         owner: featureOwner(
           featureOfSessionKey(view.sessionKey) ?? ASSIST_FEATURE,
@@ -431,6 +455,7 @@ export class AskService {
           policy,
         ),
       });
+      return { resumed: opened.resumed };
     } catch (error) {
       // Another process drives the session: it is not ours to tear down, nor its checkout. Any
       // other failure leaves no checkout behind.

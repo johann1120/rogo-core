@@ -2,6 +2,7 @@
 // open one.
 
 import {
+  type ConversationPosition,
   type ConversationRecord,
   type ConversationStore,
   isMatch,
@@ -75,9 +76,14 @@ export class FakeConversationStore implements ConversationStore {
     return Promise.resolve(row === undefined ? null : clone(row));
   }
 
-  listOf(match: OpenConversationMatch, limit: number): Promise<ConversationRecord[]> {
+  listOf(
+    match: OpenConversationMatch,
+    limit: number,
+    after?: ConversationPosition,
+  ): Promise<ConversationRecord[]> {
     const rows = [...this.rows.values()]
       .filter((row) => isMatch(row, match))
+      .filter((row) => after === undefined || lastActiveFirst(after, row) < 0)
       .toSorted(lastActiveFirst)
       .slice(0, limit);
     return Promise.resolve(rows.map((row) => clone(row)));

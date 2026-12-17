@@ -89,6 +89,8 @@ export async function proofWorld(role: Role): Promise<ProofWorld> {
         Promise.resolve({ items: [building(changeRequestId)], holding: false, unreadable: [] }),
       finished: () => histories,
       releases: () => releases,
+      changedAreas: () => Promise.resolve(new Map()),
+      repositories: () => Promise.resolve([]),
     }),
   );
   const ada = await f.person('ada@example.com', role);

@@ -65,6 +65,19 @@ export function describeWorkItemNoteStore(name: string, setup: () => Fixture | P
       expect(same.id).not.toBe(first.id);
     });
 
+    it('removes a note of its work item and customer only, once', async () => {
+      const [mine, theirs] = f.workItems;
+      const kept = await f.store.add(note('Kept'));
+      const gone = await f.store.add(note('Gone'));
+      expect(await f.store.remove(randomUUID(), mine, gone.id)).toBeNull();
+      expect(await f.store.remove(f.customerId, theirs, gone.id)).toBeNull();
+      expect(await f.store.remove(f.customerId, mine, gone.id)).toEqual(gone);
+      expect(await f.store.remove(f.customerId, mine, gone.id)).toBeNull();
+      const left = await f.store.ofWorkItem(f.customerId, mine);
+      expect(left).toContainEqual(kept);
+      expect(left.map((row) => row.id)).not.toContain(gone.id);
+    });
+
     it('refuses an empty or oversized note and an unknown or foreign work item', async () => {
       for (const body of ['', '   ', 'x'.repeat(10_001)])
         await expect(f.store.add(note(body))).rejects.toMatchObject({ code: 'INVALID_NOTE' });

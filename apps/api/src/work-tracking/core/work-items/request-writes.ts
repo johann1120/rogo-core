@@ -20,7 +20,7 @@ import { siteKindOf } from './site-kinds.js';
 interface Deps {
   store: () => Pick<IWorkItemStore, 'findById' | 'editRequest'>;
   notes: () => IWorkItemNoteStore;
-  attachments: () => Pick<Attachments, 'upload' | 'link' | 'ofOwner'>;
+  attachments: () => Pick<Attachments, 'upload' | 'link' | 'unlink' | 'ofOwner'>;
   authors: () => RecordedAuthors;
   putAfter: (customerId: string, id: string, afterId: string, by: PersonActor) => Promise<unknown>;
   changed: (customerId: string, id: string) => Promise<void>;
@@ -127,6 +127,43 @@ export class WorkItemRequestWrites implements RequestWrites {
       bytes: file.bytes,
       createdAt: file.createdAt.toISOString(),
     };
+  }
+
+  async linkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean> {
+    if (!(await this.visible(scope, id))) return false;
+    const owner = { kind: WORK_ITEM_OWNER, id };
+    const held = await this.deps.attachments().ofOwner(owner);
+    if (held.some((file) => file.id === fileId)) return true;
+    await refusing(() => this.deps.attachments().link(scope.customerId, owner, [fileId]));
+    await this.deps.changed(scope.customerId, id);
+    return true;
+  }
+
+  async unlinkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean> {
+    if (!(await this.visible(scope, id))) return false;
+    const owner = { kind: WORK_ITEM_OWNER, id };
+    const held = await this.deps.attachments().ofOwner(owner);
+    if (!held.some((file) => file.id === fileId)) return true;
+    await this.deps.attachments().unlink(owner, [fileId]);
+    await this.deps.changed(scope.customerId, id);
+    return true;
+  }
+
+  async removeNote(
+    scope: RequestScope,
+    id: string,
+    by: PersonActor,
+    noteId: string,
+  ): Promise<{ text: string } | 'gone' | null> {
+    if (!(await this.visible(scope, id))) return null;
+    const notes = await this.deps.notes().ofWorkItem(scope.customerId, id);
+    const note = notes.find((row) => row.id === noteId);
+    if (note === undefined) return 'gone';
+    if (note.createdBy !== by.sub) return null;
+    const removed = await this.deps.notes().remove(scope.customerId, id, noteId);
+    if (removed === null) return 'gone';
+    await this.deps.changed(scope.customerId, id);
+    return { text: removed.body };
   }
 
   async putAfter(

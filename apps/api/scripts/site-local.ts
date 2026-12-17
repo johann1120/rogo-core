@@ -133,14 +133,21 @@ async function prepareFiles(storage: Pick<typeof fs, 'writeFile' | 'mkdir'>) {
   };
   const script = async (input: Record<string, unknown>) => {
     const turns = [
-      { on: 'open', steps: [{ say: 'How can I help with the product?' }] },
       {
-        on: 'message',
+        on: 'open',
         steps: [
           {
             say: 'I can calculate monthly totals first and then show the statement.',
             chunks: 3,
             ms: 150,
+          },
+          {
+            tool: 'mcp__site__site_make_file',
+            input: {
+              name: 'Requests',
+              format: 'csv',
+              content: 'title,status\nExport monthly statements,todo\n',
+            },
           },
           { tool: 'mcp__product__product_work_create', input },
         ],
@@ -407,9 +414,21 @@ async function seed() {
     nearby: await create('Card details'),
     missing: randomUUID(),
   };
+  const placed = await create('Add the card total');
+  const change = await completeChange(placed, 'Add the card total', repositoryId);
+  const { getChangeRequestService } = await import(
+    '../src/change-requests/core/ports/ChangeRequestService.port.js'
+  );
+  await getChangeRequestService().mergeMetadata(change, {
+    areas: [{ area: 'arithmetic', role: 'primary' }],
+  });
   return { ids, place, repositoryId, changeRequestId: '' };
 }
-async function completeChange(workItemId: string, title: string) {
+async function completeChange(
+  workItemId: string,
+  title: string,
+  repositoryId = active.repositoryId,
+) {
   const { getChangeRequestService } = await import(
     '../src/change-requests/core/ports/ChangeRequestService.port.js'
   );
@@ -420,7 +439,6 @@ async function completeChange(workItemId: string, title: string) {
   const { getCrStateProjection } = await import(
     '../src/change-requests/core/ports/CrStateProjection.port.js'
   );
-  const { repositoryId } = active;
   const change = await getChangeRequestService().create(
     {
       repositoryId,

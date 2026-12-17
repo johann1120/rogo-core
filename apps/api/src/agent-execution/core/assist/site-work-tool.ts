@@ -1,6 +1,10 @@
 import { bugInputSchema, PRODUCT_ACT_INPUTS, requestInputSchema } from '@rogo/api-schemas';
 import { z } from 'zod';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import {
+  getAttachments,
+  inConversation,
+} from '../../../work-tracking/core/ports/Attachments.port.js';
 import { ToolErrorForModel } from '../conversations/tool-guard.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
 
@@ -41,6 +45,70 @@ export function siteWorkTool(
           ...input,
           productId,
           draft: { ...input.draft, customerId, clientId: customer.clientId },
+        },
+        session,
+      );
+    },
+  };
+}
+
+export const SITE_ACT_TOOLS: ReadonlySet<string> = new Set([
+  'site_file_attach',
+  'site_file_detach',
+  'site_note_add',
+  'site_note_remove',
+]);
+
+export type SiteLabelOf = (subject: {
+  kind: 'area' | 'request';
+  id: string;
+}) => Promise<string | null>;
+
+const filled = { customerId: true, productId: true, destination: true } as const;
+const fileInput = PRODUCT_ACT_INPUTS.site_file_attach.omit({ ...filled, fileName: true });
+const noteAdd = PRODUCT_ACT_INPUTS.site_note_add.omit(filled);
+const noteRemove = PRODUCT_ACT_INPUTS.site_note_remove.omit(filled);
+
+async function fileNameOf(conversationId: string, fileId: string): Promise<string | undefined> {
+  const attachments = getAttachments();
+  const [file, owners] = await Promise.all([attachments.get(fileId), attachments.ownersOf(fileId)]);
+  if (file === null || !inConversation(owners, conversationId, fileId)) return undefined;
+  return file.filename;
+}
+
+function schemaOf(name: string) {
+  if (name === 'site_note_add') return noteAdd;
+  if (name === 'site_note_remove') return noteRemove;
+  return fileInput;
+}
+
+export function siteActTool(
+  tool: SessionToolDefinition,
+  place: { conversationId: string; customerId: string; productId: string },
+  labelOf: SiteLabelOf,
+): SessionToolDefinition {
+  const schema = schemaOf(tool.name);
+  return {
+    ...tool,
+    inputSchema: schema.shape,
+    handler: async (raw, session) => {
+      const input: Record<string, unknown> = schema.parse(raw);
+      const fileId = input['conversationFileId'];
+      const toArea = input['toKind'] === 'area';
+      const target = toArea ? input['areaId'] : input['requestId'];
+      const destination =
+        typeof target === 'string'
+          ? await labelOf({ kind: toArea ? 'area' : 'request', id: target })
+          : null;
+      const fileName =
+        typeof fileId === 'string' ? await fileNameOf(place.conversationId, fileId) : undefined;
+      return tool.handler(
+        {
+          ...input,
+          customerId: place.customerId,
+          productId: place.productId,
+          ...(destination !== null && { destination }),
+          ...(fileName !== undefined && { fileName }),
         },
         session,
       );

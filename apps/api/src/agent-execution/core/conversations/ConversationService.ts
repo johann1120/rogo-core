@@ -269,6 +269,8 @@ export class ConversationService implements Conversations {
     // 5. Echo: the one point a person's message enters the transcript. A delivered message opens
     // its turn; a held one does not (it is delivered later, in the turn the answers resume).
     const priority = input.priority ?? (input.queue === true ? 'next' : undefined);
+    const contextLabels =
+      input.context === undefined ? [] : (purpose.contextLabels?.(input.context) ?? []);
     await this.echo(
       key,
       {
@@ -280,6 +282,7 @@ export class ConversationService implements Conversations {
         ...(input.attachmentIds !== undefined && { attachmentIds: input.attachmentIds }),
         ...(priority !== undefined && { priority }),
         ...(batch !== null && { held: { reason: 'questions', batchRefId: batch.refId } }),
+        ...(contextLabels.length > 0 && { contextLabels }),
       },
       { opensTurn: batch === null && accepted !== 'stored' },
     );

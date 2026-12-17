@@ -82,7 +82,7 @@ export type FeatureParkHandler = (key: string, why: SessionParkReason) => Promis
 export interface SessionHost {
   // Opens the key's session. A key whose session was parked resumes its
   // transcript; `params.initialPrompt` is then what it missed.
-  open(input: OpenHostedSessionInput): Promise<{ sessionId: string }>;
+  open(input: OpenHostedSessionInput): Promise<{ sessionId: string; resumed: boolean }>;
   // A message into the live session. `parked` when the key has no process:
   // the owner opens it again with the message as its first prompt.
   // `priority` is the runner's steer-vs-queue: 'now' steers the turn in progress, 'next' waits for

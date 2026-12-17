@@ -1,5 +1,8 @@
 import {
+  SITE_CONVERSATION_DEFAULTS,
+  type SiteConversationSettings,
   type SiteLastPlace,
+  siteConversationSettingsSchema,
   siteLastPlaceSchema,
   WORK_LIST_DEFAULTS,
   type WorkListSettings,
@@ -14,6 +17,7 @@ export interface SiteSettingsPlace {
 
 const LAST_PLACE = 'last-place';
 const WORK_LIST = 'work-list';
+const CONVERSATION = 'conversation';
 
 function placeScope({ productId, projectId }: SiteSettingsPlace): string {
   return projectId === null ? `product:${productId}` : `project:${projectId}`;
@@ -43,6 +47,26 @@ export class SiteSettings {
       { personId, scope: `customer:${customerId}`, key: LAST_PLACE },
       { productId: place.productId, projectId: place.projectId },
     );
+  }
+
+  async conversation(personId: string, customerId: string): Promise<SiteConversationSettings> {
+    const held = await this.store().get({
+      personId,
+      scope: `customer:${customerId}`,
+      key: CONVERSATION,
+    });
+    const parsed = siteConversationSettingsSchema.safeParse(held);
+    return parsed.success ? parsed.data : structuredClone(SITE_CONVERSATION_DEFAULTS);
+  }
+
+  async saveConversation(
+    personId: string,
+    customerId: string,
+    settings: SiteConversationSettings,
+  ): Promise<SiteConversationSettings> {
+    const value = siteConversationSettingsSchema.parse(settings);
+    await this.store().put({ personId, scope: `customer:${customerId}`, key: CONVERSATION }, value);
+    return value;
   }
 
   async workList(personId: string, place: SiteSettingsPlace): Promise<WorkListSettings> {

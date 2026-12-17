@@ -39,6 +39,15 @@ export class FakeAttachmentStore implements AttachmentStore {
     return Promise.resolve(row === undefined ? null : { ...row });
   }
 
+  getMany(ids: readonly string[]): Promise<AttachmentFile[]> {
+    return Promise.resolve(
+      [...new Set(ids)].flatMap((id) => {
+        const row = this.files.get(id);
+        return row === undefined ? [] : [{ ...row }];
+      }),
+    );
+  }
+
   content(id: string): Promise<Buffer | null> {
     const stored = this.contents.get(id);
     return Promise.resolve(stored === undefined ? null : Buffer.from(stored.content));

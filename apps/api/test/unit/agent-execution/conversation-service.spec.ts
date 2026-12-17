@@ -68,14 +68,14 @@ class TranscriptHost implements SessionHost {
 
   constructor(readonly log: FakeAgentSessionLog) {}
 
-  open(input: OpenHostedSessionInput): Promise<{ sessionId: string }> {
+  open(input: OpenHostedSessionInput): Promise<{ sessionId: string; resumed: boolean }> {
     if (this.busyElsewhere) {
       return Promise.reject(new SessionBusyError(input.key));
     }
     if (this.capReached) return Promise.reject(new SessionCapReachedError(10));
     this.live.add(input.key);
     this.opened.push(input.params.initialPrompt);
-    return Promise.resolve({ sessionId: `s-${String(this.opened.length)}` });
+    return Promise.resolve({ sessionId: `s-${String(this.opened.length)}`, resumed: false });
   }
 
   send(

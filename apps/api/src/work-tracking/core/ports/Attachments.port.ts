@@ -9,6 +9,7 @@ import type { AttachmentContentType, AttachmentOwnerKind } from '@rogo/api-schem
 
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
+import { nameBasedUuid } from '../../../shared/core/domain/name-based-uuid.js';
 
 export interface AttachmentFile {
   id: string;
@@ -73,6 +74,8 @@ export interface Attachments {
   // Stores a file under its customer, unreferenced until something links it.
   upload(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile>;
   get(id: string): Promise<AttachmentFile | null>;
+  // The files of these ids that are there, in one read; an id with no file is left out.
+  getMany(ids: readonly string[]): Promise<AttachmentFile[]>;
   // The file and its bytes; null when there is no such file.
   read(id: string): Promise<{ file: AttachmentFile; content: Buffer } | null>;
   // An owner's files, in the order they were linked.
@@ -90,6 +93,40 @@ export interface Attachments {
   remove(id: string): Promise<void>;
   // One pass of the sweep; null when another process holds its lease.
   sweep(): Promise<AttachmentSweepResult | null>;
+}
+
+export const SITE_MESSAGE_OWNER = 'site_message';
+export const SITE_AGENT_FILE_OWNER = 'site_agent_file';
+
+export function messageFileOwner(conversationId: string, fileId: string): AttachmentOwner {
+  return {
+    kind: SITE_MESSAGE_OWNER,
+    id: nameBasedUuid('rogo:site-message-file\u0000', `${conversationId}\u0000${fileId}`),
+  };
+}
+
+export function agentFileOwner(conversationId: string, fileId: string): AttachmentOwner {
+  return {
+    kind: SITE_AGENT_FILE_OWNER,
+    id: nameBasedUuid('rogo:site-agent-file\u0000', `${conversationId}\u0000${fileId}`),
+  };
+}
+
+export function inConversation(
+  owners: readonly AttachmentOwner[],
+  conversationId: string,
+  fileId: string,
+): boolean {
+  const wanted = [messageFileOwner(conversationId, fileId), agentFileOwner(conversationId, fileId)];
+  return owners.some((owner) =>
+    wanted.some((one) => one.kind === owner.kind && one.id === owner.id),
+  );
+}
+
+export function inSomeConversation(owners: readonly AttachmentOwner[]): boolean {
+  return owners.some(
+    (owner) => owner.kind === SITE_MESSAGE_OWNER || owner.kind === SITE_AGENT_FILE_OWNER,
+  );
 }
 
 let _impl: Attachments | undefined;

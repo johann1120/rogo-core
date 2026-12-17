@@ -25,6 +25,7 @@ import {
 import {
   captureIdea as captureSiteIdea,
   captureNote as captureSiteNote,
+  removeNote as removeSiteNote,
 } from '../../src/product/core/capture/capture.js';
 import {
   DescriptionService,
@@ -102,6 +103,11 @@ import {
   resetSiteEvents,
   SiteEvents,
 } from '../../src/product/core/site/site-events.js';
+import {
+  registerSiteFunctionalAreas,
+  resetSiteFunctionalAreas,
+  SiteFunctionalAreas,
+} from '../../src/product/core/site/site-functional-areas.js';
 import {
   getSiteQuestions,
   registerSiteQuestions,
@@ -316,6 +322,9 @@ export function testProduct(
     }),
   );
 
+  registerSiteFunctionalAreas(
+    new SiteFunctionalAreas({ org, areas: getRepositoryFunctionalAreas }),
+  );
   registerSiteRequests(
     new SiteRequests({
       requests: getRequestReads,
@@ -356,6 +365,7 @@ export function testProduct(
       work: getProductWorkForSite,
       captureIdea: captureSiteIdea,
       captureNote: captureSiteNote,
+      removeNote: removeSiteNote,
       requestWrites: getRequestWritesForSite,
       areas: getAreaServiceForSite,
       siteAreas: (place) => getProductReadsForSite().siteAreas(place),
@@ -484,6 +494,7 @@ export function resetTestProduct() {
   resetProductWorkService();
   resetProductReadService();
   resetSiteRequests();
+  resetSiteFunctionalAreas();
   resetSiteSimilar();
   resetSiteEvents();
   resetSiteWrites();

@@ -12,6 +12,7 @@
 import type { Conversation, Prisma, PrismaClient } from '@prisma/client';
 
 import type {
+  ConversationPosition,
   ConversationRecord,
   ConversationState,
   ConversationStore,
@@ -25,7 +26,20 @@ const json = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJso
 const LAST_ACTIVE_FIRST: Prisma.ConversationOrderByWithRelationInput[] = [
   { lastActivityAt: 'desc' },
   { createdAt: 'desc' },
+  { id: 'desc' },
 ];
+
+function afterWhere(after: ConversationPosition | undefined): Prisma.ConversationWhereInput {
+  if (after === undefined) return {};
+  const { lastActivityAt, createdAt, id } = after;
+  return {
+    OR: [
+      { lastActivityAt: { lt: lastActivityAt } },
+      { lastActivityAt, createdAt: { lt: createdAt } },
+      { lastActivityAt, createdAt, id: { lt: id } },
+    ],
+  };
+}
 
 function openWhere(match: OpenConversationMatch): Prisma.ConversationWhereInput {
   return { ...matchWhere(match), state: 'open' };
@@ -125,9 +139,13 @@ export class PrismaConversationStore implements ConversationStore {
     return row === null ? null : recordOf(row);
   }
 
-  async listOf(match: OpenConversationMatch, limit: number): Promise<ConversationRecord[]> {
+  async listOf(
+    match: OpenConversationMatch,
+    limit: number,
+    after?: ConversationPosition,
+  ): Promise<ConversationRecord[]> {
     const rows = await this.prisma.conversation.findMany({
-      where: matchWhere(match),
+      where: { AND: [matchWhere(match), afterWhere(after)] },
       orderBy: LAST_ACTIVE_FIRST,
       take: limit,
     });

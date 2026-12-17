@@ -39,6 +39,7 @@ export function sameWorkItemNote(held: WorkItemNote, input: WorkItemNoteAdd): bo
 export interface IWorkItemNoteStore {
   add(input: WorkItemNoteAdd): Promise<WorkItemNote>;
   ofWorkItem(customerId: string, workItemId: string): Promise<WorkItemNote[]>;
+  remove(customerId: string, workItemId: string, noteId: string): Promise<WorkItemNote | null>;
 }
 
 let store: IWorkItemNoteStore | undefined;

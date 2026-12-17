@@ -64,6 +64,10 @@ const NOT_SUBJECTS: Record<string, string> = {
   'cr_record.id':
     'an item inside the change request the call names: readCrPart reads it from that change request alone (model-step-tools 5.1)',
   opId: 'a customer-scoped operation receipt key, not a customer entity',
+  conversationFileId:
+    'a file of the calling conversation: the site act checks its customer and that it is linked to this conversation before linking it anywhere',
+  requestNoteId:
+    'a note on the named request: SiteWrites reads it under the site place and the request, and removes only a note its person wrote',
   checkId:
     'a plan check of the pinned customer: plan_file reads it under that customer, and another’s is not found',
   areaId:

@@ -26,6 +26,12 @@ import {
   registerSiteConversations,
   siteConversationsFromPorts,
 } from '../agent-execution/core/assist/site-conversations.js';
+import {
+  filesOf,
+  registerSiteFiles,
+  siteFilesFromPorts,
+} from '../agent-execution/core/assist/site-files.js';
+import { sitePrimerFromPorts } from '../agent-execution/core/assist/site-primer.js';
 import { AskStarts } from '../agent-execution/core/assist/starts.js';
 import {
   ConversationAccessService,
@@ -1078,6 +1084,7 @@ import {
   captureIdea as captureProductIdea,
   captureIdea as captureSiteIdea,
   captureNote as captureSiteNote,
+  removeNote as removeSiteNote,
 } from '../product/core/capture/capture.js';
 import {
   DescriptionService,
@@ -1108,6 +1115,10 @@ import {
 } from '../product/core/ports/SimilarRequestJudge.port.js';
 import { productCode } from '../product/core/site/code-guide.js';
 import { registerSiteEvents, SiteEvents } from '../product/core/site/site-events.js';
+import {
+  registerSiteFunctionalAreas,
+  SiteFunctionalAreas,
+} from '../product/core/site/site-functional-areas.js';
 import {
   getSiteQuestions,
   registerSiteQuestions,
@@ -3471,6 +3482,8 @@ function wireDispatchReadModels(prisma: PrismaClient, boot: BootValues, forApi: 
       inFlight: (customerId) => inFlight.snapshot(customerId),
       finished: getFinishedActivities,
       releases: getCustomerReleaseAnswers,
+      changedAreas: (ids) => getPipelineView().changedAreas(ids),
+      repositories: (customerId) => getOrgDirectory().repositoriesOfCustomer(customerId),
       warn: (message, fields) => {
         getLogger().warn(fields, message);
       },
@@ -4431,6 +4444,9 @@ function wireAssist(prisma: PrismaClient): void {
     }),
   ]);
   const service = new AskService({
+    sitePrimer: sitePrimerFromPorts((events) =>
+      filesOf(events).map(({ name, format, version }) => ({ name, format, version })),
+    ),
     fullAccessDirectories: [env.SOURCE_ROOT, env.DATA_DIR],
     customerCode,
     productCode: (customerId, productId) =>
@@ -4589,6 +4605,18 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   registerProductToolset();
   registerSiteAskReads(siteAskReads);
   registerSiteMessageLedger(new PrismaSiteMessageLedger(prisma));
+  registerSiteFiles(
+    siteFilesFromPorts((conversation, name, content) =>
+      new FsChatFolders(
+        path.join(
+          env.DATA_DIR,
+          conversation.sessionKey.startsWith(`${ASSIST_LEGACY_FEATURE}:`)
+            ? ASSIST_LEGACY_FEATURE
+            : ASSIST_FEATURE,
+        ),
+      ).write(conversation.id, name, content),
+    ),
+  );
   registerSiteConversations(siteConversationsFromPorts());
   registerConversationImageFiles(
     new CheckoutImageFiles(path.join(env.DATA_DIR, 'worktrees', 'conversations')),
@@ -5505,6 +5533,15 @@ function wireProduct(
     }),
   );
 
+  registerSiteFunctionalAreas(
+    new SiteFunctionalAreas({
+      org: getOrgDirectory(),
+      areas: getRepositoryFunctionalAreas,
+      warn: (message, fields) => {
+        getLogger().warn(fields, message);
+      },
+    }),
+  );
   registerSiteRequests(
     new SiteRequests({
       requests: getRequestReads,
@@ -5565,6 +5602,7 @@ function wireProduct(
       work: getProductWorkForSite,
       captureIdea: captureSiteIdea,
       captureNote: captureSiteNote,
+      removeNote: removeSiteNote,
       requestWrites: getRequestWritesForSite,
       areas: getAreaServiceForSite,
       siteAreas: (place) => getProductReadsForSite().siteAreas(place),

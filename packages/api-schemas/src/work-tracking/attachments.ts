@@ -53,6 +53,8 @@ export const attachmentOwnerKindSchema = z.enum([
   'idea',
   'description_revision',
   'site_conversation',
+  'site_message',
+  'site_agent_file',
 ]);
 export type AttachmentOwnerKind = z.infer<typeof attachmentOwnerKindSchema>;
 

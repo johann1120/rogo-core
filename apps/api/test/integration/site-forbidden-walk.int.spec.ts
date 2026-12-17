@@ -99,6 +99,15 @@ const CALLS: Record<SiteRouteName, Call> = {
     () => '/site/v1/me/last-place',
     () => ({ productId, projectId: null }),
   ),
+  conversationSettings: get(() => '/site/v1/me/settings/conversation'),
+  saveConversationSettings: send(
+    'put',
+    () => '/site/v1/me/settings/conversation',
+    () => ({
+      placement: 'bar',
+      panels: { nav: { open: false, width: 240 }, dock: { open: true, width: 420 } },
+    }),
+  ),
   workListSettings: get(() => `${base}/me/settings/work-list`),
   saveWorkListSettings: send(
     'put',
@@ -106,6 +115,7 @@ const CALLS: Record<SiteRouteName, Call> = {
     () => ({ areaIds: [], groupBy: 'none', status: 'line', owner: 'mine' }),
   ),
   areas: get(() => `${base}/areas`),
+  components: get(() => `${base}/components`),
   requests: get(() => `${base}/requests`),
   request: get((w) => `${base}/requests/${w.itemId}`),
   similarRequests: get(() => `${base}/requests/similar?text=Export`),
@@ -122,6 +132,7 @@ const CALLS: Record<SiteRouteName, Call> = {
     () => `${base}/conversations`,
     () => ({ subject: { kind: 'product' } }),
   ),
+  conversation: get(() => `${base}/conversation`),
   conversations: get(() => `${base}/conversations`),
   sendConversationMessage: send(
     'post',
@@ -196,6 +207,13 @@ const CALLS: Record<SiteRouteName, Call> = {
     (w) => `${base}/areas/${w.areaId}/archive`,
     (w) => ({ opId: op(), version: w.areaVersion, archived: true }),
   ),
+  uploadConversationFile: (w) =>
+    request(w.f.app)
+      .post(`${base}/conversation/files?name=notes.md&contentType=text/markdown`)
+      .set(w.headers)
+      .set('content-type', 'application/octet-stream')
+      .send(Buffer.from('# Notes\n')),
+  conversationFiles: get(() => `${base}/conversation/files`),
   file: get((w) => `${base}/files/${w.fileId}`),
 };
 
@@ -257,7 +275,11 @@ describe('nothing forbidden in any /site/v1 answer', () => {
       all.filter((row) => row.status < 300).map((row) => row.name.replace(/^live /, '')),
     );
     const unread = READS.filter((name) => !answered.has(name));
-    expect(unread).toEqual(role === 'viewer' ? ['conversationEvents', 'questions'] : []);
+    expect(unread).toEqual(
+      role === 'viewer'
+        ? ['conversation', 'conversationEvents', 'questions', 'conversationFiles']
+        : [],
+    );
     if (role === 'product_owner')
       expect(
         WRITES.filter((name) => !answered.has(name)),
@@ -290,6 +312,7 @@ const EXPECTED_REFUSALS: readonly SiteRouteName[] = [
   'acceptProposal',
   'dismissProposal',
   'undoProposal',
+  'closeConversation',
   'editRequest',
   'answerQuestions',
 ];

@@ -208,6 +208,7 @@ describe('GET /site/v1/products/{id}/requests', () => {
       doneAt: null,
       areaIds: [],
       projectIds: [projectId],
+      components: [],
       status: {
         bucket: 'not_started',
         label: 'Not started',

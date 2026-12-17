@@ -142,6 +142,19 @@ describe('env boot guards', () => {
     expect(exit).not.toHaveBeenCalled();
   });
 
+  it('reads the empty GitHub App lines of .env.prod.example as unset', () => {
+    const env = bootEnv({
+      ...process.env,
+      GITHUB_APP_ID: '',
+      GITHUB_APP_PRIVATE_KEY: '',
+      GITHUB_APP_INSTALLATION_ID: '',
+    });
+    expect(env.GITHUB_APP_ID).toBeUndefined();
+    expect(env.GITHUB_APP_PRIVATE_KEY).toBeUndefined();
+    expect(env.GITHUB_APP_INSTALLATION_ID).toBeUndefined();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
   it('boots the plan-adherence judge with no Anthropic API key', async () => {
     vi.stubEnv('CONSISTENCY_ORACLE_LLM', 'true');
     // undefined is vitest's "unset this var" signal — intentional, not useless.

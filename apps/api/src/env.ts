@@ -221,19 +221,15 @@ const envSchema = z
 
     // GitHub App credentials. All three must be set together or all unset —
     // partial config refuses to start. Unset = StubGitAuthProvider is wired.
-    GITHUB_APP_ID: z.string().min(1).optional(),
+    GITHUB_APP_ID: unsetWhenEmpty,
     // The PEM is delivered base64-encoded so the multi-line key survives
     // single-line env transport (docker env_file / process.env don't preserve
     // real newlines). Decode at parse time. A raw PEM is accepted as-is, so a
     // real-newline value still works — matches probot/get-private-key.
-    GITHUB_APP_PRIVATE_KEY: z
-      .string()
-      .min(1)
-      .optional()
-      .transform((v) =>
-        v === undefined || v.includes('-----BEGIN') ? v : Buffer.from(v, 'base64').toString('utf8'),
-      ),
-    GITHUB_APP_INSTALLATION_ID: z.string().min(1).optional(),
+    GITHUB_APP_PRIVATE_KEY: unsetWhenEmpty.transform((v) =>
+      v === undefined || v.includes('-----BEGIN') ? v : Buffer.from(v, 'base64').toString('utf8'),
+    ),
+    GITHUB_APP_INSTALLATION_ID: unsetWhenEmpty,
     // Shared secret for verifying GitHub webhook deliveries (HMAC-SHA256 of the
     // raw body, X-Hub-Signature-256). Optional — when unset, the webhook
     // endpoint returns 501 (feature off). Set the same value on the GitHub App

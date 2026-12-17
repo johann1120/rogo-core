@@ -3,9 +3,11 @@ import type { ProductFeatureWorkItem, ProductWorkItem } from '@prisma/client';
 import type { FeatureLink, ProductWorkLink } from '../../../core/domain/types.js';
 import { readableProjects } from '../../../core/idea-scope.js';
 import type {
+  EditMembers,
   FeatureLinkWrite,
   IFeatureLinkStore,
   ProductAreaLinkWrite,
+  RequestChange,
 } from '../../../core/ports/FeatureLinkStore.port.js';
 import { ProductError } from '../../../core/subjects/errors.js';
 import { normalizedAreaLinkWrite, validateAreaLinkWrite } from '../../../core/work/area-links.js';
@@ -50,59 +52,92 @@ export class PrismaFeatureLinkStore implements IFeatureLinkStore {
   }
   replaceAreas(command: ProductAreaLinkWrite): Promise<ProductWorkLink> {
     const input = normalizedAreaLinkWrite(command);
-    return productWrite(this.db, 'product.work.areas', input, async (tx) => {
-      const stored = await tx.productWorkItem.findUnique({
-        where: { workItemId: input.workItemId },
+    return productWrite(this.db, 'product.work.areas', input, (tx) => this.replaceIn(tx, input));
+  }
+  async editRequest(input: RequestChange, edit: EditMembers) {
+    return productWrite(this.db, 'product.request.edit', input, async (tx) => {
+      const { customerId, productId, requestId, title, text } = input;
+      const rows = await tx.productWorkItem.findMany({
+        where: { customerId, productId, requestId },
       });
-      const prior = stored === null ? null : await this.workLink(tx, stored);
-      const areas = await tx.productArea.findMany({
-        where: {
-          customerId: input.customerId,
-          productId: input.productId,
-          id: { in: input.areaIds },
-        },
-      });
-      validateAreaLinkWrite(
-        input,
-        prior,
-        areas.map((area) => areaOf(area)),
-      );
-      const data = {
+      const links = await Promise.all(rows.map((row) => this.workLink(tx, row)));
+      await edit(tx, links);
+      for (const link of links) {
+        await this.replaceIn(tx, {
+          ...input,
+          projectId: link.projectId,
+          workItemId: link.workItemId,
+          baseVersion: link.version,
+          request: { id: requestId, title, text },
+        });
+      }
+      return links.map((link) => link.workItemId);
+    });
+  }
+  private async replaceIn(tx: ProductTransaction, input: ProductAreaLinkWrite) {
+    const stored = await tx.productWorkItem.findUnique({
+      where: { workItemId: input.workItemId },
+    });
+    const prior = stored === null ? null : await this.workLink(tx, stored);
+    const areas = await tx.productArea.findMany({
+      where: {
         customerId: input.customerId,
         productId: input.productId,
-        projectId: input.projectId,
-        linkedAt: new Date(),
-        by: input.by,
-        version: (prior?.version ?? 0) + 1,
-      };
-      const row = await tx.productWorkItem.upsert({
-        where: { workItemId: input.workItemId },
-        create: { workItemId: input.workItemId, ...data },
-        update: data,
-      });
-      // Retain original author/time on links that remain selected.
-      const existing = await tx.productWorkArea.findMany({ where: { workItemId: row.workItemId } });
-      const kept = new Set(input.areaIds);
-      for (const edge of existing)
-        if (!kept.has(edge.areaId))
-          await tx.productWorkArea.delete({
-            where: { workItemId_areaId: { workItemId: row.workItemId, areaId: edge.areaId } },
-          });
-      const current = new Set(existing.map((edge) => edge.areaId));
-      for (const areaId of input.areaIds)
-        if (!current.has(areaId))
-          await tx.productWorkArea.create({
-            data: {
-              workItemId: row.workItemId,
-              customerId: row.customerId,
-              productId: row.productId,
-              areaId,
-              by: input.by,
-              linkedAt: data.linkedAt,
-            },
-          });
-      return this.workLink(tx, row);
+        id: { in: input.areaIds },
+      },
     });
+    validateAreaLinkWrite(
+      input,
+      prior,
+      areas.map((area) => areaOf(area)),
+    );
+    const data = {
+      customerId: input.customerId,
+      productId: input.productId,
+      projectId: input.projectId,
+      linkedAt: new Date(),
+      by: input.by,
+      version: (prior?.version ?? 0) + 1,
+    };
+    const row = await tx.productWorkItem.upsert({
+      where: { workItemId: input.workItemId },
+      create: {
+        workItemId: input.workItemId,
+        ...data,
+        requestId: input.request?.id ?? input.workItemId,
+        requestTitle: input.request?.title ?? null,
+        requestText: input.request?.text ?? null,
+      },
+      update: {
+        ...data,
+        ...(input.request && {
+          requestTitle: input.request.title,
+          requestText: input.request.text,
+        }),
+      },
+    });
+    // Retain original author/time on links that remain selected.
+    const existing = await tx.productWorkArea.findMany({ where: { workItemId: row.workItemId } });
+    const kept = new Set(input.areaIds);
+    for (const edge of existing)
+      if (!kept.has(edge.areaId))
+        await tx.productWorkArea.delete({
+          where: { workItemId_areaId: { workItemId: row.workItemId, areaId: edge.areaId } },
+        });
+    const current = new Set(existing.map((edge) => edge.areaId));
+    for (const areaId of input.areaIds)
+      if (!current.has(areaId))
+        await tx.productWorkArea.create({
+          data: {
+            workItemId: row.workItemId,
+            customerId: row.customerId,
+            productId: row.productId,
+            areaId,
+            by: input.by,
+            linkedAt: data.linkedAt,
+          },
+        });
+    return this.workLink(tx, row);
   }
   async dropMissingAreas(customerId: string, workItemId: string): Promise<void> {
     const input = { customerId, workItemId, opId: randomUUID(), by: 'system:product-repair' };

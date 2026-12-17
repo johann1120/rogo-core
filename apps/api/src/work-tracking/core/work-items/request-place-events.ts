@@ -5,6 +5,7 @@ import type { IWorkItemStore } from './ports/WorkItemStore.port.js';
 import { siteKindOf } from './site-kinds.js';
 
 interface Deps {
+  requestId: (customerId: string, id: string) => Promise<string>;
   store: () => Pick<IWorkItemStore, 'findById' | 'workItemsOfChangeRequests'>;
   events: () => PlaceEvents;
   workItemOfIntake: (intakeId: string) => Promise<string | null>;
@@ -41,11 +42,15 @@ export class RequestPlaceEvents implements RequestSignals {
   private async raise(customerId: string, id: string, created: boolean): Promise<void> {
     const item = await this.deps.store().findById(customerId, id);
     if (!item || siteKindOf(item.kind) === null || item.projectIds.length === 0) return;
+    const requestId = await this.deps.requestId(customerId, id);
     this.deps.events().raise({
       customerId,
       productId: null,
       projectIds: [...item.projectIds],
-      event: { type: created ? 'request.created' : 'request.changed', id },
+      event: {
+        type: created && requestId === id ? 'request.created' : 'request.changed',
+        id: requestId,
+      },
     });
   }
 }

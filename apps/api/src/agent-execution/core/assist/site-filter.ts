@@ -1,4 +1,4 @@
-import type { SessionEvent } from '@rogo/api-schemas';
+import { type SessionEvent, wireframeViewSchema } from '@rogo/api-schemas';
 import type {
   SiteAnswer,
   SiteConversationEvent,
@@ -15,6 +15,7 @@ export const APPROVED_ACT_PREFIX = 'approved:';
 type Of<K extends SessionEvent['kind']> = Extract<SessionEvent, { kind: K }>;
 type Builder<K extends SessionEvent['kind']> = (event: Of<K>) => SiteConversationEvent | null;
 
+export const SITE_COMPARISON_EVENT = 'site.comparison';
 export const SITE_IMAGE_EVENT = 'site.image';
 export const siteImagePayloadSchema = z.object({
   fileId: z.uuid(),
@@ -63,11 +64,24 @@ const PROPOSAL_WORDS: ReadonlyMap<string, Words> = new Map<string, Words>([
     (args) => {
       const draft = field(args, 'draft') ?? args;
       const noun = WORK_NOUNS.get(String(field(draft, 'kind'))) ?? 'request';
-      return `Create the ${noun} ${quoted(field(draft, 'title'), 'with no title')}`;
+      const lead = `Create the ${noun} ${quoted(field(draft, 'title'), 'with no title')}`;
+      const parts = args['parts'];
+      if (!Array.isArray(parts)) return lead;
+      const labels = new Map(
+        parts.map((part) => [field(part, 'projectId'), quoted(field(part, 'title'), 'part')]),
+      );
+      const lines = parts.map((part) => {
+        const after = field(part, 'after');
+        const waits = Array.isArray(after) ? after.flatMap((id) => labels.get(id) ?? []) : [];
+        return (
+          quoted(field(part, 'title'), 'part') +
+          (waits.length > 0 ? ' waits for ' + waits.join(', ') : '')
+        );
+      });
+      return [lead, ...lines].join(' · ');
     },
   ],
-  ['idea_capture', (args) => `Capture the idea ${quoted(args['title'], 'with no title')}`],
-  ['idea_edit', (args) => `Rename an idea to ${quoted(args['title'], 'a new title')}`],
+  ['product_work_edit', (args) => `Update the request to ${quoted(args['title'], 'a new title')}`],
   ['note_add', () => 'Add a note'],
 ]);
 
@@ -139,7 +153,21 @@ const answer: Builder<'agent.text'> = (event) => {
 };
 
 const image: Builder<'purpose.event'> = (event) => {
-  if (event.purpose !== ASSIST_PURPOSE || event.name !== SITE_IMAGE_EVENT) return null;
+  if (event.purpose !== ASSIST_PURPOSE) return null;
+  if (event.name === SITE_COMPARISON_EVENT) {
+    const view = wireframeViewSchema.safeParse(event.payload);
+    if (!view.success) return null;
+    const { title, surface, why, before, after } = view.data;
+    return {
+      type: 'answer',
+      seq: event.seq,
+      at: event.ts,
+      id: event.id,
+      text: title,
+      comparison: { title, surface, why, before, after },
+    };
+  }
+  if (event.name !== SITE_IMAGE_EVENT) return null;
   const payload = siteImagePayloadSchema.safeParse(event.payload);
   if (!payload.success) return null;
   return {

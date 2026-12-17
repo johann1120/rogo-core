@@ -9,7 +9,9 @@ import {
   sitePersonParamsSchema,
 } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
+import { PRODUCT_AREA_SYNC_DEPTH } from '../../../platform/core/domain/settings/product-subjects.js';
 import { emitAudit } from '../../../platform/core/ports/AuditEmitter.port.js';
+import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getSitePeople, SitePeopleError } from '../../core/identity/site-people.js';
@@ -35,6 +37,17 @@ sitesRouter.post('/', validate({ body: siteCreateBodySchema }), async (req, res)
     if (error.code === 'DUPLICATE_SITE')
       throw new HttpError(409, error.code, 'Already registered.');
     throw new HttpError(400, error.code, 'Invalid site.');
+  }
+  try {
+    await getSettings().set(
+      PRODUCT_AREA_SYNC_DEPTH.key,
+      { level: 'customer', id: site.customerId },
+      0,
+      by,
+    );
+  } catch (error) {
+    await getSiteStore().remove(site.id);
+    throw error;
   }
   changed('site.added', by, site);
   res.status(201).json({ data: site });

@@ -1,3 +1,4 @@
+import { wireframeViewSchema } from '@rogo/api-schemas';
 import { z } from 'zod';
 import { getLogger } from '../../../logger.js';
 import { person } from '../../../shared/core/domain/actor.js';
@@ -9,7 +10,7 @@ import { ToolErrorForModel } from '../conversations/tool-guard.js';
 import { findConversationImageFiles } from '../ports/ConversationImageFiles.port.js';
 import { type ConversationView, getConversations } from '../ports/Conversations.port.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
-import { SITE_IMAGE_EVENT } from './site-filter.js';
+import { SITE_COMPARISON_EVENT, SITE_IMAGE_EVENT } from './site-filter.js';
 
 export const SITE_IMAGE_TOOL = 'site_show_image';
 export const SITE_IMAGE_OWNER = 'site_conversation';
@@ -37,6 +38,30 @@ function extensionOf(path: string): string {
 }
 
 const notFound = () => new ToolErrorForModel('NOT_FOUND', 'No image there.');
+
+export function comparisonTool(
+  conversation: ConversationView,
+  callerOf: () => string | null,
+): SessionToolDefinition {
+  return {
+    name: 'site_show_comparison',
+    description:
+      'Draw a before and after view of one screen. Use actual labels, short product language and the changed controls. Mark additions, moves and removals. Never include code or file paths.',
+    inputSchema: wireframeViewSchema.omit({ kind: true }).shape,
+    handler: async (raw) => {
+      if (!conversation.openedBy || callerOf() !== conversation.openedBy) throw notFound();
+      const view = wireframeViewSchema.safeParse({ ...raw, kind: 'wireframe' });
+      if (!view.success)
+        throw new ToolErrorForModel('INVALID', 'Provide a bounded before and after view.');
+      await getConversations().emitPurposeEvent(
+        conversation.sessionKey,
+        SITE_COMPARISON_EVENT,
+        view.data,
+      );
+      return { shown: true };
+    },
+  };
+}
 
 export function siteImageTool(
   conversation: ConversationView,

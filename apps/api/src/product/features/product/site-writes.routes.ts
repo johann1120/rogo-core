@@ -5,6 +5,7 @@ import {
   type SiteArchiveAreaBody,
   type SiteCreateAreaBody,
   type SiteCreateRequestBody,
+  type SiteEditRequestBody,
   type SiteMoveAreaBody,
   type SiteOrderBody,
   type SiteQuestionAnswersBody,
@@ -14,6 +15,7 @@ import {
   siteArchiveAreaBodySchema,
   siteCreateAreaBodySchema,
   siteCreateRequestBodySchema,
+  siteEditRequestBodySchema,
   siteMoveAreaBodySchema,
   siteOrderBodySchema,
   siteQuestionAnswersBodySchema,
@@ -44,6 +46,19 @@ function idOf(req: Request): string {
   if (!params.success) throw new SiteError('NOT_FOUND');
   return params.data.id;
 }
+
+siteWritesRouter.patch(
+  `${PLACE}/requests/:id`,
+  validate({ body: siteEditRequestBodySchema }),
+  async (req, res) => {
+    const id = idOf(req);
+    const body = req.body as SiteEditRequestBody;
+    const data = await siteWrite(() =>
+      getSiteWrites().editRequest(sitePlaceOf(req), writerOf(req), id, body),
+    );
+    res.json({ data });
+  },
+);
 
 siteWritesRouter.post(
   `${PLACE}/requests`,

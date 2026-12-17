@@ -34,7 +34,7 @@ export const sitePersonInviteBodySchema = z.strictObject({
   email: siteEmail,
   name: z.string().trim().min(1).max(255),
   role: z.enum(['viewer', 'requester', 'product_owner']),
-  place: z.strictObject({ kind: z.enum(['customer', 'product', 'project']), id: z.uuid() }),
+  place: z.strictObject({ kind: z.literal('product'), id: z.uuid() }),
 });
 export type SitePersonInviteBody = z.infer<typeof sitePersonInviteBodySchema>;
 export const sitePersonEmailBodySchema = z.strictObject({ email: siteEmail });

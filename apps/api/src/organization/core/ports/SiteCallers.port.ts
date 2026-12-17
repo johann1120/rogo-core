@@ -1,5 +1,8 @@
-import type { PersonActor } from '../../../shared/core/domain/actor.js';
-import type { GrantView } from './Grants.port.js';
+import type { ActorSite, PersonActor } from '../../../shared/core/domain/actor.js';
+import type { Permission } from '../../../shared/core/domain/permission.js';
+import { resolveSitePlace } from '../grants/site-place.js';
+import { type GrantView, readGrants } from './Grants.port.js';
+import { getOrgDirectory } from './OrgDirectory.port.js';
 import type { Person } from './PeopleStore.port.js';
 import type { Site } from './SiteStore.port.js';
 
@@ -47,4 +50,19 @@ export function findSiteCallers(): SiteCallers | undefined {
 
 export function resetSiteCallers(): void {
   _impl = undefined;
+}
+
+export async function siteProductAccess(
+  sub: string,
+  site: ActorSite,
+  productId: string,
+  permission: Permission,
+) {
+  return resolveSitePlace(
+    await readGrants(sub),
+    site,
+    { productId, project: undefined },
+    permission,
+    getOrgDirectory(),
+  );
 }

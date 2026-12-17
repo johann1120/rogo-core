@@ -8,7 +8,10 @@ import { getProductReceipts } from '../../../src/product/core/ports/ProductRecei
 import { ProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { getWorkItemStore } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
+import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -27,6 +30,8 @@ afterEach(() => {
 const { customerId, productId, projectId, clientId } = TEST_IDS;
 function service() {
   return new ProductWorkService({
+    cancellation: new RequestCancellationService(),
+    orders: getWorkItemOrders,
     org: getOrgDirectory(),
     areas: getAreaStore(),
     links: getFeatureLinkStore(),
@@ -344,4 +349,108 @@ describe('ProductWorkService recovery and scope', () => {
     await work.createAndLink(args);
     expect(await h.product.links.getAreas(customerId, item.id)).toEqual(empty);
   });
+});
+
+it('resumes ordered parts after interruption, rejects changes and starts intake only after linking', async () => {
+  const base = await input();
+  const second = randomUUID();
+  const project = h.store.projects.get(projectId);
+  if (!project) throw new Error('Missing project');
+  h.store.projects.set(second, { ...project, id: second, name: 'Second' });
+  const repository = h.store.repositories.get(TEST_IDS.repositoryId);
+  if (!repository) throw new Error('Missing repository');
+  const id = randomUUID();
+  h.store.repositories.set(id, { ...repository, id, projectId: second, name: 'Second' });
+  h.intake.checkouts.addRepository(id, 'Second');
+  const parts = [
+    { projectId, title: 'Collect', text: 'Collect values', functionalAreas: [], after: [] },
+    {
+      projectId: second,
+      title: 'Display',
+      text: 'Show values',
+      functionalAreas: [],
+      after: [projectId],
+    },
+  ];
+  const command = { ...base, parts };
+  const creator = getWorkItemCreator();
+  const create = creator.create.bind(creator);
+  const start = vi.spyOn(getIntakeActions(), 'start');
+  vi.spyOn(creator, 'create')
+    .mockImplementationOnce(create)
+    .mockImplementationOnce(async (...args) => {
+      await create(...args);
+      throw new Error('lost second reply');
+    });
+  await expect(service().create(command)).rejects.toThrow('lost second reply');
+  expect(start).not.toHaveBeenCalled();
+  await expect(service().create({ ...command, parts: parts.slice(0, 1) })).rejects.toMatchObject({
+    code: 'OP_MISMATCH',
+  });
+  const put = vi.spyOn(getWorkItemOrders(), 'put');
+  const [left, right] = await Promise.all([service().create(command), service().create(command)]);
+  expect(left.id).toBe(right.id);
+  const links = await getFeatureLinkStore().ofProduct(customerId, productId);
+  expect(links).toHaveLength(2);
+  expect(links.every((link) => link.requestId === left.id)).toBe(true);
+  expect(put).toHaveBeenCalledWith(
+    customerId,
+    links.find((link) => link.projectId === second)?.workItemId,
+    left.id,
+    null,
+    base.by,
+  );
+  const inverse = await service().inverse(command, left.id);
+  const undo = { ...inverse, opId: randomUUID(), by: base.by.sub };
+  const remove = vi
+    .spyOn(getWorkItemOrders(), 'remove')
+    .mockRejectedValueOnce(new Error('interrupted'));
+  await expect(service().undo(undo)).rejects.toThrow('interrupted');
+  await service().undo(undo);
+  await service().undo(undo);
+  expect(remove).toHaveBeenCalledTimes(2);
+  for (const link of links)
+    expect((await getWorkItemReader().detail(customerId, link.workItemId))?.status).toBe(
+      'canceled',
+    );
+  expect(put.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0] ?? 0);
+});
+
+it('refuses an inverse after the area link changed', async () => {
+  const command = await input();
+  const item = await service().create(command);
+  const inverse = await service().inverse(command, item.id);
+  const link = await getFeatureLinkStore().getAreas(customerId, item.id);
+  await service().move({
+    customerId,
+    productId,
+    projectId,
+    workItemId: item.id,
+    by: command.by.sub,
+    baseVersion: link?.version ?? 0,
+    areaIds: [],
+    opId: randomUUID(),
+  });
+  await expect(
+    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }),
+  ).rejects.toMatchObject({ code: 'STALE' });
+  expect((await getWorkItemReader().detail(customerId, item.id))?.status).toBe('todo');
+});
+
+it('refuses undo after a change request is linked without cancelling intake', async () => {
+  const command = await input();
+  const item = await service().create(command);
+  const inverse = await service().inverse(command, item.id);
+  const cancel = vi.spyOn(getIntakeActions(), 'cancel');
+  await getWorkItemStore().link(item.id, {
+    changeRequestId: randomUUID(),
+    repositoryId: TEST_IDS.repositoryId,
+    covers: [],
+    after: [],
+    source: { feature: 'manual', id: null },
+  });
+  await expect(
+    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }),
+  ).rejects.toMatchObject({ code: 'STALE' });
+  expect(cancel).not.toHaveBeenCalled();
 });

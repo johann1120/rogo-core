@@ -51,6 +51,7 @@ export interface ConversationWorkspacesDeps {
 }
 
 interface Pinned {
+  guide?: string;
   repositoryId: string;
   checkoutKey?: string;
   sha: string;
@@ -132,6 +133,7 @@ export class ConversationWorkspacesService implements ConversationWorkspaces {
       pins.push({
         repositoryId: need.repositoryId,
         ...(need.checkoutKey !== undefined && { checkoutKey: need.checkoutKey }),
+        ...(need.guide && { guide: need.guide }),
         asked: need.branch,
         ...pinned,
       });
@@ -160,7 +162,9 @@ export class ConversationWorkspacesService implements ConversationWorkspaces {
       },
       'conversation.workspace.mounted',
     );
+    const guide = folders.flatMap(({ pin }) => (pin.guide ? [pin.guide] : [])).join('\n\n');
     return {
+      ...(guide && { guide }),
       readDirs: [...live.map(({ path }) => path), ...folders.map(({ path }) => path)],
       promptLine: workspacePromptLine(folders, live),
     };

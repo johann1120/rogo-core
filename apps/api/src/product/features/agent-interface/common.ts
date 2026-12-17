@@ -82,6 +82,7 @@ export function act<S extends ZodObject>(
   subjectOf: (args: z.infer<S>) => ApprovalSubject,
   alone = false,
   replayReceipt?: string,
+  inverse?: (caller: ToolCaller, args: unknown) => Promise<unknown>,
 ): { tool: CatalogTool; register: () => void } {
   const handle = personCardAct<S>({
     name,
@@ -127,7 +128,11 @@ export function act<S extends ZodObject>(
     tool: catalogTool(
       name,
       { effect: 'act', card: true, callers: 'any' },
-      { description: name.replaceAll('_', ' '), run, catalog: handle.catalog },
+      {
+        description: name.replaceAll('_', ' '),
+        run,
+        catalog: inverse ? { ...handle.catalog, undo: inverse } : handle.catalog,
+      },
       input,
     ),
     register: () => {

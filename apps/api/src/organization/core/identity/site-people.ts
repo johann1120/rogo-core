@@ -116,7 +116,7 @@ export class SitePeople {
 
   async invite(input: Invite): Promise<Invited> {
     const site = await this.site(input.siteId);
-    if ((await this.customerOf(input.place)) !== site.customerId)
+    if (input.place.kind !== 'product' || (await this.customerOf(input.place)) !== site.customerId)
       throw new SitePeopleError('INVALID_PLACE');
     await this.deps.allowList.add(site, input.email);
     const person = await this.enrol(input.email, input.name);

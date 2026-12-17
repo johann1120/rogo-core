@@ -54,18 +54,7 @@ export async function sitePlaces(
     const at = { customerId, productId: product.id };
     const held = await siteHolds(view, at);
     const projects: SitePlaces[number]['projects'] = [];
-    for (const project of product.projects) {
-      const inside = await siteHolds(view, { ...at, projectId: project.id });
-      if (inside.role)
-        projects.push({
-          projectId: project.id,
-          name: project.name,
-          role: inside.role,
-          can: inside.can,
-        });
-    }
-    if (held.role || projects.length > 0)
-      places.push({ productId: product.id, name: product.name, ...held, projects });
+    if (held.role) places.push({ productId: product.id, name: product.name, ...held, projects });
   }
   return places;
 }

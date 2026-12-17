@@ -44,7 +44,12 @@ export async function withClientOfCustomer<T>(body: T): Promise<T> {
 }
 
 export class WorkItemCreatorService implements WorkItemCreator {
-  async create(input: WorkItemInput, actor: Actor, opId: string): Promise<LinkedWorkItem> {
+  async create(
+    input: WorkItemInput,
+    actor: Actor,
+    opId: string,
+    beforeSignal?: (id: string) => Promise<void>,
+  ): Promise<LinkedWorkItem> {
     const operation = { opId, payloadDigest: sha256(canonicalJson({ input, actor })) };
     const replay = await getWorkItemStore().replayCreate(input.customerId, operation);
     if (replay !== null) return createdLink(replay);
@@ -53,7 +58,7 @@ export class WorkItemCreatorService implements WorkItemCreator {
       refuseForSystem(input, actor);
       given = await withClientOfCustomer(input);
     }
-    const item = await createWorkItem(given, actor, operation);
+    const item = await createWorkItem(given, actor, operation, beforeSignal);
     return createdLink(item);
   }
 }

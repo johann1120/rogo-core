@@ -61,40 +61,41 @@ describe('GET /site/v1/me', () => {
     for (const place of data.places) {
       expect(place.role).toBe(role);
       expect(place.can).toEqual(can);
-      for (const project of place.projects) expect(project).toMatchObject({ role, can });
+      expect(place.projects).toEqual([]);
     }
-    const first = data.places.find((place) => place.productId === productId);
-    expect(first?.projects.map((project) => project.projectId).toSorted(byText)).toEqual(
-      [projectId, f.siblingProjectId].toSorted(byText),
-    );
     expect(data.otherSites).toEqual([]);
     expect(data.lastPlace).toBeNull();
     expect(JSON.stringify(data)).not.toContain(customerId);
     expect(JSON.stringify(data)).not.toContain('ada@example.com');
   });
 
-  it('lists only the project of a person with a role at one project', async () => {
+  it('lists only the product of a person with a product role', async () => {
     const f = await siteFixture();
-    const ada = await f.person('ada@example.com', 'requester', { kind: 'project', id: projectId });
+    const ada = await f.person('ada@example.com', 'requester', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
     const data = await me(f, ada.headers);
     expect(data.places).toHaveLength(1);
-    expect(data.places[0]).toMatchObject({ productId, role: null, can: NONE });
-    expect(data.places[0]?.projects).toEqual([
-      expect.objectContaining({ projectId, role: 'requester', can: REQUESTER }),
-    ]);
+    expect(data.places[0]).toMatchObject({
+      productId,
+      role: 'requester',
+      can: REQUESTER,
+      projects: [],
+    });
   });
 
   it('gives a different role at each place', async () => {
     const f = await siteFixture();
     const ada = await f.person('ada@example.com', 'viewer', { kind: 'product', id: productId });
-    await f.people.give(ada.id, 'product_owner', { kind: 'project', id: projectId });
+    await f.people.give(ada.id, 'product_owner', { kind: 'product', id: f.otherProductId });
     const data = await me(f, ada.headers);
     const place = data.places.find((entry) => entry.productId === productId);
     expect(place).toMatchObject({ role: 'viewer', can: NONE });
-    const roles = new Map(place?.projects.map((project) => [project.projectId, project.role]));
-    expect(roles.get(projectId)).toBe('product_owner');
-    expect(roles.get(f.siblingProjectId)).toBe('viewer');
-    expect(data.places.some((entry) => entry.productId === f.otherProductId)).toBe(false);
+    expect(data.places.find((entry) => entry.productId === f.otherProductId)).toMatchObject({
+      role: 'product_owner',
+      can: OWNER,
+    });
   });
 
   it('names another customer’s site by name and link only, and none the person has no role at', async () => {
@@ -127,7 +128,10 @@ describe('GET /site/v1/me', () => {
 describe('PUT /site/v1/me/last-place', () => {
   it('remembers the place per person, and forgets one the person no longer has', async () => {
     const f = await siteFixture();
-    const ada = await f.person('ada@example.com', 'viewer', { kind: 'project', id: projectId });
+    const ada = await f.person('ada@example.com', 'viewer', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
     const grace = await f.person('grace@example.com', 'viewer');
     const http = request(f.app);
     await http
@@ -135,7 +139,7 @@ describe('PUT /site/v1/me/last-place', () => {
       .set(ada.headers)
       .send({ productId, projectId })
       .expect(204);
-    expect((await me(f, ada.headers)).lastPlace).toEqual({ productId, projectId });
+    expect((await me(f, ada.headers)).lastPlace).toEqual({ productId, projectId: null });
     expect((await me(f, grace.headers)).lastPlace).toBeNull();
     await http
       .put('/site/v1/me/last-place')
@@ -151,12 +155,15 @@ describe('PUT /site/v1/me/last-place', () => {
 
   it('refuses a place outside the person’s as not found', async () => {
     const f = await siteFixture();
-    const ada = await f.person('ada@example.com', 'viewer', { kind: 'project', id: projectId });
+    const ada = await f.person('ada@example.com', 'viewer', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
     const http = request(f.app);
     const put = (body: object) => http.put('/site/v1/me/last-place').set(ada.headers).send(body);
     for (const body of [
       { productId: f.other.productId, projectId: null },
-      { productId, projectId: f.siblingProjectId },
+
       { productId: f.otherProductId, projectId: null },
       { productId, projectId: f.other.projectId },
     ]) {
@@ -208,7 +215,10 @@ describe('the work-list settings', () => {
     const saved = await http.put(path(productId)).set(ada.headers).send(mine).expect(200);
     expect(saved.body).toEqual({ data: mine });
     expect((await http.get(path(productId)).set(ada.headers)).body).toEqual({ data: mine });
-    for (const other of [path(f.otherProductId), path(productId, projectId)])
+    expect((await http.get(path(productId, projectId)).set(ada.headers)).body).toEqual({
+      data: mine,
+    });
+    for (const other of [path(f.otherProductId)])
       expect((await http.get(other).set(ada.headers).expect(200)).body).toEqual({ data: defaults });
     expect((await http.get(path(productId)).set(grace.headers)).body).toEqual({ data: defaults });
     await http
@@ -216,17 +226,21 @@ describe('the work-list settings', () => {
       .set(ada.headers)
       .send({ ...mine, owner: 'everyone' })
       .expect(200);
-    expect((await http.get(path(productId)).set(ada.headers)).body).toEqual({ data: mine });
+    expect((await http.get(path(productId)).set(ada.headers)).body).toEqual({
+      data: { ...mine, owner: 'everyone' },
+    });
   });
 
   it('refuses a place outside the person’s, another customer’s, and a malformed body', async () => {
     const f = await siteFixture();
-    const ada = await f.person('ada@example.com', 'viewer', { kind: 'project', id: projectId });
+    const ada = await f.person('ada@example.com', 'viewer', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
     const http = request(f.app);
     await http.get(path(productId)).set(ada.headers).expect(200);
     await http.get(path(productId, projectId)).set(ada.headers).expect(200);
     for (const outside of [
-      path(productId, f.siblingProjectId),
       path(f.otherProductId),
       path(f.other.productId),
       path(productId, f.other.projectId),

@@ -14,11 +14,13 @@ import type {
   ForwardedQuestion,
   ForwardedQuestions,
 } from '../../../work-tracking/core/ports/ForwardedQuestions.port.js';
+import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
 import type { SiteRequests, SiteWorkPlace } from './site-requests.js';
 import { SiteWriteRefused, type SiteWriter } from './site-writes.js';
 
 export interface SiteQuestionsDeps {
-  requests: () => Pick<SiteRequests, 'one'>;
+  requests: () => Pick<SiteRequests, 'one' | 'memberIds'>;
+  receipts: IProductReceipts;
   intake: () => Pick<IntakeActions, 'waitingQuestions' | 'questions' | 'answer'>;
   forwarded: () => Pick<ForwardedQuestions, 'openOf' | 'ofWorkItem' | 'answer'>;
 }
@@ -88,9 +90,23 @@ export function siteQuestionsVersion(
   return sha256(ids.join('\n')).slice(0, 16);
 }
 
+function questionGroups(open: readonly Open[]) {
+  const groups = new Map<string, Open[]>();
+  for (const entry of open) {
+    const { text, why, choices } = entry.question;
+    const key = JSON.stringify([text, why, choices]);
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
+  }
+  return groups;
+}
+
 function batchOf(open: readonly Open[]): SiteRequestQuestions {
-  const questions = open.map((entry) => entry.question);
-  return { version: siteQuestionsVersion(questions), questions };
+  const questions = [...questionGroups(open).values()].flatMap((group) =>
+    group[0] ? [group[0].question] : [],
+  );
+  return { version: siteQuestionsVersion(open.map((entry) => entry.question)), questions };
 }
 
 function givenOf(answer: SiteQuestionAnswer): Given {
@@ -132,7 +148,7 @@ export class SiteQuestions {
   private async request(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<string[]> {
     const found = await this.deps.requests().one(place, by.personId, id);
     if (!found) throw new SiteWriteRefused('NOT_FOUND');
-    return found.kind === 'idea' ? [] : [found.id];
+    return found.kind === 'idea' ? [] : this.deps.requests().memberIds(place, found.id);
   }
 
   async open(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<SiteRequestQuestions> {
@@ -218,6 +234,35 @@ export class SiteQuestions {
     }
   }
 
+  private answersFor(original: Open[], answers: SiteQuestionAnswersBody['answers']) {
+    const groups = [...questionGroups(original).values()];
+    const given = this.checked(
+      groups.flatMap((group) => group.slice(0, 1)),
+      answers,
+    );
+    for (const group of groups) {
+      const answer = given.get(group[0]?.question.id ?? '');
+      if (answer)
+        for (const entry of group)
+          given.set(entry.question.id, { ...answer, questionId: entry.question.id });
+    }
+    return given;
+  }
+  private async outstanding(
+    customerId: string,
+    open: Open[],
+    original: Open[],
+    given: Map<string, SiteQuestionAnswer>,
+  ) {
+    const pending = new Set(open.map((entry) => entry.question.id));
+    for (const entry of original) {
+      if (pending.has(entry.question.id)) continue;
+      const answer = given.get(entry.question.id);
+      if (!answer || !(await this.repeated(customerId, entry.requestId, [answer])))
+        throw new SiteWriteRefused('INVALID', 'stale_version');
+    }
+    return pending;
+  }
   async answer(
     place: SiteWorkPlace,
     by: SiteWriter,
@@ -227,17 +272,36 @@ export class SiteQuestions {
     const requestIds = await this.request(place, by, id);
     const open = await this.openOf(place.customerId, requestIds);
     const current = batchOf(open);
-    if (body.version !== current.version) {
-      const [requestId] = requestIds;
-      if (
-        requestId !== undefined &&
-        (await this.repeated(place.customerId, requestId, body.answers))
-      )
+    const root = requestIds[0];
+    if (!root) throw new SiteWriteRefused('NOT_FOUND');
+    const key = {
+      customerId: place.customerId,
+      opId: `questions:${root}:${body.version}`,
+      by: by.actor.sub,
+      context: { version: body.version, answers: body.answers },
+    };
+    const prior = await this.deps.receipts.get(place.customerId, key.opId);
+    if (!prior && body.version !== current.version) {
+      if (requestIds.length === 1 && (await this.repeated(place.customerId, root, body.answers)))
         return current;
       throw new SiteWriteRefused('INVALID', 'stale_version');
     }
-    const given = this.checked(open, body.answers);
-    await this.write(place.customerId, by, open, given);
+    const original = prior ? (prior.answer as Open[]) : open;
+    const given = this.answersFor(original, body.answers);
+    try {
+      await this.deps.receipts.remember(key, original);
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'OP_MISMATCH')
+        throw new SiteWriteRefused('INVALID', 'stale_version');
+      throw error;
+    }
+    const pending = await this.outstanding(place.customerId, open, original, given);
+    await this.write(
+      place.customerId,
+      by,
+      original.filter((entry) => pending.has(entry.question.id)),
+      given,
+    );
     return batchOf(await this.openOf(place.customerId, requestIds));
   }
 }

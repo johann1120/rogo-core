@@ -76,8 +76,9 @@ export function mappingPreview(
   mappings: readonly ProductAreaMapping[],
   repositoryIds: readonly string[],
 ): AreaMappingGap[] {
-  if (!Number.isSafeInteger(depth) || depth < 1)
-    throw new ProductError('SYNC_CONFLICT', 'Synchronization depth must be a positive integer');
+  if (!Number.isSafeInteger(depth) || depth < 0)
+    throw new ProductError('SYNC_CONFLICT', 'Synchronization depth must be a non-negative integer');
+  if (depth === 0) return [];
   const rows = new Map(
     areas
       .filter((area) => area.customerId === scope.customerId && area.productId === scope.productId)

@@ -429,6 +429,7 @@ declare('work.edit', 'workProposalId', [
 declareSite('work.view', 'sitePerson', ['GET /me', 'PUT /me/last-place']);
 declareSite('work.edit', 'sitePlace', [
   `POST ${SITE_PLACE}/requests`,
+  `PATCH ${SITE_PLACE}/requests/:id`,
   `POST ${SITE_PLACE}/requests/:id/notes`,
   `POST ${SITE_PLACE}/requests/:id/files`,
 ]);

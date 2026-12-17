@@ -11,6 +11,7 @@ import {
   validateGrant,
   validateIdentity,
   validatePerson,
+  validateSiteGrant,
 } from '../PeopleStore.port.js';
 
 function samePlace(left: GrantPlace, right: GrantPlace): boolean {
@@ -100,6 +101,7 @@ export class FakePeopleStore implements PeopleStore {
 
   private addGrant(personId: string, role: Role, place: GrantPlace): PersonGrant {
     validateGrant(role, place);
+    validateSiteGrant(this.people.get(personId), place);
     if (!this.people.has(personId)) throw new PeopleStoreError('UNKNOWN_PERSON');
     if (
       place.kind !== 'everything' &&

@@ -11,6 +11,9 @@ import { type ProductDatabase, productWrite } from './product-write.js';
 
 export class PrismaAreaMappings implements IAreaMappings {
   constructor(readonly db: ProductDatabase) {}
+  async clearCustomer(customerId: string): Promise<void> {
+    await this.db.$transaction((tx) => tx.productAreaMapping.deleteMany({ where: { customerId } }));
+  }
   scopes(repositoryId?: string) {
     return this.db.$transaction(async (tx) => {
       const rows = await tx.productRepository.findMany({

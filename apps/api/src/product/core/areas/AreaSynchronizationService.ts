@@ -116,6 +116,16 @@ export class AreaSynchronizationService {
     await this.product(scope);
     const areas = await this.deps.areas.ofProduct(customerId, productId);
     assertAreaParent(areas, scope, parentId);
+    const enforcedDepth = await this.depth(customerId);
+    if (enforcedDepth === 0)
+      return {
+        depth: parentId === null ? 1 : this.level(areas, parentId) + 1,
+        enforcedDepth,
+        repositoryIds: [],
+        repositories: [],
+        eligibleRepositories: [],
+        mappings: [],
+      };
     const products = await this.deps.org.products(customerId);
     const product = products.find((row) => row.id === productId);
     const eligibleRepositories = await this.deps.org.repositories(
@@ -131,7 +141,7 @@ export class AreaSynchronizationService {
     );
     return {
       depth: parentId === null ? 1 : this.level(areas, parentId) + 1,
-      enforcedDepth: await this.depth(customerId),
+      enforcedDepth,
       repositoryIds,
       repositories,
       eligibleRepositories,
@@ -320,6 +330,8 @@ export class AreaSynchronizationService {
     enforced: boolean,
   ): Promise<CreateAlignment | null> {
     const choice = input.mapping ?? input.newFunctionalArea;
+    if (choice !== undefined && (await this.depth(input.customerId)) === 0)
+      throw new InvalidAreaSynchronizationInput('Free areas cannot be aligned');
     if (choice !== undefined) await this.selectedRepository(input, choice.repositoryId);
     return resolveAreaAlignment(input, {
       areas,
@@ -448,8 +460,8 @@ export class AreaSynchronizationService {
     const areas = await this.deps.areas.ofProduct(op.customerId, op.productId);
     const current = areas.find((row) => row.id === input.id);
     if (current === undefined) throw new ProductError('NOT_FOUND', 'Product area not found');
-    const mappings = await this.deps.mappings.list(op);
     const depth = await this.depth(op.customerId);
+    const mappings = depth === 0 ? [] : await this.deps.mappings.list(op);
     if (command.kind === 'reparent') {
       assertAreaParent(areas, current, command.input.parentId, current.id);
       requireMappedDepth(
@@ -583,12 +595,17 @@ export class AreaSynchronizationService {
           'Area synchronization depth is customer scoped',
         );
       const depth = reset ? PRODUCT_AREA_SYNC_DEPTH.default : value;
-      if (typeof depth !== 'number' || !Number.isSafeInteger(depth) || depth < 1)
+      if (typeof depth !== 'number' || !Number.isSafeInteger(depth) || depth < 0)
         throw new SettingRefusal(
           'invalid_value',
-          'Synchronization depth must be a positive integer',
+          'Synchronization depth must be a non-negative integer',
         );
       return this.deps.operations.exclusive(at.id, async () => {
+        if (depth === 0) {
+          const result = await this.deps.overrides.set(PRODUCT_AREA_SYNC_DEPTH.key, at, depth, by);
+          await this.deps.mappings.clearCustomer(at.id);
+          return result;
+        }
         const preview = await this.settingPreview(at.id, depth);
         if (preview.some((row) => row.gaps.length > 0))
           throw new SettingRefusal(
@@ -637,13 +654,14 @@ export class AreaSynchronizationService {
   }
   private async reconcile(scope: ProductScope): Promise<void> {
     await this.product(scope);
+    const depth = await this.depth(scope.customerId);
+    if (depth === 0) return;
     for (const repositoryId of await this.deps.mappings.repositories(scope)) {
       const map = await this.deps.functionalAreas.of(repositoryId);
       if (map?.status !== 'ok' || map.headSha === null) {
         this.queued.add(repositoryId);
         continue;
       }
-      const depth = await this.depth(scope.customerId);
       const ordered = this.orderedDefinitions(map);
       const operations = await this.deps.operations.list(scope);
       const pending = operations.filter(

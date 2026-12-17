@@ -52,7 +52,12 @@ export class ProductMemory {
     this.tail = result.catch(() => null);
     return result;
   }
-  write<T>(command: string, input: ProductWrite, change: () => T | Promise<T>): Promise<T> {
+  write<T>(
+    command: string,
+    input: ProductWrite,
+    change: () => T | Promise<T>,
+    commit?: () => void,
+  ): Promise<T> {
     const result = this.tail.then(async () => {
       const key = `${input.customerId}:${input.opId}`;
       const digest = sha256(canonicalJson({ command, input }));
@@ -66,6 +71,7 @@ export class ProductMemory {
       try {
         const answer = await change();
         this.beforeCommit?.();
+        commit?.();
         this.state.receipts.set(key, {
           customerId: input.customerId,
           opId: input.opId,

@@ -55,6 +55,7 @@ export async function createWorkItem(
   input: WorkItemInput,
   by: Actor | null,
   operation?: WorkItemCreateOperation,
+  beforeSignal?: (id: string) => Promise<void>,
 ): Promise<WorkItem> {
   if (operation !== undefined) {
     const replay = await getWorkItemStore().replayCreate(input.customerId, operation);
@@ -69,6 +70,7 @@ export async function createWorkItem(
     { kind: created.kind, status: created.status, by: by?.kind ?? null },
     { customerId: created.customerId },
   );
+  await beforeSignal?.(created.id);
   await signalWorkItem(created.customerId, created.id, true);
   return created;
 }

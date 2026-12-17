@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, expect, it } from 'vitest';
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
 import { getSiteStore } from '../../src/organization/core/ports/SiteStore.port.js';
+import { getAreaSynchronizationService } from '../../src/product/core/areas/AreaSynchronizationService.js';
 import { buildTestApp, resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -27,6 +28,7 @@ it('adds and removes a site for a stored operator, with an audit record of each'
   const id = added.body.data.id as string;
   expect(added.body.data).toEqual({ ...body, id });
   expect(await getSiteStore().byCertificate(certificate)).toMatchObject({ id });
+  expect(await getAreaSynchronizationService().depth(TEST_IDS.customerId)).toBe(0);
   await http.post('/api/sites').set(operator).send(body).expect(409);
   await http
     .post('/api/sites')

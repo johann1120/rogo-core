@@ -1,4 +1,4 @@
-import { attachmentRefsIn, type WorkItemInput } from '@rogo/api-schemas';
+import { attachmentRefsIn, type WorkItemInput, workItemInputSchema } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 import {
   IntakeActionError,
@@ -12,15 +12,21 @@ import type {
   Attachments,
   LinkedAttachmentFile,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
+import type {
+  CancelTarget,
+  RequestCancellation,
+} from '../../../work-tracking/core/ports/RequestCancellation.port.js';
 import {
   type WorkItemCreator,
   WorkItemProblemsError,
 } from '../../../work-tracking/core/ports/WorkItemCreator.port.js';
+import type { WorkItemOrders } from '../../../work-tracking/core/ports/WorkItemOrders.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import { productChange } from '../activity/changed.js';
 import type { IAreaStore } from '../ports/AreaStore.port.js';
 import type { IFeatureLinkStore, ProductAreaLinkWrite } from '../ports/FeatureLinkStore.port.js';
 import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
+import { ProductRequests, type RequestPart } from '../requests/ProductRequests.js';
 import { ProductError } from '../subjects/errors.js';
 
 interface WorkCreate {
@@ -36,6 +42,8 @@ export interface ProductWorkCreate extends WorkCreate {
   areaIds: string[];
 }
 export interface ProductWorkServiceDeps {
+  cancellation: RequestCancellation;
+  orders: () => WorkItemOrders;
   org: IOrgDirectory;
   areas: IAreaStore;
   links: IFeatureLinkStore;
@@ -47,6 +55,7 @@ export interface ProductWorkServiceDeps {
   logger: Pick<Logger, 'warn'>;
 }
 interface CreationSteps {
+  linkBeforeSignal?: boolean;
   reserve(): Promise<void>;
   link(workItemId: string): Promise<unknown>;
 }
@@ -170,8 +179,16 @@ export class ProductWorkService {
       areaIds: normalizedIds(command.areaIds),
       keepAttachmentIds: normalizedIds(command.keepAttachmentIds),
     };
+    return this.linkMember(input, () => this.reserve(input));
+  }
+  private linkMember(
+    input: ProductWorkCreate,
+    reserve: () => Promise<void>,
+    request?: ProductAreaLinkWrite['request'],
+  ) {
     return this.performCreate(input, {
-      reserve: () => this.reserve(input),
+      reserve,
+      linkBeforeSignal: Boolean(request?.id),
       link: async (workItemId) => {
         const context = {
           customerId: input.customerId,
@@ -183,6 +200,7 @@ export class ProductWorkService {
         // Keep the product association visible if classification or later file/intake steps fail.
         await this.deps.links.replaceAreas({
           ...context,
+          ...(request && { request: { ...request, id: request.id || workItemId } }),
           opId: `${input.opId}:product-context`,
           areaIds: [],
           baseVersion: 0,
@@ -197,17 +215,153 @@ export class ProductWorkService {
       },
     });
   }
-  async create(input: ProductWorkCreate) {
+  private async createParts(input: ProductWorkCreate, parts: RequestPart[]) {
+    ProductRequests.validate(parts);
+    if (input.projectId !== parts[0]?.projectId)
+      throw new ProductError('SYNC_CONFLICT', 'The first part must own the request');
+    const commands = parts.map((part) => ({
+      ...input,
+      opId: `${input.opId}:part:${part.projectId}`,
+      projectId: part.projectId,
+      areaIds: normalizedIds(input.areaIds),
+      keepAttachmentIds: normalizedIds(input.keepAttachmentIds),
+      draft: workItemInputSchema.parse({
+        ...input.draft,
+        projectIds: [part.projectId],
+        title: part.title,
+        description: [input.draft.description, part.text].filter(Boolean).join('\n\n'),
+        functionalAreas: part.functionalAreas,
+      }),
+    }));
+    const reservation = {
+      customerId: input.customerId,
+      opId: `${input.opId}:product-create`,
+      by: input.by.sub,
+      context: input,
+    };
+    if (!(await this.deps.receipts.get(input.customerId, reservation.opId))) {
+      for (const command of commands) await this.validateCreate(command);
+    }
+    for (const command of commands)
+      await this.requireScope(command.customerId, command.productId, command.projectId);
+    await this.deps.receipts.remember(reservation, input);
+    const members = new Map<string, Awaited<ReturnType<ProductWorkService['createAndLink']>>>();
+    let first: Awaited<ReturnType<ProductWorkService['createAndLink']>> | undefined;
+    for (const command of commands) {
+      const item = await this.linkMember(command, () => Promise.resolve(), {
+        id: first?.id ?? '',
+        title: input.draft.title,
+        text: input.draft.description,
+      });
+      first ??= item;
+      members.set(command.projectId, item);
+    }
+    if (!first) throw new ProductError('NOT_FOUND', 'No request parts');
+    for (const part of parts) {
+      const later = members.get(part.projectId);
+      for (const id of new Set(part.after)) {
+        const earlier = members.get(id);
+        if (!later || !earlier) throw new ProductError('NOT_FOUND', 'Part not found');
+        await this.deps.orders().put(input.customerId, later.id, earlier.id, null, input.by);
+      }
+    }
+    for (const item of members.values()) await this.startCreated(input, item);
+    return first;
+  }
+  async create(input: ProductWorkCreate & { parts?: RequestPart[] | undefined }) {
+    if (input.parts) return this.createParts(input, input.parts);
     const item = await this.createAndLink(input);
     return this.startCreated(input, item);
+  }
+  async inverse(input: ProductWorkCreate & { parts?: RequestPart[] | undefined }, id: string) {
+    const { customerId, productId, by } = input;
+    const membership = await new ProductRequests(this.deps.links).membership(customerId, productId);
+    const links = membership.members(id);
+    const targets = await Promise.all(
+      links.map(async (link) => {
+        const row = await this.deps.reader.detail(customerId, link.workItemId);
+        if (!row) throw new ProductError('NOT_FOUND', 'Request member missing');
+        return {
+          id: row.id,
+          updatedAt: row.updatedAt,
+          projectId: link.projectId,
+          version: link.version,
+        };
+      }),
+    );
+    const edges = (input.parts ?? []).flatMap((part) =>
+      part.after.map((earlier) => ({
+        later: targets.find((row) => row.projectId === part.projectId)?.id,
+        earlier: targets.find((row) => row.projectId === earlier)?.id,
+      })),
+    );
+    const key = {
+      customerId,
+      by: by.sub,
+      opId: `${input.opId}:inverse`,
+      context: { productId, id },
+    };
+    await this.deps.receipts.remember(key, { targets, edges });
+    return { customerId, productId, projectId: input.projectId, source: input.opId, request: id };
+  }
+  async undo(input: {
+    customerId: string;
+    productId: string;
+    source: string;
+    request: string;
+    opId: string;
+    by: string;
+  }) {
+    const { customerId, productId, request: id, by } = input;
+    const key = { customerId, by, opId: `${input.source}:inverse`, context: { productId, id } };
+    const saved = await this.deps.receipts.get(customerId, key.opId);
+    if (!saved) throw new ProductError('NOT_FOUND', 'No inverse for this request');
+    const { targets, edges } = (await this.deps.receipts.remember(key, saved.answer)) as {
+      targets: (CancelTarget & { projectId: string; version: number })[];
+      edges: { later: string; earlier: string }[];
+    };
+    const operation = { customerId, by, opId: input.opId, context: input };
+    if (await this.deps.receipts.get(customerId, input.opId))
+      return this.deps.receipts.remember(operation, true);
+    const intent = { ...operation, opId: input.opId + ':intent' };
+    const resuming = !!(await this.deps.receipts.get(customerId, intent.opId));
+    const membership = await new ProductRequests(this.deps.links).membership(customerId, productId);
+    const links = membership.members(id);
+    if (targets.length === 0 || targets.length !== links.length)
+      throw new ProductError('STALE', 'Request membership changed');
+    for (const target of targets) {
+      await this.requireScope(customerId, productId, target.projectId);
+      if (
+        !links.some((row) => row.workItemId === target.id && row.version === target.version) ||
+        !(await this.deps.cancellation.check(customerId, target, resuming))
+      )
+        throw new ProductError('STALE', 'Delivery started or the request changed');
+    }
+    await this.deps.receipts.remember(intent, true);
+    for (const target of targets) {
+      const intake = await this.deps.intake().latestFor(customerId, target.id);
+      if (intake && intake.status !== 'cancelled' && intake.status !== 'closed')
+        await this.deps.intake().cancel(intake.id, customerId, by);
+      await this.deps.cancellation.cancel(customerId, target);
+    }
+    for (const edge of edges) await this.deps.orders().remove(customerId, edge.later, edge.earlier);
+    return this.deps.receipts.remember(operation, true);
   }
   private async performCreate(input: WorkCreate, steps: CreationSteps) {
     await steps.reserve();
     let workItemId: string | null = null;
     try {
-      const created = await this.deps.creator().create(input.draft, input.by, input.opId);
+      const linked = new Set<string>();
+      const creator = this.deps.creator();
+      const created = steps.linkBeforeSignal
+        ? await creator.create(input.draft, input.by, input.opId, async (id) => {
+            workItemId = id;
+            await steps.link(id);
+            linked.add(id);
+          })
+        : await creator.create(input.draft, input.by, input.opId);
       workItemId = created.id;
-      await steps.link(created.id);
+      if (!linked.has(created.id)) await steps.link(created.id);
       await this.deps.attachments.link(
         input.customerId,
         { kind: 'work_item', id: created.id },

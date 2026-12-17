@@ -15,6 +15,7 @@ export interface ProductScope {
 // Only published identities enter this store. Pending publication belongs to the coordinator's
 // operation, never to a successful mapping. Repository scope is explicit, even for one repo.
 export interface IAreaMappings {
+  clearCustomer(customerId: string): Promise<void>;
   scopes(repositoryId?: string): Promise<ProductScope[]>;
   repositories(scope: ProductScope): Promise<string[]>;
   selectRepositories(

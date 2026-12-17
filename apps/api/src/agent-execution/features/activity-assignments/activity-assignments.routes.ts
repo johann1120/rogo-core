@@ -149,7 +149,10 @@ activityAssignmentsRouter.get(
 activityAssignmentsRouter.post('/apply-global-defaults', async (_req, res) => {
   const service = getActivityAssignmentService();
   const existing = await service.listByScopeRefs([{ scopeLevel: 'global', scopeId: null }]);
-  const policy = globalDefaultPolicy(readDefaultHarness(env.ROGO_DEFAULT_HARNESS));
+  const policy = globalDefaultPolicy(
+    readDefaultHarness(env.ROGO_DEFAULT_HARNESS),
+    env.ROGO_ASK_MODEL,
+  );
 
   const created: string[] = [];
   for (const activityType of unassignedGlobalActivityTypes(existing)) {

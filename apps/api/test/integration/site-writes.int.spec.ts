@@ -102,13 +102,13 @@ describe('POST /site/v1/products/{id}/requests', () => {
     expect(items()).toEqual([]);
   });
 
-  it('needs a project, and one of the place', async () => {
+  it('uses the only eligible project without a hint and refuses foreign projects', async () => {
     const f = await siteFixture();
     const ada = await f.person('ada@example.com', 'requester');
     const body = { opId: op(), kind: 'request', title: 'Export', text: 'Export the list' };
     const none = await request(f.app).post(`${base()}/requests`).set(ada.headers).send(body);
-    expect(none.status).toBe(400);
-    expect(refusal(none)).toMatchObject({ code: 'INVALID', reason: 'project_required' });
+    expect(none.status).toBe(201);
+    expect(siteCreatedRequestReplySchema.parse(none.body).data.projectIds).toEqual([projectId]);
     const named = await request(f.app)
       .post(`${base()}/requests`)
       .set(ada.headers)
@@ -382,5 +382,81 @@ describe('areas and order for a Product owner', () => {
     expect((await put(ada.headers, second.id, first.id)).status).toBe(403);
     expect((await put(owner.headers, idea.id, first.id)).status).toBe(404);
     expect((await put(owner.headers, second.id, randomUUID())).status).toBe(404);
+  });
+});
+
+async function setupEdit() {
+  const f = await siteFixture();
+  const ada = await f.person('ada@example.com', 'requester');
+  const original = await created(f, ada.headers);
+  const url = `${base()}/requests/${original.id}`;
+  const body = {
+    opId: op(),
+    version: original.version,
+    title: 'Print',
+    text: 'Print everything',
+    areaIds: [],
+  };
+  const edit = (input = body) => request(f.app).patch(url).set(ada.headers).send(input);
+  return { f, original, body, edit, url };
+}
+
+describe('PATCH site requests', () => {
+  it('accepts one concurrent edit, replays its receipt and refuses a changed payload', async () => {
+    const { f, body, edit, original, url } = await setupEdit();
+    const other = { ...body, opId: op(), title: 'Download' };
+    const results = await Promise.all([edit(), edit(other)]);
+    const accepted = results.find((row) => row.status === 200);
+    const rejected = results.find((row) => row.status !== 200);
+    if (!accepted || !rejected) throw new Error('Expected exactly one accepted edit');
+    expect(refusal(rejected)).toMatchObject({ reason: 'stale_version' });
+    const winner = siteCreatedRequestReplySchema.parse(accepted.body).data;
+    const command = winner.title === body.title ? body : other;
+    expect(winner.version).not.toBe(original.version);
+    expect(winner.text).toBe(body.text);
+    expect(items()[0]?.title).toBe(winner.title);
+    expect(siteCreatedRequestReplySchema.parse((await edit(command)).body).data.version).toBe(
+      winner.version,
+    );
+    expect(refusal(await edit({ ...command, text: 'Again' })).reason).toBe('operation_reused');
+    const viewer = await f.person('viewer@example.com', 'viewer');
+    await request(f.app).patch(url).set(viewer.headers).send(command).expect(403);
+  });
+
+  it('rolls back an interrupted edit and resumes it once', async () => {
+    const { f, original, edit } = await setupEdit();
+    const memory = f.h.product.memory;
+    memory.beforeCommit = () => {
+      throw new Error('Interrupted');
+    };
+    const failed = await edit();
+    memory.beforeCommit = undefined;
+    expect(failed.status).toBeGreaterThanOrEqual(500);
+    expect(items()[0]?.title).toBe(original.title);
+    const resumed = siteCreatedRequestReplySchema.parse((await edit()).body).data;
+    expect(resumed.title).toBe('Print');
+    expect(siteCreatedRequestReplySchema.parse((await edit()).body).data.version).toBe(
+      resumed.version,
+    );
+  });
+
+  it('checks Delivery at the write even when it starts after the read', async () => {
+    const { f, original, edit } = await setupEdit();
+    const store = getWorkItemStore();
+    const before = f.h.product.memory.state.productWork.get(original.id)?.version;
+    const write = store.editRequest.bind(store);
+    store.editRequest = async (tx, input) => {
+      await store.link(original.id, {
+        changeRequestId: op(),
+        repositoryId: TEST_IDS.repositoryId,
+        covers: [],
+        after: [],
+        source: { feature: 'manual', id: null },
+      });
+      await write(tx, input);
+    };
+    expect(refusal(await edit()).code).toBe('INVALID');
+    expect(items()[0]?.title).toBe(original.title);
+    expect(f.h.product.memory.state.productWork.get(original.id)?.version).toBe(before);
   });
 });

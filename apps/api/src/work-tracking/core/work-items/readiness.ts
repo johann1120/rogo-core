@@ -81,14 +81,39 @@ export function predecessorsOf(changeRequestId: string, facts: ChainFacts): Pred
   for (const row of facts.workItemAfter.get(link.workItemId) ?? []) {
     const item = facts.predecessorItems.get(row.afterWorkItemId);
     if (item === undefined) continue;
-    const open = item.changeRequestIds.flatMap((id) => {
-      const summary = facts.summaries.get(id);
-      return summary === undefined || summary.status === 'cancelled' ? [] : [summary];
-    });
-    if (open.length > 0) for (const summary of open) push({ kind: 'change_request', summary });
-    else push({ kind: 'work_item', item });
+    for (const p of itemPredecessors(item, facts.summaries)) push(p);
   }
   return out;
+}
+
+function itemPredecessors(
+  item: WorkItemListSource,
+  summaries: ReadonlyMap<string, ChangeRequestSummary>,
+): Predecessor[] {
+  const open = item.changeRequestIds.flatMap((id) => {
+    const summary = summaries.get(id);
+    return summary === undefined || summary.status === 'cancelled' ? [] : [summary];
+  });
+  return open.length > 0
+    ? open.map((summary) => ({ kind: 'change_request', summary }))
+    : [{ kind: 'work_item', item }];
+}
+
+export function itemWaitState(
+  item: WorkItemListSource,
+  summaries: ReadonlyMap<string, ChangeRequestSummary>,
+  merged: ReadonlySet<string>,
+) {
+  const predecessors = itemPredecessors(item, summaries);
+  if (predecessors.some((p) => endedOf(p).length)) return 'ended';
+  if (item.changeRequestIds.some((id) => !summaries.has(id))) return 'waiting';
+  if (
+    predecessors.some(
+      (p) => !isDone(p) || (p.kind === 'change_request' && !merged.has(p.summary.id)),
+    )
+  )
+    return 'waiting';
+  return 'merged';
 }
 
 function refOf(p: Predecessor): ReadinessRef {

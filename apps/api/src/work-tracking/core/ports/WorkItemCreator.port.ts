@@ -32,7 +32,12 @@ export class SystemCreateRefusedError extends DomainError {
 export interface WorkItemCreator {
   // Validates, writes and tells the Dashboard; `WorkItemProblemsError` with every problem, or
   // `SystemCreateRefusedError`.
-  create(input: WorkItemInput, actor: Actor, opId: string): Promise<LinkedWorkItem>;
+  create(
+    input: WorkItemInput,
+    actor: Actor,
+    opId: string,
+    beforeSignal?: (id: string) => Promise<void>,
+  ): Promise<LinkedWorkItem>;
 }
 
 let _impl: WorkItemCreator | undefined;

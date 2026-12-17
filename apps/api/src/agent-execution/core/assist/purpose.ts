@@ -17,6 +17,7 @@
 // - its workspace: the start's code (`AskStartKind.codeOf`), while it is the conversation's
 //   customer's — read with Read, Grep and Glob, nothing else.
 
+import { wireframeViewSchema } from '@rogo/api-schemas';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import { sessionSubjectPlace } from '../ports/ConversationAccess.port.js';
 import type {
@@ -29,7 +30,7 @@ import type { AskService } from './AskService.js';
 import { askAccessPolicy } from './access-policy.js';
 import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature.js';
 import { personTools } from './person-tools.js';
-import { SITE_IMAGE_EVENT, siteImagePayloadSchema } from './site-filter.js';
+import { SITE_COMPARISON_EVENT, SITE_IMAGE_EVENT, siteImagePayloadSchema } from './site-filter.js';
 import { type AskStarts, askRefOf } from './starts.js';
 
 // 12's purpose rules: open and write `work.edit`; read and join the kind's permission (`cr.view`
@@ -65,7 +66,10 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose {
     toolsets: (conv) => askAccessPolicy(conv.askAccess).tools ?? personTools(),
     // The start's code: after the customer check, the base checks it out, mounts it and releases it.
     workspace: (conv) => service.workspaceOf(conv),
-    events: { [SITE_IMAGE_EVENT]: siteImagePayloadSchema },
+    events: {
+      [SITE_COMPARISON_EVENT]: wireframeViewSchema,
+      [SITE_IMAGE_EVENT]: siteImagePayloadSchema,
+    },
     defaultPriority: 'next',
     // The words as they are, the current time before them; the echo, written before this, stays
     // the person's own words.

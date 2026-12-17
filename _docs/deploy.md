@@ -1614,3 +1614,36 @@ the second box, not something the repo answers:
   whatever makes `ssh <name>` work, and a PATH there with Node 24 and `~/bin`, is
   the operator's. The box an environment left keeps `_<env>/box` naming where it
   went, so the plain command follows it.
+
+## Core site API on mac03
+
+Core is its own product on the box: `~/_source/shyfox/rogo-core/` with `_prod/.env`
+(mode 600), the box checkout `_repos/rogo-core` and the deploy checkout
+`_repos/rogo-core-prod`. Deploy with `_repos/rogo-core/scripts/deploy shyfox/rogo-core prod`.
+The operator UI is tailnet only: `tailscale serve --bg --https=4444 http://127.0.0.1:19500`.
+Core has no funnel; the reconciler reads GitHub on its interval.
+
+Issue the site certificates on the operator's machine with `scripts/site-pki.sh <dir> server
+rogo-core-site.tail1bf17.ts.net` and `scripts/site-pki.sh <dir> client <site>`. The CA key
+stays there. Copy `core/` to mac03 and `site-<site>/` to mac04. The client command prints
+the fingerprint to register.
+
+Use ROGO_GRANTS=stored, the initial operator subject, and a distinct service identity
+per customer. Register its certificate fingerprint, Access team and audience, site
+name and exact HTTPS link. Put the server's certificate, key and trusted client CA
+in the mounted data directory. Set SITE_TLS_CERT_FILE, SITE_TLS_KEY_FILE and
+SITE_TLS_CA_FILE to the paths inside the API container. Keep keys private.
+Enable the site compose profile with COMPOSE_PROFILES=site and set CORE_SITE_TS_AUTHKEY
+to a key tagged for rogo-core-site. The sidecar forwards TCP 4503 to api:4503.
+No host port is published for the listener. Pin the certificate SAN to the private
+name used by Product. Allow only tag:rogo-product to tag:rogo-core-site on TCP 4503.
+Test denied reverse traffic, other ports, an unrelated device, an expired person
+assertion and a different customer's client certificate before enabling traffic.
+Run the mac04 connector and Access checks in Product's hosting runbook.
+
+GITHUB_RELEASE_TARGETS is empty by default. Entries use owner/repository@environment
+separated by commas. Only enable a target after a signed deployment_status event
+confirms the exact environment uniquely denotes a customer release. Publish-only
+jobs must not share that environment. Confirm the repository resolves in Core,
+the commit is present, and repeat delivery leaves one mark. NCR's Production label
+is shared by publishing jobs, so leave it unset until a distinct signal is verified.

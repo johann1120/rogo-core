@@ -7,6 +7,7 @@ import {
 } from '@rogo/site-api';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
+import { getFeatureLinkStore } from '../../src/product/core/ports/FeatureLinkStore.port.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
@@ -406,10 +407,13 @@ describe('GET /site/v1/products/{id}/requests', () => {
     expect(reopened.olderDone).toBeNull();
   });
 
-  it('shows a person at one project, and a named project, that project’s work only', async () => {
+  it('includes all work in the product for legacy queries', async () => {
     const f = await siteFixture();
     const all = await f.person('all@example.com', 'product_owner');
-    const one_ = await f.person('one@example.com', 'requester', { kind: 'project', id: projectId });
+    const one_ = await f.person('one@example.com', 'requester', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
     const here = await work('auth0|operator', 'Here');
     const there = await work('auth0|operator', 'There', { projectIds: [f.siblingProjectId] });
     const hereIdea = await idea(f, 'Idea here');
@@ -425,26 +429,28 @@ describe('GET /site/v1/products/{id}/requests', () => {
       [here.id, there.id, hereIdea.id, thereIdea.id].toSorted(byText),
     );
     expect(idsOf(await list(f, all.headers, `?project=${f.siblingProjectId}`))).toEqual(
-      [there.id, thereIdea.id].toSorted(byText),
+      [here.id, there.id, hereIdea.id, thereIdea.id].toSorted(byText),
     );
-    expect(idsOf(await list(f, one_.headers))).toEqual([here.id, hereIdea.id].toSorted(byText));
+    expect(idsOf(await list(f, one_.headers))).toEqual(
+      [here.id, there.id, hereIdea.id, thereIdea.id].toSorted(byText),
+    );
     const http = request(f.app);
-    for (const hidden of [there.id, thereIdea.id, randomUUID(), 'not-an-id']) {
+    for (const hidden of [randomUUID(), 'not-an-id']) {
       const reply = await http.get(`${base()}/requests/${hidden}`).set(one_.headers).expect(404);
       expect(reply.body).toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
     }
     await http
       .get(`${base()}/requests/${there.id}?project=${projectId}`)
       .set(all.headers)
-      .expect(404);
-    await http.get(`${base()}/files/${file.id}`).set(one_.headers).expect(404);
-    await http.get(`${base()}/files/${file.id}?project=${projectId}`).set(all.headers).expect(404);
+      .expect(200);
+    await http.get(`${base()}/files/${file.id}`).set(one_.headers).expect(200);
+    await http.get(`${base()}/files/${file.id}?project=${projectId}`).set(all.headers).expect(200);
     await http.get(`${base()}/files/${randomUUID()}`).set(all.headers).expect(404);
     await http.get(`${base()}/files/${file.id}`).set(all.headers).expect(200);
     await http
       .get(`${base()}/requests?project=${f.siblingProjectId}`)
       .set(one_.headers)
-      .expect(404);
+      .expect(200);
   });
 
   it('answers not found for a place outside the person’s and for another customer’s', async () => {
@@ -469,4 +475,44 @@ describe('GET /site/v1/products/{id}/requests', () => {
       body: { data: { requests: [], olderDone: null } },
     });
   });
+});
+
+it('pages by the last member completion and root id across equal dates', async () => {
+  const f = await siteFixture();
+  const ada = await f.person('ada@example.com', 'viewer', { kind: 'product', id: productId });
+  const root = await work('auth0|operator', 'Collect');
+  const other = await work('auth0|operator', 'Display', { projectIds: [f.siblingProjectId] });
+  const lone = await work('auth0|operator', 'Independent');
+  for (const [id, project] of [
+    [root.id, projectId],
+    [other.id, f.siblingProjectId],
+  ] as const) {
+    await getFeatureLinkStore().replaceAreas({
+      customerId,
+      productId,
+      projectId: project,
+      workItemId: id,
+      by: 'auth0|operator',
+      opId: randomUUID(),
+      areaIds: [],
+      baseVersion: 0,
+      request: { id: root.id, title: 'Invoices', text: 'Export' },
+    });
+  }
+  await finish(root.id, 120);
+  await finish(lone.id, 100);
+  const open = await list(f, ada.headers);
+  expect(open.requests).toMatchObject([{ id: root.id, doneAt: null }]);
+  await finish(other.id, 89.99);
+  expect(idsOf(await list(f, ada.headers))).toEqual([root.id]);
+  const stamp = new Date(Date.now() - 100 * DAY);
+  for (const id of [other.id, lone.id]) store().completions.set(id, stamp);
+  const recent = await list(f, ada.headers);
+  expect(recent.requests).toHaveLength(0);
+  const first = await list(f, ada.headers, `?done=before:${recent.olderDone ?? ''}&limit=1`);
+  const second = await list(f, ada.headers, `?done=before:${first.olderDone ?? ''}&limit=1`);
+  expect([...first.requests, ...second.requests].map((row) => row.id)).toEqual(
+    [root.id, lone.id].toSorted(byText).toReversed(),
+  );
+  expect(second.olderDone).toBeNull();
 });

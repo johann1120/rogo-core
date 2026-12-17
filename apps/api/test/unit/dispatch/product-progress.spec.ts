@@ -120,6 +120,60 @@ describe('the product view of progress', () => {
     });
   });
 
+  it('keeps each workflow with its part and gives questions priority over waits', async () => {
+    const first = request({ title: 'Statement data', state: 'done', changeRequestIds: ['a'] });
+    const second = request({
+      title: 'Export',
+      changeRequestIds: ['b'],
+      waits: [{ workItemId: first.id, state: 'waiting' }],
+    });
+    const combined = { ...first, parts: [first, second] };
+    live(change('design', { id: 'b' }));
+    const status = await one(combined);
+    expect(status).toMatchObject({
+      bucket: 'in_flight',
+      label: 'Waiting',
+      sentence: expect.stringContaining(first.title),
+    });
+    expect(status.parts?.[1]).toMatchObject({ id: second.id, waitsFor: [first.id] });
+    expect((await progress.workflowOf(CUSTOMER, combined)).changes[1]).toMatchObject({
+      partId: second.id,
+      title: 'Export',
+      waitsFor: [first.id],
+    });
+    expect(
+      await one({ ...combined, parts: [first, { ...second, question: 'you' }] }),
+    ).toMatchObject({ label: 'Needs you', waitingOn: 'you' });
+    expect(
+      await one({
+        ...combined,
+        parts: [first, { ...second, waits: [{ workItemId: first.id, state: 'ended' }] }],
+      }),
+    ).toMatchObject({ label: 'Needs attention' });
+    expect(
+      await one({
+        ...combined,
+        parts: [first, { ...second, waits: [{ workItemId: first.id, state: 'merged' }] }],
+      }),
+    ).toMatchObject({ label: 'In progress', waitingOn: null });
+  });
+
+  it('reports done and released across every part', async () => {
+    const first = request({ state: 'done', changeRequestIds: ['a'] });
+    const second = request({ state: 'done', changeRequestIds: ['b'] });
+    const combined = { ...first, parts: [first, second] };
+    releases.answers.set('a', { state: 'released', at: at(1) });
+    releases.answers.set('b', { state: 'not_released' });
+    expect(await one(combined)).toMatchObject({
+      bucket: 'done',
+      released: { state: 'not_released' },
+    });
+    releases.answers.set('b', { state: 'released', at: at(4) });
+    expect(await one(combined)).toMatchObject({
+      bucket: 'done',
+      released: { state: 'released', at: at(4) },
+    });
+  });
   it('names the nine stations in order', () => {
     expect(progress.stations().map((station) => station.id)).toEqual([...STATION_IDS]);
     expect(progress.stations().every((station) => station.name.length > 0)).toBe(true);

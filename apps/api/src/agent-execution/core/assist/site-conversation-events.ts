@@ -7,6 +7,7 @@ import type { ConversationStore } from '../ports/ConversationStore.port.js';
 import type { SessionEvent } from '../ports/session-tools.js';
 import { ASSIST_FEATURE, ASSIST_PURPOSE } from './feature.js';
 import { siteEventsOf } from './site-filter.js';
+import { siteProductOf } from './site-tools.js';
 
 interface Target {
   customerId: string;
@@ -23,12 +24,6 @@ export interface SiteConversationAnnouncerDeps {
 const PREFIX = `${ASSIST_FEATURE}:`;
 const KNOWN_MAX = 2000;
 
-function productOf(ref: unknown): string | null {
-  if (ref === null || typeof ref !== 'object') return null;
-  const value = new Map<string, unknown>(Object.entries(ref)).get('siteProductId');
-  return typeof value === 'string' && value !== '' ? value : null;
-}
-
 export class SiteConversationAnnouncer {
   private readonly known = new Map<string, Target | null>();
 
@@ -39,7 +34,7 @@ export class SiteConversationAnnouncer {
     if (held !== undefined) return held;
     const row = await this.deps.store()?.get(id);
     const personId = row?.openedBy ? parseSiteSubject(row.openedBy)?.personId : undefined;
-    const productId = productOf(row?.ref);
+    const productId = siteProductOf(row?.ref);
     const target =
       row?.purpose === ASSIST_PURPOSE &&
       row.customerId !== null &&

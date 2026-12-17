@@ -8,8 +8,7 @@ const PRODUCT_WRITES = [
   'area_reparent',
   'area_archive',
   'product_work_create',
-  'idea_capture',
-  'idea_edit',
+  'product_work_edit',
   'note_add',
 ] as const;
 
@@ -20,4 +19,10 @@ export const SITE_ASK_TOOLS: readonly ToolRef[] = PRODUCT_WRITES.map((tool) => (
 
 export function onSiteList(toolset: string, tool: string): boolean {
   return SITE_ASK_TOOLS.some((ref) => ref.toolset === toolset && ref.tool === tool);
+}
+
+export function siteProductOf(ref: unknown): string | null {
+  if (ref === null || typeof ref !== 'object') return null;
+  const value = new Map<string, unknown>(Object.entries(ref)).get('siteProductId');
+  return typeof value === 'string' && value !== '' ? value : null;
 }

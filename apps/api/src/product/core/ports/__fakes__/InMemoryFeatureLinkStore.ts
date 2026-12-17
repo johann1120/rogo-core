@@ -4,9 +4,11 @@ import { readableProjects } from '../../idea-scope.js';
 import { ProductError } from '../../subjects/errors.js';
 import { normalizedAreaLinkWrite, validateAreaLinkWrite } from '../../work/area-links.js';
 import type {
+  EditMembers,
   FeatureLinkWrite,
   IFeatureLinkStore,
   ProductAreaLinkWrite,
+  RequestChange,
 } from '../FeatureLinkStore.port.js';
 import { ProductMemory } from './ProductMemory.js';
 
@@ -33,6 +35,9 @@ export class InMemoryFeatureLinkStore implements IFeatureLinkStore {
       const prior = this.memory.state.productWork.get(input.workItemId) ?? null;
       validateAreaLinkWrite(input, prior, [...this.memory.state.areas.values()]);
       const row: ProductWorkLink = {
+        requestId: prior?.requestId ?? input.request?.id ?? input.workItemId,
+        requestTitle: prior?.requestTitle ?? input.request?.title ?? null,
+        requestText: prior?.requestText ?? input.request?.text ?? null,
         workItemId: input.workItemId,
         customerId: input.customerId,
         productId: input.productId,
@@ -45,6 +50,47 @@ export class InMemoryFeatureLinkStore implements IFeatureLinkStore {
       this.memory.state.productWork.set(row.workItemId, row);
       return row;
     });
+  }
+  editRequest(input: RequestChange, edit: EditMembers) {
+    const transaction: { commit?: () => void } = {};
+    return this.memory.write(
+      'product.request.edit',
+      input,
+      async () => {
+        const links = [...this.memory.state.productWork.values()].filter(
+          (link) =>
+            link.customerId === input.customerId &&
+            link.productId === input.productId &&
+            link.requestId === input.requestId,
+        );
+        for (const link of links) {
+          validateAreaLinkWrite(
+            {
+              ...input,
+              projectId: link.projectId,
+              workItemId: link.workItemId,
+              baseVersion: link.version,
+            },
+            link,
+            [...this.memory.state.areas.values()],
+          );
+        }
+        await edit(transaction, links);
+        for (const link of links) {
+          this.memory.state.productWork.set(link.workItemId, {
+            ...link,
+            requestTitle: input.title,
+            requestText: input.text,
+            areaIds: input.areaIds,
+            version: link.version + 1,
+            by: input.by,
+            linkedAt: new Date().toISOString(),
+          });
+        }
+        return links.map((link) => link.workItemId);
+      },
+      () => transaction.commit?.(),
+    );
   }
   async dropMissingAreas(customerId: string, workItemId: string): Promise<void> {
     const input = { customerId, workItemId, opId: randomUUID(), by: 'system:product-repair' };

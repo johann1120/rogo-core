@@ -147,6 +147,65 @@ describe('Product area synchronization', () => {
     await expect(h.service.create(h.create())).rejects.toMatchObject({ code: 'SYNC_CONFLICT' });
     expect(await h.areas.ofProduct(h.customerId, h.productId)).toEqual([]);
   });
+  it('disconnects a depth-two tree including archived areas and keeps free edits local', async () => {
+    const at = { level: 'customer' as const, id: h.customerId };
+    const set = (depth: number) => h.service.settingWriter().set(at, depth, 'person:a');
+    await set(2);
+    const root = await h.service.create(h.create());
+    const old = await h.service.create({
+      ...h.create(),
+      title: 'Legacy',
+      newFunctionalArea: {
+        repositoryId: h.repositoryId,
+        purpose: 'Past transactions.',
+      },
+    });
+    await h.areas.archive({
+      ...h.write,
+      id: old.id,
+      opId: randomUUID(),
+      baseVersion: old.version,
+      archived: true,
+    });
+    const list = () => h.areas.ofProduct(h.customerId, h.productId);
+    const before = await list();
+    expect(await h.mappings.list(h.write)).toHaveLength(2);
+    await set(0);
+    expect(await list()).toEqual(before);
+    expect(await h.mappings.list(h.write)).toEqual([]);
+    const parent = await h.service.create({ ...h.write, title: 'New', opId: randomUUID() });
+    const renamed = await h.service.rename({
+      ...h.write,
+      id: root.id,
+      baseVersion: root.version,
+      opId: randomUUID(),
+      title: 'Money',
+    });
+    const moved = await h.service.reparent({
+      ...h.write,
+      id: root.id,
+      baseVersion: renamed.version,
+      opId: randomUUID(),
+      parentId: parent.id,
+    });
+    await expect(
+      h.service.align({
+        ...h.write,
+        id: root.id,
+        opId: randomUUID(),
+        baseVersion: moved.version,
+        mapping: { repositoryId: h.repositoryId, functionalAreaId: 'payments' },
+      }),
+    ).rejects.toMatchObject({ code: 'SYNC_CONFLICT' });
+    await expect(h.service.create(h.create())).rejects.toMatchObject({ code: 'SYNC_CONFLICT' });
+    const free = await list();
+    await h.service.reconcileAll();
+    expect(await list()).toEqual(free);
+    expect(h.publisher.calls).toHaveLength(2);
+    expect((await h.service.previewDepth(h.customerId, 2))[0]?.gaps.length).toBeGreaterThan(0);
+    await expect(set(2)).rejects.toMatchObject({ code: 'invalid_value' });
+    expect(await h.service.depth(h.customerId)).toBe(0);
+  });
   it('N=2 enforces children and publishes their functional parent', async () => {
     const root = await h.service.create(h.create());
     await h.service.settingWriter().set({ level: 'customer', id: h.customerId }, 2, 'person:a');
@@ -171,7 +230,7 @@ describe('Product area synchronization', () => {
     ).rejects.toMatchObject({ code: 'invalid_value' });
     expect((await h.service.choices(h.customerId, h.productId)).enforcedDepth).toBe(1);
     await expect(
-      h.service.settingWriter().set({ level: 'customer', id: h.customerId }, 0, 'person:a'),
+      h.service.settingWriter().set({ level: 'customer', id: h.customerId }, -1, 'person:a'),
     ).rejects.toMatchObject({ code: 'invalid_value' });
   });
   it('serializes depth changes with custom child additions', async () => {

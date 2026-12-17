@@ -50,6 +50,10 @@ import {
 import type { VisibleOrgIds } from '../../../../../organization/core/ports/OrgDirectory.port.js';
 import { type Actor, actorId } from '../../../../../shared/core/domain/actor.js';
 import {
+  type RequestEdit,
+  requireEditableRequest,
+} from '../../../../core/ports/RequestWrites.port.js';
+import {
   type DoneWhenRef,
   type LinkChangeRequestInput,
   type LinkedWorkItem,
@@ -124,7 +128,6 @@ import {
   type SharedWrite,
   sharedWriteOf,
 } from '../../../../core/work-items/work-item-fields.js';
-
 import type { KindFieldsStore, KindFieldsStores, ListFields, Tx } from './kind-fields.js';
 
 const INCLUDE = {
@@ -705,6 +708,22 @@ export class PrismaWorkItemStore implements IWorkItemStore {
           number: row.number,
           projectIds: row.projects.map((project) => project.projectId),
         };
+  }
+
+  async editRequest(transaction: unknown, edit: RequestEdit): Promise<void> {
+    const tx = transaction as Tx;
+    const dates = new Map<string, string>();
+    for (const id of [...edit.ids].toSorted((a, b) => a.localeCompare(b))) {
+      const item = await this.lock(tx, id);
+      const links = await this.linksIn(tx, id);
+      requireEditableRequest(edit.customerId, item, links.length > 0);
+      dates.set(id, item.updatedAt.toISOString());
+    }
+    edit.check(dates);
+    for (const id of edit.ids) {
+      const content = edit.ids.length === 1 ? { title: edit.title, description: edit.text } : {};
+      await tx.workItem.update({ where: { id }, data: { ...content, updatedAt: new Date() } });
+    }
   }
 
   async update(

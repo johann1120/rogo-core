@@ -24,7 +24,26 @@
 
 name: rogo-core-prod
 
+volumes:
+  site_tailnet:
+
 services:
+  site-tailnet:
+    image: tailscale/tailscale:stable
+    profiles: [site]
+    restart: unless-stopped
+    networks: [rogo]
+    environment:
+      TS_HOSTNAME: rogo-core-site
+      TS_AUTHKEY: "${CORE_SITE_TS_AUTHKEY:-}"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - site_tailnet:/var/lib/tailscale
+      - ./_rogo/site-tailnet:/config:ro
+
   postgres:
     restart: unless-stopped
     ports: !override ["127.0.0.1:${PROD_POSTGRES_PORT:-19501}:5432"]
@@ -80,8 +99,9 @@ services:
       # The one endpoint reachable from the public internet (via the funnel).
       # The dev default (`dev-webhook-secret`) would leave it unsigned in
       # prod — refuse to boot instead.
+      GITHUB_RELEASE_TARGETS: "${GITHUB_RELEASE_TARGETS:-}"
       GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:?GITHUB_WEBHOOK_SECRET is required in production}"
-    ports: !override ["127.0.0.1:${PROD_SITE_API_PORT:-19511}:4503"]
+    ports: !override []
     # The base file's `env_file: .env` resolves against the PROJECT directory,
     # which for a prod deploy is the build worktree (`.deploy/builds/<sha>`) —
     # a git checkout with no `.env` in it, and deliberately so: the folder-root

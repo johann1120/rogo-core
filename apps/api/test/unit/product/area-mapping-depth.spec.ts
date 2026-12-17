@@ -9,16 +9,16 @@ import {
 import { InMemoryAreaStore } from '../../../src/product/core/ports/__fakes__/InMemoryAreaStore.js';
 
 describe('product area mapping depth', () => {
-  it('uses the settings registry: positive integer, customer scope, default 2 and guarded writer', () => {
+  it('uses the settings registry: nonnegative integer, customer scope, default 2 and guarded writer', () => {
     expect(PRODUCT_AREA_SYNC_DEPTH).toMatchObject({
       default: 2,
-      min: 1,
+      min: 0,
       scopes: ['customer'],
       ownWriter: true,
     });
-    for (const value of [0, -1, 1.5, '2', null])
+    for (const value of [-1, 1.5, '2', null])
       expect(parseSettingValue(PRODUCT_AREA_SYNC_DEPTH, value).ok).toBe(false);
-    for (const value of [1, 2, 100])
+    for (const value of [0, 1, 2, 100])
       expect(parseSettingValue(PRODUCT_AREA_SYNC_DEPTH, value)).toEqual({ ok: true, value });
   });
   it('previews newly enforced levels and refuses activation until they are mapped', async () => {

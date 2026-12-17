@@ -67,8 +67,8 @@ module.exports = {
         pathNot: [
           '^apps/api/src/product/',
           '^apps/api/src/shared/core/',
-          String.raw`^apps/api/src/organization/core/ports/(OrgDirectory|OrgWrites)\.port\.ts$`,
-          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions)\.port\.ts$`,
+          String.raw`^apps/api/src/organization/core/ports/(OrgDirectory|OrgWrites|SiteCallers)\.port\.ts$`,
+          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions)\.port\.ts$`,
           String.raw`^apps/api/src/dispatch/core/ports/(InFlightItems|RequestProgress)\.port\.ts$`,
           String.raw`^apps/api/src/change-requests/core/ports/IntakeActions\.port\.ts$`,
           // The plan fit judge's adapter asks through Ask: there is no single Ask port (as dispatch).

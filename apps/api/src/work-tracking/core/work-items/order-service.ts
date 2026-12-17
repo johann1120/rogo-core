@@ -140,6 +140,11 @@ export async function putWorkItemOrder(
 
 // The published `WorkItemOrders` (_plans/plans-in-rogo-work-units.md, 5.3): this service's rules.
 export class WorkItemOrdersService implements WorkItemOrders {
+  remove(customerId: string, later: string, earlier: string) {
+    return removeWorkItemOrder(customerId, later, earlier).catch((error: unknown) => {
+      if (!(error instanceof ChainRefusedError && error.refusal === 'NO_SUCH_ORDER')) throw error;
+    });
+  }
   async put(
     customerId: string,
     later: string,

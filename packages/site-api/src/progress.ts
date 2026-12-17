@@ -26,7 +26,7 @@ export const siteReleasedSchema = z.object({
 });
 export type SiteReleased = z.infer<typeof siteReleasedSchema>;
 
-export const siteStatusSchema = z.object({
+const partStatusSchema = z.object({
   bucket: z.enum(['not_started', 'in_flight', 'done']),
   label: z.string(),
   station: siteStationIdSchema.nullable(),
@@ -37,6 +37,14 @@ export const siteStatusSchema = z.object({
   released: siteReleasedSchema,
   computedAt: z.string(),
   upToDate: z.boolean(),
+});
+const partFields = {
+  title: z.string(),
+  waitsFor: z.array(z.string()),
+  ended: z.array(z.string()),
+};
+export const siteStatusSchema = partStatusSchema.extend({
+  parts: z.array(z.object({ id: z.string(), ...partFields, status: partStatusSchema })).optional(),
 });
 export type SiteStatus = z.infer<typeof siteStatusSchema>;
 
@@ -63,6 +71,10 @@ export type SiteWorkflowStation = z.infer<typeof siteWorkflowStationSchema>;
 export const siteWorkflowSchema = z.object({
   changes: z.array(
     z.object({
+      partId: z.string().optional(),
+      title: partFields.title.optional(),
+      waitsFor: partFields.waitsFor.optional(),
+      ended: partFields.ended.optional(),
       startedAt: z.string().nullable().optional(),
       status: siteStatusSchema.optional(),
       stations: z.array(siteWorkflowStationSchema),

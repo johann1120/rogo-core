@@ -105,6 +105,9 @@ export const subjectKey = (subject: ProductSubjectRef): string => `${subject.kin
 
 // The product/execution context remains even when no direct areas are selected.
 export interface ProductWorkLink {
+  requestId: string;
+  requestTitle?: string | null;
+  requestText?: string | null;
   workItemId: string;
   customerId: string;
   productId: string;

@@ -55,6 +55,42 @@ export const siteProposalOutcomeSchema = z.enum([
 ]);
 export type SiteProposalOutcome = z.infer<typeof siteProposalOutcomeSchema>;
 
+const change = z.enum(['added', 'changed', 'removed', 'moved', 'unchanged']);
+const region = z.object({
+  label: z.string().max(40),
+  layout: z.enum(['row', 'column']),
+  change,
+  note: z.string().max(60).optional(),
+  items: z
+    .array(
+      z.object({
+        label: z.string().max(50),
+        type: z.enum([
+          'text',
+          'heading',
+          'button',
+          'link',
+          'chip',
+          'input',
+          'list',
+          'icon',
+          'meta',
+          'image',
+        ]),
+        change,
+        note: z.string().max(60).optional(),
+      }),
+    )
+    .max(8),
+});
+const comparison = z.object({
+  title: z.string().max(80),
+  surface: z.string().max(80),
+  why: z.string().max(120),
+  before: z.array(region).min(1).max(8),
+  after: z.array(region).min(1).max(8),
+});
+
 export const siteConversationEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...placed,
@@ -66,6 +102,7 @@ export const siteConversationEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...placed,
     type: z.literal('answer'),
+    comparison: comparison.optional(),
     id: z.string(),
     text: z.string(),
   }),

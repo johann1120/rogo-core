@@ -6,6 +6,11 @@ import { ProductMemory } from './ProductMemory.js';
 
 export class InMemoryAreaMappings implements IAreaMappings {
   constructor(readonly memory = new ProductMemory()) {}
+  clearCustomer(customerId: string): Promise<void> {
+    for (const [key, row] of this.memory.state.areaMappings)
+      if (row.customerId === customerId) this.memory.state.areaMappings.delete(key);
+    return Promise.resolve();
+  }
   scopes(repositoryId?: string): Promise<ProductScope[]> {
     return Promise.resolve(
       [...this.memory.state.productRepositories.entries()]

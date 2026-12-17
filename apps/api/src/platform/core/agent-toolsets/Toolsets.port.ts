@@ -99,6 +99,7 @@ export interface CatalogCaptureTarget {
   readonly titleArg?: string;
 }
 export interface CatalogTool extends ToolMeta {
+  readonly siteOnly?: boolean;
   readonly capture?: { destinations(customerId: string): Promise<readonly CatalogCaptureTarget[]> };
   readonly name: string;
   // The HTTP MCP's description, which a conversation shows the model too.
@@ -175,17 +176,20 @@ export function getToolset(id: ToolsetId): Toolset {
 // row. The act tools' names are unique across toolsets (one approval-executor registry); undefined
 // for a name no registered toolset acts by (a bot's own act, an unregistered toolset).
 export function actToolNamed(name: string): { toolset: ToolsetId; tool: CatalogTool } | undefined {
-  for (const toolset of toolsets()) {
+  for (const toolset of toolsets(true)) {
     const tool = toolset.tools.find((t) => t.name === name && t.effect === 'act');
     if (tool !== undefined) return { toolset: toolset.id, tool };
   }
   return undefined;
 }
 
-export function toolsets(): Toolset[] {
+export function toolsets(includeSite = false): Toolset[] {
   return TOOLSET_IDS.flatMap((id) => {
     const toolset = _toolsets.get(id);
-    return toolset === undefined ? [] : [toolset];
+    if (!toolset) return [];
+    return includeSite
+      ? [toolset]
+      : [{ ...toolset, tools: toolset.tools.filter((tool) => !tool.siteOnly) }];
   });
 }
 

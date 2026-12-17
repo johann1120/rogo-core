@@ -1,3 +1,4 @@
+import { type RequestEdit, requireEditableRequest } from '../../../ports/RequestWrites.port.js';
 import { type WorkItemCreateOperation, WorkItemOperationMismatch } from '../../create-receipts.js';
 // The work item store in memory. It keeps its own state rather than the shared
 // `core/ports/__fakes__/store.ts`: the work items feature is its own line (R44),
@@ -284,6 +285,25 @@ export class FakeWorkItemStore implements IWorkItemStore {
           visibleWork(scope, item),
       )
       .map((item) => this.copyVisible(item, scope));
+  }
+
+  async editRequest(tx: unknown, edit: RequestEdit): Promise<void> {
+    const transaction = tx as { commit?: () => void };
+    transaction.commit = () => {
+      const items = edit.ids.map((id) => {
+        const item = this.items.get(id);
+        requireEditableRequest(edit.customerId, item, this.linksOfOne(id).length > 0);
+        return item;
+      });
+      edit.check(new Map(items.map((item) => [item.id, item.updatedAt.toISOString()])));
+      for (const item of items) {
+        if (items.length === 1) {
+          item.title = edit.title;
+          item.description = edit.text;
+        }
+        item.updatedAt = new Date();
+      }
+    };
   }
 
   async update(

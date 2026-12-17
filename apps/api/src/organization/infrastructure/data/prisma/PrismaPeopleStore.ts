@@ -11,6 +11,7 @@ import {
   validateGrant,
   validateIdentity,
   validatePerson,
+  validateSiteGrant,
 } from '../../../core/ports/PeopleStore.port.js';
 
 const personFields = {
@@ -120,6 +121,10 @@ export class PrismaPeopleStore implements PeopleStore {
 
   async give(personId: string, role: Role, place: GrantPlace): Promise<PersonGrant> {
     validateGrant(role, place);
+    if (place.kind === 'project') {
+      const [person] = await this.byIds([personId]);
+      validateSiteGrant(person, place);
+    }
     const data = {
       personId,
       role,

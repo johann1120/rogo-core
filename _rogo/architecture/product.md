@@ -28,13 +28,10 @@ owner: product
 ## Summary
 
 Product organizes a customer's product context and shapes work. A product contains an arbitrary-depth
-area tree; a work item is created from the product and may link directly to several areas. An area
-belongs to a repository — product → project → repository → area: its mapping (repository id +
-functional-area id) names the repository, a child inherits its nearest mapped ancestor's, and the
-project is that repository's. The first N levels (`product-subjects.areaSyncDepth`, default 2) are
-that repository's functional areas; reconciliation links an existing area of the same name and
-place instead of reflecting a duplicate. The tree read returns the repository and project for each area through
-`ProductAreaReads`. Delivery composes the existing work and
+area tree; a work item is created from the product and may link directly to several areas. At depth zero, areas have no repository
+mapping. Moving to zero clears mappings and preserves the entire tree. At positive depth the
+first N levels map to repository functional areas. Descendants inherit the closest mapping.
+`ProductAreaReads` returns the tree and any repository and project associated with each area. Delivery composes the existing work and
 change-request ports.
 
 ## Constraints
@@ -72,10 +69,13 @@ content/attachment outbox changes are atomic. Missing-work repair uses the link 
 
 Work context persists product and selected execution project even with an empty area set. Store
 only normalized direct links; replacing the complete set is atomic and versioned, with an empty-set
-tombstone. Never materialize ancestor links or split work because it crosses areas. A work item's
-execution project stays its own choice; a selected area shows which project it belongs to but does
-not set it. Product creation requires exactly one explicit project;
-the shared work form still supports other work-tracking flows.
+tombstone. Never materialize ancestor links or split work because it crosses areas. Each member executes in one project.
+`ProductRequests` groups members by the first work item's id. Existing rows identify themselves.
+A site request can omit the project. Core groups functional area suggestions by eligible project.
+With no matches it uses the only eligible project or refuses an ambiguous choice. A multi-project
+command reserves all parts and their order together. Each project has its own creation operation.
+All members and dependencies must exist before intake starts. Undo checks every version and
+change-request link before cancelling intakes and work and removing the recorded edges.
 
 Creation reserves the original command, calls `WorkItemCreator` with its operation id, retains
 empty product context, writes the selected area set, copies only confirmed files, and reads full
@@ -92,7 +92,7 @@ before processing, without consuming attempts. See [attachments](attachments.md)
 
 `AreaSynchronizationService` owns mapped creation/rename/reparent/alignment, participating repository
 selection, guarded depth changes and reconciliation. `PRODUCT_AREA_SYNC_DEPTH` is a customer-only
-positive integer, default 2, resolved through the existing settings registry. Roots are level 1.
+nonnegative integer, default 2, resolved through the existing settings registry. Roots are level 1.
 Every area through N must map by repository id plus functional-area id in explicitly selected
 product repositories; parent mappings must agree in the same repository. No title matching or
 implicit write to every repository. Stronger N is refused while its preview has unresolved gaps.
@@ -187,11 +187,17 @@ its sources unchanged. The quick gate checks compatibility with `compat/recorded
 runs the recorded client against Core. [Local fixture instructions](../../_docs/environments.md#local-product-site)
 cover the development key source and the three site roles.
 
+Site invitations grant a role on one product. A legacy project parameter must belong to that
+product and confers no additional rights. The site uses the entire product for settings, areas,
+events and work. Core project roles remain available to Core users.
+
 The following services live in `product/core/site/` unless a path says otherwise.
 
 - `SiteRequests` reads work through `RequestReads`, including a bug's expected result and
   severity. Ideas have no number or area links. Older done pages take `done=before:<cursor>`
-  using the preceding reply's `olderDone` value.
+  using the preceding reply's `olderDone` value. A request is complete at the latest completion
+  of all its members. The request id breaks ties. Notes and files use the first member. Ordering
+  two requests orders every later member after every earlier member.
 - `ProductProgress` (`dispatch/core/product-progress/`, port `RequestProgress`) supplies
   status for lists, detail, related work and each change in a workflow. Only a caller with
   `cr.answer` sees “Needs you” for an open question. Others see “With the delivery team”.
@@ -214,8 +220,14 @@ The following services live in `product/core/site/` unless a path says otherwise
   answers as one batch: an intake's waiting batch when every question of it is at product level
   (`IntakeActions`), and questions a Delivery operator forwards (`ForwardedQuestions`,
   work-tracking). A partial batch, an unknown choice and an older version are refused; the first
-  answer stays.
+  answer stays. Matching text, rationale and choices across members share one visible question.
+  The saved version, answers and original targets let a retry finish only the outstanding writes.
 - `CustomerReleases` (`change-requests/core/customer-releases/`) — whether a change is released.
+- Site creation and edit proposals use the caller’s product scope. Accept and undo
+  pass through SiteWrites. Resolve edit access through Organization’s SiteCallers
+  port on each action, including undo. Preserve the delivery parts when editing the request.
+  The site comparison tool uses the shared wireframe schema. Only the owner can
+  read its validated before and after regions through the conversation feed.
 - `SiteConversations` uses the `site` entry of the Ask access policy and filters outgoing
   events field by field (`agent-execution/core/assist/site-filter.ts`). `SiteMessageLedger`
   records a text digest per conversation and `clientId`. Matching text returns `duplicate`.
@@ -247,5 +259,5 @@ No missing-row default, startup conversion or seed conversion. The one-time oper
 publisher, verifies preservation/mappings and explicitly activates. Its narrow offline capability
 requires a converted marker and exact source/backup digests. Keep writers stopped until activation;
 failed verification remains inactive. Fresh customers require explicit zero-legacy initialization.
-Follow [`../../_wip/product-area-cutover.md`](../../_wip/product-area-cutover.md); real-data execution
+Follow [the offline move procedure](../../_docs/move-from-mvp.md); real-data execution
 is an operational action, separate from implementation verification.

@@ -294,8 +294,11 @@ describe('the status of a request row', () => {
     const made = rig();
     const viewer = await f.person('vera@example.com', 'viewer');
     const requester = await f.person('ada@example.com', 'requester');
-    const mixed = await f.person('max@example.com', 'viewer', { kind: 'project', id: projectId });
-    await f.people.give(mixed.id, 'requester', { kind: 'project', id: f.siblingProjectId });
+    const mixed = await f.person('max@example.com', 'viewer', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
+    await f.people.give(mixed.id, 'requester', { kind: 'product', id: f.otherProductId });
     const { item, changeRequestId } = await linked('Export');
     made.histories.set(changeRequestId, { ending: 'open', activities: [] });
     made.snapshot.items.push(building(changeRequestId));

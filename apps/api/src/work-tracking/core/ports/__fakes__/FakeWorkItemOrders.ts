@@ -30,6 +30,13 @@ export class FakeWorkItemOrders implements WorkItemOrders {
     return false;
   }
 
+  remove(customerId: string, later: string, earlier: string) {
+    const index = this.edges.findIndex(
+      (edge) => edge.customerId === customerId && edge.later === later && edge.earlier === earlier,
+    );
+    if (index !== -1) this.edges.splice(index, 1);
+    return Promise.resolve();
+  }
   put(
     customerId: string,
     later: string,

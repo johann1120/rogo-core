@@ -121,6 +121,10 @@ export interface WorkWindow {
 }
 
 export interface IWorkItemStore {
+  editRequest(
+    tx: unknown,
+    edit: import('../../ports/RequestWrites.port.js').RequestEdit,
+  ): Promise<void>;
   listCurrent(
     customerId: string,
     window: WorkWindow & { completedSince: Date },

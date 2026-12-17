@@ -13,7 +13,7 @@ const invite = {
   email: 'Ada@Example.com',
   name: 'Ada',
   role: 'requester',
-  place: { kind: 'project', id: projectId },
+  place: { kind: 'product', id: TEST_IDS.productId },
 };
 
 async function setup() {
@@ -35,7 +35,7 @@ describe('inviting a person to a site', () => {
       name: 'Ada',
     });
     const view = await getGrants().read(siteSubject(f.site.id, personId));
-    expect(view.placesWith('work.edit')).toEqual([{ kind: 'project', id: projectId }]);
+    expect(view.placesWith('work.edit')).toEqual([{ kind: 'product', id: TEST_IDS.productId }]);
     const again = await f.http.post(f.invites).set(operator).send(invite).expect(200);
     expect(again.body.data).toEqual(reply.body.data);
     expect(await f.people.grantsFor(personId)).toHaveLength(1);
@@ -72,7 +72,8 @@ describe('inviting a person to a site', () => {
     await f.people.give(engineer.id, 'engineer', { kind: 'customer', id: customerId });
     await f.http.post(f.invites).set({ 'x-test-user': 'auth0|engineer' }).send(invite).expect(403);
     for (const bad of [
-      { ...invite, place: { kind: 'project', id: f.other.projectId } },
+      { ...invite, place: { kind: 'project', id: projectId } },
+      { ...invite, place: { kind: 'product', id: f.other.productId } },
       { ...invite, place: { kind: 'customer', id: f.other.customerId } },
       { ...invite, place: { kind: 'project', id: randomUUID() } },
     ]) {
@@ -142,7 +143,7 @@ describe('changing a person’s email', () => {
     await f.http
       .post(`/api/sites/${f.other.site.id}/people`)
       .set(operator)
-      .send({ ...invite, place: { kind: 'customer', id: f.other.customerId } })
+      .send({ ...invite, place: { kind: 'product', id: f.other.productId } })
       .expect(201);
     const email = `${f.invites}/${personId}/email`;
     const change = { email: 'Ada@New.example.com' };
@@ -162,7 +163,7 @@ describe('changing a person’s email', () => {
     expect(f.h.allowList.revoked).toEqual([{ audience: 'aud-acme', email: 'ada@example.com' }]);
     await f.http.put(email).set(operator).send(change).expect(200);
     const view = await getGrants().read(siteSubject(f.site.id, personId));
-    expect(view.placesWith('work.edit')).toEqual([{ kind: 'project', id: projectId }]);
+    expect(view.placesWith('work.edit')).toEqual([{ kind: 'product', id: TEST_IDS.productId }]);
     const bob = await f.http
       .post(f.invites)
       .set(operator)

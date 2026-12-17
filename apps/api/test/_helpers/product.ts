@@ -1,4 +1,5 @@
 import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
+import { getDispatchStore } from '../../src/dispatch/core/ports/DispatchStore.port.js';
 import { getInFlightItems } from '../../src/dispatch/core/ports/InFlightItems.port.js';
 import { getRequestProgress } from '../../src/dispatch/core/ports/RequestProgress.port.js';
 import { PublishedCodeMapRefreshEvents } from '../../src/governance/core/code-map-driven-governance/PublishedCodeMapRefreshEvents.js';
@@ -180,6 +181,9 @@ import { getRequestWrites as getRequestWritesForSite } from '../../src/work-trac
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { suggestFunctionalAreas } from '../../src/work-tracking/core/work-items/aids/suggest-functional-areas.js';
+import { RequestCancellationService } from '../../src/work-tracking/core/work-items/request-cancellation.js';
+import { WorkItemWaitsService } from '../../src/work-tracking/core/work-items/work-item-waits.js';
 
 export function testProduct(
   org: IOrgDirectory,
@@ -316,6 +320,7 @@ export function testProduct(
     new SiteRequests({
       requests: getRequestReads,
       progress: getRequestProgress,
+      waits: new WorkItemWaitsService(getDispatchStore),
       authors: getRecordedAuthors,
       org,
       areas,
@@ -330,6 +335,7 @@ export function testProduct(
   );
   registerSiteQuestions(
     new SiteQuestions({
+      receipts,
       requests: getSiteRequestsForWrites,
       intake: getIntakeActions,
       forwarded: getForwardedQuestionsForSite,
@@ -342,6 +348,9 @@ export function testProduct(
   registerSiteEvents(new SiteEvents({ feed: getPlaceEventFeed, org: () => org }));
   registerSiteWrites(
     new SiteWrites({
+      links,
+      suggest: suggestFunctionalAreas,
+      receipts,
       org: () => org,
       requests: getSiteRequestsForWrites,
       work: getProductWorkForSite,
@@ -357,6 +366,8 @@ export function testProduct(
   );
 
   const productWork = new ProductWorkService({
+    cancellation: new RequestCancellationService(),
+    orders: getWorkItemOrders,
     org,
     areas,
     links,

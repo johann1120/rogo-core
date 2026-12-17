@@ -20,6 +20,7 @@ import type {
   RequestRow,
   RequestScope,
 } from '../../../work-tracking/core/ports/RequestReads.port.js';
+import type { WorkItemWaits } from '../../../work-tracking/core/ports/WorkItemWaits.port.js';
 import type { AreaSynchronizationService } from '../areas/AreaSynchronizationService.js';
 import type { Idea } from '../domain/types.js';
 import type { IAreaStore } from '../ports/AreaStore.port.js';
@@ -27,6 +28,7 @@ import type { IDescriptionStore } from '../ports/DescriptionStore.port.js';
 import type { IFeatureLinkStore } from '../ports/FeatureLinkStore.port.js';
 import type { IIdeaStore } from '../ports/IdeaStore.port.js';
 import type { INoteStore } from '../ports/NoteStore.port.js';
+import { ProductRequests } from '../requests/ProductRequests.js';
 import { visibleSiteAreas } from './site-areas.js';
 import { siteProjectsAt } from './site-scope.js';
 
@@ -40,6 +42,7 @@ export interface SiteWorkPlace {
 export interface SiteRequestsDeps {
   requests: () => RequestReads;
   progress: () => RequestProgress;
+  waits: WorkItemWaits;
   authors: () => RecordedAuthors;
   org: Pick<IOrgDirectory, 'products'>;
   areas: Pick<IAreaStore, 'ofProduct'>;
@@ -78,6 +81,7 @@ type Areas = (workItemId: string) => string[];
 type Unplaced = Omit<SiteRequest, 'status'>;
 
 interface Draft {
+  parts?: Draft[];
   request: Unplaced;
   state: ProgressRequest['state'];
   changeRequestIds: readonly string[];
@@ -123,14 +127,122 @@ export class SiteRequests {
     return { customerId: place.customerId, projectIds, me, canAnswer: place.canAnswer };
   }
 
-  private async areasOf(place: SiteWorkPlace): Promise<Areas> {
-    const [links, areas] = await Promise.all([
-      this.deps.links.ofProduct(place.customerId, place.productId),
+  private async index(place: SiteWorkPlace) {
+    const [membership, areas] = await Promise.all([
+      new ProductRequests(this.deps.links).membership(place.customerId, place.productId),
       visibleSiteAreas(this.deps, place),
     ]);
     const visible = new Set(areas.map((area) => area.id));
-    const byItem = new Map(links.map((link) => [link.workItemId, link.areaIds]));
-    return (workItemId) => (byItem.get(workItemId) ?? []).filter((id) => visible.has(id));
+    const byItem = new Map(membership.links.map((link) => [link.workItemId, link.areaIds]));
+    const areasOf: Areas = (id) => (byItem.get(id) ?? []).filter((area) => visible.has(area));
+    return { ...membership, areasOf };
+  }
+
+  async memberIds(place: SiteWorkPlace, id: string) {
+    const index = await new ProductRequests(this.deps.links).membership(
+      place.customerId,
+      place.productId,
+    );
+    const links = index.members(id);
+    return links.length > 0 ? links.map((row) => row.workItemId) : [id];
+  }
+
+  private singleDraft(
+    index: Awaited<ReturnType<SiteRequests['index']>>,
+    id: string,
+    row?: RequestRow,
+  ) {
+    if (!row) return [];
+    const draft = requestOf(row, index.areasOf);
+    const links = index.members(id);
+    if (links.length > 0)
+      draft.request.version = ProductRequests.version(links, new Map([[id, row.updatedAt]]));
+    return [draft];
+  }
+
+  private async grouped(
+    scope: ReadScope,
+    index: Awaited<ReturnType<SiteRequests['index']>>,
+    rows: RequestRow[],
+  ) {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const ids = new Set(rows.map((row) => index.root(row.id)));
+    const drafts: Draft[] = [];
+    for (const id of ids) {
+      const links = index.members(id);
+      const root = links[0];
+      if (!root || (links.length === 1 && !root.requestTitle)) {
+        drafts.push(...this.singleDraft(index, id, byId.get(id)));
+        continue;
+      }
+      if (root.workItemId !== id) continue;
+      const members = await Promise.all(
+        links.map((link) =>
+          Promise.resolve(
+            byId.get(link.workItemId) ?? this.deps.requests().one(scope, link.workItemId),
+          ),
+        ),
+      );
+      const first = members[0];
+      if (!first || members.some((member) => !member)) continue;
+      const parts = members.flatMap((member) => (member ? [requestOf(member, index.areasOf)] : []));
+      const dates = parts.map((part) => part.request.doneAt);
+      const doneAt = dates.every((date) => date !== null)
+        ? (dates.toSorted((a, b) => a.localeCompare(b)).at(-1) ?? null)
+        : null;
+      const draft = requestOf(first, index.areasOf);
+      draft.request = {
+        ...draft.request,
+        version: ProductRequests.version(
+          links,
+          new Map(parts.map((part) => [part.request.id, part.request.updatedAt])),
+        ),
+        title: root.requestTitle ?? first.title,
+        text: root.requestText ?? first.text,
+        projectIds: links.map((link) => link.projectId),
+        doneAt,
+        updatedAt:
+          parts
+            .map((part) => part.request.updatedAt)
+            .toSorted((a, b) => a.localeCompare(b))
+            .at(-1) ?? first.updatedAt,
+      };
+      if (parts.length > 1) draft.parts = parts;
+      drafts.push(draft);
+    }
+    return drafts;
+  }
+
+  private async older(
+    scope: ReadScope,
+    index: Awaited<ReturnType<SiteRequests['index']>>,
+    cursor: RequestCursor,
+    limit: number,
+  ) {
+    const multi = index.links.filter((link) => link.requestId !== link.workItemId);
+    const rows = await this.deps
+      .requests()
+      .completedBefore(scope, cursor, limit + multi.length * 2);
+    const known = new Set(rows.map((row) => row.id));
+    for (const id of new Set(multi.map((link) => link.requestId))) {
+      if (!known.has(id)) {
+        const row = await this.deps.requests().one(scope, id);
+        if (row) rows.push(row);
+      }
+    }
+    const grouped = await this.grouped(scope, index, rows);
+    return grouped
+      .filter(
+        ({ request }) =>
+          request.doneAt !== null &&
+          (request.doneAt < cursor.completedAt ||
+            (request.doneAt === cursor.completedAt && request.id < cursor.id)),
+      )
+      .toSorted(
+        (a, b) =>
+          (b.request.doneAt ?? '').localeCompare(a.request.doneAt ?? '') ||
+          b.request.id.localeCompare(a.request.id),
+      );
   }
 
   private async ideaRows(ideas: readonly Idea[], scope: RequestScope): Promise<Map<string, Draft>> {
@@ -198,18 +310,35 @@ export class SiteRequests {
     scope: ReadScope,
     drafts: readonly Draft[],
   ): Promise<ProgressRequest[]> {
-    const asking = await this.asking(scope.customerId, drafts);
+    const members = drafts.flatMap((draft) => draft.parts ?? [draft]);
+    const [asking, waits] = await Promise.all([
+      this.asking(scope.customerId, members),
+      this.deps.waits.of(
+        scope.customerId,
+        members
+          .filter((member) => member.request.kind !== 'idea')
+          .map((member) => member.request.id),
+      ),
+    ]);
     const { canAnswer } = scope;
+    const part = async (draft: Draft) => {
+      const request = progressOf(draft);
+      if (asking.has(request.id)) {
+        const projects = draft.request.projectIds.filter((id) => scope.projectIds.includes(id));
+        const answers = canAnswer ? await Promise.all(projects.map((id) => canAnswer(id))) : [];
+        request.question = answers.some(Boolean) ? 'you' : 'delivery';
+      }
+      return { ...request, waits: waits.get(request.id) ?? [] };
+    };
     return Promise.all(
-      drafts.map(async (draft) => {
-        const request = progressOf(draft);
-        if (asking.has(request.id)) {
-          const projects = draft.request.projectIds.filter((id) => scope.projectIds.includes(id));
-          const answers = canAnswer ? await Promise.all(projects.map((id) => canAnswer(id))) : [];
-          request.question = answers.some(Boolean) ? 'you' : 'delivery';
-        }
-        return request;
-      }),
+      drafts.map(async (draft) =>
+        draft.parts
+          ? {
+              ...progressOf(draft),
+              parts: await Promise.all(draft.parts.map((member) => part(member))),
+            }
+          : part(draft),
+      ),
     );
   }
 
@@ -228,14 +357,17 @@ export class SiteRequests {
     const now = this.deps.now?.() ?? new Date();
     const since = new Date(now.getTime() - SITE_DONE_DAYS * DAY);
     const first = { completedAt: since.toISOString(), id: FIRST_ID };
-    const [rows, areas, ideas, older] = await Promise.all([
+    const [rows, index, ideas] = await Promise.all([
       this.deps.requests().current(scope, since),
-      this.areasOf(place),
+      this.index(place),
       this.ideas(place, scope),
-      this.deps.requests().completedBefore(scope, first, 1),
+    ]);
+    const [current, older] = await Promise.all([
+      this.grouped(scope, index, rows),
+      this.older(scope, index, first, 1),
     ]);
     return {
-      requests: await this.placed(scope, [...rows.map((row) => requestOf(row, areas)), ...ideas]),
+      requests: await this.placed(scope, [...current, ...ideas]),
       olderDone: older.length > 0 ? encodeCursor(first) : null,
     };
   }
@@ -247,19 +379,15 @@ export class SiteRequests {
     limit: number,
   ): Promise<SiteRequestsReply> {
     const scope = await this.scope(place, me);
-    const [rows, areas] = await Promise.all([
-      this.deps.requests().completedBefore(scope, decodeCursor(cursor), limit + 1),
-      this.areasOf(place),
-    ]);
+    const rows = await this.older(scope, await this.index(place), decodeCursor(cursor), limit + 1);
     const page = rows.slice(0, limit);
-    const last = page.at(-1);
-    const more = rows.length > limit && last?.completedAt;
+    const last = page.at(-1)?.request;
     return {
-      requests: await this.placed(
-        scope,
-        page.map((row) => requestOf(row, areas)),
-      ),
-      olderDone: more ? encodeCursor({ completedAt: more, id: last.id }) : null,
+      requests: await this.placed(scope, page),
+      olderDone:
+        rows.length > limit && last?.doneAt
+          ? encodeCursor({ completedAt: last.doneAt, id: last.id })
+          : null,
     };
   }
 
@@ -309,10 +437,10 @@ export class SiteRequests {
 
   async one(place: SiteWorkPlace, me: string, id: string): Promise<SiteRequestDetail | null> {
     const scope = await this.scope(place, me);
-    const found = await this.deps.requests().one(scope, id);
+    const index = await this.index(place);
+    const found = await this.deps.requests().one(scope, index.root(id));
     if (found) {
-      const areas = await this.areasOf(place);
-      const [row] = await this.placed(scope, [requestOf(found, areas)]);
+      const [row] = await this.placed(scope, await this.grouped(scope, index, [found]));
       return row ? { ...row, notes: found.notes, files: found.files } : null;
     }
     const idea = await this.idea(scope, place.productId, id);
@@ -321,9 +449,10 @@ export class SiteRequests {
 
   async workflow(place: SiteWorkPlace, me: string, id: string): Promise<SiteWorkflow | null> {
     const scope = await this.scope(place, me);
-    const found = await this.deps.requests().one(scope, id);
+    const index = await this.index(place);
+    const found = await this.deps.requests().one(scope, index.root(id));
     if (found) {
-      const [input] = await this.progressRequests(scope, [requestOf(found, () => [])]);
+      const [input] = await this.progressRequests(scope, await this.grouped(scope, index, [found]));
       return input ? this.deps.progress().workflowOf(scope.customerId, input) : null;
     }
     const idea = await this.idea(scope, place.productId, id);

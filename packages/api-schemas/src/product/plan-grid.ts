@@ -274,7 +274,7 @@ const openWorkItemSchema = z.object({
 
 // Every taxonomy/synchronization fact a check depends on is captured in this context and digest.
 export const planSynchronizationSchema = z.object({
-  enforcedDepth: z.number().int().positive(),
+  enforcedDepth: z.number().int().nonnegative(),
   repositoryIds: z.array(z.uuid()),
   mappings: productAreaOptionsSchema.shape.mappings,
   repositoryMaps: z.array(

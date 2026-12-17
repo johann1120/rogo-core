@@ -36,8 +36,9 @@ import {
   type SiteAskRead,
   type SiteAskSeen,
 } from '../assist/site-ask-reads.js';
-import { siteImageTool } from '../assist/site-images.js';
-import { SITE_READS_SERVER } from '../assist/site-tools.js';
+import { comparisonTool, siteImageTool } from '../assist/site-images.js';
+import { SITE_READS_SERVER, siteProductOf } from '../assist/site-tools.js';
+import { siteWorkTool } from '../assist/site-work-tool.js';
 import { PeopleBook } from '../domain/model-redaction.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
 import type { IConversationAccess } from '../ports/ConversationAccess.port.js';
@@ -77,7 +78,7 @@ function isToolsetId(value: string): value is ToolsetId {
 // The refs of the allow-list the catalog serves a person: a registered toolset, a row by that name,
 // never a System's (`callers: 'systems'`).
 function mountable(refs: readonly ToolRef[]): ToolRef[] {
-  const registered = new Map(toolsets().map((toolset) => [toolset.id as string, toolset]));
+  const registered = new Map(toolsets(true).map((toolset) => [toolset.id as string, toolset]));
   return refs.filter((ref) => {
     if (!isToolsetId(ref.toolset)) return false;
     const tool = registered.get(ref.toolset)?.tools.find((t) => t.name === ref.tool);
@@ -101,20 +102,28 @@ function promptLineOf(offered: readonly ToolRef[]): string {
 function siteReadTool(
   read: SiteAskRead,
   conversationId: string,
-  reader: { customerId: string; openedBy: string },
+  reader: { customerId: string; openedBy: string; productId: string | null },
   callerOf: () => string | null,
 ): SessionToolDefinition {
   return {
     name: read.name,
     description: read.description,
-    inputSchema: read.inputSchema,
+    inputSchema: reader.productId
+      ? Object.fromEntries(Object.entries(read.inputSchema).filter(([key]) => key !== 'productId'))
+      : read.inputSchema,
     handler: async (input) => {
       const sub = callerOf();
       if (sub !== reader.openedBy) throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
       try {
+        if (
+          reader.productId &&
+          input['productId'] !== undefined &&
+          input['productId'] !== reader.productId
+        )
+          throw new SiteAskNotFound();
         return await read.run(
           { seen: (productId) => siteSeen(sub, reader.customerId, productId) },
-          input,
+          reader.productId ? { ...input, productId: reader.productId } : input,
         );
       } catch (error) {
         if (error instanceof SiteAskNotFound)
@@ -155,10 +164,33 @@ function siteReadsServer(
     serverName: SITE_READS_SERVER,
     tools: [
       ...reads.map((read) =>
-        siteReadTool(read, conversation.id, { customerId, openedBy }, callerOf),
+        siteReadTool(
+          read,
+          conversation.id,
+          { customerId, openedBy, productId: siteProductOf(conversation.ref) },
+          callerOf,
+        ),
       ),
-      ...(image === null ? [] : [image]),
+      ...(image === null ? [] : [image, comparisonTool(conversation, callerOf)]),
     ],
+  };
+}
+
+function bindSiteWork(
+  server: SessionToolServer,
+  conversation: ConversationView,
+  site: boolean,
+): SessionToolServer {
+  const productId = site ? siteProductOf(conversation.ref) : null;
+  const { customerId } = conversation;
+  if (server.serverName !== 'product' || !productId || !customerId) return server;
+  return {
+    ...server,
+    tools: server.tools.map((tool) =>
+      tool.name === 'product_work_create' || tool.name === 'product_work_edit'
+        ? siteWorkTool(tool, customerId, productId)
+        : tool,
+    ),
   };
 }
 
@@ -231,7 +263,8 @@ export class ConversationToolsetsService implements ConversationToolsets {
     const servers: SessionToolServer[] = [];
     for (const id of TOOLSET_IDS) {
       if (!offered.some((ref) => ref.toolset === id)) continue;
-      servers.push(guardedServer(getToolset(id), offered, ctx));
+      const server = guardedServer(getToolset(id), offered, ctx);
+      servers.push(bindSiteWork(server, conversation, siteReads));
     }
     const named = [
       ...(reads?.tools.map((tool) => ({ toolset: SITE_READS_SERVER, tool: tool.name })) ?? []),

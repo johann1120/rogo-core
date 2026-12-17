@@ -7,6 +7,7 @@
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 
 export interface WorkItemOrders {
+  remove(customerId: string, later: string, earlier: string): Promise<void>;
   // `later` comes after `earlier`, with a note to the later one.
   put(
     customerId: string,

@@ -135,3 +135,11 @@ export function getPeopleStore(): PeopleStore {
 export function resetPeopleStore(): void {
   store = undefined;
 }
+
+export function validateSiteGrant(person: Person | undefined, place: GrantPlace) {
+  if (
+    place.kind === 'project' &&
+    person?.identities.every((identity) => identity.provider === ACCESS_PROVIDER)
+  )
+    throw new PeopleStoreError('INVALID_GRANT');
+}

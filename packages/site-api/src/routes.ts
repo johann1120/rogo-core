@@ -37,6 +37,7 @@ import {
   siteCreateAreaBodySchema,
   siteCreatedRequestReplySchema,
   siteCreateRequestBodySchema,
+  siteEditRequestBodySchema,
   siteFileReplySchema,
   siteMoveAreaBodySchema,
   siteNoteReplySchema,
@@ -184,6 +185,13 @@ export const SITE_ROUTES = {
     path: `${SITE_PLACE_PATH}/requests`,
     query: sitePlaceQuerySchema,
     body: siteCreateRequestBodySchema,
+    reply: siteCreatedRequestReplySchema,
+  },
+  editRequest: {
+    method: 'PATCH',
+    path: `${SITE_PLACE_PATH}/requests/:id`,
+    query: sitePlaceQuerySchema,
+    body: siteEditRequestBodySchema,
     reply: siteCreatedRequestReplySchema,
   },
   addNote: {

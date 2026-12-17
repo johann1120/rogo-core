@@ -27,8 +27,18 @@ import type {
   FinishedActivity,
   RunningActivity,
 } from '../../../change-requests/core/ports/FinishedActivities.port.js';
-import type { ProgressRequest, RequestProgress } from '../ports/RequestProgress.port.js';
-import { activityName, sentencesOf, type TemplateFacts } from './templates.js';
+import type {
+  ProgressPart,
+  ProgressRequest,
+  RequestProgress,
+} from '../ports/RequestProgress.port.js';
+import {
+  activityName,
+  partsSummary,
+  sentencesOf,
+  type TemplateFacts,
+  waitingForPart,
+} from './templates.js';
 
 export interface InFlightSnapshot {
   items: InFlightItem[];
@@ -308,6 +318,67 @@ function untouched(started: boolean): Placed {
   };
 }
 
+function members(request: ProgressRequest): readonly ProgressPart[] {
+  return request.parts && request.parts.length > 1 ? request.parts : [request];
+}
+
+function partView(part: ProgressPart, parts: readonly ProgressPart[], status: SiteStatus) {
+  const waits = part.waits ?? [];
+  const prior = (state: 'waiting' | 'ended') =>
+    parts.filter((candidate) =>
+      waits.some((wait) => wait.state === state && wait.workItemId === candidate.id),
+    );
+  const waiting = prior('waiting');
+  const ended = prior('ended');
+  const earlier = ended[0] ?? waiting[0];
+  const shown =
+    earlier && status.bucket !== 'done' && status.waitingOn !== 'you'
+      ? {
+          ...status,
+          ...waitingForPart(earlier.title, ended.length > 0),
+          waitingOn: 'delivery' as const,
+        }
+      : status;
+  return {
+    id: part.id,
+    title: part.title,
+    waitsFor: waiting.map((p) => p.id),
+    ended: ended.map((p) => p.id),
+    status: shown,
+  };
+}
+
+function overall(parts: NonNullable<SiteStatus['parts']>, released: SiteReleased): SiteStatus {
+  const first = parts[0];
+  if (!first) throw new Error('Missing request members');
+  const statuses = parts.map((part) => part.status);
+  const done = statuses.filter((s) => s.bucket === 'done');
+  const allDone = done.length === parts.length;
+  const started = statuses.some((s) => s.bucket !== 'not_started');
+  const question = statuses.find((s) => s.waitingOn === 'you');
+  const waiting =
+    parts.find((p) => p.ended.length > 0 && p.status.waitingOn === 'delivery') ??
+    parts.find((p) => p.waitsFor.length > 0 && p.status.waitingOn === 'delivery');
+  const active =
+    statuses.find((s) => s.bucket === 'in_flight') ?? statuses.find((s) => s.bucket !== 'done');
+  const base = question ?? active ?? statuses.find((s) => s.station === 'done') ?? first.status;
+  const words = question ?? waiting?.status;
+  return {
+    ...base,
+    parts,
+    released,
+    changedAt:
+      statuses
+        .flatMap((s) => s.changedAt ?? [])
+        .toSorted((a, b) => a.localeCompare(b))
+        .at(-1) ?? null,
+    upToDate: statuses.every((s) => s.upToDate),
+    ...(started &&
+      !allDone && { bucket: 'in_flight' as const, ...partsSummary(done.length, parts.length) }),
+    ...(words && { label: words.label, sentence: words.sentence, waitingOn: words.waitingOn }),
+  };
+}
+
 export class ProductProgress implements RequestProgress {
   constructor(private readonly deps: ProductProgressDeps) {}
 
@@ -456,29 +527,47 @@ export class ProductProgress implements RequestProgress {
     requests: readonly ProgressRequest[],
   ): Promise<Map<string, SiteStatus>> {
     const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
-    const open = requests.filter(
+    const inputs = requests.flatMap((request) => members(request));
+    const open = inputs.filter(
       (request) => request.state !== 'done' && request.state !== 'canceled',
     );
     const live = open.length > 0 ? await this.live(customerId) : null;
     const absent = open.flatMap((request) =>
       request.changeRequestIds.filter((id) => !live?.items.has(id)),
     );
-    const all = requests.flatMap((request) => request.changeRequestIds);
+    const all = inputs.flatMap((request) => request.changeRequestIds);
     const [histories, releases] = await Promise.all([
       this.histories(live === null ? [] : absent),
       this.releases(all),
     ]);
     return new Map(
-      requests.map((request) => [
-        request.id,
-        this.status(request, live, histories, this.released(request, releases), computedAt),
-      ]),
+      requests.map((request) => {
+        const parts = members(request);
+        const status = (part: ProgressPart) =>
+          this.status(part, live, histories, this.released(part, releases), computedAt);
+        if (parts.length === 1) return [request.id, status(request)] as const;
+        const released = this.released(
+          { ...request, changeRequestIds: parts.flatMap((part) => part.changeRequestIds) },
+          releases,
+        );
+        return [
+          request.id,
+          overall(
+            parts.map((part) => partView(part, parts, status(part))),
+            released,
+          ),
+        ] as const;
+      }),
     );
   }
 
   async workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow> {
     const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
-    const ids = [...request.changeRequestIds];
+    const parts = members(request);
+    const ids = parts.flatMap((part) => part.changeRequestIds);
+    const owners = new Map(
+      parts.flatMap((part) => part.changeRequestIds.map((id) => [id, part] as const)),
+    );
     const [live, histories, releases] = await Promise.all([
       this.live(customerId),
       this.histories(ids),
@@ -500,14 +589,22 @@ export class ProductProgress implements RequestProgress {
       changes: changes.map((change) => {
         const startedAt = change.history?.startedAt ?? null;
         const released = releasedOf(releases?.get(change.id));
-        const stations = stationsOf(change, request.title);
-        const input = { ...request, changeRequestIds: [change.id] };
+        const part = owners.get(change.id) ?? request;
+        const stations = stationsOf(change, part.title);
+        const input = { ...part, changeRequestIds: [change.id] };
         const status = this.status(input, changeView, histories, released, computedAt);
+        const view = partView(part, parts, status);
         return {
+          ...(parts.length > 1 && {
+            partId: view.id,
+            title: view.title,
+            waitsFor: view.waitsFor,
+            ended: view.ended,
+          }),
           startedAt,
           released,
           stations,
-          status: { ...status, stations: stations.map(({ id, state }) => ({ id, state })) },
+          status: { ...view.status, stations: stations.map(({ id, state }) => ({ id, state })) },
         };
       }),
       computedAt,

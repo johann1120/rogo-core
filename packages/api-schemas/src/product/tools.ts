@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { workItemFunctionalAreaSchema } from '../work-tracking/work-items/work-item.js';
 import {
   areaAlignInputSchema,
   areaAlignmentFields,
@@ -58,7 +59,31 @@ export const PRODUCT_ACT_INPUTS = {
     productId: z.uuid(),
     repositoryIds: z.array(z.uuid()),
   }),
-  product_work_create: productWorkCreateBodySchema.extend({ productId: z.uuid() }),
+  product_work_edit: z.object({
+    ...write,
+    productId: z.uuid(),
+    workItemId: z.uuid(),
+    title,
+    version: z.string().min(1).max(128),
+    text: z.string().trim().min(1).max(20_000),
+    areaIds: z.array(z.uuid()).max(20),
+  }),
+  product_work_create: productWorkCreateBodySchema.extend({
+    productId: z.uuid(),
+    parts: z
+      .array(
+        z.object({
+          projectId: z.uuid(),
+          title,
+          text: z.string().trim().min(1).max(20_000),
+          functionalAreas: z.array(workItemFunctionalAreaSchema),
+          after: z.array(z.uuid()).describe('Earlier project ids in this request'),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .optional(),
+  }),
   work_item_areas_set: productWorkAreaSetBodySchema.extend({ workItemId: z.uuid() }),
   project_create: z.object({ ...write, productId: z.uuid(), name: title }),
   project_rename: z.object({ ...version, projectId: z.uuid(), name: title }),

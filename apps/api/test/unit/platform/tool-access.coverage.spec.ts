@@ -117,6 +117,8 @@ const NOT_SUBJECTS: Record<string, string> = {
     'ProductWorkService and the association store check every area against the pinned product/customer before replacing the set',
   'areaIds[]':
     'ProductWorkService and the association store check every area against the pinned product/customer before replacing the set',
+  'product_work_create.parts[].functionalAreas[].functionalAreaId':
+    'WorkItemCreator checks the local key against the selected repository code map',
   'product_work_create.draft.customerId':
     'ProductWorkService requires the draft customer to equal its pinned customer',
   'product_work_create.draft.clientId':

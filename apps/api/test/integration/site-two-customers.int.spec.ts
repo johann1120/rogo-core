@@ -108,6 +108,8 @@ const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 function validBody(w: World, name: SiteRouteName): object {
   const opId = randomUUID();
+  if (name === 'editRequest')
+    return { opId, version: 'v1', title: 'Print', text: 'Print the list', areaIds: [] };
   if (name === 'addNote') return { opId, text: 'A note' };
   if (name === 'orderRequest') return { opId, afterId: w.mine };
   if (name === 'answerQuestions')
@@ -255,6 +257,8 @@ describe('a site of one customer reads nothing of another', () => {
     expect(own).toContain(w.mine);
     expect(own).not.toContain(w.theirs);
     const place = await call('site_place', { productId });
+    expect(await call('site_place', {})).toEqual(place);
+    expect(await call('site_requests', {})).toContain(w.mine);
     expect(place).not.toContain(there.productId);
     expect(place).not.toContain('Other');
   });

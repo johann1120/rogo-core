@@ -158,6 +158,7 @@ function accessForWay(
   tool: CatalogTool,
   way: GuardWay,
 ): ToolAccess | undefined {
+  if (tool.siteOnly && (way.way !== 'conversation' || way.access !== 'site')) return undefined;
   const access = accessOf(toolset, tool.name);
   return fullAsk(way) && access?.scope.includes('sys') ? accessOf('rogo', tool.name) : access;
 }

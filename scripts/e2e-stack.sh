@@ -103,7 +103,7 @@ write_envfile() {
     if [ "$managed" -eq 0 ]; then
       # Existing host gates keep their local configuration, never its data bind
       # nor its admin snapshot folder (ROGO_ADMIN_DIR: the stack reads no snapshot).
-      [ ! -f .env ] || grep -vE '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_PROJECT_NAME|COMPOSE_FILE|ROGO_GIT_DATA|ROGO_DATA_DIR|ROGO_ADMIN_DIR)=' .env
+      [ ! -f .env ] || grep -vE '^[[:space:]]*(export[[:space:]]+)?(COMPOSE_PROJECT_NAME|COMPOSE_FILE|ROGO_GIT_DATA|ROGO_DATA_DIR|ROGO_ADMIN_DIR|ROGO_GRANTS|ROGO_ALL_ACCESS_SUBJECTS|SITE_TLS_CERT_FILE|SITE_TLS_KEY_FILE|SITE_TLS_CA_FILE|SITE_ACCESS_KEYS_FILE)=' .env
     else
       # Metadata and paths only. Checks values remain in the runner's private
       # file, read by compose env_file; no stack configuration is copied here.

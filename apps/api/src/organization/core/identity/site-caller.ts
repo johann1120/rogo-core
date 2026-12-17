@@ -93,6 +93,7 @@ export class SiteCallerResolver implements SiteCallers {
     if (!customer) return [];
     const kept: RoleGrant[] = [];
     for (const { role, place } of held) {
+      if (place.kind === 'project') continue;
       const cut = await this.placeInSite(place, site.customerId, customer.clientId);
       if (cut) kept.push({ role, place: cut === 'whole' ? whole : place });
     }

@@ -1,4 +1,7 @@
+import { getCustomerReleases } from '../../src/change-requests/core/customer-releases/CustomerReleases.js';
 import { hashDefinitions } from '../../src/change-requests/core/domain/definition-snapshot.js';
+import { env } from '../../src/env.js';
+import type { FakeGitService } from '../../src/shared/core/ports/__fakes__/FakeGitService.js';
 import {
   installProjectedInputUpdates,
   installProjectedScenario as installStoredCrFixture,
@@ -181,6 +184,52 @@ describe('github webhook ingress', () => {
   });
   afterEach(() => {
     resetAllPorts();
+  });
+
+  it('marks a signed successful deployment once for an explicitly mapped repository and environment', async () => {
+    const settings = env as { GITHUB_RELEASE_TARGETS?: string | undefined };
+    const saved = settings.GITHUB_RELEASE_TARGETS;
+    const name = `${OWNER}/${REPO}`;
+    const sha = 'a'.repeat(40);
+    (getGitService() as FakeGitService).recordCommit(REPO_ID, sha);
+    const deliver = (
+      state: string,
+      environment = 'Live',
+      commit = sha,
+      fullName = name,
+      signed = true,
+    ) => {
+      const body = JSON.stringify({
+        action: 'created',
+        repository: { full_name: fullName },
+        deployment: { sha: commit, environment, production_environment: true },
+        deployment_status: { state, environment },
+      });
+      return request(harness.app)
+        .post('/api/github/webhook')
+        .set('Content-Type', 'application/json')
+        .set('X-GitHub-Event', 'deployment_status')
+        .set('X-Hub-Signature-256', signed ? sign(body) : 'invalid')
+        .send(body);
+    };
+    try {
+      settings.GITHUB_RELEASE_TARGETS = '';
+      await deliver('success').expect(204);
+      settings.GITHUB_RELEASE_TARGETS = `${name}@Live`;
+      await deliver('success', 'Live', sha, name, false).expect(401);
+      await deliver('failure').expect(204);
+      await deliver('success', 'Test').expect(204);
+      await deliver('success', 'Live', sha, 'another/repo').expect(204);
+      await deliver('success', 'Live', 'b'.repeat(40)).expect(204);
+      expect(await getCustomerReleases().ofRepository(REPO_ID)).toHaveLength(0);
+      await deliver('success').expect(204);
+      await deliver('success').expect(204);
+      expect(await getCustomerReleases().ofRepository(REPO_ID)).toMatchObject([
+        { source: 'github', commit: sha },
+      ]);
+    } finally {
+      settings.GITHUB_RELEASE_TARGETS = saved;
+    }
   });
 
   it('resolves the parked ticket and signals the workflow when a push wakes it and the result is written', async () => {

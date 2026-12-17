@@ -71,7 +71,7 @@ const publishedAreaReadSchema = z.object({
 });
 export const productAreaOptionsSchema = z.object({
   depth: z.number().int().positive(),
-  enforcedDepth: z.number().int().positive(),
+  enforcedDepth: z.number().int().nonnegative(),
   repositoryIds: z.array(z.uuid()),
   repositories: z.array(
     z.object({ id: z.uuid(), name: z.string(), map: publishedAreaReadSchema.nullable() }),

@@ -304,3 +304,13 @@ export function sentencesOf(
     }
   }
 }
+
+export function waitingForPart(earlier: string, ended: boolean) {
+  return ended
+    ? { label: 'Needs attention', sentence: `An earlier part ended without finishing: ${earlier}.` }
+    : { label: 'Waiting', sentence: `Work on this part waits for ${earlier} to be merged.` };
+}
+
+export function partsSummary(done: number, total: number) {
+  return { label: 'In progress', sentence: `${String(done)} of ${String(total)} parts are done.` };
+}

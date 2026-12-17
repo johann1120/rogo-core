@@ -14,10 +14,11 @@ export const siteMeRouter: ExpressRouter = Router();
 
 const settings = new SiteSettings();
 
-function holds(places: Me['places'], { productId, projectId }: SiteLastPlace): boolean {
-  const product = places.find((place) => place.productId === productId);
-  if (!product) return false;
-  return projectId === null || product.projects.some((project) => project.projectId === projectId);
+async function holds(places: Me['places'], { productId, projectId }: SiteLastPlace) {
+  if (!places.some((place) => place.productId === productId)) return false;
+  if (projectId === null) return true;
+  const owner = await getOrgDirectory().placeOf('project', projectId);
+  return owner?.productId === productId;
 }
 
 siteMeRouter.get('/me', async (req, res) => {
@@ -31,7 +32,13 @@ siteMeRouter.get('/me', async (req, res) => {
     }),
     settings.lastPlace(caller.person.id, caller.site.customerId),
   ]);
-  const data: Me = { ...me, lastPlace: last && holds(me.places, last) ? last : null };
+  const data: Me = {
+    ...me,
+    lastPlace:
+      last && (await holds(me.places, last))
+        ? { productId: last.productId, projectId: null }
+        : null,
+  };
   res.json({ data });
 });
 
@@ -40,7 +47,10 @@ siteMeRouter.put('/me/last-place', validate({ body: siteLastPlaceSchema }), asyn
   const place = req.body as SiteLastPlace;
   const view = await readGrants(caller.actor.sub);
   const places = await sitePlaces(view, caller.site.customerId, getOrgDirectory());
-  if (!holds(places, place)) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
-  await settings.rememberPlace(caller.person.id, caller.site.customerId, place);
+  if (!(await holds(places, place))) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
+  await settings.rememberPlace(caller.person.id, caller.site.customerId, {
+    productId: place.productId,
+    projectId: null,
+  });
   res.status(204).end();
 });

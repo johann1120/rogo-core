@@ -32,6 +32,7 @@ import { getRepositoryFunctionalAreas } from '../../../src/work-tracking/core/po
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
 import { cleanPlanFit, nativePlanFixture } from '../../_helpers/native-plan.js';
 import { buildTestApp, resetAllPorts, TEST_IDS } from '../../integration/_setup.js';
 
@@ -132,6 +133,8 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       workItems: reader,
     });
     const work = new ProductWorkService({
+      cancellation: new RequestCancellationService(),
+      orders: getWorkItemOrders,
       org,
       areas,
       links,

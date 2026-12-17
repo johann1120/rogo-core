@@ -185,8 +185,8 @@ describe('GET /site/v1/products/{id}/events?wait=0', () => {
     const f = await siteFixture();
     const ada = await f.person('ada@example.com', 'viewer');
     const grace = await f.person('grace@example.com', 'viewer', {
-      kind: 'project',
-      id: f.siblingProjectId,
+      kind: 'product',
+      id: productId,
     });
     const other = await f.person('olga@example.com', 'viewer', {
       kind: 'customer',
@@ -207,12 +207,17 @@ describe('GET /site/v1/products/{id}/events?wait=0', () => {
       { type: 'areas.changed' },
     ]);
     expect((await poll(f, grace.headers, start.cursor)).events).toEqual([
+      { type: 'request.created', id: made },
       { type: 'request.created', id: theirs },
       { type: 'areas.changed' },
     ]);
     expect(
       (await poll(f, ada.headers, start.cursor, `&project=${f.siblingProjectId}`)).events,
-    ).toEqual([{ type: 'request.created', id: theirs }, { type: 'areas.changed' }]);
+    ).toEqual([
+      { type: 'request.created', id: made },
+      { type: 'request.created', id: theirs },
+      { type: 'areas.changed' },
+    ]);
     const seen = await request(f.app)
       .get(`${base(f.other.productId)}/events?wait=0&after=${start.cursor}`)
       .set(otherHeaders)
@@ -294,8 +299,8 @@ describe('GET /site/v1/products/{id}/events, held open', () => {
     registerSiteStreams(new SiteStreams(20));
     const ada = await f.person('ada@example.com', 'viewer');
     const grace = await f.person('grace@example.com', 'viewer', {
-      kind: 'project',
-      id: f.siblingProjectId,
+      kind: 'product',
+      id: productId,
     });
     const start = await poll(f, ada.headers);
     const missed = await work(f, 'Before');
@@ -306,7 +311,7 @@ describe('GET /site/v1/products/{id}/events, held open', () => {
     const theirs = await work(f, 'Sibling work', f.siblingProjectId);
     await area(f);
     while (eventsOf(held.frames).length < 4) await held.until(held.frames.length + 1);
-    while (eventsOf(hers.frames).length < 2) await hers.until(hers.frames.length + 1);
+    while (eventsOf(hers.frames).length < 4) await hers.until(hers.frames.length + 1);
     expect(held.frames[0]?.kind).toBe('heartbeat');
     expect(eventsOf(held.frames)).toEqual((await poll(f, ada.headers, start.cursor)).events);
     expect(eventsOf(held.frames)).toEqual([

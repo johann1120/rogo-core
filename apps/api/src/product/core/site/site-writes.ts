@@ -3,6 +3,7 @@ import type {
   SiteArea,
   SiteCreateAreaBody,
   SiteCreateRequestBody,
+  SiteEditRequestBody,
   SiteFile,
   SiteNote,
   SiteReason,
@@ -12,6 +13,7 @@ import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirector
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { Attachments } from '../../../work-tracking/core/ports/Attachments.port.js';
+import type { FunctionalAreaSuggestions } from '../../../work-tracking/core/ports/FunctionalAreaSuggestions.port.js';
 import type { RecordedAuthors } from '../../../work-tracking/core/ports/RecordedAuthors.port.js';
 import type {
   RequestUpload,
@@ -19,8 +21,12 @@ import type {
 } from '../../../work-tracking/core/ports/RequestWrites.port.js';
 import type { AreaService } from '../areas/AreaService.js';
 import type { Idea, Note } from '../domain/types.js';
+import type { IFeatureLinkStore } from '../ports/FeatureLinkStore.port.js';
+import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
+import { ProductRequests } from '../requests/ProductRequests.js';
 import type { SubjectAttachmentService } from '../subject-files/SubjectAttachmentService.js';
 import type { ProductWorkService } from '../work/ProductWorkService.js';
+import { chooseProjects, type ProjectChoice } from './site-project-choice.js';
 import type { SiteRequests, SiteWorkPlace } from './site-requests.js';
 import { siteProjectsAt } from './site-scope.js';
 
@@ -61,8 +67,11 @@ interface NoteCapture {
 }
 
 export interface SiteWritesDeps {
-  org: () => Pick<IOrgDirectory, 'products' | 'placeOf'>;
-  requests: () => Pick<SiteRequests, 'one'>;
+  links: Pick<IFeatureLinkStore, 'editRequest'>;
+  org: () => Pick<IOrgDirectory, 'products' | 'placeOf' | 'repositories'>;
+  suggest: FunctionalAreaSuggestions;
+  receipts: IProductReceipts;
+  requests: () => Pick<SiteRequests, 'one' | 'memberIds'>;
   work: () => Pick<ProductWorkService, 'create'>;
   captureIdea: (input: IdeaCapture) => Promise<Idea>;
   captureNote: (input: NoteCapture) => Promise<Note>;
@@ -97,14 +106,42 @@ export class SiteWrites {
     return found;
   }
 
-  private async projectOf(place: SiteWorkPlace, by: SiteWriter, asked: string | undefined) {
-    const { projectIds } = await this.scope(place, by);
-    const [only] = projectIds;
-    const narrowed = place.projectIds !== null && projectIds.length === 1 ? only : undefined;
-    const projectId = asked ?? narrowed;
-    if (projectId === undefined) throw new SiteWriteRefused('INVALID', 'project_required');
-    if (!projectIds.includes(projectId)) throw notFound();
-    return projectId;
+  private async projectsFor(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    body: SiteCreateRequestBody,
+    clientId: string,
+  ): Promise<ProjectChoice[]> {
+    const { projectIds, customerId } = await this.scope(place, by);
+    if (body.projectId !== undefined) {
+      if (!projectIds.includes(body.projectId)) throw notFound();
+      return [{ projectId: body.projectId, functionalAreas: [] }];
+    }
+    const opId = siteOpId(by, body.opId) + ':selection';
+    const prior = await this.deps.receipts.get(customerId, opId);
+    const choices =
+      prior?.answer ??
+      (await chooseProjects(this.deps.org(), this.deps.suggest, {
+        clientId,
+        customerId,
+        projectIds,
+        kind: body.kind === 'bug' ? 'bug' : 'request',
+        title: body.title,
+        description: body.text,
+        functionalAreas: [],
+      }));
+    if (!Array.isArray(choices) || choices.length === 0) throw new SiteWriteRefused('INVALID');
+    const saved = (await this.deps.receipts.remember(
+      {
+        customerId,
+        opId,
+        by: by.actor.sub,
+        context: { productId: place.productId, body },
+      },
+      choices,
+    )) as ProjectChoice[];
+    if (saved.some((part) => !projectIds.includes(part.projectId))) throw notFound();
+    return saved;
   }
 
   private async areasAt(place: SiteWorkPlace, ids: readonly string[]): Promise<void> {
@@ -114,15 +151,44 @@ export class SiteWrites {
     if (ids.some((id) => !visible.has(id))) throw notFound();
   }
 
+  async editRequest(place: SiteWorkPlace, by: SiteWriter, id: string, body: SiteEditRequestBody) {
+    const found = await this.detail(place, by, id);
+    if (found.id !== id || !found.version) throw notFound();
+    await this.areasAt(place, body.areaIds);
+    const scope = await this.scope(place, by);
+    const writes = this.deps.requestWrites();
+    const ids = await ProductRequests.edit(
+      this.deps.links,
+      writes,
+      {
+        ...body,
+        customerId: place.customerId,
+        productId: place.productId,
+        requestId: id,
+        opId: siteOpId(by, body.opId),
+        by: by.actor.sub,
+        areaIds: [...new Set(body.areaIds)].toSorted((a, b) => a.localeCompare(b)),
+      },
+      scope.projectIds,
+    );
+    await writes.edited(place.customerId, ids);
+    return this.detail(place, by, id);
+  }
+
   async createRequest(
     place: SiteWorkPlace,
     by: SiteWriter,
     body: SiteCreateRequestBody,
   ): Promise<SiteRequestDetail> {
-    const projectId = await this.projectOf(place, by, body.projectId);
     await this.areasAt(place, body.areaIds);
     const opId = siteOpId(by, body.opId);
     const { customerId, productId } = place;
+    const customer = await this.deps.org().placeOf('customer', customerId);
+    if (!customer?.clientId) throw notFound();
+    const choices = await this.projectsFor(place, by, body, customer.clientId);
+    const first = choices[0];
+    if (!first) throw notFound();
+    const { projectId } = first;
     if (body.kind === 'idea') {
       const idea = await this.deps.captureIdea({
         customerId,
@@ -135,8 +201,7 @@ export class SiteWrites {
       });
       return this.detail(place, by, idea.id);
     }
-    const customer = await this.deps.org().placeOf('customer', customerId);
-    if (!customer?.clientId) throw notFound();
+
     const draft = workItemInputSchema.safeParse({
       kind: body.kind,
       status: 'todo',
@@ -145,7 +210,7 @@ export class SiteWrites {
       projectIds: [projectId],
       title: body.title,
       description: body.text,
-      functionalAreas: [],
+      functionalAreas: first.functionalAreas,
       ...(body.kind === 'bug' && {
         severity: body.severity ?? 'medium',
         expected: body.expected ?? 'Not said.',
@@ -161,6 +226,14 @@ export class SiteWrites {
       keepAttachmentIds: [],
       by: { kind: 'person', sub: by.actor.sub },
       draft: draft.data,
+      ...(choices.length > 1 && {
+        parts: choices.map((choice) => ({
+          ...choice,
+          title: body.title,
+          text: '',
+          after: [],
+        })),
+      }),
     });
     return this.detail(place, by, item.id);
   }
@@ -176,7 +249,7 @@ export class SiteWrites {
     if (found.kind !== 'idea') {
       const note = await this.deps
         .requestWrites()
-        .addNote(await this.scope(place, by), id, by.actor, { opId, text: input.text });
+        .addNote(await this.scope(place, by), found.id, by.actor, { opId, text: input.text });
       if (!note) throw notFound();
       return note;
     }
@@ -202,7 +275,7 @@ export class SiteWrites {
     if (found.kind !== 'idea') {
       const file = await this.deps
         .requestWrites()
-        .addFile(await this.scope(place, by), id, by.actor, upload);
+        .addFile(await this.scope(place, by), found.id, by.actor, upload);
       if (!file) throw notFound();
       return file;
     }
@@ -231,10 +304,20 @@ export class SiteWrites {
   }
 
   async putAfter(place: SiteWorkPlace, by: SiteWriter, id: string, afterId: string): Promise<void> {
-    const done = await this.deps
-      .requestWrites()
-      .putAfter(await this.scope(place, by), id, afterId, by.actor);
-    if (!done) throw notFound();
+    const scope = await this.scope(place, by);
+    const [later, earlier] = await Promise.all(
+      [id, afterId].map(async (key) => {
+        const request = await this.detail(place, by, key);
+        return this.deps.requests().memberIds(place, request.id);
+      }),
+    );
+    if (!later || !earlier) throw notFound();
+    if (later.some((key) => earlier.includes(key)))
+      throw new SiteWriteRefused('INVALID', 'order_loop');
+    for (const member of later)
+      for (const predecessor of earlier)
+        if (!(await this.deps.requestWrites().putAfter(scope, member, predecessor, by.actor)))
+          throw notFound();
   }
 
   private async area(place: SiteWorkPlace, id: string): Promise<SiteArea> {

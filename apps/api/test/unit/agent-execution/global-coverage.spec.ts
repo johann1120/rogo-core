@@ -231,3 +231,10 @@ describe('globalDefaultPolicy', () => {
     `);
   });
 });
+
+it('opts only direct Ask into the subscription pair on an otherwise Null stack', () => {
+  const policy = globalDefaultPolicy(null, 'agent/ask');
+  expect(policy.defaultAgentFor('ask')).toBe(CATALOG_AGENT_IDS.gptChain);
+  expect(policy.defaultAgentFor('developer')).toBe(CATALOG_AGENT_IDS.nullAgent);
+  expect(globalDefaultPolicy(null).defaultAgentFor('ask')).toBe(CATALOG_AGENT_IDS.nullAgent);
+});

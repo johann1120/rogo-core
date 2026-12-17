@@ -33,6 +33,16 @@ export function describeWorkItemOrdersContract(
       ]);
     });
 
+    it('removes an edge idempotently', async () => {
+      const h = factory();
+      const customer = randomUUID();
+      const a = await h.workItem(customer),
+        b = await h.workItem(customer);
+      await h.port.put(customer, b, a, null, BY);
+      await h.port.remove(customer, b, a);
+      await h.port.remove(customer, b, a);
+      expect(await h.edges(customer)).toEqual([]);
+    });
     it('refuses an edge that closes a cycle, writing nothing', async () => {
       const h = factory();
       const customer = randomUUID();

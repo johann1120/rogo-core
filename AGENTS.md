@@ -2,13 +2,30 @@
 
 > **COPYRIGHT — IMPORTANT: All rights in this project (Rogo / RogoRails, code, brand, site content) belong to Shyfox AI LLC.** Any copyright notice anywhere (site footers, license headers, docs) must read "Shyfox AI LLC" — never another entity.
 
+## Customer requests
+
+Read [_rogo/architecture/product.md](_rogo/architecture/product.md) for site
+authorization, grouped requests and conversation actions. Use the isolated
+`apps/api/scripts/site-local.ts` listener for Product contracts. Keep the site
+client in sync with `packages/site-api/src`. For a migration rehearsal use
+[_docs/move-from-mvp.md](_docs/move-from-mvp.md) and separate disposable databases.
+
 ## Core checkout
 
-This checkout belongs to `shyfox/rogo-core`. Use the Core addresses at the
+This checkout is `shyfox/rogo/_repos/rogo-core`, part of the Rogo product. Use the Core addresses at the
 top of [environments.md](_docs/environments.md). The operational instructions
 below describe the starting MVP snapshot. They grant no access to MVP instances,
-the manual rig, or other checkouts. Use the local test doubles and Core's isolated
+the manual rig, or other checkouts apart from Rogo Product (below). Use the local test doubles and Core's isolated
 test project. Never reuse MVP environment files, host mounts or operator tools.
+
+## Rogo Product checkout
+
+Rogo Product, the customer site that calls Core's site API, is the sibling checkout
+`../rogo-product`. Before reading, planning or changing anything there, read its
+[AGENTS.md](../rogo-product/AGENTS.md); its rules govern its files, this file
+governs Core's. A change to `packages/site-api/src` reaches Product only through
+its copy in `src/shared/core-api`, refreshed there with
+`ROGO_CORE_CHECKOUT=../rogo-core pnpm core-api:copy`. Each checkout runs its own gate.
 
 ## Where to read what — go to the file, don't guess
 

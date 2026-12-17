@@ -143,6 +143,17 @@ const CALLS: Record<SiteRouteName, Call> = {
     () => `${base}/requests`,
     () => ({ opId: op(), kind: 'request', title: 'Print', text: 'Print the list', projectId }),
   ),
+  editRequest: send(
+    'patch',
+    (w) => `${base}/requests/${w.itemId}`,
+    () => ({
+      opId: op(),
+      version: 'outdated',
+      title: 'Print',
+      text: 'Print the list',
+      areaIds: [],
+    }),
+  ),
   addNote: send(
     'post',
     (w) => `${base}/requests/${w.itemId}/notes`,
@@ -279,5 +290,6 @@ const EXPECTED_REFUSALS: readonly SiteRouteName[] = [
   'acceptProposal',
   'dismissProposal',
   'undoProposal',
+  'editRequest',
   'answerQuestions',
 ];

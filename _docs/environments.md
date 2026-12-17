@@ -1,6 +1,9 @@
 # Rogo Core environments
 
-Core lives in `shyfox/rogo-core/_repos/rogo-core`. These are configuration defaults.
+Core lives in `shyfox/rogo/_repos/rogo-core` beside `rogo-product` and `rogo-mvp`.
+Core local reads its own checkout's `.env`. Set `ROGO_DATA_DIR` and `ROGO_GIT_DATA` to the
+same absolute path under `shyfox/rogo/_local/rogo-core/data`. Keep Core's credentials,
+volumes and Compose projects isolated from MVP. These are configuration defaults.
 Deployments, ingress, provider credentials and machine access are still pending.
 
 | Environment | Compose project | Host ports |
@@ -21,7 +24,7 @@ listener unpublished. Each environment reserves a port for it.
 | Local | 19313 |
 | Develop | 19322 |
 | Automated tests | 19406 |
-| Production | 19511, on loopback |
+| Production | 4503 through the dedicated site tailnet identity only |
 
 Local, tests and production each own a Docker network and storage volumes.
 Internal service names, database names and queue names resolve within that project's

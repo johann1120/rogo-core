@@ -50,6 +50,14 @@ export const siteCreateRequestBodySchema = z.object({
   expected: z.string().trim().min(1).max(SITE_TEXT_MAX).optional(),
 });
 export type SiteCreateRequestBody = z.infer<typeof siteCreateRequestBodySchema>;
+export const siteEditRequestBodySchema = siteCreateRequestBodySchema
+  .pick({ opId: true, title: true })
+  .extend({
+    version: z.string().min(1).max(128),
+    text: z.string().trim().min(1).max(SITE_TEXT_MAX),
+    areaIds: z.array(z.uuid()).max(SITE_REQUEST_AREAS_MAX),
+  });
+export type SiteEditRequestBody = z.infer<typeof siteEditRequestBodySchema>;
 export const siteCreatedRequestReplySchema = z.object({ data: siteRequestDetailSchema });
 
 export const siteAddNoteBodySchema = z.object({

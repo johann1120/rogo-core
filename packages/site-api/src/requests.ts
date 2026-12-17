@@ -15,6 +15,7 @@ export const siteSeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
 
 export const siteRequestSchema = z.object({
   id: z.string(),
+  version: z.string().optional(),
   number: z.string().nullable(),
   kind: siteRequestKindSchema,
   title: z.string(),

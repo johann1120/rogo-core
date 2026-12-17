@@ -252,7 +252,10 @@ import {
   registerCustomerReleases,
 } from '../change-requests/core/customer-releases/CustomerReleases.js';
 import { PipelineChangeMerges } from '../change-requests/core/customer-releases/pipeline-change-merges.js';
-import { OPERATOR_RELEASE_SOURCE } from '../change-requests/core/customer-releases/sources.js';
+import {
+  GITHUB_RELEASE_SOURCE,
+  OPERATOR_RELEASE_SOURCE,
+} from '../change-requests/core/customer-releases/sources.js';
 import { warnActWithoutThreshold } from '../change-requests/core/decide/act/boot-warning.js';
 import { registerDecisionActions } from '../change-requests/core/decide/act/ports/DecisionActions.port.js';
 import {
@@ -1103,6 +1106,7 @@ import {
   getSimilarRequestJudge,
   registerSimilarRequestJudge,
 } from '../product/core/ports/SimilarRequestJudge.port.js';
+import { productCode } from '../product/core/site/code-guide.js';
 import { registerSiteEvents, SiteEvents } from '../product/core/site/site-events.js';
 import {
   getSiteQuestions,
@@ -1419,6 +1423,7 @@ import {
   TargetChatService,
 } from '../work-tracking/core/target-chat/TargetChatService.js';
 import { buildFormTarget, formTarget } from '../work-tracking/core/target-chat/targets/form.js';
+import { suggestFunctionalAreas } from '../work-tracking/core/work-items/aids/suggest-functional-areas.js';
 import { workItemAskFacts } from '../work-tracking/core/work-items/ask-facts.js';
 import { RecordedAuthorResolver } from '../work-tracking/core/work-items/authors.js';
 import {
@@ -1450,6 +1455,7 @@ import {
 } from '../work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemProposalsService } from '../work-tracking/core/work-items/proposals.js';
 import { RepositoryFunctionalAreasService } from '../work-tracking/core/work-items/repository-functional-areas.js';
+import { RequestCancellationService } from '../work-tracking/core/work-items/request-cancellation.js';
 import { RequestPlaceEvents } from '../work-tracking/core/work-items/request-place-events.js';
 import { WorkItemRequestReads } from '../work-tracking/core/work-items/request-reads.js';
 import { WorkItemRequestWrites } from '../work-tracking/core/work-items/request-writes.js';
@@ -1458,6 +1464,7 @@ import { workItemSubjectResolvers } from '../work-tracking/core/work-items/subje
 import { WorkItemChangeRequestsService } from '../work-tracking/core/work-items/work-item-change-requests.js';
 import { WorkItemCreatorService } from '../work-tracking/core/work-items/work-item-creator.js';
 import { WorkItemReaderService } from '../work-tracking/core/work-items/work-item-reader.js';
+import { WorkItemWaitsService } from '../work-tracking/core/work-items/work-item-waits.js';
 import { WorkItemsInFlightService } from '../work-tracking/core/work-items/work-items-in-flight.js';
 import { registerWorkActExecutors } from '../work-tracking/features/agent-interface/act-tools.js';
 import { registerWorkToolset } from '../work-tracking/features/agent-interface/mcp.routes.js';
@@ -1979,6 +1986,7 @@ function wireSettings(prisma: PrismaClient, log: ReturnType<typeof getLogger>): 
 
 export async function wireSharedPorts(
   processName: 'api' | 'worker' = 'api',
+  suggest: typeof suggestFunctionalAreas = suggestFunctionalAreas,
 ): Promise<SharedHandles> {
   const log = getLogger();
 
@@ -2941,6 +2949,7 @@ export async function wireSharedPorts(
     }),
   });
   customerReleases.registerSource(OPERATOR_RELEASE_SOURCE);
+  customerReleases.registerSource(GITHUB_RELEASE_SOURCE);
   registerCustomerReleases(customerReleases);
   registerCustomerReleaseAnswers(customerReleases);
   registerFinishedActivities(
@@ -3163,7 +3172,7 @@ export async function wireSharedPorts(
   const catalog = await getActivityCatalog().list({ limit: 500 });
   assertDeliverableRoster(catalog.data);
 
-  wireProduct(prisma, settings, publishedAreaRefresh);
+  wireProduct(prisma, settings, publishedAreaRefresh, suggest);
   return {
     prisma,
     database,
@@ -4424,6 +4433,8 @@ function wireAssist(prisma: PrismaClient): void {
   const service = new AskService({
     fullAccessDirectories: [env.SOURCE_ROOT, env.DATA_DIR],
     customerCode,
+    productCode: (customerId, productId) =>
+      productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId),
     store: getConversationStore,
     host: getSessionHost,
     access: getConversationAccess,
@@ -5245,8 +5256,10 @@ function repoRootResolver(prisma: PrismaClient): (repoId: string) => Promise<str
 }
 
 // One process with everything (scripts that run inside the api container).
-export async function wireInfrastructurePorts(): Promise<InfrastructureHandles> {
-  const shared = await wireSharedPorts();
+export async function wireInfrastructurePorts(
+  suggest?: typeof suggestFunctionalAreas,
+): Promise<InfrastructureHandles> {
+  const shared = await wireSharedPorts('api', suggest);
   const api = wireApiPorts(shared);
   return { ...shared, ...api };
 }
@@ -5386,6 +5399,7 @@ function wireProduct(
   prisma: PrismaClient,
   settings: SettingsHandles,
   publishedAreaRefresh: PublishedCodeMapRefreshEvents,
+  suggest: typeof suggestFunctionalAreas,
 ): void {
   registerOrgWrites(new PrismaOrgWrites(prisma));
   registerPersonPreferences(new PrismaPersonPreferences(prisma));
@@ -5495,6 +5509,7 @@ function wireProduct(
     new SiteRequests({
       requests: getRequestReads,
       progress: getRequestProgress,
+      waits: new WorkItemWaitsService(getDispatchStore),
       authors: getRecordedAuthors,
       org: getOrgDirectory(),
       areas,
@@ -5512,6 +5527,7 @@ function wireProduct(
   );
   registerSiteQuestions(
     new SiteQuestions({
+      receipts,
       requests: getSiteRequestsForWrites,
       intake: getIntakeActions,
       forwarded: getForwardedQuestionsForSite,
@@ -5523,6 +5539,10 @@ function wireProduct(
   );
   registerRequestSignals(
     new RequestPlaceEvents({
+      requestId: async (customerId, id) => {
+        const link = await links.getAreas(customerId, id);
+        return link?.requestId ?? id;
+      },
       store: getWorkItemStore,
       events: getPlaceEvents,
       workItemOfIntake: async (intakeId) => {
@@ -5537,6 +5557,9 @@ function wireProduct(
   registerSiteEvents(new SiteEvents({ feed: getPlaceEventFeed, org: getOrgDirectory }));
   registerSiteWrites(
     new SiteWrites({
+      links,
+      suggest,
+      receipts,
       org: getOrgDirectory,
       requests: getSiteRequestsForWrites,
       work: getProductWorkForSite,
@@ -5552,6 +5575,8 @@ function wireProduct(
   );
 
   const productWork = new ProductWorkService({
+    cancellation: new RequestCancellationService(),
+    orders: getWorkItemOrders,
     org: getOrgDirectory(),
     areas,
     links,

@@ -19,6 +19,7 @@ import type { Request, Response } from 'express';
 import { env } from '../../../env.js';
 import { refreshAreasForPush } from '../../../governance/core/code-map-driven-governance/functional-area-store.js';
 import { getLogger } from '../../../logger.js';
+import { githubDeployment } from '../../core/customer-releases/github-deployment.js';
 import { changeRequestForPush, reconcileChangeRequest } from '../../core/reconcile/index.js';
 
 interface PushPayload {
@@ -85,7 +86,7 @@ export async function githubWebhookHandler(req: Request, res: Response): Promise
 
   const event = req.header('x-github-event');
   const delivery = req.header('x-github-delivery') ?? null;
-  if (event !== 'push') {
+  if (event !== 'push' && event !== 'deployment_status') {
     // Acknowledge but ignore non-push events.
     res.status(204).end();
     return;
@@ -103,6 +104,11 @@ export async function githubWebhookHandler(req: Request, res: Response): Promise
     return;
   }
 
+  if (event === 'deployment_status') {
+    await githubDeployment(payload, env.GITHUB_RELEASE_TARGETS);
+    res.status(204).end();
+    return;
+  }
   const ref = payload.ref ?? '';
   // A push to a default branch may change the code map: refresh that
   // repository's functional areas at once rather than at the next interval.

@@ -3873,15 +3873,19 @@ model ProductFeatureWorkItem {
 
 // Product association survives an empty direct-area set; version fences the entire set.
 model ProductWorkItem {
-  workItemId String            @id @map("work_item_id") @db.Uuid
-  customerId String            @map("customer_id") @db.Uuid
-  productId  String            @map("product_id") @db.Uuid
-  projectId  String            @map("project_id") @db.Uuid
-  linkedAt   DateTime          @default(now()) @map("linked_at") @db.Timestamptz
-  by         String
-  version    Int               @default(1)
-  areas      ProductWorkArea[]
+  requestId    String            @map("request_id") @db.Uuid
+  requestTitle String?           @map("request_title")
+  requestText  String?           @map("request_text")
+  workItemId   String            @id @map("work_item_id") @db.Uuid
+  customerId   String            @map("customer_id") @db.Uuid
+  productId    String            @map("product_id") @db.Uuid
+  projectId    String            @map("project_id") @db.Uuid
+  linkedAt     DateTime          @default(now()) @map("linked_at") @db.Timestamptz
+  by           String
+  version      Int               @default(1)
+  areas        ProductWorkArea[]
 
+  @@unique([customerId, productId, requestId, projectId])
   @@unique([workItemId, customerId, productId])
   @@index([customerId, productId])
   @@map("work_items")

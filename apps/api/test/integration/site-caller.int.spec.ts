@@ -134,14 +134,14 @@ describe('a site person’s grants', () => {
   it('keeps only the grants under the site’s customer and reads them fresh', async () => {
     const f = await siteFixture();
     const both = await f.person('both@example.com', 'requester', {
-      kind: 'project',
-      id: projectId,
+      kind: 'product',
+      id: TEST_IDS.productId,
     });
     await f.people.give(both.id, 'product_owner', { kind: 'customer', id: f.other.customerId });
     await f.people.give(both.id, 'viewer', { kind: 'product', id: f.other.productId });
     const here = siteSubject(f.site.id, both.id);
     expect(at(await getGrants().read(here), 'work.view')).toEqual([
-      { kind: 'project', id: projectId },
+      { kind: 'product', id: TEST_IDS.productId },
     ]);
     expect(at(await getGrants().read(siteSubject(f.other.site.id, both.id)), 'work.view')).toEqual(
       expect.arrayContaining([
@@ -150,7 +150,7 @@ describe('a site person’s grants', () => {
       ]),
     );
     const held = await f.people.grantsFor(both.id);
-    const grant = held.find((g) => g.place.kind === 'project');
+    const grant = held.find((g) => g.place.kind === 'product' && g.place.id === productId);
     if (!grant) throw new Error('missing grant');
     await f.people.remove(grant.id);
     expect(at(await getGrants().read(here), 'work.view')).toEqual([]);
@@ -196,8 +196,8 @@ describe('the site place', () => {
         customerId,
         productId,
         canAnswer: expect.any(Function),
-        projectIds: [projectId],
-        named: true,
+        projectIds: null,
+        named: false,
       },
     });
     for (const named of [
@@ -213,20 +213,26 @@ describe('the site place', () => {
     }
   });
 
-  it('keeps a person with a role at one project to that project', async () => {
+  it('refuses project grants and authorizes the whole product', async () => {
     const f = await siteFixture();
-    const { id } = await f.person(email, 'viewer', { kind: 'project', id: projectId });
+    const { id } = await f.person(email, 'viewer', { kind: 'product', id: TEST_IDS.productId });
     expect(await place(f, id, { productId })).toEqual({
       status: 200,
       place: {
         customerId,
         productId,
         canAnswer: expect.any(Function),
-        projectIds: [projectId],
+        projectIds: null,
         named: false,
       },
     });
-    expect(await place(f, id, { productId, project: f.siblingProjectId })).toEqual({ status: 404 });
+    await expect(f.people.give(id, 'viewer', { kind: 'project', id: projectId })).rejects.toThrow(
+      'INVALID_GRANT',
+    );
+    expect(await place(f, id, { productId, project: f.siblingProjectId })).toMatchObject({
+      status: 200,
+      place: { projectIds: null },
+    });
     expect(await place(f, id, { productId: f.otherProductId })).toEqual({ status: 404 });
     expect(await place(f, id, { productId }, 'work.edit')).toEqual({ status: 403 });
     expect(await place(f, id, { productId, project: projectId }, 'work.edit')).toEqual({

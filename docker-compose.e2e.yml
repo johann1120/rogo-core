@@ -168,6 +168,7 @@ services:
       # this — the one time an env var was, this stack flipped onto a harness
       # it cannot reach and every live-workflow spec stalled to its timeout.
       ROGO_DEFAULT_HARNESS: ""
+      ROGO_ASK_MODEL: ""
       # No subscription agents on the hermetic pipeline, whatever the
       # developer's `.env` (which the base `env_file` passes through) says.
       ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
@@ -239,6 +240,7 @@ services:
       # this — the one time an env var was, this stack flipped onto a harness
       # it cannot reach and every live-workflow spec stalled to its timeout.
       ROGO_DEFAULT_HARNESS: ""
+      ROGO_ASK_MODEL: ""
       ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
 
   # The production build (`next start` on the built `.next` and the web's

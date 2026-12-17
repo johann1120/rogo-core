@@ -19,6 +19,7 @@ import type { ConversationView } from './Conversations.port.js';
 // One repository a purpose reads: at `branch` (else the repository's default branch), or at
 // `fallbackBranch` when `branch` is not there (a CR not yet pushed reads its target branch).
 export interface WorkspaceCheckoutNeed {
+  readonly guide?: string;
   readonly repositoryId: string;
   // An additional checkout of the same repository (e.g. a CR's feature and target branches).
   // Absent keeps the ordinary, first-per-repository checkout used by existing purposes.
@@ -64,6 +65,7 @@ export interface MountWorkspaceInput {
 }
 
 export interface MountedWorkspace {
+  readonly guide?: string;
   // The checked-out folders, one per repository; empty when nothing is mounted.
   readonly readDirs: string[];
   // The lines naming them for the system prompt; null when nothing is mounted.

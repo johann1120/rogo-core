@@ -4,9 +4,15 @@ import {
   siteEventsReplySchema,
   siteRequestQuestionsReplySchema,
   siteRequestReplySchema,
+  siteRequestsReplySchema,
 } from '@rogo/site-api';
 import request, { type Response } from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getFeatureLinkStore } from '../../src/product/core/ports/FeatureLinkStore.port.js';
+import { getProductWorkService } from '../../src/product/core/work/ProductWorkService.js';
+import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
+import { getForwardedQuestions } from '../../src/work-tracking/core/ports/ForwardedQuestions.port.js';
+import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
@@ -372,4 +378,81 @@ describe('questions for a product person', () => {
     ]);
     expect(refusal(other)).toMatchObject({ reason: 'stale_version' });
   });
+});
+
+it('groups ordered work, signals one request and resumes a shared answer after interruption', async () => {
+  const f = await siteFixture();
+  const ada = await f.person('ada@example.com', 'requester', { kind: 'product', id: productId });
+  const owner = await f.person('owner@example.com', 'product_owner');
+  const repository = await f.repository(f.siblingProjectId);
+  f.h.intake.checkouts.addRepository(repository, 'Second');
+  const start = await cursor(f, ada.headers);
+  const created = await getProductWorkService().create({
+    customerId,
+    productId,
+    projectId,
+    areaIds: [],
+    opId: randomUUID(),
+    by: { kind: 'person', sub: siteSubject(f.site.id, ada.id) },
+    draft: {
+      kind: 'request',
+      status: 'todo',
+      customerId,
+      clientId,
+      projectIds: [projectId],
+      title: 'Export invoices',
+      description: 'Export invoices monthly',
+      functionalAreas: [],
+    },
+    keepAttachmentIds: [],
+    parts: [
+      { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
+      {
+        projectId: f.siblingProjectId,
+        title: 'Show invoices',
+        text: 'Display',
+        functionalAreas: [],
+        after: [projectId],
+      },
+    ],
+  });
+  const links = await getFeatureLinkStore().ofProduct(customerId, productId);
+  const second = links.find((link) => link.projectId === f.siblingProjectId)?.workItemId;
+  if (!second) throw new Error('Missing second part');
+  const events = await eventsAfter(f, ada.headers, start);
+  expect(events.filter((event) => event.type === 'request.created')).toEqual([
+    { type: 'request.created', id: created.id },
+  ]);
+  expect(events.some((event) => 'id' in event && event.id === second)).toBe(false);
+  const list = await request(f.app).get(`${base}/requests`).set(ada.headers).expect(200);
+  expect(siteRequestsReplySchema.parse(list.body).data.requests).toMatchObject([
+    { id: created.id, title: 'Export invoices' },
+  ]);
+  const other = await workItem(f);
+  await request(f.app)
+    .put(`${base}/requests/${created.id}/after`)
+    .set(owner.headers)
+    .send({ opId: randomUUID(), afterId: other })
+    .expect(204);
+  const order = await getWorkItemStore().workItemOrder({ later: [created.id, second] });
+  expect(order.filter((row) => row.afterWorkItemId === other)).toHaveLength(2);
+  await forward(f, created.id);
+  await forward(f, second);
+  const batch = await questions(f, ada.headers, created.id);
+  expect(batch.questions).toHaveLength(1);
+  const questionId = batch.questions[0]?.id;
+  const submit = (choiceId: string) =>
+    answer(f, ada.headers, created.id, batch.version, [{ questionId, choiceId }]);
+  const port = getForwardedQuestions();
+  const write = port.answer.bind(port);
+  const spy = vi
+    .spyOn(port, 'answer')
+    .mockImplementationOnce(write)
+    .mockRejectedValueOnce(new Error('interrupted'));
+  expect((await submit('a')).status).toBe(503);
+  expect((await submit('b')).status).toBe(400);
+  expect((await submit('a')).status).toBe(200);
+  expect((await submit('a')).status).toBe(200);
+  expect(spy).toHaveBeenCalledTimes(3);
+  expect((await questions(f, ada.headers, created.id)).questions).toEqual([]);
 });

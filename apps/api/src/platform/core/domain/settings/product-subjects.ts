@@ -7,9 +7,9 @@ export const PRODUCT_AREA_SYNC_DEPTH = defineSetting({
   owner: 'product-subjects',
   kind: 'integer',
   description:
-    'Product area levels synchronized with repository functional areas. Roots are level 1. Increasing this requires all newly enforced areas to have published mappings.',
+    'Product area levels synchronized with repository functional areas. Zero disconnects all mappings. Roots are level 1. Increasing this requires all newly enforced areas to have published mappings.',
   default: 2,
-  min: 1,
+  min: 0,
   scopes: ['customer'],
   effect: 'live',
   ownWriter: true,

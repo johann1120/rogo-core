@@ -14,6 +14,7 @@ export interface RequestUpload {
 }
 
 export type RequestWriteRefusal =
+  | 'DELIVERY_STARTED'
   | 'INVALID_NOTE'
   | 'OPERATION_REUSED'
   | 'EMPTY_FILE'
@@ -33,7 +34,31 @@ export class RequestWriteRefused extends DomainError {
   }
 }
 
+export function requireEditableRequest(
+  customerId: string,
+  item: { customerId: string; status: string; kind: string } | undefined,
+  linked: boolean,
+): asserts item {
+  if (
+    item?.customerId !== customerId ||
+    item.status !== 'todo' ||
+    !['request', 'bug'].includes(item.kind) ||
+    linked
+  )
+    throw new RequestWriteRefused('DELIVERY_STARTED');
+}
+
+export interface RequestEdit {
+  customerId: string;
+  ids: readonly string[];
+  title: string;
+  text: string;
+  check: (timestamps: ReadonlyMap<string, string>) => void;
+}
+
 export interface RequestWrites {
+  edited(customerId: string, ids: string[]): Promise<void>;
+  edit(tx: unknown, edit: RequestEdit): Promise<void>;
   addNote(
     scope: RequestScope,
     id: string,

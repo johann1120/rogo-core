@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import pino from 'pino';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getAskService } from '../../src/agent-execution/core/assist/AskService.js';
 import { ConversationToolsetsService } from '../../src/agent-execution/core/conversations/toolsets.js';
+import { ConversationWorkspacesService } from '../../src/agent-execution/core/conversations/workspaces.js';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
 import { getConversationAccess } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
+import { registerConversationWorkspaces } from '../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
 import { getSessionHost } from '../../src/agent-execution/core/ports/SessionHost.port.js';
 import type { SessionEventBody } from '../../src/agent-execution/core/ports/session-tools.js';
 import { ASK_ACCESS } from '../../src/platform/core/domain/settings/ask.js';
@@ -91,6 +94,73 @@ async function setting(f: SiteFixture, key: string, value: number) {
 }
 
 describe('site conversations', () => {
+  it('guides only the mounted product repositories and refuses a revoked reopen', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com');
+    const grant = await f.people.give(ada.id, 'requester', { kind: 'product', id: productId });
+    const sibling = await f.repository(f.siblingProjectId);
+    const otherProject = randomUUID();
+    const project = f.h.store.projects.get(projectId);
+    if (!project) throw new Error('missing project');
+    f.h.store.projects.set(otherProject, {
+      ...project,
+      id: otherProject,
+      productId: f.otherProductId,
+    });
+    const excluded = await f.repository(otherProject, f.otherProductId);
+    const ids = [TEST_IDS.repositoryId, sibling];
+    for (const id of [...ids, excluded]) {
+      f.h.product.mapOverrides.set(id, {
+        status: 'ok',
+        headSha: 'abc',
+        messages: [],
+        areas: [
+          { id: 'payments', name: 'Payments', purpose: `Take payment ${id}`, parent: null },
+          { id: 'cards', name: 'Cards', purpose: 'Hidden child', parent: 'payments' },
+        ],
+      });
+    }
+    const pinned: string[] = [];
+    registerConversationWorkspaces(
+      new ConversationWorkspacesService({
+        store: getConversationStore,
+        logger: pino({ level: 'silent' }),
+        checkouts: {
+          pinBranch(repositoryId, branch) {
+            pinned.push(repositoryId);
+            return Promise.resolve({ sha: 'abcdef012', branch: branch ?? 'main', fellBack: false });
+          },
+          prepare(_id, pins) {
+            return Promise.resolve({
+              dirs: pins.map(({ repositoryId }) => ({
+                repositoryId,
+                name: repositoryId,
+                path: `/code/${repositoryId}`,
+              })),
+            });
+          },
+          release: () => Promise.resolve(),
+        },
+      }),
+    );
+    const shown = await opened(f, ada.headers);
+    const params = f.h.intake.sessions.lastOpen(keyOf(shown.id)).params;
+    expect(pinned.toSorted(byText)).toEqual(ids.toSorted(byText));
+    expect(params.additionalDirectories?.toSorted(byText)).toEqual(
+      ids.map((id) => `/code/${id}`).toSorted(byText),
+    );
+    expect(params.confineReads).toBe(true);
+    for (const id of ids) expect(params.systemPromptAppend).toContain(`Take payment ${id}`);
+    expect(params.systemPromptAppend).toContain('product_work_create');
+    expect(params.systemPromptAppend).not.toContain('Hidden child');
+    expect(params.systemPromptAppend).not.toContain(excluded);
+    await f.people.remove(grant.id);
+    await expect(getAskService().reopen(shown.id, 'again')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(pinned).toHaveLength(2);
+  });
+
   it('opens one on the product, stored with its site, owner and product, on the site policy', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'requester');
@@ -328,7 +398,10 @@ describe('site conversations', () => {
       'TOKEN',
       'cat .env',
       'claude',
-      '0.4',
+      '$0.40',
+      'costUsd',
+      'inputTokens',
+      'outputTokens',
       'exportOrders',
       'Read',
     ]) {
@@ -518,6 +591,73 @@ async function proposeRename(f: SiteFixture, who: { id: string; headers: Record<
 }
 
 describe('site conversations: proposals', () => {
+  it('applies an edit from conversation only after acceptance', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const path = `/site/v1/products/${productId}/requests`;
+    const made = await request(f.app)
+      .post(path)
+      .set(ada.headers)
+      .send({
+        opId: randomUUID(),
+        kind: 'request',
+        title: 'Export',
+        text: 'Export the list',
+        projectId,
+      })
+      .expect(201);
+    const { id, version } = (made.body as { data: { id: string; version: string } }).data;
+    const shown = await opened(f, ada.headers);
+    const tools = await mounted(shown.id, siteSubject(f.site.id, ada.id));
+    const edit = tools.toolsets
+      .flatMap((server) => server.tools)
+      .find((tool) => tool.name === 'product_work_edit');
+    if (!edit) throw new Error('edit missing');
+    expect(edit.inputSchema).not.toHaveProperty('customerId');
+    expect(edit.inputSchema).not.toHaveProperty('productId');
+    const call = edit.handler(
+      {
+        workItemId: id,
+        version,
+        opId: randomUUID(),
+        title: 'Export orders',
+        text: 'Export all orders',
+        areaIds: [],
+        reason: 'Include all orders.',
+      },
+      {
+        callId: randomUUID(),
+        emitEvent: (event: SessionEventBody) => {
+          void getSessionHost().emit(keyOf(shown.id), event);
+        },
+      } as never,
+    );
+    for (let i = 0; i < 50 && f.h.approvals.all().length === 0; i += 1) await settle();
+    const proposal = f.h.approvals.all().at(-1);
+    if (!proposal) throw new Error('no edit proposal: ' + JSON.stringify(await call));
+    const read = async () =>
+      (
+        await request(f.app)
+          .get(path + '/' + id)
+          .set(ada.headers)
+          .expect(200)
+      ).body as unknown;
+    expect(await read()).toMatchObject({ data: { title: 'Export' } });
+    await request(f.app)
+      .post(`${base()}/${shown.id}/proposals/${proposal.id}/accept`)
+      .set(ada.headers)
+      .expect(200);
+    await call;
+    expect(await read()).toMatchObject({
+      data: { title: 'Export orders', text: 'Export all orders' },
+    });
+    await request(f.app)
+      .post(`${base()}/${shown.id}/proposals/${proposal.id}/undo`)
+      .set(ada.headers)
+      .expect(200);
+    expect(await read()).toMatchObject({ data: { title: 'Export', text: 'Export the list' } });
+  });
+
   it('mounts the site list only, to its owner only', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'product_owner');
@@ -533,16 +673,16 @@ describe('site conversations: proposals', () => {
         'area_create',
         'area_rename',
         'area_reparent',
-        'idea_capture',
-        'idea_edit',
         'note_add',
         'product_work_create',
+        'product_work_edit',
         'site_areas',
         'site_place',
         'site_request',
         'site_request_progress',
         'site_requests',
         'site_show_image',
+        'site_show_comparison',
       ].toSorted(byText),
     );
     const peers = await mounted(shown.id, siteSubject(f.site.id, bob.id));
@@ -637,6 +777,43 @@ describe('site conversations: proposals', () => {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64',
   );
+
+  it('shows a bounded before and after comparison without exposing model output fields', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await opened(f, ada.headers);
+    const tools = await mounted(shown.id, siteSubject(f.site.id, ada.id));
+    const show = tools.toolsets
+      .flatMap((server) => server.tools)
+      .find((tool) => tool.name === 'site_show_comparison');
+    if (!show) throw new Error('no comparison');
+    const region = {
+      label: 'Header',
+      layout: 'row',
+      change: 'changed',
+      items: [{ label: 'Orders', type: 'heading', change: 'unchanged' }],
+    };
+    const view = {
+      title: 'Export from Orders',
+      why: 'Keep the action near the list',
+      surface: 'Orders',
+      before: [region],
+      after: [
+        {
+          ...region,
+          items: [...region.items, { label: 'Export', type: 'button', change: 'added' }],
+        },
+      ],
+    };
+    await expect(show.handler({ ...view, after: [] }, {} as never)).rejects.toThrow();
+    await show.handler({ ...view, html: 'internal markup' }, {} as never);
+    const turns = await events(f, ada.headers, shown.id);
+    expect(turns.events.find((turn) => turn['comparison'])).toMatchObject({
+      type: 'answer',
+      comparison: view,
+    });
+    expect(JSON.stringify(turns)).not.toContain('internal markup');
+  });
 
   it('shows an image from the code it reads: its own event, served to its person only', async () => {
     const f = await setup();

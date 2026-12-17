@@ -97,6 +97,30 @@ export function describeAreaMappingsContract(
         h.mappings.selectRepositories({ ...write, opId: randomUUID(), repositoryIds: [] }),
       ).rejects.toMatchObject({ code: 'SYNC_CONFLICT' });
     });
+    it('clears only the customer mappings and retains the areas and repository selections', async () => {
+      const h = factory();
+      const first = input(),
+        second = input();
+      for (const write of [first, second]) {
+        const repositoryId = randomUUID();
+        await h.mappings.selectRepositories({ ...write, repositoryIds: [repositoryId] });
+        const area = await h.areas.create({ ...write, opId: randomUUID(), title: 'A' });
+        await h.mappings.record({
+          ...write,
+          opId: randomUUID(),
+          repositoryId,
+          areaId: area.id,
+          functionalAreaId: 'payments',
+          revision: 'sha',
+        });
+      }
+      await h.mappings.clearCustomer(first.customerId);
+      await h.mappings.clearCustomer(first.customerId);
+      expect(await h.mappings.list(first)).toEqual([]);
+      expect(await h.mappings.list(second)).toHaveLength(1);
+      expect(await h.mappings.repositories(first)).toHaveLength(1);
+      expect(await h.areas.ofProduct(first.customerId, first.productId)).toHaveLength(1);
+    });
     it('refuses foreign areas, products, unselected repositories and unpublished identities', async () => {
       const h = factory(),
         write = input(),

@@ -107,6 +107,7 @@ x-api-env: &api-env
   LLM_E2E: "${LLM_E2E:-false}"
   # GitHub webhook signing secret. Dev default enables the endpoint locally;
   # set a real value in .env / prod. Empty would disable the endpoint (501).
+  GITHUB_RELEASE_TARGETS: "${GITHUB_RELEASE_TARGETS:-}"
   GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-dev-webhook-secret}"
   # Reconciler sweep (webhook safety net). Dev default every 5 min for
   # pending interactive tickets older than 10 min. 0 interval disables it.

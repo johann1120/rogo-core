@@ -441,3 +441,19 @@ describe('withoutCodeBlocks', () => {
     expect(withoutCodeBlocks('Plain `inline` words.')).toBe('Plain `inline` words.');
   });
 });
+
+it('shows the order of proposed parts without exposing their project ids', () => {
+  const result = sent([
+    card('product_work_create', {
+      draft: { kind: 'request', title: 'Export' },
+      parts: [
+        { projectId: 'private-api', title: 'Collect', after: [] },
+        { projectId: 'private-web', title: 'Display', after: ['private-api'] },
+      ],
+    }),
+  ]);
+  expect(result[0]).toMatchObject({
+    summary: 'Create the request “Export” · “Collect” · “Display” waits for “Collect”',
+  });
+  expect(JSON.stringify(result)).not.toContain('private-');
+});

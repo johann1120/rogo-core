@@ -222,7 +222,10 @@ const RIG_MODEL_STEPS: ReadonlySet<string> = new Set([
   'ask',
 ]);
 
-export function globalDefaultPolicy(defaultHarness: 'dsh' | null): GlobalDefaultPolicy {
+export function globalDefaultPolicy(
+  defaultHarness: 'dsh' | null,
+  askModel?: string,
+): GlobalDefaultPolicy {
   const realRig = defaultHarness !== null;
   const headless: HeadlessDefault | null =
     defaultHarness === 'dsh'
@@ -234,6 +237,8 @@ export function globalDefaultPolicy(defaultHarness: 'dsh' | null): GlobalDefault
 
   const defaultAgentFor = (activityType: string): string => {
     if (SYSTEM_ACTIVITIES.includes(activityType)) return CATALOG_AGENT_IDS.system;
+    if (askModel?.trim() === 'agent/ask' && activityType === 'ask')
+      return CATALOG_AGENT_IDS.gptChain;
     if (!realRig) return CATALOG_AGENT_IDS.nullAgent;
     // Someone tries the deployed preview and says whether it works. A model
     // cannot, and the one that pretended to approved CR-8 in three minutes.

@@ -198,7 +198,7 @@ async function seedAll(production: boolean): Promise<void> {
   // exists; never changes one that does.
   // eslint-disable-next-line security/detect-object-injection -- a literal constant
   const raw = process.env[DEFAULT_HARNESS_VAR];
-  const policy = globalDefaultPolicy(readDefaultHarness(raw));
+  const policy = globalDefaultPolicy(readDefaultHarness(raw), process.env['ROGO_ASK_MODEL']);
   const { realRig, headless, defaultAgentFor } = policy;
   // Live types only: a dead one gets no assignment (`ensureGlobalDefaults`).
   let { filled, kept } = await ensureGlobalDefaults(db, ACTIVITIES, defaultAgentFor);

@@ -1,6 +1,6 @@
 import type { SiteStation, SiteStatus, SiteWorkflow } from '@rogo/site-api';
 
-export interface ProgressRequest {
+export interface ProgressPart {
   id: string;
   kind: 'request' | 'bug' | 'idea';
   state: 'todo' | 'in_progress' | 'done' | 'canceled' | null;
@@ -8,6 +8,11 @@ export interface ProgressRequest {
   changedAt: string;
   changeRequestIds: readonly string[];
   question?: 'you' | 'delivery';
+  waits?: readonly { workItemId: string; state: 'waiting' | 'merged' | 'ended' }[];
+}
+
+export interface ProgressRequest extends ProgressPart {
+  parts?: readonly ProgressPart[];
 }
 
 export interface RequestProgress {

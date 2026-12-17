@@ -4,6 +4,7 @@ import { AttachmentRefusedError, type Attachments } from '../ports/Attachments.p
 import type { RecordedAuthors } from '../ports/RecordedAuthors.port.js';
 import type { RequestFile, RequestNote, RequestScope } from '../ports/RequestReads.port.js';
 import {
+  type RequestEdit,
   type RequestNoteInput,
   type RequestUpload,
   type RequestWriteRefusal,
@@ -17,7 +18,7 @@ import type { IWorkItemStore } from './ports/WorkItemStore.port.js';
 import { siteKindOf } from './site-kinds.js';
 
 interface Deps {
-  store: () => Pick<IWorkItemStore, 'findById'>;
+  store: () => Pick<IWorkItemStore, 'findById' | 'editRequest'>;
   notes: () => IWorkItemNoteStore;
   attachments: () => Pick<Attachments, 'upload' | 'link' | 'ofOwner'>;
   authors: () => RecordedAuthors;
@@ -54,6 +55,14 @@ async function refusing<T>(act: () => Promise<T>): Promise<T> {
 
 export class WorkItemRequestWrites implements RequestWrites {
   constructor(private readonly deps: Deps) {}
+
+  async edited(customerId: string, ids: string[]) {
+    await Promise.all(ids.map((id) => this.deps.changed(customerId, id)));
+  }
+
+  edit(tx: unknown, edit: RequestEdit) {
+    return this.deps.store().editRequest(tx, edit);
+  }
 
   private async visible(scope: RequestScope, id: string): Promise<boolean> {
     const item = await this.deps.store().findById(scope.customerId, id);

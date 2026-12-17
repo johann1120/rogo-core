@@ -175,17 +175,20 @@ describe('GET /site/v1/products/{id}/areas', () => {
     expect(await read(f, headers)).toHaveLength(5);
   });
 
-  it('narrows a named project, and a person at one project, to that project’s areas', async () => {
+  it('returns the product tree even for a legacy project query', async () => {
     const f = await siteFixture();
     const s = await seed(f);
     const all = await f.person('all@example.com', 'viewer');
-    const one = await f.person('one@example.com', 'viewer', { kind: 'project', id: projectId });
-    const mine = [s.payments.id, s.refunds.id, s.partial.id].toSorted(byText);
+    const one = await f.person('one@example.com', 'viewer', {
+      kind: 'product',
+      id: TEST_IDS.productId,
+    });
+    const mine = [s.search.id, s.payments.id, s.refunds.id, s.partial.id].toSorted(byText);
     expect(ids(await read(f, all.headers, projectId))).toEqual(mine);
-    expect(ids(await read(f, all.headers, f.siblingProjectId))).toEqual([s.search.id]);
+    expect(ids(await read(f, all.headers, f.siblingProjectId))).toEqual(mine);
     expect(ids(await read(f, one.headers))).toEqual(mine);
     expect(ids(await read(f, one.headers, projectId))).toEqual(mine);
-    await request(f.app).get(path(productId, f.siblingProjectId)).set(one.headers).expect(404);
+    await request(f.app).get(path(productId, f.siblingProjectId)).set(one.headers).expect(200);
   });
 
   it('answers not found outside the person’s places and another customer’s product', async () => {

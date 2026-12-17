@@ -439,6 +439,7 @@ const argumentAliases = new Map([
 ]);
 
 export function subjectArgument(path: string): string {
+  if (path === 'parts[].after[]') return 'projectId';
   const key = path.split('.').at(-1)?.replace(/\[\]$/, '') ?? path;
   return argumentAliases.get(key) ?? key;
 }
@@ -454,6 +455,9 @@ const productLinks = [
   'keepAttachmentIds[]',
   'mapping.repositoryId',
   'newFunctionalArea.repositoryId',
+  'parts[].projectId',
+  'parts[].after[]',
+  'parts[].functionalAreas[].repositoryId',
   'draft.projectIds[]',
   'draft.attachmentIds[]',
   'draft.functionalAreas[].repositoryId',
@@ -477,6 +481,7 @@ const productWrites: Record<keyof typeof PRODUCT_ACT_INPUTS, Permission> = {
   area_archive: 'work.manage',
   area_delete: 'work.manage',
   product_repositories_select: 'work.manage',
+  product_work_edit: 'work.edit',
   product_work_create: 'work.edit',
   work_item_areas_set: 'work.manage',
   project_create: 'customer.admin',

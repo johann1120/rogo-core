@@ -19,6 +19,13 @@ if (
 )
   throw new Error('Use a seeded rogo_site_local_* database in Core local on port 19303.');
 
+const hosted = process.env['SITE_LOCAL_HOST'];
+if (hosted && !/^[a-z]+[.]invalid$/.test(hosted))
+  throw new Error('Use an isolated .invalid hostname');
+const realModel = process.env['SITE_LOCAL_REAL_MODEL'] === '1';
+if (realModel && !process.env['CLAUDE_CODE_OAUTH_TOKEN'])
+  throw new Error('The real site fixture needs a Claude Code subscription login.');
+
 process.umask(0o077);
 const dir = await fs.mkdtemp(path.join(tmpdir(), 'site-'));
 const file = (name: string) => path.join(dir, name);
@@ -26,13 +33,13 @@ const operator = 'auth0|site-local';
 const settings = {
   ROGO_GRANTS: 'stored',
   ROGO_ALL_ACCESS_SUBJECTS: operator,
-  SITE_PORT: '19313',
+  SITE_PORT: process.env['SITE_LOCAL_PORT'] ?? '19313',
   SITE_HOST: '127.0.0.1',
   SITE_TLS_CERT_FILE: file('server.crt'),
   SITE_TLS_KEY_FILE: file('server.key'),
   SITE_TLS_CA_FILE: file('ca.crt'),
   SITE_ACCESS_KEYS_FILE: file('public.json'),
-  AGENT_SESSION_SCRIPTED: 'true',
+  AGENT_SESSION_SCRIPTED: realModel ? 'false' : 'true',
   DATA_DIR: dir,
   SOURCE_ROOT: file('source'),
   TEMPORAL_TASK_QUEUE: 'rogo-site-local',
@@ -43,6 +50,7 @@ execFileSync('/bin/bash', [path.join(import.meta.dirname, 'make-fixture-repo.sh'
   stdio: 'pipe',
 });
 
+await fs.cp(file('fixtures/sample-repo.git'), file('fixtures/display.git'), { recursive: true });
 const openssl = (...args: string[]) =>
   execFileSync('/usr/bin/openssl', args, { cwd: dir, stdio: 'pipe' });
 async function prepareFiles(storage: Pick<typeof fs, 'writeFile' | 'mkdir'>) {
@@ -69,10 +77,10 @@ async function prepareFiles(storage: Pick<typeof fs, 'writeFile' | 'mkdir'>) {
     '-out',
     'ca.crt',
   );
-  for (const name of ['server', 'client']) {
+  for (const name of ['server', 'client', 'unknown', 'rotated']) {
     const extensions =
       name === 'server'
-        ? 'extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1'
+        ? 'extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:host.docker.internal'
         : 'extendedKeyUsage=clientAuth';
     await put(`${name}.ext`, extensions);
     openssl(
@@ -113,7 +121,7 @@ async function prepareFiles(storage: Pick<typeof fs, 'writeFile' | 'mkdir'>) {
   );
   const token = async (role: string, email: string, audience: string) => {
     const now = Math.floor(Date.now() / 1000);
-    const jwt = await new SignJWT({ email })
+    const jwt = await new SignJWT(role === 'missing' ? {} : { email })
       .setIssuer(accessIssuer('site-local'))
       .setAudience(audience)
       .setSubject(randomUUID())
@@ -123,28 +131,18 @@ async function prepareFiles(storage: Pick<typeof fs, 'writeFile' | 'mkdir'>) {
       .sign(key.privateKey);
     await put(`${role}.jwt`, jwt);
   };
-  const script = async (customerId: string, ideaId: string) => {
+  const script = async (input: Record<string, unknown>) => {
     const turns = [
       { on: 'open', steps: [{ say: 'How can I help with the product?' }] },
       {
         on: 'message',
         steps: [
           {
-            say: 'I can rename the preview idea to make the phone layout clear.',
+            say: 'I can calculate monthly totals first and then show the statement.',
             chunks: 3,
             ms: 150,
           },
-          {
-            tool: 'mcp__product__idea_edit',
-            input: {
-              customerId,
-              opId: randomUUID(),
-              ideaId,
-              baseVersion: 1,
-              title: 'Preview cards at phone width',
-              reason: 'Make the annual rate readable on a phone.',
-            },
-          },
+          { tool: 'mcp__product__product_work_create', input },
         ],
       },
     ];
@@ -167,7 +165,16 @@ const { registerSimilarRequestJudge } = await import(
 );
 const { startSiteListener } = await import('../src/platform/infrastructure/site/site-listener.js');
 const { buildSiteApp } = await import('../src/server.js');
-const { prisma: db } = await wireInfrastructurePorts();
+const { getProductWorkService } = await import('../src/product/core/work/ProductWorkService.js');
+const choices = new Map<string, string>();
+const { prisma: db } = await wireInfrastructurePorts((draft) => {
+  const repositoryId = draft.projectIds.map((id) => choices.get(id)).find((id) => id !== undefined);
+  return Promise.resolve(
+    repositoryId
+      ? [{ repositoryId, functionalAreaId: 'arithmetic', reason: 'Calculate amounts' }]
+      : [],
+  );
+});
 const { registerHeadlessIntakeLauncher } = await import(
   '../src/change-requests/core/cr-intake/ports/HeadlessIntakeLauncher.port.js'
 );
@@ -205,8 +212,9 @@ registerSimilarRequestJudge({
 });
 const people = getPeopleStore();
 await people.bootstrap([operator]);
+const customerName = process.env['SITE_LOCAL_CUSTOMER'] ?? 'Example cards';
 const client = await db.client.create({ data: { name: 'Local studio' } });
-const customer = await db.customer.create({ data: { clientId: client.id, name: 'Example cards' } });
+const customer = await db.customer.create({ data: { clientId: client.id, name: customerName } });
 const customerId = customer.id;
 const cert = await openAsBlob(file('client.crt'));
 const site = await getSiteStore().add({
@@ -214,9 +222,15 @@ const site = await getSiteStore().add({
   certificate: new X509Certificate(await cert.text()).fingerprint256,
   accessTeam: 'site-local',
   accessAudience: randomUUID(),
-  name: 'Example cards',
-  link: 'https://local.invalid',
+  name: customerName,
+  link: `https://${hosted ?? 'local.invalid'}`,
 });
+const { getAreaSynchronizationService } = await import(
+  '../src/product/core/areas/AreaSynchronizationService.js'
+);
+await getAreaSynchronizationService()
+  .settingWriter()
+  .set({ level: 'customer', id: customerId }, 0, operator);
 await db.activityAgent.create({
   data: {
     activityType: 'assist',
@@ -235,6 +249,7 @@ const enrolled = await Promise.all(
     });
     await files.token(role, email, site.accessAudience);
     if (role === 'requester') {
+      await files.token('missing', email, site.accessAudience);
       await files.token('expired', email, site.accessAudience);
       await files.token('foreign', email, randomUUID());
     }
@@ -265,7 +280,11 @@ let count = 0;
 async function seed() {
   count += 1;
   const { id: productId } = await db.product.create({
-    data: { customerId, name: `Visuals ${String(count)}` },
+    data: {
+      customerId,
+      name:
+        (count === 1 ? process.env['SITE_LOCAL_PRODUCT'] : undefined) ?? `Visuals ${String(count)}`,
+    },
   });
   const scope = { customerId, productId };
   const place = { ...scope, projectIds: null };
@@ -278,31 +297,65 @@ async function seed() {
       repoUrl: `file://${file('fixtures/sample-repo.git')}`,
     },
   });
+  const display = await db.repository.create({
+    data: {
+      projectId: other.id,
+      name: 'display',
+      repoUrl: 'file://' + file('fixtures/display.git'),
+    },
+  });
+  await db.productRepository.create({ data: { ...scope, repositoryId: display.id } });
   const repositoryId = repository.id;
+  choices.set(project.id, repositoryId);
   await db.productRepository.create({ data: { ...scope, repositoryId } });
-  const add = async (title: string, parentId: string | null, functionalAreaId?: string) => {
+  const add = async (title: string, parentId: string | null) => {
     const area = await db.productArea.create({ data: { ...scope, title, parentId } });
-    if (functionalAreaId)
-      await db.productAreaMapping.create({
-        data: {
-          ...scope,
-          repositoryId,
-          areaId: area.id,
-          functionalAreaId,
-          revision: 'local',
-        },
-      });
     return area.id;
   };
-  const root = await add('Product views', null, 'sample-app');
-  const area = await add('Cards', root, 'arithmetic');
-  const destination = await add('Labels', root, 'reliability');
+  const root = await add('Product views', null);
+  const area = await add('Cards', root);
+  const destination = await add('Labels', root);
   await add('Card layout', area);
-  const idea = await db.productIdea.create({
-    data: { ...scope, projectId: project.id, title: 'Preview cards', createdBy: writer.actor.sub },
-  });
-  await files.script(customerId, idea.id);
   for (const { id, role } of enrolled) await assign(id, productId, role);
+  const command = {
+    customerId,
+    productId,
+    projectId: project.id,
+    areaIds: [area],
+    keepAttachmentIds: [],
+    opId: randomUUID(),
+    draft: {
+      clientId: client.id,
+      customerId,
+      kind: 'request' as const,
+      status: 'todo' as const,
+      title: 'Export monthly statements',
+      description: 'Download monthly statements.',
+      projectIds: [project.id],
+      functionalAreas: [],
+    },
+    parts: [
+      {
+        projectId: project.id,
+        title: 'Calculate monthly totals',
+        text: 'Collect the totals',
+        after: [],
+        functionalAreas: [],
+      },
+      {
+        projectId: other.id,
+        title: 'Download a statement',
+        text: 'Show the statement',
+        after: [project.id],
+        functionalAreas: [],
+      },
+    ],
+  };
+  if (!realModel) await files.script({ ...command, opId: randomUUID() });
+  const multipart = await getProductWorkService().create({
+    ...command,
+    by: { kind: 'person', sub: writer.actor.sub },
+  });
   const create = async (title: string) => {
     const made = await getSiteWrites().createRequest(place, writer, {
       opId: randomUUID(),
@@ -341,6 +394,7 @@ async function seed() {
   );
   const ids = {
     product: productId,
+    multipart: multipart.id,
     project: project.id,
     otherProject: other.id,
     request,
@@ -353,13 +407,191 @@ async function seed() {
     nearby: await create('Card details'),
     missing: randomUUID(),
   };
-  return { ids, place };
+  return { ids, place, repositoryId, changeRequestId: '' };
 }
+async function completeChange(workItemId: string, title: string) {
+  const { getChangeRequestService } = await import(
+    '../src/change-requests/core/ports/ChangeRequestService.port.js'
+  );
+  const { getWorkItemStore } = await import(
+    '../src/work-tracking/core/work-items/ports/WorkItemStore.port.js'
+  );
+  const { createCrState } = await import('../src/change-requests/core/state/create.js');
+  const { getCrStateProjection } = await import(
+    '../src/change-requests/core/ports/CrStateProjection.port.js'
+  );
+  const { repositoryId } = active;
+  const change = await getChangeRequestService().create(
+    {
+      repositoryId,
+      title,
+      requirements: title,
+    },
+    operator,
+  );
+  await getWorkItemStore().link(workItemId, {
+    changeRequestId: change.id,
+    repositoryId,
+    covers: [],
+    after: [],
+    source: { feature: 'site-local', id: null },
+  });
+  const { clearFor } = await import('../src/change-requests/core/state/clear.js');
+  const { getWorkflowDefinitionService } = await import(
+    '../src/change-requests/core/ports/WorkflowDefinitionService.port.js'
+  );
+  const { hashDefinitions } = await import(
+    '../src/change-requests/core/domain/definition-snapshot.js'
+  );
+  const definitions = getWorkflowDefinitionService();
+  const snapshot = {
+    cr: await definitions.resolveDefault('cr'),
+    phase: await definitions.resolveDefault('phase'),
+  };
+  const definitionHash = hashDefinitions(snapshot);
+  await getChangeRequestService().recordDefinition(change.id, {
+    ...snapshot,
+    hash: definitionHash,
+  });
+  const { state } = clearFor(createCrState({ crId: change.id, definitionHash }), {
+    kind: 'terminal',
+    outcome: 'completed',
+    at: new Date().toISOString(),
+  });
+  await getCrStateProjection().project(state, change.id);
+  getInFlightService().invalidate(customerId);
+  return change.id;
+}
+async function progressCases() {
+  const { getCrStore } = await import('../src/change-requests/core/ports/CrStore.port.js');
+  const { getWorkItemStore } = await import(
+    '../src/work-tracking/core/work-items/ports/WorkItemStore.port.js'
+  );
+  const { getFinishedActivities, registerFinishedActivities } = await import(
+    '../src/change-requests/core/ports/FinishedActivities.port.js'
+  );
+  const { activeMatch, pastMatch, nearby, request } = active.ids;
+  const parallel = await completeChange(activeMatch, 'Check design and preview');
+  const correction = await completeChange(pastMatch, 'Correct the preview');
+  const missing = await completeChange(nearby, 'Missing updates');
+  const done = await completeChange(request, 'Ready for release');
+  const attempts = getCrStore().attempts;
+  const base = Date.now() - 60_000;
+  async function record(
+    changeRequestId: string,
+    activityType: string,
+    offset: number,
+    status = 'success',
+  ) {
+    const id = randomUUID();
+    await attempts.start({
+      id,
+      changeRequestId,
+      activityType,
+      phaseId: null,
+      agentId: CATALOG_AGENT_IDS.runConversation,
+      attemptNumber: 1,
+      inputData: {},
+      correlationId: changeRequestId,
+      headAtStart: null,
+      deploySha: null,
+      taskQueue: null,
+      startedAt: new Date(base + offset),
+      placement: null,
+      retry: false,
+      placeOnRetry: false,
+    });
+    await attempts.update(id, { status, completedAt: new Date(base + offset + 10_000) });
+  }
+  await record(parallel, 'local_verification', 0);
+  await record(parallel, 'cr_reviewer', 1000);
+  await record(correction, 'cr_reviewer', 0, 'failed');
+  await record(correction, 'developer', 15_000);
+  await record(correction, 'local_verification', 30_000);
+  await record(done, 'integration_review', 0);
+  const store = getWorkItemStore();
+  const item = await store.findById(customerId, request);
+  if (!item) throw new Error('Missing release fixture');
+  await store.setStatus(
+    customerId,
+    request,
+    { status: 'done', cancelReason: null, duplicateOfId: null },
+    item.updatedAt,
+  );
+  const reader = getFinishedActivities();
+  const actual = await reader.of([parallel, correction, done]);
+  const sequence = (id: string) =>
+    actual.get(id)?.activities.map((a) => [a.activityType, a.outcome]);
+  getLogger().info(
+    { parallel: sequence(parallel), correction: sequence(correction), done: sequence(done) },
+    'site_local.delivery',
+  );
+  registerFinishedActivities({
+    async of(ids) {
+      const result = await reader.of(ids);
+      result.delete(missing);
+      return result;
+    },
+  });
+  getInFlightService().invalidate(customerId);
+  return () => {
+    registerFinishedActivities(reader);
+  };
+}
+let restoreReader: (() => void) | undefined;
 let active = await seed();
 async function control(cmd: string) {
   switch (cmd) {
+    case 'complete': {
+      active.changeRequestId = await completeChange(
+        active.ids.multipart,
+        'Calculate monthly totals',
+      );
+      break;
+    }
+    case 'merge': {
+      const { getDispatchStore } = await import('../src/dispatch/core/ports/DispatchStore.port.js');
+      await getDispatchStore().recordMergeSeen({
+        customerId,
+        changeRequestId: active.changeRequestId,
+        sha: 'a'.repeat(40),
+      });
+      getInFlightService().invalidate(customerId);
+      break;
+    }
+    case 'progress': {
+      restoreReader ??= await progressCases();
+      break;
+    }
     case 'reset': {
+      restoreReader?.();
+      restoreReader = undefined;
       active = await seed();
+      break;
+    }
+    case 'rotate-client': {
+      const { certificateFingerprint } = await import(
+        '../src/organization/core/ports/SiteStore.port.js'
+      );
+      const rotated = await openAsBlob(file('rotated.crt'));
+      const next = new X509Certificate(await rotated.text());
+      await db.site.update({
+        where: { id: site.id },
+        data: { certificate: certificateFingerprint(next.fingerprint256) },
+      });
+      break;
+    }
+    case 'reassign-email': {
+      const from = { provider: 'cloudflare', subject: `requester-${site.id}@example.invalid` };
+      await people.replaceIdentity(personId, from, {
+        ...from,
+        subject: `former-${site.id}@example.invalid`,
+      });
+      await people.create({ name: 'New owner', identities: [from] });
+      break;
+    }
+    case 'remove-access': {
+      for (const grant of await people.grantsFor(personId)) await people.remove(grant.id);
       break;
     }
     case 'revoke': {
@@ -398,7 +630,7 @@ startSiteListener(env, buildSiteApp, () => {
   getLogger().info(
     {
       ...settings,
-      CORE_API_URL: 'https://127.0.0.1:19313',
+      CORE_API_URL: `https://127.0.0.1:${settings.SITE_PORT}`,
       CORE_CLIENT_CERT_FILE: file('client.crt'),
       CORE_CLIENT_KEY_FILE: file('client.key'),
       CORE_CA_FILE: file('ca.crt'),

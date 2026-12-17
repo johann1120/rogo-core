@@ -6,6 +6,7 @@ export interface FeatureLinkWrite extends ProductWrite {
   baseVersion: number;
 }
 export interface ProductAreaLinkWrite extends ProductWrite {
+  request?: { id: string; title: string; text: string };
   context?: unknown;
   workItemId: string;
   productId: string;
@@ -13,7 +14,19 @@ export interface ProductAreaLinkWrite extends ProductWrite {
   areaIds: string[];
   baseVersion: number;
 }
+export interface RequestChange extends ProductWrite {
+  productId: string;
+  requestId: string;
+  title: string;
+  text: string;
+  areaIds: string[];
+  version: string;
+}
+
+export type EditMembers = (tx: unknown, links: ProductWorkLink[]) => Promise<void>;
+
 export interface IFeatureLinkStore {
+  editRequest(input: RequestChange, edit: EditMembers): Promise<string[]>;
   getAreas(customerId: string, workItemId: string): Promise<ProductWorkLink | null>;
   ofProduct(customerId: string, productId: string): Promise<ProductWorkLink[]>;
   replaceAreas(input: ProductAreaLinkWrite): Promise<ProductWorkLink>;

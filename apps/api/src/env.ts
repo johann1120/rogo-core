@@ -238,6 +238,7 @@ const envSchema = z
     // raw body, X-Hub-Signature-256). Optional — when unset, the webhook
     // endpoint returns 501 (feature off). Set the same value on the GitHub App
     // webhook config.
+    GITHUB_RELEASE_TARGETS: z.string().optional(),
     GITHUB_WEBHOOK_SECRET: z.string().min(1).optional(),
     // Reconcile timer (git-derived done-ness): every pending step is
     // re-evaluated at its CR branch head this often. REQUIRED and positive —

@@ -30,7 +30,10 @@ import {
   resetCustomerReleases,
 } from '../../src/change-requests/core/customer-releases/CustomerReleases.js';
 import { PipelineChangeMerges } from '../../src/change-requests/core/customer-releases/pipeline-change-merges.js';
-import { OPERATOR_RELEASE_SOURCE } from '../../src/change-requests/core/customer-releases/sources.js';
+import {
+  GITHUB_RELEASE_SOURCE,
+  OPERATOR_RELEASE_SOURCE,
+} from '../../src/change-requests/core/customer-releases/sources.js';
 import { FakePipelineFacts } from '../../src/change-requests/core/pipeline/in-flight/__fakes__/FakePipelineFacts.js';
 import { PipelineFinishedActivities } from '../../src/change-requests/core/pipeline/in-flight/finished-activities.js';
 import { FakeCustomerReleaseStore } from '../../src/change-requests/core/ports/__fakes__/FakeCustomerReleaseStore.js';
@@ -118,6 +121,8 @@ import {
   resetSiteSettingsStore,
 } from '../../src/platform/core/ports/SiteSettingsStore.port.js';
 import { productAskStarts } from '../../src/product/core/assist-starts/subjects.js';
+import { getFeatureLinkStore } from '../../src/product/core/ports/FeatureLinkStore.port.js';
+import { productCode } from '../../src/product/core/site/code-guide.js';
 import { productSubjectResolvers } from '../../src/product/core/subject-customers.js';
 import {
   registerProductActExecutors,
@@ -891,6 +896,7 @@ import {
   resetChatTargets,
 } from '../../src/work-tracking/core/ports/ChatTargets.port.js';
 import {
+  getRepositoryFunctionalAreas,
   registerRepositoryFunctionalAreas,
   resetRepositoryFunctionalAreas,
 } from '../../src/work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
@@ -1497,6 +1503,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     getRequestSignals().subject(signal.customerId, signal.subject, signal.created === true);
   registerRequestSignals(
     new RequestPlaceEvents({
+      requestId: async (customerId, id) =>
+        (await getFeatureLinkStore().getAreas(customerId, id))?.requestId ?? id,
       store: () => workItems,
       events: getPlaceEvents,
       workItemOfIntake: async (intakeId) => {
@@ -1666,6 +1674,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     }),
   });
   customerReleases.registerSource(OPERATOR_RELEASE_SOURCE);
+  customerReleases.registerSource(GITHUB_RELEASE_SOURCE);
   registerCustomerReleases(customerReleases);
   registerCustomerReleaseAnswers(customerReleases);
   // `recover_cr`'s operation and the worker restart request it records (plan 4.4).
@@ -1899,6 +1908,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     }),
   ]);
   const ask = new AskService({
+    productCode: (customerId, productId) =>
+      productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId),
     store: getConversationStore,
     host: () => intake.sessions,
     access: getConversationAccess,

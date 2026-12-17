@@ -162,6 +162,7 @@ export function registerProductToolset() {
   const tools = [
     ...reads(),
     ...acts.map((entry) => {
+      if (entry.tool.name === 'product_work_edit') return { ...entry.tool, siteOnly: true };
       if (entry.tool.name === 'idea_capture')
         return { ...entry.tool, capture: { destinations: ideaCaptureDestinations } };
       if (entry.tool.name === 'note_add')

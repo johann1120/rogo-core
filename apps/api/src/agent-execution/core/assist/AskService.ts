@@ -103,6 +103,7 @@ export interface AskServiceDeps {
   // The customer's code every Ask reads besides its kind's (`askCodeOf` in the composition root):
   // each repository at its default branch, and its change requests' live worktrees. Absent: the
   // kind's code alone.
+  productCode?: (customerId: string, productId: string) => Promise<WorkspaceNeed[]>;
   customerCode?: (customerId: string) => Promise<WorkspaceNeed[]>;
   agentFor: (customerId: string) => Promise<string | null>;
   agentOf: (agentId: string) => Promise<Agent | null>;
@@ -319,6 +320,14 @@ export class AskService {
     const ref = askRefOf(conv.ref);
     const kind = ref === null ? undefined : this.deps.starts.get(ref.kind);
     if (kind === undefined || conv.customerId === null) return [];
+    const productId = ref?.['siteProductId'];
+    if (conv.askAccess === 'site' || askSiteOf(conv.ref) !== null || productId !== undefined) {
+      if (typeof productId !== 'string' || !productId || !this.deps.productCode) return [];
+      return scopedWorkspace(
+        conv.customerId,
+        await this.deps.productCode(conv.customerId, productId),
+      );
+    }
     const own = await kind.codeOf(ref?.subjectId, conv.customerId);
     const customer = (await this.deps.customerCode?.(conv.customerId)) ?? [];
     return scopedWorkspace(conv.customerId, [...own, ...customer]);
@@ -406,7 +415,7 @@ export class AskService {
               permissionMode: 'default',
               correlationId: view.sessionKey,
               systemPromptAppend: askSystemPromptOf(
-                shownSubject(subject, policy.access),
+                shownSubject(subject, policy.access, workspace.guide),
                 workspace.readDirs.length > 0,
                 confines,
                 policy.access,
@@ -469,8 +478,12 @@ export class AskService {
   }
 }
 
-function shownSubject(subject: AskSubject, access: AskAccess | undefined): AskSubject {
-  const own = askAccessPolicy(access).subject?.(subject.name);
+function shownSubject(
+  subject: AskSubject,
+  access: AskAccess | undefined,
+  guide?: string,
+): AskSubject {
+  const own = askAccessPolicy(access).subject?.(subject.name, guide);
   return own === undefined ? subject : { ...subject, ...own };
 }
 

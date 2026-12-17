@@ -64,6 +64,7 @@ describe('request place events', () => {
     intakes = new Map();
     warned = [];
     signals = new RequestPlaceEvents({
+      requestId: (_, id) => Promise.resolve(id),
       store: () => store,
       events: () => hub,
       workItemOfIntake: (id) => Promise.resolve(intakes.get(id) ?? null),
@@ -126,6 +127,7 @@ describe('request place events', () => {
 
   it('logs a failed read and never throws', async () => {
     const broken = new RequestPlaceEvents({
+      requestId: (_, id) => Promise.resolve(id),
       store: () => {
         throw new Error('down');
       },

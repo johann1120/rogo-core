@@ -1619,7 +1619,10 @@ the second box, not something the repo answers:
 
 Core is its own product on the box: `~/_source/shyfox/rogo-core/` with `_prod/.env`
 (mode 600), the box checkout `_repos/rogo-core` and the deploy checkout
-`_repos/rogo-core-prod`. Deploy with `_repos/rogo-core/scripts/deploy shyfox/rogo-core prod`.
+`_repos/rogo-core-prod`. `~/bin/rogo-deploy` on mac03 and mac04 runs `scripts/deploy` from the box checkout
+`_repos/rogo-core`. Deploy with `rogo-deploy shyfox/rogo-core --sha <sha>`; from mac01 the same command
+reaches mac03 through `~/_source/shyfox/rogo-core/_prod/box`. Product on mac04 is
+`rogo-deploy shyfox/rogo-product nexus --sha <sha>` (rogo-product `_docs/deploy.md`).
 The operator UI is tailnet only: `tailscale serve --bg --https=4444 http://127.0.0.1:19500`.
 Core has no funnel; the reconciler reads GitHub on its interval. `ROGO_WEBHOOK=off` in
 `_prod/.env` says so to verify, which then reports the webhook as off instead of checking it.

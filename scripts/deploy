@@ -238,11 +238,13 @@ fi
 # by the same rules. Whatever makes `ssh <name>` work — a config stanza, a key,
 # an agent — is the operator's, so no user, host or key ever appears here.
 if [ -n "$BOX" ]; then
+  # shellcheck disable=SC2016
+  REMOTE_PATH='PATH=$HOME/bin:$HOME/.orbstack/bin:/opt/homebrew/bin:$PATH'
   # What the admin hands this deploy in the environment (the instance, and the
   # images its agent pulled or it pushed) goes along, when it was handed over at all.
   remote_env=()
   for k in ROGO_INSTANCE_ID ROGO_INSTANCE_NAME ROGO_API_IMAGE_REF ROGO_WEB_IMAGE_REF \
-           ROGO_API_IMAGE_ID ROGO_WEB_IMAGE_ID; do
+           ROGO_API_IMAGE_ID ROGO_WEB_IMAGE_ID PRODUCT_IMAGE_REF; do
     [ -z "${!k:-}" ] || remote_env+=("$k=${!k}")
   done
   remote_args=("$COMMAND" "$PRODUCT" "$ENVIRONMENT")
@@ -254,10 +256,10 @@ if [ -n "$BOX" ]; then
   [ "$DRY_RUN" -eq 1 ] && remote_args+=(--dry-run)
   if [ ${#remote_env[@]} -gt 0 ]; then
     say "on box $BOX: ${remote_env[*]} rogo-deploy ${remote_args[*]}"
-    exec ssh "$BOX" env "${remote_env[@]}" rogo-deploy "${remote_args[@]}"
+    exec ssh "$BOX" env "$REMOTE_PATH" "${remote_env[@]}" rogo-deploy "${remote_args[@]}"
   fi
   say "on box $BOX: rogo-deploy ${remote_args[*]}"
-  exec ssh "$BOX" rogo-deploy "${remote_args[@]}"
+  exec ssh "$BOX" env "$REMOTE_PATH" rogo-deploy "${remote_args[@]}"
 fi
 
 # ── the product on this box ─────────────────────────────────────────────────

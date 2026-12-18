@@ -487,27 +487,36 @@ operator's (`/deploy`).
 Runbook: `_docs/deploy.md`. `/deploy-status` answers
 "what's deployed" / "prod logs" / "is prod up"; `/deploy` (operator-invoked) deploys and rolls back.
 
-A release is `rogo-release shyfox/rogo` (develop -> main, and the deploy checkouts moved to it;
-`scripts/rogo-release/README.md`), then `rogo-admin deploy prod`. Deploys and rollbacks are typed
-as `rogo-admin`, Rogo's admin (its own repo, on mac02); it builds every `develop` push once and
-deploys develop by itself on a passed build, unless develop is held or busy
-(`_docs/environments.md`, "Images — built once per SHA"). `rogo-deploy` on the box is what the
-admin runs, and the fallback when it is down.
+Two products run in production. **Core** is `shyfox/rogo-core`, instance `prod` on mac03
+(`rogo-core-prod`, operator UI `https://mac03.tail1bf17.ts.net:4444`, tailnet only). **Product**
+is `shyfox/rogo-product`, instance `nexus` on mac04 (`rogo-product-nexus`,
+`https://nexus.rogorails.com` behind Cloudflare Access). The MVP stacks still running beside them
+(`rogo` on mac03, `rogo-prod-mac04` on mac04) are being retired
+(`_plans/ops-tooling-core-and-product.md`).
 
-**Deploy runs ON the box it deploys to.** The admin reaches the box over ssh and runs
-`rogo-deploy` there. `~/bin/rogo-deploy` (not in this repo) knows SHAs,
-worktrees, records and rollback; `_rogo/deploy.sh` in THIS repo knows compose, Rogo's guards
-and its health. A product is addressed by its FOLDER — `$SOURCE_ROOT/<customer>/<product>/` —
-and that folder is the whole configuration: the deploy checkout is `_repos/<repo>-<env>/`,
-the environment is `_<env>/` and its env and secrets are `_<env>/.env`, mode 600. There is no
-`~/deploy/`. No bare repo, no push — the code arrives by `git worktree add` from the checkout
-already there, and the images from the admin's registry by digest when it has a passed build of
-the SHA.
+A release is `rogo-release shyfox/rogo-core` or `rogo-release shyfox/rogo-product` (develop ->
+main, and the deploy checkouts moved to it; `scripts/rogo-release/README.md`). Until a repo has
+a `main`, a prod deploy names its SHA. Deploys and rollbacks are typed as `rogo-admin` (Rogo's
+admin, its own repo, on mac01) for the instances registered there, and as `rogo-deploy` on the box
+otherwise; the admin runs `rogo-deploy` too.
+
+**Deploy runs ON the box it deploys to.** `~/bin/rogo-deploy` on every box is this repo's
+`scripts/deploy` from the box's `~/_source/shyfox/rogo-core/_repos/rogo-core`; it knows SHAs,
+worktrees, records and rollback. Each product's `_rogo/deploy.sh`, read at the deployed SHA, knows
+its compose, guards and health. A product is addressed by its FOLDER —
+`$SOURCE_ROOT/<customer>/<product>/` — and that folder is the whole configuration: the deploy
+checkout is `_repos/<repo>-<env>/`, the environment is `_<env>/` and its env and secrets are
+`_<env>/.env`, mode 600. On mac01, `_<env>/box` names the box an environment runs on, so the plain
+command goes there. No bare repo, no push — the code arrives by `git worktree add` from the
+checkout already there, and the images from the admin's registry by digest when it has a passed
+build of the SHA.
 
 ```
-rogo-admin deploy prod [<sha>]       rogo-admin rollback prod         rogo-admin status
-rogo-admin deploy develop            rogo-admin deploy prod --dry-run rogo-admin deploys
-rogo-deploy status shyfox/rogo       rogo-deploy logs shyfox/rogo errors   rogo-deploy smoke shyfox/rogo
+rogo-deploy shyfox/rogo-core --sha <sha>              rogo-deploy shyfox/rogo-product nexus --sha <sha>
+rogo-deploy rollback shyfox/rogo-core                 rogo-deploy rollback shyfox/rogo-product nexus
+rogo-deploy status shyfox/rogo-core                   rogo-deploy status shyfox/rogo-product nexus
+rogo-deploy logs shyfox/rogo-core errors              rogo-deploy smoke shyfox/rogo-product nexus
+rogo-admin status    rogo-admin deploys    rogo-admin deploy <instance> <sha>    rogo-admin rollback <instance>
 ```
 
 Rules that matter even outside the skill:

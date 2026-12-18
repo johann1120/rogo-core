@@ -268,12 +268,14 @@ export function landedCommit(
     sha: sha(n),
     at: options.at ?? `2026-09-29T09:${String(n).padStart(2, '0')}:00.000Z`,
     subject: options.subject ?? `commit ${String(n)}`,
+    author: { name: 'Seed', email: 'seed@example.com' },
     changeRequestId: options.changeRequestId ?? null,
     functionalAreas: Object.entries(areas).map(([functionalAreaId, files]) => ({
       functionalAreaId,
       files,
     })),
     unclaimed: 0,
+    paths: [],
   };
 }
 

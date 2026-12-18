@@ -159,6 +159,12 @@ export const SITE_ROUTES = {
     query: sitePlaceQuerySchema,
     reply: siteConversationReplySchema,
   },
+  nextConversation: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/conversation/next`,
+    query: sitePlaceQuerySchema,
+    reply: siteConversationReplySchema,
+  },
   conversations: {
     method: 'GET',
     path: `${SITE_PLACE_PATH}/conversations`,

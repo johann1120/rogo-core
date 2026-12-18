@@ -263,6 +263,41 @@ The following services live in `product/core/site/` unless a path says otherwise
   `answer` with `file`. `GET …/conversation/files` lists every file of the current conversation,
   latest version first with the earlier ones; the file route downloads any file of the person's
   own conversations at the place.
+- File formats (`agent-execution/core/assist/site-file-formats.ts`) are one registry: each format
+  names its extension, content type, source (`markdown` or `table`) and renderer. Markdown and CSV
+  are stored as written; `html`, `docx` and `pdf` are rendered from Markdown and `xlsx` from CSV
+  rows by the `DocumentRenderer` port (`agent-execution/infrastructure/documents/`: pure
+  JavaScript, no scripts or event attributes in HTML, PDF fonts bundled, at most 5 MB). The model
+  never writes HTML or binary content. A rendered file goes through Attachments'
+  `uploadGenerated`, the only path that takes the two Office types and HTML above the 300 KiB
+  mockup cap; ordinary uploads keep their rules. A retry is the same source digest and format
+  (`sourceSha256` beside the rendered `sha256`), so the same source as Markdown and as PDF makes
+  two files. A failed render uploads nothing. A new format is one entry and one renderer.
+- Work activity (`product/core/activity/work-activity.ts`) is the one owner of "what changed in
+  this product in this window": the place's repositories through `OrgDirectory`, each read with
+  `BaseMoves.since(…, until)` (author and per-path line counts), one row per commit on the default
+  branch, the window at most 31 days and 500 rows, a repository without a checkout listed as
+  unavailable. Size (`size.ts`) is S under 50 changed lines, M under 400, L above, after one
+  exclusion list (lockfiles, `dist/`, `vendor/`, minified and snapshot files). A commit Rogo
+  landed sits in one `Rogo` lane, named by its visible request with the requester as
+  `requestedBy`; other commits carry their git author and subject. `site_work_activity` reads it
+  under the person's `work.view`; `site_show_activity` re-reads the window and emits
+  `site.activity`, an `answer` with `activity` (rows and per-person totals) that the site draws as
+  a timeline. The agent summarises the rows; it never runs git for activity over time.
+- Status reads: `site_blocked`, `site_stale` and `site_ready_to_close` fold `WorkStatus`
+  (work-tracking port, typed facts for given work items; the operator tools `whats_blocked`,
+  `stale_work` and `ready_to_close` read the same port) per request in `site-status.ts`, limited
+  to the place's requests. A request is stale only when no part moved; ready when every open part
+  is ready. They read only; acting stays with the existing approvals.
+- Diagrams: `site_draw_diagram` (`agent-execution/core/assist/site-diagram.ts`) takes Mermaid
+  source of a named kind (at most 20,000 characters) and checks it in Core: the first line names
+  the kind; no `%%{` directives, `click`, `href` or `javascript:`; no HTML but `<br>` (and a
+  class diagram's `<<annotation>>`). It emits
+  `site.diagram`, an `answer` with `diagram`; the site draws it with Mermaid in strict mode,
+  shows the source when it cannot, and downloads it, like the activity chart, as SVG or PNG.
+- A person starts a new conversation with `POST …/conversation/next`: it ends the current one,
+  which stays in history, and opens the next current one. Closing the current one directly stays
+  `NOT_ALLOWED`.
 - Site approval operations (`product/features/agent-interface/site-acts.ts`): attach a
   conversation file to a request or an area, and add a note to a request or an idea. Each is a
   card the person accepts, with its undo (detach, remove the note). `siteActTool` fills the

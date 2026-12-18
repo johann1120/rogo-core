@@ -20,7 +20,7 @@ import {
   messageFileOwner,
 } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
-import { resetAllPorts, siteFolderFiles, TEST_IDS } from './_setup.js';
+import { resetAllPorts, siteDocuments, siteFolderFiles, TEST_IDS } from './_setup.js';
 
 const { customerId, productId, projectId } = TEST_IDS;
 const HOSTED_AGENT = '00000000-0000-4000-8000-000000000030';
@@ -334,6 +334,92 @@ describe('site conversation files: out', () => {
     expect(
       await make({ name: 'Rows', format: 'csv', content: 'a,"b, c"\r\n1,"say ""hi"""\r\n' }),
     ).toMatchObject({
+      version: 1,
+    });
+  });
+
+  it('renders Word, PDF, a web page and Excel from the source, keyed by source and format', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const id = await current(f, ada.headers);
+    const make = await makeTool(id, siteSubject(f.site.id, ada.id));
+    const source = '# Plan\n\n| Step | Owner |\n| --- | --- |\n| Build | Ada |\n';
+    const asMarkdown = await make({ name: 'Plan', format: 'markdown', content: source });
+    const asPdf = await make({ name: 'Plan', format: 'pdf', content: source });
+    expect(asPdf.key).not.toBe(asMarkdown.key);
+    expect(await make({ name: 'Plan', format: 'pdf', content: source })).toEqual(asPdf);
+    const asWord = await make({ name: 'Plan', format: 'docx', content: source });
+    const nextWord = await make({
+      name: 'Plan',
+      format: 'docx',
+      content: `${source}| Ship | Ben |\n`,
+      revises: asWord.key,
+    });
+    expect(nextWord).toEqual({ key: asWord.key, version: 2 });
+    const page = await make({
+      name: 'Plan',
+      format: 'html',
+      content: `${source}${'More. '.repeat(70_000)}\n`,
+    });
+    const sheet = await make({
+      name: 'Rates',
+      format: 'xlsx',
+      content: 'Product,Rate\r\nSaver,4.1\r\n',
+    });
+    expect(siteDocuments.renderer.calls.map((call) => call.format)).toEqual([
+      'pdf',
+      'docx',
+      'docx',
+      'html',
+      'xlsx',
+    ]);
+
+    const files = await listed(f, ada.headers);
+    const byKey = new Map(files.map((file) => [file.key, file]));
+    expect(byKey.get(asPdf.key)).toMatchObject({ format: 'pdf', version: 1 });
+    expect(byKey.get(asWord.key)).toMatchObject({ format: 'docx', version: 2 });
+    expect(byKey.get(page.key)?.format).toBe('html');
+    expect(byKey.get(page.key)?.bytes).toBeGreaterThan(300 * 1024);
+    for (const [key, type, name] of [
+      [asPdf.key, 'application/pdf', 'Plan.pdf'],
+      [
+        asWord.key,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Plan.docx',
+      ],
+      [
+        sheet.key,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Rates.xlsx',
+      ],
+    ] as const) {
+      const served = await request(f.app)
+        .get(`${place()}/files/${byKey.get(key)?.id ?? ''}`)
+        .set(ada.headers)
+        .buffer(true)
+        .expect(200);
+      expect(served.headers['content-type']).toContain(type);
+      expect(served.headers['content-disposition']).toBe(`attachment; filename*=UTF-8''${name}`);
+    }
+  });
+
+  it('refuses a bad table before rendering and uploads nothing when a render fails', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const id = await current(f, ada.headers);
+    const make = await makeTool(id, siteSubject(f.site.id, ada.id));
+    await expect(make({ name: 'Rates', format: 'xlsx', content: 'a,b\n1,2,3\n' })).rejects.toThrow(
+      /row 2 has 3 columns/,
+    );
+    expect(siteDocuments.renderer.calls).toEqual([]);
+    const uploads = vi.spyOn(getAttachments(), 'uploadGenerated');
+    siteDocuments.renderer.failNext('The pdf could not be made: no room');
+    await expect(make({ name: 'Plan', format: 'pdf', content: '# Plan\n' })).rejects.toThrow(
+      /INVALID: The pdf could not be made/,
+    );
+    expect(uploads).not.toHaveBeenCalled();
+    expect(await listed(f, ada.headers)).toEqual([]);
+    expect(await make({ name: 'Plan', format: 'pdf', content: '# Plan\n' })).toMatchObject({
       version: 1,
     });
   });

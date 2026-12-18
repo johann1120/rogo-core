@@ -61,6 +61,14 @@ export interface SiteRequestsDeps {
 const DAY = 86_400_000;
 const FIRST_ID = '00000000-0000-0000-0000-000000000000';
 
+export interface SiteRequestGroup {
+  id: string;
+  number: string | null;
+  title: string;
+  projectIds: readonly string[];
+  members: { id: string; state: ProgressRequest['state'] }[];
+}
+
 export class SiteCursorError extends Error {}
 
 export function encodeCursor(cursor: RequestCursor): string {
@@ -381,6 +389,51 @@ export class SiteRequests {
       requests: await this.placed(scope, [...current, ...ideas]),
       olderDone: older.length > 0 ? encodeCursor(first) : null,
     };
+  }
+
+  private async visible(place: SiteWorkPlace, me: string, since: Date): Promise<Draft[]> {
+    const scope = await this.scope(place, me);
+    const [rows, index] = await Promise.all([
+      this.deps.requests().current(scope, since),
+      this.index(place),
+    ]);
+    return this.grouped(scope, index, rows);
+  }
+
+  async groups(place: SiteWorkPlace, me: string): Promise<SiteRequestGroup[]> {
+    const now = this.deps.now?.() ?? new Date();
+    const drafts = await this.visible(place, me, new Date(now.getTime() - SITE_DONE_DAYS * DAY));
+    return drafts.map((draft) => ({
+      id: draft.request.id,
+      number: draft.request.number,
+      title: draft.request.title,
+      projectIds: draft.request.projectIds,
+      members: (draft.parts ?? [draft]).map((part) => ({
+        id: part.request.id,
+        state: part.state,
+      })),
+    }));
+  }
+
+  async landedBy(
+    place: SiteWorkPlace,
+    me: string,
+    changeRequestIds: readonly string[],
+    since: Date,
+  ): Promise<Map<string, { number: string | null; title: string; requestedBy: string }>> {
+    const wanted = new Set(changeRequestIds);
+    const found = new Map<string, { number: string | null; title: string; requestedBy: string }>();
+    if (wanted.size === 0) return found;
+    for (const draft of await this.visible(place, me, since)) {
+      const request = {
+        number: draft.request.number,
+        title: draft.request.title,
+        requestedBy: draft.request.createdBy.name,
+      };
+      for (const member of draft.parts ?? [draft])
+        for (const id of member.changeRequestIds) if (wanted.has(id)) found.set(id, request);
+    }
+    return found;
   }
 
   async olderDone(

@@ -1,10 +1,7 @@
 import type { SiteConversationEvent } from '@rogo/site-api';
 import { describe, expect, it } from 'vitest';
-import {
-  csvProblem,
-  filesOf,
-  folderName,
-} from '../../../src/agent-execution/core/assist/site-files.js';
+import { csvProblem, csvRows } from '../../../src/agent-execution/core/assist/csv.js';
+import { filesOf, folderName } from '../../../src/agent-execution/core/assist/site-files.js';
 import {
   agentFileOwner,
   inConversation,
@@ -28,6 +25,16 @@ function made(key: string, version: number, at: string): SiteConversationEvent {
     },
   };
 }
+
+describe('csvRows', () => {
+  it('reads quoted fields, doubled quotes, empty cells and both line ends', () => {
+    expect(csvRows('a,b\r\n"x, y","say ""hi"""\n,\n')).toEqual([
+      ['a', 'b'],
+      ['x, y', 'say "hi"'],
+      ['', ''],
+    ]);
+  });
+});
 
 describe('csvProblem', () => {
   it.each([

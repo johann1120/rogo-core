@@ -111,6 +111,11 @@ siteConversationsRouter.get('/products/:productId/conversation', async (req, res
   res.json({ data });
 });
 
+siteConversationsRouter.post('/products/:productId/conversation/next', async (req, res) => {
+  const data = await answered(() => getSiteConversations().next(askerOf(req), sitePlaceOf(req)));
+  res.status(201).json({ data });
+});
+
 const rawFile = express.raw({ type: () => true, limit: SITE_FILE_MAX_BYTES });
 
 siteConversationsRouter.post(

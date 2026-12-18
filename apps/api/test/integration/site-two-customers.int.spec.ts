@@ -247,6 +247,13 @@ describe('a site of one customer reads nothing of another', () => {
       await call('site_request', { productId, requestId: w.theirs }),
       await call('site_request_progress', { productId: there.productId, requestId: w.theirs }),
       await call('site_request_progress', { productId, requestId: w.theirs }),
+      await call('site_work_activity', {
+        productId: there.productId,
+        since: '2026-09-01T00:00:00Z',
+      }),
+      await call('site_blocked', { productId: there.productId }),
+      await call('site_stale', { productId: there.productId }),
+      await call('site_ready_to_close', { productId: there.productId }),
     ];
     for (const answer of answers) {
       expect(answer).toMatch(/not found/i);
@@ -259,6 +266,14 @@ describe('a site of one customer reads nothing of another', () => {
     const place = await call('site_place', { productId });
     expect(await call('site_place', {})).toEqual(place);
     expect(await call('site_requests', {})).toContain(w.mine);
+    expect(
+      JSON.parse(await call('site_work_activity', { since: '2026-09-01T00:00:00Z' })),
+    ).toMatchObject({ rows: [], cut: 0 });
+    for (const name of ['site_blocked', 'site_stale', 'site_ready_to_close']) {
+      const answer = await call(name, {});
+      expect(answer, name).not.toContain(w.theirs);
+      expect(JSON.parse(answer), name).toMatchObject({ requests: [] });
+    }
     expect(place).not.toContain(there.productId);
     expect(place).not.toContain('Other');
   });

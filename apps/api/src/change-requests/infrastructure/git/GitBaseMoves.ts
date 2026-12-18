@@ -44,6 +44,7 @@ import type {
   BaseMovesResult,
   BaseMovesSince,
   LandedCommit,
+  LandedPath,
 } from '../../core/ports/BaseMoves.port.js';
 
 // A basis reaches git as a revision argument, so it is a full commit id and
@@ -60,6 +61,9 @@ const LISTS_KEPT = 1000;
 // each commit (`%x01`): neither is in a subject or a path.
 const FIELD = '\u001F';
 const COMMIT = '\u0001';
+
+const NOTHING_CHANGED: Changed = { files: [], paths: [] };
+const NUMSTAT = /^(\d+|-)\t(\d+|-)\t(.*)$/s;
 
 const NO_CHECKOUT: BaseMovesResult = { unknown: 'no_checkout' };
 const NO_SUCH_COMMIT: BaseMovesResult = { unknown: 'no_such_commit' };
@@ -90,12 +94,18 @@ interface Listed {
   sha: string;
   at: string;
   subject: string;
+  author: { name: string; email: string };
   // Its parents, first parent first.
   parents: readonly string[];
 }
 
+interface Changed {
+  files: readonly string[];
+  paths: readonly LandedPath[];
+}
+
 export class GitBaseMoves implements BaseMoves {
-  private readonly files = new Map<string, readonly string[]>();
+  private readonly files = new Map<string, Changed>();
   private readonly lists = new Map<string, readonly Listed[]>();
   private readonly fetching = new Map<string, Promise<void>>();
   private readonly fetched = new Map<string, Date>();
@@ -126,7 +136,9 @@ export class GitBaseMoves implements BaseMoves {
     if (head === null) return NO_CHECKOUT;
     const from = await this.fromOf(bare, head, since);
     if (from === undefined) return NO_SUCH_COMMIT;
-    const listed = await this.firstParent(repositoryId, bare, from, head);
+    const to = since.until === undefined ? head : await this.headAt(bare, head, since.until);
+    if (to === null) return { head, commits: [] };
+    const listed = await this.firstParent(repositoryId, bare, from, to);
     if (listed.length === 0) return { head, commits: [] };
     const shas = listed.map((c) => c.sha);
     const [files, merges] = await Promise.all([
@@ -141,8 +153,10 @@ export class GitBaseMoves implements BaseMoves {
           sha: c.sha,
           at: c.at,
           subject: c.subject,
+          author: c.author,
           changeRequestId: merges.get(c.sha) ?? null,
-          ...placed(index, files.get(c.sha) ?? []),
+          ...placed(index, files.get(c.sha)?.files ?? []),
+          paths: [...(files.get(c.sha)?.paths ?? [])],
         }),
       ),
     };
@@ -247,8 +261,12 @@ export class GitBaseMoves implements BaseMoves {
       );
       return base === since.sha ? since.sha : undefined;
     }
-    const at = new Date(since.at);
-    if (Number.isNaN(at.getTime())) throw new Error(`"${since.at}" is not a time`);
+    return this.headAt(bare, head, since.at);
+  }
+
+  private async headAt(bare: string, head: string, time: string): Promise<string | null> {
+    const at = new Date(time);
+    if (Number.isNaN(at.getTime())) throw new Error(`"${time}" is not a time`);
     const out = await this.git(bare, [
       'rev-list',
       '-1',
@@ -274,18 +292,20 @@ export class GitBaseMoves implements BaseMoves {
       'log',
       '--first-parent',
       '--reverse',
-      '--format=%H%x1f%cI%x1f%P%x1f%s',
+      '--format=%H%x1f%cI%x1f%P%x1f%an%x1f%ae%x1f%s',
       from === null ? head : `${from}..${head}`,
     ]);
     const listed = out
       .split('\n')
       .filter((line) => line !== '')
       .map((line) => {
-        const [sha = '', at = '', parents = '', ...subject] = line.split(FIELD);
+        const [sha = '', at = '', parents = '', name = '', email = '', ...subject] =
+          line.split(FIELD);
         return {
           sha,
           at: new Date(at).toISOString(),
           subject: subject.join(FIELD),
+          author: { name, email },
           parents: parents.split(' ').filter((p) => p !== ''),
         };
       });
@@ -299,7 +319,7 @@ export class GitBaseMoves implements BaseMoves {
     repositoryId: string,
     bare: string,
     shas: readonly string[],
-  ): Promise<Map<string, readonly string[]>> {
+  ): Promise<Map<string, Changed>> {
     const key = (sha: string): string => `${repositoryId}:${sha}`;
     const missing = shas.filter((sha) => !this.files.has(key(sha)));
     for (let i = 0; i < missing.length; i += FILES_BATCH) {
@@ -310,15 +330,15 @@ export class GitBaseMoves implements BaseMoves {
         'log',
         '--no-walk=unsorted',
         '--diff-merges=first-parent',
-        '--no-renames',
-        '--name-only',
+        '-M',
+        '--numstat',
         '-z',
         '--format=%x01%H',
         ...batch,
       ]);
       for (const [sha, files] of parseFiles(out)) keep(this.files, key(sha), files, FILES_KEPT);
     }
-    return new Map(shas.map((sha) => [sha, this.files.get(key(sha)) ?? []]));
+    return new Map(shas.map((sha) => [sha, this.files.get(key(sha)) ?? NOTHING_CHANGED]));
   }
 
   private async revision(bare: string, rev: string): Promise<string | null> {
@@ -338,18 +358,43 @@ export function pullRequestNamedBy(subject: string): number | null {
   return match?.[1] === undefined ? null : Number(match[1]);
 }
 
-// `%x01<sha>\0\n<file>\0<file>\0` per commit, as `--format=%x01%H -z` prints it.
-function parseFiles(out: string): Map<string, string[]> {
-  const bySha = new Map<string, string[]>();
+function parseFiles(out: string): Map<string, Changed> {
+  const bySha = new Map<string, Changed>();
   for (const chunk of out.split(COMMIT)) {
     if (chunk === '') continue;
     const [sha = '', ...rest] = chunk.split('\0');
-    bySha.set(
-      sha.trim(),
-      rest.map((file) => file.replace(/^\n/, '')).filter((file) => file !== ''),
-    );
+    bySha.set(sha.trim(), parseNumstat(rest.map((token) => token.replace(/^\n/, ''))));
   }
   return bySha;
+}
+
+function parseNumstat(tokens: readonly string[]): Changed {
+  const files: string[] = [];
+  const paths: LandedPath[] = [];
+  const rest = tokens[Symbol.iterator]();
+  for (const token of rest) {
+    const match = NUMSTAT.exec(token);
+    if (match === null) continue;
+    const added = lineCount(match[1]);
+    const removed = lineCount(match[2]);
+    let path = match[3] ?? '';
+    if (path === '') {
+      files.push(rest.next().value ?? '');
+      path = rest.next().value ?? '';
+    }
+    files.push(path);
+    paths.push({ path, added, removed });
+  }
+  return { files, paths: paths.toSorted(byPath) };
+}
+
+function byPath(a: LandedPath, b: LandedPath): number {
+  if (a.path === b.path) return 0;
+  return a.path < b.path ? -1 : 1;
+}
+
+function lineCount(value: string | undefined): number {
+  return value === undefined || value === '-' ? 0 : Number(value);
 }
 
 // A commit's files placed with the code map, as PipelineView places a change

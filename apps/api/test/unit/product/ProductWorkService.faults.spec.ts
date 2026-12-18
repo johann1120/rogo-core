@@ -184,6 +184,14 @@ describe('ProductWorkService recovery and scope', () => {
     });
     expect(start).not.toHaveBeenCalled();
   });
+  it('files a draft without execution projects under the selected project', async () => {
+    const args = await input();
+    const item = await service().create({ ...args, draft: { ...args.draft, projectIds: [] } });
+    expect((await getWorkItemReader().detail(customerId, item.id))?.projectIds).toEqual([
+      projectId,
+    ]);
+    expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({ projectId });
+  });
   it('rejects a foreign product, project, customer, area, initiative or mismatched draft execution context before creating', async () => {
     const args = await input();
     const foreign = await h.product.areas.create({

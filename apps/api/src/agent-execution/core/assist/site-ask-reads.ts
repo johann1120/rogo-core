@@ -1,3 +1,4 @@
+import type { SiteWorkActivity } from '@rogo/site-api';
 import type { ZodRawShape } from 'zod';
 
 export interface SiteAskSeen {
@@ -32,8 +33,24 @@ export interface SiteAskStart {
   readonly subjectId: string;
 }
 
+export interface SiteAskProjectChoice {
+  readonly projectId: string;
+  readonly functionalAreas: { repositoryId: string; functionalAreaId: string }[];
+}
+
+export type SiteAskActivity = Omit<SiteWorkActivity, 'title'>;
+
 export interface SiteAskReads {
   tools(): readonly SiteAskRead[];
+  activity(
+    place: SiteAskPlace,
+    personId: string,
+    window: { since: string; until?: string },
+  ): Promise<SiteAskActivity>;
+  projectsFor(
+    place: SiteAskPlace,
+    draft: { kind: 'request' | 'bug'; title: string; description: string },
+  ): Promise<readonly SiteAskProjectChoice[]>;
   startOf(
     place: SiteAskPlace,
     personId: string,

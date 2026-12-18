@@ -10,13 +10,36 @@ import type {
 import { SiteAskNotFound } from '../../../agent-execution/core/assist/site-ask-reads.js';
 import { getRequestProgress } from '../../../dispatch/core/ports/RequestProgress.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import {
+  getWorkActivity,
+  WINDOW_DAYS,
+  WorkActivityWindowError,
+} from '../../core/activity/work-activity.js';
 import { getSiteRequests } from '../../core/site/site-requests.js';
+import { getSiteStatus, STALE_DAYS } from '../../core/site/site-status.js';
+import { getSiteWrites } from '../../core/site/site-writes.js';
 import { getProductReadService } from '../../core/subjects/ProductReadService.js';
 
 const product = { productId: z.uuid().describe('The product, as site_place names it.') };
 const request = { ...product, requestId: z.uuid().describe('A request id from site_requests.') };
 const productInput = z.object(product);
 const requestInput = z.object(request);
+const staleInput = z.object({
+  ...product,
+  days: z
+    .number()
+    .int()
+    .min(1)
+    .max(365)
+    .optional()
+    .describe(`Days without movement; ${String(STALE_DAYS)} when left out.`),
+});
+const time = z.iso.datetime({ offset: true });
+const windowInput = z.object({
+  ...product,
+  since: time.describe('Start of the window, an ISO time with the person’s offset.'),
+  until: time.optional().describe('End of the window, an ISO time; now when left out.'),
+});
 
 function found<T>(value: T | null): T {
   if (value === null) throw new SiteAskNotFound();
@@ -84,6 +107,50 @@ const READS: readonly SiteAskRead[] = [
     },
   ),
   read(
+    'site_work_activity',
+    `What changed in the product’s code in a window of at most ${String(WINDOW_DAYS)} days, for “what was done today / this week”: one row per change with who, when, what in one line and its size (S, M or L by changed lines); everything Rogo delivered sits under Rogo with the request and who asked; per-person totals.`,
+    windowInput,
+    async (reader, { productId, since, until }) => {
+      const { place, personId } = await reader.seen(productId);
+      try {
+        return await getWorkActivity().of(place, personId, {
+          since,
+          ...(until !== undefined && { until }),
+        });
+      } catch (error) {
+        if (error instanceof WorkActivityWindowError) throw new SiteAskNotFound();
+        throw error;
+      }
+    },
+  ),
+  read(
+    'site_blocked',
+    'Requests the person can see that cannot move until someone decides, each with why in product words: what it waits on that was stopped, canceled or has not started.',
+    productInput,
+    async (reader, { productId }) => {
+      const { place, personId } = await reader.seen(productId);
+      return getSiteStatus().blocked(place, personId);
+    },
+  ),
+  read(
+    'site_stale',
+    'Requests under way that have not moved in a number of days, each with when it last moved.',
+    staleInput,
+    async (reader, { productId, days }) => {
+      const { place, personId } = await reader.seen(productId);
+      return getSiteStatus().stale(place, personId, days);
+    },
+  ),
+  read(
+    'site_ready_to_close',
+    'Requests whose work is all delivered and could be closed, each with any “Done when” line nothing delivered covers. Reading only: closing is the person’s own act.',
+    productInput,
+    async (reader, { productId }) => {
+      const { place, personId } = await reader.seen(productId);
+      return getSiteStatus().readyToClose(place, personId);
+    },
+  ),
+  read(
     'site_request_progress',
     'Where one request is in delivery, in product language: its stations and what happened at each.',
     requestInput,
@@ -136,4 +203,22 @@ async function labelOf(
     : `Request ${found.number} ${found.title}`;
 }
 
-export const siteAskReads: SiteAskReads = { tools: () => READS, startOf, labelOf };
+export const siteAskReads: SiteAskReads = {
+  tools: () => READS,
+  activity: async (place, personId, window) => {
+    try {
+      const { rows, totals, cut, since, until } = await getWorkActivity().of(
+        place,
+        personId,
+        window,
+      );
+      return { rows, totals, cut, since, until };
+    } catch (error) {
+      if (error instanceof WorkActivityWindowError) throw new SiteAskNotFound();
+      throw error;
+    }
+  },
+  startOf,
+  labelOf,
+  projectsFor: (place, draft) => getSiteWrites().chooseProjects(place, draft),
+};

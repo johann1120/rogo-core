@@ -5,7 +5,7 @@
 import { readdir, readFile, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { AttachmentFile as AttachmentRow, Prisma, PrismaClient } from '@prisma/client';
-import { type AttachmentContentType, attachmentOwnerKindSchema } from '@rogo/api-schemas';
+import { type AttachmentStoredContentType, attachmentOwnerKindSchema } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 import { isAbsence } from '../../../../../shared/core/domain/absent-on.js';
 import { canonicalJson, sha256 } from '../../../../../shared/core/domain/content-digest.js';
@@ -37,7 +37,7 @@ function fileOf(row: AttachmentRow): AttachmentFile {
     id: row.id,
     customerId: row.customerId,
     filename: row.filename,
-    contentType: row.contentType as AttachmentContentType,
+    contentType: row.contentType as AttachmentStoredContentType,
     bytes: row.bytes,
     sha256: row.sha256,
     createdBy: row.createdBy,

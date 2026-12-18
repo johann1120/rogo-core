@@ -55,5 +55,9 @@ a change works within them, and leaving one is a decision of its own.
    a node-slim Linux worker lacks — no python3, no macOS tool, GNU coreutils.
    - A suite that needs more goes to the post-deploy box set (`scripts/test-deploy.sh
      --post-deploy`), never left in `pnpm check`.
+   - The site's rendered files (Word, PDF, web page, Excel) come from pure JavaScript libraries —
+     marked, sanitize-html, docx, pdfmake (its own Roboto fonts) and exceljs — behind the
+     `DocumentRenderer` port: no child process, no browser, no system font, so they run on the
+     Linux worker as on a Mac.
 4. [code] [must] **Copyright notices name Shyfox AI LLC.** Every copyright notice — site
    footers, license headers, docs — reads "Shyfox AI LLC", never another entity.

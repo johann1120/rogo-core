@@ -86,7 +86,7 @@ export const PRODUCT_ACT_INPUTS = {
         z.object({
           projectId: z.uuid(),
           title,
-          text: z.string().trim().min(1).max(20_000),
+          text: z.string().trim().max(20_000),
           functionalAreas: z.array(workItemFunctionalAreaSchema),
           after: z.array(z.uuid()).describe('Earlier project ids in this request'),
         }),

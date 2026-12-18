@@ -14,14 +14,29 @@ import type {
   BaseMovesResult,
   BaseMovesSince,
   LandedCommit,
+  LandedPath,
 } from '../../../../change-requests/core/ports/BaseMoves.port.js';
 
 interface FakeCommit {
   sha: string;
   at: Date;
   subject: string;
+  author: FakeAuthor;
   files: string[];
+  paths: LandedPath[];
 }
+
+export interface FakeAuthor {
+  name: string;
+  email: string;
+}
+
+export type FakeEdit =
+  | { write: string; lines: number }
+  | { binary: string }
+  | { rename: string; to: string };
+
+const SEED_AUTHOR: FakeAuthor = { name: 'Seed', email: 'seed@example.com' };
 
 interface FakeRepository {
   // Origin's first-parent line, oldest first.
@@ -29,6 +44,7 @@ interface FakeRepository {
   // How many of them the last fetch saw.
   fetched: number;
   index: CompiledAreaIndex | null;
+  lines: Map<string, number>;
 }
 
 // Byte order, as git lists paths.
@@ -51,11 +67,14 @@ export class FakeBaseMoves implements BaseMoves {
     repositoryId: string,
     options: { index?: CompiledAreaIndex | null; at?: Date; files?: string[] } = {},
   ): string {
-    const first = this.commit(options.files ?? ['README.md'], options.at ?? this.now(), 'init');
+    const lines = new Map<string, number>();
+    const edits = (options.files ?? ['README.md']).map((path) => ({ write: path, lines: 1 }));
+    const first = this.commit(lines, edits, options.at ?? this.now(), 'init', SEED_AUTHOR);
     this.repositories.set(repositoryId, {
       line: [first],
       fetched: 1,
       index: options.index ?? null,
+      lines,
     });
     return first.sha;
   }
@@ -67,8 +86,25 @@ export class FakeBaseMoves implements BaseMoves {
 
   // A commit lands on origin's default branch: seen after the next refresh.
   land(repositoryId: string, files: string[], at: Date = this.now(), subject?: string): string {
-    const commit = this.commit(files, at, subject ?? `change ${files.join(', ')}`);
-    this.repositoryOf(repositoryId).line.push(commit);
+    return this.landEdits(
+      repositoryId,
+      files.map((path) => ({ write: path, lines: 1 })),
+      at,
+      SEED_AUTHOR,
+      subject ?? `change ${files.join(', ')}`,
+    );
+  }
+
+  landEdits(
+    repositoryId: string,
+    edits: FakeEdit[],
+    at: Date,
+    author: FakeAuthor,
+    subject = 'edit',
+  ): string {
+    const repo = this.repositoryOf(repositoryId);
+    const commit = this.commit(repo.lines, edits, at, subject, author);
+    repo.line.push(commit);
     return commit.sha;
   }
 
@@ -111,9 +147,17 @@ export class FakeBaseMoves implements BaseMoves {
       if (Number.isNaN(at.getTime())) throw new Error(`"${since.at}" is not a time`);
       after = line.findLastIndex((c) => c.at <= at);
     }
+    let end = line.length;
+    if (since.until !== undefined) {
+      const until = new Date(since.until);
+      if (Number.isNaN(until.getTime())) throw new Error(`"${since.until}" is not a time`);
+      end = line.findLastIndex((c) => c.at <= until) + 1;
+    }
     return Promise.resolve({
       head: head.sha,
-      commits: line.slice(after + 1).map((c) => this.landed(repo.index, c)),
+      commits: line
+        .slice(after + 1, Math.max(after + 1, end))
+        .map((c) => this.landed(repo.index, c)),
     });
   }
 
@@ -140,20 +184,49 @@ export class FakeBaseMoves implements BaseMoves {
       sha: c.sha,
       at: c.at.toISOString(),
       subject: c.subject,
+      author: { ...c.author },
       changeRequestId: this.merges.get(c.sha) ?? null,
       functionalAreas: areas.changed.map((a) => ({ functionalAreaId: a.areaId, files: a.files })),
       unclaimed: areas.unclaimed,
+      paths: c.paths.map((p) => ({ ...p })),
     };
   }
 
-  private commit(files: string[], at: Date, subject: string): FakeCommit {
+  private commit(
+    lines: Map<string, number>,
+    edits: FakeEdit[],
+    at: Date,
+    subject: string,
+    author: FakeAuthor,
+  ): FakeCommit {
     this.shas += 1;
+    const files: string[] = [];
+    const paths = new Map<string, LandedPath>();
+    for (const edit of edits) {
+      if ('rename' in edit) {
+        lines.set(edit.to, lines.get(edit.rename) ?? 0);
+        lines.delete(edit.rename);
+        files.push(edit.rename, edit.to);
+        paths.set(edit.to, { path: edit.to, added: 0, removed: 0 });
+      } else if ('binary' in edit) {
+        lines.set(edit.binary, 0);
+        files.push(edit.binary);
+        paths.set(edit.binary, { path: edit.binary, added: 0, removed: 0 });
+      } else {
+        const removed = lines.get(edit.write) ?? 0;
+        lines.set(edit.write, edit.lines);
+        files.push(edit.write);
+        paths.set(edit.write, { path: edit.write, added: edit.lines, removed });
+      }
+    }
     return {
       sha: this.shas.toString(16).padStart(40, '0'),
       // Whole seconds, as git keeps a commit's time.
       at: new Date(Math.floor(at.getTime() / 1000) * 1000),
       subject,
+      author: { ...author },
       files: [...new Set(files)].toSorted(byPath),
+      paths: [...paths.values()].toSorted((a, b) => byPath(a.path, b.path)),
     };
   }
 

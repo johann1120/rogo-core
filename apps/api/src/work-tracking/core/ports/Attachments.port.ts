@@ -5,7 +5,7 @@
 // belong to several owners, and a file nothing links to for a day is swept
 // (`_rogo/architecture/attachments.md`).
 
-import type { AttachmentContentType, AttachmentOwnerKind } from '@rogo/api-schemas';
+import type { AttachmentOwnerKind, AttachmentStoredContentType } from '@rogo/api-schemas';
 
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
@@ -16,7 +16,7 @@ export interface AttachmentFile {
   customerId: string;
   // Metadata only: the bytes never live under it.
   filename: string;
-  contentType: AttachmentContentType;
+  contentType: AttachmentStoredContentType;
   bytes: number;
   sha256: string;
   createdBy: string | null;
@@ -73,6 +73,7 @@ export class AttachmentRefusedError extends DomainError {
 export interface Attachments {
   // Stores a file under its customer, unreferenced until something links it.
   upload(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile>;
+  uploadGenerated(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile>;
   get(id: string): Promise<AttachmentFile | null>;
   // The files of these ids that are there, in one read; an id with no file is left out.
   getMany(ids: readonly string[]): Promise<AttachmentFile[]>;

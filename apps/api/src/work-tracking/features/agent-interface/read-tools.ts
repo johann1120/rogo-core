@@ -53,6 +53,7 @@ import {
   type Names,
   namesOf,
 } from '../../core/agent-interface/reads.js';
+import { endedByOf, namesWanted } from '../../core/agent-interface/work-status.js';
 import {
   crNext,
   isDraft,
@@ -62,6 +63,7 @@ import {
   work,
 } from '../../core/next-actions/work-next-action.js';
 import { getWorkItemProposals } from '../../core/ports/WorkItemProposals.port.js';
+import { getWorkStatus } from '../../core/ports/WorkStatus.port.js';
 import { similarWork } from '../../core/work-items/aids/similar-work.js';
 import { displayNumber } from '../../core/work-items/kinds.js';
 import { orderOf, type WorkItemOrderEntryView } from '../../core/work-items/order-service.js';
@@ -69,10 +71,6 @@ import { wireProposal } from '../work-items/proposals.routes.js';
 
 // The one caller: Rogo's operations System, of no customer.
 export type OperationsSystem = SystemActor & { customerId: null };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const CLOSED_CR: ReadonlySet<CrStatus> = new Set<CrStatus>(['completed', 'failed', 'cancelled']);
 
 function quoted(lines: readonly { text: string }[]): string {
   return lines.map((line) => `“${line.text}”`).join('; ');
@@ -122,33 +120,12 @@ function countsWords(counts: WorkItemCrCounts): string {
   return `${countOf(counts.total, 'change request')} (${parts.join(', ')})`;
 }
 
-// Whom a readiness names: what ended it, or what it waits on.
-function refsOfReadiness(c: ChangeRequestFacts): readonly { kind: string; id: string }[] {
-  if (c.readiness.kind === 'ended') return c.readiness.by;
-  if (c.readiness.kind === 'waits') return c.readiness.on;
-  return [];
-}
-
-// Every change request and work item the facts name by id, to be named.
-function wantedOf(items: readonly WorkItemFacts[]): { crs: string[]; items: string[] } {
-  const crs: string[] = [];
-  const workItems: string[] = [];
-  for (const item of items) {
-    for (const c of item.changeRequests) {
-      crs.push(c.id, ...c.after);
-      for (const ref of refsOfReadiness(c))
-        (ref.kind === 'work_item' ? workItems : crs).push(ref.id);
-    }
-  }
-  return { crs, items: workItems };
-}
-
 async function namesFor(
   customerId: string,
   items: readonly WorkItemFacts[],
   alsoItems: readonly string[] = [],
 ): Promise<Names> {
-  const wanted = wantedOf(items);
+  const wanted = namesWanted(items);
   return namesOf(customerId, wanted.crs, [...wanted.items, ...alsoItems]);
 }
 
@@ -167,26 +144,21 @@ function afterRef(id: string, names: Names): WorkChangeRequestRef[] {
 }
 
 function endedExplained(c: ChangeRequestFacts, names: Names): EndedPredecessorExplained[] {
-  if (c.readiness.kind !== 'ended') return [];
-  return c.readiness.by.map((p) => {
+  return endedByOf(c, names).map(({ predecessor: p, title, workItem }) => {
     if (p.kind === 'change_request') {
-      const summary = names.changeRequests.get(p.id);
-      const owner = names.workItemOfChangeRequest.get(p.id);
-      const title = summary?.title ?? '';
-      const of = owner === undefined ? '' : ` of ${owner.displayNumber}`;
+      const of = workItem === null ? '' : ` of ${workItem.displayNumber}`;
       return {
         predecessor: p,
         title,
-        workItem: owner === undefined ? null : refOf(owner),
+        workItem,
         says: `${p.displayNumber}${of} (${title === '' ? 'no title' : title}) ${p.status} at ${p.endedAt}; ${c.displayNumber} comes after it.`,
       };
     }
-    const source = names.workItems.get(p.id);
     return {
       predecessor: p,
-      title: source?.title ?? '',
-      workItem: source === undefined ? null : sourceRef(source),
-      says: `${p.displayNumber} (${source?.title ?? 'no title'}) was canceled with no change request; ${c.displayNumber}'s work item comes after it.`,
+      title,
+      workItem,
+      says: `${p.displayNumber} (${title === '' ? 'no title' : title}) was canceled with no change request; ${c.displayNumber}'s work item comes after it.`,
     };
   });
 }
@@ -398,9 +370,7 @@ function blockedDraft(c: ChangeRequestFacts, item: WorkItemFacts): BlockedDraft 
 type EndedDraft = WhatsBlockedResult['ended'][number];
 type EmptyWaitDraft = WhatsBlockedResult['waitsOnEmptyWorkItem'][number];
 
-// A draft whose predecessor ended; null for any other.
-function endedDraft(c: ChangeRequestFacts, item: WorkItemFacts, names: Names): EndedDraft | null {
-  if (!isDraft(c) || c.readiness.kind !== 'ended') return null;
+function endedDraft(c: ChangeRequestFacts, item: WorkItemFacts, names: Names): EndedDraft {
   const endedBy = endedExplained(c, names);
   return {
     changeRequest: blockedDraft(c, item),
@@ -410,18 +380,11 @@ function endedDraft(c: ChangeRequestFacts, item: WorkItemFacts, names: Names): E
   };
 }
 
-// A draft that waits on a work item with no change request; null for any other.
 function emptyWaitDraft(
   c: ChangeRequestFacts,
   item: WorkItemFacts,
-  names: Names,
-): EmptyWaitDraft | null {
-  if (!isDraft(c) || c.readiness.kind !== 'waits') return null;
-  const waitsOn = c.readiness.on.flatMap((p) => {
-    const source = p.kind === 'work_item' ? names.workItems.get(p.id) : undefined;
-    return source === undefined ? [] : [sourceRef(source)];
-  });
-  if (waitsOn.length === 0) return null;
+  waitsOn: WorkItemRef[],
+): EmptyWaitDraft {
   return {
     changeRequest: blockedDraft(c, item),
     waitsOn,
@@ -435,12 +398,12 @@ export async function whatsBlocked(
   { customerId }: z.infer<typeof whatsBlockedInputSchema>,
 ): Promise<WhatsBlockedResult> {
   await clientOfCustomer(customerId);
-  const items = await workFactsOf(customerId);
-  const names = await namesFor(customerId, items);
-  const drafts = items.flatMap((item) => item.changeRequests.map((c) => ({ c, item })));
-  const ended = drafts.flatMap(({ c, item }) => endedDraft(c, item, names) ?? []);
-  const waitsOnEmptyWorkItem = drafts.flatMap(
-    ({ c, item }) => emptyWaitDraft(c, item, names) ?? [],
+  const facts = await getWorkStatus().blocked(customerId);
+  const ended = facts.ended.map((entry) =>
+    endedDraft(entry.changeRequest, entry.workItem, facts.names),
+  );
+  const waitsOnEmptyWorkItem = facts.waitsOnEmptyWorkItem.map((entry) =>
+    emptyWaitDraft(entry.changeRequest, entry.workItem, entry.waitsOn),
   );
   const wait = waitsOnEmptyWorkItem.length === 1 ? 'waits' : 'wait';
   return {
@@ -461,9 +424,8 @@ export async function readyToClose(
   { customerId }: z.infer<typeof readyToCloseInputSchema>,
 ): Promise<ReadyToCloseResult> {
   await clientOfCustomer(customerId);
-  const all = await workFactsOf(customerId);
-  const items = all.filter((item) => item.readyToClose);
-  const workItems = items.map((item) => {
+  const { ready } = await getWorkStatus().readyToClose(customerId);
+  const workItems = ready.map(({ workItem: item }) => {
     const uncovered =
       item.uncovered.length === 0
         ? ' Every “Done when” line is covered.'
@@ -494,36 +456,25 @@ export async function staleWork(
   { customerId, days }: z.infer<typeof staleWorkInputSchema>,
 ): Promise<StaleWorkResult> {
   await clientOfCustomer(customerId);
-  const cutoff = Date.now() - days * DAY_MS;
-  const all = await workFactsOf(customerId);
-  const inProgress = all.filter((item) => item.status === 'in_progress');
-  const stale: StaleWorkResult['stale'] = [];
-  const noChangeRequests: StaleWorkResult['noChangeRequests'] = [];
-  for (const item of inProgress) {
-    if (item.changeRequests.length === 0) {
-      noChangeRequests.push({
-        ...refOf(item),
-        updatedAt: item.updatedAt,
-        says: `${item.displayNumber} ${item.title} is In Progress with no change request.`,
-        nextAction: itemNext(item),
-      });
-      continue;
-    }
-    if (item.lastMovement === null || Date.parse(item.lastMovement) >= cutoff) continue;
-    const [last] = item.changeRequests.toSorted(
-      (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-    );
-    if (last === undefined) continue;
-    const open = item.changeRequests.find((c) => !CLOSED_CR.has(c.status) && !isDraft(c));
-    stale.push({
+  const facts = await getWorkStatus().stale(customerId, days);
+  const noChangeRequests: StaleWorkResult['noChangeRequests'] = facts.noChangeRequests.map(
+    (item) => ({
+      ...refOf(item),
+      updatedAt: item.updatedAt,
+      says: `${item.displayNumber} ${item.title} is In Progress with no change request.`,
+      nextAction: itemNext(item),
+    }),
+  );
+  const stale: StaleWorkResult['stale'] = facts.stale.map(
+    ({ workItem: item, last, open, lastMovedAt }) => ({
       ...refOf(item),
       changeRequests: countsOf(item),
-      lastMovedAt: item.lastMovement,
+      lastMovedAt,
       lastMoved: { id: last.id, displayNumber: last.displayNumber },
-      says: `${item.displayNumber} ${item.title} is In Progress, and none of its ${countsWords(countsOf(item))} moved in ${countOf(days, 'day')}: the last was ${last.displayNumber} at ${item.lastMovement}.`,
-      nextAction: staleNext(item, open, days),
-    });
-  }
+      says: `${item.displayNumber} ${item.title} is In Progress, and none of its ${countsWords(countsOf(item))} moved in ${countOf(days, 'day')}: the last was ${last.displayNumber} at ${lastMovedAt}.`,
+      nextAction: staleNext(item, open ?? undefined, days),
+    }),
+  );
   return {
     says: `${countOf(stale.length, 'In Progress work item')} with nothing moved in ${countOf(days, 'day')}; ${countOf(noChangeRequests.length, 'In Progress work item')} with no change request.`,
     customerId,

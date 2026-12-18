@@ -1,3 +1,4 @@
+import { siteDiagramSchema, siteWorkActivitySchema } from '@rogo/site-api';
 // Ask as a purpose of the base conversation (_plans/intake-reruns-and-ask-about-intake.md, 4.4):
 // one purpose, `assist`, for every start. A person asks about a subject (or about nothing in
 // particular), and the model may ask to act — every act a card. What it adds to the base:
@@ -39,7 +40,9 @@ import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature
 import { personTools } from './person-tools.js';
 import { filesBlock, findSiteFiles, SiteFileRefused } from './site-files.js';
 import {
+  SITE_ACTIVITY_EVENT,
   SITE_COMPARISON_EVENT,
+  SITE_DIAGRAM_EVENT,
   SITE_FILE_EVENT,
   SITE_IMAGE_EVENT,
   SITE_SUMMARISED_EVENT,
@@ -121,6 +124,8 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
       [SITE_IMAGE_EVENT]: siteImagePayloadSchema,
       [SITE_SUMMARISED_EVENT]: siteSummarisedPayloadSchema,
       [SITE_FILE_EVENT]: siteFilePayloadSchema,
+      [SITE_ACTIVITY_EVENT]: siteWorkActivitySchema,
+      [SITE_DIAGRAM_EVENT]: siteDiagramSchema,
     },
     defaultPriority: 'next',
     // The words as they are, the current time before them; the echo, written before this, stays

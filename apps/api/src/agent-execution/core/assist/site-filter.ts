@@ -6,6 +6,8 @@ import {
   type SiteProposalOutcome,
   type SiteQuestion,
   siteAgentFileFormatSchema,
+  siteDiagramSchema,
+  siteWorkActivitySchema,
 } from '@rogo/site-api';
 import { z } from 'zod';
 import { ASSIST_PURPOSE } from './feature.js';
@@ -21,6 +23,8 @@ export const SITE_IMAGE_EVENT = 'site.image';
 export const SITE_SUMMARISED_EVENT = 'site.summarised';
 export const SUMMARISED_TEXT = 'I continue from a summary of our earlier conversation.';
 export const SITE_FILE_EVENT = 'site.file';
+export const SITE_ACTIVITY_EVENT = 'site.activity';
+export const SITE_DIAGRAM_EVENT = 'site.diagram';
 export const siteFilePayloadSchema = z.object({
   fileId: z.string().min(1),
   fileKey: z.string().min(1),
@@ -29,6 +33,7 @@ export const siteFilePayloadSchema = z.object({
   version: z.number().int().positive(),
   bytes: z.number().int().nonnegative(),
   sha256: z.string().length(64),
+  sourceSha256: z.string().length(64).optional(),
 });
 export type SiteFilePayload = z.infer<typeof siteFilePayloadSchema>;
 export const siteImagePayloadSchema = z.object({
@@ -185,47 +190,48 @@ const answer: Builder<'agent.text'> = (event) => {
   return { type: 'answer', seq: event.seq, at: event.ts, id: event.refId, text: said };
 };
 
-const image: Builder<'purpose.event'> = (event) => {
-  if (event.purpose !== ASSIST_PURPOSE) return null;
-  if (event.name === SITE_COMPARISON_EVENT) {
-    const view = wireframeViewSchema.safeParse(event.payload);
-    if (!view.success) return null;
-    const { title, surface, why, before, after } = view.data;
-    return {
-      type: 'answer',
-      seq: event.seq,
-      at: event.ts,
-      id: event.id,
-      text: title,
-      comparison: { title, surface, why, before, after },
-    };
-  }
-  if (event.name === SITE_SUMMARISED_EVENT) {
-    const upToSeq = field(event.payload, 'upToSeq');
-    if (typeof upToSeq !== 'number' || !Number.isInteger(upToSeq) || upToSeq < 0) return null;
-    return {
-      type: 'answer',
-      seq: event.seq,
-      at: event.ts,
-      id: event.id,
-      text: SUMMARISED_TEXT,
-      summarised: { upToSeq },
-    };
-  }
-  if (event.name === SITE_FILE_EVENT) {
-    const made = siteFilePayloadSchema.safeParse(event.payload);
-    if (!made.success) return null;
-    const { fileId, fileKey, name, format, version, bytes } = made.data;
-    return {
-      type: 'answer',
-      seq: event.seq,
-      at: event.ts,
-      id: event.id,
-      text: name,
-      file: { id: fileId, key: fileKey, name, format, version, bytes },
-    };
-  }
-  if (event.name !== SITE_IMAGE_EVENT) return null;
+type PurposeEvent = Of<'purpose.event'>;
+type PurposeBuilder = (event: PurposeEvent) => SiteConversationEvent | null;
+
+const placedAnswer = (event: PurposeEvent, text: string) =>
+  ({ type: 'answer', seq: event.seq, at: event.ts, id: event.id, text }) as const;
+
+const comparisonAnswer: PurposeBuilder = (event) => {
+  const view = wireframeViewSchema.safeParse(event.payload);
+  if (!view.success) return null;
+  const { title, surface, why, before, after } = view.data;
+  return { ...placedAnswer(event, title), comparison: { title, surface, why, before, after } };
+};
+
+const summarisedAnswer: PurposeBuilder = (event) => {
+  const upToSeq = field(event.payload, 'upToSeq');
+  if (typeof upToSeq !== 'number' || !Number.isInteger(upToSeq) || upToSeq < 0) return null;
+  return { ...placedAnswer(event, SUMMARISED_TEXT), summarised: { upToSeq } };
+};
+
+const fileAnswer: PurposeBuilder = (event) => {
+  const made = siteFilePayloadSchema.safeParse(event.payload);
+  if (!made.success) return null;
+  const { fileId, fileKey, name, format, version, bytes } = made.data;
+  return {
+    ...placedAnswer(event, name),
+    file: { id: fileId, key: fileKey, name, format, version, bytes },
+  };
+};
+
+const activityAnswer: PurposeBuilder = (event) => {
+  const shown = siteWorkActivitySchema.safeParse(event.payload);
+  if (!shown.success) return null;
+  return { ...placedAnswer(event, shown.data.title), activity: shown.data };
+};
+
+const diagramAnswer: PurposeBuilder = (event) => {
+  const shown = siteDiagramSchema.safeParse(event.payload);
+  if (!shown.success) return null;
+  return { ...placedAnswer(event, shown.data.title), diagram: shown.data };
+};
+
+const imageTurn: PurposeBuilder = (event) => {
   const payload = siteImagePayloadSchema.safeParse(event.payload);
   if (!payload.success) return null;
   return {
@@ -236,6 +242,20 @@ const image: Builder<'purpose.event'> = (event) => {
     fileId: payload.data.fileId,
     label: payload.data.label,
   };
+};
+
+const PURPOSE_BUILDERS: ReadonlyMap<string, PurposeBuilder> = new Map([
+  [SITE_COMPARISON_EVENT, comparisonAnswer],
+  [SITE_SUMMARISED_EVENT, summarisedAnswer],
+  [SITE_FILE_EVENT, fileAnswer],
+  [SITE_ACTIVITY_EVENT, activityAnswer],
+  [SITE_DIAGRAM_EVENT, diagramAnswer],
+  [SITE_IMAGE_EVENT, imageTurn],
+]);
+
+const purposeEvent: Builder<'purpose.event'> = (event) => {
+  if (event.purpose !== ASSIST_PURPOSE) return null;
+  return PURPOSE_BUILDERS.get(event.name)?.(event) ?? null;
 };
 
 const question: Builder<'agent.questions'> = (event) => {
@@ -321,7 +341,7 @@ const BUILDERS = {
   'act.completed': completed,
   'session.status': status,
   'tool.started': working,
-  'purpose.event': image,
+  'purpose.event': purposeEvent,
 } satisfies { [K in SessionEvent['kind']]?: Builder<K> };
 
 type AnyBuilder = (event: SessionEvent) => SiteConversationEvent | null;

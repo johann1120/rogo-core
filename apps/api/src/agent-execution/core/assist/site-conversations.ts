@@ -330,6 +330,21 @@ export class SiteConversations {
     return this.shownById(view.id, view.sessionKey, place);
   }
 
+  async next(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversation> {
+    const start = await this.deps.reads()?.startOf(place, asker.personId, { kind: CURRENT_KIND });
+    if (start === undefined || start === null) throw new SiteConversationRefused(404);
+    const view = await this.locked(place.customerId, async () => {
+      const shown = await this.deps.store().findOpen(this.currentMatch(asker, place));
+      if (shown !== null) await this.deps.conversations().close(shown.id, asker.sub);
+      const opened = await this.deps
+        .ask()
+        .open({ ...start, siteProductId: place.productId }, asker.sub);
+      await this.closeOthers(asker, place, opened.id);
+      return opened;
+    });
+    return this.shownById(view.id, view.sessionKey, place);
+  }
+
   async open(
     asker: SiteAsker,
     place: SiteAskPlace,

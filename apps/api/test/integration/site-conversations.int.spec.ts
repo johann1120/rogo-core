@@ -713,6 +713,31 @@ describe('site conversations: one per person and place', () => {
     expect((await events(f, ada.headers, earlier.id)).state).toBe('ended');
   });
 
+  it('starts the next one: the shown one ends and stays in the list, the new one is current', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await current(f, ada.headers);
+    const reply = await request(f.app).post(`${currentPath()}/next`).set(ada.headers);
+    expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+    const next = (reply.body as { data: Shown }).data;
+    expect(next.id).not.toBe(shown.id);
+    expect(next.current).toBe(true);
+    expect((await current(f, ada.headers)).id).toBe(next.id);
+    expect((await events(f, ada.headers, shown.id)).state).toBe('ended');
+    expect((await events(f, ada.headers, next.id)).events).toEqual([]);
+    const listed = (
+      (await request(f.app).get(base()).set(ada.headers).expect(200)).body as {
+        data: { conversations: Shown[] };
+      }
+    ).data.conversations;
+    expect(listed.map((row) => [row.id, row.state, row.current])).toEqual([
+      [next.id, expect.any(String), true],
+      [shown.id, 'ended', false],
+    ]);
+    const bob = await f.person('bob@example.com', 'viewer');
+    await request(f.app).post(`${currentPath()}/next`).set(bob.headers).expect(403);
+  });
+
   it('keeps an old client working beside a new one: open hands back the current, close refuses it', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'requester');
@@ -1107,8 +1132,14 @@ describe('site conversations: proposals', () => {
         'site_request',
         'site_request_progress',
         'site_requests',
+        'site_work_activity',
+        'site_blocked',
+        'site_stale',
+        'site_ready_to_close',
         'site_show_image',
         'site_show_comparison',
+        'site_show_activity',
+        'site_draw_diagram',
         'site_make_file',
         'site_file_attach',
         'site_file_detach',
@@ -1244,6 +1275,41 @@ describe('site conversations: proposals', () => {
       comparison: view,
     });
     expect(JSON.stringify(turns)).not.toContain('internal markup');
+  });
+
+  it('shows what changed as a chart the tool reads again in Core, to the person who opened it', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await opened(f, ada.headers);
+    const now = Date.now();
+    f.h.baseMoves.addRepository(TEST_IDS.repositoryId, { at: new Date(now - 10 * 86_400_000) });
+    f.h.baseMoves.landEdits(
+      TEST_IDS.repositoryId,
+      [{ write: 'src/export.ts', lines: 80 }],
+      new Date(now - 3_600_000),
+      { name: 'Ana Lima', email: 'ana@example.com' },
+      'Export the orders',
+    );
+    const tools = await mounted(shown.id, siteSubject(f.site.id, ada.id));
+    const show = tools.toolsets
+      .flatMap((server) => server.tools)
+      .find((tool) => tool.name === 'site_show_activity');
+    if (!show) throw new Error('no activity chart');
+    const since = new Date(now - 86_400_000).toISOString();
+    await show.handler({ since, title: 'Today', rows: [{ person: 'Mallory' }] }, {} as never);
+    const turns = await events(f, ada.headers, shown.id);
+    expect(turns.events.find((turn) => turn['activity'])).toMatchObject({
+      type: 'answer',
+      text: 'Today',
+      activity: {
+        title: 'Today',
+        since,
+        rows: [{ person: 'Ana Lima', what: 'Export the orders', size: 'M' }],
+        totals: [{ person: 'Ana Lima', changes: 1, S: 0, M: 1, L: 0 }],
+        cut: 0,
+      },
+    });
+    expect(JSON.stringify(turns)).not.toContain('Mallory');
   });
 
   it('shows an image from the code it reads: its own event, served to its person only', async () => {

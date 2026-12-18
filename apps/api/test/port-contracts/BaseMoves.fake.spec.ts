@@ -27,6 +27,8 @@ describeBaseMovesContract('FakeBaseMoves', async () => {
     },
     land: (repositoryId, files, at, subject) =>
       Promise.resolve(fake.land(repositoryId, files, at, subject)),
+    landEdits: (repositoryId, edits, at, author) =>
+      Promise.resolve(fake.landEdits(repositoryId, edits, at, author)),
     merge: (repositoryId, branch, at, changeRequestId) =>
       Promise.resolve(fake.merge(repositoryId, branch, at, changeRequestId)),
     forcePush: (repositoryId, to, files, at) =>

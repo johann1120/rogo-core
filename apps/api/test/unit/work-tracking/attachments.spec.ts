@@ -5,6 +5,8 @@
 // one linked or relinked stays, and bytes with no row go.
 
 import {
+  ATTACHMENT_GENERATED_MAX_BYTES,
+  ATTACHMENT_GENERATED_TYPES,
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MOCKUP_MAX_BYTES,
   attachmentRefsIn,
@@ -117,6 +119,42 @@ describe('upload', () => {
         'TOO_LARGE',
       );
     }
+  });
+
+  it('takes rendered Office documents and large HTML only on the generated path', async () => {
+    const { attachments } = service();
+    const ZIP = Buffer.concat([Buffer.from('504b0304', 'hex'), Buffer.from('rest')]);
+    const html = Buffer.alloc(ATTACHMENT_MOCKUP_MAX_BYTES + 1, 'a');
+    const file = (contentType: string, content: Buffer) => ({
+      customerId: CUSTOMER,
+      filename: 'plan',
+      contentType,
+      content,
+    });
+    for (const type of ATTACHMENT_GENERATED_TYPES) {
+      expect(await refusal(() => attachments.upload(ADA, file(type, ZIP)))).toBe(
+        'UNSUPPORTED_TYPE',
+      );
+      expect((await attachments.uploadGenerated(ADA, file(type, ZIP))).contentType).toBe(type);
+      expect(
+        await refusal(() => attachments.uploadGenerated(ADA, file(type, Buffer.from('text')))),
+      ).toBe('CONTENT_MISMATCH');
+    }
+    expect(await refusal(() => attachments.upload(ADA, file('text/html', html)))).toBe('TOO_LARGE');
+    expect((await attachments.uploadGenerated(ADA, file('text/html', html))).bytes).toBe(
+      html.byteLength,
+    );
+    expect(
+      await refusal(() =>
+        attachments.uploadGenerated(
+          ADA,
+          file('text/html', Buffer.alloc(ATTACHMENT_GENERATED_MAX_BYTES + 1, 'a')),
+        ),
+      ),
+    ).toBe('TOO_LARGE');
+    expect(
+      await refusal(() => attachments.uploadGenerated(ADA, file('application/zip', ZIP))),
+    ).toBe('UNSUPPORTED_TYPE');
   });
 
   it('reads the type from the extension when the browser named none', async () => {

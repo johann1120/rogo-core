@@ -28,7 +28,7 @@ import type { SubjectAttachmentService } from '../subject-files/SubjectAttachmen
 import type { ProductWorkService } from '../work/ProductWorkService.js';
 import { chooseProjects, type ProjectChoice } from './site-project-choice.js';
 import type { SiteRequests, SiteWorkPlace } from './site-requests.js';
-import { siteProjectsAt } from './site-scope.js';
+import { type SiteScopePlace, siteProjectsAt } from './site-scope.js';
 
 export interface SiteWriter {
   actor: PersonActor;
@@ -88,6 +88,12 @@ export interface SiteWritesDeps {
 
 const notFound = () => new SiteWriteRefused('NOT_FOUND');
 
+export interface SiteProjectDraft {
+  kind: 'request' | 'bug';
+  title: string;
+  description: string;
+}
+
 export type SiteFileTarget = { kind: 'request'; id: string } | { kind: 'area'; id: string };
 
 export function siteOpId(by: SiteWriter, opId: string): string {
@@ -111,11 +117,25 @@ export class SiteWrites {
     return found;
   }
 
+  async chooseProjects(place: SiteScopePlace, draft: SiteProjectDraft): Promise<ProjectChoice[]> {
+    const org = this.deps.org();
+    const customer = await org.placeOf('customer', place.customerId);
+    if (!customer?.clientId) throw notFound();
+    return chooseProjects(org, this.deps.suggest, {
+      clientId: customer.clientId,
+      customerId: place.customerId,
+      projectIds: await siteProjectsAt(org, place),
+      kind: draft.kind,
+      title: draft.title,
+      description: draft.description,
+      functionalAreas: [],
+    });
+  }
+
   private async projectsFor(
     place: SiteWorkPlace,
     by: SiteWriter,
     body: SiteCreateRequestBody,
-    clientId: string,
   ): Promise<ProjectChoice[]> {
     const { projectIds, customerId } = await this.scope(place, by);
     if (body.projectId !== undefined) {
@@ -126,14 +146,10 @@ export class SiteWrites {
     const prior = await this.deps.receipts.get(customerId, opId);
     const choices =
       prior?.answer ??
-      (await chooseProjects(this.deps.org(), this.deps.suggest, {
-        clientId,
-        customerId,
-        projectIds,
+      (await this.chooseProjects(place, {
         kind: body.kind === 'bug' ? 'bug' : 'request',
         title: body.title,
         description: body.text,
-        functionalAreas: [],
       }));
     if (!Array.isArray(choices) || choices.length === 0) throw new SiteWriteRefused('INVALID');
     const saved = (await this.deps.receipts.remember(
@@ -190,7 +206,7 @@ export class SiteWrites {
     const { customerId, productId } = place;
     const customer = await this.deps.org().placeOf('customer', customerId);
     if (!customer?.clientId) throw notFound();
-    const choices = await this.projectsFor(place, by, body, customer.clientId);
+    const choices = await this.projectsFor(place, by, body);
     const first = choices[0];
     if (!first) throw notFound();
     const { projectId } = first;

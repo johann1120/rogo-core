@@ -1,3 +1,4 @@
+import { getBaseMoves } from '../../src/change-requests/core/ports/BaseMoves.port.js';
 import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
 import { getDispatchStore } from '../../src/dispatch/core/ports/DispatchStore.port.js';
 import { getInFlightItems } from '../../src/dispatch/core/ports/InFlightItems.port.js';
@@ -10,6 +11,11 @@ import { emitAudit } from '../../src/platform/core/ports/AuditEmitter.port.js';
 import { getSettingOverrides } from '../../src/platform/core/ports/SettingOverrides.port.js';
 import type { SettingsService } from '../../src/platform/core/settings/SettingsService.js';
 import { resetSiteStreams } from '../../src/platform/features/middleware/site-stream.js';
+import {
+  registerWorkActivity,
+  resetWorkActivity,
+  WorkActivity,
+} from '../../src/product/core/activity/work-activity.js';
 import {
   AreaService,
   getAreaService,
@@ -127,6 +133,11 @@ import {
   SiteSimilar,
 } from '../../src/product/core/site/site-similar.js';
 import {
+  registerSiteStatus,
+  resetSiteStatus,
+  SiteStatus,
+} from '../../src/product/core/site/site-status.js';
+import {
   registerSiteWrites,
   resetSiteWrites,
   SiteWrites,
@@ -187,6 +198,7 @@ import { getRequestWrites as getRequestWritesForSite } from '../../src/work-trac
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { getWorkStatus } from '../../src/work-tracking/core/ports/WorkStatus.port.js';
 import { suggestFunctionalAreas } from '../../src/work-tracking/core/work-items/aids/suggest-functional-areas.js';
 import { RequestCancellationService } from '../../src/work-tracking/core/work-items/request-cancellation.js';
 import { WorkItemWaitsService } from '../../src/work-tracking/core/work-items/work-item-waits.js';
@@ -342,6 +354,15 @@ export function testProduct(
       asking: (customerId, ids) => getSiteQuestions().asking(customerId, ids),
     }),
   );
+  registerSiteStatus(new SiteStatus({ requests: getSiteRequests, status: getWorkStatus }));
+  registerWorkActivity(
+    new WorkActivity({
+      org,
+      moves: getBaseMoves,
+      requests: (place, personId, changeRequestIds, since) =>
+        getSiteRequests().landedBy(place, personId, changeRequestIds, since),
+    }),
+  );
   registerSiteQuestions(
     new SiteQuestions({
       receipts,
@@ -494,6 +515,8 @@ export function resetTestProduct() {
   resetProductWorkService();
   resetProductReadService();
   resetSiteRequests();
+  resetWorkActivity();
+  resetSiteStatus();
   resetSiteFunctionalAreas();
   resetSiteSimilar();
   resetSiteEvents();

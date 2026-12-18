@@ -6,11 +6,16 @@ import {
 } from '../../src/agent-execution/core/assist/site-conversations.js';
 import { conversationSubjectResolvers } from '../../src/agent-execution/core/conversations/subject-customers.js';
 import { FakeConversationImageFiles } from '../../src/agent-execution/core/ports/__fakes__/FakeConversationImageFiles.js';
+import { FakeDocumentRenderer } from '../../src/agent-execution/core/ports/__fakes__/FakeDocumentRenderer.js';
 import { FakeSiteMessageLedger } from '../../src/agent-execution/core/ports/__fakes__/FakeSiteMessageLedger.js';
 import {
   registerConversationImageFiles,
   resetConversationImageFiles,
 } from '../../src/agent-execution/core/ports/ConversationImageFiles.port.js';
+import {
+  registerDocumentRenderer,
+  resetDocumentRenderer,
+} from '../../src/agent-execution/core/ports/DocumentRenderer.port.js';
 import {
   registerSessionAnchors,
   resetSessionAnchors,
@@ -140,6 +145,9 @@ import {
   registerPlaceEvents,
   resetPlaceEvents,
 } from '../../src/shared/core/ports/PlaceEvents.port.js';
+import { workFactsOf } from '../../src/work-tracking/core/agent-interface/facts.js';
+import { namesOf } from '../../src/work-tracking/core/agent-interface/reads.js';
+import { FactsWorkStatus } from '../../src/work-tracking/core/agent-interface/work-status.js';
 import { attachmentSubjectResolvers } from '../../src/work-tracking/core/attachments/subject-customers.js';
 import {
   getAuthorPeople,
@@ -168,6 +176,10 @@ import {
   registerRequestWrites,
   resetRequestWrites,
 } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
+import {
+  registerWorkStatus,
+  resetWorkStatus,
+} from '../../src/work-tracking/core/ports/WorkStatus.port.js';
 import { RecordedAuthorResolver } from '../../src/work-tracking/core/work-items/authors.js';
 import { WorkItemForwardedQuestions } from '../../src/work-tracking/core/work-items/forwarded-questions.js';
 import { putWorkItemOrder as putRequestAfter } from '../../src/work-tracking/core/work-items/order-service.js';
@@ -1041,6 +1053,7 @@ const TEST_CONTEXT_REQUIREMENTS = new Map<string, Record<string, string>[]>([
 ]);
 
 export const siteFolderFiles: { conversationId: string; name: string; content: Buffer }[] = [];
+export const siteDocuments = { renderer: new FakeDocumentRenderer() };
 
 export interface TestHarness {
   product: ReturnType<typeof testProduct>;
@@ -1569,6 +1582,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       changed: (customerId, id) => signalRequest(customerId, id),
     }),
   );
+  registerWorkStatus(new FactsWorkStatus({ facts: workFactsOf, names: namesOf }));
   registerRequestReads(
     new WorkItemRequestReads({
       store: () => workItems,
@@ -1613,6 +1627,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerSiteAskReads(siteAskReads);
   const siteMessages = new FakeSiteMessageLedger();
   registerSiteMessageLedger(siteMessages);
+  siteDocuments.renderer = new FakeDocumentRenderer();
+  registerDocumentRenderer(siteDocuments.renderer);
   registerSiteFiles(
     siteFilesFromPorts((conversation, name, content) => {
       siteFolderFiles.push({ conversationId: conversation.id, name, content });
@@ -2175,6 +2191,7 @@ export function resetAllPorts(): void {
   resetSiteMessageLedger();
   resetSiteConversations();
   resetSiteFiles();
+  resetDocumentRenderer();
   siteFolderFiles.length = 0;
   resetConversationImageFiles();
   // The toolset catalog `buildTestApp` registers (11 R3): a unit spec of the same worker that
@@ -2216,6 +2233,7 @@ export function resetAllPorts(): void {
   resetAuthorPeople();
   resetRecordedAuthors();
   resetRequestReads();
+  resetWorkStatus();
   resetWorkItemNoteStore();
   resetForwardedQuestionStore();
   resetForwardedQuestions();

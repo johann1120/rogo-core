@@ -30,7 +30,12 @@ import { FakeGitAuthProvider } from '../../src/shared/core/ports/__fakes__/FakeG
 import { SimpleGitService } from '../../src/shared/infrastructure/git/SimpleGitService.js';
 import { SAFE_BARE } from '../../src/shared/infrastructure/git/safe-bare.js';
 
-import { CODE_MAP, describeBaseMovesContract } from '../port-contracts/BaseMoves.contract.js';
+import {
+  CODE_MAP,
+  describeBaseMovesContract,
+  type LandingAuthor,
+  type LandingEdit,
+} from '../port-contracts/BaseMoves.contract.js';
 
 interface World {
   moves: GitBaseMoves;
@@ -39,6 +44,12 @@ interface World {
   calls: string[][];
   addRepository(at: Date): Promise<{ repositoryId: string; first: string }>;
   land(repositoryId: string, files: string[], at: Date, subject?: string): Promise<string>;
+  landEdits(
+    repositoryId: string,
+    edits: LandingEdit[],
+    at: Date,
+    author: LandingAuthor,
+  ): Promise<string>;
   // One file with this content lands; its sha.
   landFile(repositoryId: string, file: string, content: string, at: Date): Promise<string>;
   merge(
@@ -141,12 +152,16 @@ async function makeWorld(
   // A seed's git with its commits dated `at`, author and committer alike. Only
   // what git needs of the host's environment: simple-git refuses an editor or
   // a pager set there.
-  const seedGit = (repositoryId: string, at: Date) =>
+  const seedGit = (repositoryId: string, at: Date, author?: LandingAuthor) =>
     simpleGit(seeds.get(repositoryId) ?? '').env({
       PATH: process.env['PATH'] ?? '',
       HOME: process.env['HOME'] ?? '',
       GIT_AUTHOR_DATE: at.toISOString(),
       GIT_COMMITTER_DATE: at.toISOString(),
+      ...(author !== undefined && {
+        GIT_AUTHOR_NAME: author.name,
+        GIT_AUTHOR_EMAIL: author.email,
+      }),
     });
   const write = async (repositoryId: string, files: string[]): Promise<void> => {
     const seed = seeds.get(repositoryId) ?? '';
@@ -192,6 +207,32 @@ async function makeWorld(
       const g = seedGit(repositoryId, at);
       await g.add('.');
       await g.commit(subject ?? `change ${files.join(', ')}`);
+      await g.push(originOf(repositoryId), 'main');
+      return head(repositoryId);
+    },
+    async landEdits(repositoryId, landing, at, author) {
+      const seed = seeds.get(repositoryId) ?? '';
+      const g = seedGit(repositoryId, at, author);
+      for (const edit of landing) {
+        edits += 1;
+        if ('rename' in edit) {
+          await mkdir(path.dirname(path.join(seed, edit.to)), { recursive: true });
+          await g.mv(edit.rename, edit.to);
+          continue;
+        }
+        const file = 'binary' in edit ? edit.binary : edit.write;
+        await mkdir(path.dirname(path.join(seed, file)), { recursive: true });
+        const content =
+          'binary' in edit
+            ? Buffer.from([0, 1, 2, 0, 255, edits % 256, 0, 7])
+            : Array.from(
+                { length: edit.lines },
+                (_, i) => `${file} ${String(edits)} ${String(i)}\n`,
+              ).join('');
+        await writeFile(path.join(seed, file), content);
+      }
+      await g.add('.');
+      await g.commit('edit');
       await g.push(originOf(repositoryId), 'main');
       return head(repositoryId);
     },
@@ -260,6 +301,8 @@ describeBaseMovesContract('GitBaseMoves', async () => {
     port: world.moves,
     addRepository: (at) => world.addRepository(at),
     land: (repositoryId, files, at, subject) => world.land(repositoryId, files, at, subject),
+    landEdits: (repositoryId, edits, at, author) =>
+      world.landEdits(repositoryId, edits, at, author),
     merge: (repositoryId, branch, at, changeRequestId) =>
       world.merge(repositoryId, branch, at, changeRequestId),
     forcePush: (repositoryId, to, files, at) => world.forcePush(repositoryId, to, files, at),

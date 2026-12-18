@@ -455,6 +455,7 @@ declareSite('work.view', 'sitePlace', [
 ]);
 declareSite('work.edit', 'sitePlace', [
   `GET ${SITE_PLACE}/conversation`,
+  `POST ${SITE_PLACE}/conversation/next`,
   `POST ${SITE_PLACE}/conversation/files`,
   `GET ${SITE_PLACE}/conversation/files`,
   `POST ${SITE_PLACE}/conversations`,

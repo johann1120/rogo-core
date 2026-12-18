@@ -1453,7 +1453,10 @@ Create work from a product, explicitly choose its execution project, and confirm
 existing area ids (or an empty Uncategorized set). `product_work_area_options` returns stable ids,
 full paths and descriptions for shared Ask suggestions. Proposals never create areas or silently
 change links; manual selection works without AI. `product_work_create` uses the single recoverable
-creation owner and starts intake once. `work_item_areas_set` atomically replaces the complete
+creation owner and starts intake once. On a site conversation the model names no project: the
+tool asks the site's project chooser (`SiteWrites.chooseProjects`, the one the site's request form
+uses) and files the first choice as the request and one part per further project.
+`work_item_areas_set` atomically replaces the complete
 versioned direct set with stale-safe Undo. Ancestor/product counts derive unique work membership.
 
 Area lifecycle uses `area_create`, `area_rename`, `area_reparent`, `area_archive`, `area_delete`

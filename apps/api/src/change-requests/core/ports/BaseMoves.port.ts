@@ -13,6 +13,7 @@ export interface LandedCommit {
   // Its committer time, ISO.
   at: string;
   subject: string;
+  author: { name: string; email: string };
   // The Rogo change request whose merge this is: as its closer recorded it,
   // or — a pull request a person merged on the host — by the pull request its
   // subject names or the CR branch its second parent heads
@@ -25,9 +26,16 @@ export interface LandedCommit {
   functionalAreas: { functionalAreaId: string; files: number }[];
   // Files no functional area claims.
   unclaimed: number;
+  paths: LandedPath[];
 }
 
-export type BaseMovesSince = { sha: string } | { at: string };
+export interface LandedPath {
+  path: string;
+  added: number;
+  removed: number;
+}
+
+export type BaseMovesSince = ({ sha: string } | { at: string }) & { until?: string };
 
 export type BaseMovesResult =
   | {

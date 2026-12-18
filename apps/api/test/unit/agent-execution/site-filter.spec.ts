@@ -142,6 +142,85 @@ describe('the site conversation filter', () => {
     expect(JSON.stringify(out)).not.toContain('orders.png');
   });
 
+  it('sends an activity chart as an answer with only the chart’s own fields', () => {
+    const activity = {
+      title: 'This week',
+      since: '2026-12-14T00:00:00+01:00',
+      until: '2026-12-18T00:00:00+01:00',
+      rows: [
+        {
+          person: 'Rogo',
+          at: '2026-12-15T09:30:00.000Z',
+          what: 'Refund twice',
+          size: 'M',
+          request: '12',
+          requestedBy: 'Cleo',
+        },
+        { person: 'Ana', at: '2026-12-16T10:00:00.000Z', what: 'Fix typo', size: 'S' },
+      ],
+      totals: [
+        { person: 'Ana', changes: 1, S: 1, M: 0, L: 0 },
+        { person: 'Rogo', changes: 1, S: 0, M: 1, L: 0 },
+      ],
+      cut: 0,
+    };
+    const out = sent([
+      agent({
+        kind: 'purpose.event',
+        purpose: 'assist',
+        name: 'site.activity',
+        payload: {
+          ...activity,
+          repository: 'billing-api',
+          rows: activity.rows.map((row) => ({ ...row, sha: 'abc123' })),
+        },
+      }),
+      agent({
+        kind: 'purpose.event',
+        purpose: 'assist',
+        name: 'site.activity',
+        payload: { ...activity, rows: [{ ...activity.rows[0], size: 'XL' }] },
+      }),
+    ]);
+    expect(out).toEqual([
+      { type: 'answer', seq: seq - 1, at: AT, id: `ev-${seq - 1}`, text: 'This week', activity },
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/billing-api|abc123/);
+  });
+
+  it('sends a diagram as an answer titled by it, and drops one that does not parse', () => {
+    const diagram = {
+      title: 'How a request moves',
+      kind: 'flowchart',
+      source: 'flowchart LR\n  A --> B',
+    };
+    const out = sent([
+      agent({
+        kind: 'purpose.event',
+        purpose: 'assist',
+        name: 'site.diagram',
+        payload: { ...diagram, repository: 'billing-api' },
+      }),
+      agent({
+        kind: 'purpose.event',
+        purpose: 'assist',
+        name: 'site.diagram',
+        payload: { ...diagram, kind: 'pie' },
+      }),
+    ]);
+    expect(out).toEqual([
+      {
+        type: 'answer',
+        seq: seq - 1,
+        at: AT,
+        id: `ev-${seq - 1}`,
+        text: 'How a request moves',
+        diagram,
+      },
+    ]);
+    expect(JSON.stringify(out)).not.toContain('billing-api');
+  });
+
   it('sends a question as its text and choices, built from the free record', () => {
     const out = sent([
       agent({

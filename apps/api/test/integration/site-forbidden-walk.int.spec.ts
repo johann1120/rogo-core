@@ -149,6 +149,7 @@ const CALLS: Record<SiteRouteName, Call> = {
   dismissProposal: send('post', (w) => talkAt(w, `/proposals/${randomUUID()}/dismiss`)),
   undoProposal: send('post', (w) => talkAt(w, `/proposals/${randomUUID()}/undo`)),
   closeConversation: send('post', (w) => talkAt(w, '/close')),
+  nextConversation: send('post', () => `${base}/conversation/next`),
   createRequest: send(
     'post',
     () => `${base}/requests`,
@@ -252,9 +253,13 @@ const READS = (Object.keys(SITE_ROUTES) as SiteRouteName[]).filter(
   // eslint-disable-next-line security/detect-object-injection -- name is a closed SiteRouteName.
   (name) => SITE_ROUTES[name].method === 'GET',
 );
-const WRITES = (Object.keys(SITE_ROUTES) as SiteRouteName[]).filter(
-  (name) => !READS.includes(name),
-);
+const ENDS_THE_CONVERSATION: SiteRouteName = 'nextConversation';
+const WRITES = [
+  ...(Object.keys(SITE_ROUTES) as SiteRouteName[]).filter(
+    (name) => !READS.includes(name) && name !== ENDS_THE_CONVERSATION,
+  ),
+  ENDS_THE_CONVERSATION,
+];
 
 describe('nothing forbidden in any /site/v1 answer', () => {
   it.each(ROLES)('for a %s: first load, every write, then live', async (role) => {

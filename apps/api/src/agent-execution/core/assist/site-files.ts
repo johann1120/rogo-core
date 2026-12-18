@@ -28,8 +28,15 @@ import {
   withSessionGrants,
 } from '../ports/ConversationAccess.port.js';
 import { type ConversationView, getConversations } from '../ports/Conversations.port.js';
+import {
+  type DocumentRenderer,
+  DocumentRenderFailed,
+  getDocumentRenderer,
+} from '../ports/DocumentRenderer.port.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
+import { csvProblem } from './csv.js';
 import { ASSIST_PURPOSE } from './feature.js';
+import { fileFormatOf } from './site-file-formats.js';
 import { SITE_FILE_EVENT, type SiteFilePayload, siteFilePayloadSchema } from './site-filter.js';
 import { siteProductOf } from './site-tools.js';
 
@@ -37,11 +44,6 @@ export const SITE_FILE_TOOL = 'site_make_file';
 
 const SCAN_PAGE = 500;
 const NAME_MAX = 120;
-
-const FORMATS = new Map<SiteAgentFileFormat, { extension: string; contentType: string }>([
-  ['markdown', { extension: '.md', contentType: 'text/markdown' }],
-  ['csv', { extension: '.csv', contentType: 'text/csv' }],
-]);
 
 export class SiteFileRefused extends Error {
   constructor() {
@@ -71,50 +73,6 @@ export function filesBlock(files: readonly AcceptedFile[]): string {
     ...files.map((file) => `- ${file.name} (${file.filename})`),
     '</files>',
   ].join('\n');
-}
-
-const CSV_FIELD = /"(?:[^"]|"")*"|[^",\r\n]*/y;
-
-function csvFailure(text: string, at: number, quoted: boolean): string {
-  const next = text.charAt(at);
-  const where = `at character ${String(at + 1)}`;
-  if (quoted) return `a quoted field ends before "${next}" ${where}`;
-  if (next === '"') return `a quote inside an unquoted field ${where}`;
-  return `a carriage return without a line feed ${where}`;
-}
-
-function lineBreakAt(text: string, at: number): number {
-  if (text.charAt(at) === '\n') return 1;
-  return text.charAt(at) === '\r' && text.charAt(at + 1) === '\n' ? 2 : 0;
-}
-
-export function csvProblem(text: string): string | null {
-  if (text.trim() === '') return 'the file is empty';
-  let at = 0;
-  let row = 1;
-  let cells = 0;
-  let width: number | null = null;
-  while (at < text.length) {
-    cells += 1;
-    const quoted = text.charAt(at) === '"';
-    CSV_FIELD.lastIndex = at;
-    const field = CSV_FIELD.exec(text)?.[0] ?? '';
-    if (quoted && !field.startsWith('"')) return 'a quoted field is never closed';
-    at += field.length;
-    if (text.charAt(at) === ',') {
-      at += 1;
-      continue;
-    }
-    const step = lineBreakAt(text, at);
-    if (step === 0 && at < text.length) return csvFailure(text, at, quoted);
-    width ??= cells;
-    if (cells !== width)
-      return `row ${String(row)} has ${String(cells)} columns; the first row has ${String(width)}`;
-    row += 1;
-    cells = 0;
-    at += step;
-  }
-  return null;
 }
 
 function payloadsOf(events: readonly SessionEvent[]): { at: string; payload: SiteFilePayload }[] {
@@ -160,6 +118,10 @@ function latestOf(made: readonly SiteFilePayload[], fileKey: string): SiteFilePa
   return top;
 }
 
+function sourceDigestOf(file: SiteFilePayload): string {
+  return file.sourceSha256 ?? file.sha256;
+}
+
 function retriedOf(
   made: readonly SiteFilePayload[],
   input: { name: string; format: SiteAgentFileFormat; revises?: string | undefined },
@@ -167,12 +129,17 @@ function retriedOf(
   latest: SiteFilePayload | null,
 ): SiteFilePayload | undefined {
   if (input.revises !== undefined)
-    return latest?.sha256 === digest && latest.name === input.name ? latest : undefined;
+    return latest !== null &&
+      sourceDigestOf(latest) === digest &&
+      latest.name === input.name &&
+      latest.format === input.format
+      ? latest
+      : undefined;
   return made.find(
     (file) =>
       file.name === input.name &&
       file.format === input.format &&
-      file.sha256 === digest &&
+      sourceDigestOf(file) === digest &&
       latestOf(made, file.fileKey)?.version === 1,
   );
 }
@@ -180,8 +147,9 @@ function retriedOf(
 export interface SiteFilesDeps {
   attachments: () => Pick<
     Attachments,
-    'getMany' | 'ownersOf' | 'link' | 'unlink' | 'read' | 'upload'
+    'getMany' | 'ownersOf' | 'link' | 'unlink' | 'read' | 'upload' | 'uploadGenerated'
   >;
+  renderer: () => DocumentRenderer;
   log: () => Pick<IAgentSessionLog, 'readSince'>;
   emit: (sessionKey: string, name: string, payload: unknown) => Promise<void>;
   write: (conversation: ConversationView, name: string, content: Buffer) => Promise<string>;
@@ -302,8 +270,8 @@ export class SiteFiles {
   ): Promise<SiteFilePayload & { reused: boolean }> {
     const { customerId } = conversation;
     if (customerId === null) throw new SiteFileRefused();
-    const content = Buffer.from(input.content, 'utf8');
-    const digest = sha256(content);
+    const source = Buffer.from(input.content, 'utf8');
+    const digest = sha256(source);
     return this.locked(conversation.id, async () => {
       const stored = await this.stored(conversation.sessionKey);
       const made = stored.map((entry) => entry.payload);
@@ -314,15 +282,22 @@ export class SiteFiles {
       const retried = retriedOf(made, input, digest, latest);
       if (retried !== undefined) return { ...retried, reused: true };
       const version = (latest?.version ?? 0) + 1;
-      const shape = FORMATS.get(input.format);
-      if (shape === undefined) throw new SiteFileRefused();
+      const shape = fileFormatOf(input.format);
+      const content =
+        shape.renderer === null
+          ? source
+          : await this.deps.renderer().render(shape.renderer, input.content, input.name);
       const attachments = this.deps.attachments();
-      const file = await attachments.upload(person(sub), {
+      const upload = {
         customerId,
         filename: `${input.name}${shape.extension}`,
         contentType: shape.contentType,
         content,
-      });
+      };
+      const file =
+        shape.renderer === null
+          ? await attachments.upload(person(sub), upload)
+          : await attachments.uploadGenerated(person(sub), upload);
       const owner = agentFileOwner(conversation.id, file.id);
       await attachments.link(customerId, owner, [file.id]);
       const payload: SiteFilePayload = {
@@ -332,7 +307,8 @@ export class SiteFiles {
         format: input.format,
         version,
         bytes: content.byteLength,
-        sha256: digest,
+        sha256: sha256(content),
+        sourceSha256: digest,
       };
       try {
         await this.deps.emit(conversation.sessionKey, SITE_FILE_EVENT, payload);
@@ -367,8 +343,14 @@ const makeInput = z.object({
     .min(1)
     .max(NAME_MAX)
     .describe('The file name the person sees, without an extension.'),
-  format: siteAgentFileFormatSchema.describe('markdown or csv.'),
-  content: z.string().describe('The whole file, as UTF-8 text.'),
+  format: siteAgentFileFormatSchema.describe(
+    'markdown or csv to give the text itself; html, docx (Word) or pdf to have Rogo make that document from your Markdown; xlsx (Excel) to have Rogo make a workbook from your CSV.',
+  ),
+  content: z
+    .string()
+    .describe(
+      'The whole source as UTF-8 text: Markdown for markdown, html, docx and pdf; CSV rows for csv and xlsx. Never write HTML or binary content yourself.',
+    ),
   revises: z
     .string()
     .min(1)
@@ -386,7 +368,7 @@ export function siteFileTool(
   return {
     name: SITE_FILE_TOOL,
     description:
-      'Give the person a file they can open and download: a Markdown document or a CSV table, at most 1 MB. To change a file you made, pass its key as revises; the person sees the new version under the same file.',
+      'Give the person a file they can open and download, from Markdown or CSV you write (at most 1 MB): Markdown or CSV as is, or a web page, Word document or PDF made from the Markdown, or an Excel workbook made from the CSV. To change a file you made, pass its key as revises; the person sees the new version under the same file.',
     inputSchema: makeInput.shape,
     handler: async (raw) => {
       const sub = callerOf();
@@ -399,7 +381,7 @@ export function siteFileTool(
         throw new ToolErrorForModel('INVALID', 'The file is larger than 1 MB.');
       if (hasControl(content))
         throw new ToolErrorForModel('INVALID', 'The file has control characters; send plain text.');
-      const problem = format === 'csv' ? csvProblem(content) : null;
+      const problem = fileFormatOf(format).source === 'table' ? csvProblem(content) : null;
       if (problem !== null)
         throw new ToolErrorForModel('INVALID', `The CSV is not valid: ${problem}.`);
       try {
@@ -408,7 +390,7 @@ export function siteFileTool(
       } catch (error) {
         if (error instanceof SiteFileRefused)
           throw new ToolErrorForModel('NOT_FOUND', 'No file with that key in this conversation.');
-        if (error instanceof AttachmentRefusedError)
+        if (error instanceof AttachmentRefusedError || error instanceof DocumentRenderFailed)
           throw new ToolErrorForModel('INVALID', error.message);
         getLogger().warn(
           { conversationId: conversation.id, err: error },
@@ -423,6 +405,7 @@ export function siteFileTool(
 export function siteFilesFromPorts(write: SiteFilesDeps['write']): SiteFiles {
   return new SiteFiles({
     attachments: getAttachments,
+    renderer: getDocumentRenderer,
     log: getAgentSessionLog,
     emit: (sessionKey, name, payload) =>
       getConversations().emitPurposeEvent(sessionKey, name, payload),

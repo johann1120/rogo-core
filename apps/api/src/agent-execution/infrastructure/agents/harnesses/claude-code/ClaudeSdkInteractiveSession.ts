@@ -629,6 +629,23 @@ export class ClaudeSdkInteractiveSession implements AgentSession {
       });
       return Promise.resolve({ behavior: 'deny', message });
     }
+    const bashRule = bashPatternDecision(toolName, input, this.params.allowedTools ?? []);
+    if (bashRule !== null) {
+      const message = bashRule ? undefined : 'Only read-only git commands are available here.';
+      this.emit({
+        kind: 'permission.decided',
+        actor: 'agent',
+        refId: toolUseId,
+        decision: bashRule ? 'allow' : 'deny',
+        ...(message !== undefined && { message }),
+        isAutomatic: true,
+      });
+      return Promise.resolve(
+        bashRule
+          ? { behavior: 'allow', updatedInput: input }
+          : { behavior: 'deny', message: message ?? '' },
+      );
+    }
     if (this.params.allowedTools?.includes(toolName)) {
       this.emit({
         kind: 'permission.decided',
@@ -1090,4 +1107,19 @@ export class ClaudeSdkInteractiveSessionRunner implements IAgentSessionRunner {
   transcriptFiles(run: { sessionId: string; cwd: string }): Promise<string[]> {
     return Promise.resolve(claudeTranscriptFiles(claudeConfigDir(), run.cwd, run.sessionId));
   }
+}
+
+export function bashPatternDecision(
+  toolName: string,
+  input: Record<string, unknown>,
+  allowedTools: readonly string[],
+): boolean | null {
+  if (toolName !== 'Bash') return null;
+  const prefixes = allowedTools
+    .map((tool) => /^Bash\((.+):\*\)$/.exec(tool)?.[1])
+    .filter((prefix): prefix is string => prefix !== undefined);
+  if (prefixes.length === 0) return null;
+  const command = typeof input['command'] === 'string' ? input['command'].trim() : '';
+  if (/[;&|`$<>\n\\]/.test(command) || /(^|\s)--output\b/.test(command)) return false;
+  return prefixes.some((prefix) => command === prefix || command.startsWith(`${prefix} `));
 }

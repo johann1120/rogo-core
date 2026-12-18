@@ -109,6 +109,7 @@ import {
   type WorkspaceNeed,
 } from '../agent-execution/core/ports/ConversationWorkspaces.port.js';
 import { registerDevUnixAccountService } from '../agent-execution/core/ports/DevUnixAccountService.port.js';
+import { registerDocumentRenderer } from '../agent-execution/core/ports/DocumentRenderer.port.js';
 import {
   getEffectiveAgentResolver,
   registerEffectiveAgentResolver,
@@ -210,6 +211,7 @@ import { PrismaInteractiveTicketService } from '../agent-execution/infrastructur
 import { PrismaSessionLeaseStore } from '../agent-execution/infrastructure/data/prisma/PrismaSessionLeaseStore.js';
 import { PrismaSessionTracker } from '../agent-execution/infrastructure/data/prisma/PrismaSessionTracker.js';
 import { PrismaSiteMessageLedger } from '../agent-execution/infrastructure/data/prisma/PrismaSiteMessageLedger.js';
+import { LibraryDocumentRenderer } from '../agent-execution/infrastructure/documents/LibraryDocumentRenderer.js';
 import { registerActivityContracts } from '../change-requests/core/activities/index.js';
 import { registerCrAttemptReader } from '../change-requests/core/agent-interface/CrAttemptReader.port.js';
 import { registerCrLogSource } from '../change-requests/core/agent-interface/CrLogSource.port.js';
@@ -1068,6 +1070,7 @@ import { InMemoryFlightRecorder } from '../platform/infrastructure/observability
 import { PinoAuditEmitter } from '../platform/infrastructure/observability/PinoAuditEmitter.js';
 import { getTracer } from '../platform/infrastructure/otel/tracer.js';
 import { TemporalWorkerQueueCheck } from '../platform/infrastructure/temporal/TemporalWorkerQueueCheck.js';
+import { registerWorkActivity, WorkActivity } from '../product/core/activity/work-activity.js';
 import {
   AreaService,
   getAreaService,
@@ -1135,6 +1138,7 @@ import {
   SiteRequests,
 } from '../product/core/site/site-requests.js';
 import { registerSiteSimilar, SiteSimilar } from '../product/core/site/site-similar.js';
+import { registerSiteStatus, SiteStatus } from '../product/core/site/site-status.js';
 import { registerSiteWrites, SiteWrites } from '../product/core/site/site-writes.js';
 import { productSubjectResolvers } from '../product/core/subject-customers.js';
 import {
@@ -1363,7 +1367,10 @@ import {
   workerPortsFromRegistry,
 } from '../shared/infrastructure/temporal/worker-ports.js';
 import { API_VERSION } from '../version.js';
+import { workFactsOf } from '../work-tracking/core/agent-interface/facts.js';
+import { namesOf } from '../work-tracking/core/agent-interface/reads.js';
 import { WorkSignals } from '../work-tracking/core/agent-interface/signals.js';
+import { FactsWorkStatus } from '../work-tracking/core/agent-interface/work-status.js';
 import { workItemAskStart } from '../work-tracking/core/assist-starts/work-item.js';
 import { AttachmentsService } from '../work-tracking/core/attachments/attachments.js';
 import { attachmentSubjectResolvers } from '../work-tracking/core/attachments/subject-customers.js';
@@ -1430,6 +1437,7 @@ import {
   getWorkItemsInFlight,
   registerWorkItemsInFlight,
 } from '../work-tracking/core/ports/WorkItemsInFlight.port.js';
+import { getWorkStatus, registerWorkStatus } from '../work-tracking/core/ports/WorkStatus.port.js';
 import { TARGET_CHAT_FEATURE } from '../work-tracking/core/target-chat/feature.js';
 import { buildTargetChatPurpose } from '../work-tracking/core/target-chat/purpose.js';
 import { startTargetChatSweep } from '../work-tracking/core/target-chat/sweep.js';
@@ -2329,6 +2337,7 @@ export async function wireSharedPorts(
     }),
   );
   registerRecordedAuthors(new RecordedAuthorResolver(getAuthorPeople));
+  registerWorkStatus(new FactsWorkStatus({ facts: workFactsOf, names: namesOf }));
   registerRequestReads(
     new WorkItemRequestReads({
       store: getWorkItemStore,
@@ -4610,6 +4619,7 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   registerProductToolset();
   registerSiteAskReads(siteAskReads);
   registerSiteMessageLedger(new PrismaSiteMessageLedger(prisma));
+  registerDocumentRenderer(new LibraryDocumentRenderer());
   registerSiteFiles(
     siteFilesFromPorts((conversation, name, content) =>
       new FsChatFolders(
@@ -5566,6 +5576,15 @@ function wireProduct(
       warn: (message, fields) => {
         getLogger().warn(fields, message);
       },
+    }),
+  );
+  registerSiteStatus(new SiteStatus({ requests: getSiteRequests, status: getWorkStatus }));
+  registerWorkActivity(
+    new WorkActivity({
+      org: getOrgDirectory(),
+      moves: getBaseMoves,
+      requests: (place, personId, changeRequestIds, since) =>
+        getSiteRequests().landedBy(place, personId, changeRequestIds, since),
     }),
   );
   registerSiteQuestions(

@@ -33,6 +33,16 @@ export const ATTACHMENT_CONTENT_TYPES = [
 ] as const;
 export const attachmentContentTypeSchema = z.enum(ATTACHMENT_CONTENT_TYPES);
 export type AttachmentContentType = z.infer<typeof attachmentContentTypeSchema>;
+export const ATTACHMENT_GENERATED_TYPES = [
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+export const ATTACHMENT_GENERATED_MAX_BYTES = 5 * 1024 * 1024;
+export const attachmentStoredContentTypeSchema = z.enum([
+  ...ATTACHMENT_CONTENT_TYPES,
+  ...ATTACHMENT_GENERATED_TYPES,
+]);
+export type AttachmentStoredContentType = z.infer<typeof attachmentStoredContentTypeSchema>;
 
 export function isAttachmentImage(contentType: string): boolean {
   return (ATTACHMENT_IMAGE_TYPES as readonly string[]).includes(contentType);
@@ -85,7 +95,7 @@ export const attachmentWireSchema = z.object({
   id: z.uuid(),
   customerId: z.uuid(),
   filename: z.string(),
-  contentType: attachmentContentTypeSchema,
+  contentType: attachmentStoredContentTypeSchema,
   bytes: z.number().int().nonnegative(),
   createdAt: z.string(),
   // Present on owner reads; upload time and owner link time answer different questions.

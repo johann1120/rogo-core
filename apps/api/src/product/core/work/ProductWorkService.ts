@@ -178,6 +178,10 @@ export class ProductWorkService {
       ...command,
       areaIds: normalizedIds(command.areaIds),
       keepAttachmentIds: normalizedIds(command.keepAttachmentIds),
+      draft:
+        command.draft.projectIds.length === 0
+          ? { ...command.draft, projectIds: [command.projectId] }
+          : command.draft,
     };
     return this.linkMember(input, () => this.reserve(input));
   }

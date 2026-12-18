@@ -9,7 +9,7 @@ export const SITE_CONVERSATION_EVENTS_PAGE = 200;
 export const SITE_MESSAGE_FILES_MAX = 10;
 export const SITE_AGENT_FILE_MAX_BYTES = 1024 * 1024;
 
-export const siteAgentFileFormatSchema = z.enum(['markdown', 'csv']);
+export const siteAgentFileFormatSchema = z.enum(['markdown', 'csv', 'html', 'docx', 'pdf', 'xlsx']);
 export type SiteAgentFileFormat = z.infer<typeof siteAgentFileFormatSchema>;
 
 export const siteAgentFileSchema = z.object({
@@ -132,6 +132,57 @@ const comparison = z.object({
   after: z.array(region).min(1).max(8),
 });
 
+export const SITE_WORK_ACTIVITY_ROWS_MAX = 500;
+export const SITE_WORK_ACTIVITY_WHAT_MAX = 120;
+export const siteWorkActivitySizeSchema = z.enum(['S', 'M', 'L']);
+export type SiteWorkActivitySize = z.infer<typeof siteWorkActivitySizeSchema>;
+export const siteWorkActivityRowSchema = z.object({
+  person: z.string().max(200),
+  at: z.iso.datetime({ offset: true }),
+  what: z.string().max(SITE_WORK_ACTIVITY_WHAT_MAX),
+  size: siteWorkActivitySizeSchema,
+  request: z.string().max(40).optional(),
+  requestedBy: z.string().max(200).optional(),
+});
+export type SiteWorkActivityRow = z.infer<typeof siteWorkActivityRowSchema>;
+export const siteWorkActivityTotalSchema = z.object({
+  person: z.string().max(200),
+  changes: z.number().int().nonnegative(),
+  S: z.number().int().nonnegative(),
+  M: z.number().int().nonnegative(),
+  L: z.number().int().nonnegative(),
+});
+export type SiteWorkActivityTotal = z.infer<typeof siteWorkActivityTotalSchema>;
+export const siteWorkActivitySchema = z.object({
+  title: z.string().max(80),
+  since: z.iso.datetime({ offset: true }),
+  until: z.iso.datetime({ offset: true }),
+  rows: z.array(siteWorkActivityRowSchema).max(SITE_WORK_ACTIVITY_ROWS_MAX),
+  totals: z.array(siteWorkActivityTotalSchema).max(SITE_WORK_ACTIVITY_ROWS_MAX),
+  cut: z.number().int().nonnegative(),
+});
+export type SiteWorkActivity = z.infer<typeof siteWorkActivitySchema>;
+
+export const SITE_DIAGRAM_SOURCE_MAX = 20_000;
+export const siteDiagramKindSchema = z.enum([
+  'flowchart',
+  'sequence',
+  'state',
+  'class',
+  'er',
+  'timeline',
+  'mindmap',
+  'journey',
+  'gantt',
+]);
+export type SiteDiagramKind = z.infer<typeof siteDiagramKindSchema>;
+export const siteDiagramSchema = z.object({
+  title: z.string().max(80),
+  kind: siteDiagramKindSchema,
+  source: z.string().min(1).max(SITE_DIAGRAM_SOURCE_MAX),
+});
+export type SiteDiagram = z.infer<typeof siteDiagramSchema>;
+
 export const siteConversationEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...placed,
@@ -146,6 +197,8 @@ export const siteConversationEventSchema = z.discriminatedUnion('type', [
     ...placed,
     type: z.literal('answer'),
     comparison: comparison.optional(),
+    activity: siteWorkActivitySchema.optional(),
+    diagram: siteDiagramSchema.optional(),
     summarised: z.object({ upToSeq: z.number().int().nonnegative() }).optional(),
     file: siteAgentFileSchema.optional(),
     notAnswered: z.literal(true).optional(),

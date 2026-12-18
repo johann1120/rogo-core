@@ -10,10 +10,13 @@ import { randomUUID } from 'node:crypto';
 
 import {
   ATTACHMENT_CONTENT_TYPES,
+  ATTACHMENT_GENERATED_MAX_BYTES,
+  ATTACHMENT_GENERATED_TYPES,
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_PER_OWNER,
   ATTACHMENT_MOCKUP_MAX_BYTES,
   type AttachmentContentType,
+  type AttachmentStoredContentType,
 } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 
@@ -54,7 +57,11 @@ const BY_EXTENSION: Record<string, AttachmentContentType> = {
   jsonl: 'application/x-ndjson',
 };
 
-const MAGIC: Partial<Record<AttachmentContentType, (head: Buffer) => boolean>> = {
+const isZip = (b: Buffer) => b.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'));
+
+const MAGIC: Partial<Record<AttachmentStoredContentType, (head: Buffer) => boolean>> = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': isZip,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': isZip,
   'image/png': (b) => b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
   'image/jpeg': (b) => b.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
   'image/gif': (b) => ['GIF87a', 'GIF89a'].includes(b.subarray(0, 6).toString('latin1')),
@@ -64,7 +71,7 @@ const MAGIC: Partial<Record<AttachmentContentType, (head: Buffer) => boolean>> =
   'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
 };
 
-const TEXT_TYPES = new Set<AttachmentContentType>([
+const TEXT_TYPES: ReadonlySet<string> = new Set<AttachmentContentType>([
   'text/plain',
   'text/markdown',
   'text/html',
@@ -77,6 +84,27 @@ const TEXT_TYPES = new Set<AttachmentContentType>([
 function isAllowed(type: string): type is AttachmentContentType {
   return (ATTACHMENT_CONTENT_TYPES as readonly string[]).includes(type);
 }
+
+function isGenerated(type: string): type is AttachmentStoredContentType {
+  return isAllowed(type) || (ATTACHMENT_GENERATED_TYPES as readonly string[]).includes(type);
+}
+
+interface UploadRules {
+  allowed: (type: string) => type is AttachmentStoredContentType;
+  htmlMax: number;
+  htmlLabel: string;
+}
+
+const ORDINARY: UploadRules = {
+  allowed: isAllowed,
+  htmlMax: ATTACHMENT_MOCKUP_MAX_BYTES,
+  htmlLabel: 'An HTML mockup',
+};
+const GENERATED: UploadRules = {
+  allowed: isGenerated,
+  htmlMax: ATTACHMENT_GENERATED_MAX_BYTES,
+  htmlLabel: 'A rendered HTML document',
+};
 
 function extensionOf(filename: string): string {
   const dot = filename.lastIndexOf('.');
@@ -132,7 +160,19 @@ export class AttachmentsService implements Attachments {
     this.holder = deps.holder ?? randomUUID();
   }
 
-  async upload(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile> {
+  upload(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile> {
+    return this.checkedUpload(by, upload, ORDINARY);
+  }
+
+  uploadGenerated(by: PersonActor, upload: AttachmentUpload): Promise<AttachmentFile> {
+    return this.checkedUpload(by, upload, GENERATED);
+  }
+
+  private async checkedUpload(
+    by: PersonActor,
+    upload: AttachmentUpload,
+    rules: UploadRules,
+  ): Promise<AttachmentFile> {
     const filename = safeFilename(upload.filename);
     const { content } = upload;
     if (content.byteLength === 0) {
@@ -145,16 +185,16 @@ export class AttachmentsService implements Attachments {
       );
     }
     const contentType = contentTypeOf(upload.contentType, filename);
-    if (!isAllowed(contentType)) {
+    if (!rules.allowed(contentType)) {
       throw new AttachmentRefusedError(
         'UNSUPPORTED_TYPE',
         `A file of type "${contentType || 'unknown'}" cannot be attached.`,
       );
     }
-    if (contentType === 'text/html' && content.byteLength > ATTACHMENT_MOCKUP_MAX_BYTES) {
+    if (contentType === 'text/html' && content.byteLength > rules.htmlMax) {
       throw new AttachmentRefusedError(
         'TOO_LARGE',
-        `An HTML mockup is at most ${String(ATTACHMENT_MOCKUP_MAX_BYTES)} bytes.`,
+        `${rules.htmlLabel} is at most ${String(rules.htmlMax)} bytes.`,
       );
     }
     // eslint-disable-next-line security/detect-object-injection -- an allowed type, checked above

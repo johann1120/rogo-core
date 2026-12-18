@@ -31,6 +31,16 @@ export const CODE_MAP: Record<string, string> = {
   'src/checkout/_rogo/policy.yaml': 'functionalAreas: [payments, refunds]\n',
 };
 
+export type LandingEdit =
+  | { write: string; lines: number }
+  | { binary: string }
+  | { rename: string; to: string };
+
+export interface LandingAuthor {
+  name: string;
+  email: string;
+}
+
 export interface BaseMovesContractHarness {
   port: BaseMoves;
   // A repository whose default branch has one commit at `at`, with the code
@@ -40,6 +50,12 @@ export interface BaseMovesContractHarness {
   // A commit changing `files` lands on origin's default branch at `at`; its
   // sha. Not seen until a refresh.
   land(repositoryId: string, files: string[], at: Date, subject?: string): Promise<string>;
+  landEdits(
+    repositoryId: string,
+    edits: LandingEdit[],
+    at: Date,
+    author: LandingAuthor,
+  ): Promise<string>;
   // A branch of these commits landed at `at`; its sha. Recorded as `changeRequestId`'s landing
   // when one is given, and then squashed into ONE commit, as Rogo lands a change request
   // (_plans/cr-lands-as-one-commit.md 2.1); with none, merged with a merge commit, as a person
@@ -233,6 +249,97 @@ export function describeBaseMovesContract(
       expect(await h.port.since(repositoryId, { sha: 'HEAD~1' })).toEqual({
         unknown: 'no_such_commit',
       });
+    });
+
+    it('names each commit’s author and counts its lines per path: one total split differently', async () => {
+      const { repositoryId, first } = await h.addRepository(T0);
+      const ana = { name: 'Ana Lima', email: 'ana@example.com' };
+      const ben = { name: 'Ben Ode', email: 'ben@example.com' };
+      await h.landEdits(
+        repositoryId,
+        [
+          { write: 'src/a.ts', lines: 30 },
+          { write: 'src/b.ts', lines: 10 },
+        ],
+        hours(1),
+        ana,
+      );
+      await h.landEdits(
+        repositoryId,
+        [
+          { write: 'src/c.ts', lines: 20 },
+          { write: 'src/d.ts', lines: 20 },
+        ],
+        hours(2),
+        ben,
+      );
+      await h.landEdits(repositoryId, [{ write: 'src/a.ts', lines: 5 }], hours(3), ana);
+      await h.port.refresh(repositoryId, 10_000);
+
+      const { commits } = read(await h.port.since(repositoryId, { sha: first }));
+      expect(commits.map((c) => [c.author, c.paths])).toEqual([
+        [
+          ana,
+          [
+            { path: 'src/a.ts', added: 30, removed: 0 },
+            { path: 'src/b.ts', added: 10, removed: 0 },
+          ],
+        ],
+        [
+          ben,
+          [
+            { path: 'src/c.ts', added: 20, removed: 0 },
+            { path: 'src/d.ts', added: 20, removed: 0 },
+          ],
+        ],
+        [ana, [{ path: 'src/a.ts', added: 5, removed: 30 }]],
+      ]);
+    });
+
+    it('counts a binary file as no lines and a rename under its new path', async () => {
+      const { repositoryId, first } = await h.addRepository(T0);
+      const author = { name: 'Ana Lima', email: 'ana@example.com' };
+      await h.landEdits(repositoryId, [{ write: 'docs/old.md', lines: 3 }], hours(1), author);
+      await h.landEdits(
+        repositoryId,
+        [{ rename: 'docs/old.md', to: 'docs/new.md' }, { binary: 'assets/logo.png' }],
+        hours(2),
+        author,
+      );
+      await h.port.refresh(repositoryId, 10_000);
+
+      const { commits } = read(await h.port.since(repositoryId, { sha: first }));
+      expect(commits[1]).toMatchObject({
+        paths: [
+          { path: 'assets/logo.png', added: 0, removed: 0 },
+          { path: 'docs/new.md', added: 0, removed: 0 },
+        ],
+        unclaimed: 3,
+      });
+    });
+
+    it('reads up to the head at an end time, a commit at that time included', async () => {
+      const { repositoryId, first } = await h.addRepository(T0);
+      const a = await h.land(repositoryId, ['docs/a.md'], hours(1));
+      const b = await h.land(repositoryId, ['docs/b.md'], hours(2));
+      const c = await h.land(repositoryId, ['docs/c.md'], hours(3));
+      await h.port.refresh(repositoryId, 10_000);
+
+      const window = async (since: Date | string, until: Date): Promise<BaseMovesResult> =>
+        h.port.since(
+          repositoryId,
+          typeof since === 'string'
+            ? { sha: since, until: until.toISOString() }
+            : { at: since.toISOString(), until: until.toISOString() },
+        );
+      const shas = async (since: Date | string, until: Date): Promise<string[]> =>
+        read(await window(since, until)).commits.map((commit) => commit.sha);
+      expect(await shas(hours(0.5), hours(2))).toEqual([a, b]);
+      expect(await shas(first, hours(2.5))).toEqual([a, b]);
+      expect(await shas(hours(1), hours(3))).toEqual([b, c]);
+      expect(await shas(first, hours(0.5))).toEqual([]);
+      expect(await shas(first, hours(-24))).toEqual([]);
+      expect(read(await window(first, hours(2))).head).toBe(c);
     });
 
     it('answers no_checkout for a repository it cannot read', async () => {

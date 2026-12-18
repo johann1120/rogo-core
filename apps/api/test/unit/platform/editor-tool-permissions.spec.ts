@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerCrToolset } from '../../../src/change-requests/features/agent-interface/mcp.routes.js';
+import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
+import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
 import {
   resetToolsets,
   toolsets,
@@ -87,6 +89,7 @@ beforeEach(() => {
   resetToolsets();
   registerCrToolset();
   registerWorkToolset();
+  registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductToolset();
 });

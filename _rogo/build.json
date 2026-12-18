@@ -1,0 +1,12 @@
+{
+  "install": ["pnpm install --frozen-lockfile", "pnpm -r --if-present run db:generate"],
+  "check": {
+    "command": "pnpm check",
+    "env": { "ROGO_GATE_NO_SKIP": "1", "ROGO_LINT_NO_CACHE": "1" },
+    "summary": ".check-all/check/summary.json"
+  },
+  "images": [
+    { "name": "api", "dockerfile": "apps/api/Dockerfile" },
+    { "name": "web", "dockerfile": "apps/web/Dockerfile" }
+  ]
+}

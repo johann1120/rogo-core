@@ -27,6 +27,7 @@ export interface PeopleStore {
   addIdentity(personId: string, identity: Identity): Promise<Person>;
   replaceIdentity(personId: string, from: Identity, to: Identity): Promise<Person>;
   grantsFor(personId: string): Promise<PersonGrant[]>;
+  grantsAt(places: readonly Exclude<GrantPlace, { kind: 'everything' }>[]): Promise<PersonGrant[]>;
   give(personId: string, role: Role, place: GrantPlace): Promise<PersonGrant>;
   remove(grantId: string): Promise<PersonGrant | null>;
   bootstrap(subjects: readonly string[]): Promise<void>;

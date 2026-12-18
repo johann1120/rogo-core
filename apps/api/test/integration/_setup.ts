@@ -92,7 +92,12 @@ import {
 import { FakeAccessAllowList } from '../../src/organization/core/ports/__fakes__/FakeAccessAllowList.js';
 import { FakeAccessTokens } from '../../src/organization/core/ports/__fakes__/FakeAccessTokens.js';
 import { FakeSiteStore } from '../../src/organization/core/ports/__fakes__/FakeSiteStore.js';
+import { InMemoryOrgSetup } from '../../src/organization/core/ports/__fakes__/InMemoryOrgSetup.js';
 import { InMemoryOrgWrites } from '../../src/organization/core/ports/__fakes__/InMemoryOrgWrites.js';
+import {
+  registerOrgSetup,
+  resetOrgSetup,
+} from '../../src/organization/core/ports/OrgSetup.port.js';
 import {
   registerOrgWrites,
   resetOrgWrites,
@@ -694,6 +699,7 @@ import {
   resetCustomerService,
 } from '../../src/organization/core/ports/CustomerService.port.js';
 import { registerGrants, resetGrants } from '../../src/organization/core/ports/Grants.port.js';
+import { registerOperatorTools } from '../../src/organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
   registerOrgDirectory,
@@ -712,6 +718,7 @@ import {
   resetRepositoryService,
 } from '../../src/organization/core/ports/RepositoryService.port.js';
 import { organizationSubjectResolvers } from '../../src/organization/core/subject-customers.js';
+import { OPERATOR_TOOLS } from '../../src/organization/features/identity/operator-tools.js';
 import { InMemoryApprovalRequests } from '../../src/platform/core/agent-approvals/__fakes__/InMemoryApprovalRequests.js';
 import {
   ApprovalService,
@@ -1599,6 +1606,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   // wiring does.
   registerCrToolset();
   registerWorkToolset();
+  registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
   registerProductToolset();
@@ -1636,7 +1644,10 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
         sites,
         people,
         allowList,
-        directory: { placeOf: (kind, id) => getOrgDirectory().placeOf(kind, id) },
+        directory: {
+          placeOf: (kind, id) => getOrgDirectory().placeOf(kind, id),
+          products: (customerId) => getOrgDirectory().products(customerId),
+        },
       }),
     );
   // Every signed-in person everything, as wiring does until `_plans/authorization` lands; a spec
@@ -1664,6 +1675,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   const orgDirectory = new FakeOrgDirectory(orgTreeOf(store));
   registerOrgDirectory(orgDirectory);
   registerOrgWrites(new InMemoryOrgWrites(store));
+  registerOrgSetup(new InMemoryOrgSetup(store));
   registerPersonPreferences(new InMemoryPersonPreferences());
   registerFunctionalAreaCatalog(new FunctionalAreaCatalog(getFunctionalAreaStore));
   registerRepositoryFunctionalAreas(new RepositoryFunctionalAreasService(getFunctionalAreaStore));
@@ -2057,6 +2069,7 @@ export function resetAllPorts(): void {
   resetTestProduct();
   resetPersonPreferences();
   resetOrgWrites();
+  resetOrgSetup();
   resetAskWorkspace();
   closeLoopbackServers();
   resetNextActions();

@@ -825,10 +825,12 @@ import { getActors, registerActors } from '../organization/core/ports/Actors.por
 import { registerClientService } from '../organization/core/ports/ClientService.port.js';
 import { registerCustomerService } from '../organization/core/ports/CustomerService.port.js';
 import { type Grants, registerGrants } from '../organization/core/ports/Grants.port.js';
+import { registerOperatorTools } from '../organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
   registerOrgDirectory,
 } from '../organization/core/ports/OrgDirectory.port.js';
+import { registerOrgSetup } from '../organization/core/ports/OrgSetup.port.js';
 import { registerOrgWrites } from '../organization/core/ports/OrgWrites.port.js';
 import {
   type PeopleStore,
@@ -843,6 +845,7 @@ import {
 import { registerSiteCallers } from '../organization/core/ports/SiteCallers.port.js';
 import { registerSiteStore, type SiteStore } from '../organization/core/ports/SiteStore.port.js';
 import { organizationSubjectResolvers } from '../organization/core/subject-customers.js';
+import { OPERATOR_TOOLS } from '../organization/features/identity/operator-tools.js';
 import {
   CloudflareAccessAllowList,
   UnconfiguredAccessAllowList,
@@ -856,6 +859,7 @@ import { PrismaProductService } from '../organization/infrastructure/data/frozen
 import { PrismaProjectService } from '../organization/infrastructure/data/frozen/PrismaProjectService.js';
 import { PrismaSystemStore } from '../organization/infrastructure/data/prisma/identity/PrismaSystemStore.js';
 import { PrismaOrgDirectory } from '../organization/infrastructure/data/prisma/PrismaOrgDirectory.js';
+import { PrismaOrgSetup } from '../organization/infrastructure/data/prisma/PrismaOrgSetup.js';
 import { PrismaOrgWrites } from '../organization/infrastructure/data/prisma/PrismaOrgWrites.js';
 import { PrismaPeopleStore } from '../organization/infrastructure/data/prisma/PrismaPeopleStore.js';
 import { PrismaRepositoryService } from '../organization/infrastructure/data/prisma/PrismaRepositoryService.js';
@@ -4600,6 +4604,7 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   // toolsets' rows, which their HTTP MCPs serve and a conversation mounts (R5).
   registerCrToolset();
   registerWorkToolset();
+  registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
   registerProductToolset();
@@ -5430,6 +5435,7 @@ function wireProduct(
   suggest: typeof suggestFunctionalAreas,
 ): void {
   registerOrgWrites(new PrismaOrgWrites(prisma));
+  registerOrgSetup(new PrismaOrgSetup(prisma));
   registerPersonPreferences(new PrismaPersonPreferences(prisma));
   registerSiteSettingsStore(new PrismaSiteSettingsStore(prisma));
   const areas = new PrismaAreaStore(prisma);

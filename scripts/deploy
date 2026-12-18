@@ -502,6 +502,7 @@ export_recipe_env() {  # export_recipe_env <sha>
   [ -z "${ROGO_WEB_IMAGE_REF:-}" ] || export ROGO_WEB_IMAGE_REF
   [ -z "${ROGO_API_IMAGE_ID:-}" ] || export ROGO_API_IMAGE_ID
   [ -z "${ROGO_WEB_IMAGE_ID:-}" ] || export ROGO_WEB_IMAGE_ID
+  [ -z "${PRODUCT_IMAGE_REF:-}" ] || export PRODUCT_IMAGE_REF
   [ "$DRY_RUN" -eq 1 ] && return 0
   mkdir -p "$RECORD_DIR"
   {

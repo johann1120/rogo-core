@@ -53,6 +53,10 @@ import {
   ProviderUnreachableError,
 } from '../../../models/core/ports/ProviderDiscovery.port.js';
 import { listSubscriptions } from '../../../models/features/subscriptions/subscriptions.routes.js';
+import {
+  type OperatorToolName,
+  operatorTools,
+} from '../../../organization/core/ports/OperatorTools.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { readRepositoryGit } from '../../../organization/core/repository-git.js';
 import {
@@ -813,7 +817,10 @@ type Runner = (system: OpsSystem, args: never) => Promise<unknown>;
 // A read every caller may make (its row is `callers: 'any'`).
 type ReadRunner = (caller: ToolCaller, args: never) => Promise<unknown>;
 
-const TOOLS: Record<OpsToolName, { description: string; run: Runner | ReadRunner }> = {
+const TOOLS: Record<
+  Exclude<OpsToolName, OperatorToolName>,
+  { description: string; run: Runner | ReadRunner }
+> = {
   providers_list: {
     description:
       'Every model provider and its model entries: kind, whether its key is set, disabled, and how many agents run each entry.',
@@ -918,6 +925,8 @@ const TOOLS: Record<OpsToolName, { description: string; run: Runner | ReadRunner
 const READ: ToolMeta = { effect: 'read', card: false, callers: 'any' };
 const BENCH_READ: ToolMeta = { effect: 'read', card: false, callers: 'any', editorOnly: true };
 const BENCH_ACT: ToolMeta = { effect: 'act', card: false, callers: 'any', editorOnly: true };
+const OPERATOR_READ: ToolMeta = { effect: 'read', card: false, callers: 'any', editorOnly: true };
+const OPERATOR_ACT: ToolMeta = { effect: 'act', card: false, callers: 'any', editorOnly: true };
 
 export const OPS_TOOL_META: Record<OpsToolName, ToolMeta> = {
   providers_list: READ,
@@ -940,6 +949,17 @@ export const OPS_TOOL_META: Record<OpsToolName, ToolMeta> = {
   repo_git_read: { effect: 'read', card: false, callers: 'any', editorOnly: true },
   // A change to a repository's settings: an editor's act, asked before it runs; no card.
   repo_git_set: { effect: 'act', card: false, callers: 'any', editorOnly: true },
+  org_list: OPERATOR_READ,
+  site_list: OPERATOR_READ,
+  site_people: OPERATOR_READ,
+  client_create: OPERATOR_ACT,
+  customer_create: OPERATOR_ACT,
+  product_create: OPERATOR_ACT,
+  site_register: OPERATOR_ACT,
+  site_remove: OPERATOR_ACT,
+  site_person_invite: OPERATOR_ACT,
+  site_person_remove: OPERATOR_ACT,
+  site_person_email: OPERATOR_ACT,
   assignments_effective: READ,
   // The bench (post-deploy-bench 3.3): an editor's and an operations System's, never mounted in a
   // conversation — its start and cancel are card-less acts, run after the editor asks.
@@ -954,7 +974,7 @@ export const OPS_TOOL_META: Record<OpsToolName, ToolMeta> = {
 
 // Every tool, its arguments parsed by its schema before it runs.
 export function opsTools(): OpsTool[] {
-  return Object.entries(TOOLS).map(([key, tool]) => {
+  return Object.entries({ ...TOOLS, ...operatorTools() }).map(([key, tool]) => {
     const name = key as OpsToolName;
     const meta = rowOf(OPS_TOOL_META, name, 'meta row');
     return { ...catalogTool(name, meta, tool, rowOf(OPS_TOOL_INPUTS, name, 'input schema')), name };

@@ -114,6 +114,22 @@ export class PrismaPeopleStore implements PeopleStore {
     }
   }
 
+  async grantsAt(
+    places: readonly Exclude<GrantPlace, { kind: 'everything' }>[],
+  ): Promise<PersonGrant[]> {
+    const ids = (kind: GrantPlace['kind']) =>
+      places.filter((place) => place.kind === kind).map((place) => place.id);
+    const or = [
+      ...(ids('client').length > 0 ? [{ clientId: { in: ids('client') } }] : []),
+      ...(ids('customer').length > 0 ? [{ customerId: { in: ids('customer') } }] : []),
+      ...(ids('product').length > 0 ? [{ productId: { in: ids('product') } }] : []),
+      ...(ids('project').length > 0 ? [{ projectId: { in: ids('project') } }] : []),
+    ];
+    if (or.length === 0) return [];
+    const rows = await this.db.personGrant.findMany({ where: { revokedAt: null, OR: or } });
+    return rows.map((row) => grantOf(row));
+  }
+
   async grantsFor(personId: string): Promise<PersonGrant[]> {
     const rows = await this.db.personGrant.findMany({ where: { personId, revokedAt: null } });
     return rows.map((row) => grantOf(row));

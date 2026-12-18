@@ -174,6 +174,21 @@ export function describePeopleStore(
       expect(await store.grantsFor(other.id)).toEqual([]);
     });
 
+    it('reads the live grants at given places and no others', async () => {
+      const { id } = await store.create({ name: 'Placed', identities: [identity('placed')] });
+      const [first, second] = fixture.places;
+      if (!first || !second) throw new Error('Missing places');
+      const kept = await store.give(id, 'viewer', first);
+      const gone = await store.give(id, 'requester', second);
+      await store.remove(gone.id);
+      const at = await store.grantsAt([first, second]);
+      expect(at).toContainEqual(kept);
+      expect(at.map((grant) => grant.id)).not.toContain(gone.id);
+      expect(at.every((grant) => grant.place.kind !== 'everything')).toBe(true);
+      expect(await store.grantsAt([])).toEqual([]);
+      await store.remove(kept.id);
+    });
+
     it('rejects duplicate live grants even on a race and revokes only once', async () => {
       const { id } = await store.create({ name: 'Racing', identities: [identity('racing')] });
       const [place] = fixture.places;

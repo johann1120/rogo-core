@@ -93,6 +93,18 @@ export class FakePeopleStore implements PeopleStore {
     return structuredClone(this.addPerson(input));
   }
 
+  async grantsAt(
+    places: readonly Exclude<GrantPlace, { kind: 'everything' }>[],
+  ): Promise<PersonGrant[]> {
+    const keys = new Set(places.map((place) => `${place.kind}:${place.id}`));
+    return structuredClone(
+      [...this.active.values()].filter(
+        (grant) =>
+          grant.place.kind !== 'everything' && keys.has(`${grant.place.kind}:${grant.place.id}`),
+      ),
+    );
+  }
+
   async grantsFor(personId: string): Promise<PersonGrant[]> {
     return structuredClone(
       [...this.active.values()].filter((grant) => grant.personId === personId),

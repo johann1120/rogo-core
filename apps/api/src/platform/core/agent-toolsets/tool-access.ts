@@ -404,6 +404,17 @@ export const OPS_TOOL_ACCESS: Record<OpsToolName, ToolAccess> = {
   // runs make change requests on the rig repo and cost subscription usage, so starting or
   // cancelling one is Rogo admin work; reading one is a Rogo-wide view.
   bench_start: { permission: 'rogo.admin', scope: ['rogo'] },
+  org_list: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_list: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_people: { permission: 'rogo.admin', scope: ['rogo'] },
+  client_create: { permission: 'rogo.admin', scope: ['rogo'] },
+  customer_create: { permission: 'rogo.admin', scope: ['rogo'] },
+  product_create: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_register: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_remove: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_person_invite: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_person_remove: { permission: 'rogo.admin', scope: ['rogo'] },
+  site_person_email: { permission: 'rogo.admin', scope: ['rogo'] },
   bench_status: { permission: 'rogo.view', scope: ['rogo'] },
   bench_report: { permission: 'rogo.view', scope: ['rogo'] },
   bench_compare: { permission: 'rogo.view', scope: ['rogo'] },

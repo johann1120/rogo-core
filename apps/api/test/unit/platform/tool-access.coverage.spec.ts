@@ -20,6 +20,8 @@ import {
   ACT_ALONE_TOOL_NAMES,
   GATED_TOOL_NAMES,
 } from '../../../src/change-requests/features/agent-interface/policy.js';
+import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
+import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
 import {
   type CatalogTool,
   getToolset,
@@ -49,6 +51,24 @@ const RESOLVED_BY: ReadonlySet<string> = new Set(SUBJECT_ARG_NAMES);
 // Ids no resolver reads, each with why: the service checks it against the tool's primary subject
 // (the CR, the work item, the intake), or it names no customer's data.
 const NOT_SUBJECTS: Record<string, string> = {
+  'customer_create.clientId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_remove.siteId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_people.siteId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_invite.place.id':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_invite.siteId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_remove.siteId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_remove.personId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_email.siteId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'site_person_email.personId':
+    'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
   'skip_step.planPhaseId':
     'a plan phase id inside the change request the call names: recordSkip reads it from that change request’s plan alone',
   'skip_step.stepId':
@@ -265,6 +285,7 @@ const entriesOf = (id: ToolsetId): [string, ToolAccess][] =>
 beforeAll(() => {
   registerCrToolset();
   registerWorkToolset();
+  registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductToolset();
 });

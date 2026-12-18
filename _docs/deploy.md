@@ -1629,6 +1629,13 @@ rogo-core-site.tail1bf17.ts.net` and `scripts/site-pki.sh <dir> client <site>`. 
 stays there. Copy `core/` to mac03 and `site-<site>/` to mac04. The client command prints
 the fingerprint to register.
 
+Set up a customer and its site from the editor with the `rogo-prod` MCP server (`rogo-mcp login
+--env prod --client claude_code` once), never by SQL or curl: `org_list`, then `client_create`,
+`customer_create` and `product_create` (each answers the one already named so); `site_register`
+with the client fingerprint; `site_person_invite` per person, which also adds the email to the
+site's Access policy; `site_list` and `site_people` to read back; `site_person_remove` and
+`site_person_email`. All are `rogo.admin`, editor-only, and the editor asks before each write.
+
 Use ROGO_GRANTS=stored, the initial operator subject, and a distinct service identity
 per customer. Register its certificate fingerprint, Access team and audience, site
 name and exact HTTPS link. Put the server's certificate, key and trusted client CA

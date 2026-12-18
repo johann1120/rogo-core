@@ -25,7 +25,7 @@ interface Deps {
   sites: Pick<SiteStore, 'byId' | 'ofCustomers'>;
   people: PeopleStore;
   allowList: AccessAllowList;
-  directory: Pick<IOrgDirectory, 'placeOf'>;
+  directory: Pick<IOrgDirectory, 'placeOf' | 'products'>;
 }
 
 export interface Invite {
@@ -34,6 +34,13 @@ export interface Invite {
   name: string;
   role: SiteRole;
   place: SitePlaceInput;
+}
+
+export interface SitePerson {
+  id: string;
+  name: string;
+  emails: string[];
+  grants: Pick<PersonGrant, 'id' | 'role' | 'place'>[];
 }
 
 export interface Invited {
@@ -122,6 +129,28 @@ export class SitePeople {
     const person = await this.enrol(input.email, input.name);
     const { grant, given } = await this.grant(person.id, input.role, input.place);
     return { person: { id: person.id, name: person.name }, grant, given, link: site.link };
+  }
+
+  async list(siteId: string): Promise<SitePerson[]> {
+    const site = await this.site(siteId);
+    const products = await this.deps.directory.products(site.customerId);
+    const places = [
+      { kind: 'customer' as const, id: site.customerId },
+      ...products.flatMap((product) => [
+        { kind: 'product' as const, id: product.id },
+        ...product.projects.map((project) => ({ kind: 'project' as const, id: project.id })),
+      ]),
+    ];
+    const grants = await this.deps.people.grantsAt(places);
+    const people = await this.deps.people.byIds([...new Set(grants.map((g) => g.personId))]);
+    return people.map((person) => ({
+      id: person.id,
+      name: person.name,
+      emails: this.emails(person),
+      grants: grants
+        .filter((grant) => grant.personId === person.id)
+        .map(({ id, role, place }) => ({ id, role, place })),
+    }));
   }
 
   async remove(

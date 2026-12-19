@@ -1374,6 +1374,7 @@ import { FactsWorkStatus } from '../work-tracking/core/agent-interface/work-stat
 import { workItemAskStart } from '../work-tracking/core/assist-starts/work-item.js';
 import { AttachmentsService } from '../work-tracking/core/attachments/attachments.js';
 import { attachmentSubjectResolvers } from '../work-tracking/core/attachments/subject-customers.js';
+import { MOCKUP_GUIDE } from '../work-tracking/core/domain/mockup.js';
 import {
   AttachmentOwnerRegistry,
   registerAttachmentOwners,
@@ -1457,7 +1458,6 @@ import {
 } from '../work-tracking/core/work-items/chat-target.js';
 import { WorkItemForwardedQuestions } from '../work-tracking/core/work-items/forwarded-questions.js';
 import { FunctionalAreaCatalog } from '../work-tracking/core/work-items/functional-area-catalog.js';
-import { MOCKUP_GUIDE } from '../work-tracking/core/work-items/mockup.js';
 import {
   putWorkItemOrder as putRequestAfter,
   WorkItemOrdersService,

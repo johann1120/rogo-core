@@ -517,7 +517,7 @@ describe('the site conversation filter', () => {
     expect(siteEventsOf([event])).toEqual([]);
   });
 
-  it('keeps the allow-list to the ten kinds the design names', () => {
+  it('keeps the allow-list to the eleven kinds the design names', () => {
     expect([...SITE_EVENT_KINDS].toSorted(byText)).toEqual(
       [
         'act.completed',
@@ -529,6 +529,7 @@ describe('the site conversation filter', () => {
         'owner.text',
         'purpose.event',
         'session.status',
+        'system.note',
         'tool.started',
       ].toSorted(byText),
     );

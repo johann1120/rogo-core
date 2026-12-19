@@ -94,7 +94,17 @@ function recordOf(row: Conversation): ConversationRecord {
     createdAt: row.createdAt,
     lastActivityAt: row.lastActivityAt,
     closedAt: row.closedAt,
+    name: row.name,
+    pinnedAt: row.pinnedAt,
   };
+}
+
+function likeOf(q: string): string {
+  const escaped = q
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('%', String.raw`\%`)
+    .replaceAll('_', String.raw`\_`);
+  return `%${escaped}%`;
 }
 
 export class PrismaConversationStore implements ConversationStore {
@@ -143,13 +153,57 @@ export class PrismaConversationStore implements ConversationStore {
     match: OpenConversationMatch,
     limit: number,
     after?: ConversationPosition,
+    q?: string,
   ): Promise<ConversationRecord[]> {
     const rows = await this.prisma.conversation.findMany({
-      where: { AND: [matchWhere(match), afterWhere(after)] },
+      where: { AND: [matchWhere(match), afterWhere(after), await this.queryWhere(match, q)] },
       orderBy: LAST_ACTIVE_FIRST,
       take: limit,
     });
     return rows.map((row) => recordOf(row));
+  }
+
+  async pinnedOf(
+    match: OpenConversationMatch,
+    limit: number,
+    q?: string,
+  ): Promise<ConversationRecord[]> {
+    const rows = await this.prisma.conversation.findMany({
+      where: {
+        AND: [matchWhere(match), { pinnedAt: { not: null } }, await this.queryWhere(match, q)],
+      },
+      orderBy: [{ pinnedAt: 'desc' }, ...LAST_ACTIVE_FIRST],
+      take: limit,
+    });
+    return rows.map((row) => recordOf(row));
+  }
+
+  async rename(id: string, name: string | null): Promise<boolean> {
+    const { count } = await this.prisma.conversation.updateMany({ where: { id }, data: { name } });
+    return count > 0;
+  }
+
+  async pin(id: string, at: Date | null): Promise<boolean> {
+    const { count } = await this.prisma.conversation.updateMany({
+      where: { id },
+      data: { pinnedAt: at },
+    });
+    return count > 0;
+  }
+
+  private async queryWhere(
+    match: OpenConversationMatch,
+    q: string | undefined,
+  ): Promise<Prisma.ConversationWhereInput> {
+    if (q === undefined || q === '') return {};
+    const like = likeOf(q);
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM agent_execution.conversations
+      WHERE purpose = ${match.purpose}
+        AND customer_id = ${match.customerId}::uuid
+        AND opened_by = ${match.openedBy}
+        AND (name ILIKE ${like} OR ref->>'name' ILIKE ${like})`;
+    return { id: { in: rows.map((row) => row.id) } };
   }
 
   countOpen(match: OpenConversationMatch): Promise<number> {

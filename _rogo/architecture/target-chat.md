@@ -76,6 +76,10 @@ from Markdown. Its read-only `mockup_check` checks one complete HTML document, b
 markers and external resource load sites, and returns repairs or ok. Scripts, comments and prose
 are not mistaken for load sites. The work-item guide asks for realistic screens in Rogo's tokens;
 `form` and `merge_conflict` retain their wireframe guide, and existing wireframe fences still draw.
+How a mockup is authored has one owner, `mockupAuthoring(look, { scripts })` in
+`work-tracking/core/domain/mockup.ts`, beside `mockupErrors`: the work-item guide uses it with
+Rogo's look and scripts allowed, the site prompt with the site's look and no scripts. Each caller
+adds only its own delivery line.
 
 ## Constraints
 

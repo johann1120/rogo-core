@@ -13,7 +13,7 @@ import {
   wireframeFenceErrors,
 } from '@rogo/api-schemas';
 import { describe, expect, it } from 'vitest';
-
+import { MOCKUP_GUIDE } from '../../../src/work-tracking/core/domain/mockup.js';
 import {
   buildFormTarget,
   describeForm,
@@ -21,8 +21,6 @@ import {
   formTarget,
   WIREFRAME_GUIDE,
 } from '../../../src/work-tracking/core/target-chat/targets/form.js';
-
-import { MOCKUP_GUIDE } from '../../../src/work-tracking/core/work-items/mockup.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-0000000000c1';
 

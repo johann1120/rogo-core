@@ -168,6 +168,10 @@ transcript). What differs between them is data, never code (`agent-execution/cor
 6. [judgement] **Every purpose shares one table, filtered by purpose.** One table holds every
    purpose's conversations. A purpose's store reads and writes only its own rows.
    - The table is `agent_execution.conversations`; a store touches only rows of its own `purpose`.
+   - `name` (at most 80) and `pinned_at` are the base's: written only through the conversation
+     store's `rename` and `pin`, read by any purpose. `listOf` filters by `q` (the name or the
+     subject's `ref.name`, any case) before its limit, and `pinnedOf` selects a match's pinned
+     rows, the last pinned first.
    - To hold: the spec that keeps it — named in the detailed design's `verification`, under
      `apps/api/test/` — exists and passes at code review.
 7. [judgement] **The change branches on no harness id.** The harness comes from the assignment's
@@ -200,6 +204,14 @@ transcript). What differs between them is data, never code (`agent-execution/cor
      for the sessions the api stopped under, and by a sweep of this stack's closed rows.
    - A failed open releases it, except when the session is already open
      (`SessionAlreadyOpenError`): that session is not this open's to tear down.
+   - To hold: the spec that keeps it — named in the detailed design's `verification`, under
+     `apps/api/test/` — exists and passes at code review.
+10. [judgement] **Only the base stops a turn.** `Conversations.interrupt(person, key)` checks
+    `canSteer`, runs in the key's order with `deliver`, and acts only on a turn in progress: an
+    open session whose latest status since the turn began is a running one and that has no stop
+    yet. It calls `SessionHost.interrupt`, then writes one `system.note` keyed `turn.stopped:…`;
+    a failed interrupt writes nothing. The socket's `interrupt` goes through it. A steer
+    (`priority: 'now'`) is a message, never a stop.
    - To hold: the spec that keeps it — named in the detailed design's `verification`, under
      `apps/api/test/` — exists and passes at code review.
 

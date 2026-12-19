@@ -7,9 +7,11 @@ import {
   type SiteQuestion,
   siteAgentFileFormatSchema,
   siteDiagramSchema,
+  siteMockupSchema,
   siteWorkActivitySchema,
 } from '@rogo/site-api';
 import { z } from 'zod';
+import { TURN_STOPPED_KEY } from '../ports/Conversations.port.js';
 import { ASSIST_PURPOSE } from './feature.js';
 import { onSiteList } from './site-tools.js';
 
@@ -25,6 +27,7 @@ export const SUMMARISED_TEXT = 'I continue from a summary of our earlier convers
 export const SITE_FILE_EVENT = 'site.file';
 export const SITE_ACTIVITY_EVENT = 'site.activity';
 export const SITE_DIAGRAM_EVENT = 'site.diagram';
+export const SITE_MOCKUP_EVENT = 'site.mockup';
 export const siteFilePayloadSchema = z.object({
   fileId: z.string().min(1),
   fileKey: z.string().min(1),
@@ -231,6 +234,13 @@ const diagramAnswer: PurposeBuilder = (event) => {
   return { ...placedAnswer(event, shown.data.title), diagram: shown.data };
 };
 
+const mockupAnswer: PurposeBuilder = (event) => {
+  const shown = siteMockupSchema.safeParse(event.payload);
+  if (!shown.success) return null;
+  const { fileId, title } = shown.data;
+  return { ...placedAnswer(event, title), mockup: { fileId, title } };
+};
+
 const imageTurn: PurposeBuilder = (event) => {
   const payload = siteImagePayloadSchema.safeParse(event.payload);
   if (!payload.success) return null;
@@ -250,6 +260,7 @@ const PURPOSE_BUILDERS: ReadonlyMap<string, PurposeBuilder> = new Map([
   [SITE_FILE_EVENT, fileAnswer],
   [SITE_ACTIVITY_EVENT, activityAnswer],
   [SITE_DIAGRAM_EVENT, diagramAnswer],
+  [SITE_MOCKUP_EVENT, mockupAnswer],
   [SITE_IMAGE_EVENT, imageTurn],
 ]);
 
@@ -331,6 +342,18 @@ const working: Builder<'tool.started'> = (event) => ({
   state: 'working',
 });
 
+const stopped: Builder<'system.note'> = (event) =>
+  event.key?.startsWith(TURN_STOPPED_KEY) === true
+    ? {
+        type: 'answer',
+        seq: event.seq,
+        at: event.ts,
+        id: `stopped-${String(event.seq)}`,
+        text: 'Stopped',
+        notAnswered: true,
+      }
+    : null;
+
 const BUILDERS = {
   'owner.text': message,
   'agent.text': answer,
@@ -342,6 +365,7 @@ const BUILDERS = {
   'session.status': status,
   'tool.started': working,
   'purpose.event': purposeEvent,
+  'system.note': stopped,
 } satisfies { [K in SessionEvent['kind']]?: Builder<K> };
 
 type AnyBuilder = (event: SessionEvent) => SiteConversationEvent | null;

@@ -20,6 +20,7 @@ import { z } from 'zod';
 import type { SessionToolDefinition } from '../../../agent-execution/core/ports/session-tools.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import { mockupErrors } from '../domain/mockup.js';
 import type {
   ChatTargetContext,
   ChatTargetToolContext,
@@ -28,7 +29,6 @@ import type {
 } from '../ports/ChatTargets.port.js';
 import { getWorkItemReader } from '../ports/WorkItemReader.port.js';
 import { similarWork } from './aids/similar-work.js';
-import { mockupErrors } from './mockup.js';
 import { getFunctionalAreaCatalog } from './ports/FunctionalAreaCatalog.port.js';
 
 export const WORK_ITEM_TARGET = 'work_item';

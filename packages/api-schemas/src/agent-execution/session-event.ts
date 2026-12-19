@@ -73,6 +73,7 @@ export const ownerTextEventSchema = z.object({
   by: z.string().max(255).optional(),
   held: z.object({ reason: z.literal('questions'), batchRefId: z.string().min(1) }).optional(),
   contextLabels: z.array(z.string().max(300)).max(10).optional(),
+  replyLength: z.enum(['short', 'detailed']).optional(),
   // How it reached the model when not typed into the session itself: `note` — a person looking at
   // a copy of a headless run sent it to the run, which took it at its next boundary
   // (_plans/mvp-rework/04-join-any-session.md, "Send it a note").

@@ -8,8 +8,10 @@ import {
   isMatch,
   isOpenMatch,
   lastActiveFirst,
+  matchesQuery,
   type NewConversationRecord,
   type OpenConversationMatch,
+  pinnedLastFirst,
 } from '../ConversationStore.port.js';
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -35,6 +37,8 @@ export class FakeConversationStore implements ConversationStore {
       createdAt: at,
       lastActivityAt: at,
       closedAt: null,
+      name: null,
+      pinnedAt: null,
     };
     this.rows.set(row.id, row);
     return Promise.resolve(clone(row));
@@ -80,13 +84,36 @@ export class FakeConversationStore implements ConversationStore {
     match: OpenConversationMatch,
     limit: number,
     after?: ConversationPosition,
+    q?: string,
   ): Promise<ConversationRecord[]> {
     const rows = [...this.rows.values()]
-      .filter((row) => isMatch(row, match))
+      .filter((row) => isMatch(row, match) && matchesQuery(row, q))
       .filter((row) => after === undefined || lastActiveFirst(after, row) < 0)
       .toSorted(lastActiveFirst)
       .slice(0, limit);
     return Promise.resolve(rows.map((row) => clone(row)));
+  }
+
+  pinnedOf(match: OpenConversationMatch, limit: number, q?: string): Promise<ConversationRecord[]> {
+    const rows = [...this.rows.values()]
+      .filter((row) => isMatch(row, match) && row.pinnedAt != null && matchesQuery(row, q))
+      .toSorted(pinnedLastFirst)
+      .slice(0, limit);
+    return Promise.resolve(rows.map((row) => clone(row)));
+  }
+
+  rename(id: string, name: string | null): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (row === undefined) return Promise.resolve(false);
+    this.rows.set(id, { ...row, name });
+    return Promise.resolve(true);
+  }
+
+  pin(id: string, at: Date | null): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (row === undefined) return Promise.resolve(false);
+    this.rows.set(id, { ...row, pinnedAt: at });
+    return Promise.resolve(true);
   }
 
   countOpen(match: OpenConversationMatch): Promise<number> {

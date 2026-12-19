@@ -70,6 +70,17 @@ function externalLoads(elements: readonly HtmlElement[]): boolean {
   });
 }
 
+function navigates(element: HtmlElement): boolean {
+  const has = (name: string) => element.attrs.some((attribute) => attribute.name === name);
+  if (element.tagName === 'a') return has('href');
+  if (element.tagName === 'meta')
+    return element.attrs.some(
+      (attribute) =>
+        attribute.name === 'http-equiv' && attribute.value.trim().toLowerCase() === 'refresh',
+    );
+  return ['area', 'base', 'form'].includes(element.tagName);
+}
+
 function hasMarker(elements: readonly HtmlElement[], value: string): boolean {
   return elements.some((element) =>
     element.attrs.some(
@@ -96,6 +107,11 @@ export function mockupErrors({ html }: Pick<MockupProposal, 'html'>): string[] {
       'Send one complete HTML document, starting with <!doctype html> and one <html> root.',
     );
   }
+  if (elements.some((element) => navigates(element))) {
+    errors.push(
+      'Remove anything that navigates: links with href, area, base, meta refresh and forms; show a link as styled text.',
+    );
+  }
   if (externalLoads(elements)) {
     errors.push(
       'Remove external loads from src, href, srcset and CSS @import/url(); keep the mockup self-contained.',
@@ -108,10 +124,23 @@ export function mockupErrors({ html }: Pick<MockupProposal, 'html'>): string[] {
   return errors;
 }
 
+export const MOCKUP_BYTE_CAP = `Keep HTML under ${String(ATTACHMENT_MOCKUP_MAX_BYTES)} UTF-8 bytes.`;
+
+export function mockupAuthoring(look: string, { scripts }: { scripts: boolean }): string[] {
+  return [
+    `Read the real screen first. Use its actual labels and layout, in ${look}: show only the part that changes plus enough surrounding UI to place it. Show before and after, side by side or with a working toggle, and mark what changed, moved, was added or removed.`,
+    `Write one complete <!doctype html><html> document. Mark the current screen data-mockup="before" and the proposed screen data-mockup="after". Keep it self-contained: no external src, href, srcset, CSS @import or url() loads. ${
+      scripts
+        ? 'Inline CSS and scripts for toggles and tabs are allowed; the page isolates them.'
+        : 'No scripts; toggles and tabs in CSS only, e.g. :checked or <details>.'
+    }`,
+    'Use the CSS variables supplied by the frame: var(--background), var(--foreground), var(--card), var(--card-foreground), var(--border), var(--muted), var(--muted-foreground), var(--primary), var(--primary-foreground), var(--accent), var(--success), var(--warning), var(--destructive), var(--info). These are actual CSS colors and follow the app’s light/dark theme. Avoid fixed light backgrounds and raw palette colors.',
+    MOCKUP_BYTE_CAP,
+  ];
+}
+
 export const MOCKUP_GUIDE = [
   'When asked for a wireframe or a UI change, draw one realistic HTML screen mockup in the `mockup` field, as { title, html }, instead of a wireframe fence in a markdown field.',
-  'Read the real screen first. Use its actual labels and layout, in Rogo’s look: show only the part that changes plus enough surrounding UI to place it. Show before and after, side by side or with a working toggle, and mark what changed, moved, was added or removed.',
-  'Write one complete <!doctype html><html> document. Mark the current screen data-mockup="before" and the proposed screen data-mockup="after". Keep it self-contained: no external src, href, srcset, CSS @import or url() loads. Inline CSS and scripts for toggles and tabs are allowed; the page isolates them.',
-  'Use the CSS variables supplied by the frame: var(--background), var(--foreground), var(--card), var(--card-foreground), var(--border), var(--muted), var(--muted-foreground), var(--primary), var(--primary-foreground), var(--accent), var(--success), var(--warning), var(--destructive), var(--info). These are actual CSS colors and follow the app’s light/dark theme. Avoid fixed light backgrounds and raw palette colors.',
-  `Keep HTML under ${String(ATTACHMENT_MOCKUP_MAX_BYTES)} UTF-8 bytes. Call mockup_check({ title, html }), repair any refusals, then propose({ changes: { mockup: { title, html } }, rationale }). The person previews it and accepts or dismisses it; Accept uploads the HTML and inserts its attachment into the description. Do not upload or invent attachment ids yourself.`,
+  ...mockupAuthoring('Rogo’s look', { scripts: true }).slice(0, -1),
+  `${MOCKUP_BYTE_CAP} Call mockup_check({ title, html }), repair any refusals, then propose({ changes: { mockup: { title, html } }, rationale }). The person previews it and accepts or dismisses it; Accept uploads the HTML and inserts its attachment into the description. Do not upload or invent attachment ids yourself.`,
 ].join('\n');

@@ -309,6 +309,10 @@
                 },
                 "required": ["width", "height", "left", "top"],
                 "additionalProperties": false
+              },
+              "replyLength": {
+                "type": "string",
+                "enum": ["short", "normal", "detailed"]
               }
             },
             "required": ["placement", "panels"],
@@ -389,6 +393,10 @@
               }
             },
             "required": ["width", "height", "left", "top"]
+          },
+          "replyLength": {
+            "type": "string",
+            "enum": ["short", "normal", "detailed"]
           }
         },
         "required": ["placement", "panels"]
@@ -467,6 +475,10 @@
                 },
                 "required": ["width", "height", "left", "top"],
                 "additionalProperties": false
+              },
+              "replyLength": {
+                "type": "string",
+                "enum": ["short", "normal", "detailed"]
               }
             },
             "required": ["placement", "panels"],
@@ -3492,6 +3504,12 @@
               },
               "current": {
                 "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
               }
             },
             "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
@@ -3581,6 +3599,12 @@
                 "type": "string"
               },
               "current": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pinned": {
                 "type": "boolean"
               }
             },
@@ -3672,6 +3696,12 @@
               },
               "current": {
                 "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
               }
             },
             "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
@@ -3695,6 +3725,11 @@
           "before": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,400}$"
+          },
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         }
       },
@@ -3771,6 +3806,12 @@
                     },
                     "current": {
                       "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "pinned": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
@@ -3786,6 +3827,84 @@
                     "type": "null"
                   }
                 ]
+              },
+              "pinned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "product"
+                            }
+                          },
+                          "required": ["kind"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "area"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "id"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "request"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "id"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["thinking", "working", "waiting_for_you", "ended"]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "lastActivityAt": {
+                      "type": "string"
+                    },
+                    "current": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": ["conversations"],
@@ -3849,6 +3968,10 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["now", "next"]
           }
         },
         "required": ["clientId", "text"]
@@ -4335,6 +4458,23 @@
                           "required": ["title", "kind", "source"],
                           "additionalProperties": false
                         },
+                        "mockup": {
+                          "type": "object",
+                          "properties": {
+                            "fileId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
+                          "required": ["fileId", "title"],
+                          "additionalProperties": false
+                        },
                         "summarised": {
                           "type": "object",
                           "properties": {
@@ -4747,6 +4887,154 @@
     "closeConversation": {
       "method": "POST",
       "path": "/products/:productId/conversations/:id/close",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": ["done"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "updateConversation": {
+      "method": "PATCH",
+      "path": "/products/:productId/conversations/:id",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "subject": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "product"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "area"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "request"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["thinking", "working", "waiting_for_you", "ended"]
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "lastActivityAt": {
+                "type": "string"
+              },
+              "current": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "subject", "title", "state", "startedAt", "lastActivityAt"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "stopConversation": {
+      "method": "POST",
+      "path": "/products/:productId/conversations/:id/stop",
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6685,6 +6973,229 @@
     "file": {
       "method": "GET",
       "path": "/products/:productId/files/:id",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": null
+    },
+    "threadFiles": {
+      "method": "GET",
+      "path": "/products/:productId/conversations/:id/files",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "from": {
+                          "type": "string",
+                          "enum": ["person", "agent"]
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "document"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "format": {
+                          "type": "string",
+                          "enum": ["markdown", "csv", "html", "docx", "pdf", "xlsx"]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "versions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "version", "bytes", "at"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "bytes",
+                        "from",
+                        "at",
+                        "kind",
+                        "key",
+                        "format",
+                        "version",
+                        "versions"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "from": {
+                          "type": "string",
+                          "enum": ["person", "agent"]
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "upload"
+                        },
+                        "contentType": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name", "bytes", "from", "at", "kind", "contentType"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "from": {
+                          "type": "string",
+                          "enum": ["person", "agent"]
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "image"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name", "bytes", "from", "at", "kind", "label"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "from": {
+                          "type": "string",
+                          "enum": ["person", "agent"]
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "mockup"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name", "bytes", "from", "at", "kind", "title"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["files"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "threadFile": {
+      "method": "GET",
+      "path": "/products/:productId/conversations/:id/files/:fileId",
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

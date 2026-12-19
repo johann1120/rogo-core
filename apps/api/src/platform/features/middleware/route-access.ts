@@ -452,6 +452,8 @@ declareSite('work.manage', 'sitePlace', [
 declareSite('work.view', 'sitePlace', [
   `GET ${SITE_PLACE}/conversations`,
   `GET ${SITE_PLACE}/conversations/:id/events`,
+  `GET ${SITE_PLACE}/conversations/:id/files`,
+  `GET ${SITE_PLACE}/conversations/:id/files/:fileId`,
 ]);
 declareSite('work.edit', 'sitePlace', [
   `GET ${SITE_PLACE}/conversation`,
@@ -465,6 +467,8 @@ declareSite('work.edit', 'sitePlace', [
   `POST ${SITE_PLACE}/conversations/:id/proposals/:pid/dismiss`,
   `POST ${SITE_PLACE}/conversations/:id/proposals/:pid/undo`,
   `POST ${SITE_PLACE}/conversations/:id/close`,
+  `POST ${SITE_PLACE}/conversations/:id/stop`,
+  `PATCH ${SITE_PLACE}/conversations/:id`,
 ]);
 declareSite('work.view', 'sitePlace', [
   `GET ${SITE_PLACE}/areas`,

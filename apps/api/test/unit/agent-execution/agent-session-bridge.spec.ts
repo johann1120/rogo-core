@@ -386,7 +386,7 @@ describe('AgentSessionBridge — relay (Phase 3)', () => {
     expect(transport.endedRooms).toEqual([room]);
   });
 
-  it('routes inbound client messages: words through the base, permission and interrupt to the session', async () => {
+  it('routes inbound client messages: words and interrupt through the base, permission to the session', async () => {
     runner.setScript([
       sessionEvent.started('sdk-1'),
       sessionEvent.permissionRequested('tool-allow', 'Edit'),
@@ -414,8 +414,8 @@ describe('AgentSessionBridge — relay (Phase 3)', () => {
     void transport.deliver(TICKET, { kind: 'interrupt' });
     // The user_message path now writes the owner's turn to the log before it
     // dispatches, so it settles a tick later than the others.
-    await until(() => (runner.lastSession?.interruptCount ?? 0) === 1);
-    await until(() => (runner.lastSession?.sentUserMessages.length ?? 0) === 1);
+    await until(() => (runner.lastSession?.sentUserMessages.length ?? 0) === 1, 5000);
+    await until(() => (runner.lastSession?.interruptCount ?? 0) === 1, 5000);
 
     const session = runner.lastSession;
     expect(session?.sentUserMessages).toEqual(['use TypeScript']);

@@ -19,13 +19,13 @@ import {
 } from '@rogo/api-schemas';
 import { type ZodType, z } from 'zod';
 import type { SessionToolDefinition } from '../../../../agent-execution/core/ports/session-tools.js';
+import { mockupErrors } from '../../domain/mockup.js';
 import type {
   ChatTarget,
   ChatTargetContext,
   ChatTargetToolContext,
   TargetRepository,
 } from '../../ports/ChatTargets.port.js';
-import { mockupErrors } from '../../work-items/mockup.js';
 import { TARGET_CHAT_ACTIVITY } from '../feature.js';
 
 // A list item's or a tag's length.

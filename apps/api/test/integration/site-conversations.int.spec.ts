@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { siteConversationEventsReplySchema } from '@rogo/site-api';
 import pino from 'pino';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ import { getSessionHost } from '../../src/agent-execution/core/ports/SessionHost
 import type { SessionEventBody } from '../../src/agent-execution/core/ports/session-tools.js';
 import { ASK_ACCESS } from '../../src/platform/core/domain/settings/ask.js';
 import { getSettings } from '../../src/platform/core/ports/Settings.port.js';
+import { SiteSettings } from '../../src/platform/core/site-settings/SiteSettings.js';
 import { withPlaces } from '../../src/shared/core/domain/access-scope.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { byText, OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
@@ -161,6 +163,7 @@ describe('site conversations', () => {
     expect(params.systemPromptAppend).toContain('product_work_create');
     for (const tool of [
       'site_draw_diagram',
+      'site_show_mockup',
       'site_show_comparison',
       'site_show_activity',
       'site_show_image',
@@ -319,6 +322,139 @@ describe('site conversations', () => {
       .set(ada.headers)
       .send({ subject: { kind: 'product' } })
       .expect(404);
+  });
+
+  it('sends a message with its priority, and refuses the same id sent at another', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await opened(f, ada.headers);
+    const send = (body: object) =>
+      request(f.app).post(`${base()}/${shown.id}/messages`).set(ada.headers).send(body);
+    await send({ clientId: 'c-1', text: 'Plain' }).expect(202);
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    await send({ clientId: 'c-2', text: 'Steer', priority: 'now' }).expect(202);
+    await send({ clientId: 'c-3', text: 'Later', priority: 'next' }).expect(202);
+    await send({ clientId: 'c-5', text: 'Default' }).expect(202);
+    const sent = f.h.intake.sessions.sent.filter((row) => row.key === keyOf(shown.id));
+    expect(sent.map((row) => [row.text.includes('Steer'), row.priority])).toEqual([
+      [true, 'now'],
+      [false, 'next'],
+      [false, 'next'],
+    ]);
+    expect((await send({ clientId: 'c-2', text: 'Steer', priority: 'now' })).body).toEqual({
+      data: { outcome: 'duplicate' },
+    });
+    const reused = await send({ clientId: 'c-2', text: 'Steer', priority: 'next' });
+    expect(reused.status).toBe(400);
+    expect(reused.body).toMatchObject({ error: { reason: 'operation_reused' } });
+    await send({ clientId: 'c-4', text: 'x', priority: 'soon' }).expect(400);
+  });
+
+  it('stops the running turn for its person only, and shows Stopped once', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const bob = await f.person('bob@example.com', 'product_owner');
+    const shown = await opened(f, ada.headers);
+    const stop = (headers: Record<string, string>, at = base()) =>
+      request(f.app).post(`${at}/${shown.id}/stop`).set(headers);
+    await stop(ada.headers).expect(202);
+    expect(f.h.intake.sessions.interrupts).toEqual([]);
+    await request(f.app)
+      .post(`${base()}/${shown.id}/messages`)
+      .set(ada.headers)
+      .send({ clientId: 'c-1', text: 'Build the export' })
+      .expect(202);
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    await request(f.app)
+      .post(`${base()}/${shown.id}/messages`)
+      .set(ada.headers)
+      .send({ clientId: 'c-2', text: 'With a CSV option' })
+      .expect(202);
+    await stop(bob.headers).expect(404);
+    await stop(ada.headers, `/site/v1/products/${f.otherProductId}/conversations`).expect(404);
+    expect(f.h.intake.sessions.interrupts).toEqual([]);
+    expect((await stop(ada.headers).expect(202)).body).toEqual({ data: { done: true } });
+    await stop(ada.headers).expect(202);
+    expect(f.h.intake.sessions.interrupts).toEqual([keyOf(shown.id)]);
+    const page = await events(f, ada.headers, shown.id);
+    const stopped = page.events.filter((event) => event['text'] === 'Stopped');
+    expect(stopped).toEqual([
+      {
+        type: 'answer',
+        seq: expect.any(Number) as number,
+        at: expect.any(String) as string,
+        id: expect.any(String) as string,
+        text: 'Stopped',
+        notAnswered: true,
+      },
+    ]);
+    expect(siteConversationEventsReplySchema.safeParse({ data: page }).success).toBe(true);
+  });
+
+  it('sends at the normal length when the settings cannot be read', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const shown = await opened(f, ada.headers);
+    const read = vi
+      .spyOn(SiteSettings.prototype, 'conversation')
+      .mockRejectedValue(new Error('down'));
+    try {
+      await request(f.app)
+        .post(`${base()}/${shown.id}/messages`)
+        .set(ada.headers)
+        .send({ clientId: 'c-1', text: 'Hello' })
+        .expect(202);
+    } finally {
+      read.mockRestore();
+    }
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    const sent = f.h.intake.sessions.given(keyOf(shown.id)).at(-1);
+    expect(sent).toContain('Hello');
+    expect(sent).not.toContain('<reply-length>');
+  });
+
+  it('names and pins a conversation for its person only, closed too, and finds it by q', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const bob = await f.person('bob@example.com', 'product_owner');
+    const first = await opened(f, ada.headers);
+    const patch = (id: string, headers: Record<string, string>, body: object, at = base()) =>
+      request(f.app).patch(`${at}/${id}`).set(headers).send(body);
+    await patch(first.id, bob.headers, { name: 'Mine' }).expect(404);
+    await patch(first.id, ada.headers, { name: 'x'.repeat(81) }).expect(400);
+    await patch(first.id, ada.headers, {}).expect(400);
+    await patch(
+      first.id,
+      ada.headers,
+      { name: 'Mine' },
+      `/site/v1/products/${f.otherProductId}/conversations`,
+    ).expect(404);
+    const named = await patch(first.id, ada.headers, {
+      name: ' Export plan ',
+      pinned: true,
+    }).expect(200);
+    expect(named.body).toMatchObject({ data: { id: first.id, name: 'Export plan', pinned: true } });
+    for (let i = 0; i < 51; i += 1)
+      await request(f.app)
+        .post(`/site/v1/products/${productId}/conversation/next`)
+        .set(ada.headers)
+        .expect(201);
+    const list = (query = '') =>
+      request(f.app).get(`${base()}${query}`).set(ada.headers).expect(200);
+    const page = (await list()).body as {
+      data: { conversations: { id: string }[]; pinned?: { id: string; name?: string }[] };
+    };
+    expect(page.data.conversations.map((row) => row.id)).not.toContain(first.id);
+    expect(page.data.pinned).toMatchObject([{ id: first.id, name: 'Export plan', pinned: true }]);
+    const found = (await list('?q=export')).body as {
+      data: { conversations: { id: string }[]; pinned?: { id: string }[] };
+    };
+    expect(found.data.conversations.map((row) => row.id)).toEqual([first.id]);
+    await patch(first.id, ada.headers, { name: null, pinned: false }).expect(200);
+    const unpinned = (await list()).body as { data: { pinned?: unknown } };
+    expect(unpinned.data).not.toHaveProperty('pinned');
+    const plain = (await list('?q=export')).body as { data: { conversations: unknown[] } };
+    expect(plain.data.conversations).toEqual([]);
   });
 
   it('delivers a message once per browser id, also after 200 later events', async () => {
@@ -930,6 +1066,64 @@ describe('site conversations: what the person is looking at', () => {
     });
   });
 
+  it('asks for the length the person chose, and keeps it on a held message', async () => {
+    const f = await setup();
+    const { ada, area, shown, send } = await viewed(f);
+    const settings = '/site/v1/me/settings/conversation';
+    const reply = await request(f.app).get(settings).set(ada.headers).expect(200);
+    const saved = (reply.body as { data: Record<string, unknown> }).data;
+    await request(f.app)
+      .put(settings)
+      .set(ada.headers)
+      .send({ ...saved, replyLength: 'short' })
+      .expect(200);
+    await send({ clientId: 'c-1', text: 'What changed?' }).expect(202);
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    const sent = f.h.intake.sessions.given(keyOf(shown.id)).at(-1);
+    expect(sent).toContain('<reply-length>');
+    expect(sent).toContain('at most 5 short lines');
+    const message = (await events(f, ada.headers, shown.id)).events.find(
+      (event) => event.type === 'message',
+    );
+    expect(JSON.stringify(message)).not.toContain('reply-length');
+    await getSessionHost().emit(keyOf(shown.id), {
+      kind: 'agent.questions',
+      actor: 'agent',
+      refId: 'b-1',
+      questions: [{ id: 'q1', question: 'Which one?' }],
+      status: 'asked',
+    } as never);
+    await request(f.app)
+      .put(settings)
+      .set(ada.headers)
+      .send({ ...saved, replyLength: 'detailed' })
+      .expect(200);
+    await send({
+      clientId: 'c-2',
+      text: 'Also this',
+      viewing: [{ kind: 'area', id: area.id }],
+    }).expect(202);
+    await f.h.intake.sessions.park(keyOf(shown.id), 'idle');
+    await request(f.app)
+      .post(`${base()}/${shown.id}/answers`)
+      .set(ada.headers)
+      .send({ questionId: 'b-1', answers: [{ questionId: 'q1', text: 'Cards' }] })
+      .expect(202);
+    await vi.waitFor(() => {
+      const prompt = f.h.intake.sessions.lastOpen(keyOf(shown.id)).params.initialPrompt;
+      expect(prompt).toContain('Also this');
+      expect(prompt).toContain('Answer fully, with reasons and examples.');
+    });
+  });
+
+  it('adds no length line at the normal length', async () => {
+    const f = await setup();
+    const { shown, send } = await viewed(f);
+    await send({ clientId: 'c-1', text: 'Hello' }).expect(202);
+    await f.h.intake.sessions.untilOpen(keyOf(shown.id));
+    expect(f.h.intake.sessions.given(keyOf(shown.id)).at(-1)).not.toContain('<reply-length>');
+  });
+
   it('leaves the turn of an Ask outside a site as it was', async () => {
     const f = await setup();
     const reply = await request(f.h.app)
@@ -1151,6 +1345,7 @@ describe('site conversations: proposals', () => {
         'site_ready_to_close',
         'site_show_image',
         'site_show_comparison',
+        'site_show_mockup',
         'site_show_activity',
         'site_draw_diagram',
         'site_make_file',

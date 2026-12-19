@@ -7,12 +7,16 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { SessionToolContext } from '../../../src/agent-execution/core/ports/session-tools.js';
 import {
+  MOCKUP_GUIDE,
+  mockupAuthoring,
+  mockupErrors,
+} from '../../../src/work-tracking/core/domain/mockup.js';
+import {
   buildFormTarget,
   formProposalSchema,
   WIREFRAME_GUIDE,
 } from '../../../src/work-tracking/core/target-chat/targets/form.js';
 import { workItemChatTools } from '../../../src/work-tracking/core/work-items/chat-target.js';
-import { MOCKUP_GUIDE, mockupErrors } from '../../../src/work-tracking/core/work-items/mockup.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-000000000001';
 const BEFORE = '<section data-mockup="before">Old screen</section>';
@@ -43,11 +47,37 @@ describe('the mockup authoring check', () => {
     expect(
       check(
         documentOf(
-          `${BEFORE}${AFTER}<a href="#before">Before</a>`,
+          `${BEFORE}${AFTER}<details><summary>Before</summary>Old</details>`,
           '<style>body{color:var(--foreground)}</style>',
         ),
       ),
     ).toEqual([]);
+  });
+
+  it.each([
+    ['a link', '<a href="#before">Before</a>'],
+    ['a link elsewhere', '<a href="/work">Work</a>'],
+    ['an image map area', '<map name="m"><area href="#x" alt="x"></map>'],
+    ['a base', '<base href="/">'],
+    ['a meta refresh', '<meta http-equiv="Refresh" content="0;url=/x">'],
+    ['a form', '<form><button>Go</button></form>'],
+  ])('refuses %s, which navigates, with its repair', (_name, element) => {
+    expect(check(documentOf(`${BEFORE}${AFTER}${element}`)).join(' ')).toContain(
+      'Remove anything that navigates',
+    );
+  });
+
+  it('keeps an anchor without href, which navigates nowhere', () => {
+    expect(check(documentOf(`${BEFORE}${AFTER}<a id="top">Top</a>`))).toEqual([]);
+  });
+
+  it('builds the guide from the authoring lines, with or without scripts', () => {
+    const site = mockupAuthoring('the site’s look', { scripts: false });
+    expect(site.join('\n')).toContain('in the site’s look');
+    expect(site.join('\n')).toContain('No scripts; toggles and tabs in CSS only');
+    expect(site.at(-1)).toBe(`Keep HTML under ${String(ATTACHMENT_MOCKUP_MAX_BYTES)} UTF-8 bytes.`);
+    for (const line of mockupAuthoring('Rogo’s look', { scripts: true }).slice(0, -1))
+      expect(MOCKUP_GUIDE).toContain(line);
   });
 
   it('bounds UTF-8 bytes, including multibyte text, independently of markdown limits', () => {

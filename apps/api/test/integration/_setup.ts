@@ -911,6 +911,7 @@ import {
 import { workItemAskStart } from '../../src/work-tracking/core/assist-starts/work-item.js';
 import { AttachmentsService } from '../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import { MOCKUP_GUIDE } from '../../src/work-tracking/core/domain/mockup.js';
 import {
   AttachmentRefusedError,
   getAttachments,
@@ -973,7 +974,6 @@ import {
   workItemRepositoriesOf,
 } from '../../src/work-tracking/core/work-items/chat-target.js';
 import { FunctionalAreaCatalog } from '../../src/work-tracking/core/work-items/functional-area-catalog.js';
-import { MOCKUP_GUIDE } from '../../src/work-tracking/core/work-items/mockup.js';
 import { WorkItemOrdersService } from '../../src/work-tracking/core/work-items/order-service.js';
 import { FakeWorkItemProposalStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemProposalStore.js';
 import {

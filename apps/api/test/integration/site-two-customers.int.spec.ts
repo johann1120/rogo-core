@@ -121,7 +121,10 @@ function send(w: World, name: SiteRouteName, product: string, id: string) {
   // eslint-disable-next-line security/detect-object-injection -- name is a closed SiteRouteName.
   const route = SITE_ROUTES[name];
   const query = name === 'addFile' ? { name: 'screen.png', contentType: 'image/png' } : {};
-  const path = sitePath(route, { params: { productId: product, id, pid: randomUUID() }, query });
+  const path = sitePath(route, {
+    params: { productId: product, id, pid: randomUUID(), fileId: randomUUID() },
+    query,
+  });
   const method = route.method.toLowerCase() as 'get' | 'post' | 'put' | 'patch';
   // eslint-disable-next-line security/detect-object-injection -- method is one of four verbs.
   const call = request(w.f.app)[method](path).set(w.headers);

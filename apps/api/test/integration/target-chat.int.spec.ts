@@ -24,9 +24,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findSessionJoinRule } from '../../src/agent-execution/core/ports/SessionJoinRule.port.js';
 import { SessionBusyError } from '../../src/agent-execution/infrastructure/agents/sessions/session-errors.js';
 import { toolWireName } from '../../src/change-requests/core/structured-contract/index.js';
+import { MOCKUP_GUIDE } from '../../src/work-tracking/core/domain/mockup.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { WIREFRAME_GUIDE } from '../../src/work-tracking/core/target-chat/targets/form.js';
-import { MOCKUP_GUIDE } from '../../src/work-tracking/core/work-items/mockup.js';
 import { storedMergeConflict } from '../_helpers/base-conflicts.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 

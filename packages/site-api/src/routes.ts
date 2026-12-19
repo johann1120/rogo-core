@@ -10,10 +10,12 @@ import {
   siteConversationReplySchema,
   siteConversationsQuerySchema,
   siteConversationsReplySchema,
+  siteConversationUpdateBodySchema,
   siteConversationUploadQuerySchema,
   siteDoneReplySchema,
   siteMessageBodySchema,
   siteMessageReplySchema,
+  siteThreadFilesReplySchema,
 } from './conversations.js';
 import { siteEventsQuerySchema, siteEventsReplySchema } from './events.js';
 import { meReplySchema, siteLastPlaceSchema } from './me.js';
@@ -215,6 +217,19 @@ export const SITE_ROUTES = {
     query: sitePlaceQuerySchema,
     reply: siteDoneReplySchema,
   },
+  updateConversation: {
+    method: 'PATCH',
+    path: `${SITE_PLACE_PATH}/conversations/:id`,
+    query: sitePlaceQuerySchema,
+    body: siteConversationUpdateBodySchema,
+    reply: siteConversationReplySchema,
+  },
+  stopConversation: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/conversations/:id/stop`,
+    query: sitePlaceQuerySchema,
+    reply: siteDoneReplySchema,
+  },
   createRequest: {
     method: 'POST',
     path: `${SITE_PLACE_PATH}/requests`,
@@ -304,6 +319,18 @@ export const SITE_ROUTES = {
   file: {
     method: 'GET',
     path: `${SITE_PLACE_PATH}/files/:id`,
+    query: sitePlaceQuerySchema,
+    reply: null,
+  },
+  threadFiles: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/conversations/:id/files`,
+    query: sitePlaceQuerySchema,
+    reply: siteThreadFilesReplySchema,
+  },
+  threadFile: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/conversations/:id/files/:fileId`,
     query: sitePlaceQuerySchema,
     reply: null,
   },

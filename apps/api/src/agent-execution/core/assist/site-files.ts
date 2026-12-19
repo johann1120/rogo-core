@@ -5,6 +5,7 @@ import {
   type SiteAgentFileFormat,
   type SiteConversationEvent,
   type SiteConversationFile,
+  type SiteThreadFile,
   siteAgentFileFormatSchema,
 } from '@rogo/site-api';
 import { z } from 'zod';
@@ -108,6 +109,74 @@ export function filesOf(events: readonly SiteConversationEvent[]): SiteConversat
     });
   }
   return out.toSorted((a, b) => b.at.localeCompare(a.at));
+}
+
+export function threadFilesOf(
+  events: readonly SiteConversationEvent[],
+  files: ReadonlyMap<string, AttachmentFile>,
+): SiteThreadFile[] {
+  const documents = filesOf(events);
+  const seen = new Set(
+    documents.flatMap((file) => [file.id, ...file.versions.map((one) => one.id)]),
+  );
+  const out: SiteThreadFile[] = documents.map((file) => ({
+    ...file,
+    kind: 'document',
+    from: 'agent',
+  }));
+  const add = (id: string, of: (file: AttachmentFile) => SiteThreadFile) => {
+    const file = files.get(id);
+    if (file === undefined || seen.has(id)) return;
+    seen.add(id);
+    out.push(of(file));
+  };
+  for (const event of events) {
+    if (event.type === 'message')
+      for (const one of event.files ?? []) {
+        if (seen.has(one.id)) continue;
+        seen.add(one.id);
+        out.push({
+          kind: 'upload',
+          id: one.id,
+          name: one.name,
+          bytes: one.bytes,
+          contentType: one.contentType,
+          from: 'person',
+          at: event.at,
+        });
+      }
+    if (event.type === 'image')
+      add(event.fileId, (file) => ({
+        kind: 'image',
+        id: file.id,
+        name: file.filename,
+        bytes: file.bytes,
+        label: event.label,
+        from: 'agent',
+        at: event.at,
+      }));
+    if (event.type === 'answer' && event.mockup !== undefined) {
+      const { title } = event.mockup;
+      add(event.mockup.fileId, (file) => ({
+        kind: 'mockup',
+        id: file.id,
+        name: file.filename,
+        bytes: file.bytes,
+        title,
+        from: 'agent',
+        at: event.at,
+      }));
+    }
+  }
+  return out.toSorted((a, b) => b.at.localeCompare(a.at));
+}
+
+export function threadFileIdsOf(events: readonly SiteConversationEvent[]): string[] {
+  return events.flatMap((event) => {
+    if (event.type === 'image') return [event.fileId];
+    if (event.type === 'answer' && event.mockup !== undefined) return [event.mockup.fileId];
+    return [];
+  });
 }
 
 function latestOf(made: readonly SiteFilePayload[], fileKey: string): SiteFilePayload | null {

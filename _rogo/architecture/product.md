@@ -238,16 +238,34 @@ The following services live in `product/core/site/` unless a path says otherwise
   port on each action, including undo. Preserve the delivery parts when editing the request.
   The site comparison tool uses the shared wireframe schema. Only the owner can
   read its validated before and after regions through the conversation feed.
+- Mockups: `site_show_mockup` (`agent-execution/core/assist/site-mockup.ts`) is the site's tool
+  for a screen or a change to one. Only the person who opened the conversation can call it. It
+  checks the page with the shared `mockupErrors`, narrows the title to 80 characters before
+  anything is written, uploads the page as that person (`text/html`), links it as an agent file
+  of the conversation and emits `site.mockup`, an `answer` with `mockup: { fileId, title }`; the
+  link is taken away again when the event cannot be stored. The returned `fileId` is what
+  `site_file_attach` keeps with a request. `site_show_comparison` stays for a quick sketch.
 - `SiteConversations` uses the `site` entry of the Ask access policy and filters outgoing
   events field by field (`agent-execution/core/assist/site-filter.ts`). `SiteMessageLedger`
   records a digest per conversation and `clientId` over the text, what the person is viewing and
   the file ids. Matching content returns `duplicate`. Different content or a legacy entry
   without a digest returns `INVALID` with `operation_reused`.
+- A site message may carry `priority`: `now` steers the turn in progress, `next` waits for it;
+  left out, the assist purpose's default (`next`). The digest covers it only when present, so the
+  same `clientId` sent at another priority is `operation_reused`. `POST …/conversations/:id/stop`
+  (`work.edit`, the owner only, a closed conversation `NOT_FOUND`) stops the running turn through
+  the base's interrupt and answers 202; nothing running is a no-op. The site filter shows the stop
+  as an `answer` with `notAnswered: true` and the text "Stopped", once.
 - One conversation per person and place: `GET …/conversation` opens or reopens the person's
   current one, and creating another closes the rest (`closeOthers`). A closed conversation
   refuses writes with `NOT_FOUND`; closing the current one is `NOT_ALLOWED`. The list pages by
   50, newest activity first: a full page carries `older`, an opaque cursor the next call passes as
-  `before` (the store's `listOf` takes the last row's position). On reopening, the
+  `before` (the store's `listOf` takes the last row's position). `q` filters by the person's name
+  for a conversation or its subject's, before the page is cut. The first page carries `pinned`,
+  the person's readable pinned conversations, the last pinned first, when there are any; they stay
+  in the ordinary pages too. `PATCH …/conversations/:id` (`work.edit`, the owner only, closed ones
+  too) sets `name` (1 to 80, or null to clear) and `pinned`; a conversation shows its `name` and
+  `pinned` beside the subject's `title`. On reopening, the
   session resumes when the host still holds it; otherwise a primer (`site-primer.ts`) carries the
   conversation's earlier turns and files and the answer is marked `summarised`.
 - A message may name up to three subjects the person is viewing (an area or a request). Each is
@@ -260,9 +278,16 @@ The following services live in `product/core/site/` unless a path says otherwise
   to the conversation and writes it into the session's folder, listed to the agent in a
   `<files>` block. Files out: the agent's `site_make_file` writes Markdown or CSV (validated,
   at most 1 MB) as a new version of a key and emits `site.file`, which the site reads as an
-  `answer` with `file`. `GET …/conversation/files` lists every file of the current conversation,
-  latest version first with the earlier ones; the file route downloads any file of the person's
-  own conversations at the place.
+  `answer` with `file`. `GET …/conversation/files` lists the agent's documents of the current
+  conversation, latest version first with the earlier ones, unchanged for the clients that read
+  it. `GET …/conversations/:id/files` lists every file of one conversation the person owns at the
+  place, closed ones included, newest first: `threadFilesOf` (`site-files.ts`) folds the agent's
+  documents, the person's uploads, images shown from the code and mockups, each with its `kind`
+  and `from`; metadata comes in one `getMany`, and a file that is gone is left out.
+  `GET …/conversations/:id/files/:fileId` serves a file of that conversation only (a message or
+  agent file link, or an image owned by it), however old the conversation; the older
+  `GET …/files/:id` still serves files of the person's 50 latest conversations, for links already
+  given out.
 - File formats (`agent-execution/core/assist/site-file-formats.ts`) are one registry: each format
   names its extension, content type, source (`markdown` or `table`) and renderer. Markdown and CSV
   are stored as written; `html`, `docx` and `pdf` are rendered from Markdown and `xlsx` from CSV

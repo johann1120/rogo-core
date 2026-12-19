@@ -29,12 +29,32 @@ export interface ConversationRecord {
   createdAt: Date;
   lastActivityAt: Date;
   closedAt: Date | null;
+  name?: string | null;
+  pinnedAt?: Date | null;
 }
 
 export type NewConversationRecord = Omit<
   ConversationRecord,
-  'state' | 'createdAt' | 'lastActivityAt' | 'closedAt'
+  'state' | 'createdAt' | 'lastActivityAt' | 'closedAt' | 'name' | 'pinnedAt'
 >;
+
+export const CONVERSATION_NAME_MAX = 80;
+
+export function matchesQuery(row: ConversationRecord, q: string | undefined): boolean {
+  if (q === undefined || q === '') return true;
+  const wanted = q.toLowerCase();
+  const subject =
+    typeof row.ref === 'object' && row.ref !== null
+      ? (row.ref as Record<string, unknown>)['name']
+      : undefined;
+  return [row.name, typeof subject === 'string' ? subject : null].some(
+    (text) => typeof text === 'string' && text.toLowerCase().includes(wanted),
+  );
+}
+
+export function pinnedLastFirst(a: ConversationRecord, b: ConversationRecord): number {
+  return (b.pinnedAt?.getTime() ?? 0) - (a.pinnedAt?.getTime() ?? 0) || lastActiveFirst(a, b);
+}
 
 // The conversation a person keeps open on one subject (the CR assistant's, one per person and CR:
 // _plans/conversation-windows-and-detail-level.md 4.2): its purpose, its customer, who opened it,
@@ -93,7 +113,11 @@ export interface ConversationStore {
     match: OpenConversationMatch,
     limit: number,
     after?: ConversationPosition,
+    q?: string,
   ): Promise<ConversationRecord[]>;
+  pinnedOf(match: OpenConversationMatch, limit: number, q?: string): Promise<ConversationRecord[]>;
+  rename(id: string, name: string | null): Promise<boolean>;
+  pin(id: string, at: Date | null): Promise<boolean>;
   countOpen(match: OpenConversationMatch): Promise<number>;
   // Writes the row unless one the match names is open, which it hands back instead (`created`
   // false). One writer per match at a time, so two at once write one row.

@@ -147,7 +147,10 @@ export class RecordingSessionHost implements SessionHost {
     await this.transcript?.(key, event);
   }
 
-  interrupt(): Promise<void> {
+  readonly interrupts: string[] = [];
+
+  interrupt(key: string): Promise<void> {
+    this.interrupts.push(key);
     return Promise.resolve();
   }
 

@@ -4,21 +4,29 @@ import {
   type SiteAnswersBody,
   type SiteConversationEventsQuery,
   type SiteConversationOpenBody,
+  type SiteConversationUpdateBody,
   type SiteConversationUploadQuery,
   type SiteMessageBody,
   siteAnswersBodySchema,
   siteConversationEventsQuerySchema,
   siteConversationOpenBodySchema,
   siteConversationsQuerySchema,
+  siteConversationUpdateBodySchema,
   siteConversationUploadQuerySchema,
   siteMessageBodySchema,
 } from '@rogo/site-api';
-import express, { type Router as ExpressRouter, type Request, Router } from 'express';
+import express, {
+  type Router as ExpressRouter,
+  type Request,
+  type Response,
+  Router,
+} from 'express';
 import { z } from 'zod';
 import { siteCallerOf } from '../../../platform/features/middleware/site-caller.js';
 import { sitePlaceOf } from '../../../platform/features/middleware/site-decision.js';
 import { SiteError } from '../../../platform/features/middleware/site-errors.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import type { AttachmentFile } from '../../../work-tracking/core/ports/Attachments.port.js';
 import {
   type AttachmentRefusal,
   AttachmentRefusedError,
@@ -154,10 +162,10 @@ siteConversationsRouter.get(
   LIST,
   validate({ query: siteConversationsQuerySchema }),
   async (req, res) => {
-    const { before } = req.query as { before?: string };
+    const { before, q } = req.query as { before?: string; q?: string };
     const after = before === undefined ? undefined : positionOf(before);
     if (after === null) throw new SiteError('INVALID');
-    const data = await getSiteConversations().page(askerOf(req), sitePlaceOf(req), after);
+    const data = await getSiteConversations().page(askerOf(req), sitePlaceOf(req), after, q);
     res.json({ data });
   },
 );
@@ -224,6 +232,51 @@ siteConversationsRouter.post(`${PROPOSAL}/undo`, async (req, res) => {
   res.json({ data: { done: true } });
 });
 
+siteConversationsRouter.get(`${ONE}/files`, async (req, res) => {
+  const id = idOf(req);
+  const files = await answered(() =>
+    getSiteConversations().threadFiles(askerOf(req), sitePlaceOf(req), id),
+  );
+  res.json({ data: { files } });
+});
+
+const threadFileParams = z.object({ productId: z.string(), id: z.string(), fileId: z.uuid() });
+
+siteConversationsRouter.get(`${ONE}/files/:fileId`, async (req, res, next) => {
+  const params = threadFileParams.safeParse(req.params);
+  if (!params.success) {
+    next();
+    return;
+  }
+  const found = await answered(() =>
+    getSiteConversations().threadFile(
+      askerOf(req),
+      sitePlaceOf(req),
+      params.data.id,
+      params.data.fileId,
+    ),
+  );
+  if (found === null) {
+    next();
+    return;
+  }
+  sendFile(res, found);
+});
+
+function sendFile(res: Response, { file, content }: { file: AttachmentFile; content: Buffer }) {
+  const disposition = isAttachmentImage(file.contentType) ? 'inline' : 'attachment';
+  res.setHeader('Content-Type', file.contentType);
+  if (isAttachmentMockup(file.contentType)) res.setHeader('Content-Security-Policy', 'sandbox');
+  res.setHeader('Content-Length', String(content.byteLength));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader(
+    'Content-Disposition',
+    `${disposition}; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).end(content);
+}
+
 const fileParams = z.object({ productId: z.string(), id: z.uuid() });
 
 siteConversationsRouter.get('/products/:productId/files/:id', async (req, res, next) => {
@@ -237,18 +290,26 @@ siteConversationsRouter.get('/products/:productId/files/:id', async (req, res, n
     next();
     return;
   }
-  const { file, content } = found;
-  const disposition = isAttachmentImage(file.contentType) ? 'inline' : 'attachment';
-  res.setHeader('Content-Type', file.contentType);
-  if (isAttachmentMockup(file.contentType)) res.setHeader('Content-Security-Policy', 'sandbox');
-  res.setHeader('Content-Length', String(content.byteLength));
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader(
-    'Content-Disposition',
-    `${disposition}; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
-  );
-  res.setHeader('Cache-Control', 'no-store');
-  res.status(200).end(content);
+  sendFile(res, found);
+});
+
+siteConversationsRouter.patch(
+  ONE,
+  validate({ body: siteConversationUpdateBodySchema }),
+  async (req, res) => {
+    const id = idOf(req);
+    const body = req.body as SiteConversationUpdateBody;
+    const data = await answered(() =>
+      getSiteConversations().update(askerOf(req), sitePlaceOf(req), id, body),
+    );
+    res.json({ data });
+  },
+);
+
+siteConversationsRouter.post(`${ONE}/stop`, async (req, res) => {
+  const id = idOf(req);
+  await answered(() => getSiteConversations().stop(askerOf(req), sitePlaceOf(req), id));
+  res.status(202).json({ data: { done: true } });
 });
 
 siteConversationsRouter.post(`${ONE}/close`, async (req, res) => {

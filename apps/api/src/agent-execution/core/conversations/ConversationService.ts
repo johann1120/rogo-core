@@ -11,12 +11,14 @@
 // runs once. Known limits, by decision: no durable outbox (a message waiting on a re-open is lost
 // to a crash), dedup only within this process and the transcript tail.
 
+import { randomUUID } from 'node:crypto';
 import type { SessionEventBody } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 
 import { findGrants } from '../../../organization/core/ports/Grants.port.js';
 import { type RunIds, withRunContext } from '../../../run-context.js';
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { SessionBusyError, SessionCapReachedError } from '../domain/session-errors.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
 import type { ParkReason } from '../ports/AgentSessionService.port.js';
@@ -46,6 +48,7 @@ import {
   type DeliverInput,
   type DeliverOutcome,
   type HeldMessage,
+  TURN_STOPPED_KEY,
 } from '../ports/Conversations.port.js';
 import {
   type ConversationWorkspaces,
@@ -53,7 +56,6 @@ import {
 } from '../ports/ConversationWorkspaces.port.js';
 import type { EmitOptions, SessionHost } from '../ports/SessionHost.port.js';
 import type { OwnerAnswerItem, SessionEvent } from '../ports/session-tools.js';
-
 import { accessOr, accessStatus, personOfBy } from './access.js';
 import { withOutcomes } from './approval-cards.js';
 import {
@@ -271,6 +273,8 @@ export class ConversationService implements Conversations {
     const priority = input.priority ?? (input.queue === true ? 'next' : undefined);
     const contextLabels =
       input.context === undefined ? [] : (purpose.contextLabels?.(input.context) ?? []);
+    const replyLength =
+      input.context === undefined ? undefined : purpose.replyLength?.(input.context);
     await this.echo(
       key,
       {
@@ -283,6 +287,7 @@ export class ConversationService implements Conversations {
         ...(priority !== undefined && { priority }),
         ...(batch !== null && { held: { reason: 'questions', batchRefId: batch.refId } }),
         ...(contextLabels.length > 0 && { contextLabels }),
+        ...(replyLength !== undefined && { replyLength }),
       },
       { opensTurn: batch === null && accepted !== 'stored' },
     );
@@ -624,6 +629,29 @@ export class ConversationService implements Conversations {
 
   // ── close ────────────────────────────────────────────────────────────────
 
+  interrupt(person: PersonActor, key: string): Promise<'stopped' | 'idle'> {
+    return this.serial(key, () => this.interruptNow(person, key));
+  }
+
+  private async interruptNow(person: PersonActor, key: string): Promise<'stopped' | 'idle'> {
+    const decision = await this.access().canSteer(person, key);
+    if (!decision.ok)
+      throw new ConversationRefusedError(decision.code, decision.says, accessStatus(decision));
+    if (!this.deps.host().isOpen(key)) return 'idle';
+    const tail = await this.deps.log().readLatest(key, CONVERSATION_TAIL_LIMIT);
+    if (!turnRunning(tail)) return 'idle';
+    await this.deps.host().interrupt(key);
+    await this.deps.host().emit(key, {
+      kind: 'system.note',
+      actor: 'system',
+      level: 'info',
+      text: 'Stopped',
+      key: `${TURN_STOPPED_KEY}${randomUUID()}`,
+    });
+    this.deps.logger.info({ key }, 'conversation.stopped');
+    return 'stopped';
+  }
+
   async close(id: string, by: string | null): Promise<void> {
     const row = await this.deps.store().get(id);
     if (row === null) {
@@ -837,6 +865,30 @@ function runIdsOf(conv: ConversationView): RunIds {
 function previousTurnAt(tail: readonly SessionEvent[]): Date | null {
   const latest = tail.findLast((event) => event.kind === 'owner.text' && event.held === undefined);
   return latest === undefined ? null : new Date(latest.ts);
+}
+
+const RUNNING: ReadonlySet<string> = new Set([
+  'started',
+  'received',
+  'thinking',
+  'streaming',
+  'waiting_owner',
+  'resumed',
+]);
+
+function turnRunning(tail: readonly SessionEvent[]): boolean {
+  const turnAt = tail.findLastIndex(
+    (event) => event.kind === 'owner.text' && event.held === undefined,
+  );
+  const since = tail.slice(Math.max(turnAt, 0));
+  if (
+    since.some(
+      (event) => event.kind === 'system.note' && event.key?.startsWith(TURN_STOPPED_KEY) === true,
+    )
+  )
+    return false;
+  const latest = since.findLast((event) => event.kind === 'session.status');
+  return latest?.kind === 'session.status' && RUNNING.has(latest.status);
 }
 
 // What the session is still waiting on, from its latest status.

@@ -1,4 +1,4 @@
-import { siteDiagramSchema, siteWorkActivitySchema } from '@rogo/site-api';
+import { siteDiagramSchema, siteMockupSchema, siteWorkActivitySchema } from '@rogo/site-api';
 // Ask as a purpose of the base conversation (_plans/intake-reruns-and-ask-about-intake.md, 4.4):
 // one purpose, `assist`, for every start. A person asks about a subject (or about nothing in
 // particular), and the model may ask to act — every act a card. What it adds to the base:
@@ -45,6 +45,7 @@ import {
   SITE_DIAGRAM_EVENT,
   SITE_FILE_EVENT,
   SITE_IMAGE_EVENT,
+  SITE_MOCKUP_EVENT,
   SITE_SUMMARISED_EVENT,
   siteFilePayloadSchema,
   siteImagePayloadSchema,
@@ -87,6 +88,7 @@ export const assistContextSchema = z
       )
       .max(3)
       .optional(),
+    replyLength: z.enum(['short', 'detailed']).optional(),
   })
   .optional();
 export type AssistContext = z.infer<typeof assistContextSchema>;
@@ -98,6 +100,22 @@ export function viewingBlock(labels: readonly string[]): string {
     ...labels.map((label) => `- ${label}`),
     '</viewing>',
   ].join('\n');
+}
+
+const REPLY_LENGTH_LINES: ReadonlyMap<'short' | 'detailed', string> = new Map([
+  ['short', 'Answer in at most 5 short lines or bullets. Details only when asked.'],
+  ['detailed', 'Answer fully, with reasons and examples.'],
+]);
+
+export function replyLengthBlock(length: 'short' | 'detailed'): string {
+  return ['<reply-length>', REPLY_LENGTH_LINES.get(length) ?? '', '</reply-length>'].join('\n');
+}
+
+function turnReplyLength(
+  input: DeliverInput<AssistContext> | HeldMessage,
+): 'short' | 'detailed' | undefined {
+  if ('context' in input) return input.context?.replyLength;
+  return 'replyLength' in input ? input.replyLength : undefined;
 }
 
 function turnLabels(input: DeliverInput<AssistContext> | HeldMessage): readonly string[] {
@@ -126,12 +144,14 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
       [SITE_FILE_EVENT]: siteFilePayloadSchema,
       [SITE_ACTIVITY_EVENT]: siteWorkActivitySchema,
       [SITE_DIAGRAM_EVENT]: siteDiagramSchema,
+      [SITE_MOCKUP_EVENT]: siteMockupSchema,
     },
     defaultPriority: 'next',
     // The words as they are, the current time before them; the echo, written before this, stays
     // the person's own words.
     contextSchema: assistContextSchema,
     contextLabels: labelsOf,
+    replyLength: (context) => context?.replyLength,
     accept: async (conv, input) => {
       const ids = input.attachmentIds ?? [];
       const files = findSiteFiles();
@@ -148,8 +168,10 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
       const timed = service.timed(input.text);
       if (askSiteOf(conv.ref) === null) return timed;
       const labels = turnLabels(input);
+      const length = turnReplyLength(input);
       const files = (await findSiteFiles()?.named(input.attachmentIds ?? [])) ?? [];
       return [
+        ...(length === undefined ? [] : [replyLengthBlock(length)]),
         ...(labels.length > 0 ? [viewingBlock(labels)] : []),
         ...(files.length > 0 ? [filesBlock(files)] : []),
         timed,

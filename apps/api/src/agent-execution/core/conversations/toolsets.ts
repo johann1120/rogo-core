@@ -40,6 +40,7 @@ import {
 import { siteDiagramTool } from '../assist/site-diagram.js';
 import { findSiteFiles, siteFileTool } from '../assist/site-files.js';
 import { comparisonTool, siteImageTool } from '../assist/site-images.js';
+import { siteMockupTool } from '../assist/site-mockup.js';
 import { SITE_READS_SERVER, siteProductOf } from '../assist/site-tools.js';
 import {
   SITE_ACT_TOOLS,
@@ -204,6 +205,12 @@ function siteReadsServer(
         : [
             image,
             comparisonTool(conversation, callerOf),
+            ...[
+              siteMockupTool(conversation, callerOf, {
+                emit: (sessionKey, name, payload) =>
+                  getConversations().emitPurposeEvent(sessionKey, name, payload),
+              }),
+            ].filter((tool) => tool !== null),
             siteDiagramTool(conversation, callerOf, {
               emit: (sessionKey, name, payload) =>
                 getConversations().emitPurposeEvent(sessionKey, name, payload),

@@ -99,8 +99,18 @@ export interface SiteConversationUpload {
   signal?: AbortSignal;
 }
 
-async function download(options: SiteApiOptions, input: SiteFileInput) {
-  const reply = await request(options, SITE_ROUTES.file, input);
+export interface SiteThreadFileInput {
+  params: { productId: string; id: string; fileId: string };
+  query?: { project?: string };
+  signal?: AbortSignal;
+}
+
+async function download(
+  options: SiteApiOptions,
+  input: SiteFileInput | SiteThreadFileInput,
+  route: SiteRoute = SITE_ROUTES.file,
+) {
+  const reply = await request(options, route, input);
   const disposition = reply.headers.get('content-disposition');
   const name = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   return {
@@ -157,6 +167,8 @@ export function createSiteApi(options: SiteApiOptions) {
       return parsed.data;
     },
     download: (input: SiteFileInput) => download(options, input),
+    downloadThreadFile: (input: SiteThreadFileInput) =>
+      download(options, input, SITE_ROUTES.threadFile),
     me: async () => {
       const reply = await call('me');
       return reply.data;

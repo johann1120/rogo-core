@@ -9,8 +9,10 @@ import {
   isMatch,
   isOpenMatch,
   lastActiveFirst,
+  matchesQuery,
   type NewConversationRecord,
   type OpenConversationMatch,
+  pinnedLastFirst,
 } from '../../../../../agent-execution/core/ports/ConversationStore.port.js';
 import type {
   NewConversation,
@@ -32,6 +34,7 @@ export class FakeTargetChatStore implements TargetChatStore {
   readonly decisions: StoredDecision[] = [];
   // Rows of another purpose in the shared table, by id.
   readonly otherPurposes = new Map<string, string>();
+  private readonly labels = new Map<string, { name: string | null; pinnedAt: Date | null }>();
   private tick = 0;
   private lease: { holder: string; until: number } | null = null;
 
@@ -73,7 +76,15 @@ export class FakeTargetChatStore implements TargetChatStore {
       createdAt: row.createdAt,
       lastActivityAt: row.lastActivityAt,
       closedAt: row.closedAt,
+      name: this.labels.get(row.id)?.name ?? null,
+      pinnedAt: this.labels.get(row.id)?.pinnedAt ?? null,
     });
+    const label = (id: string, change: { name?: string | null; pinnedAt?: Date | null }) => {
+      if (!this.conversations.has(id)) return Promise.resolve(false);
+      const was = this.labels.get(id) ?? { name: null, pinnedAt: null };
+      this.labels.set(id, { ...was, ...change });
+      return Promise.resolve(true);
+    };
     // Another purpose's row (an intake's, a run conversation's) written through the base; target
     // chat writes its own through its own store.
     const create = (record: NewConversationRecord): Promise<ConversationRecord> => {
@@ -117,12 +128,22 @@ export class FakeTargetChatStore implements TargetChatStore {
         .toSorted(lastActiveFirst);
     return {
       create,
-      listOf: (match, limit, after) =>
+      listOf: (match, limit, after, q) =>
         Promise.resolve(
           matching(match)
+            .filter((row) => matchesQuery(row, q))
             .filter((row) => after === undefined || lastActiveFirst(after, row) < 0)
             .slice(0, limit),
         ),
+      pinnedOf: (match, limit, q) =>
+        Promise.resolve(
+          matching(match)
+            .filter((row) => row.pinnedAt != null && matchesQuery(row, q))
+            .toSorted(pinnedLastFirst)
+            .slice(0, limit),
+        ),
+      rename: (id, name) => label(id, { name }),
+      pin: (id, at) => label(id, { pinnedAt: at }),
       countOpen: (match) =>
         Promise.resolve(matching(match).filter((row) => row.state === 'open').length),
       get: (id) => {

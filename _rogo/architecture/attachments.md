@@ -59,6 +59,11 @@ work-item assistant proposes `{ title, html }`; the page uploads it only when th
 then inserts `![Mockup: title](attachment:<id>)` into the description through the shared Markdown
 encoder. Dismiss creates no file. Intake carries HTML beside the code as readable text.
 
+A site conversation is a second mockup source. Its `site_show_mockup` tool runs the same
+`mockupErrors` checks and the same upload cap, uploads the page as the person who opened the
+conversation and links it as an agent file of that conversation. The site's file route serves a
+`text/html` file with `Content-Security-Policy: sandbox`, to that person only.
+
 The area (`attachments`) sits in the work-tracking domain (`apps/api/src/work-tracking/`): `work-tracking/core/attachments` (the checks, the links, the sweep), the published
 port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tracking`) and the routes under
 `/api/attachments` (upload, read, an owner's list, remove). The design:

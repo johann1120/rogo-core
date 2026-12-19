@@ -497,8 +497,13 @@ export class AgentSessionBridge implements ConversationRoom {
         return;
       }
       case 'interrupt': {
-        await this.mayWrite(key, principal);
-        await this.orchestrator.interrupt(key);
+        const conversations = this.conversations();
+        if (conversations === undefined) {
+          await this.mayWrite(key, principal);
+          await this.orchestrator.interrupt(key);
+          return;
+        }
+        await conversations.interrupt({ kind: 'person', sub: principal.sub }, key);
         return;
       }
     }

@@ -231,6 +231,53 @@ export function describeConversationStoreContract(
         );
       });
 
+      it('names and pins a row, closed ones too, and reads both back', async () => {
+        const row = await add(mine());
+        expect(row).toMatchObject({ name: null, pinnedAt: null });
+        await h.store.close(row.id, new Date());
+        const at = new Date('2026-12-19T12:00:00.000Z');
+        expect(await h.store.rename(row.id, 'Export plan')).toBe(true);
+        expect(await h.store.pin(row.id, at)).toBe(true);
+        expect(await h.store.get(row.id)).toMatchObject({ name: 'Export plan', pinnedAt: at });
+        expect(await h.store.rename(row.id, null)).toBe(true);
+        expect(await h.store.pin(row.id, null)).toBe(true);
+        expect(await h.store.get(row.id)).toMatchObject({ name: null, pinnedAt: null });
+        expect(await h.store.rename(randomUUID(), 'x')).toBe(false);
+        expect(await h.store.pin(randomUUID(), at)).toBe(false);
+      });
+
+      it('filters by name or subject name before the limit, any case, wildcards as text', async () => {
+        const named = await add(mine({ ref: { changeRequestId: CR, name: 'Cards' } }));
+        await h.store.rename(named.id, 'Export Plan');
+        const subject = await add(mine({ ref: { changeRequestId: CR, name: 'Export screen' } }));
+        for (let index = 0; index < 3; index += 1)
+          await h.store.touch((await add(mine())).id, new Date(Date.now() + 60_000 + index));
+        const found = await h.store.listOf(match, 2, undefined, 'export');
+        expect(found.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual(
+          [named.id, subject.id].toSorted((a, b) => a.localeCompare(b)),
+        );
+        expect(await h.store.listOf(match, 10, undefined, 'exp%')).toEqual([]);
+        expect(await h.store.listOf(match, 10, undefined, 'plan_')).toEqual([]);
+      });
+
+      it('selects the pinned rows of a match, the last pinned first, by the same filter', async () => {
+        const first = await add(mine({ ref: { changeRequestId: CR, name: 'Cards' } }));
+        const second = await add(mine({ ref: { changeRequestId: CR, name: 'Export' } }));
+        await add(mine());
+        const theirs = await add(mine({ openedBy: 'bob@example.com' }));
+        await h.store.pin(first.id, new Date('2026-12-19T10:00:00.000Z'));
+        await h.store.pin(second.id, new Date('2026-12-19T11:00:00.000Z'));
+        await h.store.pin(theirs.id, new Date('2026-12-19T12:00:00.000Z'));
+        expect((await h.store.pinnedOf(match, 10)).map((row) => row.id)).toEqual([
+          second.id,
+          first.id,
+        ]);
+        expect((await h.store.pinnedOf(match, 10, 'card')).map((row) => row.id)).toEqual([
+          first.id,
+        ]);
+        expect(await h.store.pinnedOf(match, 1)).toHaveLength(1);
+      });
+
       it('counts the open rows a match names, never a closed one', async () => {
         expect(await h.store.countOpen(match)).toBe(0);
         await add(mine());

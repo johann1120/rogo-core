@@ -39,6 +39,40 @@ export const siteConversationFilesReplySchema = z.object({
   data: z.object({ files: z.array(siteConversationFileSchema) }),
 });
 
+const threadFile = {
+  id: z.string(),
+  name: z.string(),
+  bytes: z.number().int().nonnegative(),
+  from: z.enum(['person', 'agent']),
+  at: z.string(),
+};
+
+export const siteThreadFileSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...threadFile,
+    kind: z.literal('document'),
+    key: z.string(),
+    format: siteAgentFileFormatSchema,
+    version: z.number().int().positive(),
+    versions: z.array(
+      z.object({
+        id: z.string(),
+        version: z.number().int().positive(),
+        bytes: z.number().int().nonnegative(),
+        at: z.string(),
+      }),
+    ),
+  }),
+  z.object({ ...threadFile, kind: z.literal('upload'), contentType: z.string() }),
+  z.object({ ...threadFile, kind: z.literal('image'), label: z.string() }),
+  z.object({ ...threadFile, kind: z.literal('mockup'), title: z.string() }),
+]);
+export type SiteThreadFile = z.infer<typeof siteThreadFileSchema>;
+
+export const siteThreadFilesReplySchema = z.object({
+  data: z.object({ files: z.array(siteThreadFileSchema) }),
+});
+
 export const siteConversationUploadQuerySchema = z.object({
   name: z.string().trim().min(1).max(255),
   contentType: z.string().min(1).max(120),
@@ -68,8 +102,23 @@ export const siteConversationSchema = z.object({
   startedAt: z.string(),
   lastActivityAt: z.string(),
   current: z.boolean().optional(),
+  name: z.string().optional(),
+  pinned: z.boolean().optional(),
 });
 export type SiteConversation = z.infer<typeof siteConversationSchema>;
+
+export const SITE_CONVERSATION_NAME_MAX = 80;
+export const SITE_CONVERSATION_QUERY_MAX = 100;
+
+export const siteConversationUpdateBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(SITE_CONVERSATION_NAME_MAX).nullable().optional(),
+    pinned: z.boolean().optional(),
+  })
+  .refine((body) => body.name !== undefined || body.pinned !== undefined, {
+    message: 'Send a name or pinned.',
+  });
+export type SiteConversationUpdateBody = z.infer<typeof siteConversationUpdateBodySchema>;
 
 const placed = { seq: z.number().int().positive(), at: z.string() };
 
@@ -183,6 +232,12 @@ export const siteDiagramSchema = z.object({
 });
 export type SiteDiagram = z.infer<typeof siteDiagramSchema>;
 
+export const siteMockupSchema = z.object({
+  fileId: z.uuid(),
+  title: z.string().min(1).max(80),
+});
+export type SiteMockup = z.infer<typeof siteMockupSchema>;
+
 export const siteConversationEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...placed,
@@ -199,6 +254,7 @@ export const siteConversationEventSchema = z.discriminatedUnion('type', [
     comparison: comparison.optional(),
     activity: siteWorkActivitySchema.optional(),
     diagram: siteDiagramSchema.optional(),
+    mockup: siteMockupSchema.optional(),
     summarised: z.object({ upToSeq: z.number().int().nonnegative() }).optional(),
     file: siteAgentFileSchema.optional(),
     notAnswered: z.literal(true).optional(),
@@ -255,12 +311,14 @@ export const siteConversationsQuerySchema = sitePlaceQuerySchema.extend({
     .string()
     .regex(/^[A-Za-z0-9_-]{1,400}$/)
     .optional(),
+  q: z.string().trim().min(1).max(SITE_CONVERSATION_QUERY_MAX).optional(),
 });
 export type SiteConversationsQuery = z.infer<typeof siteConversationsQuerySchema>;
 export const siteConversationsReplySchema = z.object({
   data: z.object({
     conversations: z.array(siteConversationSchema),
     older: z.string().nullable().optional(),
+    pinned: z.array(siteConversationSchema).optional(),
   }),
 });
 
@@ -276,6 +334,7 @@ export const siteMessageBodySchema = z.object({
   text: z.string().trim().min(1).max(SITE_MESSAGE_MAX),
   viewing: z.array(siteViewingSchema).max(SITE_VIEWING_MAX).optional(),
   fileIds: z.array(z.uuid()).max(SITE_MESSAGE_FILES_MAX).optional(),
+  priority: z.enum(['now', 'next']).optional(),
 });
 export type SiteMessageBody = z.infer<typeof siteMessageBodySchema>;
 

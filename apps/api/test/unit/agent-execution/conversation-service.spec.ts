@@ -110,7 +110,12 @@ class TranscriptHost implements SessionHost {
     });
   }
 
-  interrupt(): Promise<void> {
+  readonly interrupts: string[] = [];
+  failInterrupt = false;
+
+  interrupt(key: string): Promise<void> {
+    if (this.failInterrupt) return Promise.reject(new Error('the harness did not stop'));
+    this.interrupts.push(key);
     return Promise.resolve();
   }
 
@@ -191,6 +196,20 @@ describe('ConversationService', () => {
   const events = async (key: string): Promise<SessionEvent[]> => log.readLatest(key, 1000);
   const kinds = async (key: string): Promise<string[]> =>
     (await events(key)).map((e) => (e.kind === 'session.status' ? `status:${e.status}` : e.kind));
+
+  const statusOf = (key: string, value: 'thinking' | 'idle') =>
+    log.append(key, {
+      kind: 'session.status',
+      actor: 'system',
+      id: crypto.randomUUID(),
+      turnId: 't-1',
+      ts: new Date().toISOString(),
+      status: value,
+    });
+  const stopsOf = async (key: string) =>
+    (await events(key)).filter(
+      (e) => e.kind === 'system.note' && e.key?.startsWith('turn.stopped:'),
+    );
 
   function testPurpose(over: Partial<ConversationPurpose> = {}): ConversationPurpose {
     return {
@@ -927,6 +946,75 @@ describe('ConversationService', () => {
       const delivered = lines.find((line) => line['msg'] === 'conversation.delivered');
       expect(delivered).toBeDefined();
       expect(delivered).not.toHaveProperty('changeRequestId');
+    });
+  });
+
+  describe('stop a turn', () => {
+    it('interrupts a running turn and writes one stop note; a second Stop does nothing', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('Build it'));
+      await statusOf(keyOf(id), 'thinking');
+      expect(await service.interrupt({ kind: 'person', sub: ADA }, keyOf(id))).toBe('stopped');
+      expect(await service.interrupt({ kind: 'person', sub: ADA }, keyOf(id))).toBe('idle');
+      expect(host.interrupts).toEqual([keyOf(id)]);
+      expect(await stopsOf(keyOf(id))).toHaveLength(1);
+      expect((await stopsOf(keyOf(id)))[0]).toMatchObject({ text: 'Stopped', level: 'info' });
+    });
+
+    it('stops the next turn after a new message, in the order they came', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('one'));
+      await service.interrupt({ kind: 'person', sub: ADA }, keyOf(id));
+      const [, stopped] = await Promise.all([
+        service.deliver(keyOf(id), message('two')),
+        service.interrupt({ kind: 'person', sub: ADA }, keyOf(id)),
+      ]);
+      expect(stopped).toBe('stopped');
+      expect(host.interrupts).toHaveLength(2);
+    });
+
+    it('does nothing for an idle, parked or closed session', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('done'));
+      await statusOf(keyOf(id), 'idle');
+      expect(await service.interrupt({ kind: 'person', sub: ADA }, keyOf(id))).toBe('idle');
+      host.park(keyOf(id));
+      expect(await service.interrupt({ kind: 'person', sub: ADA }, keyOf(id))).toBe('idle');
+      expect(host.interrupts).toEqual([]);
+      expect(await stopsOf(keyOf(id))).toEqual([]);
+    });
+
+    it('writes nothing when the host cannot stop the turn', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('Build it'));
+      host.failInterrupt = true;
+      await expect(service.interrupt({ kind: 'person', sub: ADA }, keyOf(id))).rejects.toThrow(
+        'did not stop',
+      );
+      expect(await stopsOf(keyOf(id))).toEqual([]);
+    });
+
+    it('refuses anyone who may not steer it', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('Build it'));
+      await expect(
+        service.interrupt({ kind: 'person', sub: BOB }, keyOf(id)),
+      ).rejects.toBeInstanceOf(ConversationRefusedError);
+      expect(host.interrupts).toEqual([]);
+    });
+
+    it('a steer interrupts nothing and writes no stop note', async () => {
+      const id = await aConversation();
+      host.live.add(keyOf(id));
+      await service.deliver(keyOf(id), message('one'));
+      await service.deliver(keyOf(id), message('two', { priority: 'now' }));
+      expect(host.interrupts).toEqual([]);
+      expect(await stopsOf(keyOf(id))).toEqual([]);
     });
   });
 });

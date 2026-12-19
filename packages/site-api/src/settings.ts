@@ -46,10 +46,14 @@ export const siteConversationWindowSchema = z.object({
 });
 export type SiteConversationWindow = z.infer<typeof siteConversationWindowSchema>;
 
+export const siteReplyLengthSchema = z.enum(['short', 'normal', 'detailed']);
+export type SiteReplyLength = z.infer<typeof siteReplyLengthSchema>;
+
 export const siteConversationSettingsSchema = z.object({
   placement: siteConversationPlacementSchema,
   panels: z.object({ nav: sitePanelSchema, dock: sitePanelSchema }),
   window: siteConversationWindowSchema.optional(),
+  replyLength: siteReplyLengthSchema.optional(),
 });
 export type SiteConversationSettings = z.infer<typeof siteConversationSettingsSchema>;
 

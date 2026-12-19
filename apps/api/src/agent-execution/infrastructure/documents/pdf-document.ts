@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pdfmake, { type Content, type DocumentDefinition } from 'pdfmake';
 import type { Block, Inline, ListItem } from './markdown-blocks.js';
 
@@ -18,15 +20,53 @@ export const PDF_FONT = {
   bolditalics: path.join(FONT_DIR, 'Roboto-MediumItalic.ttf'),
 };
 
-const FONT_FILES: ReadonlySet<string> = new Set(Object.values(PDF_FONT));
+const MONO_FONT = path.join(
+  'src',
+  'agent-execution',
+  'infrastructure',
+  'documents',
+  'fonts',
+  'RobotoMono-Regular.ttf',
+);
+
+function exists(file: string): boolean {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- a path derived from this module's own location.
+  return existsSync(file);
+}
+
+export function findMonoFont(from: string): string {
+  const start = from.startsWith('file:') ? fileURLToPath(from) : from;
+  let dir = path.dirname(start);
+  for (;;) {
+    const candidate = path.join(dir, MONO_FONT);
+    if (exists(path.join(dir, 'package.json')) && exists(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error(`no ${MONO_FONT} above ${start}`);
+    dir = parent;
+  }
+}
+
+let mono: string | undefined;
+
+function monoFont(): string {
+  mono ??= findMonoFont(import.meta.url);
+  return mono;
+}
+
+export const PDF_MONO_FONT = 'RobotoMono';
 
 let configured = false;
 
 function configure(): void {
   if (configured) return;
-  pdfmake.setFonts({ Roboto: PDF_FONT });
+  const file = monoFont();
+  const files: ReadonlySet<string> = new Set([...Object.values(PDF_FONT), file]);
+  pdfmake.setFonts({
+    Roboto: PDF_FONT,
+    [PDF_MONO_FONT]: { normal: file, bold: file, italics: file, bolditalics: file },
+  });
   pdfmake.setUrlAccessPolicy(() => false);
-  pdfmake.setLocalAccessPolicy((path) => FONT_FILES.has(path));
+  pdfmake.setLocalAccessPolicy((path) => files.has(path));
   configured = true;
 }
 
@@ -38,7 +78,7 @@ function text(inlines: readonly Inline[]): Record<string, unknown> {
       text: inline.text,
       bold: inline.bold ?? false,
       italics: inline.italic ?? false,
-      ...(inline.code === true && { background: '#f5f5f1' }),
+      ...(inline.code === true && { background: '#f5f5f1', font: PDF_MONO_FONT }),
       ...(inline.link !== undefined && {
         link: inline.link,
         color: '#00594a',
@@ -108,7 +148,9 @@ function content(block: Block): Content {
       return {
         table: {
           widths: ['*'],
-          body: [[{ text: block.text, fontSize: 9, preserveLeadingSpaces: true }]],
+          body: [
+            [{ text: block.text, fontSize: 9, font: PDF_MONO_FONT, preserveLeadingSpaces: true }],
+          ],
         },
         layout: 'noBorders',
         fillColor: '#f5f5f1',

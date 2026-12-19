@@ -149,6 +149,14 @@ const CALLS: Record<SiteRouteName, Call> = {
   dismissProposal: send('post', (w) => talkAt(w, `/proposals/${randomUUID()}/dismiss`)),
   undoProposal: send('post', (w) => talkAt(w, `/proposals/${randomUUID()}/undo`)),
   closeConversation: send('post', (w) => talkAt(w, '/close')),
+  stopConversation: send('post', (w) => talkAt(w, '/stop')),
+  updateConversation: send(
+    'patch',
+    (w) => talkAt(w),
+    () => ({ name: 'Mine', pinned: true }),
+  ),
+  threadFiles: get((w) => talkAt(w, '/files')),
+  threadFile: get((w) => talkAt(w, `/files/${w.fileId}`)),
   nextConversation: send('post', () => `${base}/conversation/next`),
   createRequest: send(
     'post',
@@ -218,7 +226,7 @@ const CALLS: Record<SiteRouteName, Call> = {
   file: get((w) => `${base}/files/${w.fileId}`),
 };
 
-const ANSWERS_NOTHING: ReadonlySet<SiteRouteName> = new Set(['file']);
+const ANSWERS_NOTHING: ReadonlySet<SiteRouteName> = new Set(['file', 'threadFile']);
 const AREA_CHANGES: ReadonlySet<SiteRouteName> = new Set(['renameArea', 'moveArea', 'archiveArea']);
 
 interface Walked {
@@ -282,8 +290,15 @@ describe('nothing forbidden in any /site/v1 answer', () => {
     const unread = READS.filter((name) => !answered.has(name));
     expect(unread).toEqual(
       role === 'viewer'
-        ? ['conversation', 'conversationEvents', 'questions', 'conversationFiles']
-        : [],
+        ? [
+            'conversation',
+            'conversationEvents',
+            'questions',
+            'conversationFiles',
+            'threadFiles',
+            'threadFile',
+          ]
+        : ['threadFile'],
     );
     if (role === 'product_owner')
       expect(

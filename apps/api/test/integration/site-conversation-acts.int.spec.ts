@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { siteFileReplySchema, siteRequestReplySchema } from '@rogo/site-api';
+import {
+  siteFileReplySchema,
+  siteRequestReplySchema,
+  siteThreadFilesReplySchema,
+} from '@rogo/site-api';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getAskService } from '../../src/agent-execution/core/assist/AskService.js';
@@ -170,6 +174,87 @@ describe('site conversation acts: a conversation file', () => {
     expect((await detail(f, ada, target.id)).files).toEqual([]);
     await decided(f, ada, id, proposalId, 'undo').expect(200);
     expect(await getAttachments().ownersOf(file.id)).toHaveLength(1);
+  });
+
+  it('shows a mockup the person sees, downloads sandboxed and keeps with a request', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const bob = await f.person('bob@example.com', 'product_owner');
+    const id = await current(f, ada.headers);
+    const conversation = await getAskService().conversationOf(id);
+    if (conversation === null) throw new Error('no conversation');
+    const mounted = await new ConversationToolsetsService({
+      access: getConversationAccess,
+      log: getAgentSessionLog,
+    }).mount({ conversation, model: 'fake-model', opener: siteSubject(f.site.id, ada.id) });
+    const show = mounted.toolsets
+      .flatMap((server) => server.tools)
+      .find((one) => one.name === 'site_show_mockup');
+    if (show === undefined) throw new Error('site_show_mockup not mounted');
+    const html =
+      '<!doctype html><html><head></head><body><section data-mockup="before">Orders</section><section data-mockup="after">Orders <b>Export</b></section></body></html>';
+    const { fileId } = (await show.handler({ title: 'Export from Orders', html }, {} as never)) as {
+      fileId: string;
+    };
+    const reply = await request(f.app)
+      .get(`${place()}/conversations/${id}/events?after=0`)
+      .set(ada.headers)
+      .expect(200);
+    const events = (reply.body as { data: { events: Record<string, unknown>[] } }).data.events;
+    expect(events.find((event) => event['mockup'])).toMatchObject({
+      type: 'answer',
+      mockup: { fileId, title: 'Export from Orders' },
+    });
+    expect(JSON.stringify(events)).not.toContain('data-mockup');
+    const served = await request(f.app)
+      .get(`${place()}/files/${fileId}`)
+      .set(ada.headers)
+      .buffer(true)
+      .expect(200);
+    expect(served.headers['content-type']).toMatch(/^text\/html/);
+    expect(served.headers['content-security-policy']).toBe('sandbox');
+    expect(served.headers['content-disposition']).toMatch(/^attachment;/);
+    await request(f.app).get(`${place()}/files/${fileId}`).set(bob.headers).expect(404);
+    const target = await made(f, ada);
+    const { proposalId, call } = await proposed(f, ada, id, 'site_file_attach', {
+      conversationFileId: fileId,
+      toKind: 'request',
+      requestId: target.id,
+    });
+    await decided(f, ada, id, proposalId, 'accept').expect(200);
+    await call;
+    expect((await detail(f, ada, target.id)).files.map((one) => one.id)).toEqual([fileId]);
+  });
+
+  it('lists every file of a conversation and serves them by conversation, also an old one', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'requester');
+    const bob = await f.person('bob@example.com', 'product_owner');
+    const first = await current(f, ada.headers);
+    const upload = await sentFile(f, ada, first);
+    const filesOf = (who: Person, id: string) =>
+      request(f.app).get(`${place()}/conversations/${id}/files`).set(who.headers);
+    const listed = siteThreadFilesReplySchema.parse((await filesOf(ada, first).expect(200)).body);
+    expect(listed.data.files).toMatchObject([
+      { kind: 'upload', id: upload.id, name: 'notes.md', from: 'person' },
+    ]);
+    await filesOf(bob, first).expect(404);
+    const fileAt = (who: Person, id: string, fileId: string) =>
+      request(f.app).get(`${place()}/conversations/${id}/files/${fileId}`).set(who.headers);
+    await fileAt(ada, first, upload.id).expect(200);
+    await fileAt(bob, first, upload.id).expect(404);
+    for (let i = 0; i < 51; i += 1)
+      await request(f.app).post(`${place()}/conversation/next`).set(ada.headers).expect(201);
+    const latest = await current(f, ada.headers);
+    await fileAt(ada, latest, upload.id).expect(404);
+    await request(f.app).get(`${place()}/files/${upload.id}`).set(ada.headers).expect(404);
+    expect((await filesOf(ada, first).expect(200)).body).toEqual(listed);
+    const served = await fileAt(ada, first, upload.id).expect(200);
+    expect(served.text).toBe('# notes.md\n');
+    await request(f.app)
+      .get(`/site/v1/products/${f.otherProductId}/conversations/${first}/files/${upload.id}`)
+      .set(ada.headers)
+      .expect(404);
   });
 
   it('attaches it to a grouped request, and to an area', async () => {

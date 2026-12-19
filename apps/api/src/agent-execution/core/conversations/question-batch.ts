@@ -99,6 +99,7 @@ export function heldMessagesFor(tail: readonly SessionEvent[], batchRefId: strin
             ...(event.attachmentIds !== undefined && { attachmentIds: event.attachmentIds }),
             ...(event.clientId !== undefined && { localId: event.clientId }),
             ...(event.contextLabels !== undefined && { contextLabels: event.contextLabels }),
+            ...(event.replyLength !== undefined && { replyLength: event.replyLength }),
           },
         ]
       : [],

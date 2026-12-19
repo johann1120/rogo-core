@@ -4,6 +4,7 @@
 // delivery. Implemented by `ConversationService` (`core/conversations/`), registered from the
 // composition root; a purpose reaches it through this port and never imports the service.
 
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import type { AskAccess } from '../../../shared/core/domain/ask-access.js';
 import type { OwnerAnswerItem } from './session-tools.js';
 
@@ -53,6 +54,7 @@ export interface HeldMessage {
   text: string;
   attachmentIds?: string[];
   contextLabels?: string[];
+  replyLength?: 'short' | 'detailed';
   by: string;
   localId?: string;
 }
@@ -67,6 +69,8 @@ export type DeliverOutcome =
   | 'parked';
 
 export type AnswerOutcome = 'delivered' | 'stored' | 'waiting' | 'reopening';
+
+export const TURN_STOPPED_KEY = 'turn.stopped:';
 
 export interface Conversations {
   // A row of any purpose, else the null-prefix purpose's (a ticket's) view; null when neither has it.
@@ -86,6 +90,7 @@ export interface Conversations {
   ): Promise<AnswerOutcome>;
   // A row purpose's end: state closed, the session closed, the room ended, then `onClosed`.
   close(id: string, by: string | null): Promise<void>;
+  interrupt(person: PersonActor, key: string): Promise<'stopped' | 'idle'>;
   // A purpose's own event into the conversation's transcript (A5): its payload checked against the
   // purpose's registered schema for `name` BEFORE the append — an unknown name is refused 422
   // `UNKNOWN_EVENT`, a payload that fails 422 `INVALID_EVENT`, and nothing is written.

@@ -633,6 +633,10 @@ lock_take() {
 
 resolve_sha() {
   if [ -n "$SHA_ARG" ]; then
+    if ! git -C "$REPO_DIR" rev-parse --verify -q "$SHA_ARG^{commit}" >/dev/null; then
+      say "fetching origin"
+      run git -C "$REPO_DIR" fetch -q origin >&2 || true
+    fi
     git -C "$REPO_DIR" rev-parse --verify -q "$SHA_ARG^{commit}" \
       || refuse "$SHA_ARG is not a commit in $REPO_DIR"
     return 0
@@ -643,6 +647,17 @@ resolve_sha() {
     || refuse "origin/$BRANCH is not a commit in $REPO_DIR"
 }
 
+move_checkout() {  # move_checkout <sha>
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$1" ] && return 0
+  [ -z "$(git -C "$REPO_DIR" status --porcelain)" ] \
+    || refuse "$REPO_DIR is not clean — commit or stash first"
+  step "moving $REPO_DIR to ${1:0:7}"
+  run git -C "$REPO_DIR" checkout -q --detach "$1"
+  [ -f "$REPO_DIR/pnpm-lock.yaml" ] || return 0
+  ( cd "$REPO_DIR" && run pnpm install --frozen-lockfile && run pnpm -r --if-present db:generate ) >&2 \
+    || die "pnpm install in $REPO_DIR failed at ${1:0:7}"
+}
+
 # ── commands ────────────────────────────────────────────────────────────────
 
 do_release() {  # do_release <sha> — the body shared by deploy and rollback
@@ -651,6 +666,7 @@ do_release() {  # do_release <sha> — the body shared by deploy and rollback
   say "product=$PRODUCT env=$ENVIRONMENT repo=$REPO sha=$sha"
   say "currently deployed: ${DEPLOY_PREVIOUS_SHA:-(nothing)}"
 
+  move_checkout "$sha"
   prepare_worktree "$sha"
   export_recipe_env "$sha"
   load_recipe

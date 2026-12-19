@@ -1349,6 +1349,39 @@ expect_refused "$SHA is not a commit in"
 [ ! -e "$T/shyfox/rogo/_prod/.deploy/lock" ] || fail "the lock outlived the refusal"
 end
 
+begin "a --sha the checkout has not fetched is fetched from origin, and the checkout moved to it"
+repo="$T/shyfox/rogo/_repos/rogo-prod"
+git clone -q --bare "$repo" "$T/origin.git"
+git -C "$repo" remote add origin "$T/origin.git"
+upstream="$T/upstream"
+git clone -q "$T/origin.git" "$upstream"
+printf 'next\n' >"$upstream/next.txt"
+git -C "$upstream" add next.txt
+git -C "$upstream" -c user.name=test -c user.email=test@example.invalid commit -q -m next
+git -C "$upstream" push -q origin HEAD:refs/heads/develop
+SHA="$(git -C "$upstream" rev-parse HEAD)"
+run_deploy
+expect_rc 0
+expect_out "fetching origin"
+expect_out "moving $repo to ${SHA:0:7}"
+expect_out "PASS"
+[ "$(git -C "$repo" rev-parse HEAD)" = "$SHA" ] || fail "the checkout is not at $SHA"
+end
+
+begin "REFUSED (deployer): a dirty checkout is never moved"
+repo="$T/shyfox/rogo/_repos/rogo-prod"
+first="$SHA"
+printf 'two\n' >"$repo/two.txt"
+git -C "$repo" add two.txt
+git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -q -m two
+SHA="$first"
+printf 'local edit\n' >"$repo/_rogo/deploy.sh.local"
+run_deploy
+expect_rc 1
+expect_refused "$repo is not clean"
+[ "$(git -C "$repo" rev-parse HEAD)" != "$first" ] || fail "the dirty checkout was moved"
+end
+
 begin "REFUSED (deployer): a rollback with no previous deploy recorded"
 OUT="$(SOURCE_ROOT="$T" "$DEPLOY" rollback shyfox/rogo 2>&1)"; RC=$?
 expect_rc 1

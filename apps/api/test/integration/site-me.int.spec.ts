@@ -274,6 +274,23 @@ describe('the work-list density', () => {
   });
 });
 
+describe('the work-list statuses shown', () => {
+  it('keeps several statuses and refuses one it does not know', async () => {
+    const f = await siteFixture();
+    const { headers } = await f.person('ada@example.com', 'viewer');
+    const http = request(f.app);
+    const list = { areaIds: [], groupBy: 'none', status: 'label', owner: 'everyone' };
+    const shown = { ...list, show: ['in_flight', 'not_started'] };
+    await http.put(path(productId)).set(headers).send(shown).expect(200, { data: shown });
+    await http.get(path(productId)).set(headers).expect(200, { data: shown });
+    await http
+      .put(path(productId))
+      .set(headers)
+      .send({ ...list, show: ['waiting'] })
+      .expect(400);
+  });
+});
+
 const CONVERSATION = '/site/v1/me/settings/conversation';
 
 describe('the conversation settings', () => {

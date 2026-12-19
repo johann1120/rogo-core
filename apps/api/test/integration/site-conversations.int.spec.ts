@@ -159,6 +159,19 @@ describe('site conversations', () => {
     expect(params.confineReads).toBe(true);
     for (const id of ids) expect(params.systemPromptAppend).toContain(`Take payment ${id}`);
     expect(params.systemPromptAppend).toContain('product_work_create');
+    for (const tool of [
+      'site_draw_diagram',
+      'site_show_comparison',
+      'site_show_activity',
+      'site_show_image',
+      'site_make_file',
+    ])
+      expect(params.systemPromptAppend).toContain(tool);
+    expect(params.systemPromptAppend).toContain('never say you cannot draw or make an image');
+    expect(params.systemPromptAppend).toContain('write a Markdown table');
+    expect(params.systemPromptAppend).toContain(
+      'Never draw boxes, screens or tables out of characters',
+    );
     expect(params.systemPromptAppend).not.toContain('Hidden child');
     expect(params.systemPromptAppend).not.toContain(excluded);
     await f.people.remove(grant.id);

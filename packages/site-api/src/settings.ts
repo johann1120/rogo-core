@@ -7,6 +7,10 @@ export const workListSettingsSchema = z.object({
   status: z.enum(['label', 'line']),
   owner: z.enum(['mine', 'everyone']),
   density: z.enum(['comfortable', 'condensed']).optional(),
+  show: z
+    .array(z.enum(['not_started', 'in_flight', 'done']))
+    .max(3)
+    .optional(),
 });
 export type WorkListSettings = z.infer<typeof workListSettingsSchema>;
 

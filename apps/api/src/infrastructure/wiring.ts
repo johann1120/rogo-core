@@ -1177,7 +1177,6 @@ import { subjectKinds } from '../product/core/subjects/SubjectKinds.js';
 import { registerSubjectService, SubjectService } from '../product/core/subjects/SubjectService.js';
 import { TicketBoardAdminService } from '../product/core/tickets/TicketBoardAdminService.js';
 import { TicketStatusMirror } from '../product/core/tickets/TicketStatusMirror.js';
-import { TicketTriageFailuresCheck } from '../product/core/tickets/TicketTriageFailuresCheck.js';
 import { TicketTriagePreview } from '../product/core/tickets/TicketTriagePreview.js';
 import { TicketTriageService } from '../product/core/tickets/TicketTriageService.js';
 import { fileProposedWork } from '../product/core/work/file-proposed-work.js';
@@ -1549,6 +1548,7 @@ import { nextActionsService } from './next-action-subjects.js';
 import { runToolTable } from './run-tools.js';
 import { type ProcessDiagnostics, wireRuntimeDiagnostics } from './runtime-diagnostics.js';
 import { TicketStatusConsumer } from './ticket-status-consumer.js';
+import { TicketTriageFailuresCheck } from './ticket-triage-failures-check.js';
 import { ComposedTicketWork } from './ticket-work.js';
 
 // What `wireSharedPorts()` hands back: the raw handles the process must close

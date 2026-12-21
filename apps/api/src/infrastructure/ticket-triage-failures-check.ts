@@ -1,6 +1,6 @@
-import type { ReadinessOutcome } from '../../../platform/core/domain/system-status.js';
-import type { IReadinessCheck } from '../../../platform/core/ports/ReadinessCheck.port.js';
-import type { TicketTriageFailures } from '../ports/TicketTriageFailures.port.js';
+import type { ReadinessOutcome } from '../platform/core/domain/system-status.js';
+import type { IReadinessCheck } from '../platform/core/ports/ReadinessCheck.port.js';
+import type { TicketTriageFailures } from '../product/core/ports/TicketTriageFailures.port.js';
 
 const NAMED = 10;
 

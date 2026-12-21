@@ -239,7 +239,7 @@ fi
 # an agent — is the operator's, so no user, host or key ever appears here.
 if [ -n "$BOX" ]; then
   # shellcheck disable=SC2016
-  REMOTE_PATH='PATH=$HOME/bin:$HOME/.orbstack/bin:/opt/homebrew/bin:$PATH'
+  REMOTE_PATH='PATH=$HOME/bin:$HOME/.orbstack/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:$PATH'
   # What the admin hands this deploy in the environment (the instance, and the
   # images its agent pulled or it pushed) goes along, when it was handed over at all.
   remote_env=()

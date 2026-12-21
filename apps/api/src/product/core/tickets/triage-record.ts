@@ -66,6 +66,7 @@ export interface SetFieldsOperation extends OperationBase {
 }
 export interface SetStatusOperation extends OperationBase {
   readonly kind: 'set_status';
+  readonly applied?: boolean;
   readonly label: string;
 }
 export type TriageOperation =
@@ -88,7 +89,12 @@ export interface TriageDevItem {
   readonly projectLabel: string | null;
   readonly created: boolean;
 }
+export interface DoneCandidate {
+  readonly label: string;
+  readonly operationId: string;
+}
 export interface TriageDocument {
+  readonly pendingDone?: DoneCandidate | null;
   readonly state: TriageState;
   readonly outcome: TriageOutcome;
   readonly round: number;
@@ -117,7 +123,7 @@ export type OperationResult =
   | { readonly kind: 'set_ticket_text' }
   | { readonly kind: 'create_subitem'; readonly devItemId: string }
   | { readonly kind: 'set_ticket_fields' }
-  | { readonly kind: 'set_status' }
+  | { readonly kind: 'set_status'; readonly applied: boolean }
   | { readonly kind: 'comment'; readonly postedAt: Date }
   | { readonly kind: 'link' }
   | {
@@ -135,6 +141,7 @@ const EMPTY = {
 
 export function documentOf(record: TriageDocument): TriageDocument {
   return {
+    ...(record.pendingDone !== undefined && { pendingDone: record.pendingDone }),
     state: record.state,
     outcome: record.outcome,
     round: record.round,
@@ -153,6 +160,7 @@ export function withPlan(
 ): TriageDocument {
   const kept = current ?? EMPTY;
   return {
+    ...(current?.pendingDone !== undefined && { pendingDone: current.pendingDone }),
     state: plan.operations.length === 0 ? plan.outcome : 'planned',
     outcome: plan.outcome,
     round: plan.round,
@@ -229,6 +237,15 @@ function markDone(
     questionRounds: record.questionRounds,
   };
 }
+export function pendingCompletion(record: TriageDocument) {
+  return record.state === 'planned' ? null : (record.pendingDone ?? null);
+}
+export function doneCandidatesOf(records: readonly TicketTriageRecord[]) {
+  return records.flatMap((record) => {
+    const candidate = pendingCompletion(record);
+    return candidate ? [{ ticketId: record.ticketId, ...candidate }] : [];
+  });
+}
 export function hasOpenRound(record: TriageDocument) {
   const round = record.questionRounds.at(-1);
   return (
@@ -253,7 +270,10 @@ const DONE: { readonly [K in TriageOperation['kind']]: Done<K> } = {
   create_subitem: createdItem,
   set_ticket_text: markDone,
   set_ticket_fields: markDone,
-  set_status: markDone,
+  set_status: (record, operation, result) => ({
+    ...markDone(record, operation),
+    done: { ...operation, status: 'done', applied: result.applied },
+  }),
   comment: (record, operation, result) => ({
     done: { ...operation, status: 'done', postedAt: result.postedAt },
     devItems: record.devItems,
@@ -299,6 +319,8 @@ export function withOperationDone(
   );
   return {
     ...documentOf(record),
+    ...(done.kind === 'set_status' &&
+      done.applied && { pendingDone: { label: done.label, operationId: done.id } }),
     state: operations.every((candidate) => candidate.status === 'done')
       ? record.outcome
       : 'planned',

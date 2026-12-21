@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { TicketTriageVerdict } from '@rogo/api-schemas';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
+import { nameBasedUuid } from '../../../shared/core/domain/name-based-uuid.js';
 import { TicketBoardRefusedError } from '../ports/TicketBoardAdmin.port.js';
 import type {
   TicketBoardConnection,
@@ -80,7 +80,7 @@ export interface TicketTriageDeps extends SubitemDeps {
   readonly boards: TicketBoards;
   readonly store: TicketTriageStore;
   readonly judge: TicketTriageJudge;
-  readonly doneCandidates?: (connection: TicketBoardConnection) => Promise<readonly string[]>;
+
   readonly work: Pick<TicketWork, 'propose'>;
   readonly mirror: Pick<TicketStatusMirror, 'reconcile'>;
   readonly scope: ScopeSources;
@@ -174,14 +174,15 @@ const DISPATCH: { readonly [K in TriageOperation['kind']]: Dispatch<K> } = {
   },
   set_status: async (pass, record, operation) => {
     const ticket = await pass.readTicket(record.ticketId);
-    if (isInitialStatus(ticket.status))
+    const applied = isInitialStatus(ticket.status);
+    if (applied)
       await pass.boards.setColumns(
         pass.connection,
         ticket.id,
         { on: 'ticket', status: operation.label },
         operation.id,
       );
-    return { kind: 'set_status' };
+    return { kind: 'set_status', applied };
   },
   comment: async (pass, record, operation, resumed) => {
     const itemId = operation.on === 'ticket' ? record.ticketId : devItemIdOf(record, operation.on);
@@ -309,18 +310,29 @@ export class TriagePass {
       ))
         await this.step(candidate.id, () => this.first(candidate.id));
       if (!this.stopped) await this.deps.mirror.reconcile(this.connection.id);
-      if (!this.stopped && this.deps.doneCandidates)
-        for (const id of await this.deps.doneCandidates(this.connection))
-          await this.step(id, () => this.finish(id));
+      if (!this.stopped)
+        for (const candidate of await this.deps.store.doneCandidates(this.connection.id))
+          await this.step(candidate.ticketId, () => this.finish(candidate));
     } catch (error) {
       this.failed(null, error);
     }
     return { status: this.stopped ? 'stopped' : 'done', tickets: this.tickets };
   }
 
-  private async finish(id: string): Promise<TriageTicketOutcome | null> {
+  private async finish({
+    ticketId: id,
+    label,
+    operationId,
+  }: {
+    ticketId: string;
+    label: string;
+    operationId: string;
+  }): Promise<TriageTicketOutcome | null> {
     const ticket = await this.boards.ticket(this.connection, id);
-    if (!ticket) return null;
+    if (ticket?.status !== label) {
+      await this.retireCompletion(id, operationId);
+      return null;
+    }
     const work = linkedWork(this.connection, ticket);
     if (work.length === 0) return null;
     const statuses = await this.boards.itemStatuses(this.connection, work);
@@ -332,9 +344,18 @@ export class TriagePass {
       this.connection,
       id,
       { on: 'ticket', status: this.connection.triageLabels.done },
-      randomUUID(),
+      nameBasedUuid('rogo.product.ticket-done', operationId),
     );
+    await this.retireCompletion(id, operationId);
     return 'done';
+  }
+
+  private async retireCompletion(id: string, operationId: string) {
+    await this.deps.store.change(this.connection.id, id, (current) =>
+      current?.pendingDone?.operationId === operationId
+        ? { ...documentOf(current), pendingDone: null }
+        : null,
+    );
   }
 
   private failed(ticketId: string | null, error: unknown): void {

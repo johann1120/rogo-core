@@ -175,6 +175,18 @@ export function describeTicketTriageStoreContract(
       expect((await port.get(connectionId, '501'))?.round).toBe(3);
     });
 
+    it('selects only confirmed writes in this connection across follow-ups, excluding old and unfinished records', async () => {
+      const { port } = factory();
+      const id = randomUUID();
+      const pendingDone = { label: 'Triaged', operationId: 'status-1' };
+      await port.change(id, '1', () => document({ state: 'triaged', pendingDone, operations: [] }));
+      await port.change(id, '2', () => document({ state: 'triaged' }));
+      await port.change(id, '3', () => document({ pendingDone }));
+      await port.change(randomUUID(), '4', () => document({ state: 'triaged', pendingDone }));
+      expect(await port.doneCandidates(id)).toEqual([{ ticketId: '1', ...pendingDone }]);
+      await port.change(id, '1', () => document({ state: 'triaged', pendingDone: null }));
+      expect(await port.doneCandidates(id)).toEqual([]);
+    });
     it('lists a connection’s unfinished tickets and the ones awaiting a reply', async () => {
       const { port } = factory();
       const connectionId = randomUUID();

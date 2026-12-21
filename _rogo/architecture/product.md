@@ -365,7 +365,8 @@ is an operational action, separate from implementation verification.
 
 Rogo assists people with triage and never rejects, holds, withdraws, or defers a ticket.
 Only leaf tickets without a checked Parent box qualify. Start with blank or Not Started.
-Move Triaged or Duplicate to Done only after rechecking links and Status when all linked
+Only a confirmed Triaged or Duplicate write by Rogo permits automatic completion.
+Recheck the same Status and links before moving to Done when all linked
 Development items excluding the catch-all are Done and at least one qualifies. See [ticket triage](../../_docs/features/ticket-triage.md).
 
 - **Configuration.** `TicketBoardConnections` owns the board pair, mapped columns, existing

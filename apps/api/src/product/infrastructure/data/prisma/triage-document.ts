@@ -32,7 +32,12 @@ const operation = z.discriminatedUnion('kind', [
     groupId: z.string(),
   }),
   z.object({ ...base, kind: z.literal('set_ticket_text'), original: z.string(), name: z.string() }),
-  z.object({ ...base, kind: z.literal('set_status'), label: z.string() }),
+  z.object({
+    ...base,
+    kind: z.literal('set_status'),
+    applied: z.boolean().exactOptional(),
+    label: z.string(),
+  }),
   z.object({
     ...base,
     kind: z.literal('set_ticket_fields'),
@@ -72,6 +77,7 @@ const operation = z.discriminatedUnion('kind', [
   }),
 ]);
 export const documentSchema = z.object({
+  pendingDone: z.object({ label: z.string(), operationId: z.string() }).nullable().exactOptional(),
   state: z.enum(['planned', 'triaged', 'unsorted', 'duplicate']),
   outcome,
   round: z.number().int().min(0),

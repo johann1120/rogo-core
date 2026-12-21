@@ -1,7 +1,12 @@
-import type { TicketTriageRecord, TriageDocument } from '../tickets/triage-record.js';
+import type {
+  DoneCandidate,
+  TicketTriageRecord,
+  TriageDocument,
+} from '../tickets/triage-record.js';
 
 export interface TicketTriageStore {
   get(connectionId: string, ticketId: string): Promise<TicketTriageRecord | null>;
+  doneCandidates(connectionId: string): Promise<(DoneCandidate & { ticketId: string })[]>;
   unfinished(connectionId: string): Promise<TicketTriageRecord[]>;
   awaitingReply(connectionId: string): Promise<TicketTriageRecord[]>;
   change(

@@ -68,7 +68,9 @@ repositories' functional areas. Likely code is a hypothesis.
 The version 1 Done rule requires at least one linked Development item besides the
 catch-all. Every such item must have the mapped Done label. Missing and Canceled items
 prevent completion. Recheck the leaf, links and Triaged or Duplicate Status before writing.
-Automatic selection of tickets for this check is pending the operator's scope decision.
+Only tickets Rogo itself moved to Triaged or Duplicate qualify. A skipped or unconfirmed
+Status write, including an older record without proof, gives no permission to close a
+ticket. A reply or reminder preserves eligibility. A different Status ends it.
 The rule is independent of direct work mirroring.
 
 The global switch controls the sweep and event consumer. The default interval is five

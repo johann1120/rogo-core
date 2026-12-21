@@ -4078,6 +4078,7 @@ model ProductTicketTriage {
   ticketId     String   @map("ticket_id") @db.VarChar(40)
   state        String   @db.VarChar(20)
   openRound    Boolean  @default(false) @map("open_round")
+  donePending  Boolean  @default(false) @map("done_pending")
   doc          Json
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4087,6 +4088,7 @@ model ProductTicketTriage {
   @@id([connectionId, ticketId])
   @@index([connectionId, state])
   @@index([connectionId, openRound])
+  @@index([connectionId, donePending])
   @@map("ticket_triage")
   @@schema("product")
 }

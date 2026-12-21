@@ -1,7 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import type { TicketTriageStore } from '../../../core/ports/TicketTriageStore.port.js';
 import {
+  doneCandidatesOf,
   hasOpenRound,
+  pendingCompletion,
   type TicketTriageRecord,
   type TriageDocument,
 } from '../../../core/tickets/triage-record.js';
@@ -29,6 +31,7 @@ function recordOf(row: Row): TicketTriageRecord {
 function columnsOf(document: TriageDocument) {
   return {
     state: document.state,
+    donePending: pendingCompletion(document) !== null,
     openRound: hasOpenRound(document),
     doc: storedOf(document),
   };
@@ -52,6 +55,15 @@ export class PrismaTicketTriageStore implements TicketTriageStore {
     });
   }
 
+  doneCandidates(connectionId: string) {
+    return this.read(async (tx) => {
+      const rows = await tx.productTicketTriage.findMany({
+        where: { connectionId, donePending: true },
+        orderBy: oldestFirst,
+      });
+      return doneCandidatesOf(rows.map((row) => recordOf(row)));
+    });
+  }
   unfinished(connectionId: string): Promise<TicketTriageRecord[]> {
     return this.read(async (tx) => {
       const rows = await tx.productTicketTriage.findMany({

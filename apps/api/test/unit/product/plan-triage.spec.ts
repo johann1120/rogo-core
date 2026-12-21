@@ -329,7 +329,7 @@ describe('the triage record', () => {
       'propose',
     ]);
     record = withOperationDone(record, fields.id, { kind: 'set_ticket_fields' });
-    record = withOperationDone(record, triage.id, { kind: 'set_status' });
+    record = withOperationDone(record, triage.id, { kind: 'set_status', applied: true });
     expect(record.state).toBe('planned');
     expect(unfinishedOperations(record).map((operation) => operation.kind)).toEqual(['propose']);
 
@@ -365,10 +365,13 @@ describe('the triage record', () => {
     for (const op of asked.operations) {
       if (op.kind === 'comment')
         record = withOperationDone(record, op.id, { kind: 'comment', postedAt: at });
-      if (op.kind === 'link' || op.kind === 'set_ticket_fields' || op.kind === 'set_status')
+      if (op.kind === 'link' || op.kind === 'set_ticket_fields')
         record = withOperationDone(record, op.id, { kind: op.kind });
+      if (op.kind === 'set_status')
+        record = withOperationDone(record, op.id, { kind: 'set_status', applied: true });
     }
     expect(record.state).toBe('triaged');
+    expect(record.pendingDone?.label).toBe('Sorted');
     expect(record.questionRounds).toEqual([{ askedAt: at, remindedAt: null }]);
     const reminder = planReminder(TICKET, record, VIEW.id);
     const [comment] = reminder.operations;
@@ -381,10 +384,12 @@ describe('the triage record', () => {
       mentionUserIds: question?.kind === 'comment' ? question.mentionUserIds : [],
     });
     const later = new Date(at.getTime() + 1000);
+    const pending = record.pendingDone;
     record = withOperationDone(withPlan(record, reminder, later), comment.id, {
       kind: 'comment',
       postedAt: later,
     });
+    expect(record.pendingDone).toEqual(pending);
     expect(record.questionRounds).toEqual([{ askedAt: at, remindedAt: later }]);
   });
 });

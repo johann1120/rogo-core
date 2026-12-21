@@ -1,5 +1,6 @@
 import {
   documentOf,
+  doneCandidatesOf,
   hasOpenRound,
   type TicketTriageRecord,
   type TriageDocument,
@@ -22,6 +23,11 @@ export class FakeTicketTriageStore implements TicketTriageStore {
     return Promise.resolve(row === undefined ? null : structuredClone(row));
   }
 
+  doneCandidates(connectionId: string) {
+    return Promise.resolve(
+      doneCandidatesOf(this.all().filter((row) => row.connectionId === connectionId)),
+    );
+  }
   unfinished(connectionId: string): Promise<TicketTriageRecord[]> {
     return Promise.resolve(
       this.all().filter((row) => row.connectionId === connectionId && row.state === 'planned'),

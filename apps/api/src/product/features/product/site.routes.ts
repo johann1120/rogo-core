@@ -22,6 +22,7 @@ import {
 } from '../../../platform/features/middleware/site-stream.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
+import { getRequestControls } from '../../core/site/request-controls.js';
 import { getSiteEvents } from '../../core/site/site-events.js';
 import { getSiteFunctionalAreas } from '../../core/site/site-functional-areas.js';
 import { getSiteRequests, SiteCursorError } from '../../core/site/site-requests.js';
@@ -111,9 +112,13 @@ siteProductRouter.get(`${PLACE}/requests/:id`, async (req, res) => {
   const params = idParams.safeParse(req.params);
   if (!params.success) throw notFound();
   const me = siteCallerOf(req).person.id;
-  const data = await getSiteRequests().one(sitePlaceOf(req), me, params.data.id);
+  const place = sitePlaceOf(req);
+  const data = await getSiteRequests().one(place, me, params.data.id);
   if (!data) throw notFound();
-  res.json({ data });
+  const controls = (await place.canControl())
+    ? await getRequestControls().of(place, params.data.id)
+    : null;
+  res.json({ data: controls === null ? data : { ...data, controls } });
 });
 
 siteProductRouter.get(`${PLACE}/requests/:id/workflow`, async (req, res) => {
@@ -135,7 +140,8 @@ siteProductRouter.get(
   async (req, res) => {
     const { after, wait } = req.query as SiteEventsQuery;
     const events = getSiteEvents();
-    const scope = await events.scope(sitePlaceOf(req), siteCallerOf(req).person.id);
+    const place = sitePlaceOf(req);
+    const scope = await events.scope(place, siteCallerOf(req).person.id, await place.canControl());
     const missed = events.read(scope, after ?? null);
     if (wait === '0') {
       res.json({ data: { ...missed, events: missed.events.map(({ event }) => event) } });

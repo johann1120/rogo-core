@@ -87,6 +87,7 @@ const SIGNAL_OF: Record<CrCause['kind'], CrSignalKind | null> = {
   cannot_replay: 'stranded',
   draft_ready: 'ready',
   after_ended: 'ready',
+  owner_hold: null,
   stepped_in: null,
   stepped_in_long: 'stuck',
 };
@@ -153,6 +154,9 @@ function causeOf(item: InFlightChangeRequest, extra: FactsExtra): CrCause | null
     }
     case 'draft_ready': {
       return make('draft_ready', { changeRequestId: item.id });
+    }
+    case 'owner_hold': {
+      return make('owner_hold', { changeRequestId: item.id, heldAt: attention.heldAt });
     }
     case 'after_ended': {
       return make('after_ended', {
@@ -356,6 +360,13 @@ const WORDS: {
   draft_ready: (item) => ({
     says: sentence(item.displayNumber, ' is a draft whose turn has come; it can start'),
     next: causeWords('start_ready_draft', 'Start the draft.', ['dispatch_check']),
+  }),
+  owner_hold: (item) => ({
+    says: sentence(
+      item.displayNumber,
+      ' is a draft whose turn has come; it is on hold by the product owner and starts when they resume it',
+    ),
+    next: causeWords(null, 'Leave it: the product owner resumes it from the site.', ['explain_cr']),
   }),
   after_ended: (item, cause) => ({
     says: sentence(

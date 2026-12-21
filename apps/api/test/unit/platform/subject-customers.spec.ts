@@ -95,7 +95,7 @@ const DOMAINS = {
   changeRequests: changeRequestSubjectResolvers(),
   organization: organizationSubjectResolvers(),
   workItems: workItemSubjectResolvers(),
-  intakes: intakeSubjectResolvers(),
+  intakes: intakeSubjectResolvers(getSubjectCustomers),
   runInsights: runInsightsSubjectResolvers(),
 };
 

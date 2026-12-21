@@ -125,7 +125,7 @@ export class WorkItemLinkRefusedError extends DomainError {
 // beside started work — `OVERLAP_HELD` with the Dispatcher switched on (a permission to run them
 // together is the way on), `OVERLAP_WARNING` with it off and nobody said start anyway; `reason`
 // and `waitsFor` say why and for what.
-export type StartRefusal = 'NOT_READY' | 'PREDECESSOR_ENDED' | AdmissionRefusal;
+export type StartRefusal = 'NOT_READY' | 'PREDECESSOR_ENDED' | 'OWNER_HOLD' | AdmissionRefusal;
 
 export class StartRefusedError extends DomainError {
   // Held by the admission: why. Undefined for a refusal through the chain.

@@ -5,11 +5,19 @@
 
 import { getIntakeStore } from './ports/IntakeStore.port.js';
 
-export function intakeSubjectResolvers() {
+interface IntakePlaces<P extends { customerId: string }> {
+  placeOf(argName: string, id: string): Promise<P | null>;
+}
+
+export function intakeSubjectResolvers<P extends { customerId: string }>(
+  places: () => IntakePlaces<P>,
+) {
   return {
     intakeId: async (intakeId: string) => {
       const intake = await getIntakeStore().get(intakeId);
-      return intake?.customerId ? { customerId: intake.customerId } : null;
+      if (!intake?.customerId) return null;
+      const place = await places().placeOf('workItemId', intake.workItemId);
+      return place?.customerId === intake.customerId ? place : { customerId: intake.customerId };
     },
   };
 }

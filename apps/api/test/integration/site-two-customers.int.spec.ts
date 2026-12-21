@@ -106,6 +106,14 @@ const PLACED = (Object.keys(SITE_ROUTES) as SiteRouteName[]).filter((name) =>
 
 const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
+const CONTROL_ACTS: ReadonlySet<SiteRouteName> = new Set([
+  'startRequest',
+  'holdRequest',
+  'resumeRequest',
+  'cancelRequest',
+  'releaseRequest',
+]);
+
 function validBody(w: World, name: SiteRouteName): object {
   const opId = randomUUID();
   if (name === 'editRequest')
@@ -114,6 +122,9 @@ function validBody(w: World, name: SiteRouteName): object {
   if (name === 'orderRequest') return { opId, afterId: w.mine };
   if (name === 'answerQuestions')
     return { opId, version: 'v0', answers: [{ questionId: 'q', text: 'Yes' }] };
+  if (CONTROL_ACTS.has(name)) return { opId, version: 'v0' };
+  if (name === 'saveWorkPolicy')
+    return { opId, version: 0, accept: 'manual', start: 'manual', release: 'manual' };
   return {};
 }
 

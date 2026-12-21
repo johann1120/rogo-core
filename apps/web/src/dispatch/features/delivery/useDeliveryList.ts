@@ -17,6 +17,9 @@ function foldedIn(layout: ListLayout, groupBy: DeliveryGroupBy): readonly string
     case 'work_item': {
       return layout.folded.work_item;
     }
+    case 'project': {
+      return layout.folded.project;
+    }
   }
 }
 
@@ -30,6 +33,9 @@ function withFolded(layout: ListLayout, groupBy: DeliveryGroupBy, keys: string[]
     }
     case 'work_item': {
       return { ...layout, folded: { ...layout.folded, work_item: keys } };
+    }
+    case 'project': {
+      return { ...layout, folded: { ...layout.folded, project: keys } };
     }
   }
 }

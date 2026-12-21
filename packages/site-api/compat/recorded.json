@@ -81,6 +81,9 @@
                         },
                         "canOrderWork": {
                           "type": "boolean"
+                        },
+                        "canControlWork": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -131,6 +134,9 @@
                                 "type": "boolean"
                               },
                               "canOrderWork": {
+                                "type": "boolean"
+                              },
+                              "canControlWork": {
                                 "type": "boolean"
                               }
                             },
@@ -1019,6 +1025,13 @@
                         "upToDate": {
                           "type": "boolean"
                         },
+                        "held": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "string",
+                          "enum": ["you", "itself"]
+                        },
                         "parts": {
                           "type": "array",
                           "items": {
@@ -1151,6 +1164,13 @@
                                   },
                                   "upToDate": {
                                     "type": "boolean"
+                                  },
+                                  "held": {
+                                    "type": "boolean"
+                                  },
+                                  "start": {
+                                    "type": "string",
+                                    "enum": ["you", "itself"]
                                   }
                                 },
                                 "required": [
@@ -1446,6 +1466,13 @@
                   "upToDate": {
                     "type": "boolean"
                   },
+                  "held": {
+                    "type": "boolean"
+                  },
+                  "start": {
+                    "type": "string",
+                    "enum": ["you", "itself"]
+                  },
                   "parts": {
                     "type": "array",
                     "items": {
@@ -1578,6 +1605,13 @@
                             },
                             "upToDate": {
                               "type": "boolean"
+                            },
+                            "held": {
+                              "type": "boolean"
+                            },
+                            "start": {
+                              "type": "string",
+                              "enum": ["you", "itself"]
                             }
                           },
                           "required": [
@@ -1675,6 +1709,200 @@
                   "required": ["id", "name", "contentType", "bytes", "createdAt"],
                   "additionalProperties": false
                 }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1870,6 +2098,13 @@
                         "upToDate": {
                           "type": "boolean"
                         },
+                        "held": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "string",
+                          "enum": ["you", "itself"]
+                        },
                         "parts": {
                           "type": "array",
                           "items": {
@@ -2002,6 +2237,13 @@
                                   },
                                   "upToDate": {
                                     "type": "boolean"
+                                  },
+                                  "held": {
+                                    "type": "boolean"
+                                  },
+                                  "start": {
+                                    "type": "string",
+                                    "enum": ["you", "itself"]
                                   }
                                 },
                                 "required": [
@@ -2244,6 +2486,13 @@
                               "upToDate": {
                                 "type": "boolean"
                               },
+                              "held": {
+                                "type": "boolean"
+                              },
+                              "start": {
+                                "type": "string",
+                                "enum": ["you", "itself"]
+                              },
                               "parts": {
                                 "type": "array",
                                 "items": {
@@ -2376,6 +2625,13 @@
                                         },
                                         "upToDate": {
                                           "type": "boolean"
+                                        },
+                                        "held": {
+                                          "type": "boolean"
+                                        },
+                                        "start": {
+                                          "type": "string",
+                                          "enum": ["you", "itself"]
                                         }
                                       },
                                       "required": [
@@ -2565,6 +2821,13 @@
                               "upToDate": {
                                 "type": "boolean"
                               },
+                              "held": {
+                                "type": "boolean"
+                              },
+                              "start": {
+                                "type": "string",
+                                "enum": ["you", "itself"]
+                              },
                               "parts": {
                                 "type": "array",
                                 "items": {
@@ -2697,6 +2960,13 @@
                                         },
                                         "upToDate": {
                                           "type": "boolean"
+                                        },
+                                        "held": {
+                                          "type": "boolean"
+                                        },
+                                        "start": {
+                                          "type": "string",
+                                          "enum": ["you", "itself"]
                                         }
                                       },
                                       "required": [
@@ -2914,6 +3184,13 @@
                         "upToDate": {
                           "type": "boolean"
                         },
+                        "held": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "string",
+                          "enum": ["you", "itself"]
+                        },
                         "parts": {
                           "type": "array",
                           "items": {
@@ -3046,6 +3323,13 @@
                                   },
                                   "upToDate": {
                                     "type": "boolean"
+                                  },
+                                  "held": {
+                                    "type": "boolean"
+                                  },
+                                  "start": {
+                                    "type": "string",
+                                    "enum": ["you", "itself"]
                                   }
                                 },
                                 "required": [
@@ -3338,6 +3622,34 @@
                         }
                       },
                       "required": ["type"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "work_proposal.created"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "work_proposal.changed"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id"],
                       "additionalProperties": false
                     },
                     {
@@ -5336,6 +5648,13 @@
                   "upToDate": {
                     "type": "boolean"
                   },
+                  "held": {
+                    "type": "boolean"
+                  },
+                  "start": {
+                    "type": "string",
+                    "enum": ["you", "itself"]
+                  },
                   "parts": {
                     "type": "array",
                     "items": {
@@ -5468,6 +5787,13 @@
                             },
                             "upToDate": {
                               "type": "boolean"
+                            },
+                            "held": {
+                              "type": "boolean"
+                            },
+                            "start": {
+                              "type": "string",
+                              "enum": ["you", "itself"]
                             }
                           },
                           "required": [
@@ -5565,6 +5891,200 @@
                   "required": ["id", "name", "contentType", "bytes", "createdAt"],
                   "additionalProperties": false
                 }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -5849,6 +6369,13 @@
                   "upToDate": {
                     "type": "boolean"
                   },
+                  "held": {
+                    "type": "boolean"
+                  },
+                  "start": {
+                    "type": "string",
+                    "enum": ["you", "itself"]
+                  },
                   "parts": {
                     "type": "array",
                     "items": {
@@ -5981,6 +6508,13 @@
                             },
                             "upToDate": {
                               "type": "boolean"
+                            },
+                            "held": {
+                              "type": "boolean"
+                            },
+                            "start": {
+                              "type": "string",
+                              "enum": ["you", "itself"]
                             }
                           },
                           "required": [
@@ -6078,6 +6612,200 @@
                   "required": ["id", "name", "contentType", "bytes", "createdAt"],
                   "additionalProperties": false
                 }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -6479,6 +7207,2370 @@
               }
             },
             "required": ["version", "questions"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "startRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/start",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["opId", "version"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": ["start", "hold", "resume", "cancel", "release"]
+              },
+              "done": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["act", "done", "controls"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "holdRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/hold",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["opId", "version"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": ["start", "hold", "resume", "cancel", "release"]
+              },
+              "done": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["act", "done", "controls"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "resumeRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/resume",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["opId", "version"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": ["start", "hold", "resume", "cancel", "release"]
+              },
+              "done": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["act", "done", "controls"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "cancelRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/cancel",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["opId", "version"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": ["start", "hold", "resume", "cancel", "release"]
+              },
+              "done": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["act", "done", "controls"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "releaseRequest": {
+      "method": "POST",
+      "path": "/products/:productId/requests/:id/release",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["opId", "version"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "act": {
+                "type": "string",
+                "enum": ["start", "hold", "resume", "cancel", "release"]
+              },
+              "done": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hold": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "resume": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cancel": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "release": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": ["offered"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "offered": {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["offered", "reason"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "held": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by", "at"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preview": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "start",
+                  "hold",
+                  "resume",
+                  "cancel",
+                  "release",
+                  "held",
+                  "preview"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["act", "done", "controls"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "workPolicy": {
+      "method": "GET",
+      "path": "/products/:productId/work-policy",
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "accept": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "start": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "release": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "paused": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["accept", "start", "release"]
+                }
+              }
+            },
+            "required": ["version", "accept", "start", "release", "paused"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "saveWorkPolicy": {
+      "method": "PUT",
+      "path": "/products/:productId/work-policy",
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "accept": {
+            "type": "string",
+            "enum": ["manual", "auto"]
+          },
+          "start": {
+            "type": "string",
+            "enum": ["manual", "auto"]
+          },
+          "release": {
+            "type": "string",
+            "enum": ["manual", "auto"]
+          }
+        },
+        "required": ["opId", "version", "accept", "start", "release"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "accept": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "start": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "release": {
+                "type": "string",
+                "enum": ["manual", "auto"]
+              },
+              "paused": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["accept", "start", "release"]
+                }
+              }
+            },
+            "required": ["version", "accept", "start", "release", "paused"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "workProposals": {
+      "method": "GET",
+      "path": "/products/:productId/work-proposals",
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "proposals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["pending", "accepted", "declined"]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["bug", "request", "tech_debt"]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ticket": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "url": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "module": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["id", "name", "url", "module"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "proposedAt": {
+                      "type": "string"
+                    },
+                    "decidedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "byPolicy": {
+                      "type": "boolean"
+                    },
+                    "workItem": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["id", "number"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filingFailed": {
+                      "type": "boolean"
+                    },
+                    "accept": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": ["offered"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["offered", "reason"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "decline": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": ["offered"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["offered", "reason"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "retry": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": ["offered"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "offered": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["offered", "reason"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "kind",
+                    "title",
+                    "summary",
+                    "ticket",
+                    "projectId",
+                    "proposedAt",
+                    "decidedAt",
+                    "byPolicy",
+                    "workItem",
+                    "filingFailed",
+                    "accept",
+                    "decline",
+                    "retry"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["proposals"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "acceptWorkProposal": {
+      "method": "POST",
+      "path": "/products/:productId/work-proposals/:id/accept",
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["opId"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "accepted", "declined"]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["bug", "request", "tech_debt"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "summary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ticket": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "module": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "url", "module"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "proposedAt": {
+                "type": "string"
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "byPolicy": {
+                "type": "boolean"
+              },
+              "workItem": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "number"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filingFailed": {
+                "type": "boolean"
+              },
+              "accept": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "decline": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "retry": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "kind",
+              "title",
+              "summary",
+              "ticket",
+              "projectId",
+              "proposedAt",
+              "decidedAt",
+              "byPolicy",
+              "workItem",
+              "filingFailed",
+              "accept",
+              "decline",
+              "retry"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "declineWorkProposal": {
+      "method": "POST",
+      "path": "/products/:productId/work-proposals/:id/decline",
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["opId"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "accepted", "declined"]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["bug", "request", "tech_debt"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "summary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ticket": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "module": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "url", "module"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "proposedAt": {
+                "type": "string"
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "byPolicy": {
+                "type": "boolean"
+              },
+              "workItem": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "number"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filingFailed": {
+                "type": "boolean"
+              },
+              "accept": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "decline": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "retry": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "kind",
+              "title",
+              "summary",
+              "ticket",
+              "projectId",
+              "proposedAt",
+              "decidedAt",
+              "byPolicy",
+              "workItem",
+              "filingFailed",
+              "accept",
+              "decline",
+              "retry"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
+    "retryWorkProposal": {
+      "method": "POST",
+      "path": "/products/:productId/work-proposals/:id/file",
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[\\w-]+$"
+          }
+        },
+        "required": ["opId"]
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "accepted", "declined"]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["bug", "request", "tech_debt"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "summary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ticket": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "module": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "url", "module"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "proposedAt": {
+                "type": "string"
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "byPolicy": {
+                "type": "boolean"
+              },
+              "workItem": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "number"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filingFailed": {
+                "type": "boolean"
+              },
+              "accept": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "decline": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "retry": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": ["offered"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "offered": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["offered", "reason"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "kind",
+              "title",
+              "summary",
+              "ticket",
+              "projectId",
+              "proposedAt",
+              "decidedAt",
+              "byPolicy",
+              "workItem",
+              "filingFailed",
+              "accept",
+              "decline",
+              "retry"
+            ],
             "additionalProperties": false
           }
         },

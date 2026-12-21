@@ -70,10 +70,14 @@ describe('proposal decisions signal the proposing System', () => {
       .send({ customerId: TEST_IDS.customerId });
 
   // The proposal's rows, oldest first.
-  function rowsOf(proposalId: string): SignalRow[] {
+  function signalsOf(proposalId: string): SignalRow[] {
     return h.signalOutbox.rows.filter(
       (r) => r.subject.kind === 'work_item_proposal' && r.subject.id === proposalId,
     );
+  }
+
+  function rowsOf(proposalId: string): SignalRow[] {
+    return signalsOf(proposalId).filter((r) => r.type === 'work.signal.proposal_decided');
   }
 
   function expectRow(row: SignalRow | undefined, proposalId: string, data: object): void {
@@ -123,9 +127,16 @@ describe('proposal decisions signal the proposing System', () => {
     resetAllPorts();
   });
 
-  it('writes nothing on a proposal', async () => {
+  it('writes only its creation on a proposal, naming the project it is filed in', async () => {
     const id = await propose('models/quiet');
     expect(rowsOf(id)).toEqual([]);
+    const [created, ...rest] = signalsOf(id);
+    expect(rest).toEqual([]);
+    expect(created).toMatchObject({
+      type: 'work.signal.proposal_created',
+      causeKey: `proposal_created:${id}`,
+      data: { proposalId: id, proposalKey: 'models/quiet', fileInProjectId: null },
+    });
   });
 
   it('an accept that files writes the decision, then the filing naming the work item', async () => {

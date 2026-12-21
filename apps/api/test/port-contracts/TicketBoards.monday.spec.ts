@@ -58,6 +58,7 @@ describeTicketBoardsContract('Monday adapter on a simulated api', () => {
         ...(ticket.childCount !== undefined && { childCount: ticket.childCount }),
         boardId: SIM.ticketsBoard,
         createdAt: ticket.createdAt.toISOString(),
+        ...(ticket.updatedAt && { updatedAt: ticket.updatedAt.toISOString() }),
         creatorId: ticket.creatorId ?? null,
         assets: ticket.attachments ?? [],
         ...(ticket.name !== undefined && { name: ticket.name }),

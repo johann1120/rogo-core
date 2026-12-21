@@ -75,3 +75,16 @@ export const PRODUCT_TICKETS_MAX_ATTEMPTS = defineSetting({
   scopes: ['global', 'customer'],
   effect: 'live',
 });
+
+export const PRODUCT_TICKETS_WAIT_AFTER_EDIT_MINUTES = defineSetting({
+  key: 'product-tickets.waitAfterEditMinutes',
+  owner: 'product-tickets',
+  kind: 'integer',
+  description:
+    'How many minutes a new Monday ticket must go unchanged before triage picks it up, so a person still writing it is not triaged mid-edit. 0 triages at the next pass.',
+  default: 10,
+  min: 0,
+  max: 1440,
+  scopes: ['global', 'customer'],
+  effect: 'live',
+});

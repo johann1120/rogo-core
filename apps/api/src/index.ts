@@ -10,9 +10,11 @@ import { getAgentSessionBridge } from './agent-execution/infrastructure/agents/s
 import { findHostedSessions } from './agent-execution/infrastructure/agents/sessions/HostedSessions.js';
 import { startTraceRetentionSweep } from './agent-execution/infrastructure/data/prisma/traceRetention.js';
 import { ConversationSignalConsumer } from './agent-execution/infrastructure/events/ConversationSignalConsumer.js';
+import { getIntakeService } from './change-requests/core/cr-intake/IntakeService.js';
 import { startTypicalTimesRefresh } from './change-requests/core/pipeline/in-flight/typical-times.js';
 import { startIntakeCheckoutSweep } from './change-requests/features/cr-intake/checkout-sweep.js';
 import { startReconciler } from './change-requests/features/github/reconciler.js';
+import { IntakeWorkItemConsumer } from './change-requests/infrastructure/events/IntakeWorkItemConsumer.js';
 import { getDispatchService } from './dispatch/core/DispatchService.js';
 import { getInFlightService } from './dispatch/core/in-flight/InFlightService.js';
 import { startDispatchLoop } from './dispatch/core/loop.js';
@@ -170,11 +172,17 @@ async function main(): Promise<void> {
     agentSignals: handles.agentSignals.consumer,
     workSignalWatch: handles.workSignals.consumer,
     ticketStatus: handles.productTicketStatus.consumer,
+    workPolicy: handles.productWorkPolicy.consumer,
     // 02-base-conversation A5: an intake's work signal told to its conversation's room.
     conversationSignals: new ConversationSignalConsumer({
       emit: async (key, body) => {
         await getAgentSessionBridge()?.emitTransient(key, body);
       },
+      logger: getLogger(),
+    }),
+    intakeWorkItems: new IntakeWorkItemConsumer({
+      workItemChanged: (customerId, workItemId) =>
+        getIntakeService().workItemChanged(customerId, workItemId),
       logger: getLogger(),
     }),
   });
@@ -237,6 +245,7 @@ async function main(): Promise<void> {
   const stopProductAttachments = handles.productAttachments.start();
   const stopProductAreaSynchronization = handles.productAreaSynchronization.start();
   const stopProductTicketTriage = handles.productTicketTriage.start();
+  const stopProductWorkPolicy = handles.productWorkPolicy.start();
   const stopTranscriptSweep = handles.transcripts.startSweep();
 
   // Target chats idle past TARGET_CHAT_IDLE_MINUTES close, under a lease (3.6). 0 disables it.
@@ -352,6 +361,7 @@ async function main(): Promise<void> {
       stopProductAttachments();
       stopProductAreaSynchronization();
       stopProductTicketTriage();
+      stopProductWorkPolicy();
       stopApprovalSweep();
       stopAgentSignalSweep();
       stopWorkSignalSweep();

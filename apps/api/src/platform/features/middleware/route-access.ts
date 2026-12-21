@@ -15,6 +15,7 @@ export type Locator =
   | 'productWork'
   | 'productSubject'
   | 'intakeApproval'
+  | 'ticketDecision'
   | 'action'
   | 'approval'
   | 'sitePerson'
@@ -26,7 +27,7 @@ export interface RouteAccess {
 const declared = new Map<string, RouteAccess>();
 function declare(permission: Permission, at: Locator, routes: readonly string[]): void {
   for (const route of routes) {
-    if (declared.has(route)) throw new Error('Duplicate permission for ' + route);
+    if (declared.has(route)) throw new Error(`Duplicate permission for ${route}`);
     declared.set(route, { permission, at });
   }
 }
@@ -339,9 +340,6 @@ declare('cr.process', 'changeRequestId', [
   'POST /change-requests/:id/restart',
   'POST /change-requests/:id/release',
   'POST /change-requests/:id/grant-rounds',
-  'POST /change-requests/:id/pause',
-  'POST /change-requests/:id/resume',
-  'POST /change-requests/:id/cancel',
   'POST /change-requests/:id/redo',
   'POST /change-requests/:id/skip-step',
   'POST /change-requests/:id/base-conflict/items/:itemId/decision',
@@ -349,10 +347,15 @@ declare('cr.process', 'changeRequestId', [
   'POST /change-requests/:id/base-conflict/merge',
   'POST /change-requests/:id/step-ins',
 ]);
+declare('work.control', 'changeRequestId', [
+  'POST /change-requests/:id/pause',
+  'POST /change-requests/:id/resume',
+  'POST /change-requests/:id/cancel',
+]);
 declare('cr.view', 'anywhere', ['GET /change-requests/']);
 declare('work.manage', 'changeRequestId', ['PATCH /change-requests/:id/areas']);
+declare('cr.approve', 'ticketDecision', ['POST /change-requests/:id/tickets/:ticketId/resolve']);
 declare('cr.approve', 'changeRequestId', [
-  'POST /change-requests/:id/tickets/:ticketId/resolve',
   'POST /change-requests/:id/tickets/:ticketId/design-review/verdict',
   'POST /change-requests/:id/override-review',
 ]);
@@ -441,6 +444,19 @@ declareSite('work.edit', 'sitePlace', [
 declareSite('cr.answer', 'sitePlace', [
   `GET ${SITE_PLACE}/requests/:id/questions`,
   `POST ${SITE_PLACE}/requests/:id/questions/answers`,
+]);
+declareSite('work.control', 'sitePlace', [
+  `POST ${SITE_PLACE}/requests/:id/start`,
+  `POST ${SITE_PLACE}/requests/:id/hold`,
+  `POST ${SITE_PLACE}/requests/:id/resume`,
+  `POST ${SITE_PLACE}/requests/:id/cancel`,
+  `POST ${SITE_PLACE}/requests/:id/release`,
+  `GET ${SITE_PLACE}/work-policy`,
+  `PUT ${SITE_PLACE}/work-policy`,
+  `GET ${SITE_PLACE}/work-proposals`,
+  `POST ${SITE_PLACE}/work-proposals/:id/accept`,
+  `POST ${SITE_PLACE}/work-proposals/:id/decline`,
+  `POST ${SITE_PLACE}/work-proposals/:id/file`,
 ]);
 declareSite('work.manage', 'sitePlace', [
   `PUT ${SITE_PLACE}/requests/:id/after`,

@@ -40,18 +40,27 @@ export type OpenStep = (runId: string, stepKey: string, phaseId: string | null) 
 interface CrOverviewProps {
   readonly snapshot: CrSnapshot;
   readonly onOpenStep: OpenStep;
+  readonly about?: ReactNode;
 }
 
 // The page's overview: the baselines from the page's one read (`RunBaselinesProvider`).
-export function CrOverview({ snapshot, onOpenStep }: CrOverviewProps) {
+export function CrOverview({ snapshot, onOpenStep, about }: CrOverviewProps) {
   const { baselines } = useRunBaselines();
-  return <CrOverviewView snapshot={snapshot} baselines={baselines} onOpenStep={onOpenStep} />;
+  return (
+    <CrOverviewView
+      snapshot={snapshot}
+      baselines={baselines}
+      onOpenStep={onOpenStep}
+      about={about}
+    />
+  );
 }
 
 export function CrOverviewView({
   snapshot,
   baselines,
   onOpenStep,
+  about,
 }: CrOverviewProps & { readonly baselines: RunBaselinesWire | null }) {
   const hydrated = useHydrated();
   const o = useMemo(() => overviewOf(snapshot, baselines), [snapshot, baselines]);
@@ -65,6 +74,7 @@ export function CrOverviewView({
       data-testid="cr-overview"
       className="flex min-w-0 flex-col gap-4 overflow-auto pb-4"
     >
+      {about}
       {o.runs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No run yet: the overview fills once the change request has started.

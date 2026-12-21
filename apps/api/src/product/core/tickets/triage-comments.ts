@@ -81,11 +81,11 @@ export function enrichmentComment(
   return parts.join('');
 }
 
+export function mondayItemUrl(boardId: string, itemId: string): string {
+  return `https://monday.com/boards/${encodeURIComponent(boardId)}/pulses/${encodeURIComponent(itemId)}`;
+}
+
 export function replyComment(boardId: string, ticketId: string, reply: string) {
-  const url =
-    'https://monday.com/boards/' +
-    encodeURIComponent(boardId) +
-    '/pulses/' +
-    encodeURIComponent(ticketId);
+  const url = mondayItemUrl(boardId, ticketId);
   return `<p>Reply on <a href="${url}">ticket ${text(ticketId)}</a></p><blockquote>${text(truncate(reply, 1500, { noting: true }))}</blockquote>`;
 }

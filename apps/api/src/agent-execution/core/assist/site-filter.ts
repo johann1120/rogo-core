@@ -123,6 +123,22 @@ const PROPOSAL_WORDS: ReadonlyMap<string, Words> = new Map<string, Words>([
     'site_note_remove',
     (args) => `Remove a note from ${text(args['destination']) ?? 'the request'}`,
   ],
+  ['site_request_start', (args) => `Start ${text(args['destination']) ?? 'the request'}`],
+  ['site_request_hold', (args) => `Put ${text(args['destination']) ?? 'the request'} on hold`],
+  ['site_request_resume', (args) => `Resume ${text(args['destination']) ?? 'the request'}`],
+  [
+    'site_request_cancel',
+    (args) => `Cancel ${text(args['destination']) ?? 'the request'}. This cannot be undone`,
+  ],
+  [
+    'site_request_release',
+    (args) => `Release ${text(args['destination']) ?? 'the request'}. This cannot be undone`,
+  ],
+  ['site_proposal_accept', (args) => `Accept ${text(args['destination']) ?? 'the proposal'}`],
+  [
+    'site_proposal_decline',
+    (args) => `Decline ${text(args['destination']) ?? 'the proposal'}. This cannot be undone`,
+  ],
 ]);
 
 const STATES: ReadonlyMap<string, SiteConversationState> = new Map<string, SiteConversationState>([

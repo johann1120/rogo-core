@@ -31,6 +31,7 @@ import {
   registerOrgDirectory,
   resetOrgDirectory,
 } from '../../../../src/organization/core/ports/OrgDirectory.port.js';
+import { InMemorySignalOutbox } from '../../../../src/platform/core/agent-signals/__fakes__/InMemorySignalOutbox.js';
 import { FakeWorkItemProposalStore } from '../../../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemProposalStore.js';
 import { WorkItemProposalsService } from '../../../../src/work-tracking/core/work-items/proposals.js';
 
@@ -52,7 +53,7 @@ let store: FakeWorkItemProposalStore;
 let warned: string[];
 
 beforeEach(() => {
-  store = new FakeWorkItemProposalStore();
+  store = new FakeWorkItemProposalStore(new InMemorySignalOutbox());
   warned = [];
   registerChangeRequestGateway({
     summaries: () => Promise.resolve([{ id: CR, repositoryId: 'repo-1' }]),

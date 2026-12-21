@@ -246,6 +246,20 @@ describe('factsOf — every attention kind', () => {
     });
   }
 
+  it('an owner hold names the hold, leaves it to the product owner and raises no signal', () => {
+    const facts = factsOf(
+      item('queued', { kind: 'owner_hold', heldAt: '2026-10-15T09:00:00.000Z' }),
+    );
+    expect(crFactsSchema.parse(facts)).toEqual(facts);
+    expect(facts.cause?.identity).toEqual({
+      changeRequestId: CR_ID,
+      heldAt: '2026-10-15T09:00:00.000Z',
+    });
+    expect(facts.says).toMatch(/^CR-12 .*on hold by the product owner/);
+    expect(facts.nextAction.tool).toBeNull();
+    expect(signalCauseOf(facts)).toBeNull();
+  });
+
   it('a ticket carries its id; a session and an editor hand over their link', () => {
     const review = factsOf(item('yours', ticket('ticket_review')));
     expect(review.cause?.identity).toEqual({ ticketId: TICKET_A, activityType: 'design_review' });

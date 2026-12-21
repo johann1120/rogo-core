@@ -153,9 +153,9 @@ describe('the intake a CR came from', () => {
     const fetch = stubApi();
     renderView(FROM_INTAKE, RQ22);
 
-    const link = await screen.findByRole('link', { name: 'intake 1', hidden: true });
+    const line = await screen.findByTestId('cr-work-item');
+    const link = await within(line).findByRole('link', { name: 'intake 1', hidden: true });
     expect(link.getAttribute('href')).toBe('/work-items/RQ-22/intake/1');
-    const line = screen.getByTestId('cr-work-item');
     expect(line.textContent).toMatch(/^from .*RQ-22 Reopen a closed change request, intake 1$/);
     expect(
       within(line).getByRole('link', { name: /RQ-22/, hidden: true }).getAttribute('href'),
@@ -166,6 +166,19 @@ describe('the intake a CR came from', () => {
     expect(String(intakeReads(fetch)[0]?.[0])).toBe(
       'http://api.test/api/cr-intake/by-change-request/cr-1',
     );
+  });
+
+  it('says what the change is at the top of the overview, from the one intake read', async () => {
+    const fetch = stubApi();
+    renderView(FROM_INTAKE, RQ22);
+    const about = await screen.findByTestId('overview-about');
+    expect((await within(about).findByTestId('overview-about-understood')).textContent).toBe(
+      'An operator can reopen a change request closed by mistake.',
+    );
+    expect(within(about).getByRole('link', { name: 'intake 1' }).getAttribute('href')).toBe(
+      '/work-items/RQ-22/intake/1',
+    );
+    expect(intakeReads(fetch)).toHaveLength(2);
   });
 
   // cr-focus-view-declutter 6.1: one line; "more" only when it does not fit.
@@ -197,7 +210,8 @@ describe('the intake a CR came from', () => {
   it('links by the work item’s number now, when it has been renumbered since', async () => {
     stubApi({ ...INTAKE, workItemRef: 'RQ-22' });
     renderView(FROM_INTAKE, { ...RQ22, kind: 'epic', displayNumber: 'E-22' });
-    const link = await screen.findByRole('link', { name: 'intake 1', hidden: true });
+    const line = await screen.findByTestId('cr-work-item');
+    const link = await within(line).findByRole('link', { name: 'intake 1', hidden: true });
     expect(link.getAttribute('href')).toBe('/work-items/E-22/intake/1');
   });
 
@@ -208,7 +222,7 @@ describe('the intake a CR came from', () => {
     expect(screen.getByTestId('cr-work-item').textContent).toMatch(
       /^from .*RQ-22 Reopen a closed change request$/,
     );
-    expect(screen.queryByRole('link', { name: /^intake/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^intake/, hidden: true })).toBeNull();
   });
 
   it('keeps the work item line when the intake cannot be read', async () => {
@@ -234,7 +248,8 @@ describe('the intake a CR came from', () => {
   it('names the intake even when the work item could not be read', async () => {
     stubApi();
     renderView(FROM_INTAKE, null);
-    const link = await screen.findByRole('link', { name: 'intake 1', hidden: true });
+    const line = await screen.findByTestId('cr-work-item');
+    const link = await within(line).findByRole('link', { name: 'intake 1', hidden: true });
     expect(link.getAttribute('href')).toBe('/work-items/RQ-22/intake/1');
     expect(screen.getByTestId('cr-work-item').textContent).toMatch(/^from RQ-22, intake 1$/);
   });

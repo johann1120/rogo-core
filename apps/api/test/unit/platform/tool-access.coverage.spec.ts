@@ -125,6 +125,8 @@ const NOT_SUBJECTS: Record<string, string> = {
     'a file of the calling conversation: the site act checks its customer and that it is linked to this conversation before linking it anywhere',
   requestNoteId:
     'a note on the named request: SiteWrites reads it under the site place and the request, and removes only a note its person wrote',
+  proposalId:
+    'a work proposal of the named product: SiteWorkProposals finds it under the site place’s customer and refuses one whose project is not the product’s',
   checkId:
     'a plan check of the pinned customer: plan_file reads it under that customer, and another’s is not found',
   areaId:

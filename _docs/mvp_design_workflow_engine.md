@@ -2264,8 +2264,26 @@ The solution architect and the detailed designer follow it and list each departu
 reason, under a `### Deviations from guidance` heading in their narrative; a design reviewer finds a
 departure with no stated reason (`_docs/prompts/solution_architect.md`, `detailed_design.md`, the
 design review prompts). Intake's own prompt shows it under the same label, and the work item's
-digest reads it only when it is there, so editing it after intake read the item refuses approve
-(`WORK_ITEM_CHANGED`) while a work item without one keeps its digest. No section when there is none.
+digest reads it only when it is there, so editing it after intake read the item sends the open
+intake back to its analyst (see "Intake follows its work item" below) while a work item without one
+keeps its digest. No section when there is none.
+
+### Intake follows its work item
+
+An open intake keeps the reading it worked from: the work item's digest (its sections, "Done when"
+lines, repositories, files and proposed approach), its "Done when" lines and its pinned commits.
+Anything that changes the work item sends a work signal; the intake's consumer group on
+`rogo:work-signals` (`rogo-cr-intake-work-items`, `IntakeWorkItemConsumer`) calls
+`IntakeService.workItemChanged`. When the digest differs, the intake records the new reading, moves
+a submitted proposal back to `drafting` and tells the analyst what changed; the analyst submits
+again, unchanged when the proposal still holds. A signal that changes nothing in the digest (a
+status move, a linked change request) is ignored, and so is one for an intake that is approving or
+closed, or a headless one that is asking the person.
+
+Approve keeps the digest check as the backstop for a change it reaches before the signal: it
+refuses `WORK_ITEM_CHANGED`, records the new reading and sends the intake back the same way, so the
+next submitted version is approved. The reading is recorded every time the intake is sent back:
+an intake never compares against a reading the analyst was not told about.
 
 ---
 

@@ -14,6 +14,13 @@ const PRODUCT_WRITES = [
   'site_file_detach',
   'site_note_add',
   'site_note_remove',
+  'site_request_start',
+  'site_request_hold',
+  'site_request_resume',
+  'site_request_cancel',
+  'site_request_release',
+  'site_proposal_accept',
+  'site_proposal_decline',
 ] as const;
 
 export const SITE_ASK_TOOLS: readonly ToolRef[] = PRODUCT_WRITES.map((tool) => ({

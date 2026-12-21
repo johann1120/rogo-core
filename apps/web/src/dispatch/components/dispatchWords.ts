@@ -380,6 +380,7 @@ const HELD_WORDS: ReadonlyMap<string, string> = new Map([
     'code_map_invalid',
     'Its turn has come. The Dispatcher does not start it: the code map is invalid.',
   ],
+  ['owner_hold', 'Its turn has come. It is on hold by the product owner.'],
 ]);
 
 // An out-of-date draft whose turn has come starts all the same, on the code as it is then

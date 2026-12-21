@@ -77,16 +77,20 @@ export class PrismaWorkItemProposalStore implements WorkItemProposalStore {
     private readonly outbox: PrismaSignalOutbox = new PrismaSignalOutbox(prisma),
   ) {}
 
-  async add(proposal: NewProposal): Promise<WorkItemProposal | null> {
+  async add(proposal: NewProposal, signal?: NewSignal | null): Promise<WorkItemProposal | null> {
     const { proposer, ...fields } = proposal;
     try {
-      const row = await this.prisma.workItemProposal.create({
-        data: {
-          ...fields,
-          proposedBySystemId: proposer.kind === 'system' ? proposer.id : null,
-          proposedBySub: proposer.kind === 'person' ? proposer.sub : null,
-          draft: proposal.draft,
-        },
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.workItemProposal.create({
+          data: {
+            ...fields,
+            proposedBySystemId: proposer.kind === 'system' ? proposer.id : null,
+            proposedBySub: proposer.kind === 'person' ? proposer.sub : null,
+            draft: proposal.draft,
+          },
+        });
+        if (signal != null) await this.outbox.writeIn(tx, signal);
+        return created;
       });
       return proposalOf(row);
     } catch (error) {

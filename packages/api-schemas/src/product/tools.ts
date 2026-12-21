@@ -15,6 +15,13 @@ const write = { ...customer, opId: z.string().min(1).max(200) };
 const version = { ...write, baseVersion: z.number().int().min(0) };
 const title = z.string().trim().min(1).max(255);
 const siteLabel = z.string().max(300).optional();
+const siteControlArgs = z.object({
+  ...write,
+  productId: z.uuid(),
+  requestId: z.uuid(),
+  version: z.string().min(1).max(200),
+  destination: siteLabel,
+});
 const siteFileArgs = z.object({
   ...write,
   productId: z.uuid(),
@@ -161,6 +168,25 @@ export const PRODUCT_ACT_INPUTS = {
     productId: z.uuid(),
     requestId: z.uuid(),
     requestNoteId: z.uuid(),
+    destination: siteLabel,
+  }),
+  site_request_start: siteControlArgs,
+  site_request_hold: siteControlArgs,
+  site_request_resume: siteControlArgs,
+  site_request_cancel: siteControlArgs,
+  site_request_release: siteControlArgs,
+  site_proposal_accept: z.object({
+    ...write,
+    productId: z.uuid(),
+    proposalId: z.uuid(),
+    projectId: z.uuid().optional(),
+    destination: siteLabel,
+  }),
+  site_proposal_decline: z.object({
+    ...write,
+    productId: z.uuid(),
+    proposalId: z.uuid(),
+    reason: z.string().trim().max(2000).optional(),
     destination: siteLabel,
   }),
   // A checked plan filed as features and work items (_plans/plans-in-rogo-work-units.md, Phase 5).

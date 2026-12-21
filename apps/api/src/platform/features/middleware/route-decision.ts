@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import { decisionFor, type GrantView } from '../../../organization/core/ports/Grants.port.js';
+import type { Permission } from '../../../shared/core/domain/permission.js';
 import {
   action,
   approval,
@@ -36,6 +37,27 @@ export async function routeDecision(
   if (at === 'action') return action(view, read ? query : body, read);
   return namedTargets(view, rule, id, params, query, body);
 }
+async function raisedFor(
+  at: string,
+  id: unknown,
+  params: Record<string, unknown>,
+  targets: Targets,
+): Promise<Permission | null | undefined> {
+  if (at === 'intakeApproval' && typeof id === 'string') {
+    targets.add('intakeId', id);
+    return (await approvesWork(id)) ? 'work.control' : null;
+  }
+  if (at !== 'ticketDecision') return undefined;
+  targets.add('changeRequestId', id);
+  return (await releasesWork(params['ticketId'])) ? 'work.control' : null;
+}
+async function approvesWork(intakeId: string): Promise<boolean> {
+  return (await getSubjectCustomers().fact('intake.kind', intakeId)) !== 'epic';
+}
+async function releasesWork(ticketId: unknown): Promise<boolean> {
+  if (typeof ticketId !== 'string') return false;
+  return (await getSubjectCustomers().fact('ticket.activity', ticketId)) === 'integration_review';
+}
 async function namedTargets(
   view: GrantView,
   { at, permission }: RouteAccess,
@@ -48,11 +70,9 @@ async function namedTargets(
   targets.collect(params);
   targets.collect(query);
   targets.collect(body);
-  let required = permission;
-  if (at === 'intakeApproval' && typeof id === 'string') {
-    targets.add('intakeId', id);
-    if ((await getSubjectCustomers().fact('intake.kind', id)) !== 'epic') required = 'cr.process';
-  } else
+  const raised = await raisedFor(at, id, params, targets);
+  const required = raised ?? permission;
+  if (raised === undefined)
     switch (at) {
       case 'productWork': {
         if (!(await executionProject(id, body['projectId']))) return 404;

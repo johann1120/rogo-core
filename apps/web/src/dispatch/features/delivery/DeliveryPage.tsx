@@ -642,6 +642,7 @@ const GROUP_BYS = [
   { value: 'status', label: 'Status' },
   { value: 'area', label: 'Area' },
   { value: 'work_item', label: 'Work item' },
+  { value: 'project', label: 'Project' },
 ] as const satisfies readonly SegmentedOption<DeliveryGroupBy>[];
 
 // A section's heading: quiet small caps, its count, and a chevron that folds it.

@@ -24,6 +24,7 @@ export interface TicketBoardsHarness {
     attachments?: { id: string; name: string; extension: string; content: Buffer }[];
     status?: string;
     createdAt: Date;
+    updatedAt?: Date;
   }): void;
   seedDevItem(item: {
     parentId?: string;
@@ -81,8 +82,16 @@ export function describeTicketBoardsContract(
       h.seedTicket({ id: '505', createdAt: at(4), status: 'Deferred' });
       h.seedTicket({ id: '506', createdAt: at(5), status: 'Withdrawn' });
       expect(await h.port.candidates(h.conn, T0)).toEqual([
-        { id: '503', createdAt: at(1), status: 'Not Started' },
-        { id: '502', createdAt: at(2), status: null },
+        { id: '503', createdAt: at(1), updatedAt: at(1), status: 'Not Started' },
+        { id: '502', createdAt: at(2), updatedAt: at(2), status: null },
+      ]);
+    });
+
+    it('gives each candidate the time it was last changed', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(1), updatedAt: at(9) });
+      expect(await h.port.candidates(h.conn, T0)).toEqual([
+        { id: '501', createdAt: at(1), updatedAt: at(9), status: null },
       ]);
     });
 

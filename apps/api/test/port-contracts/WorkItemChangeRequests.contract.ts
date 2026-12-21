@@ -24,6 +24,10 @@ import {
   type ChangeRequestSummary,
   registerChangeRequestGateway,
 } from '../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
+import {
+  registerOwnerHolds,
+  resetOwnerHolds,
+} from '../../src/dispatch/core/ports/OwnerHolds.port.js';
 import { registerWorkSignal } from '../../src/dispatch/core/ports/WorkSignal.port.js';
 import { registerOrgDirectory } from '../../src/organization/core/ports/OrgDirectory.port.js';
 import { DISPATCH_DECISION } from '../../src/platform/core/domain/settings/dispatcher.js';
@@ -799,6 +803,44 @@ export function describeWorkItemChangeRequestsContract(
         carried: [],
         acknowledged: true,
       });
+    });
+
+    it('refuses OWNER_HOLD while the product owner holds its work item, even started anyway, and starts once lifted', async () => {
+      const o = org();
+      const request = await h.store.create(workItemInput(o, 'request'), null);
+      const draft = await linkedCr(request.id, o.repoA);
+      const held = new Set([request.id]);
+      registerOwnerHolds({
+        heldOf: (_customerId, ids) =>
+          Promise.resolve(
+            new Map(
+              ids
+                .filter((id) => held.has(id))
+                .map((id) => [
+                  id,
+                  {
+                    workItemId: id,
+                    requestId: id,
+                    heldBy: 'auth0|owner',
+                    heldAt: '2026-12-21T09:00:00.000Z',
+                  },
+                ]),
+            ),
+          ),
+      });
+      try {
+        for (const options of [{ by: DISPATCHER }, { by: person('auth0|p'), anyway: true }]) {
+          const refused = await startRefusal(port.startLinked(draft.id, options));
+          expect(refused.refusal).toBe('OWNER_HOLD');
+          expect(refused.message).toBe('It is on hold by the product owner.');
+        }
+        expect(gateway.starts.has(draft.id)).toBe(false);
+        held.clear();
+        await port.startLinked(draft.id, { by: person('auth0|p') });
+        expect(gateway.starts.has(draft.id)).toBe(true);
+      } finally {
+        resetOwnerHolds();
+      }
     });
 
     it('starts a ready draft as the actor, carrying the notes of what it comes after', async () => {

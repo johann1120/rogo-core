@@ -32,7 +32,7 @@ export type NewProposal = Omit<
 
 export interface WorkItemProposalStore {
   // Null when the System has a proposal with the key already.
-  add(proposal: NewProposal): Promise<WorkItemProposal | null>;
+  add(proposal: NewProposal, signal?: NewSignal | null): Promise<WorkItemProposal | null>;
   get(id: string): Promise<WorkItemProposal | null>;
   byKey(
     proposer: ProposalProposerIdentity,

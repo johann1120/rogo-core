@@ -30,6 +30,7 @@ export const hookedEventTypeSchema = z.enum([
   'work.signal.plan_moved',
   'work.signal.stale',
   'work.signal.proposal_decided',
+  'work.signal.proposal_created',
 ]);
 export type HookedEventType = z.infer<typeof hookedEventTypeSchema>;
 

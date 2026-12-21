@@ -276,6 +276,7 @@ export const dispatchHeldSchema = z.enum([
   'hourly_cap',
   'overlap',
   'code_map_invalid',
+  'owner_hold',
   // Waiting at its stop point (_plans/mvp-rework/10-cr-orchestration.md): its repository already
   // implements `dispatcher.maxImplementing` change requests; what landed is not judged yet; its
   // design is to be redone (the Dispatcher redoes it, or a person); a person decides (its basis

@@ -28,6 +28,8 @@ import type { IDescriptionStore } from '../ports/DescriptionStore.port.js';
 import type { IFeatureLinkStore } from '../ports/FeatureLinkStore.port.js';
 import type { IIdeaStore } from '../ports/IdeaStore.port.js';
 import type { INoteStore } from '../ports/NoteStore.port.js';
+import type { ProductWorkPolicy, WorkMode } from '../ports/ProductWorkPolicy.port.js';
+import type { RequestHolds } from '../ports/RequestHolds.port.js';
 import { ProductRequests } from '../requests/ProductRequests.js';
 import { visibleSiteAreas } from './site-areas.js';
 import { componentKey } from './site-functional-areas.js';
@@ -54,6 +56,7 @@ export interface SiteRequestsDeps {
   notes: Pick<INoteStore, 'list'>;
   attachments: Pick<Attachments, 'ofOwner' | 'ownersOf' | 'read'>;
   asking?: (customerId: string, requestIds: readonly string[]) => Promise<Set<string>>;
+  owner?: OwnerFacts;
   warn?: (message: string, fields: Record<string, unknown>) => void;
   now?: () => Date;
 }
@@ -83,7 +86,20 @@ export function decodeCursor(text: string): RequestCursor {
   return { completedAt: new Date(completedAt).toISOString(), id };
 }
 
-type ReadScope = RequestScope & { canAnswer?: SiteWorkPlace['canAnswer'] };
+type ReadScope = RequestScope & {
+  productId?: string;
+  canAnswer?: SiteWorkPlace['canAnswer'];
+};
+
+export interface OwnerFacts {
+  holds: Pick<RequestHolds, 'ofRequests'>;
+  policy: Pick<ProductWorkPolicy, 'of'>;
+}
+
+interface OwnerRead {
+  held: Map<string, { by: string; at: string }>;
+  start: WorkMode | undefined;
+}
 
 type Areas = (workItemId: string) => string[];
 
@@ -94,6 +110,16 @@ interface Draft {
   request: Unplaced;
   state: ProgressRequest['state'];
   changeRequestIds: readonly string[];
+}
+
+function ownerOf(
+  owner: OwnerRead,
+  held: { by: string; at: string } | undefined,
+): Pick<ProgressRequest, 'held' | 'start'> {
+  return {
+    ...(held !== undefined && { held }),
+    ...(owner.start !== undefined && { start: owner.start }),
+  };
 }
 
 function progressOf({ request, state, changeRequestIds }: Draft): ProgressRequest {
@@ -133,7 +159,13 @@ export class SiteRequests {
 
   private async scope(place: SiteWorkPlace, me: string) {
     const projectIds = await siteProjectsAt(this.deps.org, place);
-    return { customerId: place.customerId, projectIds, me, canAnswer: place.canAnswer };
+    return {
+      customerId: place.customerId,
+      productId: place.productId,
+      projectIds,
+      me,
+      canAnswer: place.canAnswer,
+    };
   }
 
   private async index(place: SiteWorkPlace) {
@@ -320,7 +352,8 @@ export class SiteRequests {
     drafts: readonly Draft[],
   ): Promise<ProgressRequest[]> {
     const members = drafts.flatMap((draft) => draft.parts ?? [draft]);
-    const [asking, waits] = await Promise.all([
+    const [owner, asking, waits] = await Promise.all([
+      this.ownerRead(scope, drafts),
       this.asking(scope.customerId, members),
       this.deps.waits.of(
         scope.customerId,
@@ -330,25 +363,62 @@ export class SiteRequests {
       ),
     ]);
     const { canAnswer } = scope;
-    const part = async (draft: Draft) => {
+    const part = async (draft: Draft, heldOf: { by: string; at: string } | undefined) => {
       const request = progressOf(draft);
       if (asking.has(request.id)) {
         const projects = draft.request.projectIds.filter((id) => scope.projectIds.includes(id));
         const answers = canAnswer ? await Promise.all(projects.map((id) => canAnswer(id))) : [];
         request.question = answers.some(Boolean) ? 'you' : 'delivery';
       }
-      return { ...request, waits: waits.get(request.id) ?? [] };
+      return { ...request, ...ownerOf(owner, heldOf), waits: waits.get(request.id) ?? [] };
     };
     return Promise.all(
-      drafts.map(async (draft) =>
-        draft.parts
+      drafts.map(async (draft) => {
+        const heldOf = owner.held.get(draft.request.id);
+        return draft.parts
           ? {
               ...progressOf(draft),
-              parts: await Promise.all(draft.parts.map((member) => part(member))),
+              ...ownerOf(owner, heldOf),
+              parts: await Promise.all(draft.parts.map((member) => part(member, heldOf))),
             }
-          : part(draft),
-      ),
+          : part(draft, heldOf);
+      }),
     );
+  }
+
+  private async ownerRead(scope: ReadScope, drafts: readonly Draft[]): Promise<OwnerRead> {
+    const none: OwnerRead = { held: new Map(), start: undefined };
+    const { owner } = this.deps;
+    if (owner === undefined || scope.productId === undefined) return none;
+    const open = drafts
+      .filter((draft) => draft.request.kind !== 'idea' && draft.state !== 'done')
+      .map((draft) => draft.request.id);
+    if (open.length === 0) return none;
+    try {
+      const [holds, policy] = await Promise.all([
+        owner.holds.ofRequests(scope.customerId, open),
+        owner.policy.of(scope.customerId, scope.productId),
+      ]);
+      const names = await this.deps.authors().resolve(
+        holds.map((hold) => hold.heldBy),
+        null,
+      );
+      return {
+        held: new Map(
+          holds.map((hold) => [
+            hold.requestId,
+            { by: names(hold.heldBy).name, at: hold.heldAt.toISOString() },
+          ]),
+        ),
+        start: policy.start,
+      };
+    } catch (error) {
+      this.deps.warn?.('site_requests.owner_unavailable', {
+        err: error,
+        customerId: scope.customerId,
+      });
+      return none;
+    }
   }
 
   private async placed(scope: ReadScope, drafts: readonly Draft[]): Promise<SiteRequest[]> {

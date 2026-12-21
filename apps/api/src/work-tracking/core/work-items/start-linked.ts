@@ -30,6 +30,7 @@ import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 //   starts the workflow itself, past the admission.
 
 import { getChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { getOwnerHolds } from '../../../dispatch/core/ports/OwnerHolds.port.js';
 import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
@@ -61,6 +62,15 @@ export async function requireReadableChain(changeRequestId: string): Promise<voi
     throw new StartRefusedError('NOT_READY', 'The full chain is unavailable.');
 }
 
+async function refuseHeld(changeRequestId: string): Promise<void> {
+  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId]);
+  const owner = owners.get(changeRequestId);
+  if (owner === undefined) return;
+  const holds = await getOwnerHolds().heldOf(owner.customerId, [owner.id]);
+  if (holds.has(owner.id))
+    throw new StartRefusedError('OWNER_HOLD', 'It is on hold by the product owner.');
+}
+
 export async function startLinked(
   changeRequestId: string,
   options: StartLinkedOptions,
@@ -85,6 +95,7 @@ export async function startLinked(
     return started;
   }
 
+  await refuseHeld(changeRequestId);
   const readiness = readinessOf(changeRequestId, link.createdAt, facts);
   const [summary] = await gateway.summaries([changeRequestId]);
   if (summary === undefined) throw new ChangeRequestNotFoundError(changeRequestId);

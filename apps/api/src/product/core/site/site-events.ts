@@ -8,6 +8,7 @@ export interface SiteEventScope {
   productId: string;
   projectIds: ReadonlySet<string>;
   personId: string;
+  canControl: boolean;
 }
 
 interface Deps {
@@ -18,6 +19,7 @@ interface Deps {
 export function visibleAt(scope: SiteEventScope, event: PlaceEvent): boolean {
   if (event.customerId !== scope.customerId) return false;
   if (event.personId !== undefined && event.personId !== scope.personId) return false;
+  if (event.permission === 'work.control' && !scope.canControl) return false;
   if (event.productId !== null && event.productId !== scope.productId) return false;
   return event.projectIds === null || event.projectIds.some((id) => scope.projectIds.has(id));
 }
@@ -25,9 +27,14 @@ export function visibleAt(scope: SiteEventScope, event: PlaceEvent): boolean {
 export class SiteEvents {
   constructor(private readonly deps: Deps) {}
 
-  async scope(place: SiteScopePlace, personId: string): Promise<SiteEventScope> {
+  async scope(
+    place: SiteScopePlace,
+    personId: string,
+    canControl: boolean,
+  ): Promise<SiteEventScope> {
     return {
       personId,
+      canControl,
       customerId: place.customerId,
       productId: place.productId,
       projectIds: new Set(await siteProjectsAt(this.deps.org(), place)),

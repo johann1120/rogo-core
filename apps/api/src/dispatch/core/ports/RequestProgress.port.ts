@@ -9,6 +9,8 @@ export interface ProgressPart {
   changeRequestIds: readonly string[];
   question?: 'you' | 'delivery';
   waits?: readonly { workItemId: string; state: 'waiting' | 'merged' | 'ended' }[];
+  held?: { by: string; at: string };
+  start?: 'manual' | 'auto';
 }
 
 export interface ProgressRequest extends ProgressPart {

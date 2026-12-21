@@ -531,7 +531,10 @@ import {
 import { registerFeatureContract } from '../change-requests/core/structured-contract/index.js';
 import { reviewProtocolReads } from '../change-requests/core/structured-contract/review-protocol-reads.js';
 import { workspaceFileReader } from '../change-requests/core/structured-contract/worktree-read.js';
-import { changeRequestSubjectResolvers } from '../change-requests/core/subject-customers.js';
+import {
+  changeRequestSubjectResolvers,
+  ticketActivityOf,
+} from '../change-requests/core/subject-customers.js';
 import { registerCrTiming } from '../change-requests/core/timing/CrTiming.port.js';
 import {
   copyAttemptTranscripts,
@@ -681,6 +684,7 @@ import {
   registerInFlightItems,
 } from '../dispatch/core/ports/InFlightItems.port.js';
 import { registerNextToRun } from '../dispatch/core/ports/NextToRun.port.js';
+import { registerOwnerHolds } from '../dispatch/core/ports/OwnerHolds.port.js';
 import {
   getRequestProgress,
   registerRequestProgress,
@@ -847,7 +851,10 @@ import {
   getRepositoryService,
   registerRepositoryService,
 } from '../organization/core/ports/RepositoryService.port.js';
-import { registerSiteCallers } from '../organization/core/ports/SiteCallers.port.js';
+import {
+  getSiteCallers,
+  registerSiteCallers,
+} from '../organization/core/ports/SiteCallers.port.js';
 import { registerSiteStore, type SiteStore } from '../organization/core/ports/SiteStore.port.js';
 import { organizationSubjectResolvers } from '../organization/core/subject-customers.js';
 import { OPERATOR_TOOLS } from '../organization/features/identity/operator-tools.js';
@@ -965,6 +972,7 @@ import {
   PRODUCT_TICKETS_MAX_NEW_ITEMS_PER_DAY,
   PRODUCT_TICKETS_REMINDER_DAYS,
   PRODUCT_TICKETS_SUMMARY_MAX_LENGTH,
+  PRODUCT_TICKETS_WAIT_AFTER_EDIT_MINUTES,
 } from '../platform/core/domain/settings/product-tickets.js';
 import { BASE_CONFLICT_PROPOSE_MS } from '../platform/core/domain/settings/review-and-ship.js';
 import {
@@ -1110,6 +1118,12 @@ import {
 } from '../product/core/descriptions/DescriptionService.js';
 import { IdeaService, registerIdeaService } from '../product/core/ideas/IdeaService.js';
 import { NoteService, registerNoteService } from '../product/core/notes/NoteService.js';
+import { SetterAccess } from '../product/core/policy/setter-access.js';
+import {
+  getWorkByPolicy,
+  registerWorkByPolicy,
+  WorkByPolicy,
+} from '../product/core/policy/work-by-policy.js';
 import { registerAreaStore } from '../product/core/ports/AreaStore.port.js';
 import {
   getAttachmentOps,
@@ -1141,7 +1155,9 @@ import { registerTicketBoards } from '../product/core/ports/TicketBoards.port.js
 import { registerTicketTriageJudge } from '../product/core/ports/TicketTriageJudge.port.js';
 import { registerTicketTriageStore } from '../product/core/ports/TicketTriageStore.port.js';
 import { registerTicketWork } from '../product/core/ports/TicketWork.port.js';
+import { ProductOwnerHolds } from '../product/core/requests/owner-holds.js';
 import { productCode } from '../product/core/site/code-guide.js';
+import { RequestControls, registerRequestControls } from '../product/core/site/request-controls.js';
 import { registerSiteEvents, SiteEvents } from '../product/core/site/site-events.js';
 import {
   registerSiteFunctionalAreas,
@@ -1160,6 +1176,15 @@ import {
 } from '../product/core/site/site-requests.js';
 import { registerSiteSimilar, SiteSimilar } from '../product/core/site/site-similar.js';
 import { registerSiteStatus, SiteStatus } from '../product/core/site/site-status.js';
+import {
+  registerSiteWorkPolicies,
+  SiteWorkPolicies,
+} from '../product/core/site/site-work-policy.js';
+import {
+  getSiteWorkProposals,
+  registerSiteWorkProposals,
+  SiteWorkProposals,
+} from '../product/core/site/site-work-proposals.js';
 import { registerSiteWrites, SiteWrites } from '../product/core/site/site-writes.js';
 import { productSubjectResolvers } from '../product/core/subject-customers.js';
 import {
@@ -1179,6 +1204,11 @@ import { TicketBoardAdminService } from '../product/core/tickets/TicketBoardAdmi
 import { TicketStatusMirror } from '../product/core/tickets/TicketStatusMirror.js';
 import { TicketTriagePreview } from '../product/core/tickets/TicketTriagePreview.js';
 import { TicketTriageService } from '../product/core/tickets/TicketTriageService.js';
+import {
+  getTicketProposalFacts,
+  registerTicketProposalFacts,
+  TicketProposalFacts,
+} from '../product/core/tickets/ticket-proposal-facts.js';
 import { fileProposedWork } from '../product/core/work/file-proposed-work.js';
 import {
   PlanFilingService,
@@ -1208,6 +1238,8 @@ import { PrismaNoteStore } from '../product/infrastructure/data/prisma/PrismaNot
 import { PrismaPlanCheckStore } from '../product/infrastructure/data/prisma/PrismaPlanCheckStore.js';
 import { PrismaPlanFilingStore } from '../product/infrastructure/data/prisma/PrismaPlanFilingStore.js';
 import { PrismaProductReceipts } from '../product/infrastructure/data/prisma/PrismaProductReceipts.js';
+import { PrismaProductWorkPolicy } from '../product/infrastructure/data/prisma/PrismaProductWorkPolicy.js';
+import { PrismaRequestHolds } from '../product/infrastructure/data/prisma/PrismaRequestHolds.js';
 import { PrismaTicketBoardConnections } from '../product/infrastructure/data/prisma/PrismaTicketBoardConnections.js';
 import { PrismaTicketPreviews } from '../product/infrastructure/data/prisma/PrismaTicketPreviews.js';
 import { PrismaTicketTriageFailures } from '../product/infrastructure/data/prisma/PrismaTicketTriageFailures.js';
@@ -1219,6 +1251,7 @@ import { AskTicketTriageJudge } from '../product/infrastructure/models/AskTicket
 import { MondayTicketBoards } from '../product/infrastructure/monday/MondayTicketBoards.js';
 import { startAreaSynchronization } from '../product/infrastructure/sweeps/startAreaSynchronization.js';
 import { startTicketTriage } from '../product/infrastructure/sweeps/startTicketTriage.js';
+import { startWorkByPolicy } from '../product/infrastructure/sweeps/startWorkByPolicy.js';
 import { registerBenchRuns } from '../run-insights/core/bench/runs/bench-runs.js';
 import { BotHooks, registerBotHooks } from '../run-insights/core/bot-hooks/BotHooks.js';
 import {
@@ -1545,11 +1578,13 @@ import {
   WorkSignalWatchConsumer,
 } from '../work-tracking/infrastructure/events/WorkSignalWatchConsumer.js';
 import { nextActionsService } from './next-action-subjects.js';
+import { ComposedRequestWork } from './request-work.js';
 import { runToolTable } from './run-tools.js';
 import { type ProcessDiagnostics, wireRuntimeDiagnostics } from './runtime-diagnostics.js';
 import { TicketStatusConsumer } from './ticket-status-consumer.js';
 import { TicketTriageFailuresCheck } from './ticket-triage-failures-check.js';
 import { ComposedTicketWork } from './ticket-work.js';
+import { WorkPolicyConsumer } from './work-policy-consumer.js';
 
 // What `wireSharedPorts()` hands back: the raw handles the process must close
 // on shutdown. Both processes (api, worker) get one.
@@ -1593,6 +1628,7 @@ export interface ApiHandles {
   // The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): the consumer the boot
   // path hands `startConsumers`.
   productTicketStatus: { consumer: TicketStatusConsumer };
+  productWorkPolicy: { consumer: WorkPolicyConsumer; start(): () => void };
   // Run records (_plans/cr-retro/run-analysis-service.md, phase 4): the
   // consumer the boot path hands `startConsumers`, and the sweeper it starts.
   runRecording: RunRecording;
@@ -3539,6 +3575,10 @@ function wireDispatchReadModels(prisma: PrismaClient, boot: BootValues, forApi: 
       releases: getCustomerReleaseAnswers,
       changedAreas: (ids) => getPipelineView().changedAreas(ids),
       repositories: (customerId) => getOrgDirectory().repositoriesOfCustomer(customerId),
+      verdictOf: (customerId, intakeId) =>
+        getIntakeActions()
+          .read(intakeId, customerId)
+          .then((intake) => intake.verdict),
       warn: (message, fields) => {
         getLogger().warn(fields, message);
       },
@@ -3872,9 +3912,10 @@ export function wireApiPorts({
   registerSubjectResolvers(attachmentSubjectResolvers(getSubjectCustomers));
   registerSubjectResolvers(productSubjectResolvers());
   registerSubjectResolvers(workItemSubjectResolvers());
-  registerSubjectResolvers(intakeSubjectResolvers());
+  registerSubjectResolvers(intakeSubjectResolvers(getSubjectCustomers));
   registerSubjectResolvers(runInsightsSubjectResolvers());
   registerSubjectFact('intake.kind', intakeKindOf);
+  registerSubjectFact('ticket.activity', ticketActivityOf);
 
   // The Dispatcher's pause and resume of a running change request that came to overlap earlier
   // work (functional-area-hierarchy 1.10): the control route's own signals, park-safe.
@@ -4209,6 +4250,23 @@ export function wireApiPorts({
       start: () => startAreaSynchronization(getAreaSynchronizationService()),
     },
     productTicketStatus: { consumer: ticketBoards.statusConsumer },
+    productWorkPolicy: {
+      consumer: new WorkPolicyConsumer({
+        policy: {
+          intakeChanged: (customerId, intakeId) =>
+            getWorkByPolicy().intakeChanged(customerId, intakeId),
+          ticketOpened: (changeRequestId) => getWorkByPolicy().ticketOpened(changeRequestId),
+          proposalCreated: (customerId, proposalId) =>
+            getWorkByPolicy().proposalCreated(customerId, proposalId),
+        },
+        proposals: {
+          announce: (customerId, proposalId, type) =>
+            getSiteWorkProposals().announce(customerId, proposalId, type),
+        },
+        logger: getLogger(),
+      }),
+      start: () => startWorkByPolicy(getWorkByPolicy()),
+    },
     productTicketTriage: {
       start: () =>
         startTicketTriage({
@@ -4895,6 +4953,13 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
     new TicketBoardAdminService({ connections, boards, secrets, scope, failures }),
   );
   const links = new PrismaTicketWorkLinks(prisma);
+  registerTicketProposalFacts(
+    new TicketProposalFacts({
+      links: () => links,
+      triage: () => store,
+      connections: () => connections,
+    }),
+  );
   const mirror = new TicketStatusMirror({
     connections,
     boards,
@@ -4933,6 +4998,11 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
       getSettings().get(PRODUCT_TICKETS_SUMMARY_MAX_LENGTH, { level: 'customer', id: customerId }),
     reminderDays: (customerId) =>
       getSettings().get(PRODUCT_TICKETS_REMINDER_DAYS, { level: 'customer', id: customerId }),
+    waitAfterEditMinutes: (customerId) =>
+      getSettings().get(PRODUCT_TICKETS_WAIT_AFTER_EDIT_MINUTES, {
+        level: 'customer',
+        id: customerId,
+      }),
     log: (entry) => {
       const log = getLogger();
       if (entry.outcome === 'failed' || entry.outcome === 'refused' || entry.outcome === 'gave_up')
@@ -5752,6 +5822,8 @@ function wireProduct(
       },
     }),
   );
+  const workPolicy = new PrismaProductWorkPolicy(prisma);
+  const requestHolds = new PrismaRequestHolds(prisma);
   registerSiteRequests(
     new SiteRequests({
       requests: getRequestReads,
@@ -5767,9 +5839,57 @@ function wireProduct(
       notes,
       attachments: getAttachments(),
       asking: (customerId, ids) => getSiteQuestions().asking(customerId, ids),
+      owner: { holds: requestHolds, policy: workPolicy },
       warn: (message, fields) => {
         getLogger().warn(fields, message);
       },
+    }),
+  );
+  const requestWork = new ComposedRequestWork();
+  const setterAccess = new SetterAccess({ callers: getSiteCallers, org: getOrgDirectory });
+  registerOwnerHolds(new ProductOwnerHolds(links, requestHolds));
+  const requestControls = new RequestControls({
+    links,
+    reader: getWorkItemReader,
+    intake: getIntakeActions,
+    changes: requestWork,
+    holds: requestHolds,
+    authors: getRecordedAuthors,
+    receipts,
+    withdraw: (input) => getProductWorkForSite().withdraw(input),
+  });
+  registerRequestControls(requestControls);
+  registerWorkByPolicy(
+    new WorkByPolicy({
+      policy: workPolicy,
+      access: setterAccess,
+      requests: requestControls,
+      links,
+      intake: getIntakeActions,
+      changes: requestWork,
+      ownerOfChange: async (changeRequestId) => {
+        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+        const owner = owners.get(changeRequestId);
+        return owner === undefined ? null : { customerId: owner.customerId, workItemId: owner.id };
+      },
+      proposals: getWorkItemProposals,
+      acceptProposal: (by, customerId, proposalId, projectIds) =>
+        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds),
+      org: getOrgDirectory,
+      receipts,
+      log: getLogger(),
+    }),
+  );
+  registerSiteWorkPolicies(
+    new SiteWorkPolicies({ policy: workPolicy, access: setterAccess, receipts }),
+  );
+  registerSiteWorkProposals(
+    new SiteWorkProposals({
+      proposals: getWorkItemProposals,
+      tickets: getTicketProposalFacts,
+      org: getOrgDirectory,
+      receipts,
+      events: getPlaceEvents,
     }),
   );
   registerSiteStatus(new SiteStatus({ requests: getSiteRequests, status: getWorkStatus }));
@@ -5832,7 +5952,16 @@ function wireProduct(
   );
 
   const productWork = new ProductWorkService({
-    cancellation: new RequestCancellationService(),
+    cancellation: new RequestCancellationService({
+      ended: (ids) =>
+        getChangeRequestGateway()
+          .summaries([...ids])
+          .then(
+            (rows) =>
+              rows.length === ids.length &&
+              rows.every((row) => row.status === 'cancelled' || row.status === 'failed'),
+          ),
+    }),
     orders: getWorkItemOrders,
     org: getOrgDirectory(),
     areas,

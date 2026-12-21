@@ -8,6 +8,8 @@ export const siteEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('request.created'), id: z.string() }),
   z.object({ type: z.literal('request.changed'), id: z.string() }),
   z.object({ type: z.literal('areas.changed') }),
+  z.object({ type: z.literal('work_proposal.created'), id: z.string() }),
+  z.object({ type: z.literal('work_proposal.changed'), id: z.string() }),
   z.object({
     type: z.literal('conversation.event'),
     id: z.string(),

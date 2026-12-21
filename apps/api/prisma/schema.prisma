@@ -445,7 +445,7 @@ model Subscription {
   // How many runs may hold a lease at once in this environment (D8). Each
   // environment counts its own; set them so they add up to what the account
   // may run (Q4).
-  maxConcurrent       Int       @default(1) @map("max_concurrent")
+  maxConcurrent       Int       @default(6) @map("max_concurrent")
   // A link whose usage left is at or below this is skipped at run start (D5).
   minPercentLeft      Int       @default(10) @map("min_percent_left")
   // How many model analyses may hold an `analysis` lease at once, outside
@@ -4110,6 +4110,51 @@ model ProductTicketTriageFailure {
   @@id([connectionId, ticketId])
   @@index([givenUpAt])
   @@map("ticket_triage_failures")
+  @@schema("product")
+}
+
+// A product's work policy (_plans/product-owner-controls.md, 1.2): whether proposals are
+// accepted, work is started and finished work is released by itself, and who set each mode.
+model ProductWorkPolicy {
+  customerId   String    @map("customer_id") @db.Uuid
+  productId    String    @map("product_id") @db.Uuid
+  accept       String    @db.VarChar(10)
+  start        String    @db.VarChar(10)
+  release      String    @db.VarChar(10)
+  acceptSetBy  String?   @map("accept_set_by")
+  startSetBy   String?   @map("start_set_by")
+  releaseSetBy String?   @map("release_set_by")
+  acceptSetAt  DateTime? @map("accept_set_at") @db.Timestamptz
+  startSetAt   DateTime? @map("start_set_at") @db.Timestamptz
+  releaseSetAt DateTime? @map("release_set_at") @db.Timestamptz
+  version      Int
+  changedAt    DateTime  @map("changed_at") @db.Timestamptz
+
+  @@id([customerId, productId])
+  @@index([accept])
+  @@index([start])
+  @@index([release])
+  @@map("work_policies")
+  @@schema("product")
+}
+
+// The product owner's hold on a request (_plans/product-owner-controls.md, 1.3): one row per
+// request, released in place so a replayed hold or release answers what it did.
+model ProductRequestHold {
+  customerId  String    @map("customer_id") @db.Uuid
+  requestId   String    @map("request_id") @db.Uuid
+  heldBy      String    @map("held_by")
+  heldAt      DateTime  @map("held_at") @db.Timestamptz
+  note        String?
+  paused      String[]  @default([])
+  holdOpId    String    @map("hold_op_id")
+  releasedAt  DateTime? @map("released_at") @db.Timestamptz
+  releasedBy  String?   @map("released_by")
+  releaseOpId String?   @map("release_op_id")
+
+  @@id([customerId, requestId])
+  @@index([customerId, releasedAt])
+  @@map("request_owner_holds")
   @@schema("product")
 }
 

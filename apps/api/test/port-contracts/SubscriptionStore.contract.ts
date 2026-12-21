@@ -49,7 +49,7 @@ export function describeSubscriptionStoreContract(
       expect(await h.port.get(harness)).toMatchObject({
         harness,
         enabled: true,
-        maxConcurrent: 1,
+        maxConcurrent: 6,
         minPercentLeft: 10,
         maxAnalysis: 1,
         planPriceUsdMonthly: null,
@@ -85,7 +85,7 @@ export function describeSubscriptionStoreContract(
       const harness = h.harness();
       await h.port.ensure([harness]);
       const updated = await h.port.updateSettings(harness, { minPercentLeft: 5 });
-      expect(updated).toMatchObject({ enabled: true, maxConcurrent: 1, minPercentLeft: 5 });
+      expect(updated).toMatchObject({ enabled: true, maxConcurrent: 6, minPercentLeft: 5 });
       const listed = (await h.port.list()).find((s) => s.harness === harness);
       expect(listed).toMatchObject({ minPercentLeft: 5 });
     });
@@ -182,6 +182,7 @@ export function describeSubscriptionStoreContract(
     it("counts an analysis apart: it never takes a step's slot, and maxAnalysis caps it alone", async () => {
       const harness = h.harness();
       await h.port.ensure([harness]);
+      await h.port.updateSettings(harness, { maxConcurrent: 1 });
       const analysis = await h.port.acquireLease(harness, {
         kind: 'analysis',
         holder: 'an-1',
@@ -246,6 +247,7 @@ export function describeSubscriptionStoreContract(
     it('two acquirers at once at maxConcurrent 1 get one slot between them', async () => {
       const harness = h.harness();
       await h.port.ensure([harness]);
+      await h.port.updateSettings(harness, { maxConcurrent: 1 });
       const both = await Promise.all([
         h.port.acquireLease(harness, { kind: 'headless', holder: 'a', ttlMs: TTL }),
         h.port.acquireLease(harness, { kind: 'headless', holder: 'b', ttlMs: TTL }),
@@ -256,6 +258,7 @@ export function describeSubscriptionStoreContract(
     it("a crashed holder's lease expires; a renewed one does not; a gone one cannot be renewed", async () => {
       const harness = h.harness();
       await h.port.ensure([harness]);
+      await h.port.updateSettings(harness, { maxConcurrent: 1 });
       const crashed = await h.port.acquireLease(harness, {
         kind: 'headless',
         holder: 'dead',

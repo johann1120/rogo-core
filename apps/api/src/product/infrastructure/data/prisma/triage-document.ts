@@ -74,6 +74,9 @@ const operation = z.discriminatedUnion('kind', [
     steps: z.string().nullable(),
     rationale: z.string(),
     proposalId: z.string().nullable(),
+    ticketName: z.string().exactOptional(),
+    moduleName: z.string().exactOptional(),
+    summary: z.string().exactOptional(),
   }),
 ]);
 export const documentSchema = z.object({

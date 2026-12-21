@@ -29,6 +29,7 @@ import {
   type DispatchChangeRequest,
   type DispatchFacts,
   isWaiting,
+  ownerHeld,
   releaseClaimed,
   repositorySettingsOf,
 } from '../facts/facts.js';
@@ -118,6 +119,17 @@ export function next(
       changeRequestId: cr.ref.id,
       workItemId: cr.ref.workItemId,
     };
+    if (ownerHeld(facts, cr)) {
+      holding.push({
+        kind: 'ready',
+        changeRequest: cr.ref,
+        since,
+        held: 'owner_hold',
+        waitsFor: [],
+        proposes: null,
+      });
+      continue;
+    }
     const hold = startsWithStop(facts, cr) ? NOT_HELD : holdIn(facts, cr);
     if (hold.held) {
       // Switched on, a person's start of a draft that overlaps is refused: the permission is

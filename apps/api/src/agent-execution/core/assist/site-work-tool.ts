@@ -89,11 +89,28 @@ export function siteWorkTool(
   };
 }
 
+const SITE_CONTROL_TOOLS = [
+  'site_request_start',
+  'site_request_hold',
+  'site_request_resume',
+  'site_request_cancel',
+  'site_request_release',
+] as const;
+const CONTROLS: ReadonlySet<string> = new Set(SITE_CONTROL_TOOLS);
+
+export interface SiteControlFacts {
+  versionOf(requestId: string): Promise<string | null>;
+  proposalOf(proposalId: string): Promise<string | null>;
+}
+
 export const SITE_ACT_TOOLS: ReadonlySet<string> = new Set([
   'site_file_attach',
   'site_file_detach',
   'site_note_add',
   'site_note_remove',
+  ...SITE_CONTROL_TOOLS,
+  'site_proposal_accept',
+  'site_proposal_decline',
 ]);
 
 export type SiteLabelOf = (subject: {
@@ -105,6 +122,9 @@ const filled = { customerId: true, productId: true, destination: true } as const
 const fileInput = PRODUCT_ACT_INPUTS.site_file_attach.omit({ ...filled, fileName: true });
 const noteAdd = PRODUCT_ACT_INPUTS.site_note_add.omit(filled);
 const noteRemove = PRODUCT_ACT_INPUTS.site_note_remove.omit(filled);
+const control = PRODUCT_ACT_INPUTS.site_request_start.omit({ ...filled, version: true });
+const proposalAccept = PRODUCT_ACT_INPUTS.site_proposal_accept.omit(filled);
+const proposalDecline = PRODUCT_ACT_INPUTS.site_proposal_decline.omit(filled);
 
 async function fileNameOf(conversationId: string, fileId: string): Promise<string | undefined> {
   const attachments = getAttachments();
@@ -116,13 +136,38 @@ async function fileNameOf(conversationId: string, fileId: string): Promise<strin
 function schemaOf(name: string) {
   if (name === 'site_note_add') return noteAdd;
   if (name === 'site_note_remove') return noteRemove;
+  if (CONTROLS.has(name)) return control;
+  if (name === 'site_proposal_accept') return proposalAccept;
+  if (name === 'site_proposal_decline') return proposalDecline;
   return fileInput;
+}
+
+async function controlArgs(
+  name: string,
+  input: Record<string, unknown>,
+  labelOf: SiteLabelOf,
+  controls: SiteControlFacts,
+): Promise<Record<string, unknown> | null> {
+  const { requestId, proposalId } = input;
+  if (CONTROLS.has(name) && typeof requestId === 'string') {
+    const [version, destination] = await Promise.all([
+      controls.versionOf(requestId),
+      labelOf({ kind: 'request', id: requestId }),
+    ]);
+    if (version === null) throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+    return { version, ...(destination !== null && { destination }) };
+  }
+  if (typeof proposalId !== 'string') return null;
+  const destination = await controls.proposalOf(proposalId);
+  if (destination === null) throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+  return { destination };
 }
 
 export function siteActTool(
   tool: SessionToolDefinition,
   place: { conversationId: string; customerId: string; productId: string },
   labelOf: SiteLabelOf,
+  controls: SiteControlFacts,
 ): SessionToolDefinition {
   const schema = schemaOf(tool.name);
   return {
@@ -130,6 +175,12 @@ export function siteActTool(
     inputSchema: schema.shape,
     handler: async (raw, session) => {
       const input: Record<string, unknown> = schema.parse(raw);
+      const filled = await controlArgs(tool.name, input, labelOf, controls);
+      if (filled !== null)
+        return tool.handler(
+          { ...input, ...filled, customerId: place.customerId, productId: place.productId },
+          session,
+        );
       const fileId = input['conversationFileId'];
       const toArea = input['toKind'] === 'area';
       const target = toArea ? input['areaId'] : input['requestId'];

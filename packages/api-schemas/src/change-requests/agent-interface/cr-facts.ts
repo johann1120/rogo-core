@@ -29,6 +29,7 @@ export const crCauseKindSchema = z.enum([
   'not_picked_up',
   'cannot_replay',
   'after_ended',
+  'owner_hold',
   'paused_long',
   'stepped_in',
   'stepped_in_long',
@@ -112,6 +113,11 @@ export const crCauseSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('cannot_replay'),
     identity: stepRefSchema.extend({ workflowRunId: z.string().nullable() }),
+    key: z.string(),
+  }),
+  z.object({
+    kind: z.literal('owner_hold'),
+    identity: z.object({ changeRequestId: z.uuid(), heldAt: z.string() }),
     key: z.string(),
   }),
   z.object({

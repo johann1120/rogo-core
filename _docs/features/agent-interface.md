@@ -128,6 +128,7 @@ The read tools, the policy and the signal watch all use these facts, so they can
 | `ticket_ask` | ticket, activity type | `answer_ask`: the person's answer, on their card (or the CR page's form, its link) |
 | `draft_ready` | the change request | `start_ready_draft` (`dispatch_check`) |
 | `after_ended` | the ended work it comes after | `start_cr` (`delete_draft`) |
+| `owner_hold` | the change request, when the product owner put its request on hold | none: the product owner resumes it on the site (`explain_cr`) |
 | `gate_parked` | step, phase and its id, producer, gate label, cycle | `approve` overrides; `reject` redoes from the producer (`redo_preview`) |
 | `step_failed` | step, phase, failed record, attempt | `retry_step` (`explain_cr`, `cr_logs`) |
 | `session_capped` | step, phase, when it parked | `retry_step` (`explain_cr`, `cr_timing`) |
@@ -999,7 +1000,7 @@ service has a restart policy.
 | `cr.signal.ready` | `draft_ready`, `after_ended` |
 | `cr.signal.ended` | the workflow failed or was cancelled (`outcome`) |
 | `cr.signal.finished` | the workflow completed (`prUrl` when there is a PR) |
-| none | state `held`: the system status covers outages; `stepped_in`: the person who stepped in is there (a model's question is a ticket, never a step-in; `_plans/mvp-rework/04-join-any-session.md`) |
+| none | `owner_hold`: the product owner holds it on purpose; state `held`: the system status covers outages; `stepped_in`: the person who stepped in is there (a model's question is a ticket, never a step-in; `_plans/mvp-rework/04-join-any-session.md`) |
 
 A `step_failed` of any other class, or of none, still waits on a person, because `retry_step`
 needs approval for it. That is why it is `needs_you` and never silent. The map is
@@ -1333,6 +1334,7 @@ or an error the routes do not map, is not a refusal: it is thrown, and recovery 
 | `work.signal.plan_moved` | An Epic's newer plan version moves a started CR that has not completed or been cancelled | the moved CR | `dispatch_check` (`rogo-cr`) |
 | `work.signal.stale` | An In Progress work item, not ready to close, quiet for `staleDays` | none | `explain_work_item` |
 | `work.signal.proposal_decided` | A person accepted or declined a System's work item proposal, or an accept's filing finished | none | — |
+| `work.signal.proposal_created` | A System proposed work (ticket triage, review follow-ups); `accept: auto` accepts on it | none | — |
 
 None for a draft that is ready or blocked: `cr.signal.ready` (`draft_ready`, `after_ended`) owns
 those causes, so the operator never gets the same message twice.
@@ -1347,6 +1349,7 @@ and after.
 | `plan_moved` | `plan_moved:<crId>:<version>`, the Dispatcher's key (`dispatch/core/rules/out-of-date.ts`): one per plan version that moves the CR |
 | `stale` | `stale:<workItemId>:<quietSinceMs>`: the start of the quiet spell (its CRs' last movement, or with none its own last write). Movement starts a new spell, which signals again once it too is quiet that long |
 | `proposal_decided` | `proposal_decided:<proposalId>:declined`, `…:accepted`, and `…:accepted:<workItemId>` for the filing. A filing finished twice (`fileIt`) signals once; a proposal reconsidered and declined again does not signal a second time |
+| `proposal_created` | `proposal_created:<proposalId>`, written with the proposal in one transaction; a person's own proposal writes none |
 
 **Payload** (`packages/api-schemas/src/work-tracking/agent-interface/signals.ts`,
 `WORK_SIGNAL_DATA_SCHEMAS`). Scalars only: ids, display numbers, the state, counts; never a title,
@@ -1360,6 +1363,7 @@ description or "Done when" line (`rule.bot-hooks-signed-and-scoped`).
 | `changeRequestId`, `changeRequestNumber`, `planVersion`, `suggestedTool` | `plan_moved` |
 | `quietSince`, `days`, `changeRequestCount`, `suggestedTool` | `stale` |
 | `proposalId`, `proposalKey`, `decision` (`accepted \| declined`), `workItemId`, `workItemNumber` (null on a decline or before the filing), `systemId` (the proposing System) | `proposal_decided` |
+| `proposalId`, `proposalKey`, `fileInProjectId` (null when none is named), `systemId` | `proposal_created` |
 
 The published event is a `WorkflowEvent` on `rogo:events` with `eventId`
 `work-signal:<causeKey>`, `correlationId` `signal:<row id>`, the data as written, and
@@ -1468,6 +1472,21 @@ and `POST /products/:id/area-sync/retry` replays the original saved command.
 sync depth uses the settings registry's guarded writer. Content, idea conversion, files and shared
 Ask use native product/project/area/idea subjects. Former feature ids survive offline conversion
 and old URLs resolve to their area id. Feature-only CRUD/work tools are retired.
+
+### 10.12 The product owner's controls and acts by policy
+
+A product owner (`work.control`) starts, holds, resumes, cancels and releases a request and
+decides proposed work on the site, or through the site conversation's cards
+(`site_request_<act>`, `site_proposal_accept`, `site_proposal_decline`;
+`_rogo/architecture/product.md` → "Product owner controls"). A product's work policy may set
+accept, start or release to `auto`. `WorkByPolicy` then acts through the same owners a person
+uses — `IntakeActions.approve`, the `integration_review` ticket's answer, `WorkItemProposals.accept`
+— as the person who set the mode, recorded `byPolicy: true` in `ProductReceipts`
+(`policy:<mode>:<key>`). It acts only while that person holds `work.control`, never on a request
+the owner holds, and only on what arrived after the mode was turned on. An agent sees the result
+as any person's act: the intake approved, the ticket answered, the proposal accepted
+(`proposal_decided`). A held draft whose turn has come reads `owner_hold` (§3); nothing but the
+owner's Resume moves it.
 
 ---
 

@@ -9,6 +9,11 @@ named with `@rogo/api-schemas` live in `packages/api-schemas/src/`.
 they bring: 1, 2 or 3, with 2 as the floor when nothing says otherwise. It only rises during a run
 unless an operator pins it (`AssuranceLevel`, `change-requests/core/domain/assurance-level.ts`).
 
+**By policy.** An act Rogo takes for a product whose work policy sets accept, start or release to
+automatic: it is the act a person would take, made in the name of the person who set the mode and
+only while they still control the product's work, and recorded as by policy
+(`WorkByPolicy`, `product/core/policy/work-by-policy.ts`; the policy is `ProductWorkPolicy`).
+
 **auto_session.** A session mode: Rogo starts a hosted session as soon as the ticket exists and
 streams it to the UI, where the person answers. The default for `cr_intake` (`Mode`,
 `agent-execution/core/domain/execution-profile.ts`).
@@ -124,6 +129,11 @@ document one per convention or constraint (`obligationSchema`, `@rogo/api-schema
 - *Stages* — `architect`, `design`, `code`: an item tagged with a stage is on that stage's lists
   only, an untagged one on every list (`OBLIGATION_STAGES`;
   `governance/core/obligation-ledger/stage.ts`).
+
+**Owner hold.** A product owner's hold on a request: nothing of it starts, by any path, until they
+resume it, and the change requests it paused resume with it. A person's pause of one change
+request is a different thing (`RequestHolds`, `product/core/ports/RequestHolds.port.ts`; the
+start chain refuses it as `OWNER_HOLD`, and a held draft reads `owner_hold`).
 
 **Panel.** Several agents running one step together: members work on their own and a consolidator
 merges their work, as both designs do where subscription assignments are seeded

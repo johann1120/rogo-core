@@ -94,6 +94,7 @@ const candidateItem = z.object({
   ...hierarchy,
   id,
   created_at: when,
+  updated_at: when.nullish(),
   column_values: z.array(columnValue),
 });
 const devItem = z.object({
@@ -197,7 +198,7 @@ const commentSchema = z.object({ create_update: z.object({ id, created_at: when 
 const DEV_FIELDS =
   'id name parent_item { id } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_item_ids } ... on CheckboxValue { checked } }';
 const CANDIDATE_FIELDS =
-  'id created_at subitems { id } column_values(ids: $cols) { id text ... on CheckboxValue { checked } }';
+  'id created_at updated_at subitems { id } column_values(ids: $cols) { id text ... on CheckboxValue { checked } }';
 const RECENT_FIELDS = 'id group { id } parent_item {id} created_at creator_id';
 function ticketHierarchy(item: z.infer<typeof candidateItem>, columns: TicketBoardColumns) {
   return {
@@ -521,7 +522,12 @@ export class MondayTicketBoards implements TicketBoards {
         if (item.created_at.getTime() <= since.getTime()) continue;
         const text = textOf(item.column_values, conn.columns.ticketStatus);
         if (!isInitialStatus(text) || !isLeafTicket(ticketHierarchy(item, conn.columns))) continue;
-        found.push({ id: item.id, createdAt: item.created_at, status: text });
+        found.push({
+          id: item.id,
+          createdAt: item.created_at,
+          updatedAt: item.updated_at ?? item.created_at,
+          status: text,
+        });
       }
       const older = items.items.some((item) => item.created_at.getTime() <= since.getTime());
       cursor = items.cursor;

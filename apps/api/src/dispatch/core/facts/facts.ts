@@ -169,6 +169,11 @@ export interface DispatchFacts {
   // (_plans/mvp-rework/10-cr-orchestration.md), read with the facts as the switch is. A repository
   // not in them reads as the defaults: no stop, one implementing at a time.
   repositorySettings: ReadonlyMap<string, RepositoryDispatchSettings>;
+  ownerHeld?: ReadonlySet<string>;
+}
+
+export function ownerHeld(facts: DispatchFacts, cr: DispatchChangeRequest): boolean {
+  return cr.ref.workItemId !== null && facts.ownerHeld?.has(cr.ref.workItemId) === true;
 }
 
 export interface RepositoryDispatchSettings {

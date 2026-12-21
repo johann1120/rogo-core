@@ -2,6 +2,12 @@ import type { z } from 'zod';
 import { siteAreasReplySchema } from './areas.js';
 import { siteComponentsReplySchema } from './components.js';
 import {
+  siteControlBodySchema,
+  siteControlReplySchema,
+  siteWorkPolicyBodySchema,
+  siteWorkPolicyReplySchema,
+} from './controls.js';
+import {
   siteAnswersBodySchema,
   siteConversationEventsQuerySchema,
   siteConversationEventsReplySchema,
@@ -20,6 +26,13 @@ import {
 import { siteEventsQuerySchema, siteEventsReplySchema } from './events.js';
 import { meReplySchema, siteLastPlaceSchema } from './me.js';
 import { siteStationsReplySchema, siteWorkflowReplySchema } from './progress.js';
+import {
+  siteWorkProposalAcceptBodySchema,
+  siteWorkProposalDeclineBodySchema,
+  siteWorkProposalReplySchema,
+  siteWorkProposalRetryBodySchema,
+  siteWorkProposalsReplySchema,
+} from './proposals.js';
 import {
   siteRelatedBodySchema,
   siteRelatedReplySchema,
@@ -276,6 +289,75 @@ export const SITE_ROUTES = {
     query: sitePlaceQuerySchema,
     body: siteQuestionAnswersBodySchema,
     reply: siteRequestQuestionsReplySchema,
+  },
+  startRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/start`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteControlReplySchema,
+  },
+  holdRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/hold`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteControlReplySchema,
+  },
+  resumeRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/resume`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteControlReplySchema,
+  },
+  cancelRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/cancel`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteControlReplySchema,
+  },
+  releaseRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/release`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteControlReplySchema,
+  },
+  workPolicy: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/work-policy`,
+    reply: siteWorkPolicyReplySchema,
+  },
+  saveWorkPolicy: {
+    method: 'PUT',
+    path: `${SITE_PLACE_PATH}/work-policy`,
+    body: siteWorkPolicyBodySchema,
+    reply: siteWorkPolicyReplySchema,
+  },
+  workProposals: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/work-proposals`,
+    reply: siteWorkProposalsReplySchema,
+  },
+  acceptWorkProposal: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/work-proposals/:id/accept`,
+    body: siteWorkProposalAcceptBodySchema,
+    reply: siteWorkProposalReplySchema,
+  },
+  declineWorkProposal: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/work-proposals/:id/decline`,
+    body: siteWorkProposalDeclineBodySchema,
+    reply: siteWorkProposalReplySchema,
+  },
+  retryWorkProposal: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/work-proposals/:id/file`,
+    body: siteWorkProposalRetryBodySchema,
+    reply: siteWorkProposalReplySchema,
   },
   createArea: {
     method: 'POST',

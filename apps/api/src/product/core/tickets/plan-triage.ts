@@ -180,6 +180,9 @@ function plannedWrites(
         devItem,
         projectId: module.projectId,
         proposalId: null,
+        ticketName: ticket.name,
+        moduleName: module.name,
+        summary: enrichment.summary,
         ...proposalTextOf(ticket, item, enrichment),
       });
     }

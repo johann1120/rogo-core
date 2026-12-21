@@ -275,6 +275,13 @@ function changeRequestWords(
           'Redo from this step clears it: it stops the run and starts the next one on the current code.',
       };
     }
+    case 'owner_hold': {
+      return {
+        verb: `${cr.displayNumber} is on hold by the product owner`,
+        why: 'Its turn has come; the product owner put the request on hold.',
+        clears: 'The product owner resuming it on the site clears it.',
+      };
+    }
     case 'after_ended': {
       const ended = attention.ended.map(
         (e) => `${e.displayNumber} ${e.status === 'failed' ? 'failed' : 'was cancelled'}`,

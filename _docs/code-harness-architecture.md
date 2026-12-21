@@ -62,7 +62,7 @@ The first usable link with a free slot runs. When every usable link is busy the 
 link. Resume chooses again.
 
 **Slots.** Each environment counts its own runs by lease, at most `maxConcurrent` per subscription
-(default 1, max 16), renewed while the run lives. Keep Codex at 1: its refresh token works once,
+(default 6, max 16), renewed while the run lives. Keep Codex at 1: its refresh token works once,
 and two runs refreshing it at once log one out.
 
 **Failing over mid-run.** A run that fails with a class another plan could answer — `exhausted`,

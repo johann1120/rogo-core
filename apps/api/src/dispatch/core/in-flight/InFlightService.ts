@@ -1,5 +1,5 @@
 import type { InFlightHistoryPage, InFlightItem, InFlightLiveView } from '@rogo/api-schemas';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import { currentPlaces, customerVisible } from '../../../shared/core/domain/access-scope.js';
 import type { GrantPlace } from '../../../shared/core/domain/permission.js';
 // The in-flight feature's service (_plans/initiatives-and-epics/detailed-design-stage3.md,
 // 6c and chunk 5). It owns no data: every answer is composed from the ports
@@ -31,6 +31,7 @@ import type {
 } from '../../../work-tracking/core/ports/WorkItemsInFlight.port.js';
 import type { AttentionOffers } from '../ports/AttentionOffers.port.js';
 import type { CapabilityMap } from '../ports/CapabilityMap.port.js';
+import { getOwnerHolds } from '../ports/OwnerHolds.port.js';
 import type { CustomerWork, WorkInFlight } from '../ports/WorkInFlight.port.js';
 
 import {
@@ -528,6 +529,11 @@ export class InFlightService implements WorkInFlight {
         : new Set(shown.flatMap((product) => product.projects.map((project) => project.id)));
     const repositories = await this.repositoriesOf(customerId, scope);
     const repositoryIds = repositories.map((repo) => repo.id);
+    const intakeScope: ProductScope =
+      scope ??
+      ((await customerVisible(customerId))
+        ? null
+        : new Set(products.flatMap((product) => product.projects.map((project) => project.id))));
     const [changeRequests, unreadable, open, status] = await Promise.all([
       this.deps.pipeline.inFlight({
         repositoryIds,
@@ -542,7 +548,10 @@ export class InFlightService implements WorkInFlight {
     const links = await this.deps.workItems.links(changeRequests.map((cr) => cr.id));
     const linked = [...links.values()].map((link) => link.workItemId);
     const workItemIds = new Set([...linked, ...open.map((intake) => intake.workItemId)]);
-    const read = await this.deps.workItems.headers(customerId, [...workItemIds]);
+    const [read, ownerHolds] = await Promise.all([
+      this.deps.workItems.headers(customerId, [...workItemIds]),
+      getOwnerHolds().heldOf(customerId, [...new Set(linked)]),
+    ]);
     // At product level an intake shows when its work item is in one of the
     // product's projects, as the Dashboard's Project filter decides; a work
     // item with no project is in none.
@@ -550,10 +559,10 @@ export class InFlightService implements WorkInFlight {
     // An intake whose work item is gone (deleted) has nowhere to be opened: not shown, not counted.
     const readable = open.filter((intake) => projectsOf.has(intake.workItemId));
     const intakes =
-      scope === null
+      intakeScope === null
         ? readable
         : readable.filter((intake) =>
-            (projectsOf.get(intake.workItemId) ?? []).some((id) => scope.has(id)),
+            (projectsOf.get(intake.workItemId) ?? []).some((id) => intakeScope.has(id)),
           );
     const kept = new Set([...linked, ...intakes.map((intake) => intake.workItemId)]);
     const headers = scope === null ? read : read.filter((header) => kept.has(header.id));
@@ -568,6 +577,7 @@ export class InFlightService implements WorkInFlight {
       unreadable,
       intakes,
       links,
+      ownerHolds,
       headers,
       status,
       failingSince: this.failingSince,

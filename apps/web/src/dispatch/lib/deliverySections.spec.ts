@@ -206,3 +206,30 @@ describe('deliverySections — empty and keyboard order', () => {
     ]);
   });
 });
+
+describe('deliverySections — Project', () => {
+  it('groups by the repository’s project, else the work item’s, drafts under theirs, by name', () => {
+    const P_ONE = uid(701),
+      P_TWO = uid(702);
+    const view: SectionInput['view'] = {
+      workItems: {
+        [WI_A]: header({ id: WI_A, displayNumber: 'E-1', title: 'Alpha' }),
+        [WI_B]: header({ id: WI_B, displayNumber: 'E-2', title: 'Beta', projectIds: [P_ONE] }),
+      },
+      repositories: {
+        [REPO_MVP]: { id: REPO_MVP, name: 'rogo-mvp', projectId: P_TWO, hasCodeMap: true },
+      },
+      projects: { [P_ONE]: { id: P_ONE, name: 'visuals' }, [P_TWO]: { id: P_TWO, name: 'core' } },
+    };
+    const projectDraft = { ...draft, id: uid(609), projects: [{ id: P_ONE, name: 'visuals' }] };
+    const sections = deliverySections(
+      input({ groupBy: 'project', view, drafts: [draft, projectDraft] }),
+    );
+    expect(shape(sections)).toEqual([
+      ['core', [waiting.id, running.id, designedOnly.id, noArea.id]],
+      ['visuals', [anIntake.id, `draft:${projectDraft.id}`]],
+      ['No project', [ready.id, `draft:${draft.id}`]],
+      ['Done', [finished.id]],
+    ]);
+  });
+});

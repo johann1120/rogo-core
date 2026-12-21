@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { siteAreaSchema } from './areas.js';
+import { siteOpIdSchema } from './op-id.js';
 import {
   siteFileSchema,
   siteNoteSchema,
@@ -7,12 +8,6 @@ import {
   siteSeveritySchema,
 } from './requests.js';
 import { sitePlaceQuerySchema } from './settings.js';
-
-export const siteOpIdSchema = z
-  .string()
-  .min(8)
-  .max(64)
-  .regex(/^[\w-]+$/);
 
 export const SITE_REASONS = [
   'operation_reused',
@@ -28,6 +23,7 @@ export const SITE_REASONS = [
   'file_too_large',
   'file_type',
   'too_many_files',
+  'not_offered',
 ] as const;
 export type SiteReason = (typeof SITE_REASONS)[number];
 

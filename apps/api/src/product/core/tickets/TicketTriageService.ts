@@ -93,6 +93,7 @@ export interface TicketTriageDeps extends SubitemDeps {
   readonly summaryMaxLength: (customerId: string) => Promise<number>;
   readonly reminderDays: (customerId: string) => Promise<number>;
   readonly maxAttempts: (customerId: string) => Promise<number>;
+  readonly waitAfterEditMinutes: (customerId: string) => Promise<number>;
   readonly log: (entry: TicketTriageLogEntry) => void;
   readonly now?: () => Date;
   readonly maxJudged?: number;
@@ -312,9 +313,7 @@ export class TriagePass {
         await this.attempt(record.ticketId, () => this.resume(record));
       for (const record of await this.deps.store.awaitingReply(this.connection.id))
         await this.attempt(record.ticketId, () => this.followUp(record));
-      const candidates = this.stopped
-        ? []
-        : await this.boards.candidates(this.connection, this.connection.triageFrom);
+      const candidates = this.stopped ? [] : await this.settledCandidates();
       for (const candidate of candidates.toSorted(
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
       )) {
@@ -398,6 +397,13 @@ export class TriagePass {
       this.failed(ticketId, error);
       if (counted) await this.noteFailure(ticketId, error);
     }
+  }
+
+  private async settledCandidates() {
+    const found = await this.boards.candidates(this.connection, this.connection.triageFrom);
+    const minutes = await this.deps.waitAfterEditMinutes(this.connection.customerId);
+    const editedBefore = this.now().getTime() - minutes * 60_000;
+    return found.filter((candidate) => candidate.updatedAt.getTime() <= editedBefore);
   }
 
   private async attempt(

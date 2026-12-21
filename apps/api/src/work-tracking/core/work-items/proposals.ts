@@ -34,6 +34,7 @@ import {
   type WorkItemProposalListStatus,
   type WorkItemProposalStatus,
   type WorkSignalDecision,
+  type WorkSignalProposalCreatedData,
   type WorkSignalProposalDecidedData,
   type WorkSignalType,
   workItemInputSchema,
@@ -116,6 +117,7 @@ function problemsOfParse(error: { issues: readonly { path: PropertyKey[]; messag
 }
 
 const PROPOSAL_DECIDED: WorkSignalType = 'work.signal.proposal_decided';
+const PROPOSAL_CREATED: WorkSignalType = 'work.signal.proposal_created';
 
 // A proposal's narrative line (run-logging 13.1): no work item yet, so the proposal names it; the
 // filing's line is the work item's (`work_item.proposal.filed`).
@@ -192,7 +194,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     if (input.fileInProjectId !== undefined) {
       await this.requireCustomerProject(customerId, [input.fileInProjectId]);
     }
-    const added = await this.deps.store.add({
+    const fresh = {
       id: this.newId(),
       customerId,
       proposer,
@@ -203,9 +205,11 @@ export class WorkItemProposalsService implements WorkItemProposals {
       rationale: input.rationale,
       changeRequestId: input.changeRequestId ?? null,
       fileInProjectId: input.fileInProjectId ?? null,
-    });
+    };
+    const added = await this.deps.store.add(fresh, this.createdSignal(fresh));
     if (added !== null) {
       logProposal(added, 'work_item.proposal.proposed');
+      await this.relayed();
       return this.linked(added);
     }
     // Another call proposed the key first.
@@ -626,6 +630,37 @@ export class WorkItemProposalsService implements WorkItemProposals {
 
   // The `work.signal.proposal_decided` row of a decision, or of an accept's filing: ids, the
   // decision and the work item's number — no draft text (rule.bot-hooks-signed-and-scoped).
+  private createdSignal(proposal: {
+    id: string;
+    customerId: string;
+    proposer: ProposalProposerIdentity;
+    key: string;
+    fileInProjectId: string | null;
+  }): NewSignal | null {
+    if (proposal.proposer.kind === 'person') return null;
+    const id = this.newId();
+    const causeKey = `proposal_created:${proposal.id}`;
+    const data: WorkSignalProposalCreatedData = {
+      signalId: id,
+      customerId: proposal.customerId,
+      causeKey,
+      proposalId: proposal.id,
+      proposalKey: proposal.key,
+      fileInProjectId: proposal.fileInProjectId,
+      systemId: proposal.proposer.id,
+    };
+    return {
+      id,
+      type: PROPOSAL_CREATED,
+      subject: { kind: 'work_item_proposal', id: proposal.id },
+      changeRequestId: null,
+      customerId: proposal.customerId,
+      causeKey,
+      data,
+      at: this.now(),
+    };
+  }
+
   private decidedSignal(
     proposal: WorkItemProposal,
     decision: WorkSignalDecision,

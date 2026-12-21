@@ -9,6 +9,7 @@ export interface SitePlace {
   projectIds: readonly string[] | null;
   named: boolean;
   canAnswer: (projectId: string) => Promise<boolean>;
+  canControl: () => Promise<boolean>;
 }
 
 export type SitePlaceAnswer = { status: 200; place: SitePlace } | { status: 403 | 404 };
@@ -37,6 +38,7 @@ function granted(
       projectIds,
       named,
       canAnswer: (projectId) => view.can('cr.answer', { ...product, projectId }),
+      canControl: () => view.can('work.control', product),
     },
   };
 }

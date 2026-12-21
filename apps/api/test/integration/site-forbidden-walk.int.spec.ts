@@ -224,6 +224,53 @@ const CALLS: Record<SiteRouteName, Call> = {
       .send(Buffer.from('# Notes\n')),
   conversationFiles: get(() => `${base}/conversation/files`),
   file: get((w) => `${base}/files/${w.fileId}`),
+  startRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/start`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
+  holdRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/hold`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
+  resumeRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/resume`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
+  cancelRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/cancel`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
+  releaseRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/release`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
+  workPolicy: get(() => `${base}/work-policy`),
+  saveWorkPolicy: send(
+    'put',
+    () => `${base}/work-policy`,
+    () => ({ opId: op(), version: 99, accept: 'manual', start: 'manual', release: 'manual' }),
+  ),
+  workProposals: get(() => `${base}/work-proposals`),
+  acceptWorkProposal: send(
+    'post',
+    () => `${base}/work-proposals/${randomUUID()}/accept`,
+    () => ({ opId: op() }),
+  ),
+  declineWorkProposal: send(
+    'post',
+    () => `${base}/work-proposals/${randomUUID()}/decline`,
+    () => ({ opId: op() }),
+  ),
+  retryWorkProposal: send(
+    'post',
+    () => `${base}/work-proposals/${randomUUID()}/file`,
+    () => ({ opId: op() }),
+  ),
 };
 
 const ANSWERS_NOTHING: ReadonlySet<SiteRouteName> = new Set(['file', 'threadFile']);
@@ -288,18 +335,7 @@ describe('nothing forbidden in any /site/v1 answer', () => {
       all.filter((row) => row.status < 300).map((row) => row.name.replace(/^live /, '')),
     );
     const unread = READS.filter((name) => !answered.has(name));
-    expect(unread).toEqual(
-      role === 'viewer'
-        ? [
-            'conversation',
-            'conversationEvents',
-            'questions',
-            'conversationFiles',
-            'threadFiles',
-            'threadFile',
-          ]
-        : ['threadFile'],
-    );
+    expect(unread).toEqual(UNREAD.get(role));
     if (role === 'product_owner')
       expect(
         WRITES.filter((name) => !answered.has(name)),
@@ -327,6 +363,24 @@ describe('nothing forbidden in any /site/v1 answer', () => {
   });
 });
 
+const UNREAD = new Map<(typeof ROLES)[number], readonly SiteRouteName[]>([
+  [
+    'viewer',
+    [
+      'conversation',
+      'conversationEvents',
+      'questions',
+      'workPolicy',
+      'workProposals',
+      'conversationFiles',
+      'threadFiles',
+      'threadFile',
+    ],
+  ],
+  ['requester', ['workPolicy', 'workProposals', 'threadFile']],
+  ['product_owner', ['threadFile']],
+]);
+
 const EXPECTED_REFUSALS: readonly SiteRouteName[] = [
   'answerConversation',
   'acceptProposal',
@@ -335,4 +389,13 @@ const EXPECTED_REFUSALS: readonly SiteRouteName[] = [
   'closeConversation',
   'editRequest',
   'answerQuestions',
+  'startRequest',
+  'holdRequest',
+  'resumeRequest',
+  'cancelRequest',
+  'releaseRequest',
+  'saveWorkPolicy',
+  'acceptWorkProposal',
+  'declineWorkProposal',
+  'retryWorkProposal',
 ];

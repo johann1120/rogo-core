@@ -21,6 +21,7 @@ const matrix: Record<Permission, Role[]> = {
   'work.edit': ['requester', 'product_owner', 'engineer', 'admin', 'super_admin'],
   'cr.answer': ['requester', 'product_owner', 'engineer', 'admin', 'super_admin'],
   'work.manage': ['product_owner', 'super_admin'],
+  'work.control': ['product_owner', 'engineer', 'admin', 'super_admin'],
   'cr.process': ['engineer', 'admin', 'super_admin'],
   'cr.approve': ['engineer', 'admin', 'super_admin'],
   'customer.admin': ['admin', 'super_admin'],

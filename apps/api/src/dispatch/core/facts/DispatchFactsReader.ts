@@ -10,6 +10,7 @@ import type { CapabilityMap } from '../ports/CapabilityMap.port.js';
 import type { IConflictResources } from '../ports/ConflictResources.port.js';
 import type { IDispatchStore, StoredJudgement } from '../ports/DispatchStore.port.js';
 import type { IImpactJobReader } from '../ports/ImpactJobs.port.js';
+import { getOwnerHolds } from '../ports/OwnerHolds.port.js';
 import type { CustomerWork, WorkInFlight } from '../ports/WorkInFlight.port.js';
 import {
   basisOf,
@@ -229,12 +230,23 @@ export class DispatchFactsReader {
       names: new Map(merged.map((s) => [s.id, s.displayNumber])),
       capabilities,
       repositorySettings: await this.repositorySettingsOf(Object.keys(work.view.repositories)),
+      ownerHeld: await this.ownerHeldOf(customerId, changeRequests),
     };
     return {
       facts,
       work,
       seen: [...seen].map(([changeRequestId, sha]) => ({ changeRequestId, sha })),
     };
+  }
+
+  private async ownerHeldOf(
+    customerId: string,
+    changeRequests: readonly DispatchChangeRequest[],
+  ): Promise<ReadonlySet<string>> {
+    const workItemIds = [...new Set(changeRequests.flatMap((cr) => cr.ref.workItemId ?? []))];
+    if (workItemIds.length === 0) return new Set();
+    const holds = await getOwnerHolds().heldOf(customerId, workItemIds);
+    return new Set(holds.keys());
   }
 
   // Each change request's resources, read in process (one git read per head, kept by the reader).

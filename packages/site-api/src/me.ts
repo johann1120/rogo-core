@@ -11,6 +11,7 @@ export const siteSwitchesSchema = z.object({
   canTalkToAgent: z.boolean(),
   canManageAreas: z.boolean(),
   canOrderWork: z.boolean(),
+  canControlWork: z.boolean().optional(),
 });
 export type SiteSwitches = z.infer<typeof siteSwitchesSchema>;
 

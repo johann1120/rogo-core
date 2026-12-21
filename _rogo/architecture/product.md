@@ -221,7 +221,9 @@ The following services live in `product/core/site/` unless a path says otherwise
   and `site-functional-areas.ts` turns them into `{ key, name }` with a digest key. No repository,
   path or area id leaves Core; `components` on a request is optional, and `GET …/components`
   lists the product's.
-- `SiteEvents` filters `PlaceEvents` by place and person for polls and held streams.
+- `SiteEvents` filters `PlaceEvents` by place and person for polls and held streams. An event
+  raised with `permission: 'work.control'` (the work proposal events) reaches only a caller whose
+  place answers `canControl()`.
   On replay, the opening heartbeat carries the requested cursor and each event carries its
   own. A gap or a new epoch calls for a reread. Heartbeats recheck access.
 - `siteAreaTree` and the area store share `canAddArea` for `canAddRoot` and `canAdd`.
@@ -331,9 +333,65 @@ The following services live in `product/core/site/` unless a path says otherwise
   conversation file to a request or an area, and add a note to a request or an idea. Each is a
   card the person accepts, with its undo (detach, remove the note). `siteActTool` fills the
   customer, product, place label and file name; the model gives only ids.
+- The product owner's operations, under `work.control` (`tool-access.ts`): `site_request_start`,
+  `_hold`, `_resume`, `_cancel`, `_release` through `RequestControls.act`, and
+  `site_proposal_accept` / `_decline` through `SiteWorkProposals`. `siteActTool` files the card
+  with the request's controls version (`SiteAskReads.controlsVersion`), so a card whose request
+  moved since is refused `STALE`. Hold and Resume undo each other; Cancel, Release and Decline
+  have no undo and their card says so. The site checks `work.control` when the card is accepted
+  and when it is undone. The owner-only reads `site_request_controls` and `site_work_proposals`
+  (`SiteAskSeen.canControl`) tell the model what is offered.
 
 Product imports other domains only through the ports its fence lists
 (`product-imports-only-its-ports`).
+
+## Product owner controls
+
+Decision: one permission, `work.control` (`shared/core/domain/permission.ts`), held by
+`product_owner` and engineers, gates every act below, on the site (`declareSite`) and in Core
+(pause, resume, cancel, intake approve and `integration_review` resolve accept it). A requester or
+a viewer sees no controls, no work policy and no proposals.
+
+- **Offers.** `RequestControls` (`product/core/site/request-controls.ts`) is the one answer to
+  which of Start, Hold, Resume, Cancel and Release a request offers now, and why not; the rules
+  are `request-control-rules.ts` (`stageOf`, `offersOf`). The request detail carries `controls`
+  for a caller who holds `work.control`. Each act carries the controls version (a digest of the
+  facts it was offered on) and an operation id: an older version is `stale_version`, a replay
+  answers from `ProductReceipts`.
+- **The acts.** Start approves the intake's submitted proposal (`IntakeActions.approve`) or starts
+  a waiting draft (`startLinked`). Hold records the owner's hold (`RequestHolds`) and pauses the
+  running change requests; Resume resumes only what the hold paused. Cancel withdraws a request
+  with no change request (`ProductWorkService.withdraw`), cancels drafts and running work, and is
+  refused once a change has its first implementation commit. Release approves the
+  `integration_review` ticket (`ChangeControls.release`). Each goes through the service that owns
+  it; `ComposedRequestWork` (composition root) adapts them.
+- **The hold.** `startLinked` refuses a held request (`OWNER_HOLD`), so no start path, Core's
+  intake approval included, starts it. The Dispatcher reports a held draft whose turn has come as
+  held (`owner_hold`), and the in-flight view and `explain_cr` name it as the product owner's hold.
+  A request's site status reads On hold with `held: true`; a startable request not yet started
+  carries `start` (`you` under a manual start, `itself` under an automatic one), so a site shows
+  who starts it without matching its sentence.
+- **Work policy.** `ProductWorkPolicy` keeps per product whether proposals are accepted, work is
+  started and finished work is released `manual` or `auto`, who set each mode and when
+  (`acceptSetAt`, `startSetAt`, `releaseSetAt`). `GET`/`PUT …/work-policy` read and set it;
+  `paused` names an `auto` mode whose setter no longer holds `work.control`.
+- **By policy.** `WorkByPolicy` (`product/core/policy/work-by-policy.ts`) acts for an `auto` mode
+  as the person who set it, only while they hold `work.control`, and never on a held request. It
+  starts on an intake's signal, releases on `ticket.opened` for a review ticket opened after
+  `releaseSetAt`, and accepts on `work.signal.proposal_created` a pending proposal for one of the
+  product's projects made after `acceptSetAt`; turning `auto` on acts on nothing that was already
+  waiting. `WorkPolicyConsumer` feeds it and the `product_work_by_policy` sweep retries what a
+  signal missed. Each act is kept as a receipt `policy:<mode>:<key>` with `byPolicy: true` and
+  logged (`product.policy.started`, `.released`, `.accepted`, `.paused`).
+- **Proposals on the site.** `SiteWorkProposals` (`product/core/site/site-work-proposals.ts`)
+  lists the proposals whose project is one of the product's, pending first, with structured
+  fields only: title, kind, the ticket's name, link and module and the summary
+  (`TicketProposalFacts`, from the triage record's propose operation), the work item number once
+  filed, `byPolicy` and `filingFailed`. Never the description or rationale. Accept (optionally
+  into another project of the product), decline and retry an unfiled accept go through
+  `WorkItemProposalsService` as the person; a proposal outside the product is `NOT_FOUND`, a
+  decided one `not_offered`. Filed work goes through `ProductWorkService.create` and waits for
+  Start, or is started by policy, like any request.
 
 ## Plan filing and cutover
 
@@ -404,7 +462,10 @@ Development items excluding the catch-all are Done and at least one qualifies. S
   non-blocking readiness check `product.ticket_triage` names given-up tickets.
 - **Proposals.** Only new code changes in Rogo-built modules receive proposals, keyed
   `monday:<connectionId>:<devItemId>`. The System proposes through `TicketWork` with
-  `fileInProjectId`. A person accepts or declines. A decline is final.
+  `fileInProjectId`; the proposal writes `work.signal.proposal_created`. The product owner
+  accepts or declines on the site (a Core person on Work item proposals), or `accept: auto`
+  accepts it as the person who set it (Product owner controls). A decline is final. The propose
+  operation keeps the ticket's name, module and summary for the site.
 - **Customer scope.** `connectionScopeProblems` checks the customer, mapped projects,
   repositories and active System's proposals customer at configuration, pass, preview,
   run and mirror boundaries. Check a typed ticket's board before gathering evidence.

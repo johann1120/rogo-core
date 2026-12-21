@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { siteRequestComponentSchema } from './components.js';
+import { siteRequestControlsSchema } from './controls.js';
 import { siteStatusSchema } from './progress.js';
 
 export const siteAuthorSchema = z.object({
@@ -54,6 +55,7 @@ export type SiteFile = z.infer<typeof siteFileSchema>;
 export const siteRequestDetailSchema = siteRequestSchema.extend({
   notes: z.array(siteNoteSchema),
   files: z.array(siteFileSchema),
+  controls: siteRequestControlsSchema.optional(),
 });
 export type SiteRequestDetail = z.infer<typeof siteRequestDetailSchema>;
 

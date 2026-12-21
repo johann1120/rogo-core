@@ -12,6 +12,7 @@ export interface SimItem {
   boardId: string;
   name: string;
   createdAt: string;
+  updatedAt?: string;
   creatorId: string | null;
   values: Record<string, unknown>;
   assets: SimAsset[];
@@ -330,6 +331,7 @@ export class MondaySimulator {
         ? { id: item.parentId, name: this.items.get(item.parentId)?.name ?? '' }
         : null,
       created_at: item.createdAt,
+      updated_at: item.updatedAt ?? item.createdAt,
       creator_id: item.creatorId,
       column_values: columns
         .filter((column) => wanted === null || wanted.includes(column.id))

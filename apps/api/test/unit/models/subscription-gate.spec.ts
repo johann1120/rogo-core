@@ -83,6 +83,7 @@ function manualClock(): SlotClock & { slept: number[] } {
 async function storeWithClaude(): Promise<FakeSubscriptionStore> {
   const store = new FakeSubscriptionStore();
   await store.ensure(['claude_code']);
+  await store.updateSettings('claude_code', { maxConcurrent: 1 });
   return store;
 }
 
@@ -465,6 +466,7 @@ async function codexGate() {
   registerSubscriptionLogin('codex', { hasLogin: () => Promise.resolve(true) });
   const store = new FakeSubscriptionStore();
   await store.ensure(['codex']);
+  await store.updateSettings('codex', { maxConcurrent: 1 });
   const run = vi.fn(() => Promise.resolve({ ...RESULT, model: 'gpt-6.1-sol' }));
   return {
     run,

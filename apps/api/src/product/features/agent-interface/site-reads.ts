@@ -15,8 +15,10 @@ import {
   WINDOW_DAYS,
   WorkActivityWindowError,
 } from '../../core/activity/work-activity.js';
+import { getRequestControls } from '../../core/site/request-controls.js';
 import { getSiteRequests } from '../../core/site/site-requests.js';
 import { getSiteStatus, STALE_DAYS } from '../../core/site/site-status.js';
+import { getSiteWorkProposals } from '../../core/site/site-work-proposals.js';
 import { getSiteWrites } from '../../core/site/site-writes.js';
 import { getProductReadService } from '../../core/subjects/ProductReadService.js';
 
@@ -40,6 +42,12 @@ const windowInput = z.object({
   since: time.describe('Start of the window, an ISO time with the person’s offset.'),
   until: time.optional().describe('End of the window, an ISO time; now when left out.'),
 });
+
+async function controller(reader: SiteAskReader, productId: string) {
+  const seen = await reader.seen(productId);
+  if (!(await seen.canControl())) throw new SiteAskNotFound();
+  return seen;
+}
 
 function found<T>(value: T | null): T {
   if (value === null) throw new SiteAskNotFound();
@@ -151,6 +159,40 @@ const READS: readonly SiteAskRead[] = [
     },
   ),
   read(
+    'site_request_controls',
+    'For a person who controls the product’s work: which of start, hold, resume, cancel and release one request offers now, each with why when it is not offered, and whether it is on hold. Propose an offered one with its site_request_<act> tool.',
+    requestInput,
+    async (reader, { productId, requestId }) => {
+      const { place, personId } = await controller(reader, productId);
+      found(await getSiteRequests().one(place, personId, requestId));
+      const controls = found(await getRequestControls().of(place, requestId));
+      return Object.fromEntries(Object.entries(controls).filter(([key]) => key !== 'version'));
+    },
+  ),
+  read(
+    'site_work_proposals',
+    'For a person who controls the product’s work: the work proposed from the support board, pending first, each with its title, kind, ticket, module, summary, project and, once filed, its request number. Propose site_proposal_accept or site_proposal_decline for a pending one.',
+    productInput,
+    async (reader, { productId }) => {
+      const { place } = await controller(reader, productId);
+      const proposals = await getSiteWorkProposals().list(place);
+      return {
+        proposals: proposals.map((proposal) => ({
+          id: proposal.id,
+          status: proposal.status,
+          kind: proposal.kind,
+          title: proposal.title,
+          summary: proposal.summary,
+          ticket: proposal.ticket && { name: proposal.ticket.name, module: proposal.ticket.module },
+          projectId: proposal.projectId,
+          byPolicy: proposal.byPolicy,
+          request: proposal.workItem?.number ?? null,
+          filingFailed: proposal.filingFailed,
+        })),
+      };
+    },
+  ),
+  read(
     'site_request_progress',
     'Where one request is in delivery, in product language: its stations and what happened at each.',
     requestInput,
@@ -221,4 +263,9 @@ export const siteAskReads: SiteAskReads = {
   startOf,
   labelOf,
   projectsFor: (place, draft) => getSiteWrites().chooseProjects(place, draft),
+  controlsVersion: async (place, requestId) => {
+    const controls = await getRequestControls().of(place, requestId);
+    return controls?.version ?? null;
+  },
+  proposalLabel: (place, proposalId) => getSiteWorkProposals().labelOf(place, proposalId),
 };

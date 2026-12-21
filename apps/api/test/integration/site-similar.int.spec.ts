@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { workItemInputSchema } from '@rogo/api-schemas';
+import { type InFlightChangeRequestItem, workItemInputSchema } from '@rogo/api-schemas';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
+import { FakeCustomerReleaseAnswers } from '../../src/change-requests/core/ports/__fakes__/FakeCustomerReleaseAnswers.js';
+import { FakeFinishedActivities } from '../../src/change-requests/core/ports/__fakes__/FakeFinishedActivities.js';
+import { registerRequestProgress } from '../../src/dispatch/core/ports/RequestProgress.port.js';
+import { ProductProgress } from '../../src/dispatch/core/product-progress/ProductProgress.js';
 import { FakeSimilarRequestJudge } from '../../src/product/core/ports/__fakes__/FakeSimilarRequestJudge.js';
 import { registerSimilarRequestJudge } from '../../src/product/core/ports/SimilarRequestJudge.port.js';
 import { getSiteRequests } from '../../src/product/core/site/site-requests.js';
@@ -91,6 +95,37 @@ async function inArea(f: SiteFixture, title: string, areaId: string) {
     })
     .expect(201);
   return (made.body as { data: { id: string } }).data;
+}
+
+async function building(id: string) {
+  const changeRequestId = randomUUID();
+  await store().link(id, {
+    changeRequestId,
+    repositoryId: randomUUID(),
+    covers: [],
+    after: [],
+    source: { feature: 'manual', id: null },
+  });
+  const item = {
+    type: 'change_request',
+    id: changeRequestId,
+    station: 'build',
+    state: 'moving',
+    step: { activityType: 'developer', label: 'Developer' },
+    since: '2026-12-01T10:00:00.000Z',
+    lastProgressAt: '2026-12-01T10:00:00.000Z',
+    done: null,
+    workItemId: id,
+  } as InFlightChangeRequestItem;
+  registerRequestProgress(
+    new ProductProgress({
+      inFlight: () => Promise.resolve({ items: [item], holding: false, unreadable: [] }),
+      finished: () => new FakeFinishedActivities(),
+      releases: () => new FakeCustomerReleaseAnswers(),
+      changedAreas: () => Promise.resolve(new Map()),
+      repositories: () => Promise.resolve([]),
+    }),
+  );
 }
 
 function judge(pick: (titles: string[]) => string[] = () => []) {
@@ -293,6 +328,7 @@ describe('POST /site/v1/products/{id}/requests/related', () => {
     const reports = await f.area('Reports', { repositoryId });
     const refunds = await inArea(f, 'Refunds', payments.id);
     const cards = await inArea(f, 'Card payments', payments.id);
+    await building(cards.id);
     const finished = await inArea(f, 'Old payments', payments.id);
     await finish(finished.id, 5);
     const exportIt = await inArea(f, 'Export report', reports.id);

@@ -89,6 +89,7 @@ export interface CrSnapshot {
     readonly updatedAt: string;
   };
   changeRequest: ChangeRequestRow;
+  readonly project?: { readonly id: string; readonly name: string };
   workflowDefinition: WorkflowDefinitionRow;
   phaseWorkflowDefinition: WorkflowDefinitionRow;
   // Steps at or below this index were skipped by a dev seed, which carried

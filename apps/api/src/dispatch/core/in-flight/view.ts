@@ -49,6 +49,7 @@ export interface ViewInput {
   unreadable: UnreadableChangeRequest[];
   intakes: IntakeInFlight[];
   links: Map<string, ChangeRequestLinkInFlight>;
+  ownerHolds?: ReadonlyMap<string, { heldAt: string }>;
   headers: InFlightWorkItemHeader[];
   status: SystemStatusReport;
   // When this api first saw each failing check.
@@ -62,11 +63,16 @@ export interface ViewInput {
 export function raiseDraft(
   cr: InFlightChangeRequest,
   link?: ChangeRequestLinkInFlight,
+  heldAt?: string,
 ): InFlightChangeRequest & Pick<InFlightChangeRequestItem, 'waitsOn'> {
   if (cr.state !== 'queued') return { ...cr, waitsOn: [] };
   const readiness: Readiness = link?.readiness ?? { kind: 'ready', since: cr.enteredAt };
   switch (readiness.kind) {
     case 'ready': {
+      if (heldAt !== undefined) {
+        const held: Attention = { kind: 'owner_hold', heldAt };
+        return { ...cr, attention: held, since: heldAt, waitsOn: [] };
+      }
       const attention: Attention = { kind: 'draft_ready' };
       return { ...cr, state: 'yours', attention, since: readiness.since, waitsOn: [] };
     }
@@ -109,7 +115,11 @@ export function composeView(input: ViewInput): InFlightLiveView {
   const changeRequests: InFlightChangeRequestItem[] = input.changeRequests.map((cr) => {
     const link = input.links.get(cr.id);
     return {
-      ...raiseDraft(cr, link),
+      ...raiseDraft(
+        cr,
+        link,
+        link === undefined ? undefined : input.ownerHolds?.get(link.workItemId)?.heldAt,
+      ),
       type: 'change_request',
       workItemId: link?.workItemId ?? null,
       position: link?.position ?? null,

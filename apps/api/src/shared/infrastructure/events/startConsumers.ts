@@ -33,6 +33,7 @@ import {
   AGENT_SIGNALS_GROUP,
   BOT_HOOKS_GROUP,
   CONVERSATIONS_GROUP,
+  CR_INTAKE_WORK_ITEMS_GROUP,
   DECISIONS_GROUP,
   DISPATCH_EVENTS_GROUP,
   DISPATCH_GROUP,
@@ -40,6 +41,8 @@ import {
   IN_FLIGHT_EVENTS_GROUP,
   IN_FLIGHT_GROUP,
   NOTIFICATION_GROUP,
+  PRODUCT_WORK_POLICY_EVENTS_GROUP,
+  PRODUCT_WORK_POLICY_GROUP,
   RUN_AUDIT_GROUP,
   RUN_RECORDER_GROUP,
   RUN_RETROSPECTIVES_GROUP,
@@ -102,11 +105,13 @@ export interface StartConsumersArgs {
   // (_plans/mvp-rework/02-base-conversation.md, A5): an intake's work signal becomes a transient
   // `conversation.changed`. Without it, none is told; a page reads its record when it reconnects.
   conversationSignals?: { signal(message: WorkSignalMessage): Promise<void> };
+  intakeWorkItems?: { signal(message: WorkSignalMessage): Promise<void> };
   // The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): `consume` reads a
   // decided proposal and a change request's move off `rogo:events`, `signal` every work-item write
   // off `rogo:work-signals`. Without it, neither group is read; the triage pass still reconciles
   // every linked Development item, later.
   ticketStatus?: IEventConsumer & { signal(message: WorkSignalMessage): Promise<void> };
+  workPolicy?: IEventConsumer & { signal(message: WorkSignalMessage): Promise<void> };
 }
 
 interface ConsumerLoops {
@@ -125,37 +130,77 @@ const NO_LOOPS: ConsumerLoops = {
   },
 };
 
-// The ticket boards' status mirror: its two groups, each on its own client.
-function ticketStatusLoops(
-  ticketStatus: StartConsumersArgs['ticketStatus'],
+function intakeWorkItemLoops(
+  intakeWorkItems: StartConsumersArgs['intakeWorkItems'],
   consumerHostname: string,
   options: { blockMs: number; count: number },
 ): ConsumerLoops {
-  if (ticketStatus === undefined) return NO_LOOPS;
+  if (intakeWorkItems === undefined) return NO_LOOPS;
+  const client = attachRedisLogging(
+    new Redis(env.REDIS_URL, { lazyConnect: false }),
+    'cr_intake_work_items',
+  );
+  const loop = new StreamConsumerLoop(
+    client,
+    WORK_SIGNALS_STREAM,
+    CR_INTAKE_WORK_ITEMS_GROUP,
+    `${consumerHostname}-cr-intake-work-items`,
+    {
+      parse: parseWorkSignal,
+      consumer: { consume: (message) => intakeWorkItems.signal(message) },
+    },
+    options,
+  );
+  return {
+    start: () => {
+      loop.start();
+    },
+    stop: () => loop.stop(),
+    disconnect: () => {
+      client.disconnect();
+    },
+  };
+}
+
+interface PairedGroups {
+  readonly name: string;
+  readonly eventsGroup: string;
+  readonly signalsGroup: string;
+}
+
+// A consumer of both streams: its two groups, each on its own client.
+function pairedLoops(
+  consumer: StartConsumersArgs['ticketStatus'],
+  groups: PairedGroups,
+  consumerHostname: string,
+  options: { blockMs: number; count: number },
+): ConsumerLoops {
+  if (consumer === undefined) return NO_LOOPS;
+  const slug = groups.name.replaceAll('_', '-');
   const eventsClient = attachRedisLogging(
     new Redis(env.REDIS_URL, { lazyConnect: false }),
-    'ticket_status_events',
+    `${groups.name}_events`,
   );
   const signalsClient = attachRedisLogging(
     new Redis(env.REDIS_URL, { lazyConnect: false }),
-    'ticket_status',
+    groups.name,
   );
   const events = new StreamConsumerLoop(
     eventsClient,
     EVENTS_STREAM,
-    TICKET_STATUS_EVENTS_GROUP,
-    `${consumerHostname}-ticket-status-events`,
-    { parse: parseWorkflowEvent, identify: identifyWorkflowEvent, consumer: ticketStatus },
+    groups.eventsGroup,
+    `${consumerHostname}-${slug}-events`,
+    { parse: parseWorkflowEvent, identify: identifyWorkflowEvent, consumer },
     options,
   );
   const signals = new StreamConsumerLoop(
     signalsClient,
     WORK_SIGNALS_STREAM,
-    TICKET_STATUS_GROUP,
-    `${consumerHostname}-ticket-status`,
+    groups.signalsGroup,
+    `${consumerHostname}-${slug}`,
     {
       parse: parseWorkSignal,
-      consumer: { consume: (message) => ticketStatus.signal(message) },
+      consumer: { consume: (message) => consumer.signal(message) },
     },
     options,
   );
@@ -497,10 +542,31 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
           { blockMs, count },
         );
 
-  const ticketStatus = ticketStatusLoops(args.ticketStatus, args.consumerHostname, {
+  const intakeWorkItemLoop = intakeWorkItemLoops(args.intakeWorkItems, args.consumerHostname, {
     blockMs,
     count,
   });
+
+  const ticketStatus = pairedLoops(
+    args.ticketStatus,
+    {
+      name: 'ticket_status',
+      eventsGroup: TICKET_STATUS_EVENTS_GROUP,
+      signalsGroup: TICKET_STATUS_GROUP,
+    },
+    args.consumerHostname,
+    { blockMs, count },
+  );
+  const workPolicy = pairedLoops(
+    args.workPolicy,
+    {
+      name: 'product_work_policy',
+      eventsGroup: PRODUCT_WORK_POLICY_EVENTS_GROUP,
+      signalsGroup: PRODUCT_WORK_POLICY_GROUP,
+    },
+    args.consumerHostname,
+    { blockMs, count },
+  );
 
   fanout.start();
   notifications.start();
@@ -518,7 +584,9 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
   workWatchEvents?.start();
   workWatchSignals?.start();
   conversations?.start();
+  intakeWorkItemLoop.start();
   ticketStatus.start();
+  workPolicy.start();
   log.info({ stream: EVENTS_STREAM }, 'consumers.started');
 
   return {
@@ -541,7 +609,9 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
         workWatchEvents?.stop(),
         workWatchSignals?.stop(),
         conversations?.stop(),
+        intakeWorkItemLoop.stop(),
         ticketStatus.stop(),
+        workPolicy.stop(),
       ]);
       fanoutClient.disconnect();
       notificationClient.disconnect();
@@ -559,7 +629,9 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
       workWatchEventsClient.disconnect();
       workWatchSignalsClient.disconnect();
       conversationsClient.disconnect();
+      intakeWorkItemLoop.disconnect();
       ticketStatus.disconnect();
+      workPolicy.disconnect();
       log.info('consumers.stop.complete');
     },
   };

@@ -496,6 +496,47 @@ describe('/api/cr-intake', () => {
       expect(res.body.error.code).toBe('WORK_ITEM_CHANGED');
       expect((await detail(id)).intake.status).toBe('drafting');
       expect(h.store.changeRequests.size).toBe(0);
+
+      await h.intake.launcher.settled();
+      const revised = await detail(id);
+      expect(revised.intake.status).toBe('submitted');
+      const again = await post(id, 'approve', { version: revised.intake.submittedVersion });
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+    });
+
+    it('a work item changed under a submitted intake sends it back to the analyst at once, and approve then passes', async () => {
+      const item = await createWorkItem();
+      const id = await submittedHeadless(item.id);
+      const launches = h.intake.launcher.launched.length;
+
+      await h.intake.service.workItemChanged(customerId, item.id);
+      expect(h.intake.launcher.launched.length).toBe(launches);
+      expect((await detail(id)).intake.status).toBe('submitted');
+
+      const edit = await request(h.app)
+        .patch(`/api/work-items/${item.id}`)
+        .send({
+          clientId,
+          customerId,
+          kind: 'request',
+          title: 'Show the VAT number on invoices',
+          description: "Every invoice shows the customer's VAT number.",
+          acceptanceCriteria: 'The invoice shows the VAT number\nIt shows on credit notes too',
+          projectIds: [projectId],
+          updatedAt: item.updatedAt,
+        });
+      expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+
+      await h.intake.service.workItemChanged(customerId, item.id);
+      expect(h.intake.launcher.launched.length).toBe(launches + 1);
+      expect(h.intake.launcher.launched.at(-1)?.followUp).toContain('changed since you read it');
+      await h.intake.launcher.settled();
+
+      const revised = await detail(id);
+      expect(revised.intake.status).toBe('submitted');
+      expect(revised.intake.submittedVersion).toBeGreaterThan(1);
+      const res = await post(id, 'approve', { version: revised.intake.submittedVersion });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
     });
   });
 

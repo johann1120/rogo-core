@@ -124,6 +124,8 @@ async function rig(
 ): Promise<Rig> {
   const store = new FakeSubscriptionStore();
   await store.ensure(['claude_code', 'codex', 'grok']);
+  for (const harness of ['claude_code', 'codex', 'grok'] as const)
+    await store.updateSettings(harness, { maxConcurrent: 1 });
   const calls: Rig['calls'] = [];
   const runnerOf = (harness: HarnessId): IHeadlessAgentRunner => ({
     run: (p) => {

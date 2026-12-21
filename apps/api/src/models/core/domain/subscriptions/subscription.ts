@@ -80,7 +80,7 @@ export interface SubscriptionLease {
 // The defaults every new row takes (D1, D8).
 export const DEFAULT_SUBSCRIPTION: SubscriptionSettings = {
   enabled: true,
-  maxConcurrent: 1,
+  maxConcurrent: 6,
   minPercentLeft: 10,
   maxAnalysis: 1,
   planPriceUsdMonthly: null,

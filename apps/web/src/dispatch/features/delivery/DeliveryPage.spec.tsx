@@ -670,7 +670,7 @@ describe('Delivery — baseline inventory migration', () => {
   it('restores the remembered grouping and folds on a new visit', async () => {
     storedList({
       groupBy: 'work_item',
-      folded: { status: ['done'], area: ['done'], work_item: ['done', WI.E7] },
+      folded: { status: ['done'], area: ['done'], work_item: ['done', WI.E7], project: ['done'] },
     });
     fixture();
     const e7 = await screen.findByRole('region', { name: 'E-7 Evidence events from the pipeline' });

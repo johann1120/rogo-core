@@ -51,7 +51,7 @@ export class FakeWorkItemProposalStore implements WorkItemProposalStore {
     return new Date(Date.now() + this.tick);
   }
 
-  async add(proposal: NewProposal): Promise<WorkItemProposal | null> {
+  async add(proposal: NewProposal, signal?: NewSignal | null): Promise<WorkItemProposal | null> {
     const taken = [...this.proposals.values()].some(
       (p) => isProposer(p, proposal.proposer, proposal.customerId) && p.key === proposal.key,
     );
@@ -72,7 +72,7 @@ export class FakeWorkItemProposalStore implements WorkItemProposalStore {
       updatedAt: at,
     };
     this.proposals.set(row.id, row);
-    return { ...row };
+    return this.signalled({ ...row }, signal ?? null);
   }
 
   async get(id: string): Promise<WorkItemProposal | null> {

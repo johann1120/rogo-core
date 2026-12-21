@@ -37,6 +37,8 @@ const partStatusSchema = z.object({
   released: siteReleasedSchema,
   computedAt: z.string(),
   upToDate: z.boolean(),
+  held: z.boolean().optional(),
+  start: z.enum(['you', 'itself']).optional(),
 });
 const partFields = {
   title: z.string(),

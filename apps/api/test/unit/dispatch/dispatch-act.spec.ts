@@ -26,6 +26,7 @@ import {
   pauseOn,
   releaseOn,
   type StopDeps,
+  startRefusal,
 } from '../../../src/dispatch/core/act.js';
 import { DispatchService } from '../../../src/dispatch/core/DispatchService.js';
 import { judgementKeyOf, needsRedo } from '../../../src/dispatch/core/design-currency/landed.js';
@@ -140,6 +141,26 @@ describe('mayStartAlone', () => {
     expect(mayStartAlone(cr, dispatchFacts({ changeRequests: [cr] }))).toBe(true);
   });
 
+  it('never starts a draft the product owner holds, naming the hold, in every release mode', () => {
+    const cr = dcr(1, { declared: ['payments'], workItemId: wiId(1) });
+    const held = dispatchFacts({ changeRequests: [cr], ownerHeld: new Set([wiId(1)]) });
+    expect(mayStartAlone(cr, held)).toBe(false);
+    expect(startRefusal(cr, held)).toEqual({
+      reason: 'it is on hold by the product owner',
+      waitsFor: [],
+    });
+    const degree = {
+      ...held,
+      repositorySettings: new Map([
+        [REPO, { decision: 'degree' as const, stopAfter: 'none' as const, maxImplementing: 1 }],
+      ]),
+    };
+    expect(mayStartAlone(cr, degree)).toBe(false);
+    expect(mayStartAlone(cr, dispatchFacts({ changeRequests: [cr], ownerHeld: new Set() }))).toBe(
+      true,
+    );
+  });
+
   it.each(['waits', 'ended'] as const)('never starts a draft that %s', (readiness) => {
     const cr = dcr(1, { declared: ['payments'], readiness });
     expect(mayStartAlone(cr, dispatchFacts({ changeRequests: [cr] }))).toBe(false);
@@ -208,6 +229,23 @@ describe('actOn', () => {
     startLinked = vi.fn<ActDeps['starter']['startLinked']>((id) =>
       Promise.resolve({ workflowId: `cr-${id}`, correlationId: 'corr' }),
     );
+  });
+
+  it('records the start refused when the product owner put it on hold after the facts were read', async () => {
+    const draft = dcr(1, { declared: ['payments'], workItemId: wiId(1) });
+    startLinked.mockRejectedValueOnce(
+      new StartRefusedError('OWNER_HOLD', 'It is on hold by the product owner.'),
+    );
+    const outcomes = await actOn(dispatchFacts({ changeRequests: [draft] }), null, deps());
+    expect(outcomes).toEqual([
+      {
+        kind: 'start',
+        changeRequestId: crId(1),
+        outcome: 'refused',
+        reason: 'It is on hold by the product owner.',
+      },
+    ]);
+    expect(store.actions).toMatchObject([{ changeRequestId: crId(1), outcome: 'refused' }]);
   });
 
   it('starts each draft that may start alone, longest ready first, and logs each', async () => {

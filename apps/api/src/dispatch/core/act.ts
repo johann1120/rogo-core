@@ -26,6 +26,7 @@ import {
   type DispatchChangeRequest,
   type DispatchFacts,
   isWaiting,
+  ownerHeld,
   releaseClaimed,
   repositorySettingsOf,
   type StartedWork,
@@ -136,6 +137,9 @@ export function startRefusal(
           : `its turn has not come (${cr.readiness})`,
       waitsFor: [],
     };
+  }
+  if (ownerHeld(facts, cr)) {
+    return { reason: 'it is on hold by the product owner', waitsFor: [] };
   }
   const tree = facts.trees.get(cr.ref.repositoryId);
   const gone = tree?.hasCodeMap === true ? cr.declared.filter((id) => !inCodeMap(tree, id)) : [];

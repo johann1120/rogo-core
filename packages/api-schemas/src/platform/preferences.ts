@@ -9,14 +9,19 @@ const deliveryFilters = z.object({
 });
 // Delivery's list (_plans/delivery-list-and-cr-monitor.md, 2.1): how it is grouped, and which
 // sections are folded in each grouping. Done is folded by default in every one.
-export const DELIVERY_GROUP_BYS = ['status', 'area', 'work_item'] as const;
+export const DELIVERY_GROUP_BYS = ['status', 'area', 'work_item', 'project'] as const;
 export type DeliveryGroupBy = (typeof DELIVERY_GROUP_BYS)[number];
 const foldedSections = z.array(z.string()).default(['done']);
 const deliveryList = z.object({
   groupBy: z.enum(DELIVERY_GROUP_BYS).default('status'),
   folded: z
-    .object({ status: foldedSections, area: foldedSections, work_item: foldedSections })
-    .default({ status: ['done'], area: ['done'], work_item: ['done'] }),
+    .object({
+      status: foldedSections,
+      area: foldedSections,
+      work_item: foldedSections,
+      project: foldedSections,
+    })
+    .default({ status: ['done'], area: ['done'], work_item: ['done'], project: ['done'] }),
 });
 const productTree = z.object({
   search: z.string().default(''),

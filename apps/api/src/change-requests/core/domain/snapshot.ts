@@ -296,6 +296,7 @@ export interface CrSnapshot {
   baseVerification?: import('@rogo/api-schemas').CrViewBaseVerification;
   projection: CrStateProjection;
   changeRequest: ChangeRequest;
+  project?: { id: string; name: string };
   workflowDefinition: WorkflowDefinitionRow;
   phaseWorkflowDefinition: WorkflowDefinitionRow;
   // A CR started from a dev seed skipped every step up to and including this

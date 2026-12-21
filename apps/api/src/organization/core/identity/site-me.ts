@@ -20,11 +20,12 @@ interface Held {
 }
 
 export async function siteHolds(view: AccessView, place: Place): Promise<Held> {
-  const [view_, edit, manage, answer] = await Promise.all([
+  const [view_, edit, manage, answer, control] = await Promise.all([
     view.can('work.view', place),
     view.can('work.edit', place),
     view.can('work.manage', place),
     view.can('cr.answer', place),
+    view.can('work.control', place),
   ]);
   let role: SiteRole | null = null;
   if (manage) role = 'product_owner';
@@ -40,6 +41,7 @@ export async function siteHolds(view: AccessView, place: Place): Promise<Held> {
       canTalkToAgent: edit,
       canManageAreas: manage,
       canOrderWork: manage,
+      canControlWork: control,
     },
   };
 }

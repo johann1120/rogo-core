@@ -96,12 +96,13 @@ import {
   gateOfStep,
   gatesWithCycles,
 } from './gateCycleModel';
-import { IntakeOrigin } from './IntakeOrigin';
+import { IntakeOrigin, originKeyOf, useIntakeOrigin } from './IntakeOrigin';
 import { CrKnownFacts } from './KnownFacts';
 import { MergeOrderNote } from './MergeOrderNote';
 import { DoerObligationsTab } from './ObligationLedger';
 import { doerRecordsByType } from './obligationLedgerModel';
 import { snapshotObligationTitles } from './obligationTitles';
+import { CrAbout } from './overview/CrAbout';
 import { CrOverview } from './overview/CrOverview';
 import { openTargetOf } from './overview/facts';
 import { currentParkAt, ParkSuggestion, useParkSuggestion } from './ParkSuggestion';
@@ -151,7 +152,7 @@ interface CrLiveViewProps {
   readonly redoAsk?: RedoAsk | null;
   // The work item it belongs to ("from RQ-22", stage 2 chunk 4d); null when it
   // has none or it could not be read. A CR intake made also names that intake
-  // (4f), which `IntakeOrigin` reads itself.
+  // (4f), which the page reads once for the details fold and the overview.
   readonly workItem?: LinkedWorkItem | null;
 }
 
@@ -310,6 +311,7 @@ export function CrLiveView({
   // The open ticket a session belongs to: never a run's ask (05-asking-the-person).
   const sessionTicket = sessionTicketOf(openTicket);
   const api = useMemo(() => ({ apiUrl, accessToken }), [apiUrl, accessToken]);
+  const intakeOrigin = useIntakeOrigin(api, cr.id, snapshot.changeRequest.metadata);
 
   // Stage 4: the redo requests (the history, the kept head's ref), the redo
   // dialog every Redo on the page opens, and the Dispatcher's word on this
@@ -558,6 +560,15 @@ export function CrLiveView({
             <header className="flex shrink-0 flex-col gap-1" data-testid="cr-header">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-mono text-xs text-muted-foreground">CR-{cr.crNumber}</span>
+                {snapshot.project !== undefined && (
+                  <Pill
+                    className="bg-muted text-foreground"
+                    data-testid="cr-project"
+                    title="Project"
+                  >
+                    {snapshot.project.name}
+                  </Pill>
+                )}
                 {/* A 32rem basis, not 0: when the title and the controls do not fit one line,
                     the controls wrap below and the title keeps the width — with a 0 basis the
                     title gave way instead and stacked one word per line. */}
@@ -736,12 +747,7 @@ export function CrLiveView({
               intake made, that intake and what the analyst understood (4f) —
               then the branch line. */}
               <div hidden={!detailsOpen} className="flex flex-col gap-1" data-testid="cr-fold">
-                <IntakeOrigin
-                  api={{ apiUrl, accessToken }}
-                  changeRequestId={cr.id}
-                  metadata={snapshot.changeRequest.metadata}
-                  workItem={workItem}
-                />
+                <IntakeOrigin origin={intakeOrigin} workItem={workItem} />
                 <div
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
                   data-testid="cr-secondary"
@@ -872,7 +878,19 @@ export function CrLiveView({
 
               {/* The overview (activity-view-rework 6.3): the whole row, in
             place of the step view and the detail panel. */}
-              {view === 'overview' && <CrOverview snapshot={state} onOpenStep={openRunStep} />}
+              {view === 'overview' && (
+                <CrOverview
+                  snapshot={state}
+                  onOpenStep={openRunStep}
+                  about={
+                    <CrAbout
+                      origin={intakeOrigin}
+                      originKey={originKeyOf(snapshot.changeRequest.metadata)}
+                      workItem={workItem}
+                    />
+                  }
+                />
+              )}
 
               {/* The detail panel and the plan, one column, in every step view: the
             plan is not a property of the Steps view, so it does not come and

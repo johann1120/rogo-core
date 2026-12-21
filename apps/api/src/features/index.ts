@@ -67,6 +67,7 @@ import { systemStatusRouter } from '../platform/features/system-status/system-st
 import { triageRouter } from '../platform/features/triage/triage.routes.js';
 import { productRouter } from '../product/features/product/product.routes.js';
 import { siteProductRouter } from '../product/features/product/site.routes.js';
+import { siteControlsRouter } from '../product/features/product/site-controls.routes.js';
 import { siteWritesRouter } from '../product/features/product/site-writes.routes.js';
 import { botHooksRouter } from '../run-insights/features/bot-hooks/bot-hooks.routes.js';
 import { botToolsRouter } from '../run-insights/features/bot-tools/mcp.routes.js';
@@ -97,6 +98,7 @@ export function buildSiteRouter(): ExpressRouter {
   mountPeople(router, SITE_PREFIX, siteConversationsRouter);
   mountPeople(router, SITE_PREFIX, siteProductRouter);
   mountPeople(router, SITE_PREFIX, siteWritesRouter);
+  mountPeople(router, SITE_PREFIX, siteControlsRouter);
   return router;
 }
 

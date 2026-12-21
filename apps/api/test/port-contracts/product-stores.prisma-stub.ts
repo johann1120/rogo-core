@@ -42,6 +42,8 @@ const MODELS = [
   'productTicketWorkLink',
   'productTicketPreview',
   'productTicketTriageFailure',
+  'productWorkPolicy',
+  'productRequestHold',
 ] as const;
 function fieldValue(row: Row, key: string): unknown {
   return Object.entries(row).find(([name]) => name === key)?.[1];
@@ -100,7 +102,9 @@ function matches(row: Row, where: Row = {}): boolean {
       key === 'customerId_repositoryId_planPath_digest' ||
       key === 'customerId_provider_ticketsBoardId' ||
       key === 'connectionId_key' ||
-      key === 'connectionId_ticketId'
+      key === 'connectionId_ticketId' ||
+      key === 'customerId_productId' ||
+      key === 'customerId_requestId'
     )
       return matches(row, value as Row);
     if (

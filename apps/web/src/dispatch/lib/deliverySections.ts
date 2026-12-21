@@ -9,6 +9,8 @@
 //   in the order of their oldest row.
 // - Work item: the work item a row belongs to, named by its number and title; a ready work item
 //   under its own; none under "No work item". Sections in the order of their oldest row.
+// - Project: a change request's repository's project, else its work item's first project; a draft
+//   work item under its first project; none under "No project". Sections by name.
 // - In Area and Work item, draft work items go under "No work item", finished work under Done.
 //
 // Done is a section in every grouping, and always last: it is the one switch for finished work
@@ -45,6 +47,7 @@ export interface DeliverySection {
 export const DONE_SECTION = 'done';
 export const NO_AREA = 'no-area';
 export const NO_WORK_ITEM = 'no-work-item';
+export const NO_PROJECT = 'no-project';
 
 const STATUS_SECTIONS = [
   { key: 'needs_you', label: 'Needs you' },
@@ -56,7 +59,8 @@ export interface SectionInput {
   readonly items: readonly DeliveryItem[];
   readonly drafts: readonly ProductWorkSummary[];
   readonly groupBy: DeliveryGroupBy;
-  readonly view: Pick<InFlightView, 'workItems'>;
+  readonly view: Pick<InFlightView, 'workItems'> &
+    Partial<Pick<InFlightView, 'repositories' | 'projects'>>;
   readonly functionalAreas: readonly RepositoryFunctionalAreas[];
 }
 
@@ -109,6 +113,68 @@ function workItemOf(
     return { key: item.workItemId, label: `${item.displayNumber} ${item.title}` };
   }
   return null;
+}
+
+function projectOf(
+  item: DeliveryItem,
+  view: SectionInput['view'],
+): { key: string; label: string } | null {
+  const projectId =
+    item.type === 'change_request'
+      ? view.repositories?.[item.repositoryId]?.projectId
+      : view.workItems[item.workItemId]?.projectIds[0];
+  if (projectId === undefined) return null;
+  return {
+    key: projectId,
+    label: new Map(Object.entries(view.projects ?? {})).get(projectId)?.name ?? projectId,
+  };
+}
+
+function byProject(input: SectionInput): DeliverySection[] {
+  const named = new Map<string, { label: string; rows: SectionRow[]; oldest: number }>();
+  const unnamed: SectionRow[] = [];
+  const add = (section: { key: string; label: string }, row: SectionRow, at: number): void => {
+    const entry = named.get(section.key) ?? {
+      label: section.label,
+      rows: [],
+      oldest: Number.POSITIVE_INFINITY,
+    };
+    entry.rows.push(row);
+    entry.oldest = Math.min(entry.oldest, at);
+    named.set(section.key, entry);
+  };
+  for (const item of input.items) {
+    if (finished(item)) continue;
+    const section = projectOf(item, input.view);
+    if (section === null) unnamed.push({ kind: 'item', item });
+    else add(section, { kind: 'item', item }, startedMs(item));
+  }
+  for (const draft of input.drafts) {
+    const project = draft.projects[0];
+    if (project === undefined) unnamed.push({ kind: 'draft', draft });
+    else
+      add(
+        { key: project.id, label: project.name },
+        { kind: 'draft', draft },
+        Number.POSITIVE_INFINITY,
+      );
+  }
+  const ordered = [...named.entries()]
+    .toSorted(([, a], [, b]) => a.label.localeCompare(b.label))
+    .map(
+      ([key, { label, rows }]): DeliverySection => ({
+        key,
+        label,
+        rows,
+        stepIns: false,
+        drafts: false,
+      }),
+    );
+  return [
+    ...ordered,
+    { key: NO_PROJECT, label: 'No project', rows: unnamed, stepIns: false, drafts: true },
+    doneSection(input.items),
+  ];
 }
 
 function doneSection(items: readonly DeliveryItem[]): DeliverySection {
@@ -201,6 +267,9 @@ export function deliverySections(input: SectionInput): DeliverySection[] {
         key: NO_WORK_ITEM,
         label: 'No work item',
       });
+    }
+    case 'project': {
+      return byProject(input);
     }
   }
 }

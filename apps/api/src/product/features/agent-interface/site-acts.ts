@@ -1,13 +1,18 @@
 import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
+import type { SiteControlName } from '@rogo/site-api';
+import type { z } from 'zod';
 import { siteProductAccess } from '../../../organization/core/ports/SiteCallers.port.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import type { Permission } from '../../../shared/core/domain/permission.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   getAttachments,
   inConversation,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
+import { ControlRefused, getRequestControls } from '../../core/site/request-controls.js';
 import type { SiteWorkPlace } from '../../core/site/site-requests.js';
+import { getSiteWorkProposals } from '../../core/site/site-work-proposals.js';
 import {
   getSiteWrites,
   type SiteFileTarget,
@@ -22,12 +27,13 @@ async function siteWriterOf(
   caller: ToolCaller,
   customerId: string,
   productId: string,
+  permission: Permission = 'work.edit',
 ): Promise<{ place: SiteWorkPlace; writer: SiteWriter }> {
   const sub = personOf(caller);
   const subject = parseSiteSubject(sub);
   if (!subject) throw unavailable();
   const site = { id: subject.siteId, customerId };
-  const scope = await siteProductAccess(sub, site, productId, 'work.edit');
+  const scope = await siteProductAccess(sub, site, productId, permission);
   if (scope.status !== 200) throw unavailable();
   return {
     place: scope.place,
@@ -71,8 +77,104 @@ function withoutOperation(args: Record<string, unknown>): Record<string, unknown
   return Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'opId'));
 }
 
+async function controlled<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof ControlRefused)) throw error;
+    if (error.reason === 'not_found') throw unavailable();
+    if (error.reason === 'stale_version')
+      throw new HttpError(409, 'STALE', 'It changed since this was proposed. Read it again.');
+    throw new HttpError(400, 'NOT_OFFERED', error.message);
+  }
+}
+
+const INVERSE = new Map<SiteControlName, SiteControlName>([
+  ['hold', 'resume'],
+  ['resume', 'hold'],
+]);
+
+type ControlArgs = z.output<typeof inputs.site_request_start>;
+
+function controlAct(name: SiteControlName) {
+  return act(
+    `site_request_${name}`,
+    inputs[`site_request_${name}`],
+    async (caller, args: ControlArgs) => {
+      const { place, writer } = await siteWriterOf(
+        caller,
+        args.customerId,
+        args.productId,
+        'work.control',
+      );
+      const done = await controlled(() =>
+        getRequestControls().act(place, writer, args.requestId, name, {
+          opId: args.opId,
+          version: args.version,
+        }),
+      );
+      const result = { act: done.act, done: done.done };
+      const inverse = INVERSE.get(name);
+      if (inverse === undefined) return result;
+      return reversible(result, `site_request_${inverse}`, {
+        customerId: args.customerId,
+        productId: args.productId,
+        requestId: args.requestId,
+        version: done.controls.version,
+        ...(args.destination !== undefined && { destination: args.destination }),
+      });
+    },
+    (args) => ({ kind: 'work_item', id: args.requestId }),
+  );
+}
+
+function proposalSubject(args: { productId: string }) {
+  return { kind: 'product' as const, id: args.productId };
+}
+
 export function siteActs() {
   return [
+    ...(['start', 'hold', 'resume', 'cancel', 'release'] as const).map((name) => controlAct(name)),
+    act(
+      'site_proposal_accept',
+      inputs.site_proposal_accept,
+      async (caller, args) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          'work.control',
+        );
+        const accepted = await controlled(() =>
+          getSiteWorkProposals().accept(place, writer, args.proposalId, {
+            opId: args.opId,
+            ...(args.projectId !== undefined && { projectId: args.projectId }),
+          }),
+        );
+        return { status: accepted.status, workItem: accepted.workItem };
+      },
+      proposalSubject,
+    ),
+    act(
+      'site_proposal_decline',
+      inputs.site_proposal_decline,
+      async (caller, args) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          'work.control',
+        );
+        const declined = await controlled(() =>
+          getSiteWorkProposals().decline(place, writer, args.proposalId, {
+            opId: args.opId,
+            ...(args.reason !== undefined && { reason: args.reason }),
+          }),
+        );
+        return { status: declined.status };
+      },
+      proposalSubject,
+    ),
     act(
       'site_file_attach',
       inputs.site_file_attach,

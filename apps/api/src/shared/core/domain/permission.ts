@@ -2,6 +2,7 @@ export const PERMISSIONS = [
   'work.view',
   'work.edit',
   'work.manage',
+  'work.control',
   'cr.answer',
   'cr.view',
   'cr.process',
@@ -24,13 +25,13 @@ export type Role = (typeof ROLES)[number];
 
 const VIEWER: readonly Permission[] = ['work.view', 'cr.view'];
 const REQUESTER: readonly Permission[] = [...VIEWER, 'work.edit', 'cr.answer'];
-const ENGINEER: readonly Permission[] = [...REQUESTER, 'cr.process', 'cr.approve'];
+const ENGINEER: readonly Permission[] = [...REQUESTER, 'work.control', 'cr.process', 'cr.approve'];
 const ADMIN: readonly Permission[] = [...ENGINEER, 'customer.admin'];
 
 const HOLDS: ReadonlyMap<Role, ReadonlySet<Permission>> = new Map<Role, ReadonlySet<Permission>>([
   ['viewer', new Set(VIEWER)],
   ['requester', new Set(REQUESTER)],
-  ['product_owner', new Set<Permission>([...REQUESTER, 'work.manage'])],
+  ['product_owner', new Set<Permission>([...REQUESTER, 'work.manage', 'work.control'])],
   ['engineer', new Set(ENGINEER)],
   ['admin', new Set(ADMIN)],
   ['super_admin', new Set(PERMISSIONS)],

@@ -86,6 +86,23 @@ describe('TicketTriageService.pass', () => {
     expect((await h.store.get(h.connection.id, '502'))?.questionRounds).toHaveLength(1);
   });
 
+  it('leaves a new ticket alone until it has gone unchanged for the wait after edit', async () => {
+    const h = await triageHarness({ waitAfterEditMinutes: 10 });
+    const at = h.clock.at.getTime();
+    h.boards.addTicket({ id: '501', name: 'Export fails', createdAt: AFTER });
+    h.boards.addTicket({ id: '502', name: 'Export again', createdAt: AFTER });
+    h.boards.ticketUpdatedAt.set('501', new Date(at - 11 * 60_000));
+    h.boards.ticketUpdatedAt.set('502', new Date(at - 3 * 60_000));
+    h.judge.answerFor('501', validNew());
+    h.judge.answerFor('502', validNew());
+
+    expect((await h.pass()).tickets).toEqual([{ ticketId: '501', outcome: 'triaged' }]);
+    expect(await h.store.get(h.connection.id, '502')).toBeNull();
+
+    h.advance(8 * 60_000);
+    expect((await h.pass()).tickets).toEqual([{ ticketId: '502', outcome: 'triaged' }]);
+  });
+
   it('persists the operations before the first write and sets the Triage column last', async () => {
     const h = await triageHarness();
     h.boards.addTicket({ id: '501', createdAt: AFTER });

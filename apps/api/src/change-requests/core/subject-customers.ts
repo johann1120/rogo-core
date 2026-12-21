@@ -22,6 +22,11 @@ async function placeOfTicket(ticketId: string): Promise<Place | null> {
   return ticket === null ? null : placeOfChangeRequest(ticket.changeRequestId);
 }
 
+export async function ticketActivityOf(ticketId: string): Promise<string | null> {
+  const ticket = await getInteractiveTicketService().findById(ticketId);
+  return ticket?.activityType ?? null;
+}
+
 // A next-actions subject (`<type>:<id>`): its owning change request's customer, as its
 // registration names the change request; none for a subject no change request owns.
 async function placeOfSubject(key: string): Promise<Place | null> {

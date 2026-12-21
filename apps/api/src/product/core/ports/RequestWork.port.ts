@@ -1,0 +1,34 @@
+export type ChangeLifecycle =
+  | 'draft'
+  | 'running'
+  | 'paused'
+  | 'waiting'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface MemberChange {
+  readonly id: string;
+  readonly lifecycle: ChangeLifecycle;
+  readonly built: boolean;
+  readonly reviewTicketId: string | null;
+  readonly reviewOpenedAt: Date | null;
+  readonly preview: string | null;
+}
+
+export interface MemberChanges {
+  ofWorkItem(customerId: string, workItemId: string): Promise<MemberChange[]>;
+}
+
+export type ChangeActOutcome =
+  | { readonly done: true }
+  | { readonly done: false; readonly reason: string };
+
+export interface ChangeControls {
+  start(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  pause(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  resume(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  cancel(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  cancelDraft(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  release(changeRequestId: string, ticketId: string, by: string): Promise<ChangeActOutcome>;
+}

@@ -46,6 +46,7 @@ const NOT_MINE = new Map<Attention['kind'], string>([
   ['paused_long', "it is paused — a person's pause, or the Dispatcher's (next_to_run's)"],
   ['draft_ready', "it is a draft: starting it is next_to_run's"],
   ['after_ended', "it is a draft: starting it is next_to_run's"],
+  ['owner_hold', 'the product owner put it on hold: they resume it from the site'],
 ]);
 
 // The provider error classes that mean the provider or subscription is down, not a hiccup: a

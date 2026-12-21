@@ -39,6 +39,11 @@ import {
 import { TicketBoardAdminService } from '../../src/product/core/tickets/TicketBoardAdminService.js';
 import { TicketStatusMirror } from '../../src/product/core/tickets/TicketStatusMirror.js';
 import { TicketTriagePreview } from '../../src/product/core/tickets/TicketTriagePreview.js';
+import {
+  registerTicketProposalFacts,
+  resetTicketProposalFacts,
+  TicketProposalFacts,
+} from '../../src/product/core/tickets/ticket-proposal-facts.js';
 import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import { FakeSweepCursors } from '../../src/shared/core/ports/__fakes__/FakeSweepCursors.js';
 import { FakeSweepLeases } from '../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
@@ -73,6 +78,13 @@ export function testTicketBoards(org: IOrgDirectory, systems: ISystemStore) {
   const leases = new FakeSweepLeases();
   const previews = new FakeTicketPreviews();
   const links = new FakeTicketWorkLinks();
+  registerTicketProposalFacts(
+    new TicketProposalFacts({
+      links: () => links,
+      triage: () => triage,
+      connections: () => connections,
+    }),
+  );
   const common = {
     connections,
     boards,
@@ -100,6 +112,7 @@ export function testTicketBoards(org: IOrgDirectory, systems: ISystemStore) {
         summaryMaxLength: () => Promise.resolve(80),
         reminderDays: () => Promise.resolve(3),
         maxAttempts: () => Promise.resolve(3),
+        waitAfterEditMinutes: () => Promise.resolve(0),
         log: (entry) => {
           events.push(entry);
         },
@@ -132,4 +145,5 @@ export function resetTestTicketBoards(): void {
   resetTicketTriageStore();
   resetTicketTriageJudge();
   resetTicketBoardAdmin();
+  resetTicketProposalFacts();
 }

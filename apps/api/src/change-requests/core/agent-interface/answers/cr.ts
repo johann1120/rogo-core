@@ -81,6 +81,9 @@ export function causeWords(cause: CrCause | null, facts: CrFacts): string {
     case 'cannot_replay': {
       return `its workflow cannot replay at ${at}`;
     }
+    case 'owner_hold': {
+      return `on hold by the product owner since ${cause.identity.heldAt}`;
+    }
     case 'after_ended': {
       return `waits on ${String(cause.identity.ended.length)} ended predecessor(s)`;
     }

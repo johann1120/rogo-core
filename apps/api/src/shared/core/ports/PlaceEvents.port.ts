@@ -5,6 +5,7 @@ export interface PlaceEvent {
   productId: string | null;
   projectIds: readonly string[] | null;
   personId?: string;
+  permission?: 'work.control';
   event: SiteEvent;
 }
 

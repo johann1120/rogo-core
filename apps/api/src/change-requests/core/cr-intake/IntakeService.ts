@@ -906,11 +906,9 @@ export class IntakeService {
       );
     }
     if (workItemDigest(workItem) !== intake.workItemDigest) {
+      await this.recordReading(intake, workItem, intake.kind);
       await store.setStatus(intake.id, 'drafting', { from: ['approving'] });
-      await this.runAgain(
-        intake,
-        `${workItem.displayNumber} changed since you read it (its text, its "Done when" lines or its repositories). Read it again, revise the proposal and submit again.`,
-      );
+      await this.runAgain(intake, workItemChangedText(workItem.displayNumber));
       throw new IntakeRefusedError(
         'WORK_ITEM_CHANGED',
         `${workItem.displayNumber} changed since the intake read it`,
@@ -1208,18 +1206,7 @@ export class IntakeService {
         `${workItem.displayNumber} is not an Epic yet`,
       );
     }
-    const newRepositories = workItem.repositories.filter((r) => intake.pinned[r.id] === undefined);
-    const pins = await getIntakeCheckouts().pin(
-      newRepositories.map((r) => ({ repositoryId: r.id })),
-    );
-    await store.rereadWorkItem(id, {
-      workItemRef: workItem.displayNumber,
-      kind: 'epic',
-      doneWhen: workItem.doneWhen,
-      workItemVersion: new Date(workItem.updatedAt),
-      workItemDigest: workItemDigest(workItem),
-      pinned: { ...intake.pinned, ...Object.fromEntries(pins.map((p) => [p.repositoryId, p.sha])) },
-    });
+    const newRepositories = await this.recordReading(intake, workItem, 'epic');
     await store.setStatus(id, 'drafting');
     const next = await this.require(id);
     await getIntakeCheckouts().prepare(
@@ -1479,6 +1466,49 @@ export class IntakeService {
     return intake;
   }
 
+  async workItemChanged(customerId: string, workItemId: string): Promise<void> {
+    const store = getIntakeStore();
+    const intakes = await store.forWorkItem(workItemId);
+    const intake = intakes[0];
+    if (intake?.customerId !== customerId) return;
+    if (!isOpenIntakeStatus(intake.status) || intake.status === 'approving') return;
+    if (intake.status === 'asking' && intake.mode !== 'auto_session') return;
+    const workItem = await getWorkItemReader().get(customerId, workItemId);
+    if (workItem === null || workItem.status === 'done' || workItem.status === 'canceled') return;
+    if (workItemDigest(workItem) === intake.workItemDigest) return;
+    if (intake.status === 'submitted') {
+      const moved = await store.setStatus(intake.id, 'drafting', { from: ['submitted'] });
+      if (moved === null) return;
+    }
+    await this.recordReading(intake, workItem, intake.kind);
+    this.options.logInfo?.('cr_intake.work_item_changed', {
+      intakeId: intake.id,
+      workItemId,
+      from: intake.status,
+    });
+    await this.runAgain(intake, workItemChangedText(workItem.displayNumber));
+  }
+
+  private async recordReading(
+    intake: Intake,
+    workItem: WorkItemForIntake,
+    kind: Intake['kind'],
+  ): Promise<WorkItemForIntake['repositories']> {
+    const newRepositories = workItem.repositories.filter((r) => intake.pinned[r.id] === undefined);
+    const pins = await getIntakeCheckouts().pin(
+      newRepositories.map((r) => ({ repositoryId: r.id })),
+    );
+    await getIntakeStore().rereadWorkItem(intake.id, {
+      workItemRef: workItem.displayNumber,
+      kind,
+      doneWhen: workItem.doneWhen,
+      workItemVersion: new Date(workItem.updatedAt),
+      workItemDigest: workItemDigest(workItem),
+      pinned: { ...intake.pinned, ...Object.fromEntries(pins.map((p) => [p.repositoryId, p.sha])) },
+    });
+    return newRepositories;
+  }
+
   private async readWorkItem(intake: Intake): Promise<WorkItemForIntake> {
     const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId);
     if (workItem === null) {
@@ -1609,6 +1639,10 @@ function planWithIds(
 }
 
 let _service: IntakeService | undefined;
+
+function workItemChangedText(displayNumber: string): string {
+  return `${displayNumber} changed since you read it (its text, its "Done when" lines, its repositories, its files or its proposed approach). Read it again. If your proposal still holds, submit it again unchanged; otherwise revise it and submit.`;
+}
 
 export function registerIntakeService(service: IntakeService): void {
   _service = service;

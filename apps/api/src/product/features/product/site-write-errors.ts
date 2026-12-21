@@ -10,6 +10,7 @@ import {
   WorkItemOperationMismatch,
   WorkItemProblemsError,
 } from '../../../work-tracking/core/ports/WorkItemCreator.port.js';
+import { ControlRefused } from '../../core/site/request-controls.js';
 import { SiteWriteRefused } from '../../core/site/site-writes.js';
 import { ProductError } from '../../core/subjects/errors.js';
 
@@ -56,11 +57,22 @@ function productRefusal(error: ProductError): SiteError {
   return invalid(PRODUCT_REASONS.get(error.code), error);
 }
 
+function writeRefusal(error: SiteWriteRefused): SiteError {
+  if (error.code === 'NOT_FOUND')
+    return new SiteError('NOT_FOUND', undefined, {}, { cause: error });
+  return invalid(error.reason, error);
+}
+
+function controlRefusal(error: ControlRefused): SiteError {
+  if (error.reason === 'not_found')
+    return new SiteError('NOT_FOUND', undefined, {}, { cause: error });
+  const message = error.reason === 'not_offered' ? error.message : undefined;
+  return new SiteError('INVALID', message, { reason: error.reason }, { cause: error });
+}
+
 export function siteWriteErrorOf(error: unknown): unknown {
-  if (error instanceof SiteWriteRefused)
-    return error.code === 'NOT_FOUND'
-      ? new SiteError('NOT_FOUND', undefined, {}, { cause: error })
-      : invalid(error.reason, error);
+  if (error instanceof ControlRefused) return controlRefusal(error);
+  if (error instanceof SiteWriteRefused) return writeRefusal(error);
   if (error instanceof RequestWriteRefused)
     return invalid(REQUEST_REASONS.get(error.refusal), error);
   if (error instanceof AttachmentRefusedError)

@@ -55,6 +55,7 @@ export interface ProductProgressDeps {
   releases: () => CustomerReleaseAnswers;
   changedAreas: (changeRequestIds: string[]) => Promise<Map<string, ChangedAreas>>;
   repositories: (customerId: string) => Promise<readonly { id: string; projectId: string }[]>;
+  verdictOf?: (customerId: string, intakeId: string) => Promise<string | null>;
   now?: () => Date;
   warn?: (message: string, fields: Record<string, unknown>) => void;
 }
@@ -79,6 +80,7 @@ const STATION_SENTENCES: ReadonlyMap<StationId, string> = new Map<StationId, str
 interface Live {
   items: Map<string, InFlightChangeRequestItem>;
   intakes: Map<string, InFlightIntakeItem>;
+  startable: Set<string>;
   holding: boolean;
   unreadable: ReadonlySet<string>;
 }
@@ -94,6 +96,7 @@ interface Place {
   waiting: boolean;
   changedAt: string;
   sentence: string;
+  start?: 'you' | 'itself';
 }
 
 function liveOf(snapshot: InFlightSnapshot): Live {
@@ -106,6 +109,7 @@ function liveOf(snapshot: InFlightSnapshot): Live {
   return {
     items,
     intakes,
+    startable: new Set(),
     holding: snapshot.holding,
     unreadable: new Set(snapshot.unreadable),
   };
@@ -163,12 +167,37 @@ function placeOfChange(item: InFlightChangeRequestItem, title: string): Place {
   return { ...place, waiting: WAITING.has(item.state) };
 }
 
-function placeOfIntake(item: InFlightIntakeItem): Place {
+const START_SENTENCES: Readonly<Record<'manual' | 'auto', string>> = {
+  manual: 'Waiting for you to start it.',
+  auto: 'Starts by itself.',
+};
+
+function placeOfIntake(item: InFlightIntakeItem, start: 'manual' | 'auto' | undefined): Place {
+  if (start !== undefined)
+    return {
+      station: 'intake',
+      waiting: false,
+      changedAt: item.since,
+      sentence: start === 'auto' ? START_SENTENCES.auto : START_SENTENCES.manual,
+      start: start === 'auto' ? 'itself' : 'you',
+    };
   return {
     station: 'intake',
     waiting: item.state === 'yours',
     changedAt: item.since,
     sentence: STATION_SENTENCES.get('intake') ?? '',
+  };
+}
+
+function onHold(status: SiteStatus, held: ProgressPart['held']): SiteStatus {
+  if (held === undefined || status.bucket === 'done') return status;
+  return {
+    ...status,
+    label: 'On hold',
+    held: true,
+    waitingOn: null,
+    sentence: `On hold by ${held.by}.`,
+    changedAt: held.at,
   };
 }
 
@@ -268,7 +297,7 @@ function stationsOf(change: Change, title: string): SiteWorkflowStation[] {
 }
 
 type Placed = Pick<SiteStatus, 'bucket' | 'label' | 'station' | 'sentence' | 'stations'> &
-  Partial<Pick<SiteStatus, 'waitingOn' | 'changedAt'>>;
+  Partial<Pick<SiteStatus, 'waitingOn' | 'changedAt' | 'start'>>;
 
 const DELIVERY_WAIT = {
   label: WITH_DELIVERY,
@@ -291,13 +320,14 @@ const NEEDS_YOU: Pick<SiteStatus, 'label' | 'waitingOn' | 'sentence'> = {
 
 function atPlace(place: Place): Placed {
   return {
-    bucket: 'in_flight',
+    bucket: place.station === 'intake' ? 'not_started' : 'in_flight',
     label: place.waiting ? WITH_DELIVERY : stationName(place.station),
     station: place.station,
     waitingOn: place.waiting ? 'delivery' : null,
     changedAt: place.changedAt,
     sentence: place.waiting ? WITH_THE_TEAM.sentence : place.sentence,
     stations: statesAt(place.station, 'ahead'),
+    ...(place.start !== undefined && { start: place.start }),
   };
 }
 
@@ -401,6 +431,31 @@ export class ProductProgress implements RequestProgress {
     );
   }
 
+  private async startable(
+    customerId: string,
+    live: Live,
+    open: readonly ProgressPart[],
+  ): Promise<void> {
+    const { verdictOf } = this.deps;
+    if (verdictOf === undefined) return;
+    const submitted = open.flatMap((request) => {
+      const intake = live.intakes.get(request.id);
+      return request.start !== undefined && intake?.status === 'submitted' ? [intake.id] : [];
+    });
+    const verdicts = await Promise.all(
+      submitted.map((id) =>
+        verdictOf(customerId, id).then(
+          (verdict) => [id, verdict] as const,
+          (error: unknown) => {
+            this.deps.warn?.('product_progress.verdict_unavailable', { err: error, customerId });
+            return [id, null] as const;
+          },
+        ),
+      ),
+    );
+    for (const [id, verdict] of verdicts) if (verdict === 'proceed') live.startable.add(id);
+  }
+
   private async histories(ids: readonly string[]): Promise<Map<string, ChangeHistory> | null> {
     if (ids.length === 0) return new Map();
     return this.deps
@@ -492,7 +547,7 @@ export class ProductProgress implements RequestProgress {
             stations: statesAt(null, 'ahead'),
             upToDate: false,
           }
-        : this.open(request, live, histories, base);
+        : onHold(this.open(request, live, histories, base), request.held);
     if (!request.question) return status;
     return { ...status, ...(request.question === 'you' ? NEEDS_YOU : DELIVERY_WAIT) };
   }
@@ -513,7 +568,9 @@ export class ProductProgress implements RequestProgress {
       ...recorded.map((activity) =>
         placeOfActivity(activity, request.title, activity.startedAt ?? request.changedAt),
       ),
-      ...(intake ? [placeOfIntake(intake)] : []),
+      ...(intake
+        ? [placeOfIntake(intake, live.startable.has(intake.id) ? request.start : undefined)]
+        : []),
     ];
     const unknown = absent.some((id) => live.unreadable.has(id) || !histories?.has(id));
     const upToDate = !unknown && !live.holding && recorded.length === 0;
@@ -537,6 +594,7 @@ export class ProductProgress implements RequestProgress {
       (request) => request.state !== 'done' && request.state !== 'canceled',
     );
     const live = open.length > 0 ? await this.live(customerId) : null;
+    if (live !== null) await this.startable(customerId, live, open);
     const absent = open.flatMap((request) =>
       request.changeRequestIds.filter((id) => !live?.items.has(id)),
     );
@@ -557,9 +615,12 @@ export class ProductProgress implements RequestProgress {
         );
         return [
           request.id,
-          overall(
-            parts.map((part) => partView(part, parts, status(part))),
-            released,
+          onHold(
+            overall(
+              parts.map((part) => partView(part, parts, status(part))),
+              released,
+            ),
+            request.held,
           ),
         ] as const;
       }),

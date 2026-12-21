@@ -46,7 +46,9 @@ Connect refuses an unverified pair or missing labels. Discovery supplies the ava
 ## What happens during a pass
 
 A pass resumes unfinished operations and follows open questions before reading new
-leaf tickets created after `triageFrom` with blank or Not Started Status, oldest first. A stored ticket never starts over.
+leaf tickets created after `triageFrom` with blank or Not Started Status, oldest first. A new
+ticket waits until it has gone unchanged for `product-tickets.waitAfterEditMinutes` (default 10,
+zero takes it at the next pass), so a person still writing it is not triaged mid-edit. A stored ticket never starts over.
 The judge reads the conversation, ticket fields, modules, open items and registered
 repositories' functional areas. Likely code is a hypothesis.
 
@@ -65,7 +67,23 @@ repositories' functional areas. Likely code is a hypothesis.
   characters), save a short name and prepend the original to the current Detail in one write.
   An intervening Summary edit requires a fresh plan. Then change links by delta, fill blank
   Modules, Product and Severity where known, and set Triaged or Duplicate only while eligible. Preserve human edits. After Status, propose only new code changes in a module
-  Rogo builds. A person accepts on Work item proposals. A decline is final.
+  Rogo builds. The product owner accepts or declines on the site, under Proposed (a Core person
+  can still use Work item proposals). A decline is final.
+
+## Accepting proposals
+
+The site lists the product's proposals for its product owner with the ticket's name, link and
+module and a short summary, never the proposal's description. Accept files the work in the
+proposed project or another project of the product; the request's intake then runs and waits for
+Start, or starts by itself under `start: auto`. A filing that failed is offered again as "Try
+filing again".
+
+With the product's `accept` set to Automatic, a new proposal for one of the product's projects is
+accepted as the person who turned it on, while they still control the product's work. Proposals
+already waiting when it was turned on stay with a person. A failed accept stays pending and the
+policy sweep tries again. An automatic accept is an ordinary accept on Monday: the mirror posts
+the Rogo link on the Development item once the work is filed and moves its Status with the work.
+Only the site marks it as accepted by policy.
 
 The version 1 Done rule requires at least one linked Development item besides the
 catch-all. Every such item must have the mapped Done label. Missing and Canceled items

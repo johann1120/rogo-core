@@ -417,6 +417,7 @@ export class PrismaCrSnapshotService implements ICrSnapshotService {
     return {
       projection: view.projection,
       changeRequest: mapChangeRequest(cr),
+      project: { id: project.id, name: project.name },
       workflowDefinition: crDef,
       phaseWorkflowDefinition: phaseDef,
       seededThroughStepIndex,

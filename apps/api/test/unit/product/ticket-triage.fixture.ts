@@ -43,7 +43,12 @@ export function validNew(over: Record<string, unknown> = {}) {
 }
 
 export async function triageHarness(
-  options: { reminderDays?: number; maxJudged?: number; failedLabel?: string } = {},
+  options: {
+    reminderDays?: number;
+    maxJudged?: number;
+    failedLabel?: string;
+    waitAfterEditMinutes?: number;
+  } = {},
 ) {
   const ids = {
     client: randomUUID(),
@@ -181,6 +186,7 @@ export async function triageHarness(
     max: 10,
     reminderDays: options.reminderDays ?? 3,
     maxAttempts: 3,
+    waitAfterEditMinutes: options.waitAfterEditMinutes ?? 0,
   };
   const links = new FakeTicketWorkLinks();
   const scope = { directory, work };
@@ -214,6 +220,7 @@ export async function triageHarness(
     summaryMaxLength: () => Promise.resolve(settings.summaryMaxLength),
     reminderDays: () => Promise.resolve(settings.reminderDays),
     maxAttempts: () => Promise.resolve(settings.maxAttempts),
+    waitAfterEditMinutes: () => Promise.resolve(settings.waitAfterEditMinutes),
     log: (entry) => {
       logged.push(entry);
     },

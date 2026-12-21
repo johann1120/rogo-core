@@ -19,6 +19,7 @@ import {
 } from '../../../src/dispatch/core/in-flight/InFlightService.js';
 import { composeView, countOf, raiseDraft } from '../../../src/dispatch/core/in-flight/view.js';
 import { outageOf } from '../../../src/platform/core/health/outage.js';
+import { withPlaces } from '../../../src/shared/core/domain/access-scope.js';
 import type {
   ChangeRequestLinkInFlight,
   WorkItemsInFlight,
@@ -120,6 +121,30 @@ describe('raiseDraft', () => {
     expect(raised.state).toBe('yours');
     expect(raised.since).toBe('2026-09-28T09:00:00.000Z');
     expect(raised.attention).toEqual({ kind: 'draft_ready' });
+  });
+
+  it('keeps a draft whose turn has come queued while the product owner holds it, naming the hold', () => {
+    const raised = raiseDraft(
+      draft(2),
+      link({ kind: 'ready', since: '2026-09-28T09:00:00.000Z' }),
+      '2026-09-28T10:00:00.000Z',
+    );
+    expect(raised.state).toBe('queued');
+    expect(raised.since).toBe('2026-09-28T10:00:00.000Z');
+    expect(raised.attention).toEqual({ kind: 'owner_hold', heldAt: '2026-09-28T10:00:00.000Z' });
+  });
+
+  it('leaves a held draft that still waits as it waits', () => {
+    const raised = raiseDraft(
+      draft(3),
+      link({
+        kind: 'waits',
+        on: [{ kind: 'change_request', id: CR(1), displayNumber: 'CR-1', status: 'design' }],
+      }),
+      '2026-09-28T10:00:00.000Z',
+    );
+    expect(raised.attention).toBeNull();
+    expect(raised.waitsOn).toHaveLength(1);
   });
 
   it('makes a draft with no work item ready since it was made', () => {
@@ -845,6 +870,22 @@ describe('InFlightService — one product of the customer', () => {
     const view = await service.view(CUSTOMER, null, null);
     expect(view.items.map((item) => item.id)).toEqual([CR(1), CR(2), CR(81), CR(83)]);
     expect((await service.count(CUSTOMER)).intakes).toBe(2);
+  });
+
+  it('shows a person with one product the intakes of that product’s work items only', async () => {
+    const d = productDeps();
+    const scope = {
+      placesWith: () => [{ kind: 'product' as const, id: P1 }],
+      can: () => Promise.resolve(false),
+    };
+    d.org = {
+      ...d.org,
+      products: () => Promise.resolve([{ id: P1, projects: [{ id: F1, name: 'Project one' }] }]),
+    };
+    const snapshot = await withPlaces(scope, () => new InFlightService(d).snapshot(CUSTOMER));
+    expect(
+      snapshot.items.filter((item) => item.type === 'intake').map((item) => item.workItemId),
+    ).toEqual([WI1]);
   });
 
   it('shows nothing of a product that is not the customer’s', async () => {

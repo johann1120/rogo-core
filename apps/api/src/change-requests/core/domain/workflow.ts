@@ -399,6 +399,7 @@ export const WORKFLOW_EVENT_TYPES = [
   'work.signal.plan_moved',
   'work.signal.stale',
   'work.signal.proposal_decided',
+  'work.signal.proposal_created',
 ] as const;
 
 export type WorkflowEventType = (typeof WORKFLOW_EVENT_TYPES)[number];
@@ -622,11 +623,20 @@ export interface WorkSignalProposalDecidedData extends WorkSignalBase {
   systemId: string;
 }
 
+// `work.signal.proposal_created`.
+export interface WorkSignalProposalCreatedData extends WorkSignalBase {
+  proposalId: string;
+  proposalKey: string;
+  fileInProjectId: string | null;
+  systemId: string;
+}
+
 export type WorkSignalData =
   | WorkSignalReadyToCloseData
   | WorkSignalPlanMovedData
   | WorkSignalStaleData
-  | WorkSignalProposalDecidedData;
+  | WorkSignalProposalDecidedData
+  | WorkSignalProposalCreatedData;
 
 export interface WorkflowEvent {
   type: WorkflowEventType;

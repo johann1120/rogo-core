@@ -38,15 +38,26 @@ export function summaryOf(proposal: ProposalVersionView | null): string | null {
   return proposal?.proposal.understood?.[0] ?? null;
 }
 
-interface Origin {
-  readonly intake: IntakeView;
-  readonly summary: string | null;
+export function originKeyOf(metadata?: Record<string, unknown>): string | null {
+  const origin = metadata?.['origin'];
+  if (typeof origin !== 'object' || origin === null) return null;
+  const key = (origin as { key?: unknown }).key;
+  return typeof key === 'string' ? key : null;
 }
 
-// The intake, then its summary; null until read, and for a CR it did not make.
-function useIntakeOrigin(api: BrowserApi, changeRequestId: string, enabled: boolean) {
+export interface IntakeOriginRead {
+  readonly intake: IntakeView;
+  readonly proposal: ProposalVersionView | null;
+}
+
+export function useIntakeOrigin(
+  api: BrowserApi,
+  changeRequestId: string,
+  metadata: Record<string, unknown> | undefined,
+): IntakeOriginRead | null {
+  const enabled = madeByIntake(metadata);
   const { apiUrl, accessToken } = api;
-  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [origin, setOrigin] = useState<IntakeOriginRead | null>(null);
   useEffect(() => {
     if (!enabled) return;
     // Aborted when the CR changes or the page goes: a late answer is dropped.
@@ -57,9 +68,9 @@ function useIntakeOrigin(api: BrowserApi, changeRequestId: string, enabled: bool
       try {
         const intake = await fetchIntakeOfChangeRequest(reader, changeRequestId);
         if (intake === null || stopped()) return;
-        setOrigin({ intake, summary: null });
+        setOrigin({ intake, proposal: null });
         const detail = await fetchIntake(reader, intake.customerId, intake.id);
-        if (!stopped()) setOrigin({ intake, summary: summaryOf(detail.proposal) });
+        if (!stopped()) setOrigin({ intake, proposal: detail.proposal });
       } catch {
         // Best-effort: the line keeps what it has.
       }
@@ -120,28 +131,27 @@ function Summary({ text }: { readonly text: string }) {
   );
 }
 
+export function intakeWorkItemRef(
+  intake: IntakeView | undefined,
+  workItem: LinkedWorkItem | null,
+): string {
+  return intake === undefined || workItem?.id === intake.workItemId
+    ? (workItem?.displayNumber ?? '')
+    : intake.workItemRef;
+}
+
 export function IntakeOrigin({
-  api,
-  changeRequestId,
-  metadata,
+  origin,
   workItem,
 }: {
-  readonly api: BrowserApi;
-  readonly changeRequestId: string;
-  readonly metadata: Record<string, unknown> | undefined;
+  readonly origin: IntakeOriginRead | null;
   /** Its work item (chunk 4d); null when it has none or it could not be read. */
   readonly workItem: LinkedWorkItem | null;
 }) {
-  const origin = useIntakeOrigin(api, changeRequestId, madeByIntake(metadata));
   if (workItem === null && origin === null) return null;
   const intake = origin?.intake;
-  const summary = origin?.summary ?? null;
-  // The work item's number now, when it is the same one: RQ-22 may since have
-  // become E-22, and the intake's own copy is the number it last read.
-  const ref =
-    intake === undefined || workItem?.id === intake.workItemId
-      ? (workItem?.displayNumber ?? '')
-      : intake.workItemRef;
+  const summary = summaryOf(origin?.proposal ?? null);
+  const ref = intakeWorkItemRef(intake, workItem);
   return (
     <>
       <p

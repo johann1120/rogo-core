@@ -14,6 +14,7 @@ const NONE = {
   canTalkToAgent: false,
   canManageAreas: false,
   canOrderWork: false,
+  canControlWork: false,
 };
 const REQUESTER = {
   ...NONE,
@@ -23,7 +24,7 @@ const REQUESTER = {
   canAnswerQuestions: true,
   canTalkToAgent: true,
 };
-const OWNER = { ...REQUESTER, canManageAreas: true, canOrderWork: true };
+const OWNER = { ...REQUESTER, canManageAreas: true, canOrderWork: true, canControlWork: true };
 
 interface Place {
   productId: string;

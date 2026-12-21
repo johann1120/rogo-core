@@ -62,6 +62,7 @@ interface CreationSteps {
 const normalizedIds = (ids: readonly string[]): string[] =>
   [...new Set(ids)].toSorted((a, b) => a.localeCompare(b));
 
+const ENDED_INTAKES: ReadonlySet<string> = new Set(['cancelled', 'closed', 'approved', 'failed']);
 export class ProductWorkService {
   constructor(private readonly deps: ProductWorkServiceDeps) {}
 
@@ -333,23 +334,39 @@ export class ProductWorkService {
     const links = membership.members(id);
     if (targets.length === 0 || targets.length !== links.length)
       throw new ProductError('STALE', 'Request membership changed');
+    for (const target of targets)
+      if (!links.some((row) => row.workItemId === target.id && row.version === target.version))
+        throw new ProductError('STALE', 'Delivery started or the request changed');
+    await this.withdraw({ customerId, productId, targets, by, resuming }, () =>
+      this.deps.receipts.remember(intent, true),
+    );
+    for (const edge of edges) await this.deps.orders().remove(customerId, edge.later, edge.earlier);
+    return this.deps.receipts.remember(operation, true);
+  }
+  async withdraw(
+    input: {
+      customerId: string;
+      productId: string;
+      targets: readonly (CancelTarget & { projectId?: string })[];
+      by: string;
+      resuming: boolean;
+      endedDelivery?: boolean;
+    },
+    checked?: () => Promise<unknown>,
+  ): Promise<void> {
+    const { customerId, productId, targets, by, resuming } = input;
     for (const target of targets) {
       await this.requireScope(customerId, productId, target.projectId);
-      if (
-        !links.some((row) => row.workItemId === target.id && row.version === target.version) ||
-        !(await this.deps.cancellation.check(customerId, target, resuming))
-      )
+      if (!(await this.deps.cancellation.check(customerId, target, resuming, input.endedDelivery)))
         throw new ProductError('STALE', 'Delivery started or the request changed');
     }
-    await this.deps.receipts.remember(intent, true);
+    await checked?.();
     for (const target of targets) {
       const intake = await this.deps.intake().latestFor(customerId, target.id);
-      if (intake && intake.status !== 'cancelled' && intake.status !== 'closed')
+      if (intake && !ENDED_INTAKES.has(intake.status))
         await this.deps.intake().cancel(intake.id, customerId, by);
       await this.deps.cancellation.cancel(customerId, target);
     }
-    for (const edge of edges) await this.deps.orders().remove(customerId, edge.later, edge.earlier);
-    return this.deps.receipts.remember(operation, true);
   }
   private async performCreate(input: WorkCreate, steps: CreationSteps) {
     await steps.reserve();

@@ -3,20 +3,26 @@ import type { CancelTarget, RequestCancellation } from '../RequestCancellation.p
 export class FakeRequestCancellation implements RequestCancellation {
   readonly rows = new Map<
     string,
-    { customerId: string; updatedAt: string; linked: boolean; canceled: boolean }
+    {
+      customerId: string;
+      updatedAt: string;
+      linked: boolean;
+      canceled: boolean;
+      ended?: boolean;
+    }
   >();
-  check(customerId: string, target: CancelTarget, resuming: boolean) {
+  check(customerId: string, target: CancelTarget, resuming: boolean, endedDelivery = false) {
     const row = this.rows.get(target.id);
     return Promise.resolve(
       !!row &&
         row.customerId === customerId &&
-        !row.linked &&
+        (!row.linked || (endedDelivery && row.ended === true)) &&
         (row.canceled ? resuming : row.updatedAt === target.updatedAt),
     );
   }
   async cancel(customerId: string, target: CancelTarget) {
     const row = this.rows.get(target.id);
-    if (!row || !(await this.check(customerId, target, true)))
+    if (!row || !(await this.check(customerId, target, true, true)))
       throw new Error('Stale cancellation');
     row.canceled = true;
   }

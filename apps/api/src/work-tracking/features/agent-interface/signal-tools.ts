@@ -44,6 +44,9 @@ function sayOne(type: RecentWorkSignal['type'], data: Record<string, unknown>): 
       const filed = item === null ? '' : `, filed as ${item}`;
       return `A proposal (${String(data['proposalKey'])}) was ${String(data['decision'])}${filed}`;
     }
+    case 'work.signal.proposal_created': {
+      return `A proposal (${String(data['proposalKey'])}) was made`;
+    }
   }
 }
 

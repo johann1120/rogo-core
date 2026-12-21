@@ -262,7 +262,7 @@ describe('SystemHooks', () => {
     renderHooks([], OPERATIONS);
     expect(screen.getByText('every customer’s events')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Add hook' }));
-    expect(signals).toHaveLength(11);
+    expect(signals).toHaveLength(12);
     for (const { type, label } of HOOK_EVENTS) {
       expect(screen.getByLabelText<HTMLInputElement>(label).checked).toBe(signals.includes(type));
     }

@@ -76,7 +76,12 @@ function fileIt(id: string, by = ada) {
 
 function decided(id: string) {
   return h.signalOutbox.rows
-    .filter((row) => row.subject.kind === 'work_item_proposal' && row.subject.id === id)
+    .filter(
+      (row) =>
+        row.type === 'work.signal.proposal_decided' &&
+        row.subject.kind === 'work_item_proposal' &&
+        row.subject.id === id,
+    )
     .map((row) => row.data as { decision: string; workItemId: string | null });
 }
 

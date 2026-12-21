@@ -1353,6 +1353,15 @@ describe('site conversations: proposals', () => {
         'site_file_detach',
         'site_note_add',
         'site_note_remove',
+        'site_request_controls',
+        'site_work_proposals',
+        'site_request_start',
+        'site_request_hold',
+        'site_request_resume',
+        'site_request_cancel',
+        'site_request_release',
+        'site_proposal_accept',
+        'site_proposal_decline',
       ].toSorted(byText),
     );
     const peers = await mounted(shown.id, siteSubject(f.site.id, bob.id));

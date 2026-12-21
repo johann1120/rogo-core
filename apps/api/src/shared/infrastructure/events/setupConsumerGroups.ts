@@ -55,8 +55,11 @@ export const STEP_IN_ENDS_GROUP = 'rogo-step-in-ends';
 // The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): a decided proposal and a
 // change request's move on the CR stream, every work-item write on the work signals' stream.
 // Created at `$`: what happened before they existed is the triage pass's reconciliation.
+export const CR_INTAKE_WORK_ITEMS_GROUP = 'rogo-cr-intake-work-items';
 export const TICKET_STATUS_EVENTS_GROUP = 'rogo-ticket-status-events';
 export const TICKET_STATUS_GROUP = 'rogo-ticket-status';
+export const PRODUCT_WORK_POLICY_EVENTS_GROUP = 'rogo-product-work-policy-events';
+export const PRODUCT_WORK_POLICY_GROUP = 'rogo-product-work-policy';
 
 // `$`: a group sees what is published after it exists; `0`: the stream from its start.
 const GROUPS: readonly (readonly [stream: string, group: string, startId?: '$' | '0'])[] = [
@@ -78,6 +81,9 @@ const GROUPS: readonly (readonly [stream: string, group: string, startId?: '$' |
   [EVENTS_STREAM, STEP_IN_ENDS_GROUP],
   [EVENTS_STREAM, TICKET_STATUS_EVENTS_GROUP],
   [WORK_SIGNALS_STREAM, TICKET_STATUS_GROUP],
+  [EVENTS_STREAM, PRODUCT_WORK_POLICY_EVENTS_GROUP],
+  [WORK_SIGNALS_STREAM, PRODUCT_WORK_POLICY_GROUP],
+  [WORK_SIGNALS_STREAM, CR_INTAKE_WORK_ITEMS_GROUP],
 ];
 
 export async function setupConsumerGroups(redis: Redis): Promise<void> {

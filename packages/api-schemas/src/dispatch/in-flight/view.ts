@@ -111,6 +111,10 @@ export const attentionSchema = z.union([
     ended: z.array(endedPredecessorSchema).min(1),
   }),
   z.object({
+    kind: z.literal('owner_hold'),
+    heldAt: z.string(),
+  }),
+  z.object({
     kind: z.literal('paused_long'),
     pausedForMs: z.number().int().nonnegative(),
   }),

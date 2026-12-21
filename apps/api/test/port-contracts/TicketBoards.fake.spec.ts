@@ -72,6 +72,7 @@ describeTicketBoardsContract('fake', () => {
         ...(ticket.status !== undefined && { status: ticket.status }),
       });
       for (const attachment of ticket.attachments ?? []) port.addAttachment(ticket.id, attachment);
+      if (ticket.updatedAt) port.ticketUpdatedAt.set(ticket.id, ticket.updatedAt);
     },
     seedDevItem: (item) => {
       port.addDevItem({

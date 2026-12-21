@@ -17,6 +17,7 @@ export const accessRefusedPayloadSchema = z.strictObject({
       'work.view',
       'work.edit',
       'work.manage',
+      'work.control',
       'cr.answer',
       'cr.view',
       'cr.process',

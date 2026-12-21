@@ -54,6 +54,7 @@ const HOOK_EVENT_LABELS: Readonly<Record<HookedEventType, string>> = {
   'work.signal.plan_moved': 'Plan moved a started CR',
   'work.signal.stale': 'Work gone quiet',
   'work.signal.proposal_decided': 'Proposal decided',
+  'work.signal.proposal_created': 'Proposal made',
 };
 
 // The checkbox list: the schema's types, in its order (_plans/change-request-agent-interface.md,

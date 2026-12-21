@@ -60,6 +60,7 @@ export interface DiscoveredBoard {
 export interface TicketCandidate {
   readonly id: string;
   readonly createdAt: Date;
+  readonly updatedAt: Date;
 
   readonly status: string | null;
 }

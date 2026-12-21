@@ -107,12 +107,13 @@ describe('seeding the operations hook', () => {
     expect(OPS_HOOK_EVENTS.length).toBeGreaterThan(0);
   });
 
-  it('takes the four work.signal.* types (_plans/work-tracking-agent-interface.md, 5.4)', () => {
+  it('takes the five work.signal.* types (_plans/work-tracking-agent-interface.md, 5.4)', () => {
     expect(OPS_HOOK_EVENTS.filter((type) => type.startsWith('work.signal.'))).toEqual([
       'work.signal.ready_to_close',
       'work.signal.plan_moved',
       'work.signal.stale',
       'work.signal.proposal_decided',
+      'work.signal.proposal_created',
     ]);
   });
 

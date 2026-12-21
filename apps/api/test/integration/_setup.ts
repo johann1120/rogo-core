@@ -483,6 +483,7 @@ import {
   resetFunctionalAreaListStore,
 } from '../../src/change-requests/core/ports/FunctionalAreaListStore.port.js';
 import {
+  getIntakeActions,
   registerIntakeActions,
   resetIntakeActions,
 } from '../../src/change-requests/core/ports/IntakeActions.port.js';
@@ -571,7 +572,10 @@ import {
   resetCrRunTools,
 } from '../../src/change-requests/core/run-tools/registry.js';
 import { resetStructuredContracts } from '../../src/change-requests/core/structured-contract/index.js';
-import { changeRequestSubjectResolvers } from '../../src/change-requests/core/subject-customers.js';
+import {
+  changeRequestSubjectResolvers,
+  ticketActivityOf,
+} from '../../src/change-requests/core/subject-customers.js';
 import { FakeCrTiming } from '../../src/change-requests/core/timing/__fakes__/FakeCrTiming.js';
 import {
   registerCrTiming,
@@ -1689,9 +1693,10 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerSubjectResolvers(attachmentSubjectResolvers(getSubjectCustomers));
   registerSubjectResolvers(productSubjectResolvers());
   registerSubjectResolvers(workItemSubjectResolvers());
-  registerSubjectResolvers(intakeSubjectResolvers());
+  registerSubjectResolvers(intakeSubjectResolvers(getSubjectCustomers));
   registerSubjectResolvers(runInsightsSubjectResolvers());
   registerSubjectFact('intake.kind', intakeKindOf);
+  registerSubjectFact('ticket.activity', ticketActivityOf);
   const orgDirectory = new FakeOrgDirectory(orgTreeOf(store));
   registerOrgDirectory(orgDirectory);
   registerOrgWrites(new InMemoryOrgWrites(store));
@@ -1790,6 +1795,10 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       releases: getCustomerReleaseAnswers,
       changedAreas: (ids) => getPipelineView().changedAreas(ids),
       repositories: (customerId) => getOrgDirectory().repositoriesOfCustomer(customerId),
+      verdictOf: (customerId, intakeId) =>
+        getIntakeActions()
+          .read(intakeId, customerId)
+          .then((intake) => intake.verdict),
     }),
   );
   const baseMoves = new FakeBaseMoves();

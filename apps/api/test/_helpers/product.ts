@@ -1,11 +1,19 @@
 import { getBaseMoves } from '../../src/change-requests/core/ports/BaseMoves.port.js';
+import { getChangeRequestGateway } from '../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
 import { getDispatchStore } from '../../src/dispatch/core/ports/DispatchStore.port.js';
 import { getInFlightItems } from '../../src/dispatch/core/ports/InFlightItems.port.js';
+import {
+  registerOwnerHolds,
+  resetOwnerHolds,
+} from '../../src/dispatch/core/ports/OwnerHolds.port.js';
 import { getRequestProgress } from '../../src/dispatch/core/ports/RequestProgress.port.js';
 import { PublishedCodeMapRefreshEvents } from '../../src/governance/core/code-map-driven-governance/PublishedCodeMapRefreshEvents.js';
 import { FakeFunctionalAreaPublication } from '../../src/governance/core/ports/__fakes__/FakeFunctionalAreaPublication.js';
+import { ComposedRequestWork } from '../../src/infrastructure/request-work.js';
+import { getLogger } from '../../src/logger.js';
 import type { IOrgDirectory } from '../../src/organization/core/ports/OrgDirectory.port.js';
+import { getSiteCallers } from '../../src/organization/core/ports/SiteCallers.port.js';
 import { PRODUCT_AREA_SYNC_DEPTH } from '../../src/platform/core/domain/settings/product-subjects.js';
 import { emitAudit } from '../../src/platform/core/ports/AuditEmitter.port.js';
 import { getSettingOverrides } from '../../src/platform/core/ports/SettingOverrides.port.js';
@@ -49,9 +57,17 @@ import {
   registerNoteService,
   resetNoteService,
 } from '../../src/product/core/notes/NoteService.js';
+import { SetterAccess } from '../../src/product/core/policy/setter-access.js';
+import {
+  registerWorkByPolicy,
+  resetWorkByPolicy,
+  WorkByPolicy,
+} from '../../src/product/core/policy/work-by-policy.js';
 import { FakeAttachmentOps } from '../../src/product/core/ports/__fakes__/FakeAttachmentOps.js';
 import { FakePlanFitJudge } from '../../src/product/core/ports/__fakes__/FakePlanFitJudge.js';
 import { FakeProductReceipts } from '../../src/product/core/ports/__fakes__/FakeProductReceipts.js';
+import { FakeProductWorkPolicy } from '../../src/product/core/ports/__fakes__/FakeProductWorkPolicy.js';
+import { FakeRequestHolds } from '../../src/product/core/ports/__fakes__/FakeRequestHolds.js';
 import { InMemoryAreaMappings } from '../../src/product/core/ports/__fakes__/InMemoryAreaMappings.js';
 import { InMemoryAreaStore } from '../../src/product/core/ports/__fakes__/InMemoryAreaStore.js';
 import { InMemoryAreaSynchronizationStore } from '../../src/product/core/ports/__fakes__/InMemoryAreaSynchronizationStore.js';
@@ -104,6 +120,12 @@ import {
   registerSimilarRequestJudge,
   resetSimilarRequestJudge,
 } from '../../src/product/core/ports/SimilarRequestJudge.port.js';
+import { ProductOwnerHolds } from '../../src/product/core/requests/owner-holds.js';
+import {
+  RequestControls,
+  registerRequestControls,
+  resetRequestControls,
+} from '../../src/product/core/site/request-controls.js';
 import {
   registerSiteEvents,
   resetSiteEvents,
@@ -138,6 +160,17 @@ import {
   SiteStatus,
 } from '../../src/product/core/site/site-status.js';
 import {
+  registerSiteWorkPolicies,
+  resetSiteWorkPolicies,
+  SiteWorkPolicies,
+} from '../../src/product/core/site/site-work-policy.js';
+import {
+  getSiteWorkProposals,
+  registerSiteWorkProposals,
+  resetSiteWorkProposals,
+  SiteWorkProposals,
+} from '../../src/product/core/site/site-work-proposals.js';
+import {
   registerSiteWrites,
   resetSiteWrites,
   SiteWrites,
@@ -161,6 +194,7 @@ import {
   resetSubjectService,
   SubjectService,
 } from '../../src/product/core/subjects/SubjectService.js';
+import { getTicketProposalFacts } from '../../src/product/core/tickets/ticket-proposal-facts.js';
 import {
   PlanFilingService,
   registerPlanFilingService,
@@ -175,7 +209,7 @@ import {
 import { PlanContextReader } from '../../src/product/core/work/plan-context.js';
 import { PlanFiler } from '../../src/product/core/work/plan-file.js';
 import { AskSimilarRequestJudge } from '../../src/product/infrastructure/models/AskSimilarRequestJudge.js';
-import { getPlaceEventFeed } from '../../src/shared/core/ports/PlaceEvents.port.js';
+import { getPlaceEventFeed, getPlaceEvents } from '../../src/shared/core/ports/PlaceEvents.port.js';
 import {
   AttachmentOwnerRegistry,
   registerAttachmentOwners,
@@ -195,8 +229,10 @@ import {
 } from '../../src/work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
 import { getRequestReads } from '../../src/work-tracking/core/ports/RequestReads.port.js';
 import { getRequestWrites as getRequestWritesForSite } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
+import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
+import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { getWorkStatus } from '../../src/work-tracking/core/ports/WorkStatus.port.js';
 import { suggestFunctionalAreas } from '../../src/work-tracking/core/work-items/aids/suggest-functional-areas.js';
@@ -337,6 +373,8 @@ export function testProduct(
   registerSiteFunctionalAreas(
     new SiteFunctionalAreas({ org, areas: getRepositoryFunctionalAreas }),
   );
+  const workPolicy = new FakeProductWorkPolicy();
+  const requestHolds = new FakeRequestHolds();
   registerSiteRequests(
     new SiteRequests({
       requests: getRequestReads,
@@ -352,6 +390,7 @@ export function testProduct(
       notes,
       attachments,
       asking: (customerId, ids) => getSiteQuestions().asking(customerId, ids),
+      owner: { holds: requestHolds, policy: workPolicy },
     }),
   );
   registerSiteStatus(new SiteStatus({ requests: getSiteRequests, status: getWorkStatus }));
@@ -396,8 +435,65 @@ export function testProduct(
     }),
   );
 
+  const requestWork = new ComposedRequestWork();
+  const setterAccess = new SetterAccess({ callers: getSiteCallers, org: () => org });
+  registerOwnerHolds(new ProductOwnerHolds(links, requestHolds));
+  const requestControls = new RequestControls({
+    links,
+    reader: getWorkItemReader,
+    intake: getIntakeActions,
+    changes: requestWork,
+    holds: requestHolds,
+    authors: getRecordedAuthorsForSite,
+    receipts,
+    withdraw: (input) => getProductWorkForSite().withdraw(input),
+  });
+  registerRequestControls(requestControls);
+  registerWorkByPolicy(
+    new WorkByPolicy({
+      policy: workPolicy,
+      access: setterAccess,
+      requests: requestControls,
+      links,
+      intake: getIntakeActions,
+      changes: requestWork,
+      ownerOfChange: async (changeRequestId) => {
+        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+        const owner = owners.get(changeRequestId);
+        return owner === undefined ? null : { customerId: owner.customerId, workItemId: owner.id };
+      },
+      proposals: getWorkItemProposals,
+      acceptProposal: (by, customerId, proposalId, projectIds) =>
+        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds),
+      org: () => org,
+      receipts,
+      log: getLogger(),
+    }),
+  );
+  registerSiteWorkPolicies(
+    new SiteWorkPolicies({ policy: workPolicy, access: setterAccess, receipts }),
+  );
+  registerSiteWorkProposals(
+    new SiteWorkProposals({
+      proposals: getWorkItemProposals,
+      tickets: getTicketProposalFacts,
+      org: () => org,
+      receipts,
+      events: getPlaceEvents,
+    }),
+  );
+
   const productWork = new ProductWorkService({
-    cancellation: new RequestCancellationService(),
+    cancellation: new RequestCancellationService({
+      ended: (ids) =>
+        getChangeRequestGateway()
+          .summaries([...ids])
+          .then(
+            (rows) =>
+              rows.length === ids.length &&
+              rows.every((row) => row.status === 'cancelled' || row.status === 'failed'),
+          ),
+    }),
     orders: getWorkItemOrders,
     org,
     areas,
@@ -505,9 +601,16 @@ export function testProduct(
     planChecks,
     planJudge,
     planFilings,
+    workPolicy,
+    requestHolds,
   };
 }
 export function resetTestProduct() {
+  resetOwnerHolds();
+  resetRequestControls();
+  resetWorkByPolicy();
+  resetSiteWorkPolicies();
+  resetSiteWorkProposals();
   resetPlanFilingService();
   resetPlanCheckStore();
   resetPlanFilingStore();

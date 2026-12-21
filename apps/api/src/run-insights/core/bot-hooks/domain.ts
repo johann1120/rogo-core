@@ -28,6 +28,7 @@ export const HOOKED_EVENT_TYPES = [
   'work.signal.plan_moved',
   'work.signal.stale',
   'work.signal.proposal_decided',
+  'work.signal.proposal_created',
 ] as const satisfies readonly WorkflowEventType[];
 
 export type HookedEventType = (typeof HOOKED_EVENT_TYPES)[number];

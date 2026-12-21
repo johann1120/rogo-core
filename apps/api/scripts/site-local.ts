@@ -190,10 +190,19 @@ const { getRequestSignals } = await import(
   '../src/work-tracking/core/ports/RequestSignals.port.js'
 );
 const { getInFlightService } = await import('../src/dispatch/core/in-flight/InFlightService.js');
+const { WorkPolicyConsumer } = await import('../src/infrastructure/work-policy-consumer.js');
+const { getWorkByPolicy } = await import('../src/product/core/policy/work-by-policy.js');
+const { getSiteWorkProposals } = await import('../src/product/core/site/site-work-proposals.js');
+const policy = new WorkPolicyConsumer({
+  policy: getWorkByPolicy(),
+  proposals: getSiteWorkProposals(),
+  logger: getLogger(),
+});
 registerWorkSignal({
   async changed(customerId, subject, created = false) {
     getInFlightService().invalidate(customerId);
     await getRequestSignals().subject(customerId, subject, created);
+    await policy.signal({ customerId, subject, created });
   },
 });
 const { createServer: createHttpServer } = await import('node:http');
@@ -424,6 +433,27 @@ async function seed() {
   });
   return { ids, place, repositoryId, changeRequestId: '' };
 }
+async function draftChange(workItemId: string, title: string) {
+  const { getChangeRequestService } = await import(
+    '../src/change-requests/core/ports/ChangeRequestService.port.js'
+  );
+  const { getWorkItemStore } = await import(
+    '../src/work-tracking/core/work-items/ports/WorkItemStore.port.js'
+  );
+  const change = await getChangeRequestService().create(
+    { repositoryId: active.repositoryId, title, requirements: title },
+    operator,
+  );
+  await getWorkItemStore().link(workItemId, {
+    changeRequestId: change.id,
+    repositoryId: active.repositoryId,
+    covers: [],
+    after: [],
+    source: { feature: 'site-local', id: null },
+  });
+  getInFlightService().invalidate(customerId);
+  return change.id;
+}
 async function completeChange(
   workItemId: string,
   title: string,
@@ -556,10 +586,305 @@ async function progressCases() {
     registerFinishedActivities(reader);
   };
 }
+async function changeOf(workItemId: string) {
+  const { getWorkItemChangeRequests } = await import(
+    '../src/work-tracking/core/ports/WorkItemChangeRequests.port.js'
+  );
+  const [link] = await getWorkItemChangeRequests().ofWorkItem(workItemId);
+  if (!link) throw new Error('The request has no change request yet');
+  return link.changeRequestId;
+}
+async function submitIntake(workItemId: string) {
+  const { getIntakeStore } = await import(
+    '../src/change-requests/core/cr-intake/ports/IntakeStore.port.js'
+  );
+  const { getWorkItemReader } = await import(
+    '../src/work-tracking/core/ports/WorkItemReader.port.js'
+  );
+  const { nullProposal } = await import('../src/change-requests/core/cr-intake/null-proposals.js');
+  const store = getIntakeStore();
+  const intake = await store.openFor(workItemId);
+  if (!intake) throw new Error('The request has no open intake');
+  const workItem = await getWorkItemReader().get(customerId, workItemId);
+  if (!workItem) throw new Error('Missing work item');
+  await store.addProposal(intake.id, {
+    proposal: nullProposal('one_cr', workItem),
+    changed: [],
+    submitted: true,
+    verdict: 'proceed',
+  });
+  await policy.signal({ customerId, subject: { type: 'intake', id: intake.id }, created: false });
+}
+async function commitChange(workItemId: string) {
+  const { getPhaseService } = await import(
+    '../src/change-requests/core/ports/PhaseService.port.js'
+  );
+  const changeRequestId = await changeOf(workItemId);
+  const phase = await getPhaseService().create({
+    changeRequestId,
+    phaseNumber: 1,
+    phaseName: 'Build',
+  });
+  await getPhaseService().recordCommit(phase.id, 'b'.repeat(40), 'Build it');
+  getInFlightService().invalidate(customerId);
+}
+async function openReview(workItemId: string) {
+  const { getCrStore } = await import('../src/change-requests/core/ports/CrStore.port.js');
+  const changeRequestId = await changeOf(workItemId);
+  const change = await db.changeRequest.findUniqueOrThrow({ where: { id: changeRequestId } });
+  const attempts = getCrStore().attempts;
+  const record = async (activityType: string, status: string, outputData: object) => {
+    const id = randomUUID();
+    await attempts.start({
+      id,
+      changeRequestId,
+      activityType,
+      phaseId: null,
+      agentId: CATALOG_AGENT_IDS.runConversation,
+      attemptNumber: 1,
+      inputData: {},
+      correlationId: changeRequestId,
+      headAtStart: null,
+      deploySha: null,
+      taskQueue: null,
+      startedAt: new Date(),
+      placement: null,
+      retry: false,
+      placeOnRetry: false,
+    });
+    await attempts.update(id, { status, outputData });
+    return id;
+  };
+  await record('preview_deploy', 'success', { previewUrl: 'https://preview.example.invalid/' });
+  const ticketId = randomUUID();
+  const activityRecordId = await record('integration_review', 'waiting', {
+    shape: 'human_task',
+    summary: 'waiting',
+    ticketId,
+    waitingFor: 'release',
+  });
+  const { materializeCrFixture } = await import('../test/_helpers/projected-cr-fixture.js');
+  const { getChangeRequestService } = await import(
+    '../src/change-requests/core/ports/ChangeRequestService.port.js'
+  );
+  const { getWorkflowDefinitionService } = await import(
+    '../src/change-requests/core/ports/WorkflowDefinitionService.port.js'
+  );
+  const { hashDefinitions } = await import(
+    '../src/change-requests/core/domain/definition-snapshot.js'
+  );
+  const { getCrStateProjection } = await import(
+    '../src/change-requests/core/ports/CrStateProjection.port.js'
+  );
+  const definitions = getWorkflowDefinitionService();
+  const definition = {
+    cr: await definitions.resolveDefault('cr'),
+    phase: await definitions.resolveDefault('phase'),
+  };
+  await getChangeRequestService().recordDefinition(changeRequestId, {
+    ...definition,
+    hash: hashDefinitions(definition),
+  });
+  const { projection } = materializeCrFixture({
+    crId: changeRequestId,
+    status: 'blocked',
+    definition,
+    records: [{ id: activityRecordId, activityType: 'integration_review', status: 'waiting' }],
+    tickets: [
+      { id: ticketId, activityType: 'integration_review', kind: 'human', createdAt: new Date() },
+    ],
+  });
+  const park = projection.state.park;
+  if (park === null) throw new Error('The review fixture did not park');
+  Object.assign(park, {
+    cause: { kind: 'person', code: 'verdict' },
+    reasonRef: { kind: 'ticket', id: ticketId },
+    allowedInputs: ['verdict', 'redo'],
+  });
+  await db.interactiveTicket.create({
+    data: {
+      id: ticketId,
+      changeRequestId,
+      activityType: 'integration_review',
+      activityRecordId,
+      kind: 'human',
+      stepKey: `${park.stepKey.slice('cr/'.length)}/cycle-${String(park.cycle)}`,
+      crNumber: change.crNumber,
+      crSlug: change.slug,
+      repositoryId: change.repositoryId,
+      worktreePath: change.worktreePath ?? '',
+      branch: change.featureBranchName ?? 'main',
+      correlationId: changeRequestId,
+    },
+  });
+  await getCrStateProjection().project(projection.state, changeRequestId);
+  getInFlightService().invalidate(customerId);
+  await policy.consume({
+    type: 'cr.changed',
+    correlationId: changeRequestId,
+    changeRequestId,
+    occurredAt: new Date().toISOString(),
+    data: { reason: 'ticket.opened' },
+  });
+}
+let sibling: string | undefined;
+async function proposeWork(where: string | undefined) {
+  const { getWorkItemProposals } = await import(
+    '../src/work-tracking/core/ports/WorkItemProposals.port.js'
+  );
+  if (where === 'sibling' && sibling === undefined) {
+    const product = await db.product.create({ data: { customerId, name: 'Sibling' } });
+    const project = await db.project.create({ data: { productId: product.id, name: 'Elsewhere' } });
+    sibling = project.id;
+  }
+  const fileInProjectId =
+    where === 'sibling' && sibling !== undefined ? sibling : active.ids.project;
+  const system = await db.system.upsert({
+    where: { id: site.id },
+    create: {
+      id: site.id,
+      name: 'Ticket boards',
+      customerId,
+      auth0ClientId: `site-local-${site.id}`,
+    },
+    update: {},
+  });
+  const title =
+    where === 'sibling' ? 'Sort the sibling list' : `Keep the draft ${String(++proposed)}`;
+  const { proposal } = await getWorkItemProposals().propose(
+    { kind: 'system', systemId: system.id, name: system.name, customerId },
+    {
+      kind: 'bug',
+      draft: {
+        title,
+        description: 'The draft is lost when a second tab saves.',
+        expected: 'Keep it.',
+        steps: 'Open two tabs.',
+      },
+      rationale: 'A customer ticket reported it.',
+      key: `site-local:${randomUUID()}`,
+      fileInProjectId,
+    },
+  );
+  await policy.consume({
+    type: 'work.signal.proposal_created',
+    correlationId: proposal.id,
+    changeRequestId: '',
+    occurredAt: new Date().toISOString(),
+    data: { customerId, proposalId: proposal.id },
+  });
+  return proposal.id;
+}
+let proposed = 0;
+let lastProposal: string | undefined;
+let lastReport: unknown;
 let restoreReader: (() => void) | undefined;
+const { getWorkflowEngine, registerWorkflowEngine } = await import(
+  '../src/shared/core/ports/WorkflowEngine.port.js'
+);
+async function landChange(changeRequestId: string) {
+  const { getCrStateReader } = await import(
+    '../src/change-requests/core/ports/CrStateReader.port.js'
+  );
+  const { getCrStateProjection } = await import(
+    '../src/change-requests/core/ports/CrStateProjection.port.js'
+  );
+  const { clearFor } = await import('../src/change-requests/core/state/clear.js');
+  const { getCrStore } = await import('../src/change-requests/core/ports/CrStore.port.js');
+  const current = await getCrStateReader().read(changeRequestId);
+  if (current === null) throw new Error('The change request has no progress');
+  const closerId = randomUUID();
+  const attempts = getCrStore().attempts;
+  await attempts.start({
+    id: closerId,
+    changeRequestId,
+    activityType: 'cr_closer',
+    phaseId: null,
+    agentId: CATALOG_AGENT_IDS.runConversation,
+    attemptNumber: 1,
+    inputData: {},
+    correlationId: changeRequestId,
+    headAtStart: null,
+    deploySha: null,
+    taskQueue: null,
+    startedAt: new Date(),
+    placement: null,
+    retry: false,
+    placeOnRetry: false,
+  });
+  await attempts.update(closerId, {
+    status: 'success',
+    completedAt: new Date(),
+    outputData: { merged: true, mergeSha: 'c'.repeat(40), prUrl: null },
+  });
+  const landed = structuredClone(current.state);
+  landed.delivery.closeRecordRef = { kind: 'activity_record', id: closerId };
+  landed.delivery.mergeRecordRef = { kind: 'activity_record', id: closerId };
+  const { state } = clearFor(landed, {
+    kind: 'terminal',
+    outcome: 'completed',
+    at: new Date().toISOString(),
+    retiredParkRef: current.state.park?.reasonRef ?? null,
+  });
+  await getCrStateProjection().project(state, changeRequestId);
+  getInFlightService().invalidate(customerId);
+}
+const engine = getWorkflowEngine();
+registerWorkflowEngine({
+  startCrWorkflow: (input) => engine.startCrWorkflow(input),
+  signal: (input) => engine.signal(input),
+  async update<T>(input: { workflowId: string; update: string; args: unknown[] }): Promise<T> {
+    const [sent] = input.args as [
+      { kind?: string; id: string; generation: number; position: { seq: number } },
+    ];
+    if (input.update !== 'crInput' || sent.kind !== 'verdict')
+      return engine.update<T>(input as Parameters<typeof engine.update>[0]);
+    await landChange(input.workflowId.replace(/^cr-/, ''));
+    const receipt = {
+      accepted: true,
+      applied: true,
+      inputId: sent.id,
+      generation: sent.generation,
+      seq: sent.position.seq,
+    };
+    return receipt as T;
+  },
+  query: (workflowId, name) => engine.query(workflowId, name),
+  cancel: (workflowId) => engine.cancel(workflowId),
+  health: (workflowId) => engine.health(workflowId),
+  describeRun: (workflowId) => engine.describeRun(workflowId),
+  terminate: (workflowId, reason, runId) => engine.terminate(workflowId, reason, runId),
+});
 let active = await seed();
-async function control(cmd: string) {
+async function control(line: string) {
+  const [cmd, arg] = line.split(/\s+/);
   switch (cmd) {
+    case 'submit': {
+      await submitIntake(arg ?? active.ids.request);
+      break;
+    }
+    case 'draft': {
+      await draftChange(arg ?? active.ids.request, 'Drafted change');
+      break;
+    }
+    case 'commit': {
+      await commitChange(arg ?? active.ids.request);
+      break;
+    }
+    case 'review': {
+      await openReview(arg ?? active.ids.request);
+      break;
+    }
+    case 'propose': {
+      lastProposal = await proposeWork(arg);
+      break;
+    }
+    case 'dispatch': {
+      const { getDispatchService } = await import('../src/dispatch/core/DispatchService.js');
+      getDispatchService().invalidate(customerId);
+      lastReport = await getDispatchService().report(customerId);
+      break;
+    }
     case 'complete': {
       active.changeRequestId = await completeChange(
         active.ids.multipart,
@@ -630,7 +955,7 @@ async function control(cmd: string) {
       throw new Error('Unknown fixture operation');
     }
   }
-  return active.ids;
+  return { ...active.ids, proposal: lastProposal, report: lastReport };
 }
 const local = createServer((socket) => {
   socket.once('data', (data: Buffer) => {

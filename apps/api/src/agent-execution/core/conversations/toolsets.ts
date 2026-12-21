@@ -34,7 +34,9 @@ import { siteActivityTool } from '../assist/site-activity.js';
 import {
   findSiteAskReads,
   SiteAskNotFound,
+  type SiteAskPlace,
   type SiteAskRead,
+  type SiteAskReads,
   type SiteAskSeen,
 } from '../assist/site-ask-reads.js';
 import { siteDiagramTool } from '../assist/site-diagram.js';
@@ -44,6 +46,7 @@ import { siteMockupTool } from '../assist/site-mockup.js';
 import { SITE_READS_SERVER, siteProductOf } from '../assist/site-tools.js';
 import {
   SITE_ACT_TOOLS,
+  type SiteControlFacts,
   type SiteProjectChooser,
   siteActTool,
   siteWorkTool,
@@ -160,7 +163,8 @@ async function siteSeen(sub: string, customerId: string, productId: string): Pro
     getOrgDirectory(),
   );
   if (answer.status !== 200) throw new SiteAskNotFound();
-  return { place: answer.place, personId: subject.personId };
+  const { place } = answer;
+  return { place, personId: subject.personId, canControl: () => place.canControl() };
 }
 
 function siteReadsServer(
@@ -222,6 +226,33 @@ function siteReadsServer(
   };
 }
 
+function siteControlFacts(
+  customerId: string,
+  productId: string,
+  callerOf: () => string | null,
+): SiteControlFacts {
+  const seenWith = async <T>(
+    read: (reads: SiteAskReads, place: SiteAskPlace) => Promise<T | null>,
+  ): Promise<T | null> => {
+    const sub = callerOf();
+    const reads = findSiteAskReads();
+    if (sub === null || reads === undefined) return null;
+    try {
+      return await withSessionGrants(sub, true, async () => {
+        const seen = await siteSeen(sub, customerId, productId);
+        return read(reads, seen.place);
+      });
+    } catch (error) {
+      if (error instanceof SiteAskNotFound) return null;
+      throw error;
+    }
+  };
+  return {
+    versionOf: (requestId) => seenWith((reads, place) => reads.controlsVersion(place, requestId)),
+    proposalOf: (proposalId) => seenWith((reads, place) => reads.proposalLabel(place, proposalId)),
+  };
+}
+
 function siteLabels(customerId: string, productId: string, callerOf: () => string | null) {
   return async (subject: { kind: 'area' | 'request'; id: string }): Promise<string | null> => {
     const sub = callerOf();
@@ -271,6 +302,7 @@ function bindSiteWork(
   const { customerId } = conversation;
   if (server.serverName !== 'product' || !productId || !customerId) return server;
   const labelOf = siteLabels(customerId, productId, callerOf);
+  const controls = siteControlFacts(customerId, productId, callerOf);
   const choose = siteProjects(customerId, productId, callerOf);
   const place = { conversationId: conversation.id, customerId, productId };
   return {
@@ -278,7 +310,7 @@ function bindSiteWork(
     tools: server.tools.map((tool) => {
       if (tool.name === 'product_work_create' || tool.name === 'product_work_edit')
         return siteWorkTool(tool, customerId, productId, choose);
-      if (SITE_ACT_TOOLS.has(tool.name)) return siteActTool(tool, place, labelOf);
+      if (SITE_ACT_TOOLS.has(tool.name)) return siteActTool(tool, place, labelOf, controls);
       return tool;
     }),
   };

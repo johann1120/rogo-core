@@ -38,6 +38,7 @@ export interface FakeBoardCall {
 
 export class FakeTicketBoards implements TicketBoards {
   readonly tickets = new Map<string, Ticket>();
+  readonly ticketUpdatedAt = new Map<string, Date>();
   private readonly files = new Map<string, Buffer>();
   readonly devItems = new Map<string, FakeDevItem>();
   readonly updates = new Map<string, TicketUpdate[]>();
@@ -160,6 +161,7 @@ export class FakeTicketBoards implements TicketBoards {
           .map((ticket) => ({
             id: ticket.id,
             createdAt: ticket.createdAt,
+            updatedAt: this.ticketUpdatedAt.get(ticket.id) ?? ticket.createdAt,
             status: ticket.status,
           }))
           .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),

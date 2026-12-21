@@ -2,15 +2,28 @@ import type { CancelTarget, RequestCancellation } from '../ports/RequestCancella
 import { getWorkItemStore } from './ports/WorkItemStore.port.js';
 import { setWorkItemStatus } from './work-item-service.js';
 
+export interface RequestCancellationDeps {
+  readonly ended?: (changeRequestIds: readonly string[]) => Promise<boolean>;
+}
+
 export class RequestCancellationService implements RequestCancellation {
-  async check(customerId: string, target: CancelTarget, resuming: boolean) {
+  constructor(private readonly deps: RequestCancellationDeps = {}) {}
+
+  async check(customerId: string, target: CancelTarget, resuming: boolean, endedDelivery = false) {
     const store = getWorkItemStore();
     const row = await store.findById(customerId, target.id);
     if (!row) return false;
     const links = await store.linksOf([row.id]);
-    if (links.length > 0) return false;
+    const ended = links.length > 0 && endedDelivery && (await this.endedLinks(links));
+    if (links.length > 0 && !ended) return false;
     if (resuming && row.status === 'canceled' && row.cancelReason === 'wont_do') return true;
-    return row.status === 'todo' && row.updatedAt.toISOString() === target.updatedAt;
+    const open = row.status === 'todo' || (ended && row.status === 'in_progress');
+    return open && row.updatedAt.toISOString() === target.updatedAt;
+  }
+
+  private async endedLinks(links: readonly { changeRequestId: string }[]): Promise<boolean> {
+    if (this.deps.ended === undefined) return false;
+    return this.deps.ended(links.map((link) => link.changeRequestId));
   }
   async cancel(customerId: string, target: CancelTarget) {
     const current = await getWorkItemStore().findById(customerId, target.id);

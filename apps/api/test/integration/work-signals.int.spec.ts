@@ -139,6 +139,10 @@ function otherCustomer(h: TestHarness): string {
   return id;
 }
 
+function decidedOnly<T extends { type?: unknown }>(events: T[]): T[] {
+  return events.filter((event) => event.type === 'work.signal.proposal_decided');
+}
+
 describe('work signals, from event to delivery', () => {
   let h: TestHarness;
   let listener: Server;
@@ -594,7 +598,11 @@ describe('work signals, from event to delivery', () => {
       // the sweep or a boot.
       expect(h.signalOutbox.rows.filter((r) => r.publishedAt === null)).toEqual([]);
       expect(await workSignals().relay()).toBe(0);
-      expect(publishes).toMatchObject([
+      expect(publishes.map((e) => e.type)).toEqual([
+        'work.signal.proposal_created',
+        'work.signal.proposal_decided',
+      ]);
+      expect(decidedOnly(publishes)).toMatchObject([
         {
           type: 'work.signal.proposal_decided',
           changeRequestId: '',
@@ -602,7 +610,7 @@ describe('work signals, from event to delivery', () => {
         },
       ]);
       await deliver();
-      expect(bodiesFor(mine.secret)).toMatchObject([
+      expect(decidedOnly(bodiesFor(mine.secret))).toMatchObject([
         {
           type: 'work.signal.proposal_decided',
           changeRequestId: null,
@@ -633,7 +641,7 @@ describe('work signals, from event to delivery', () => {
       expect((await fileIt()).body.data.workItem).toEqual(workItem);
 
       // The accept's row and the filing's, each published as it was written.
-      expect(publishes.map((e) => e.eventId)).toEqual([
+      expect(decidedOnly(publishes).map((e) => e.eventId)).toEqual([
         `work-signal:proposal_decided:${id}:accepted`,
         `work-signal:proposal_decided:${id}:accepted:${workItem.id}`,
       ]);
@@ -641,7 +649,9 @@ describe('work signals, from event to delivery', () => {
       await workSignals().sweep();
       await deliver();
       expect(
-        bodiesFor(mine.secret).map((b) => (b['data'] as Record<string, unknown>)['workItemId']),
+        decidedOnly(bodiesFor(mine.secret)).map(
+          (b) => (b['data'] as Record<string, unknown>)['workItemId'],
+        ),
       ).toEqual([null, workItem.id]);
     });
   });

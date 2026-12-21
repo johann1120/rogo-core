@@ -79,6 +79,24 @@ In the Product checkout, set `PRODUCT_DATA=core` and copy the four `CORE_*` valu
 checks. The suite uses `control.sock` beside the client certificate to reset each case
 to a fresh product and grants, emit a change or revoke write access.
 
+The socket also takes the owner-controls fixtures, one command per connection, each answering
+the current ids. A request id after the command is optional; without one it acts on the seeded
+request.
+
+| Command | What it does |
+|---|---|
+| `submit <id>` | Submits the request's open intake with a proposal of one change request, then tells the work policy |
+| `draft <id>` | Links an unstarted draft change request to the request, so the Dispatcher can hold or start it |
+| `commit <id>` | Records the first implementation commit on the request's change request |
+| `review <id>` | Opens the final review with a preview, parks the change request on it and tells the work policy |
+| `propose [sibling]` | A System proposes a bug, into the product or into a sibling product |
+| `dispatch` | Answers the Dispatcher's report as `report` |
+
+The listener runs no workflow worker; its task queue is `rogo-site-local`. In its place the
+listener answers a change request's verdict itself: it records the closer as merged and completes
+the change request, so Release lands and the request reads Finishing. Every other workflow call
+goes to Temporal as usual.
+
 For local browser checks, set `CORE_LOCAL_TOKEN_FILE` to the path of `viewer.jwt`,
 `requester.jwt` or `owner.jwt` in that directory. Each lasts 30 days. The files
 `expired.jwt` and `foreign.jwt` exercise expiry and a different audience. Keep the
@@ -831,12 +849,12 @@ just another `GET`. The adapter is `platform/infrastructure/data/disk/deployment
 A subscription is the operator's own plan on a harness that reaches its vendor itself — Claude
 Code, Codex (ChatGPT) and Grok (SuperGrok); design in `_plans/subscription-fallback/design.md`.
 The Subscriptions page (Admin → Subscriptions) shows and sets everything below. Each environment's
-database holds one row per such harness (the seed creates it, enabled, `maxConcurrent` 1,
+database holds one row per such harness (the seed creates it, enabled, `maxConcurrent` 6,
 `minPercentLeft` 10, and never rewrites it) and counts **its own** leases: every headless run and
 every text completion on the subscription holds one while it runs.
 
 **The account sees the sum.** Prod, develop and local each allow `maxConcurrent` at once, so out
-of the box one Claude account can be asked for three runs at the same moment. When an environment
+of the box one Claude account can be asked for eighteen runs at the same moment. When an environment
 is set up, set its limit so the environments together stay inside what the account should run —
 for example prod 1, develop 1, local 0 (disabled) on a plan that should not see two at once:
 
@@ -872,8 +890,8 @@ shares the data dir, so it sees the same login), for example `docker exec -it ro
 | Harness | Log in | Counts as logged in |
 |---|---|---|
 | Claude Code | `claude setup-token` on a machine with a browser; put the token in the environment's `.env` as `CLAUDE_CODE_OAUTH_TOKEN` and recreate api and worker | the variable is set |
-| Codex | `CODEX_HOME=$DATA_DIR/harness/codex /app/harness-runtimes/codex/node_modules/.bin/codex login --device-auth` (device-code login must be enabled in ChatGPT's security settings) | `$DATA_DIR/harness/codex/auth.json` holds a ChatGPT login — an API-key login in the same file does not count |
-| Grok | `GROK_HOME=$DATA_DIR/harness/grok /app/harness-runtimes/grok/bin/grok login --device-auth` | `$DATA_DIR/harness/grok/auth.json` holds an `https://auth.x.ai::…` plan entry — an `XAI_API_KEY` does not count |
+| Codex | `mkdir -p $DATA_DIR/harness/codex && CODEX_HOME=$DATA_DIR/harness/codex /app/harness-runtimes/codex/node_modules/.bin/codex login --device-auth` (device-code login must be enabled in ChatGPT's security settings) | `$DATA_DIR/harness/codex/auth.json` holds a ChatGPT login — an API-key login in the same file does not count |
+| Grok | `mkdir -p $DATA_DIR/harness/grok && GROK_HOME=$DATA_DIR/harness/grok /app/harness-runtimes/grok/bin/grok login --device-auth` | `$DATA_DIR/harness/grok/auth.json` holds an `https://auth.x.ai::…` plan entry — an `XAI_API_KEY` does not count |
 
 **Re-login** is the same command (Claude: a new token and a recreate). A run that failed on its
 login set the subscription cooling down for `needs_login`; after logging in again press **Clear

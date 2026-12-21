@@ -237,7 +237,7 @@ describe('the product view of progress', () => {
     } as InFlightIntakeItem;
     live(intake);
     expect(await one(request({ id: intake.workItemId, state: 'todo' }))).toMatchObject({
-      bucket: 'in_flight',
+      bucket: 'not_started',
       label: WITH_DELIVERY,
       station: 'intake',
       waitingOn: 'delivery',

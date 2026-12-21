@@ -20,6 +20,7 @@ import type {
   WorkflowEvent,
   WorkSignalData,
   WorkSignalPlanMovedData,
+  WorkSignalProposalCreatedData,
   WorkSignalProposalDecidedData,
   WorkSignalReadyToCloseData,
   WorkSignalStaleData,
@@ -202,6 +203,18 @@ describe('work signals through bot hooks', () => {
           systemId: SYSTEM_ID,
         } satisfies WorkSignalProposalDecidedData;
       }
+      case 'work.signal.proposal_created': {
+        const proposalId = randomUUID();
+        return {
+          signalId: randomUUID(),
+          customerId,
+          causeKey: `proposal_created:${proposalId}`,
+          proposalId,
+          proposalKey: 'retro-finding-8',
+          fileInProjectId: null,
+          systemId: SYSTEM_ID,
+        } satisfies WorkSignalProposalCreatedData;
+      }
     }
   }
 
@@ -224,7 +237,9 @@ describe('work signals through bot hooks', () => {
     const ops = await aHook('rogo', [type]);
     const mine = await aHook('bot', [type]);
     const theirs = await aHook('other-bot', [type]);
-    const approvalRequestId = type === 'work.signal.proposal_decided' ? null : randomUUID();
+    const proposal =
+      type === 'work.signal.proposal_decided' || type === 'work.signal.proposal_created';
+    const approvalRequestId = proposal ? null : randomUUID();
     // A plan move always names its CR; here it is one Rogo no longer has, so the customer comes
     // from the data all the same.
     const data = dataOf(type, CUSTOMER, null, approvalRequestId);
@@ -254,7 +269,7 @@ describe('work signals through bot hooks', () => {
     for (const key of RECORD_TEXT_KEYS) expect(body?.data).not.toHaveProperty(key);
     expect(body?.links['runAudit']).toBeUndefined();
 
-    if (data.workItemId !== null) {
+    if ('workItemId' in data && data.workItemId !== null) {
       expect(body?.links['workItem']).toBe(
         `/api/work-items/${data.workItemId}?customerId=${CUSTOMER}`,
       );
@@ -305,7 +320,7 @@ describe('work signals through bot hooks', () => {
       },
       links: {
         changeRequest: `/api/change-requests/${changeRequestId}`,
-        workItem: `/api/work-items/${String(data.workItemId)}?customerId=${CUSTOMER}`,
+        workItem: `/api/work-items/${'workItemId' in data ? String(data.workItemId) : ''}?customerId=${CUSTOMER}`,
       },
     });
     expect(delivery?.body.links['runAudit']).toBeUndefined();

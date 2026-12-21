@@ -4,6 +4,7 @@ import type { ZodRawShape } from 'zod';
 export interface SiteAskSeen {
   readonly place: SiteAskPlace & { readonly named: boolean };
   readonly personId: string;
+  readonly canControl: () => Promise<boolean>;
 }
 
 export interface SiteAskReader {
@@ -57,6 +58,8 @@ export interface SiteAskReads {
     subject: SiteAskSubject,
   ): Promise<SiteAskStart | null>;
   labelOf(place: SiteAskPlace, personId: string, subject: SiteAskSubject): Promise<string | null>;
+  controlsVersion(place: SiteAskPlace, requestId: string): Promise<string | null>;
+  proposalLabel(place: SiteAskPlace, proposalId: string): Promise<string | null>;
 }
 
 export class SiteAskNotFound extends Error {

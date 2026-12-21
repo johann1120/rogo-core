@@ -31,7 +31,7 @@ describe('/api/subscriptions', () => {
         concurrencyNote: null,
         loggedIn: expect.any(Boolean),
         enabled: true,
-        maxConcurrent: 1,
+        maxConcurrent: 6,
         minPercentLeft: 10,
         planPriceUsdMonthly: null,
         maxAnalysis: 1,
@@ -45,7 +45,7 @@ describe('/api/subscriptions', () => {
         concurrencyNote: expect.stringContaining('no lock across processes'),
         loggedIn: expect.any(Boolean),
         enabled: true,
-        maxConcurrent: 1,
+        maxConcurrent: 6,
         minPercentLeft: 10,
         planPriceUsdMonthly: null,
         maxAnalysis: 1,
@@ -59,7 +59,7 @@ describe('/api/subscriptions', () => {
         concurrencyNote: null,
         loggedIn: expect.any(Boolean),
         enabled: true,
-        maxConcurrent: 1,
+        maxConcurrent: 6,
         minPercentLeft: 10,
         planPriceUsdMonthly: null,
         maxAnalysis: 1,
@@ -90,7 +90,7 @@ describe('/api/subscriptions', () => {
       expect(res.status).toBe(400);
     }
     expect(await harness.subscriptions.get('claude_code')).toMatchObject({
-      maxConcurrent: 1,
+      maxConcurrent: 6,
       minPercentLeft: 10,
     });
   });
@@ -225,6 +225,7 @@ describe('/api/subscriptions', () => {
     });
     expect(res.body.data.leases).toEqual([]);
 
+    await harness.subscriptions.updateSettings('codex', { maxConcurrent: 1 });
     await harness.subscriptions.acquireLease('codex', {
       kind: 'headless',
       holder: 'r',

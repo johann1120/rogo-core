@@ -66,7 +66,7 @@ export interface SubjectPermission {
   readonly offeredWith: Permission;
 }
 
-export const SUBJECT_FACT_NAMES = ['intake.kind'] as const;
+export const SUBJECT_FACT_NAMES = ['intake.kind', 'ticket.activity'] as const;
 export type SubjectFactName = (typeof SUBJECT_FACT_NAMES)[number];
 
 export interface ToolAccess {
@@ -519,6 +519,13 @@ const productWrites: Record<keyof typeof PRODUCT_ACT_INPUTS, Permission> = {
   site_file_detach: 'work.edit',
   site_note_add: 'work.edit',
   site_note_remove: 'work.edit',
+  site_request_start: 'work.control',
+  site_request_hold: 'work.control',
+  site_request_resume: 'work.control',
+  site_request_cancel: 'work.control',
+  site_request_release: 'work.control',
+  site_proposal_accept: 'work.control',
+  site_proposal_decline: 'work.control',
   attachment_move: 'work.edit',
 };
 

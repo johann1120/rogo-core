@@ -598,6 +598,28 @@ describe('overlaps', () => {
 const noneHeld = () => null;
 
 describe('next', () => {
+  it('lists a draft the product owner holds among the held, on hold by the product owner, with no Start', () => {
+    const free = dcr(1, { workItemId: wiId(1), readySince: '2026-09-29T10:00:00.000Z' });
+    const held = dcr(2, { workItemId: wiId(2), readySince: '2026-09-29T09:00:00.000Z' });
+    const found = next(
+      dispatchFacts({ changeRequests: [free, held], ownerHeld: new Set([wiId(2)]) }),
+      [],
+      [],
+      noneHeld,
+    );
+    expect(found).toEqual([
+      expect.objectContaining({ kind: 'ready', changeRequest: free.ref, held: null }),
+      {
+        kind: 'ready',
+        changeRequest: held.ref,
+        since: '2026-09-29T09:00:00.000Z',
+        held: 'owner_hold',
+        waitsFor: [],
+        proposes: null,
+      },
+    ]);
+  });
+
   it('lists ready drafts (the out of date among them), then those overlapping running work, then the held, then intakes', () => {
     const running = dcr(9, { started: true, changed: { payments: 3 }, workItemId: wiId(9) });
     const readyLate = dcr(1, { declared: ['catalog'], readySince: '2026-09-29T10:00:00.000Z' });

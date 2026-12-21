@@ -12,7 +12,6 @@
 //   `drafting` or `approving`, so those say when its row last changed.
 
 import { type IntakeInFlightStatus, intakeInFlightStatusSchema } from '@rogo/api-schemas';
-import { customerVisible } from '../../../shared/core/domain/access-scope.js';
 
 import type { IntakeInFlight, IntakesInFlight } from '../ports/IntakesInFlight.port.js';
 
@@ -79,9 +78,7 @@ async function inFlightOf(intake: Intake, status: IntakeInFlightStatus): Promise
 export class IntakesInFlightService implements IntakesInFlight {
   // In the order they were started.
   async open(customerId: string): Promise<IntakeInFlight[]> {
-    const intakes = (await customerVisible(customerId))
-      ? await getIntakeStore().openForCustomer(customerId)
-      : [];
+    const intakes = await getIntakeStore().openForCustomer(customerId);
     return Promise.all(
       intakes.flatMap((intake) => {
         const status = inFlightStatusOf(intake);

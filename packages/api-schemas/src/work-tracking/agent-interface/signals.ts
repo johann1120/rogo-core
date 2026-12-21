@@ -24,6 +24,8 @@ export const workSignalTypeSchema = z.enum([
   'work.signal.stale',
   // A person accepted or declined a System's work item proposal.
   'work.signal.proposal_decided',
+  // A System proposed a work item.
+  'work.signal.proposal_created',
 ]);
 export type WorkSignalType = z.infer<typeof workSignalTypeSchema>;
 
@@ -109,12 +111,24 @@ export const workSignalProposalDecidedDataSchema = z.strictObject({
 });
 export type WorkSignalProposalDecidedData = z.infer<typeof workSignalProposalDecidedDataSchema>;
 
+// `work.signal.proposal_created`'s data.
+export const workSignalProposalCreatedDataSchema = z.strictObject({
+  ...signalShape,
+  proposalId: z.uuid(),
+  proposalKey: z.string().min(1),
+  // The project it is filed in when accepted; null when it names none.
+  fileInProjectId: z.uuid().nullable(),
+  systemId: z.uuid(),
+});
+export type WorkSignalProposalCreatedData = z.infer<typeof workSignalProposalCreatedDataSchema>;
+
 // Each type's data, by type.
 export const WORK_SIGNAL_DATA_SCHEMAS = {
   'work.signal.ready_to_close': workSignalReadyToCloseDataSchema,
   'work.signal.plan_moved': workSignalPlanMovedDataSchema,
   'work.signal.stale': workSignalStaleDataSchema,
   'work.signal.proposal_decided': workSignalProposalDecidedDataSchema,
+  'work.signal.proposal_created': workSignalProposalCreatedDataSchema,
 } as const satisfies Record<WorkSignalType, z.ZodType>;
 
 // `work.signal.*`'s data, any type.
@@ -123,5 +137,6 @@ export const workSignalDataSchema = z.union([
   workSignalPlanMovedDataSchema,
   workSignalStaleDataSchema,
   workSignalProposalDecidedDataSchema,
+  workSignalProposalCreatedDataSchema,
 ]);
 export type WorkSignalData = z.infer<typeof workSignalDataSchema>;

@@ -15,3 +15,9 @@ export interface TicketTriageFailures {
   save(failure: TicketTriageFailure): Promise<void>;
   clear(connectionId: string, ticketId: string): Promise<void>;
 }
+
+export const CODE_UNREADABLE_FAILURE = 'code_unreadable';
+
+export function isSetupFault(failure: string): boolean {
+  return failure === CODE_UNREADABLE_FAILURE || failure.startsWith(`${CODE_UNREADABLE_FAILURE}:`);
+}

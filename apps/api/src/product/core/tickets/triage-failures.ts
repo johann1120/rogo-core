@@ -1,5 +1,9 @@
 import { nameBasedUuid } from '../../../shared/core/domain/name-based-uuid.js';
-import type { TicketTriageFailure } from '../ports/TicketTriageFailures.port.js';
+import {
+  CODE_UNREADABLE_FAILURE,
+  isSetupFault,
+  type TicketTriageFailure,
+} from '../ports/TicketTriageFailures.port.js';
 
 const NOT_THE_TICKET: ReadonlySet<string> = new Set([
   'stopped',
@@ -16,16 +20,10 @@ const NOT_THE_TICKET: ReadonlySet<string> = new Set([
 
 const NEEDS_A_PERSON: ReadonlySet<string> = new Set(['needs_operator']);
 
-const CODE_UNREADABLE = 'code_unreadable';
-
 const FAILURE_LENGTH = 80;
 
 export function codeUnreadableFailure(repositoryIds: readonly string[]): string {
-  return `${CODE_UNREADABLE}:${repositoryIds.join(',')}`.slice(0, FAILURE_LENGTH);
-}
-
-export function isSetupFault(failure: string): boolean {
-  return failure === CODE_UNREADABLE || failure.startsWith(`${CODE_UNREADABLE}:`);
+  return `${CODE_UNREADABLE_FAILURE}:${repositoryIds.join(',')}`.slice(0, FAILURE_LENGTH);
 }
 
 export function countsAgainstTicket(failure: string): boolean {

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { TicketTriageFailuresCheck } from '../../../src/infrastructure/ticket-triage-failures-check.js';
 import { FakeTicketTriageFailures } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageFailures.js';
 import type { TicketTriageFailure } from '../../../src/product/core/ports/TicketTriageFailures.port.js';
+import { isSetupFault } from '../../../src/product/core/ports/TicketTriageFailures.port.js';
 import {
   codeUnreadableFailure,
-  isSetupFault,
   nextFailure,
 } from '../../../src/product/core/tickets/triage-failures.js';
 import { TRIAGE_FROM, triageHarness } from './ticket-triage.fixture.js';

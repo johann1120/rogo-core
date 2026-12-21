@@ -62,3 +62,16 @@ export const PRODUCT_TICKETS_MAX_NEW_ITEMS_PER_DAY = defineSetting({
   scopes: ['global', 'customer'],
   effect: 'live',
 });
+
+export const PRODUCT_TICKETS_MAX_ATTEMPTS = defineSetting({
+  key: 'product-tickets.maxAttempts',
+  owner: 'product-tickets',
+  kind: 'integer',
+  description:
+    'How many passes may fail on one ticket before triage gives up on it: Rogo stops retrying, lists it as failed and, when the connection maps a failed label, sets the ticket to it.',
+  default: 3,
+  min: 1,
+  max: 50,
+  scopes: ['global', 'customer'],
+  effect: 'live',
+});

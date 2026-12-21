@@ -4066,6 +4066,7 @@ model ProductTicketBoardConnection {
   triage    ProductTicketTriage[]
   workLinks ProductTicketWorkLink[]
   previews  ProductTicketPreview[]
+  failures  ProductTicketTriageFailure[]
 
   @@unique([customerId, provider, ticketsBoardId], map: "ticket_board_connections_key")
   @@index([enabled])
@@ -4090,6 +4091,24 @@ model ProductTicketTriage {
   @@index([connectionId, openRound])
   @@index([connectionId, donePending])
   @@map("ticket_triage")
+  @@schema("product")
+}
+
+model ProductTicketTriageFailure {
+  connectionId  String    @map("connection_id") @db.Uuid
+  ticketId      String    @map("ticket_id") @db.VarChar(40)
+  attempts      Int
+  lastFailure   String    @map("last_failure") @db.VarChar(80)
+  firstFailedAt DateTime  @map("first_failed_at") @db.Timestamptz
+  lastFailedAt  DateTime  @map("last_failed_at") @db.Timestamptz
+  givenUpAt     DateTime? @map("given_up_at") @db.Timestamptz
+  labelWritten  Boolean   @default(false) @map("label_written")
+
+  connection ProductTicketBoardConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, ticketId])
+  @@index([givenUpAt])
+  @@map("ticket_triage_failures")
   @@schema("product")
 }
 

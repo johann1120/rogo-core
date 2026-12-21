@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FakeTicketBoards } from '../../../src/product/core/ports/__fakes__/FakeTicketBoards.js';
+import { FakeTicketTriageFailures } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageFailures.js';
 import { FakeTicketTriageJudge } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageJudge.js';
 import { FakeTicketTriageStore } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageStore.js';
 import { FakeTicketWork } from '../../../src/product/core/ports/__fakes__/FakeTicketWork.js';
@@ -41,7 +42,9 @@ export function validNew(over: Record<string, unknown> = {}) {
   };
 }
 
-export async function triageHarness(options: { reminderDays?: number; maxJudged?: number } = {}) {
+export async function triageHarness(
+  options: { reminderDays?: number; maxJudged?: number; failedLabel?: string } = {},
+) {
   const ids = {
     client: randomUUID(),
     customer: randomUUID(),
@@ -93,6 +96,7 @@ export async function triageHarness(options: { reminderDays?: number; maxJudged?
   boards.now = now;
   const connections = new InMemoryTicketBoardConnections();
   const store = new FakeTicketTriageStore(now);
+  const failures = new FakeTicketTriageFailures();
   const judge = new FakeTicketTriageJudge();
   const logged: TicketTriageLogEntry[] = [];
   const connection: TicketBoardConnection = await connections.connect({
@@ -126,6 +130,7 @@ export async function triageHarness(options: { reminderDays?: number; maxJudged?
       untriaged: ['Not Started'],
       triaged: 'Triaged',
       duplicate: 'Duplicate',
+      ...(options.failedLabel !== undefined && { failed: options.failedLabel }),
     },
     statusLabels: {
       Queued: 'Queued',
@@ -170,7 +175,12 @@ export async function triageHarness(options: { reminderDays?: number; maxJudged?
       items: [{ id: '11', name: 'Portal', description: '', moduleItemIds: ['33'], status: null }],
     },
   ];
-  const settings = { summaryMaxLength: 80, max: 10, reminderDays: options.reminderDays ?? 3 };
+  const settings = {
+    summaryMaxLength: 80,
+    max: 10,
+    reminderDays: options.reminderDays ?? 3,
+    maxAttempts: 3,
+  };
   const links = new FakeTicketWorkLinks();
   const scope = { directory, work };
   const maxNewItemsPerDay = () => Promise.resolve(settings.max);
@@ -195,12 +205,14 @@ export async function triageHarness(options: { reminderDays?: number; maxJudged?
     connections,
     boards,
     store,
+    failures,
     judge,
     work,
     mirror,
     scope: { directory, work },
     summaryMaxLength: () => Promise.resolve(settings.summaryMaxLength),
     reminderDays: () => Promise.resolve(settings.reminderDays),
+    maxAttempts: () => Promise.resolve(settings.maxAttempts),
     log: (entry) => {
       logged.push(entry);
     },
@@ -213,6 +225,7 @@ export async function triageHarness(options: { reminderDays?: number; maxJudged?
     boards,
     connections,
     store,
+    failures,
     judge,
     work,
     mirror,

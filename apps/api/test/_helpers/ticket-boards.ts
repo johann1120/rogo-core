@@ -3,6 +3,7 @@ import type { ISystemStore } from '../../src/organization/core/identity/ports/Sy
 import type { IOrgDirectory } from '../../src/organization/core/ports/OrgDirectory.port.js';
 import { FakeTicketBoards } from '../../src/product/core/ports/__fakes__/FakeTicketBoards.js';
 import { FakeTicketPreviews } from '../../src/product/core/ports/__fakes__/FakeTicketPreviews.js';
+import { FakeTicketTriageFailures } from '../../src/product/core/ports/__fakes__/FakeTicketTriageFailures.js';
 import { FakeTicketTriageJudge } from '../../src/product/core/ports/__fakes__/FakeTicketTriageJudge.js';
 import { FakeTicketTriageStore } from '../../src/product/core/ports/__fakes__/FakeTicketTriageStore.js';
 import { FakeTicketWorkLinks } from '../../src/product/core/ports/__fakes__/FakeTicketWorkLinks.js';
@@ -59,12 +60,14 @@ export function testTicketBoards(org: IOrgDirectory, systems: ISystemStore) {
   registerTicketTriageStore(triage);
   const judge = new FakeTicketTriageJudge();
   registerTicketTriageJudge(judge);
+  const failures = new FakeTicketTriageFailures();
   registerTicketBoardAdmin(
     new TicketBoardAdminService({
       connections,
       boards,
       secrets,
       scope: { directory: org, work },
+      failures,
     }),
   );
   const leases = new FakeSweepLeases();
@@ -93,8 +96,10 @@ export function testTicketBoards(org: IOrgDirectory, systems: ISystemStore) {
         mirror,
         judge,
         store: triage,
+        failures,
         summaryMaxLength: () => Promise.resolve(80),
         reminderDays: () => Promise.resolve(3),
+        maxAttempts: () => Promise.resolve(3),
         log: (entry) => {
           events.push(entry);
         },
@@ -104,7 +109,19 @@ export function testTicketBoards(org: IOrgDirectory, systems: ISystemStore) {
       leases,
     ),
   );
-  return { secrets, boards, connections, work, triage, judge, leases, links, previews, events };
+  return {
+    secrets,
+    boards,
+    connections,
+    work,
+    triage,
+    judge,
+    leases,
+    links,
+    previews,
+    events,
+    failures,
+  };
 }
 
 export function resetTestTicketBoards(): void {

@@ -393,6 +393,15 @@ Development items excluding the catch-all are Done and at least one qualifies. S
   - `TicketWorkLinks` owns reservations and proposal, work and mirror state. Reserve before
     each create under the connection lock. Count all reservations in the last 24 hours
     against the customer setting for that connection. A retry reuses its reservation.
+- **Failures.** `TicketTriageFailures` owns a ticket's failures, apart from its triage record.
+  The pass counts a failure of a new ticket, a reply or a resumed plan; `triage-failures.ts`
+  says which failures are not the ticket's (a stopped pass, the token, Monday rate limits,
+  outages and timeouts, a model not set up, the daily cap, the System). After
+  `product-tickets.maxAttempts` the pass gives up and skips the ticket; `needs_operator` gives up
+  at once. The optional `triageLabels.failed` must exist on the Status column and is written only
+  over an untriaged Status. An outcome, a successful `ticket_board_run` or a person setting the
+  labelled ticket back to untriaged clears the failure. `ticket_board_show` lists failures and the
+  non-blocking readiness check `product.ticket_triage` names given-up tickets.
 - **Proposals.** Only new code changes in Rogo-built modules receive proposals, keyed
   `monday:<connectionId>:<devItemId>`. The System proposes through `TicketWork` with
   `fileInProjectId`. A person accepts or declines. A decline is final.

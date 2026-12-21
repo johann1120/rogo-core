@@ -7,9 +7,11 @@ import type {
 
 import type { SecretBox } from '../../../shared/core/domain/secrets.js';
 import {
+  type FailedTicketView,
   type TicketBoardAdmin,
   type TicketBoardConnectionView,
   TicketBoardRefusedError,
+  type TicketBoardShownConnection,
 } from '../ports/TicketBoardAdmin.port.js';
 import type {
   TicketBoardConnection,
@@ -21,6 +23,10 @@ import {
   TicketBoardError,
   type TicketBoards,
 } from '../ports/TicketBoards.port.js';
+import type {
+  TicketTriageFailure,
+  TicketTriageFailures,
+} from '../ports/TicketTriageFailures.port.js';
 import {
   connectionScopeProblems,
   type ScopeSources,
@@ -32,6 +38,7 @@ export interface TicketBoardAdminDeps {
   readonly boards: TicketBoards;
   readonly secrets: SecretBox | null;
   readonly scope: ScopeSources;
+  readonly failures: Pick<TicketTriageFailures, 'list'>;
   readonly now?: () => Date;
 }
 
@@ -59,6 +66,18 @@ export function connectionView(connection: TicketBoardConnection): TicketBoardCo
     enabled: connection.enabled,
     active: !connection.reconnectNeeded && connection.enabled && connection.catchAllItemId !== null,
     hasToken: connection.tokenSealed !== null,
+  };
+}
+
+function failedTicketView(failure: TicketTriageFailure): FailedTicketView {
+  return {
+    ticketId: failure.ticketId,
+    attempts: failure.attempts,
+    lastFailure: failure.lastFailure,
+    firstFailedAt: failure.firstFailedAt.toISOString(),
+    lastFailedAt: failure.lastFailedAt.toISOString(),
+    givenUpAt: failure.givenUpAt?.toISOString() ?? null,
+    labelWritten: failure.labelWritten,
   };
 }
 
@@ -98,7 +117,13 @@ function checkBoards(
   columnOf(development, c.devParent, 'checkbox');
   columnOf(development, c.devDescription, 'long_text');
   const severityLabels = columnOf(tickets, c.ticketSeverity, 'dropdown').labels;
-  columnOf(tickets, c.ticketStatus, 'status', [...t.untriaged, t.triaged, t.duplicate, t.done]);
+  columnOf(tickets, c.ticketStatus, 'status', [
+    ...t.untriaged,
+    t.triaged,
+    t.duplicate,
+    t.done,
+    ...(t.failed ? [t.failed] : []),
+  ]);
   columnOf(development, c.devStatus, 'status', [
     ...input.closedLabels,
     ...Object.values(input.statusLabels),
@@ -267,9 +292,19 @@ export class TicketBoardAdminService implements TicketBoardAdmin {
     return connectionView(saved);
   }
 
-  async show(input: TicketBoardShowInput): Promise<{ connections: TicketBoardConnectionView[] }> {
+  async show(input: TicketBoardShowInput): Promise<{ connections: TicketBoardShownConnection[] }> {
     const connections = await this.deps.connections.ofCustomer(input.customerId);
-    return { connections: connections.map((connection) => connectionView(connection)) };
+    return {
+      connections: await Promise.all(
+        connections.map(async (connection) => {
+          const failures = await this.deps.failures.list(connection.id);
+          return {
+            ...connectionView(connection),
+            failedTickets: failures.map((failure) => failedTicketView(failure)),
+          };
+        }),
+      ),
+    };
   }
 
   async discover(input: TicketBoardDiscoverInput) {

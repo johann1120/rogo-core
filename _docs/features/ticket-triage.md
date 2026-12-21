@@ -33,7 +33,7 @@ Settings → Model uses. Leave `product-tickets.enabled` off while setting up th
 | Tickets columns | `ticketStatus`, `ticketDevelopment`, `ticketModules`, `ticketProduct`, `ticketParent`, `ticketDetail`, `ticketSeverity` and optional `ticketType` |
 | Development columns | `devOwner`, `devStatus`, `devModules`, `devType`, `devTickets`, `devParent`, `devDescription`, `devProduct` |
 | `newWorkGroupId` | Existing group for top-level Development work. For New Digital Banker use `group_mma787pt`. |
-| `triageLabels` | Use `["Not Started"]` for `untriaged`. Map `triaged`, `duplicate` and `done` to distinct labels. |
+| `triageLabels` | Use `["Not Started"]` for `untriaged`. Map `triaged`, `duplicate` and `done` to distinct labels. `failed` is optional: a label a person added to the Status column, written when triage gives up on a ticket. |
 | `closedLabels` | Exclude these Development statuses from open work. |
 | `statusLabels` | Map Queued and Done to distinct existing labels. Other mappings are optional. |
 
@@ -109,6 +109,22 @@ A lost update response is reconciled by its operation marker. Monday can replay 
 for [30 minutes](https://developer.monday.com/api-reference/docs/idempotency). After that,
 an uncertain create requires operator review (`needs_operator`). Inspect the parent's children or recent top-level items in the reserved group before acting. Rogo never adopts one by matching its name.
 A rejected value affects one ticket. A refused token or permission stops the pass.
+
+## When a ticket keeps failing
+
+A ticket's failure is logged and the ticket is tried again on the next pass. Rogo counts the
+failures that are the ticket's own: a model error or timeout, a rejected verdict, a value Monday
+refuses, an item that is gone. It does not count a stopped pass, the token, Monday rate limits,
+outages and timeouts, a model that is not set up, the daily cap or the System.
+
+After `product-tickets.maxAttempts` (default 3) Rogo gives up: it stops judging the ticket, logs
+`gave_up`, and, when the connection maps `triageLabels.failed`, sets the ticket to that label if
+its Status is still untriaged. An uncertain create older than the replay window gives up at once.
+`ticket_board_show` lists each connection's failed tickets, and the system status check
+`product.ticket_triage` names the given-up ones.
+
+To try again, set the ticket back to Not Started (when the label was written) or preview and run
+it by hand. A ticket that succeeds forgets its failures.
 
 See [Product rules](../../_rogo/architecture/product.md#ticket-boards) and
 [storage](../storage-layer.md) for ownership and recovery.

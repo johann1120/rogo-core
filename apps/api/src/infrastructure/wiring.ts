@@ -961,6 +961,7 @@ import { PRODUCT_AREA_SYNC_DEPTH } from '../platform/core/domain/settings/produc
 import {
   PRODUCT_TICKETS_ENABLED,
   PRODUCT_TICKETS_INTERVAL_MS,
+  PRODUCT_TICKETS_MAX_ATTEMPTS,
   PRODUCT_TICKETS_MAX_NEW_ITEMS_PER_DAY,
   PRODUCT_TICKETS_REMINDER_DAYS,
   PRODUCT_TICKETS_SUMMARY_MAX_LENGTH,
@@ -1176,6 +1177,7 @@ import { subjectKinds } from '../product/core/subjects/SubjectKinds.js';
 import { registerSubjectService, SubjectService } from '../product/core/subjects/SubjectService.js';
 import { TicketBoardAdminService } from '../product/core/tickets/TicketBoardAdminService.js';
 import { TicketStatusMirror } from '../product/core/tickets/TicketStatusMirror.js';
+import { TicketTriageFailuresCheck } from '../product/core/tickets/TicketTriageFailuresCheck.js';
 import { TicketTriagePreview } from '../product/core/tickets/TicketTriagePreview.js';
 import { TicketTriageService } from '../product/core/tickets/TicketTriageService.js';
 import { fileProposedWork } from '../product/core/work/file-proposed-work.js';
@@ -1209,6 +1211,7 @@ import { PrismaPlanFilingStore } from '../product/infrastructure/data/prisma/Pri
 import { PrismaProductReceipts } from '../product/infrastructure/data/prisma/PrismaProductReceipts.js';
 import { PrismaTicketBoardConnections } from '../product/infrastructure/data/prisma/PrismaTicketBoardConnections.js';
 import { PrismaTicketPreviews } from '../product/infrastructure/data/prisma/PrismaTicketPreviews.js';
+import { PrismaTicketTriageFailures } from '../product/infrastructure/data/prisma/PrismaTicketTriageFailures.js';
 import { PrismaTicketTriageStore } from '../product/infrastructure/data/prisma/PrismaTicketTriageStore.js';
 import { PrismaTicketWorkLinks } from '../product/infrastructure/data/prisma/PrismaTicketWorkLinks.js';
 import { AskPlanFitJudge } from '../product/infrastructure/models/AskPlanFitJudge.js';
@@ -4886,7 +4889,11 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
   });
   registerTicketTriageJudge(judge);
   const scope = { directory: getOrgDirectory(), work };
-  registerTicketBoardAdmin(new TicketBoardAdminService({ connections, boards, secrets, scope }));
+  const failures = new PrismaTicketTriageFailures(prisma);
+  registerReadinessCheck(new TicketTriageFailuresCheck(failures));
+  registerTicketBoardAdmin(
+    new TicketBoardAdminService({ connections, boards, secrets, scope, failures }),
+  );
   const links = new PrismaTicketWorkLinks(prisma);
   const mirror = new TicketStatusMirror({
     connections,
@@ -4915,17 +4922,20 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
     connections,
     boards,
     store,
+    failures,
     judge,
     work,
     mirror,
     scope,
+    maxAttempts: (customerId) =>
+      getSettings().get(PRODUCT_TICKETS_MAX_ATTEMPTS, { level: 'customer', id: customerId }),
     summaryMaxLength: (customerId) =>
       getSettings().get(PRODUCT_TICKETS_SUMMARY_MAX_LENGTH, { level: 'customer', id: customerId }),
     reminderDays: (customerId) =>
       getSettings().get(PRODUCT_TICKETS_REMINDER_DAYS, { level: 'customer', id: customerId }),
     log: (entry) => {
       const log = getLogger();
-      if (entry.outcome === 'failed' || entry.outcome === 'refused')
+      if (entry.outcome === 'failed' || entry.outcome === 'refused' || entry.outcome === 'gave_up')
         log.warn(entry, 'product.tickets.triage');
       else log.info(entry, 'product.tickets.triage');
     },

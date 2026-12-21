@@ -41,6 +41,7 @@ const MODELS = [
   'productTicketTriage',
   'productTicketWorkLink',
   'productTicketPreview',
+  'productTicketTriageFailure',
 ] as const;
 function fieldValue(row: Row, key: string): unknown {
   return Object.entries(row).find(([name]) => name === key)?.[1];

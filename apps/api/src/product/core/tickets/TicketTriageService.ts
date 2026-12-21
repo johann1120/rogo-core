@@ -17,6 +17,10 @@ import {
 } from '../ports/TicketBoards.port.js';
 import type { StoredTicketPreview } from '../ports/TicketPreviews.port.js';
 import type {
+  TicketTriageFailure,
+  TicketTriageFailures,
+} from '../ports/TicketTriageFailures.port.js';
+import type {
   TicketConversationEntry,
   TicketTriageJudge,
   TicketTriageQuestion,
@@ -31,6 +35,7 @@ import { summaryDetail } from './summary-rule.js';
 import type { TicketStatusMirror } from './TicketStatusMirror.js';
 import { linkedWork, ticketDone } from './ticket-done.js';
 import { proposalKeyOf } from './ticket-proposal.js';
+import { failedLabelOperationId, nextFailure } from './triage-failures.js';
 import {
   devItemIdOf,
   documentOf,
@@ -61,7 +66,7 @@ export type TriageTicketOutcome =
 export interface TicketTriageLogEntry {
   readonly connectionId: string;
   readonly ticketId?: string;
-  readonly outcome: TriageTicketOutcome | 'refused';
+  readonly outcome: TriageTicketOutcome | 'refused' | 'gave_up' | 'restarted';
   readonly failure?: string;
   readonly problems?: readonly string[];
 }
@@ -79,6 +84,7 @@ export interface TicketTriageDeps extends SubitemDeps {
   readonly connections: Pick<TicketBoardConnections, 'get'>;
   readonly boards: TicketBoards;
   readonly store: TicketTriageStore;
+  readonly failures: TicketTriageFailures;
   readonly judge: TicketTriageJudge;
 
   readonly work: Pick<TicketWork, 'propose'>;
@@ -86,6 +92,7 @@ export interface TicketTriageDeps extends SubitemDeps {
   readonly scope: ScopeSources;
   readonly summaryMaxLength: (customerId: string) => Promise<number>;
   readonly reminderDays: (customerId: string) => Promise<number>;
+  readonly maxAttempts: (customerId: string) => Promise<number>;
   readonly log: (entry: TicketTriageLogEntry) => void;
   readonly now?: () => Date;
   readonly maxJudged?: number;
@@ -262,6 +269,7 @@ export class TriagePass {
   private openItems: Promise<DevItem[]> | null = null;
   private judged = 0;
   private fatal = false;
+  private failures = new Map<string, TicketTriageFailure>();
 
   constructor(
     readonly deps: TicketTriageDeps,
@@ -298,17 +306,21 @@ export class TriagePass {
     try {
       const me = await this.boards.me(this.connection);
       this.me = me.id;
+      const failures = await this.deps.failures.list(this.connection.id);
+      this.failures = new Map(failures.map((failure) => [failure.ticketId, failure]));
       for (const record of await this.deps.store.unfinished(this.connection.id))
-        await this.step(record.ticketId, () => this.resume(record));
+        await this.attempt(record.ticketId, () => this.resume(record));
       for (const record of await this.deps.store.awaitingReply(this.connection.id))
-        await this.step(record.ticketId, () => this.followUp(record));
+        await this.attempt(record.ticketId, () => this.followUp(record));
       const candidates = this.stopped
         ? []
         : await this.boards.candidates(this.connection, this.connection.triageFrom);
       for (const candidate of candidates.toSorted(
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-      ))
-        await this.step(candidate.id, () => this.first(candidate.id));
+      )) {
+        await this.restartIfReset(candidate.id, candidate.status);
+        await this.attempt(candidate.id, () => this.first(candidate.id));
+      }
       if (!this.stopped) await this.deps.mirror.reconcile(this.connection.id);
       if (!this.stopped)
         for (const candidate of await this.deps.store.doneCandidates(this.connection.id))
@@ -373,6 +385,7 @@ export class TriagePass {
   private async step(
     ticketId: string,
     work: () => Promise<TriageTicketOutcome | null>,
+    counted = false,
   ): Promise<void> {
     if (this.stopped) return;
     try {
@@ -380,9 +393,82 @@ export class TriagePass {
       if (outcome === null) return;
       this.tickets.push({ ticketId, outcome });
       this.deps.log({ connectionId: this.connection.id, ticketId, outcome });
+      if (counted) await this.forgetFailures(ticketId);
     } catch (error) {
       this.failed(ticketId, error);
+      if (counted) await this.noteFailure(ticketId, error);
     }
+  }
+
+  private async attempt(
+    ticketId: string,
+    work: () => Promise<TriageTicketOutcome | null>,
+  ): Promise<void> {
+    if (this.failures.get(ticketId)?.givenUpAt) return;
+    await this.step(ticketId, work, true);
+  }
+
+  private async restartIfReset(ticketId: string, status: string | null): Promise<void> {
+    const failure = this.failures.get(ticketId);
+    if (!failure?.givenUpAt || !failure.labelWritten || !isInitialStatus(status)) return;
+    await this.forgetFailures(ticketId);
+    this.deps.log({ connectionId: this.connection.id, ticketId, outcome: 'restarted' });
+  }
+
+  private async forgetFailures(ticketId: string): Promise<void> {
+    if (!this.failures.has(ticketId)) return;
+    await this.deps.failures.clear(this.connection.id, ticketId);
+    this.failures.delete(ticketId);
+  }
+
+  private async noteFailure(ticketId: string, error: unknown): Promise<void> {
+    try {
+      const previous = this.failures.get(ticketId) ?? null;
+      const maxAttempts = await this.deps.maxAttempts(this.connection.customerId);
+      const failure = nextFailure(
+        previous,
+        { connectionId: this.connection.id, ticketId },
+        categoryOf(error),
+        this.now(),
+        maxAttempts,
+      );
+      if (failure === null) return;
+      await this.deps.failures.save(failure);
+      this.failures.set(ticketId, failure);
+      if (failure.givenUpAt === null || previous?.givenUpAt) return;
+      if (await this.writeFailedLabel(failure)) {
+        const labelled = { ...failure, labelWritten: true };
+        await this.deps.failures.save(labelled);
+        this.failures.set(ticketId, labelled);
+      }
+      this.deps.log({
+        connectionId: this.connection.id,
+        ticketId,
+        outcome: 'gave_up',
+        failure: failure.lastFailure,
+      });
+    } catch (error_) {
+      this.deps.log({
+        connectionId: this.connection.id,
+        ticketId,
+        outcome: 'failed',
+        failure: `failure_not_recorded:${categoryOf(error_)}`,
+      });
+    }
+  }
+
+  private async writeFailedLabel(failure: TicketTriageFailure): Promise<boolean> {
+    const label = this.connection.triageLabels.failed;
+    if (!label) return false;
+    const ticket = await this.boards.ticket(this.connection, failure.ticketId);
+    if (!ticket || !isInitialStatus(ticket.status)) return false;
+    await this.boards.setColumns(
+      this.connection,
+      failure.ticketId,
+      { on: 'ticket', status: label },
+      failedLabelOperationId(failure),
+    );
+    return true;
   }
 
   private async resume(record: TicketTriageRecord): Promise<TriageTicketOutcome | null> {
@@ -621,7 +707,9 @@ export class TriagePass {
       },
     );
     if (!planned) throw new TriageFailure('not_found');
-    return this.outcomeOf(await this.apply(planned, preview.resumed, true), record);
+    const outcome = this.outcomeOf(await this.apply(planned, preview.resumed, true), record);
+    await this.deps.failures.clear(this.connection.id, preview.ticketId);
+    return outcome;
   }
 
   private async apply(

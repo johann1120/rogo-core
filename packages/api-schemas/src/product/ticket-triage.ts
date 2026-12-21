@@ -44,12 +44,12 @@ export const ticketBoardTriageLabelsSchema = z
     triaged: projectLabel,
     duplicate: projectLabel,
     done: projectLabel,
+    failed: projectLabel.optional(),
   })
-  .refine(
-    ({ untriaged, triaged, duplicate, done }) =>
-      new Set([...untriaged, triaged, duplicate, done]).size === untriaged.length + 3,
-    'Status labels must be distinct',
-  );
+  .refine(({ untriaged, triaged, duplicate, done, failed }) => {
+    const labels = [...untriaged, triaged, duplicate, done, ...(failed ? [failed] : [])];
+    return new Set(labels).size === labels.length;
+  }, 'Status labels must be distinct');
 
 export const ticketBoardStatusLabelsSchema = z.partialRecord(
   z.enum(DEVELOPMENT_STATUSES),

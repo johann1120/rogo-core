@@ -50,9 +50,23 @@ export type TicketBoardConnectionView = Omit<
   readonly active: boolean;
 };
 
+export interface FailedTicketView {
+  readonly ticketId: string;
+  readonly attempts: number;
+  readonly lastFailure: string;
+  readonly firstFailedAt: string;
+  readonly lastFailedAt: string;
+  readonly givenUpAt: string | null;
+  readonly labelWritten: boolean;
+}
+
+export type TicketBoardShownConnection = TicketBoardConnectionView & {
+  readonly failedTickets: readonly FailedTicketView[];
+};
+
 export interface TicketBoardAdmin {
   connect(input: TicketBoardConnectInput): Promise<TicketBoardConnectionView>;
-  show(input: TicketBoardShowInput): Promise<{ connections: TicketBoardConnectionView[] }>;
+  show(input: TicketBoardShowInput): Promise<{ connections: TicketBoardShownConnection[] }>;
   discover(input: TicketBoardDiscoverInput): Promise<{ boards: DiscoveredBoard[] }>;
   map(input: TicketBoardMapInput): Promise<TicketBoardConnectionView>;
 }

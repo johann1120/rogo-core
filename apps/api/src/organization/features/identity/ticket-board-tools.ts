@@ -67,7 +67,7 @@ export const TICKET_BOARD_TOOLS: Pick<
   },
   ticket_board_show: {
     description:
-      "A customer's ticket board connections (`customerId`): boards, column ids, module map, the System, `triageFrom`, whether it is enabled and whether it has a token. Never the token.",
+      "A customer's ticket board connections (`customerId`): boards, column ids, module map, the System, `triageFrom`, whether it is enabled, whether it has a token, and the tickets triage failed on (attempts, last failure, when it gave up, whether the failed label was written). Never the token.",
     run: (_caller: ToolCaller, args: TicketBoardShowInput) =>
       boardAdmin(getTicketBoardAdmin().show(args)),
   },

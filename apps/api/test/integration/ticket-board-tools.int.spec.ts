@@ -240,7 +240,34 @@ it('an operator connects a board pair, shows it and maps its modules; the token 
   expect(h.tickets.secrets.open(stored?.tokenSealed ?? '')).toBe(TOKEN);
 
   const shown = await call('ticket_board_show', OPERATOR, { customerId: TEST_IDS.customerId });
-  expect(shown['connections']).toEqual([connected]);
+  expect(shown['connections']).toEqual([{ ...connected, failedTickets: [] }]);
+  await h.tickets.failures.save({
+    connectionId: String(connected['id']),
+    ticketId: '501',
+    attempts: 3,
+    lastFailure: 'judge_failed',
+    firstFailedAt: new Date('2026-12-21T10:00:00Z'),
+    lastFailedAt: new Date('2026-12-21T10:10:00Z'),
+    givenUpAt: new Date('2026-12-21T10:10:00Z'),
+    labelWritten: false,
+  });
+  const failing = await call('ticket_board_show', OPERATOR, { customerId: TEST_IDS.customerId });
+  expect(failing['connections']).toEqual([
+    {
+      ...connected,
+      failedTickets: [
+        {
+          ticketId: '501',
+          attempts: 3,
+          lastFailure: 'judge_failed',
+          firstFailedAt: '2026-12-21T10:00:00.000Z',
+          lastFailedAt: '2026-12-21T10:10:00.000Z',
+          givenUpAt: '2026-12-21T10:10:00.000Z',
+          labelWritten: false,
+        },
+      ],
+    },
+  ]);
 
   const raw = await call('ticket_board_discover', OPERATOR, {
     token: TOKEN,
@@ -354,6 +381,7 @@ it('says so when no connector key is set: a connection cannot store a token', as
       boards: h.tickets.boards,
       secrets: null,
       scope: { directory: h.orgDirectory, work: h.tickets.work },
+      failures: h.tickets.failures,
     }),
   );
   expect(await refused(call('ticket_board_connect', OPERATOR, connectArgs(system.id)))).toBe(

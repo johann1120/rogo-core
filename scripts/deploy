@@ -649,7 +649,7 @@ resolve_sha() {
 
 move_checkout() {  # move_checkout <sha>
   [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$1" ] && return 0
-  [ -z "$(git -C "$REPO_DIR" status --porcelain)" ] \
+  [ -z "$(git -C "$REPO_DIR" status --porcelain -- . ':(exclude).deploy')" ] \
     || refuse "$REPO_DIR is not clean — commit or stash first"
   step "moving $REPO_DIR to ${1:0:7}"
   run git -C "$REPO_DIR" checkout -q --detach "$1"

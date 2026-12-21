@@ -573,9 +573,9 @@ preflight() {
       refused "$REPO_DIR is at $head, not $DEPLOY_SHA"
       return 1
     fi
-    if [ -n "$(git -C "$REPO_DIR" status --porcelain)" ]; then
+    if [ -n "$(git -C "$REPO_DIR" status --porcelain -- . ':(exclude).deploy')" ]; then
       echo "rogo: $REPO_DIR is not clean — commit or stash first:" >&2
-      git -C "$REPO_DIR" status --short >&2
+      git -C "$REPO_DIR" status --short -- . ':(exclude).deploy' >&2
       refused "$REPO_DIR is not clean"
       return 1
     fi

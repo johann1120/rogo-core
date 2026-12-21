@@ -1643,6 +1643,26 @@ expect_rc 0
 expect_out "recipe saw instance 'i-1' 'prod-1' api='r/rogo-api@sha256:a' id='sha256:c'"
 end
 
+begin "the deployer's own .deploy/ never makes the checkout dirty, even where .gitignore lacks it"
+repo="$T/shyfox/rogo/_repos/rogo-prod"
+rm -f "$repo/.gitignore"
+if [ -n "$(git -C "$repo" ls-files .gitignore)" ]; then
+  git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -qam "no .deploy rule"
+fi
+from="$(git -C "$repo" rev-parse HEAD)"
+printf 'three\n' >"$repo/three.txt"
+git -C "$repo" add three.txt
+git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -qm three
+SHA="$(git -C "$repo" rev-parse HEAD)"
+git -C "$repo" checkout -q --detach "$from"
+mkdir -p "$repo/.deploy"; printf 'SHA_CURRENT=%s\n' "$from" >"$repo/.deploy/current"
+[ -n "$(git -C "$repo" status --porcelain)" ] || fail "the fixture's .deploy/ should show as untracked"
+run_deploy
+expect_not_out "is not clean"
+expect_out "moving $repo to ${SHA:0:7}"
+[ "$(git -C "$repo" rev-parse HEAD)" = "$SHA" ] || fail "the checkout was not moved to $SHA"
+end
+
 # ── result ─────────────────────────────────────────────────────────────────────
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"

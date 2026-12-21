@@ -39,6 +39,7 @@ const VIEW: TriageConnectionView = {
   severityLabels: ['Major'],
   statusLabels: { Queued: 'Ready' },
   catchAllItemId: '699',
+  catchAllOwnerId: '77',
   modules: [
     portal,
     { ...portal, name: 'Mobile', itemId: '2', parentItemId: '602', builtByRogo: false },
@@ -215,7 +216,7 @@ describe('planTriage', () => {
       expect(result.outcome).toBe('unsorted');
       expect(result.operations).toMatchObject([
         { kind: 'link', devItems: [{ existingId: '699' }] },
-        { kind: 'comment', purpose: 'reason' },
+        { kind: 'comment', purpose: 'reason', mentionUserIds: ['77'] },
         { kind: 'set_ticket_fields' },
         { kind: 'set_status', label: 'Sorted' },
       ]);
@@ -229,6 +230,18 @@ describe('planTriage', () => {
         ],
       });
     }
+  });
+  it('tags nobody on an unsorted ticket when no catch-all owner is set', () => {
+    const result = planTriage(
+      TICKET,
+      { placements: [], questions: [], unsorted: 'Nothing to do' },
+      null,
+      { ...VIEW, catchAllOwnerId: null },
+    );
+    if (!result.ok || !result.plan) throw new Error('expected plan');
+    expect(result.plan.operations).toContainEqual(
+      expect.objectContaining({ purpose: 'reason', mentionUserIds: [] }),
+    );
   });
   it('never links a parent row', () => {
     const view = {

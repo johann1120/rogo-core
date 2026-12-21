@@ -282,12 +282,14 @@ it('an operator connects a board pair, shows it and maps its modules; the token 
   await call('ticket_board_map', OPERATOR, args);
   const changed = await call('ticket_board_map', OPERATOR, {
     ...args,
+    catchAllOwnerId: '41',
     modules: [
       { ...portal, ownerId: '42' },
       { itemId: '22', used: false },
     ],
   });
   expect(changed).toMatchObject({
+    catchAllOwnerId: '41',
     modules: [expect.objectContaining({ ownerId: '42' }), expect.objectContaining({ used: false })],
   });
   const answered = JSON.stringify([connected, shown, raw, discovered, changed]);
@@ -430,6 +432,9 @@ it('checks map scope, membership, parent and unique projects', async () => {
   expect(await refused(call('ticket_board_map', OPERATOR, { ...args, catchAllItemId: '99' }))).toBe(
     'ITEM_NOT_FOUND',
   );
+  expect(
+    await refused(call('ticket_board_map', OPERATOR, { ...args, catchAllOwnerId: '99' })),
+  ).toBe('OWNER_NOT_FOUND');
   expect(
     await refused(
       call('ticket_board_map', OPERATOR, {

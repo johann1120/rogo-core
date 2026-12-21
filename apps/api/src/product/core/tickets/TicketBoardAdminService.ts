@@ -60,6 +60,7 @@ export function connectionView(connection: TicketBoardConnection): TicketBoardCo
     devTypeLabels: connection.devTypeLabels,
     modules: connection.modules,
     catchAllItemId: connection.catchAllItemId,
+    catchAllOwnerId: connection.catchAllOwnerId,
     mirrorWorkFrom: connection.mirrorWorkFrom?.toISOString() ?? null,
     systemId: connection.systemId,
     triageFrom: connection.triageFrom.toISOString(),
@@ -188,6 +189,11 @@ function mappedModules(
       throw new TicketBoardRefusedError('ITEM_NOT_FOUND', `No top-level Development item ${id}.`);
   };
   checkItem(input.catchAllItemId);
+  if (
+    input.catchAllOwnerId !== undefined &&
+    !development.users.some((user) => user.id === input.catchAllOwnerId)
+  )
+    throw new TicketBoardRefusedError('OWNER_NOT_FOUND', 'Choose a Development board user.');
   const names = new Set<string>();
   const projects = new Set<string>();
   function checkProject(entry: TicketBoardMapInput['modules'][number]) {
@@ -277,6 +283,7 @@ export class TicketBoardAdminService implements TicketBoardAdmin {
       triageLabels: input.triageLabels,
       modules: same ? existing.modules : [],
       catchAllItemId: same ? existing.catchAllItemId : null,
+      catchAllOwnerId: same ? existing.catchAllOwnerId : null,
       mirrorWorkFrom: input.mirrorWork ? (previousMirror ?? this.now()) : null,
       systemId: input.systemId,
       enabled: input.enabled,
@@ -350,6 +357,7 @@ export class TicketBoardAdminService implements TicketBoardAdmin {
     const saved = await this.deps.connections.setMap(connection.id, {
       modules,
       catchAllItemId: input.catchAllItemId,
+      catchAllOwnerId: input.catchAllOwnerId ?? null,
     });
     if (!saved) throw new TicketBoardRefusedError('NOT_FOUND', 'The connection no longer exists.');
     return connectionView(saved);

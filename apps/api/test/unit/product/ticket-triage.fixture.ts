@@ -158,6 +158,7 @@ export async function triageHarness(
       },
     ],
     catchAllItemId: '999',
+    catchAllOwnerId: null,
     mirrorWorkFrom: null,
 
     tokenSealed: 'v1:sealed',

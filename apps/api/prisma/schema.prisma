@@ -4055,6 +4055,7 @@ model ProductTicketBoardConnection {
   devTypeLabels      Json?     @map("dev_type_labels")
   modules            Json?
   catchAllItemId     String?   @map("catch_all_item_id")
+  catchAllOwnerId    String?   @map("catch_all_owner_id")
   mirrorWorkFrom     DateTime? @map("mirror_work_from") @db.Timestamptz
   tokenSealed        String?   @map("token_sealed") @db.Text
   systemId           String    @map("system_id") @db.Uuid

@@ -32,6 +32,7 @@ export interface TicketBoardConnection {
   readonly devTypeLabels: readonly string[];
   readonly modules: readonly TicketBoardModule[];
   readonly catchAllItemId: string | null;
+  readonly catchAllOwnerId: string | null;
   readonly mirrorWorkFrom: Date | null;
   readonly tokenSealed: string | null;
   readonly systemId: string;
@@ -56,6 +57,7 @@ export type TicketBoardConnectionWrite = Pick<
   | 'devTypeLabels'
   | 'modules'
   | 'catchAllItemId'
+  | 'catchAllOwnerId'
   | 'mirrorWorkFrom'
   | 'systemId'
   | 'enabled'
@@ -64,7 +66,10 @@ export type TicketBoardConnectionWrite = Pick<
   readonly triageFrom: Date;
 };
 
-export type TicketBoardMap = Pick<TicketBoardConnection, 'modules' | 'catchAllItemId'>;
+export type TicketBoardMap = Pick<
+  TicketBoardConnection,
+  'modules' | 'catchAllItemId' | 'catchAllOwnerId'
+>;
 
 export interface TicketBoardConnections {
   get(id: string): Promise<TicketBoardConnection | null>;

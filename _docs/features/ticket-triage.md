@@ -21,7 +21,8 @@ Settings → Model uses. Leave `product-tickets.enabled` off while setting up th
    Reconnect and map again to retain the token and original cutoff. Use a multi-level Development board whose subitems
    share the parent's columns. Verify the effects of [Monday rollups](https://developer.monday.com/api-reference/reference/subitems)
    with the board owner before adding a parent's first child. Monday can clear parent inputs.
-3. Use `ticket_board_map` with `connectionId`, the full `modules` list and `catchAllItemId`.
+3. Use `ticket_board_map` with `connectionId`, the full `modules` list, `catchAllItemId` and the
+   optional `catchAllOwnerId`, a Development board user tagged on every unsorted ticket.
    Supply each module's Modules board `itemId`, `used`, Monday `ownerId`, `productItemId` and optional
    top-level `parentItemId` for direct work. An unused module only needs its ID and `used: false`. A module
    marked `builtByRogo` needs a distinct project and a repository of that customer.
@@ -55,7 +56,8 @@ repositories' functional areas. Likely code is a hypothesis.
   An omitted parent or a child named as parent means new top-level work in the configured
   group. Refuse foreign or unknown IDs. Supply Owner, Modules, Product, Description,
   the Queued label and a known Type when available.
-- Link an unsorted ticket to the catch-all and explain why on the ticket.
+- Link an unsorted ticket to the catch-all and explain why on the ticket, tagging the catch-all
+  owner when one is mapped.
 - Ask questions in one update, mentioning the reporter when they have a Monday user ID.
   A reply on an unsorted ticket triggers another assessment. Successful placement removes
   the catch-all link. For other outcomes, quote the reply once on each created item.

@@ -37,6 +37,7 @@ export type TriageConnectionView = Pick<
   | 'severityLabels'
   | 'statusLabels'
   | 'catchAllItemId'
+  | 'catchAllOwnerId'
 > & { readonly summaryMaxLength: number; readonly openDevItems: readonly DevItem[] };
 export type TriagePlanResult =
   | { readonly ok: true; readonly plan: TriagePlan | null }
@@ -58,7 +59,7 @@ function operationsFor(connectionId: string, ticket: Ticket, round: number) {
   ): CommentOperation {
     const asks = purpose === 'question' || purpose === 'reminder';
     const reporter = asks && ticket.reporterId ? [ticket.reporterId] : [];
-    const mentions = [...new Set([...reporter, ...(asks ? owners : [])])];
+    const mentions = [...new Set([...reporter, ...(asks || purpose === 'reason' ? owners : [])])];
     let key = 'ticket';
     if (on !== 'ticket') key = 'existingId' in on ? on.existingId : on.createdBy;
     return {
@@ -249,7 +250,10 @@ function placementPlan(
   )
     remove.push(catchAll);
   operations.push({ ...base('link'), kind: 'link', devItems: refs, remove });
-  if (targets.reason) operations.push(comment('reason', unsortedComment(targets.reason)));
+  if (targets.reason)
+    operations.push(
+      comment('reason', unsortedComment(targets.reason), 'ticket', catchAllOwners(view)),
+    );
   if (verdict.questions.length > 0)
     operations.push(
       comment(
@@ -279,6 +283,10 @@ function placementPlan(
   );
   const placed = duplicate ? 'duplicate' : 'triaged';
   return { ok: true, plan: { round, operations, outcome: targets.reason ? 'unsorted' : placed } };
+}
+
+function catchAllOwners(view: TriageConnectionView): string[] {
+  return view.catchAllOwnerId ? [view.catchAllOwnerId] : [];
 }
 
 export function planTriage(

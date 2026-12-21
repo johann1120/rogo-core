@@ -99,6 +99,7 @@ const NOT_SUBJECTS: Record<string, string> = {
     'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
   'ticket_board_map.catchAllItemId':
     'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.catchAllOwnerId': 'map checks the person among the Development board’s users',
   'ticket_board_discover.connectionId':
     'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
   'ticket_board_discover.ticketsBoardId':

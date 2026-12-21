@@ -59,6 +59,7 @@ function connection(customerId = randomUUID()): TicketBoardConnection {
     devTypeLabels: ['Bug', 'Feature'],
     modules: [],
     catchAllItemId: '999',
+    catchAllOwnerId: null,
     mirrorWorkFrom: null,
 
     tokenSealed: 'v1:sealed',

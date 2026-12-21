@@ -108,6 +108,7 @@ export type TicketBoardDiscoverInput = z.infer<typeof ticketBoardDiscoverInputSc
 export const ticketBoardMapInputSchema = z.strictObject({
   connectionId,
   catchAllItemId: boardItemId,
+  catchAllOwnerId: boardItemId.optional(),
   modules: z
     .array(
       z.strictObject({

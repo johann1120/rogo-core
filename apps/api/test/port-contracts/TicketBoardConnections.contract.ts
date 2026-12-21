@@ -60,6 +60,7 @@ export function withoutToken(): Omit<TicketBoardConnectionWrite, 'tokenSealed'> 
       },
     ],
     catchAllItemId: '4',
+    catchAllOwnerId: '5',
     mirrorWorkFrom: new Date('2026-12-20T12:00:00Z'),
     systemId: randomUUID(),
     triageFrom: new Date('2026-12-19T10:00:00.000Z'),
@@ -140,9 +141,18 @@ export function describeTicketBoardConnectionsContract(
     it('keeps an unmapped connection inactive until its map is stored', async () => {
       const { port } = factory();
       const input = write();
-      const saved = await port.connect({ ...input, modules: [], catchAllItemId: null });
+      const saved = await port.connect({
+        ...input,
+        modules: [],
+        catchAllItemId: null,
+        catchAllOwnerId: null,
+      });
       expect(await port.enabled()).toEqual([]);
-      const map = { modules: input.modules, catchAllItemId: input.catchAllItemId };
+      const map = {
+        modules: input.modules,
+        catchAllItemId: input.catchAllItemId,
+        catchAllOwnerId: input.catchAllOwnerId,
+      };
       const mapped = await port.setMap(saved.id, map);
       expect(mapped).toMatchObject({ ...input, id: saved.id });
       expect(await port.enabled()).toEqual([mapped]);

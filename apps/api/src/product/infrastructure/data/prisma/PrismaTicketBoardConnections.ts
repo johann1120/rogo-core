@@ -42,6 +42,7 @@ interface Row {
   devTypeLabels: Prisma.JsonValue;
   modules: Prisma.JsonValue;
   catchAllItemId: string | null;
+  catchAllOwnerId: string | null;
   mirrorWorkFrom: Date | null;
   id: string;
   customerId: string;
@@ -87,6 +88,7 @@ function connectionOf(row: Row): TicketBoardConnection {
     devTypeLabels: labelsSchema.parse(row.devTypeLabels),
     modules,
     catchAllItemId: row.catchAllItemId,
+    catchAllOwnerId: row.catchAllOwnerId,
     mirrorWorkFrom: row.mirrorWorkFrom,
     columns: columns.data ?? {
       ticketParent: '',
@@ -164,6 +166,7 @@ export class PrismaTicketBoardConnections implements TicketBoardConnections {
       devTypeLabels: json(write.devTypeLabels),
       modules: json(write.modules),
       catchAllItemId: write.catchAllItemId,
+      catchAllOwnerId: write.catchAllOwnerId,
       mirrorWorkFrom: write.mirrorWorkFrom,
       systemId: write.systemId,
       enabled: write.enabled,
@@ -196,7 +199,11 @@ export class PrismaTicketBoardConnections implements TicketBoardConnections {
     return this.db.$transaction(async (tx) => {
       const { count } = await tx.productTicketBoardConnection.updateMany({
         where: { id },
-        data: { modules: json(map.modules), catchAllItemId: map.catchAllItemId },
+        data: {
+          modules: json(map.modules),
+          catchAllItemId: map.catchAllItemId,
+          catchAllOwnerId: map.catchAllOwnerId,
+        },
       });
       if (count === 0) return null;
       const row = await tx.productTicketBoardConnection.findUnique({ where: { id } });

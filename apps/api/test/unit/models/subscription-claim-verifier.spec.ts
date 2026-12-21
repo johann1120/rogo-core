@@ -31,6 +31,7 @@ import {
 import { registerSettings, resetSettings } from '../../../src/platform/core/ports/Settings.port.js';
 import { FakeFrozenSettings } from '../../../src/shared/core/ports/__fakes__/FakeFrozenSettings.js';
 import { FakeSettings } from '../../../src/shared/core/ports/__fakes__/FakeSettings.js';
+import { verifierAgent, verifierAgentOf } from '../../_helpers/claim-verifier-agent.js';
 
 const silent = { info: vi.fn(), warn: vi.fn() };
 
@@ -138,7 +139,7 @@ describe('the question', () => {
 describe('the reading claim verifier on the subscription', () => {
   it('runs read-only in the worktree, with a look-only copy, on a judge lease, budgeted per claim', async () => {
     const { asked } = codexAnswering(answer(ORDER_ANSWER));
-    await new SubscriptionClaimVerifier(silent).verify(
+    await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(
       request({ items: [ORDER, FIELDS], budget: { turnsPerClaim: 7, msPerClaim: 60_000 } }),
     );
     const [params] = asked;
@@ -153,7 +154,9 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('asks one open question per claim: no statement, no expected, no locators in the prompt', async () => {
     const { asked } = codexAnswering(answer(ORDER_ANSWER));
-    await new SubscriptionClaimVerifier(silent).verify(request({ items: [ORDER, FIELDS] }));
+    await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(
+      request({ items: [ORDER, FIELDS] }),
+    );
     const prompt = asked[0]?.prompt ?? '';
     expect(prompt).toContain('id: k1');
     expect(prompt).toContain('id: k2');
@@ -163,11 +166,11 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('parses the certificate and compares the answer to the claim', async () => {
     codexAnswering(answer(ORDER_ANSWER));
-    const result = await new SubscriptionClaimVerifier(silent).verify(request());
+    const result = await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request());
     expect(result).toEqual({
       ok: true,
       verifier: {
-        agent: 'headless-codex-gpt-6-1-sol',
+        agent: 'codex-headless-verifier',
         model: expect.stringContaining('codex/') as string,
         promptVersion: CLAIM_VERIFIER_PROMPT_VERSION,
       },
@@ -194,7 +197,7 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('a question it cannot settle is undeterminable, with why', async () => {
     codexAnswering(answer({ ...ORDER_ANSWER, answer: null, cannotTell: 'Depends on the flag.' }));
-    const result = await new SubscriptionClaimVerifier(silent).verify(request());
+    const result = await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request());
     expect(result.ok && result.verifications[0]).toMatchObject({
       verdict: 'undeterminable',
       cannotTell: 'Depends on the flag.',
@@ -203,7 +206,7 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('a counter-evidence run sees the author’s statement and places, labelled as theirs', async () => {
     const { asked } = codexAnswering(answer(ORDER_ANSWER));
-    await new SubscriptionClaimVerifier(silent).verify(
+    await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(
       request({
         items: [
           {
@@ -225,18 +228,22 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('a reply out of shape is invalid, with the reply as evidence', async () => {
     codexAnswering('{"answers": "none"}');
-    const result = await new SubscriptionClaimVerifier(silent).verify(request());
+    const result = await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request());
     expect(result).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
   it('a run that spent its turns is `budget`; one that said nothing is `failed`', async () => {
     codexAnswering('', { stopReason: 'max_turns' });
-    expect(await new SubscriptionClaimVerifier(silent).verify(request())).toMatchObject({
+    expect(
+      await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request()),
+    ).toMatchObject({
       ok: false,
       reason: 'budget',
     });
     codexAnswering('');
-    expect(await new SubscriptionClaimVerifier(silent).verify(request())).toMatchObject({
+    expect(
+      await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request()),
+    ).toMatchObject({
       ok: false,
       reason: 'failed',
     });
@@ -251,7 +258,7 @@ describe('the reading claim verifier on the subscription', () => {
           });
         }),
     );
-    const result = await new SubscriptionClaimVerifier(silent).verify(
+    const result = await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(
       request({ budget: { turnsPerClaim: 5, msPerClaim: 20 } }),
     );
     expect(result).toMatchObject({ ok: false, reason: 'timeout' });
@@ -259,10 +266,34 @@ describe('the reading claim verifier on the subscription', () => {
 
   it('never throws: a run that throws is `failed`', async () => {
     codexAnswering(new Error('codex exited 1'));
-    expect(await new SubscriptionClaimVerifier(silent).verify(request())).toMatchObject({
+    expect(
+      await new SubscriptionClaimVerifier(silent, verifierAgentOf()).verify(request()),
+    ).toMatchObject({
       ok: false,
       reason: 'failed',
       detail: expect.stringContaining('codex exited 1') as string,
     });
+  });
+
+  it('runs the agent the claim_verifier assignment names, at its model and effort', async () => {
+    const { asked } = codexAnswering(answer(ORDER_ANSWER));
+    const result = await new SubscriptionClaimVerifier(
+      silent,
+      verifierAgentOf(verifierAgent({ name: 'sol-low', model: 'gpt-6.3-astra', effort: 'low' })),
+    ).verify(request());
+    expect(asked[0]).toMatchObject({ model: 'gpt-6.3-astra', effort: 'low' });
+    expect(result).toMatchObject({
+      ok: true,
+      verifier: { agent: 'sol-low', model: 'codex/gpt-6.3-astra' },
+    });
+  });
+
+  it('an assignment that names no model agent is `failed`, and runs nothing', async () => {
+    const { asked } = codexAnswering(answer(ORDER_ANSWER));
+    const result = await new SubscriptionClaimVerifier(silent, verifierAgentOf(null)).verify(
+      request(),
+    );
+    expect(asked).toHaveLength(0);
+    expect(result).toMatchObject({ ok: false, reason: 'failed' });
   });
 });

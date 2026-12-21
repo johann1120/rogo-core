@@ -24,6 +24,7 @@ import { declaredGateDoersOf } from '../levels/levels.js';
 import { ask } from './ask/definition.js';
 import { askJudge } from './ask-judge/definition.js';
 import { assist } from './assist/definition.js';
+import { claimVerifier } from './claim-verifier/definition.js';
 import { crCloser, phaseCloser, phaseCommitter } from './closing/definitions.js';
 import { codeReviewL1, codeReviewL2, codeReviewL3 } from './code-review/definition.js';
 import { crIntake } from './cr-intake/definition.js';
@@ -103,6 +104,7 @@ export const ACTIVITY_TYPES: readonly ActivityTypeDefinition[] = [
   askJudge,
   ask,
   assist,
+  claimVerifier,
   ...DEAD_ACTIVITY_TYPES,
 ];
 
@@ -280,6 +282,7 @@ const SEED_ORDER = [
   'assist',
   // Appended (_plans/early-lint-and-lint-limits.md, Phase 4).
   'base_verification',
+  'claim_verifier',
 ];
 
 // The rows seed.ts upserts into the Activity table, in seed order. Throws on

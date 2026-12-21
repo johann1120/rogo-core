@@ -2,7 +2,7 @@
 // (_plans/subscription-fallback/claude-gpt-assignments-everywhere.md).
 //
 // Two agents on the operator's subscriptions, each the other's fallback, both
-// at medium effort: Opus 5.5 ⇄ GPT-6.1 Sol. The designs (high-level and
+// at medium effort: Opus 5.5 ⇄ GPT-6.3 Astra; the triages on GPT-6.3 Astra low. The designs (high-level and
 // detailed) are a panel — Opus and Sol design on their own, Opus consolidates
 // (_plans/mvp-rework/09-design-panel.md) — and the developer is Opus. Every
 // other step, every review included, is Sol. A review runs one agent, and a
@@ -29,9 +29,10 @@ export const SUBSCRIPTION_ASSIGNMENTS_VAR = 'ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS'
 
 const OPUS = CATALOG_AGENT_IDS.claudeChain;
 const SOL = CATALOG_AGENT_IDS.gptChain;
+const FAST = CATALOG_AGENT_IDS.gptFast;
 
 // The headless agents of the table, each with a subscription chain.
-export const SUBSCRIPTION_CHAIN_AGENT_IDS: readonly string[] = [OPUS, SOL];
+export const SUBSCRIPTION_CHAIN_AGENT_IDS: readonly string[] = [OPUS, SOL, FAST];
 
 // One row of the table. `agentId` is who delivers the step's output — a panel's
 // consolidator. `members` is a panel in position order (`m1`, `m2`, …); empty
@@ -69,7 +70,7 @@ export const SUBSCRIPTION_ASK_PERSON_ACTIVITIES: readonly string[] = [
 
 // Every row the switch writes, in pipeline order.
 const TABLE: readonly ChainAssignment[] = [
-  one('design_triage', SOL),
+  one('design_triage', FAST),
   panel('solution_architect', DESIGN_PANEL, OPUS),
   one('design_review_l1', SOL),
   one('design_review_l2', SOL),
@@ -79,7 +80,7 @@ const TABLE: readonly ChainAssignment[] = [
   one('detailed_design_review_l1', SOL),
   one('detailed_design_review_l2', SOL),
   one('detailed_design_review_l3', SOL),
-  one('planning_triage', SOL),
+  one('planning_triage', FAST),
   one('release_planner', SOL),
   one('plan_review_l1', SOL),
   one('plan_review_l2', SOL),

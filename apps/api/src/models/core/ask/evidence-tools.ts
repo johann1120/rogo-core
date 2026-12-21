@@ -157,6 +157,7 @@ interface Served {
 export function createEvidenceTools(
   sources: readonly AskEvidencePart[],
   questionTools: readonly AskQuestionTool[] = [],
+  argumentBytes: number = EVIDENCE_ARGUMENT_BYTES,
 ): EvidenceTools {
   const selected = prepareEvidenceParts(sources);
   const parts: Part[] = selected.map((part) => ({ ...part, ranges: [] }));
@@ -213,7 +214,7 @@ export function createEvidenceTools(
     handle: (input: Record<string, unknown>) => Served,
   ): SessionToolDefinition => ({
     name,
-    description: `${description} Inputs may contain at most ${String(EVIDENCE_ARGUMENT_BYTES)} serialized UTF-8 bytes.`,
+    description: `${description} Inputs may contain at most ${String(argumentBytes)} serialized UTF-8 bytes.`,
     inputSchema: schema.shape,
     handler: (input) => {
       log.calls += 1;
@@ -221,13 +222,13 @@ export function createEvidenceTools(
         usedCalls += 1;
         if (exhausted || (budget !== undefined && usedCalls > budget.maxCalls)) exhaust();
         try {
-          if (Buffer.byteLength(JSON.stringify(input), 'utf8') > EVIDENCE_ARGUMENT_BYTES) {
+          if (Buffer.byteLength(JSON.stringify(input), 'utf8') > argumentBytes) {
             if (budget !== undefined && !exhausted) {
               exhausted = true;
               budget.onExhausted();
             }
             throw new EvidenceArgumentLimitError(
-              `Invalid evidence-tool arguments: input exceeds ${String(EVIDENCE_ARGUMENT_BYTES)} UTF-8 bytes. Use evidence_index for names. Names include: ${nameHints}`,
+              `Invalid evidence-tool arguments: input exceeds ${String(argumentBytes)} UTF-8 bytes. Use evidence_index for names. Names include: ${nameHints}`,
             );
           }
           if (repairing)
@@ -331,16 +332,16 @@ export function createEvidenceTools(
   // as the evidence tools; a result is charged once it is served.
   const questionTool = (extra: AskQuestionTool): SessionToolDefinition => ({
     name: extra.name,
-    description: `${extra.description} Inputs may contain at most ${String(EVIDENCE_ARGUMENT_BYTES)} serialized UTF-8 bytes.`,
+    description: `${extra.description} Inputs may contain at most ${String(argumentBytes)} serialized UTF-8 bytes.`,
     inputSchema: extra.inputSchema.shape,
     handler: async (input) => {
       log.calls += 1;
       usedCalls += 1;
       if (exhausted || (budget !== undefined && usedCalls > budget.maxCalls)) exhaust();
       try {
-        if (Buffer.byteLength(JSON.stringify(input), 'utf8') > EVIDENCE_ARGUMENT_BYTES)
+        if (Buffer.byteLength(JSON.stringify(input), 'utf8') > argumentBytes)
           throw new EvidenceArgumentLimitError(
-            `Invalid ${extra.name} arguments: input exceeds ${String(EVIDENCE_ARGUMENT_BYTES)} UTF-8 bytes.`,
+            `Invalid ${extra.name} arguments: input exceeds ${String(argumentBytes)} UTF-8 bytes.`,
           );
         if (repairing)
           refused(

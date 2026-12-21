@@ -12,7 +12,6 @@
 import type { Logger } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HarnessId } from '../../../src/agent-execution/core/domain/execution-profile.js';
-import { GOLDEN_EVAL_PROFILE } from '../../../src/agent-execution/core/domain/profile-catalog.js';
 import {
   type ChosenRunLink,
   HeadlessRunError,
@@ -535,7 +534,11 @@ describe('each link’s turn cap, from the run’s caps', () => {
 
   it('a profile’s own fixed cap wins over the caps, and names no setting', () => {
     // The golden eval's 20 tool calls: a fixed-purpose cap Phase 3.1 keeps.
-    const { links } = resolveLinks([{ profile: GOLDEN_EVAL_PROFILE, effort: 'medium' }], {}, caps);
+    const { links } = resolveLinks(
+      [{ profile: 'headless-dsh-qwen3-8-golden-eval', effort: 'medium' }],
+      {},
+      caps,
+    );
 
     expect(links[0]).toMatchObject({ harness: 'dsh', maxTurns: 20, maxTurnsSetting: null });
   });

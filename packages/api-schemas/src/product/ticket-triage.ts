@@ -142,6 +142,15 @@ export const ticketTriageDevItemSchema = z
     kind: z.enum(['bug', 'request', 'other']),
     codeChange: z.boolean(),
     whatNeedsDoing: z.string().trim().min(1).max(4000),
+    codeEvidence: z
+      .array(
+        z.strictObject({
+          path: z.string().trim().min(1).max(500),
+          why: z.string().trim().min(1).max(300),
+        }),
+      )
+      .max(10)
+      .default([]),
   })
   .refine(
     (item) => !item.codeChange || item.kind !== 'other',
@@ -160,8 +169,17 @@ export const ticketTriageEnrichmentSchema = z
   .strict();
 export type TicketTriageEnrichment = z.infer<typeof ticketTriageEnrichmentSchema>;
 
+export const ticketTriageInvestigationSchema = z.strictObject({
+  module: projectLabel,
+  searched: z.array(z.string().trim().min(1).max(200)).max(40).default([]),
+  read: z.array(z.string().trim().min(1).max(500)).max(40).default([]),
+  finding: z.string().trim().min(1).max(1500),
+});
+export type TicketTriageInvestigation = z.infer<typeof ticketTriageInvestigationSchema>;
+
 export const ticketTriageVerdictSchema = z
   .strictObject({
+    investigation: z.array(ticketTriageInvestigationSchema).max(20).optional(),
     ticketSummary: z.string().trim().min(1).max(255).optional(),
     severity: projectLabel.optional(),
     placements: z

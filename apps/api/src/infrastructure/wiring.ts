@@ -795,7 +795,10 @@ import {
   SubscriptionAskJudge,
 } from '../models/infrastructure/agents/subscriptions/SubscriptionAskJudge.js';
 import { SubscriptionChatSlots } from '../models/infrastructure/agents/subscriptions/SubscriptionChatSlots.js';
-import { SubscriptionClaimVerifier } from '../models/infrastructure/agents/subscriptions/SubscriptionClaimVerifier.js';
+import {
+  CLAIM_VERIFIER_ACTIVITY,
+  SubscriptionClaimVerifier,
+} from '../models/infrastructure/agents/subscriptions/SubscriptionClaimVerifier.js';
 import { SubscriptionGate } from '../models/infrastructure/agents/subscriptions/SubscriptionGate.js';
 import { CachingProviderProbe } from '../models/infrastructure/CachingProviderProbe.js';
 import { PrismaAskLog } from '../models/infrastructure/data/prisma/PrismaAskLog.js';
@@ -1956,10 +1959,10 @@ function wireAsk(prisma: PrismaClient, boot: BootValues): void {
     timeoutMs: boot.get(ASK_TIMEOUT_MS),
     captureContent: env.CAPTURE_AGENT_CONTENT,
   });
-  // The reading claim verifier (verified-review-cycle 3.2): the pinned `CLAIM_VERIFIER_PROFILE`, with
-  // the repository's read tools in a look-only copy of the worktree.
+  // The reading claim verifier (verified-review-cycle 3.2): the agent `claim_verifier` resolves to,
+  // with the repository's read tools in a look-only copy of the worktree.
   registerClaimVerifier(
-    new SubscriptionClaimVerifier(getLogger(), (cwd) => {
+    new SubscriptionClaimVerifier(getLogger(), claimVerifierAgent, (cwd) => {
       // Its citation tools over the worktree it reads (model-step-tools 10.6), listed once a run.
       let listed: Promise<string[]> | null = null;
       return claimVerifierCodeServer({
@@ -4868,6 +4871,18 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
   const judge = new AskTicketTriageJudge({
     promptRoot: env.PROMPT_ROOT,
     areas: getRepositoryFunctionalAreas(),
+    git: getGitService(),
+    codeHead: async (repositoryId) => {
+      const repository = await getRepositoryService().findById(repositoryId);
+      if (!repository) return null;
+      const git = getGitService();
+      try {
+        await git.ensureBareClone(repository.id, repository.repoUrl);
+      } catch (error) {
+        getLogger().warn({ repositoryId, err: error }, 'ticket_triage.code_fetch_failed');
+      }
+      return git.headSha(repository.id, `origin/${repository.defaultBranch}`);
+    },
   });
   registerTicketTriageJudge(judge);
   const scope = { directory: getOrgDirectory(), work };
@@ -5559,6 +5574,30 @@ async function providersDegraded(): Promise<string | null> {
     return null;
   });
   return outcome === null || outcome.passed ? null : (outcome.detail ?? 'a model provider fails');
+}
+
+// The agent `claim_verifier` resolves to at the change request's or repository's scope, else the
+// global row; null when none.
+export async function claimVerifierAgent(scope: {
+  repositoryId?: string;
+  changeRequestId?: string;
+}): Promise<AgentRow | null> {
+  const cr =
+    scope.repositoryId === undefined && scope.changeRequestId !== undefined
+      ? await getChangeRequestService().findById(scope.changeRequestId)
+      : null;
+  const repositoryId = scope.repositoryId ?? cr?.repositoryId;
+  if (repositoryId !== undefined) {
+    const resolved = await getEffectiveAgentResolver().resolve({
+      activityType: CLAIM_VERIFIER_ACTIVITY,
+      repositoryId,
+      ...(scope.changeRequestId !== undefined && { changeRequestId: scope.changeRequestId }),
+    });
+    const agentId = resolved?.assignment.agentId ?? null;
+    return agentId === null ? null : await getAgentService().findById(agentId);
+  }
+  const agentId = await globalAgentFor(CLAIM_VERIFIER_ACTIVITY);
+  return agentId === null ? null : await getAgentService().findById(agentId);
 }
 
 // The agent the global `ask` assignment names (the Activities page); null when none.

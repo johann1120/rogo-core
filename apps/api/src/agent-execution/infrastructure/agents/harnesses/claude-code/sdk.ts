@@ -238,7 +238,7 @@ export interface SdkQueryHandle extends AsyncIterable<SdkMessage> {
 // compatibility that makes the `SdkContractProof` entry below hold.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type SdkToolResult = {
-  content: { type: 'text'; text: string }[];
+  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
   isError?: boolean;
 };
 

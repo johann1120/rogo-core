@@ -1,7 +1,7 @@
 import type { TicketTriageVerdict } from '@rogo/api-schemas';
 
 import type { TicketBoardModule } from './TicketBoardConnections.port.js';
-import type { DevItem, Ticket } from './TicketBoards.port.js';
+import type { DevItem, Ticket, TicketAttachmentContent } from './TicketBoards.port.js';
 
 export interface TicketConversationEntry {
   readonly fromRogo: boolean;
@@ -18,12 +18,18 @@ export interface TicketTriageQuestion {
   readonly modules: readonly TicketBoardModule[];
   readonly devTypeLabels: readonly string[];
   readonly openDevItems: readonly DevItem[];
+  readonly siblings?: readonly Ticket[];
   readonly refused?: string;
+  readonly readAttachment?: (attachmentId: string) => Promise<TicketAttachmentContent | null>;
 }
 
 export type TicketTriageReply =
   | { readonly ok: true; readonly verdict: TicketTriageVerdict }
-  | { readonly ok: false; readonly cause: 'invalid' | 'timeout' | 'failed' | 'no_model' };
+  | {
+      readonly ok: false;
+      readonly cause: 'invalid' | 'timeout' | 'failed' | 'no_model';
+      readonly refused?: string;
+    };
 
 export interface TicketTriageJudge {
   judge(

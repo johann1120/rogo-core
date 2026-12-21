@@ -214,6 +214,12 @@ export class WorktreeHeadMovedError extends Error {
   }
 }
 
+export interface CodeMatch {
+  readonly path: string;
+  readonly line: number;
+  readonly text: string;
+}
+
 export interface IGitService {
   // Idempotent. Clones if missing; fetches if the bare repo already exists.
   ensureBareClone(repoId: string, repoUrl: string): Promise<void>;
@@ -676,6 +682,8 @@ export interface IGitService {
   listFilesAtSha(repoId: string, sha: string, pathPrefix: string): Promise<string[]>;
   // One file's content at `sha`; null when absent.
   readFileAtSha(repoId: string, sha: string, relPath: string): Promise<string | null>;
+  // The lines of text files at `sha` holding `text`, any case, up to `limit`, by path then line.
+  searchAtSha(repoId: string, sha: string, text: string, limit: number): Promise<CodeMatch[]>;
   // Complete selected paths at one revision, in input order including duplicates.
   // Missing paths are null; implementations batch the underlying blob reads.
   readFilesAtSha(

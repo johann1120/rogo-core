@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IGitService } from '../../src/shared/core/ports/GitService.port.js';
 export interface GitFilesHarness {
-  reader: Pick<IGitService, 'readFilesAtSha'>;
+  reader: Pick<IGitService, 'readFilesAtSha' | 'searchAtSha'>;
   repository: string;
   revision: string;
   files: ReadonlyMap<string, string>;
@@ -27,6 +27,20 @@ export function gitFilesAtRevisionContract(
     });
     it('returns an empty result for no requested paths', async () => {
       expect(await h.reader.readFilesAtSha(h.repository, h.revision, [])).toEqual([]);
+    });
+    it('finds text in any case in text files only, by path then line, up to the limit', async () => {
+      expect(await h.reader.searchAtSha(h.repository, h.revision, 'ITEM', 10)).toEqual([
+        { path: 'schema.prisma', line: 1, text: 'model Item {' },
+      ]);
+      expect(await h.reader.searchAtSha(h.repository, h.revision, '雪', 10)).toEqual([]);
+      expect(await h.reader.searchAtSha(h.repository, h.revision, 'complete sql', 3)).toHaveLength(
+        3,
+      );
+    });
+    it('finds nothing without failing when no line holds the text', async () => {
+      expect(await h.reader.searchAtSha(h.repository, h.revision, 'not in any file', 10)).toEqual(
+        [],
+      );
     });
   });
 }

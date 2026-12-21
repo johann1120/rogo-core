@@ -67,6 +67,9 @@ export interface EvidenceBudgetRequirements {
   readonly purposeMaxTurns?: number;
   readonly purposeTimeoutMs?: number;
   readonly callerTimeoutMs?: number;
+  readonly purposeOptionalCalls?: number;
+  readonly purposeBytesPerToken?: number;
+  readonly purposeArgumentBytes?: number;
 }
 export interface ExecutionLinkBudget {
   readonly index: number;
@@ -208,7 +211,7 @@ export function resolveEvidenceBudget(
     return { ok: false, reason: 'invalid_limits', detail: 'The model context limit is invalid.' };
   // One UTF-8 byte per token is a conservative tokenizer-independent support estimate. Keep
   // a fifth of capacity for host/provider envelopes and reasoning that Rogo does not construct.
-  const inputByteLimit = Math.floor(contextTokens * 0.8);
+  const inputByteLimit = Math.floor(contextTokens * 0.8 * (requirements.purposeBytesPerToken ?? 1));
   const maxReplyBytes = requirements.maxOutputTokens * named.replyBytesPerToken;
   const fixedInputBytes =
     2 * requirements.initialPromptBytes +
@@ -216,10 +219,11 @@ export function resolveEvidenceBudget(
     2 * named.instructionBytes +
     3 * maxReplyBytes +
     4096;
+  const argumentBytes = requirements.purposeArgumentBytes ?? named.maxArgumentBytes;
   const requiredInputBytes =
     fixedInputBytes +
     requirements.requiredWireBytes +
-    requirements.requiredReadTurns * named.maxArgumentBytes;
+    requirements.requiredReadTurns * argumentBytes;
   if (!Number.isSafeInteger(requiredInputBytes))
     return {
       ok: false,
@@ -254,13 +258,12 @@ export function resolveEvidenceBudget(
       detail: `Required evidence needs ${String(requirements.requiredReadTurns)} reads before judgement and repair; the effective cap permits ${String(Math.max(0, availableCalls))}.`,
     };
   const optionalCalls = Math.min(
-    named.optionalCalls,
+    requirements.purposeOptionalCalls ?? named.optionalCalls,
     availableCalls - requirements.requiredReadTurns,
-    Math.floor((inputByteLimit - requiredInputBytes) / named.maxArgumentBytes),
+    Math.floor((inputByteLimit - requiredInputBytes) / argumentBytes),
   );
   const toolCallLimit = requirements.requiredReadTurns + optionalCalls;
-  const responseByteLimit =
-    inputByteLimit - fixedInputBytes - toolCallLimit * named.maxArgumentBytes;
+  const responseByteLimit = inputByteLimit - fixedInputBytes - toolCallLimit * argumentBytes;
   const links = rawLinks.map((link) =>
     Object.freeze({
       ...link,

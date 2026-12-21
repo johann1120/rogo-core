@@ -54,8 +54,11 @@ function operationsFor(connectionId: string, ticket: Ticket, round: number) {
     purpose: CommentOperation['purpose'],
     body: string,
     on: CommentOperation['on'] = 'ticket',
+    owners: readonly string[] = [],
   ): CommentOperation {
-    const mention = (purpose === 'question' || purpose === 'reminder') && ticket.reporterId;
+    const asks = purpose === 'question' || purpose === 'reminder';
+    const reporter = asks && ticket.reporterId ? [ticket.reporterId] : [];
+    const mentions = [...new Set([...reporter, ...(asks ? owners : [])])];
     let key = 'ticket';
     if (on !== 'ticket') key = 'existingId' in on ? on.existingId : on.createdBy;
     return {
@@ -65,7 +68,7 @@ function operationsFor(connectionId: string, ticket: Ticket, round: number) {
       on,
       body,
       postedAt: null,
-      mentionUserIds: mention ? [mention] : [],
+      mentionUserIds: mentions,
     };
   }
   return { base, comment };
@@ -80,6 +83,13 @@ interface Targets {
   work: NewWork[];
   reason?: string;
 }
+function linkable(view: TriageConnectionView, id: string): DevItem | { refused: string } {
+  const found = view.openDevItems.find((candidate) => candidate.id === id);
+  if (!found) return { refused: `${id} is not an open Development item` };
+  if (found.parentChecked)
+    return { refused: `${id} is a parent row; link the item that holds the work` };
+  return found;
+}
 function targetsOf(
   verdict: TicketTriageVerdict,
   view: TriageConnectionView,
@@ -92,8 +102,8 @@ function targetsOf(
   let missing = false;
   for (const item of verdict.placements) {
     if ('existingId' in item) {
-      const found = view.openDevItems.find((candidate) => candidate.id === item.existingId);
-      if (!found) return { refused: `${item.existingId} is not an open Development item` };
+      const found = linkable(view, item.existingId);
+      if ('refused' in found) return found;
       existing.set(found.id, found);
       continue;
     }
@@ -149,7 +159,18 @@ function plannedWrites(
           moduleItemId: module.itemId,
         },
       },
-      comment('enrichment', enrichmentComment(ticket, item, enrichment), devItem),
+      comment(
+        'enrichment',
+        enrichmentComment(
+          ticket,
+          item,
+          enrichment,
+          verdict.investigation?.find(
+            (entry) => entry.module.trim().toLowerCase() === module.name.trim().toLowerCase(),
+          )?.finding,
+        ),
+        devItem,
+      ),
     );
     if (module.builtByRogo && module.projectId && item.codeChange && item.kind !== 'other') {
       proposals.push({
@@ -230,7 +251,14 @@ function placementPlan(
   operations.push({ ...base('link'), kind: 'link', devItems: refs, remove });
   if (targets.reason) operations.push(comment('reason', unsortedComment(targets.reason)));
   if (verdict.questions.length > 0)
-    operations.push(comment('question', questionsComment(verdict.questions)));
+    operations.push(
+      comment(
+        'question',
+        questionsComment(verdict.questions),
+        'ticket',
+        ownersOf(view.modules, modules),
+      ),
+    );
   const duplicate =
     targets.work.length === 0 &&
     targets.existing.some(
@@ -281,15 +309,29 @@ export function planTriage(
   }
 }
 
+function ownersOf(
+  modules: TriageConnectionView['modules'],
+  moduleItemIds: ReadonlySet<string>,
+): string[] {
+  return modules
+    .filter((module) => moduleItemIds.has(module.itemId))
+    .map((module) => module.ownerId)
+    .filter((owner) => owner !== null);
+}
+
 export function planReminder(
   ticket: Ticket,
   state: TriageDocument,
   connectionId: string,
 ): TriagePlan {
   const { comment } = operationsFor(connectionId, ticket, state.round);
+  const asked = state.operations.findLast(
+    (op) => op.kind === 'comment' && op.purpose === 'question',
+  );
+  const owners = asked?.kind === 'comment' ? asked.mentionUserIds : [];
   return {
     outcome: state.outcome,
     round: state.round,
-    operations: [comment('reminder', reminderComment())],
+    operations: [comment('reminder', reminderComment(), 'ticket', owners)],
   };
 }

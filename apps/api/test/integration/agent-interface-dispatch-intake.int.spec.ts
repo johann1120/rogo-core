@@ -22,7 +22,6 @@ import {
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
-
 import {
   registerHeadlessRunnerOverride,
   resetHeadlessRunners,
@@ -33,6 +32,7 @@ import { getFunctionalAreaStore } from '../../src/governance/core/code-map-drive
 import { getApprovalService } from '../../src/platform/core/agent-approvals/ApprovalService.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
+import { assignAskAgent } from '../_helpers/ask-agent.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
 
 import {
@@ -781,6 +781,7 @@ describe('the agent interface’s dispatch and intake tools (4.7, 4.8)', () => {
 
     describe('draft_from_attachment', () => {
       it('drafts nothing until approved, then drafts once', async () => {
+        assignAskAgent(h.store);
         const counter = countedRuns('Export crashes on an order with no id.');
         const item = await createWorkItem();
         const attachmentId = await storedFile();

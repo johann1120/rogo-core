@@ -63,6 +63,7 @@ export const CATALOG_AGENT_IDS = {
   // The assistant beside a form (_plans/target-chat-and-attachments.md, 3.3): Claude Code on
   // Sonnet 5.5 at medium effort, hosted, on the subscription.
   targetChat: '00000000-0000-4000-8000-00000000004d',
+  gptFast: '00000000-0000-4000-8000-00000000004e',
 } as const;
 
 // Deterministic code, no model behind it. `phase_planner` joined in
@@ -191,7 +192,7 @@ export interface GlobalDefaultPolicy {
   levelledDefaults: readonly { activityType: string; agentId: string; assuranceLevel: 1 | 2 | 3 }[];
 }
 
-// The steps on Opus 5.5 ⇄ GPT-6.1 Sol's Opus side on the rig (operator directive, 2026-10-19): the
+// The steps on Opus 5.5 ⇄ GPT-6.3 Astra's Opus side on the rig (operator directive, 2026-10-19): the
 // designs, the developer and the hosted conversations. Every other step that runs a model is on
 // the Sol side; a person tries the preview. Off the rig each falls through to the Null agent.
 const ON_OPUS: ReadonlySet<string> = new Set([
@@ -202,6 +203,13 @@ const ON_OPUS: ReadonlySet<string> = new Set([
   'run_conversation',
   'target_chat',
   'assist',
+]);
+
+export const FAST_STEPS: ReadonlySet<string> = new Set([
+  'design_triage',
+  'planning_triage',
+  'ask_judge',
+  'ask',
 ]);
 
 // The steps a person talks to: a session Rogo hosts, on Opus 5.5's hosted agent.
@@ -231,7 +239,7 @@ export function globalDefaultPolicy(
     defaultHarness === 'dsh'
       ? {
           agentId: CATALOG_AGENT_IDS.gptChain,
-          label: `Opus 5.5 ⇄ GPT-6.1 Sol, both at medium (${DEFAULT_HARNESS_VAR}=dsh)`,
+          label: `Opus 5.5 ⇄ GPT-6.3 Astra, both at medium (${DEFAULT_HARNESS_VAR}=dsh)`,
         }
       : null;
 
@@ -239,6 +247,8 @@ export function globalDefaultPolicy(
     if (SYSTEM_ACTIVITIES.includes(activityType)) return CATALOG_AGENT_IDS.system;
     if (askModel?.trim() === 'agent/ask' && activityType === 'ask')
       return CATALOG_AGENT_IDS.gptChain;
+    if (activityType === 'claim_verifier') return CATALOG_AGENT_IDS.gptChain;
+    if (realRig && FAST_STEPS.has(activityType)) return CATALOG_AGENT_IDS.gptFast;
     if (!realRig) return CATALOG_AGENT_IDS.nullAgent;
     // Someone tries the deployed preview and says whether it works. A model
     // cannot, and the one that pretended to approved CR-8 in three minutes.

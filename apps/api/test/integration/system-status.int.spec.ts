@@ -387,6 +387,12 @@ describe('system status', () => {
       id: 'ask-global-row',
       activityType: 'ask',
     });
+    harness.store.activities.set('claim_verifier', { ...like, activityType: 'claim_verifier' });
+    harness.store.activityAgents.set('claim-verifier-global-row', {
+      ...likeRow,
+      id: 'claim-verifier-global-row',
+      activityType: 'claim_verifier',
+    });
 
     const applied = await request(harness.app)
       .post('/api/activity-assignments/apply-global-defaults')

@@ -9,6 +9,7 @@ import type { DevWorktreeRefresh, WorktreeInfo } from '../../domain/types.js';
 import type {
   BranchMerge,
   ChangedFile,
+  CodeMatch,
   CommitOptions,
   CommitRange,
   FileDiff,
@@ -1337,6 +1338,21 @@ export class FakeGitService implements IGitService {
 
   readFileAtSha(_repoId: string, sha: string, relPath: string): Promise<string | null> {
     return Promise.resolve(this.store.shaTrees.get(sha)?.get(relPath) ?? null);
+  }
+
+  searchAtSha(_repoId: string, sha: string, text: string, limit: number): Promise<CodeMatch[]> {
+    const needle = text.toLowerCase();
+    const files = [...(this.store.shaTrees.get(sha) ?? new Map<string, string>())]
+      .filter(([, content]) => !content.includes('\0'))
+      .toSorted(([a], [b]) => a.localeCompare(b));
+    const matches = files.flatMap(([path, content]) =>
+      content
+        .split('\n')
+        .flatMap((line, index) =>
+          line.toLowerCase().includes(needle) ? [{ path, line: index + 1, text: line }] : [],
+        ),
+    );
+    return Promise.resolve(matches.slice(0, limit));
   }
 }
 

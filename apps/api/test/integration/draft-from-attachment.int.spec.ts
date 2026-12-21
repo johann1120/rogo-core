@@ -14,6 +14,7 @@ import { noRun } from '../../src/agent-execution/infrastructure/agents/harnesses
 import { person } from '../../src/shared/core/domain/actor.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 
+import { assignAskAgent } from '../_helpers/ask-agent.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ada@example.com' };
@@ -23,6 +24,7 @@ let h: TestHarness;
 
 beforeEach(() => {
   h = buildTestApp();
+  assignAskAgent(h.store);
 });
 
 afterEach(() => {

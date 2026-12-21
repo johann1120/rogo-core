@@ -23,6 +23,7 @@ function preview(createdAt: Date): StoredTicketPreview {
           kind: 'bug',
           codeChange: true,
           whatNeedsDoing: 'Fix export',
+          codeEvidence: [],
         },
       ],
       questions: [],

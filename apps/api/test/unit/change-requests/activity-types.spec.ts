@@ -625,6 +625,14 @@ const ACTIVITIES: ActivitySeed[] = [
     outputShape: 'system_result',
     stage: 'design',
   },
+  {
+    activityType: 'claim_verifier',
+    displayName: 'Claim Verifier',
+    mode: 'agent',
+    role: 'verifier',
+    outputShape: 'document',
+    stage: 'implementation',
+  },
 ];
 
 // The seeded types no step runs (`dead-levels/definitions.ts`).
@@ -664,10 +672,10 @@ describe('ACTIVITY_TYPES registry', () => {
   // 05-asking-the-person: `ask_judge`; 11-rogo-toolsets A4: `cr_assist` (39 → 41, live 32 → 34);
   // dispatcher-keeps-work-moving 1.2: `ask` (42, live 35); intake-reruns-and-ask-about-intake
   // 4.4: `assist` replaces `cr_assist`, which is dead (43, live 35); early-lint-and-lint-limits
-  // Phase 4: `base_verification` (44, live 36).
-  it('has exactly 44 definitions, 36 of them live', () => {
-    expect(ACTIVITY_TYPES).toHaveLength(44);
-    expect(liveActivityTypes()).toHaveLength(36);
+  // Phase 4: `base_verification` (44, live 36); `claim_verifier` (45, live 37).
+  it('has exactly 45 definitions, 37 of them live', () => {
+    expect(ACTIVITY_TYPES).toHaveLength(45);
+    expect(liveActivityTypes()).toHaveLength(37);
     expect(
       ACTIVITY_TYPES.filter((def) => !def.live)
         .map((def) => def.type)

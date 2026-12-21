@@ -12,7 +12,7 @@
 //             whatever the admission list says: the bench is what the list is set from.
 //   reading   the real port (`IClaimVerifier`), wired as the api wires it (`wireSharedPorts`) and
 //             re-registered with a logger that keeps each `claim_verifier.asked` line (the adapter
-//             reports its tokens nowhere else) — `SubscriptionClaimVerifier` on its pinned agent.
+//             reports its tokens nowhere else) — `SubscriptionClaimVerifier` on the global `claim_verifier` assignment.
 //             Asked as the completion check asks it (`claim-verifier-check.ts`): each claim as its
 //             item (id, kind, subject, expected — never its statement or locators), at most
 //             `CLAIM_VERIFIER_MAX_ITEMS_PER_CALL` a run, each claim given the default turn and
@@ -129,11 +129,14 @@ interface AskedLine {
 
 async function wireSubscriptionVerifier(): Promise<VerifierWiring> {
   // Loaded here, never at import: a run of another check, and a spec, wire nothing.
-  const { wireSharedPorts } = await import('../../../src/infrastructure/wiring.js');
+  const { claimVerifierAgent, wireSharedPorts } = await import(
+    '../../../src/infrastructure/wiring.js'
+  );
   const handles = await wireSharedPorts();
   let asked: AskedLine[] = [];
   const verifier = new SubscriptionClaimVerifier(
     keepingAsked(getLogger(), (line) => asked.push(line)),
+    () => claimVerifierAgent({}),
   );
   registerClaimVerifier(verifier);
   return {

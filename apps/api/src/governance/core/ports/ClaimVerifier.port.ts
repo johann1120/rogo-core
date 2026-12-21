@@ -12,7 +12,7 @@
 // and places, 3.4, labelled as the author's word, never as evidence; a challenge run, 3.5, the
 // places a reviewer points at and nothing the reviewer argued).
 //
-// Which agent verifies is pinned (`CLAIM_VERIFIER_PROFILE`) and recorded on every verdict with the
+// Which agent verifies is the `claim_verifier` assignment, recorded on every verdict with the
 // prompt's version; it never depends on who the doer is. A verifier that times out, spends its turn
 // budget, answers out of shape or fails is NOT VERIFIED — never a pass, never a refutation: the
 // check asks again, and then fails the step (`claim-verifier-check.ts`).

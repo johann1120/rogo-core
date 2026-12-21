@@ -15,7 +15,7 @@ import type { ActivityOutputShape } from '../../../../change-requests/core/domai
 import { parseByRole } from '../../../../change-requests/infrastructure/agents/execution/output-parsers.js';
 import type { AgentContext, AgentStatus } from '../../../core/domain/agent.js';
 import { agentConfigFromProfile } from '../../../core/domain/mapAgentToConfig.js';
-import { GOLDEN_EVAL_PROFILE } from '../../../core/domain/profile-catalog.js';
+import { NO_MODEL_PROFILE } from '../../../core/domain/profile-catalog.js';
 import type { RunParams, RunResult } from '../../../core/ports/HeadlessAgentRunner.port.js';
 import { foldSdkMessages, type SdkMessage } from '../harnesses/claude-code/ClaudeAgentSdkRunner.js';
 
@@ -99,10 +99,10 @@ function buildContext(c: GoldenContext): AgentContext {
     history: '',
     phase: null,
     areas: null,
-    agentConfig: agentConfigFromProfile(GOLDEN_EVAL_PROFILE, {
+    agentConfig: agentConfigFromProfile(NO_MODEL_PROFILE, {
       id: 'golden',
       name: 'golden',
-      type: 'model',
+      type: 'null',
     }),
   };
 }

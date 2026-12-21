@@ -50,6 +50,7 @@ import { copiedCodexTranscript, readCodexTranscript } from './transcript-entries
 // the profile clamps rather than sends. A model not listed takes them all and
 // Codex itself says no.
 const MODEL_EFFORTS: ReadonlyMap<string, readonly Effort[]> = new Map<string, readonly Effort[]>([
+  ['gpt-6.3-astra', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6.1-sol', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6-astra', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6-sol', ['low', 'medium', 'high', 'xhigh', 'max']],

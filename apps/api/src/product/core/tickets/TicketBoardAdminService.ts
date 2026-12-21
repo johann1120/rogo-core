@@ -188,6 +188,11 @@ function mappedModules(
       if (!products.items.some((product) => product.id === entry.productItemId))
         throw new TicketBoardRefusedError('ITEM_NOT_FOUND', 'Choose an item on the Product board.');
       checkProject(entry);
+      if (!entry.repositoryId && (entry.description ?? item.description).trim() === '')
+        throw new TicketBoardRefusedError(
+          'INVALID_MAP',
+          `${item.name} needs a repository or a description, so triage can tell what belongs there.`,
+        );
     }
     return {
       itemId: item.id,

@@ -475,6 +475,9 @@ describe('/api/change-requests', () => {
       readFileAtSha(): Promise<string | null> {
         return Promise.resolve(null);
       }
+      searchAtSha() {
+        return Promise.resolve([]);
+      }
     }
     registerGitService(new ThrowingGit());
 

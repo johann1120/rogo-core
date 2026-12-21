@@ -37,6 +37,7 @@ import {
 import { registerSettings, resetSettings } from '../../../src/platform/core/ports/Settings.port.js';
 import { FakeFrozenSettings } from '../../../src/shared/core/ports/__fakes__/FakeFrozenSettings.js';
 import { FakeSettings } from '../../../src/shared/core/ports/__fakes__/FakeSettings.js';
+import { verifierAgentOf } from '../../_helpers/claim-verifier-agent.js';
 
 const ORDER: ClaimVerifierItem = {
   claimId: 'k1',
@@ -125,7 +126,10 @@ describe('the adapter asks with the request’s facts', () => {
       },
     };
     registerHeadlessRunner('codex', runner);
-    const verifier = new SubscriptionClaimVerifier({ info: vi.fn(), warn: vi.fn() });
+    const verifier = new SubscriptionClaimVerifier(
+      { info: vi.fn(), warn: vi.fn() },
+      verifierAgentOf(),
+    );
     const result = await verifier.verify({
       items: [ORDER],
       knownFacts: [FACT],

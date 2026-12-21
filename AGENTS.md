@@ -368,7 +368,9 @@ A step runs one of three ways. The words are the same in code, tickets, UI and d
   (Claude Code and the ChatGPT plan). **Nothing uses Splash or OpenRouter** — Splash is disabled
   on production; never pick either as a default, a fallback or a model use (`arch.constraints`).
   On a rig the headless default is the Claude ⇄ GPT pair — Claude Code on Opus 5.5 and Codex on
-  GPT-6.1 Sol, each the other's subscription fallback (`subscription-chain-policy.ts`). A
+  GPT-6.3 Astra at medium, each the other's subscription fallback (`subscription-chain-policy.ts`);
+  the fast steps (`FAST_STEPS`: the triages, `ask`, `ask_judge`) run GPT-6.3 Astra at low. The
+  claim verifier is the `claim_verifier` assignment, seeded on the medium agent. A
   headless run never parks inside its
   attempt; an activity listed in `workflow.askPerson.activities` may ask the person
   (`ask_person`, judged by the `ask_judge` assignment): its attempt ends on the ask, the step

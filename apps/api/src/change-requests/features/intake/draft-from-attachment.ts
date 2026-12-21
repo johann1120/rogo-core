@@ -12,8 +12,9 @@ import {
   isAttachmentImage,
 } from '@rogo/api-schemas';
 
-import { agentConfigFromProfile } from '../../../agent-execution/core/domain/mapAgentToConfig.js';
-import { INTAKE_DRAFT_PROFILE } from '../../../agent-execution/core/domain/profile-catalog.js';
+import { globalAgentFor } from '../../../agent-execution/core/assignments/global-agent.js';
+import { agentConfigForAssignment } from '../../../agent-execution/core/domain/mapAgentToConfig.js';
+import { getAgentService } from '../../../agent-execution/core/ports/AgentService.port.js';
 import { getHeadlessRunner } from '../../../agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import { env } from '../../../env.js';
 import { getLogger } from '../../../logger.js';
@@ -29,20 +30,19 @@ import {
   planArtifactDraft,
 } from '../../core/intake/entry/draftFromArtifact.js';
 
-// The one caller that reaches a runner with NO Agent row in scope. It names a
-// catalog profile like everything else does (execution-profiles Phase 4) —
-// which is what retired the `env.ANTHROPIC_API_KEY ? 'api_key' : 'subscription'`
-// sniff that used to sit on the last line: a credential guessed from which env
-// var happened to be set, for a call that had no way to say what it wanted.
+const DRAFT_ACTIVITY = 'ask';
+const DRAFT_MAX_TURNS = 1;
+
 async function draftWithModel(source: DroppedArtifact, customerId: string): Promise<string> {
-  const profile = agentConfigFromProfile(INTAKE_DRAFT_PROFILE, {
-    id: 'intake-draft',
-    name: 'intake-draft',
-    type: 'model',
-  });
-  if (profile.model === null || profile.authMode === null) {
+  const agentId = await globalAgentFor(DRAFT_ACTIVITY);
+  const agent = agentId === null ? null : await getAgentService().findById(agentId);
+  if (agent?.type !== 'model') {
+    throw new Error(`the global '${DRAFT_ACTIVITY}' assignment names no model agent to draft with`);
+  }
+  const profile = agentConfigForAssignment(agent);
+  if (profile.mode !== 'headless' || profile.model === null || profile.authMode === null) {
     throw new Error(
-      `Execution profile '${INTAKE_DRAFT_PROFILE}' names no ${profile.model === null ? 'model' : 'authMode'} — it cannot run a draft.`,
+      `the '${DRAFT_ACTIVITY}' agent '${agent.name}' is not a headless model with an authMode`,
     );
   }
   const captured = await getSettings().snapshot({ level: 'customer', id: customerId });
@@ -56,7 +56,7 @@ async function draftWithModel(source: DroppedArtifact, customerId: string): Prom
     authMode: profile.authMode,
     // Intake's draft: on ANTHROPIC_API_KEY when `apiKeyFor` lists it (claude-api-key-per-use).
     apiKeyUse: 'intake',
-    ...(profile.maxTurns !== null && { maxTurns: profile.maxTurns }),
+    maxTurns: DRAFT_MAX_TURNS,
     ...(profile.effort !== null && { effort: profile.effort }),
     identity: { purpose: 'draft_from_attachment' },
   });

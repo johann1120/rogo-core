@@ -813,7 +813,7 @@ async function seedAgents(): Promise<void> {
   // edit to them stands.
   for (const a of SEED_AGENTS) await upsertSeedAgent(db, a);
   log.info(
-    `  agents: ${String(SEED_AGENTS.length)} rows — Null, System, a person, and Opus 5.5 ⇄ GPT-6.1 Sol (per repository too where ${SUBSCRIPTION_ASSIGNMENTS_VAR} is on)`,
+    `  agents: ${String(SEED_AGENTS.length)} rows — Null, System, a person, and Opus 5.5 ⇄ GPT-6.3 Astra, GPT-6.3 Astra low for the fast steps (per repository too where ${SUBSCRIPTION_ASSIGNMENTS_VAR} is on)`,
   );
 }
 

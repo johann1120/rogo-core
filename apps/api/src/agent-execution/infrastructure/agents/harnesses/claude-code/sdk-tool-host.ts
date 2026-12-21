@@ -22,6 +22,7 @@ import {
   assertSessionToolResponseLimit,
   boundedSessionToolError,
   boundedSessionToolResult,
+  sessionToolResultEnvelope,
 } from '../../../../core/ports/session-tool-response.js';
 import {
   CarriedItemRefusalError,
@@ -30,6 +31,7 @@ import {
   type SessionEventBody,
   type SessionToolContext,
   type SessionToolDefinition,
+  SessionToolImage,
   type SessionToolServer,
   ToolCallRefusedError,
 } from '../../../../core/ports/session-tools.js';
@@ -124,14 +126,9 @@ function wrapTool(
             ...(bindings.callCeilingMs !== undefined && { callCeilingMs: bindings.callCeilingMs }),
           }),
         );
-        if (responseLimit !== undefined) return boundedSessionToolResult(result, responseLimit);
-        // Over the inline cap, one field per line: Claude Code saves it to a file the model pages
-        // with Read and Grep (cr-assist-tool-limits 1.1).
-        return {
-          content: [
-            { type: 'text', text: typeof result === 'string' ? result : toolResultText(result) },
-          ],
-        };
+        return responseLimit === undefined
+          ? unboundedResult(result)
+          : boundedSessionToolResult(result, responseLimit);
       } catch (error) {
         if (error instanceof GateDefectError) bindings.onGateDefect?.(error);
         else if (error instanceof CarriedItemRefusalError) bindings.onCarriedRefusal?.(error);
@@ -184,4 +181,13 @@ function isRefusal(error: unknown): boolean {
     error instanceof ToolRefusedError ||
     error instanceof DomainError
   );
+}
+
+function unboundedResult(result: unknown): SdkToolResult {
+  if (result instanceof SessionToolImage) return sessionToolResultEnvelope(result);
+  // Over the inline cap, one field per line: Claude Code saves it to a file the model pages
+  // with Read and Grep (cr-assist-tool-limits 1.1).
+  return {
+    content: [{ type: 'text', text: typeof result === 'string' ? result : toolResultText(result) }],
+  };
 }

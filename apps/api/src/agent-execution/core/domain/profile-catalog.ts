@@ -12,7 +12,6 @@
 
 import { DEFAULT_CODE_MODEL, DEFAULT_DSH_MODEL } from '../../../models/core/domain/models.js';
 import {
-  type Effort,
   type ExecutionProfile,
   type HarnessCapabilities,
   type HarnessId,
@@ -326,6 +325,21 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   // counts tool calls over ACP, as dsh's does (`harnesses.headless.maxToolCalls`); `maxBudgetUsd` is null — the
   // plan is a quota, not dollars. Models from the spike's catalog (2026-10-03):
   // the plan's own list comes from the backend at login.
+  Object.freeze({
+    id: 'headless-codex-gpt-6-3-astra',
+    description:
+      'Codex, headless, GPT-6.3 Astra on the ChatGPT plan — producing, and reviewing in a copy of the worktree.',
+    mode: 'headless',
+    harness: 'codex',
+    model: 'gpt-6.3-astra',
+    effort: 'medium',
+    maxTurns: null,
+    maxBudgetUsd: null,
+    taskBudgetTokens: null,
+    permissionMode: 'bypassPermissions',
+    authMode: 'subscription',
+    contextWindow: 258_400,
+  }),
   Object.freeze({
     id: 'headless-codex-gpt-6-1-sol',
     description:
@@ -885,15 +899,6 @@ export function allExecutionProfiles(): readonly ExecutionProfile[] {
 }
 
 // Named constants for the profiles code (not an operator) picks.
-export const INTAKE_DRAFT_PROFILE = 'headless-dsh-qwen3-8-intake-draft';
-// The reading claim verifier's agent (verified-review-cycle 3.2): pinned, and recorded on every
-// verdict it gives — GPT-6.1 Sol through Codex on the ChatGPT plan, the profile the retired
-// obligation judge resolved (11.4); which family verifies is the admin's setting, never derived
-// from the doer's (`review-and-ship.independence.*`). At medium effort, stated as an agent row
-// states it, so no profile of its own.
-export const CLAIM_VERIFIER_PROFILE = 'headless-codex-gpt-6-1-sol';
-export const CLAIM_VERIFIER_EFFORT: Effort = 'medium';
-export const GOLDEN_EVAL_PROFILE = 'headless-dsh-qwen3-8-golden-eval';
 export const NO_MODEL_PROFILE = 'no-model';
 export const DEEPSEEK_R1_PROFILE = 'headless-deepseek-r1-32b';
 export const DEEPSEEK_R1_REVIEW_PROFILE = 'headless-deepseek-r1-32b-review';

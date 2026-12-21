@@ -45,6 +45,7 @@ import {
 } from './triage-record.js';
 
 const DAY_MS = 86_400_000;
+const SIBLING_LIMIT = 25;
 
 const DEFAULT_MAX_JUDGED = 10;
 const FATAL: ReadonlySet<TicketBoardFailure> = new Set(['no_token', 'refused']);
@@ -428,9 +429,12 @@ export class TriagePass {
       const me = await this.boards.me(this.connection);
       this.me = me.id;
     }
-    const [updates, openDevItems] = await Promise.all([
+    const [updates, openDevItems, under] = await Promise.all([
       this.boards.updatesSince(this.connection, ticketId, new Date(ticket.createdAt.getTime() - 1)),
       this.openDevItems(),
+      ticket.parent === null
+        ? Promise.resolve([])
+        : this.boards.ticketsUnder(this.connection, ticket.parent.id, SIBLING_LIMIT + 1),
     ]);
     const conversation: TicketConversationEntry[] = updates.map((update) => ({
       fromRogo: update.authorId === this.me,
@@ -446,6 +450,9 @@ export class TriagePass {
       severityLabels: this.connection.severityLabels,
       devTypeLabels: this.connection.devTypeLabels,
       openDevItems,
+      siblings: under.filter((other) => other.id !== ticket.id).slice(0, SIBLING_LIMIT),
+      readAttachment: (attachmentId) =>
+        this.boards.attachment(this.connection, ticket.id, attachmentId),
     };
     return { question, updates };
   }
@@ -461,7 +468,7 @@ export class TriagePass {
       return refused;
     };
     const first = await this.deps.judge.judge(question, noted, this.signal);
-    const refused = refusals.at(-1);
+    const refused = (first.ok ? undefined : first.refused) ?? refusals.at(-1);
     const reply =
       !first.ok && first.cause === 'invalid' && refused !== undefined
         ? await this.deps.judge.judge({ ...question, refused }, noted, this.signal)

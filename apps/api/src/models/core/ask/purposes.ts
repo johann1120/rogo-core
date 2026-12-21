@@ -11,6 +11,15 @@ const PURPOSES: ReadonlyMap<string, AskPurpose> = new Map(
       ...(declaration.model !== undefined && { model: declaration.model }),
       ...(declaration.maxTurns !== undefined && { maxTurns: declaration.maxTurns }),
       ...(declaration.timeoutMs !== undefined && { timeoutMs: declaration.timeoutMs }),
+      ...(declaration.optionalCalls !== undefined && {
+        optionalCalls: declaration.optionalCalls,
+      }),
+      ...(declaration.bytesPerToken !== undefined && {
+        bytesPerToken: declaration.bytesPerToken,
+      }),
+      ...(declaration.argumentBytes !== undefined && {
+        argumentBytes: declaration.argumentBytes,
+      }),
       ...(declaration.needsTools !== undefined && { needsTools: declaration.needsTools }),
       ...(declaration.classifiedFailures !== undefined && {
         classifiedFailures: declaration.classifiedFailures,

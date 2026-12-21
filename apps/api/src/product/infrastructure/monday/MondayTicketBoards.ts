@@ -17,7 +17,9 @@ import {
   type PostedComment,
   type Subitem,
   type SubitemDraft,
+  TICKET_ATTACHMENT_MAX_BYTES,
   type Ticket,
+  type TicketAttachmentContent,
   TicketBoardError,
   type TicketBoards,
   type TicketCandidate,
@@ -75,7 +77,6 @@ const boardsSchema = z.object({
       id,
       name: z.string(),
       groups: z.array(z.object({ id: z.string(), title: z.string() })),
-      subscribers: z.array(z.object({ id, name: z.string() })),
       columns: z.array(
         z.object({
           id: z.string(),
@@ -86,6 +87,7 @@ const boardsSchema = z.object({
       ),
     }),
   ),
+  users: z.array(z.object({ id, name: z.string(), enabled: z.boolean().nullish() })),
 });
 const hierarchy = { subitems: z.array(z.object({ id })).nullable() };
 const candidateItem = z.object({
@@ -117,11 +119,24 @@ const ticketSchema = z.object({
       name: z.string(),
       created_at: when,
       creator_id: id.nullish(),
+      parent_item: z.object({ id, name: z.string() }).nullish(),
       column_values: z.array(columnValue),
       board: z.object({ id }),
-      assets: z.array(z.object({ name: z.string() })).nullish(),
+      assets: z
+        .array(
+          z.object({
+            id,
+            name: z.string(),
+            file_extension: z.string().nullish(),
+            file_size: z.number().nullish(),
+          }),
+        )
+        .nullish(),
     }),
   ),
+});
+const assetSchema = z.object({
+  assets: z.array(z.object({ id, public_url: z.string().nullish() })),
 });
 const updatesSchema = z.object({
   items: z.array(
@@ -180,7 +195,7 @@ const subitemsSchema = z.object({
 const changedSchema = z.object({ change_multiple_column_values: z.object({ id }) });
 const commentSchema = z.object({ create_update: z.object({ id, created_at: when }) });
 const DEV_FIELDS =
-  'id name parent_item { id } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_item_ids } }';
+  'id name parent_item { id } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_item_ids } ... on CheckboxValue { checked } }';
 const CANDIDATE_FIELDS =
   'id created_at subitems { id } column_values(ids: $cols) { id text ... on CheckboxValue { checked } }';
 const RECENT_FIELDS = 'id group { id } parent_item {id} created_at creator_id';
@@ -192,13 +207,14 @@ function ticketHierarchy(item: z.infer<typeof candidateItem>, columns: TicketBoa
 }
 
 const QUERIES = {
+  asset: 'query RogoAsset($ids: [ID!]!) { assets(ids: $ids) { id public_url } }',
   me: 'query RogoMe { me { id } }',
   boards:
-    'query RogoBoards($ids: [ID!]) { boards(ids: $ids) { id name groups { id title } subscribers { id name } columns { id title type settings } } }',
+    'query RogoBoards($ids: [ID!]) { boards(ids: $ids) { id name groups { id title } columns { id title type settings } } users(limit: 1000) { id name enabled } }',
   candidates: `query RogoCandidates($board: [ID!], $limit: Int!, $cols: [String!]) { boards(ids: $board) { items_page(limit: $limit, hierarchy_scope_config:"allItems", query_params: { order_by: [{ column_id: "__creation_log__", direction: desc }] }) { cursor items { ${CANDIDATE_FIELDS} } } } }`,
   candidatesNext: `query RogoCandidatesNext($cursor: String!, $limit: Int!, $cols: [String!]) { next_items_page(cursor: $cursor, limit: $limit) { cursor items { ${CANDIDATE_FIELDS} } } }`,
   ticket:
-    'query RogoTicket($ids: [ID!]) { items(ids: $ids) { id name board {id} subitems {id} created_at creator_id column_values { id type text column { title } ... on CheckboxValue { checked } ... on BoardRelationValue {linked_item_ids} ... on PeopleValue {persons_and_teams {id kind}} } assets { name } } }',
+    'query RogoTicket($ids: [ID!]) { items(ids: $ids) { id name board {id} parent_item { id name } subitems {id} created_at creator_id column_values { id type text column { title } ... on CheckboxValue { checked } ... on BoardRelationValue {linked_item_ids} ... on PeopleValue {persons_and_teams {id kind}} } assets(assets_source: all) { id name file_extension file_size } } }',
   updates:
     'query RogoUpdates($ids: [ID!], $limit: Int!,$page:Int!) { items(ids: $ids) { updates(limit: $limit,page:$page) { id text_body created_at creator_id } } }',
   devItems: `query RogoDevItems($board: [ID!], $limit: Int!, $cols: [String!]) { boards(ids: $board) { items_page(limit: $limit,hierarchy_scope_config:"allItems") { cursor items { ${DEV_FIELDS} } } } }`,
@@ -266,19 +282,70 @@ function devItemOf(item: z.infer<typeof devItem>, columns: TicketBoardColumns): 
     id: item.id,
     name: item.name,
     parentId: item.parent_item?.id ?? null,
+    parentChecked: values.find((v) => v.id === columns.devParent)?.checked === true,
     moduleItemIds: values.find((v) => v.id === columns.devModules)?.linked_item_ids ?? [],
     status,
-
+    description: textOf(values, columns.devDescription) ?? '',
     type: textOf(values, columns.devType),
     ticketIds: values.find((value) => value.id === columns.devTickets)?.linked_item_ids ?? [],
   };
 }
 const devColumnsOf = (columns: TicketBoardColumns) => [
+  columns.devParent,
+  columns.devDescription,
   columns.devModules,
   columns.devTickets,
   columns.devType,
   columns.devStatus,
 ];
+function ticketOf(item: z.infer<typeof ticketSchema>['items'][number], conn: BoardAccess): Ticket {
+  const reporter = item.column_values.find((v) => v.column?.title === 'Reporter By');
+  const filled = item.column_values.filter(
+    (value) =>
+      value.id !== conn.columns.ticketStatus &&
+      value.type !== 'file' &&
+      value.type !== 'board_relation' &&
+      value.type !== 'mirror' &&
+      value.text !== null &&
+      value.text !== undefined &&
+      value.text.trim() !== '',
+  );
+  return {
+    id: item.id,
+    name: item.name,
+    parent: item.parent_item ? { id: item.parent_item.id, name: item.parent_item.name } : null,
+    ...ticketHierarchy(item, conn.columns),
+    description: textOf(item.column_values, conn.columns.ticketDetail) ?? '',
+    severity: textOf(item.column_values, conn.columns.ticketSeverity),
+    productItemIds:
+      item.column_values.find((v) => v.id === conn.columns.ticketProduct)?.linked_item_ids ?? [],
+    reporterId: reporter?.persons_and_teams?.find((v) => v.kind === 'person')?.id ?? null,
+    status: textOf(item.column_values, conn.columns.ticketStatus),
+    type: conn.columns.ticketType ? textOf(item.column_values, conn.columns.ticketType) : null,
+    moduleItemIds:
+      item.column_values.find((v) => v.id === conn.columns.ticketModules)?.linked_item_ids ?? [],
+    devItemIds:
+      item.column_values.find((v) => v.id === conn.columns.ticketDevelopment)?.linked_item_ids ??
+      [],
+    creatorId: item.creator_id ?? null,
+    reporter: filled
+      .filter(
+        (value) =>
+          value.id !== conn.columns.ticketDetail &&
+          value.id !== conn.columns.ticketParent &&
+          value.id !== conn.columns.ticketSeverity,
+      )
+      .map((value) => ({ title: value.column?.title ?? value.id, text: value.text ?? '' })),
+    attachments: (item.assets ?? []).map((asset) => ({
+      id: asset.id,
+      name: asset.name,
+      extension: (asset.file_extension ?? '').replace(/^\./, '').toLowerCase(),
+      size: asset.file_size ?? null,
+    })),
+    createdAt: item.created_at,
+  };
+}
+
 export class MondayTicketBoards implements TicketBoards {
   private readonly fetch: typeof fetch;
   private readonly timeoutMs: number;
@@ -301,11 +368,14 @@ export class MondayTicketBoards implements TicketBoards {
         query: QUERIES.boards,
         variables: { ids },
       });
+      const users = data.users
+        .filter((user) => user.enabled !== false)
+        .map(({ id, name }) => ({ id, name }));
       return data.boards.map((board) => ({
         id: board.id,
         name: board.name,
         groups: board.groups.map(({ id, title }) => ({ id, name: title })),
-        users: board.subscribers,
+        users,
         columns: board.columns.map((column) => ({
           id: column.id,
           title: column.title,
@@ -469,45 +539,70 @@ export class MondayTicketBoards implements TicketBoards {
     if (item === undefined) return null;
     if (item.board.id !== conn.ticketsBoardId)
       throw new TicketBoardError('TICKET_NOT_ON_BOARD', 'Ticket is not on this board.');
-    const reporter = item.column_values.find((v) => v.column?.title === 'Reporter By');
-    const filled = item.column_values.filter(
-      (value) =>
-        value.id !== conn.columns.ticketStatus &&
-        value.type !== 'file' &&
-        value.type !== 'board_relation' &&
-        value.type !== 'mirror' &&
-        value.text !== null &&
-        value.text !== undefined &&
-        value.text.trim() !== '',
-    );
-    return {
-      id: item.id,
-      name: item.name,
-      ...ticketHierarchy(item, conn.columns),
-      description: textOf(item.column_values, conn.columns.ticketDetail) ?? '',
-      severity: textOf(item.column_values, conn.columns.ticketSeverity),
-      productItemIds:
-        item.column_values.find((v) => v.id === conn.columns.ticketProduct)?.linked_item_ids ?? [],
-      reporterId: reporter?.persons_and_teams?.find((v) => v.kind === 'person')?.id ?? null,
-      status: textOf(item.column_values, conn.columns.ticketStatus),
-      type: conn.columns.ticketType ? textOf(item.column_values, conn.columns.ticketType) : null,
-      moduleItemIds:
-        item.column_values.find((v) => v.id === conn.columns.ticketModules)?.linked_item_ids ?? [],
-      devItemIds:
-        item.column_values.find((v) => v.id === conn.columns.ticketDevelopment)?.linked_item_ids ??
-        [],
-      creatorId: item.creator_id ?? null,
-      reporter: filled
-        .filter(
-          (value) =>
-            value.id !== conn.columns.ticketDetail &&
-            value.id !== conn.columns.ticketParent &&
-            value.id !== conn.columns.ticketSeverity,
-        )
-        .map((value) => ({ title: value.column?.title ?? value.id, text: value.text ?? '' })),
-      fileNames: (item.assets ?? []).map((asset) => asset.name),
-      createdAt: item.created_at,
-    };
+    return ticketOf(item, conn);
+  }
+
+  async attachment(
+    conn: BoardAccess,
+    ticketId: string,
+    attachmentId: string,
+  ): Promise<TicketAttachmentContent | null> {
+    const ticket = await this.ticket(conn, ticketId);
+    const listed = ticket?.attachments.find((one) => one.id === attachmentId);
+    if (listed === undefined) return null;
+    if (listed.size !== null && listed.size > TICKET_ATTACHMENT_MAX_BYTES)
+      throw new TicketBoardError('rejected_value', 'The attachment is too large to read.');
+    const data = await this.call(this.tokenOf(conn), assetSchema, {
+      query: QUERIES.asset,
+      variables: { ids: [attachmentId] },
+    });
+    const url = data.assets.find((asset) => asset.id === attachmentId)?.public_url;
+    if (url === undefined || url === null) return null;
+    return { name: listed.name, extension: listed.extension, content: await this.download(url) };
+  }
+
+  private async download(url: string): Promise<Buffer> {
+    const controller = new AbortController();
+    const response = await withTimeout(
+      this.fetch(url, { signal: controller.signal }),
+      this.timeoutMs * 4,
+      {
+        onTimeout: () => {
+          controller.abort();
+        },
+        makeError: () =>
+          new TicketBoardError('timeout', 'The attachment did not download in time.'),
+      },
+    ).catch((error: unknown) => {
+      if (error instanceof TicketBoardError) throw error;
+      throw new TicketBoardError('unavailable', 'The attachment could not be downloaded.');
+    });
+    if (!response.ok)
+      throw new TicketBoardError(
+        'unavailable',
+        `The attachment download answered ${String(response.status)}.`,
+      );
+    const content = Buffer.from(await response.arrayBuffer());
+    if (content.length > TICKET_ATTACHMENT_MAX_BYTES)
+      throw new TicketBoardError('rejected_value', 'The attachment is too large to read.');
+    return content;
+  }
+
+  async ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]> {
+    const token = this.tokenOf(conn);
+    const parent = await this.call(token, ticketSchema, {
+      query: QUERIES.ticket,
+      variables: { ids: [parentId] },
+    });
+    const ids = (parent.items[0]?.subitems ?? []).map((child) => child.id).slice(0, limit);
+    if (ids.length === 0) return [];
+    const data = await this.call(token, ticketSchema, {
+      query: QUERIES.ticket,
+      variables: { ids },
+    });
+    return data.items
+      .filter((item) => item.board.id === conn.ticketsBoardId)
+      .map((item) => ticketOf(item, conn));
   }
 
   async updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]> {

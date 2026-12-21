@@ -57,6 +57,9 @@ describeTicketBoardsContract('fake', () => {
     seedTicket: (ticket) => {
       port.addTicket({
         id: ticket.id,
+        parent: ticket.parentId
+          ? { id: ticket.parentId, name: port.tickets.get(ticket.parentId)?.name ?? '' }
+          : null,
         parentChecked: ticket.parentChecked ?? false,
         childCount: ticket.childCount ?? 0,
         createdAt: ticket.createdAt,
@@ -66,15 +69,16 @@ describeTicketBoardsContract('fake', () => {
         ...(ticket.email !== undefined && {
           reporter: [{ title: 'Reporter email', text: ticket.email }],
         }),
-        ...(ticket.fileNames !== undefined && { fileNames: ticket.fileNames }),
         ...(ticket.status !== undefined && { status: ticket.status }),
       });
+      for (const attachment of ticket.attachments ?? []) port.addAttachment(ticket.id, attachment);
     },
     seedDevItem: (item) => {
       port.addDevItem({
         id: item.id,
         parentId: item.parentId ?? null,
         ...(item.name !== undefined && { name: item.name }),
+        ...(item.description !== undefined && { description: item.description }),
         ...(item.ticketIds !== undefined && { ticketIds: item.ticketIds }),
         ...(item.status !== undefined && { status: item.status }),
       });

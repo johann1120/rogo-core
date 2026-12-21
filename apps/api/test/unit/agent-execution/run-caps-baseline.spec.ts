@@ -67,7 +67,6 @@ import {
   agentConfigFromProfile,
   mapAgentToConfig,
 } from '../../../src/agent-execution/core/domain/mapAgentToConfig.js';
-import { GOLDEN_EVAL_PROFILE } from '../../../src/agent-execution/core/domain/profile-catalog.js';
 import { FakeConversationStore } from '../../../src/agent-execution/core/ports/__fakes__/FakeConversationStore.js';
 import { FakeConversationWorkspaces } from '../../../src/agent-execution/core/ports/__fakes__/FakeConversationWorkspaces.js';
 import { getAgentFactory } from '../../../src/agent-execution/core/ports/AgentFactory.port.js';
@@ -192,6 +191,7 @@ import { FakeTargetChatStore } from '../../../src/work-tracking/core/target-chat
 import { buildTargetChatPurpose } from '../../../src/work-tracking/core/target-chat/purpose.js';
 import { TargetChatService } from '../../../src/work-tracking/core/target-chat/TargetChatService.js';
 import { createFakeAcpAgent, type FakeScript } from '../../_helpers/acp/FakeAcpAgent.js';
+import { assignAskAgent } from '../../_helpers/ask-agent.js';
 import { crAskService, crStart } from '../../_helpers/ask-cr.js';
 import { createCrWithBranch } from '../../_helpers/change-requests.js';
 import { RecordingSessionHost } from '../../_helpers/cr-intake-harness.js';
@@ -215,7 +215,7 @@ import {
 // ── The profiles, as data ───────────────────────────────────────────────────
 
 const OPUS = 'headless-claude-opus-5-5';
-const SOL = 'headless-codex-gpt-6-1-sol';
+const SOL = 'headless-codex-gpt-6-3-astra';
 const HOSTED_OPUS = 'auto-session-claude-opus-5-5';
 const HOSTED_SONNET_MEDIUM = 'auto-session-claude-sonnet-5-5-medium';
 
@@ -368,12 +368,13 @@ const configOf = (profile: HeadlessProfile): AgentConfig =>
 withSessionTestGrants();
 
 describe('the seeded agents this baseline covers', () => {
-  it('the seeded headless agents are exactly the Opus 5.5 ⇄ GPT-6.1 Sol pair', () => {
+  it('the seeded headless agents are the Opus 5.5 ⇄ GPT-6.3 Astra pair and GPT-6.3 Astra low', () => {
     // A new seeded headless agent needs its own row in `TODAY`.
     const headless = SEED_AGENTS.filter((seed) => seedAgentFields(seed).mode === 'headless');
     expect(headless.map((seed) => [seed.id, seed.profile])).toEqual([
       [CATALOG_AGENT_IDS.claudeChain, OPUS],
       [CATALOG_AGENT_IDS.gptChain, SOL],
+      [CATALOG_AGENT_IDS.gptFast, SOL],
     ]);
   });
 
@@ -821,14 +822,14 @@ function recordingRunner(finalText = 'nothing'): {
 
 describe('the fixed-purpose runs', () => {
   beforeEach(() => {
-    buildTestApp();
+    assignAskAgent(buildTestApp().store);
   });
   afterEach(() => {
     resetHeadlessRunners();
     resetAllPorts();
   });
 
-  it('the intake draft (draftFromAttachment) runs on its profile’s fixed cap of 1, with no budget', async () => {
+  it('the intake draft (draftFromAttachment) runs on the ask agent at a fixed cap of 1, with no budget', async () => {
     const { runner, seen } = recordingRunner('Export crashes on an order with no id.');
     registerHeadlessRunnerOverride(runner);
     const file = await getAttachments().upload(person('ada@example.com'), {
@@ -853,7 +854,7 @@ describe('the fixed-purpose runs', () => {
   // handed a cap. Its context's agent config is built from this profile (`golden-eval.ts`,
   // `buildContext`, not exported), so the profile's config is what is pinned.
   it('the golden eval’s agent config carries its profile’s fixed cap of 20, with no budget', () => {
-    const config = agentConfigFromProfile(GOLDEN_EVAL_PROFILE, {
+    const config = agentConfigFromProfile('headless-dsh-qwen3-8-golden-eval', {
       id: 'golden',
       name: 'golden',
       type: 'model',

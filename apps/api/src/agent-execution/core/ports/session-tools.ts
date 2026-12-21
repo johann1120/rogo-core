@@ -65,6 +65,15 @@ export class GateDefectError extends CarriedItemRefusalError {
 }
 
 // A declared ceiling counts the complete serialized MCP result envelope, including text escaping.
+export class SessionToolImage {
+  constructor(
+    readonly caption: string,
+    readonly data: string,
+    readonly mimeType: string,
+  ) {}
+}
+export const SESSION_TOOL_IMAGE_CHARGE = 8000;
+
 export interface SessionToolResponseLimit {
   readonly serializedResultChars: number;
 }

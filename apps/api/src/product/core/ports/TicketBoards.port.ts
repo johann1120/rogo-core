@@ -76,6 +76,7 @@ export function isInitialStatus(status: string | null) {
   return !status || status === 'Not Started';
 }
 export interface Ticket {
+  readonly parent: { readonly id: string; readonly name: string } | null;
   readonly parentChecked: boolean;
   readonly childCount: number;
   readonly productItemIds: readonly string[];
@@ -89,11 +90,26 @@ export interface Ticket {
   readonly description: string;
   readonly creatorId: string | null;
   readonly reporter: readonly TicketField[];
-  readonly fileNames: readonly string[];
+  readonly attachments: readonly TicketAttachment[];
 
   readonly status: string | null;
   readonly createdAt: Date;
 }
+
+export interface TicketAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly extension: string;
+  readonly size: number | null;
+}
+
+export interface TicketAttachmentContent {
+  readonly name: string;
+  readonly extension: string;
+  readonly content: Buffer;
+}
+
+export const TICKET_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 export interface TicketUpdate {
   readonly marker: string | null;
@@ -105,11 +121,12 @@ export interface TicketUpdate {
 
 export interface DevItem {
   readonly parentId: string | null;
+  readonly parentChecked: boolean;
   readonly moduleItemIds: readonly string[];
   readonly status: string | null;
   readonly id: string;
   readonly name: string;
-
+  readonly description: string;
   readonly type: string | null;
   readonly ticketIds: readonly string[];
 }
@@ -167,6 +184,12 @@ export interface TicketBoards {
   me(conn: BoardAccess): Promise<{ id: string }>;
   candidates(conn: BoardAccess, since: Date): Promise<TicketCandidate[]>;
   ticket(conn: BoardAccess, id: string): Promise<Ticket | null>;
+  ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]>;
+  attachment(
+    conn: BoardAccess,
+    ticketId: string,
+    attachmentId: string,
+  ): Promise<TicketAttachmentContent | null>;
   updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]>;
   openDevItems(conn: BoardAccess): Promise<DevItem[]>;
   itemStatuses(conn: BoardAccess, ids: readonly string[]): Promise<Map<string, string | null>>;

@@ -25,7 +25,7 @@ import {
   findRatesSnapshot,
 } from '../../../src/models/infrastructure/providers/FileRatesSnapshot.js';
 
-const TODAY = '2026-11-03';
+const TODAY = '2026-12-21';
 const FILE = findRatesSnapshot(
   path.resolve(
     import.meta.dirname,
@@ -71,7 +71,7 @@ describe('the committed snapshot', () => {
     const parsed = parseRatesSnapshot(committed(), TODAY);
     if (!parsed.ok) throw new Error(parsed.issues.join('; '));
     const byModel = new Map(parsed.document.rows.map((row) => [row.model, row]));
-    expect(needed()).toEqual(['gpt-6-luna', 'gpt-6.1-sol', 'grok-4.6']);
+    expect(needed()).toEqual(['gpt-6-luna', 'gpt-6.1-sol', 'gpt-6.3-astra', 'grok-4.6']);
     for (const model of needed()) {
       const row = byModel.get(model);
       expect(row, model).toBeDefined();
@@ -132,7 +132,7 @@ describe('parseRatesSnapshot — the whole document or nothing', () => {
       'malformed',
     ],
     ['an invalid date', doc([{ ...ROW, asOf: '2026-02-30' }]), 'malformed'],
-    ['a date after today', doc([{ ...ROW, asOf: '2026-11-04' }]), 'malformed'],
+    ['a date after today', doc([{ ...ROW, asOf: '2026-12-22' }]), 'malformed'],
     ['a rate over 1000', doc([{ ...ROW, completion: '1000.5' }]), 'malformed'],
     ['a non-finite rate', doc([{ ...ROW, prompt: 'Infinity' }]), 'malformed'],
     ['a negative rate', doc([{ ...ROW, prompt: '-0.1' }]), 'malformed'],

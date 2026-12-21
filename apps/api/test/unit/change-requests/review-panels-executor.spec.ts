@@ -435,7 +435,7 @@ describe('a member run (3.2)', () => {
         agentId: SOL,
         mode: 'headless',
         harness: 'codex',
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.3-astra',
         effort: 'medium',
         family: 'openai',
         link: 0,

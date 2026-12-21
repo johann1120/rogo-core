@@ -19,6 +19,7 @@ export function triageQuestion(over: Partial<TicketTriageQuestion> = {}): Ticket
     severityLabels: ['Critical', 'Minor'],
     customerId: randomUUID(),
     ticket: {
+      parent: null,
       parentChecked: false,
       childCount: 0,
       productItemIds: [],
@@ -31,7 +32,7 @@ export function triageQuestion(over: Partial<TicketTriageQuestion> = {}): Ticket
         { title: 'Severity', text: 'Critical' },
         { title: 'Bank', text: 'Northwind' },
       ],
-      fileNames: ['error.png'],
+      attachments: [{ id: '9101', name: 'error.png', extension: 'png', size: 2048 }],
       status: null,
       moduleItemIds: ['23'],
       devItemIds: [],
@@ -60,9 +61,11 @@ export function triageQuestion(over: Partial<TicketTriageQuestion> = {}): Ticket
       {
         id: '601',
         name: 'Export rewrite',
+        description: 'Page the statement export so long ranges finish.',
         moduleItemIds: ['23'],
         status: null,
         parentId: null,
+        parentChecked: false,
         type: 'Feature',
         ticketIds: ['490'],
       },
@@ -80,6 +83,7 @@ const NEW_WORK = {
   kind: 'bug',
   codeChange: true,
   whatNeedsDoing: 'Support long ranges.',
+  codeEvidence: [{ path: 'src/export.ts', why: 'Builds the export.' }],
 };
 
 export function describeTicketTriageJudgeContract(

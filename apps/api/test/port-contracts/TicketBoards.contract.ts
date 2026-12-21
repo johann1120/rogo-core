@@ -21,7 +21,7 @@ export interface TicketBoardsHarness {
     description?: string;
     creatorId?: string;
     email?: string;
-    fileNames?: string[];
+    attachments?: { id: string; name: string; extension: string; content: Buffer }[];
     status?: string;
     createdAt: Date;
   }): void;
@@ -29,6 +29,7 @@ export interface TicketBoardsHarness {
     parentId?: string;
     id: string;
     name?: string;
+    description?: string;
     ticketIds?: string[];
     status?: string;
   }): void;
@@ -41,6 +42,12 @@ export interface TicketBoardsHarness {
 
 const T0 = new Date('2026-12-01T10:00:00.000Z');
 const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+const PNG = {
+  id: '9101',
+  name: 'export.png',
+  extension: 'png',
+  content: Buffer.from('89504e470d0a1a0a010203', 'hex'),
+};
 const DRAFT = { name: 'Export fails', moduleItemId: '805', ownerId: '41', type: 'Bug' };
 export function describeTicketBoardsContract(
   name: string,
@@ -50,6 +57,19 @@ export function describeTicketBoardsContract(
     it('answers the token’s own user', async () => {
       const h = factory();
       expect(await h.port.me(h.conn)).toEqual({ id: h.meId });
+    });
+
+    it('reads an attachment of the ticket by id, and nothing for an id the ticket does not have', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', attachments: [PNG], createdAt: at(1) });
+      h.seedTicket({ id: '502', createdAt: at(1) });
+      expect(await h.port.attachment(h.conn, '501', PNG.id)).toEqual({
+        name: 'export.png',
+        extension: 'png',
+        content: PNG.content,
+      });
+      expect(await h.port.attachment(h.conn, '502', PNG.id)).toBeNull();
+      expect(await h.port.attachment(h.conn, '501', '9999')).toBeNull();
     });
 
     it('lists only tickets created after the time given whose Status is blank or mapped as untriaged, oldest first', async () => {
@@ -66,7 +86,7 @@ export function describeTicketBoardsContract(
       ]);
     });
 
-    it('reads a ticket’s name, description, creator, reporter fields and file names', async () => {
+    it('reads a ticket’s name, description, creator, reporter fields and attachments', async () => {
       const h = factory();
       h.seedTicket({
         id: '501',
@@ -74,20 +94,23 @@ export function describeTicketBoardsContract(
         description: 'The export stops at 1000 rows.',
         creatorId: '77',
         email: 'ada@bank.example',
-        fileNames: ['export.png'],
+        attachments: [PNG],
         createdAt: at(1),
       });
       expect(await h.port.ticket(h.conn, '501')).toEqual({
         id: '501',
         name: 'Cannot export',
         description: 'The export stops at 1000 rows.',
+        parent: null,
         parentChecked: false,
         childCount: 0,
         severity: null,
         productItemIds: [],
         creatorId: '77',
         reporter: [{ title: 'Reporter email', text: 'ada@bank.example' }],
-        fileNames: ['export.png'],
+        attachments: [
+          { id: PNG.id, name: 'export.png', extension: 'png', size: PNG.content.length },
+        ],
         devItemIds: [],
         moduleItemIds: [],
         reporterId: null,
@@ -119,23 +142,45 @@ export function describeTicketBoardsContract(
       expect(h.port).not.toHaveProperty('moveItem');
       expect(h.port).not.toHaveProperty('deleteItem');
       expect(h.port).not.toHaveProperty('ensureColumns');
-      h.seedDevItem({ id: '601' });
+      h.seedDevItem({ id: '601', description: 'Rewrite the statement export.' });
       const create = () => h.port.createSubitem(h.conn, '601', DRAFT, 'create');
       const first = await create();
       expect(await create()).toEqual(first);
       const items = await h.port.openDevItems(h.conn);
       expect(items).toHaveLength(2);
       expect(items).toContainEqual(expect.objectContaining({ id: first.id, parentId: '601' }));
-      expect(items).toContainEqual(expect.objectContaining({ id: '601', parentId: null }));
+      expect(items).toContainEqual(
+        expect.objectContaining({
+          id: '601',
+          parentId: null,
+          description: 'Rewrite the statement export.',
+        }),
+      );
     });
     it('returns only leaves at every level, including a child of a grouping ticket', async () => {
       const h = factory();
-      h.seedTicket({ id: '510', createdAt: at(1), childCount: 1 });
+      h.seedTicket({ id: '510', name: 'Visuals', createdAt: at(1), childCount: 1 });
       h.seedTicket({ id: '511', createdAt: at(2), parentId: '510' });
       h.seedTicket({ id: '512', createdAt: at(3), parentChecked: true });
       expect((await h.port.candidates(h.conn, T0)).map((item) => item.id)).toEqual(['511']);
       expect((await h.port.ticket(h.conn, '510'))?.childCount).toBeGreaterThan(0);
+      expect((await h.port.ticket(h.conn, '511'))?.parent).toEqual({ id: '510', name: 'Visuals' });
       expect(await h.port.ticket(h.conn, '512')).toMatchObject({ parentChecked: true });
+    });
+    it('reads the tickets under a parent, up to the limit', async () => {
+      const h = factory();
+      h.seedTicket({ id: '520', name: 'Visuals', createdAt: at(1) });
+      h.seedTicket({ id: '521', name: 'Mapper', createdAt: at(2), parentId: '520' });
+      h.seedTicket({ id: '522', name: 'Charts', createdAt: at(3), parentId: '520' });
+      h.seedTicket({ id: '523', createdAt: at(4) });
+      const under = await h.port.ticketsUnder(h.conn, '520', 10);
+      expect(under.map((ticket) => ticket.id).toSorted((a, b) => a.localeCompare(b))).toEqual([
+        '521',
+        '522',
+      ]);
+      expect(under[0]?.parent).toEqual({ id: '520', name: 'Visuals' });
+      expect(await h.port.ticketsUnder(h.conn, '520', 1)).toHaveLength(1);
+      expect(await h.port.ticketsUnder(h.conn, '523', 10)).toEqual([]);
     });
     it('creates once in the group and refuses grandchildren', async () => {
       const h = factory();
@@ -287,6 +332,7 @@ export function describeTicketBoardsContract(
       const development = boards[1];
       expect(development?.groups).toContainEqual({ id: 'new', name: 'New' });
       expect(development?.users).toContainEqual({ id: h.meId, name: 'Owner' });
+      expect(development?.users.map((user) => user.id)).not.toContain('9999');
       expect(development?.columns.find((c) => c.id === h.conn.columns.devTickets)).toMatchObject({
         type: 'board_relation',
       });

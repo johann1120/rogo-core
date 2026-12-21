@@ -96,6 +96,7 @@ reg(['merge_resolution'], structuredSpec('merge_resolution@1'));
 // tool call and delivers nothing into a step folder.
 reg(['ask_judge'], verdictSpec(PRODUCE));
 reg(['ask'], verdictSpec(PRODUCE));
+reg(['claim_verifier'], verdictSpec(PRODUCE));
 // The coder is a structured contract too (claude-5-prompt-alignment Phase 4.1):
 // its deliverable is the submitted change report, `result.json` in the step
 // folder. `development_resolver_l1` is a dead level and keeps the prose spec.

@@ -14,7 +14,13 @@ export interface SimItem {
   createdAt: string;
   creatorId: string | null;
   values: Record<string, unknown>;
-  assets: string[];
+  assets: SimAsset[];
+}
+export interface SimAsset {
+  id: string;
+  name: string;
+  extension: string;
+  content: Buffer;
 }
 interface SimUpdate {
   id: string;
@@ -30,6 +36,8 @@ export interface SimRequest {
   headers: Record<string, string>;
   aborted: () => boolean;
 }
+
+const SIM_FILES = 'https://files.sim/';
 
 export const SIM = {
   token: 'monday-token-for-the-simulator',
@@ -131,7 +139,9 @@ export class MondaySimulator {
     });
   }
 
-  readonly fetch: typeof fetch = async (_url, init) => {
+  readonly fetch: typeof fetch = async (url, init) => {
+    const file = this.file(url);
+    if (file !== null) return file;
     const headers = Object.fromEntries(
       Object.entries((init?.headers ?? {}) as Record<string, string>).map(([key, value]) => [
         key.toLowerCase(),
@@ -184,6 +194,23 @@ export class MondaySimulator {
 
   expireIdempotency(): void {
     this.stored.clear();
+  }
+
+  private file(url: string | URL | Request): Response | null {
+    const address = url instanceof Request ? url.url : String(url);
+    if (!address.startsWith(SIM_FILES)) return null;
+    const asset = this.assetOf(address.slice(SIM_FILES.length));
+    return asset === undefined
+      ? new Response('missing', { status: 404 })
+      : new Response(new Uint8Array(asset.content));
+  }
+
+  private assetOf(id: string): SimAsset | undefined {
+    for (const item of this.items.values()) {
+      const found = item.assets.find((asset) => asset.id === id);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   addItem(item: Partial<SimItem> & { id: string; boardId: string }): SimItem {
@@ -277,7 +304,7 @@ export class MondaySimulator {
         return { ...base, text: stored === undefined ? '' : 'Someone' };
       }
       case 'file': {
-        return { ...base, text: item.assets.join(', ') };
+        return { ...base, text: item.assets.map((asset) => asset.name).join(', ') };
       }
       default: {
         return { ...base, text: typeof stored === 'string' ? stored : '' };
@@ -299,13 +326,20 @@ export class MondaySimulator {
               .filter((child) => child.parentId === item.id)
               .map(({ id }) => ({ id }))
           : Array.from({ length: item.childCount }, (_, i) => ({ id: String(i) })),
-      parent_item: item.parentId ? { id: item.parentId } : null,
+      parent_item: item.parentId
+        ? { id: item.parentId, name: this.items.get(item.parentId)?.name ?? '' }
+        : null,
       created_at: item.createdAt,
       creator_id: item.creatorId,
       column_values: columns
         .filter((column) => wanted === null || wanted.includes(column.id))
         .map((column) => this.render(item, column)),
-      assets: item.assets.map((name) => ({ name })),
+      assets: item.assets.map((asset) => ({
+        id: asset.id,
+        name: asset.name,
+        file_extension: `.${asset.extension}`,
+        file_size: asset.content.length,
+      })),
     };
   }
 
@@ -345,7 +379,6 @@ export class MondaySimulator {
                     id,
                     name: board.name,
                     groups: [{ id: 'new', title: 'New' }],
-                    subscribers: [{ id: SIM.meId, name: 'Owner' }],
                     columns: board.columns.map((column) => ({
                       id: column.id,
                       title: column.title,
@@ -358,6 +391,10 @@ export class MondaySimulator {
                   },
                 ];
           }),
+          users: [
+            { id: SIM.meId, name: 'Owner', enabled: true },
+            { id: '9999', name: 'Left the account', enabled: false },
+          ],
         };
       }
       case 'RogoRecent':
@@ -389,6 +426,13 @@ export class MondaySimulator {
             Number(variables['limit']),
             variables['cols'],
             order === 'n',
+          ),
+        };
+      }
+      case 'RogoAsset': {
+        return {
+          assets: (variables['ids'] as string[]).flatMap((id) =>
+            this.assetOf(id) === undefined ? [] : [{ id, public_url: `${SIM_FILES}${id}` }],
           ),
         };
       }

@@ -34,6 +34,10 @@ export function proposalTextOf(
     bug ? enrichment.summary : wanted,
     ...(bug || wanted === enrichment.summary ? [] : section('Summary', enrichment.summary)),
     ...section(
+      'Code read during triage',
+      bullets(item.codeEvidence.map((cited) => `${cited.path}: ${cited.why}`)),
+    ),
+    ...section(
       'Likely code (a hypothesis from the code map, not a reading of the code)',
       bullets(enrichment.likelyCode),
     ),

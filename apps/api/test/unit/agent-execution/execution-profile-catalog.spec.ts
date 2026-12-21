@@ -26,7 +26,6 @@ import {
   assertCatalogConsistent,
   assertValidProfile,
   executionProfile,
-  INTAKE_DRAFT_PROFILE,
   isKnownProfile,
   NO_MODEL_PROFILE,
 } from '../../../src/agent-execution/core/domain/profile-catalog.js';
@@ -105,7 +104,7 @@ describe('shipped catalog', () => {
   });
 
   it('has the two code-picked profiles the callers reference by constant', () => {
-    expect(isKnownProfile(INTAKE_DRAFT_PROFILE)).toBe(true);
+    expect(isKnownProfile('headless-dsh-qwen3-8-intake-draft')).toBe(true);
     expect(isKnownProfile(NO_MODEL_PROFILE)).toBe(true);
   });
 
@@ -188,7 +187,11 @@ describe('shipped catalog', () => {
   });
 
   it('states the SDK default on the profiles that stand in for a seeded row', () => {
-    for (const id of ['auto-session-claude-sonnet', 'user-session-claude', INTAKE_DRAFT_PROFILE]) {
+    for (const id of [
+      'auto-session-claude-sonnet',
+      'user-session-claude',
+      'headless-dsh-qwen3-8-intake-draft',
+    ]) {
       expect(executionProfile(id).effort).toBe('high');
     }
   });

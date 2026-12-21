@@ -410,6 +410,10 @@ it('checks map scope, membership, parent and unique projects', async () => {
       }),
     ),
   ).toBe('INVALID_MAP');
+  const blind = { itemId: '21', used: true, ownerId: '41', productItemId: '31', description: ' ' };
+  expect(await refused(call('ticket_board_map', OPERATOR, { ...args, modules: [blind] }))).toBe(
+    'INVALID_MAP',
+  );
 });
 
 it('refuses preview and run to a reader and outside the editor', async () => {

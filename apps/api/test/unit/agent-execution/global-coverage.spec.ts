@@ -191,7 +191,7 @@ describe('globalDefaultPolicy', () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "design_triage → gptChain",
+        "design_triage → gptFast",
         "solution_architect → claudeChain",
         "design_review_l1 → gptChain",
         "design_review_l2 → gptChain",
@@ -200,7 +200,7 @@ describe('globalDefaultPolicy', () => {
         "detailed_design_review_l1 → gptChain",
         "detailed_design_review_l2 → gptChain",
         "detailed_design_review_l3 → gptChain",
-        "planning_triage → gptChain",
+        "planning_triage → gptFast",
         "release_planner → gptChain",
         "plan_review_l1 → gptChain",
         "plan_review_l2 → gptChain",
@@ -224,9 +224,10 @@ describe('globalDefaultPolicy', () => {
         "run_conversation → runConversation",
         "target_chat → runConversation",
         "merge_resolution → gptChain",
-        "ask_judge → gptChain",
-        "ask → gptChain",
+        "ask_judge → gptFast",
+        "ask → gptFast",
         "assist → runConversation",
+        "claim_verifier → gptChain",
       ]
     `);
   });

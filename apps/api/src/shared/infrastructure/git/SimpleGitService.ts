@@ -57,6 +57,7 @@ import type { IGitAuthProvider } from '../../core/ports/GitAuthProvider.port.js'
 import {
   type BranchMerge,
   type ChangedFile,
+  type CodeMatch,
   type CommitOptions,
   type CommitRange,
   FILE_DIFF_LINE_CAP,
@@ -2445,6 +2446,36 @@ export class SimpleGitService implements IGitService {
       return null;
     }
   }
+
+  async searchAtSha(repoId: string, sha: string, text: string, limit: number) {
+    const bare = barePath(this.sourceRoot, await this.resolveRepoRoot(repoId));
+    let out: string;
+    try {
+      out = await this.execution
+        .client(bare, SAFE_BARE)
+        .raw(['grep', '-I', '-n', '-i', '-F', '--full-name', '-z', '-e', text, sha, '--']);
+    } catch (error) {
+      if (error instanceof Error && error.message.trim() === '') return [];
+      noteGitFailure(error, { op: 'searchAtSha', extra: { repoId, sha } });
+      return [];
+    }
+    return codeMatchesOf(out, sha, limit);
+  }
+}
+
+function codeMatchesOf(out: string, sha: string, limit: number): CodeMatch[] {
+  const matches: CodeMatch[] = [];
+  for (const record of out.split('\n')) {
+    if (matches.length >= limit) break;
+    const [name, line, ...rest] = record.split('\0');
+    if (name === undefined || line === undefined || rest.length === 0) continue;
+    matches.push({
+      path: name.startsWith(`${sha}:`) ? name.slice(sha.length + 1) : name,
+      line: Number(line),
+      text: rest.join('\0'),
+    });
+  }
+  return matches;
 }
 
 // `git merge-tree --write-tree -z`'s output: the tree, every conflicted path's stages

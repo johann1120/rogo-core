@@ -47,6 +47,11 @@ export interface SourceIds {
 
 // Refresh-only: nothing prices through these ids. A needed model with no entry is missing.
 export const SOURCE_IDS: Readonly<Record<string, SourceIds>> = {
+  'gpt-6.3-astra': {
+    litellm: 'gpt-6.3-astra',
+    litellmProvider: 'openai',
+    openrouter: 'openai/gpt-6.3-astra',
+  },
   'gpt-6.1-sol': {
     litellm: 'gpt-6.1-sol',
     litellmProvider: 'openai',

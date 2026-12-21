@@ -11,7 +11,9 @@ import {
   type PostedComment,
   type Subitem,
   type SubitemDraft,
+  TICKET_ATTACHMENT_MAX_BYTES,
   type Ticket,
+  type TicketAttachmentContent,
   TicketBoardError,
   type TicketBoardFailure,
   type TicketBoards,
@@ -36,6 +38,7 @@ export interface FakeBoardCall {
 
 export class FakeTicketBoards implements TicketBoards {
   readonly tickets = new Map<string, Ticket>();
+  private readonly files = new Map<string, Buffer>();
   readonly devItems = new Map<string, FakeDevItem>();
   readonly updates = new Map<string, TicketUpdate[]>();
   readonly calls: FakeBoardCall[] = [];
@@ -63,13 +66,14 @@ export class FakeTicketBoards implements TicketBoards {
     const added: Ticket = {
       name: `Ticket ${ticket.id}`,
       description: '',
+      parent: null,
       parentChecked: false,
       childCount: 0,
       productItemIds: [],
       severity: null,
       creatorId: null,
       reporter: [],
-      fileNames: [],
+      attachments: [],
 
       status: null,
       moduleItemIds: [],
@@ -87,6 +91,7 @@ export class FakeTicketBoards implements TicketBoards {
     const added: FakeDevItem = {
       name: `Item ${item.id}`,
       parentId: null,
+      parentChecked: false,
       groupId: null,
       description: '',
       productItemId: null,
@@ -160,6 +165,47 @@ export class FakeTicketBoards implements TicketBoards {
           .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
       conn,
     );
+  }
+
+  ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]> {
+    this.calls.push({ method: 'ticketsUnder', itemId: parentId });
+    return this.read(
+      () =>
+        [...this.tickets.values()]
+          .filter((ticket) => ticket.parent?.id === parentId)
+          .slice(0, limit),
+      conn,
+    );
+  }
+
+  addAttachment(
+    ticketId: string,
+    attachment: { id: string; name: string; extension: string; content: Buffer },
+  ): void {
+    const ticket = this.tickets.get(ticketId);
+    if (ticket === undefined) throw new Error(`No ticket ${ticketId}`);
+    const { content, ...listed } = attachment;
+    this.tickets.set(ticketId, {
+      ...ticket,
+      attachments: [...ticket.attachments, { ...listed, size: content.length }],
+    });
+    this.files.set(attachment.id, content);
+  }
+
+  attachment(
+    conn: BoardAccess,
+    ticketId: string,
+    attachmentId: string,
+  ): Promise<TicketAttachmentContent | null> {
+    this.calls.push({ method: 'attachment', itemId: ticketId });
+    return this.read(() => {
+      const listed = this.tickets.get(ticketId)?.attachments.find((one) => one.id === attachmentId);
+      const content = this.files.get(attachmentId);
+      if (listed === undefined || content === undefined) return null;
+      if (content.length > TICKET_ATTACHMENT_MAX_BYTES)
+        throw new TicketBoardError('rejected_value', 'The attachment is too large to read.');
+      return { name: listed.name, extension: listed.extension, content };
+    }, conn);
   }
 
   ticket(conn: BoardAccess, id: string): Promise<Ticket | null> {
@@ -405,8 +451,10 @@ function devItemOf(item: FakeDevItem): DevItem {
     id: item.id,
     name: item.name,
     parentId: item.parentId,
+    parentChecked: item.parentChecked,
     moduleItemIds: item.moduleItemIds,
     status: item.status,
+    description: item.description,
     type: item.type,
     ticketIds: item.ticketIds,
   };

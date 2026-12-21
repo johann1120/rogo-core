@@ -42,14 +42,24 @@ export function reminderComment(): string {
 
 export function enrichmentComment(
   ticket: { readonly id: string; readonly name: string },
-  item: Pick<TicketTriageDevItem, 'kind' | 'whatNeedsDoing'>,
+  item: Pick<TicketTriageDevItem, 'kind' | 'whatNeedsDoing' | 'codeEvidence'>,
   enrichment: TicketTriageEnrichment,
+  finding?: string,
 ): string {
   const parts = [
     paragraph(`From ticket ${ticket.id}: ${ticket.name}`),
     titled('What needs doing', item.whatNeedsDoing),
     titled('Summary', enrichment.summary),
   ];
+  if (finding !== undefined) parts.push(titled('Why it belongs in this module', finding));
+  if (item.codeEvidence.length > 0)
+    parts.push(
+      `<p><strong>Code read</strong></p>`,
+      listed(
+        'ul',
+        item.codeEvidence.map((cited) => `${cited.path}: ${cited.why}`),
+      ),
+    );
   if (enrichment.likelyCode.length > 0)
     parts.push(
       `<p><strong>Likely code</strong> (a hypothesis from the code map, not a reading of the code)</p>`,

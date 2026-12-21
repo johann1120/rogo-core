@@ -81,7 +81,7 @@ export function prepareEvidenceExecution(input: {
   tools?: readonly AskQuestionTool[];
 }): EvidenceExecutionPreparation {
   const purpose = askPurpose(input.purpose);
-  const session = createEvidenceTools(input.parts, input.tools ?? []);
+  const session = createEvidenceTools(input.parts, input.tools ?? [], purpose.argumentBytes);
   const named = (input.tools ?? []).map((tool) => tool.name);
   const metrics = session.preparation;
   const resolved = resolveEvidenceBudget(
@@ -93,6 +93,15 @@ export function prepareEvidenceExecution(input: {
       maxOutputTokens: purpose.maxOutputTokens,
       ...(purpose.maxTurns === undefined ? {} : { purposeMaxTurns: purpose.maxTurns }),
       ...(purpose.timeoutMs === undefined ? {} : { purposeTimeoutMs: purpose.timeoutMs }),
+      ...(purpose.optionalCalls === undefined
+        ? {}
+        : { purposeOptionalCalls: purpose.optionalCalls }),
+      ...(purpose.bytesPerToken === undefined
+        ? {}
+        : { purposeBytesPerToken: purpose.bytesPerToken }),
+      ...(purpose.argumentBytes === undefined
+        ? {}
+        : { purposeArgumentBytes: purpose.argumentBytes }),
       ...(input.timeoutMs === undefined ? {} : { callerTimeoutMs: input.timeoutMs }),
     },
     input.execution.limits ?? [],

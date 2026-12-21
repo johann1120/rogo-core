@@ -58,6 +58,7 @@ const work = {
   codeChange: true,
   type: 'Bug',
   whatNeedsDoing: 'Fix <export>',
+  codeEvidence: [{ path: 'src/export.ts', why: 'Builds the export.' }],
 };
 const existing = { existingId: '601' };
 function plan(
@@ -169,7 +170,7 @@ describe('planTriage', () => {
     expect(result.operations).toContainEqual(
       expect.objectContaining({
         purpose: 'question',
-        mentionUserIds: ['41'],
+        mentionUserIds: ['41', '4'],
         body: expect.stringContaining('&lt;version&gt;'),
       }),
     );
@@ -228,6 +229,20 @@ describe('planTriage', () => {
         ],
       });
     }
+  });
+  it('never links a parent row', () => {
+    const view = {
+      ...VIEW,
+      openDevItems: VIEW.openDevItems.map((item) =>
+        item.id === '601' ? { ...item, parentChecked: true } : item,
+      ),
+    };
+    expect(planTriage(TICKET, { placements: [existing], questions: [] }, null, view)).toMatchObject(
+      { ok: false, refused: expect.stringContaining('parent row') },
+    );
+    expect(
+      planTriage(TICKET, { placements: [{ ...work, parentId: '601' }], questions: [] }, null, view),
+    ).toMatchObject({ ok: true });
   });
   it('refuses unknown items, modules, wrong modules, unavailable types and empty verdicts', () => {
     for (const placements of [
@@ -358,6 +373,13 @@ describe('the triage record', () => {
     const reminder = planReminder(TICKET, record, VIEW.id);
     const [comment] = reminder.operations;
     if (!comment) throw new Error('missing reminder');
+    const question = asked.operations.find(
+      (op) => op.kind === 'comment' && op.purpose === 'question',
+    );
+    expect(comment).toMatchObject({
+      purpose: 'reminder',
+      mentionUserIds: question?.kind === 'comment' ? question.mentionUserIds : [],
+    });
     const later = new Date(at.getTime() + 1000);
     record = withOperationDone(withPlan(record, reminder, later), comment.id, {
       kind: 'comment',

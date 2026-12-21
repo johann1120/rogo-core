@@ -29,9 +29,7 @@ export function mapAgentToConfig(agent: Agent): AgentConfig {
     subscriptionFallbacks: agent.subscriptionFallbacks ?? [],
     effort: agent.effort,
     // An agent row carries no turn cap (_plans/agent-run-caps-as-settings.md, 3.2): a row is never
-    // fixed-purpose, so its run takes the harness's setting (`effectiveMaxTurns`). The two fixed
-    // caps — the intake draft's 1 and the golden eval's 20 — are reached only through
-    // `agentConfigFromProfile`, which names a catalog profile directly.
+    // fixed-purpose, so its run takes the harness's setting (`effectiveMaxTurns`).
     maxTurns: null,
     maxBudgetUsd: agent.maxBudgetUsd,
     taskBudgetTokens: agent.taskBudgetTokens,
@@ -59,10 +57,8 @@ export interface AgentIdentityFields {
   parameters?: Record<string, unknown>;
 }
 
-// For the rare caller that reaches a runner with NO Agent row in scope at
-// all (the golden-eval harness, the intake artifact draft) — names a
-// catalog profile id directly rather than fabricating harness/model/mode by
-// hand. The catalog (`core/domain/profile-catalog.ts`) stays as internal,
+// For a caller with NO Agent row in scope at all — names a catalog profile id
+// directly rather than fabricating harness/model/mode by hand. The catalog (`core/domain/profile-catalog.ts`) stays as internal,
 // code-owned reference data for exactly this and for the create-agent form;
 // it is no longer something an assignment can override independently of the
 // agent it is naming (execution-profiles' old per-row `profileId` override).

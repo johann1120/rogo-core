@@ -7,6 +7,9 @@ export interface AskPurpose {
   readonly maxOutputTokens: number;
   readonly maxTurns?: number;
   readonly timeoutMs?: number;
+  readonly optionalCalls?: number;
+  readonly bytesPerToken?: number;
+  readonly argumentBytes?: number;
   readonly needsTools?: true;
   // Failure lines carry only a fixed classification when replies may quote a person's text.
   readonly classifiedFailures?: true;
@@ -59,6 +62,9 @@ const declarationSchema = z
     maxOutputTokens: z.number().int().positive(),
     maxTurns: z.number().int().positive().optional(),
     timeoutMs: z.number().int().positive().optional(),
+    optionalCalls: z.number().int().positive().optional(),
+    bytesPerToken: z.number().int().min(1).max(3).optional(),
+    argumentBytes: z.number().int().min(256).max(4096).optional(),
     classifiedFailures: z.literal(true).optional(),
   })
   .strict()
@@ -197,13 +203,18 @@ const registry = new AskDeclarationRegistry([
     name: 'ticket_triage',
     label: 'Ticket triage',
     description:
-      "Whether a ticket on a customer's Tickets board is valid, needs information or is invalid, and which Development items cover it. With no answer the ticket stays untriaged until the next pass (_docs/features/ticket-triage.md).",
+      "Where a ticket on a customer's Tickets board belongs, decided by reading each module's code, and which Development items cover it. With no answer the ticket stays untriaged until the next pass (_docs/features/ticket-triage.md).",
     required: false,
-    accepts: TEXT_WIRES,
-    selection: 'configured',
-    requirements: CONFIGURED,
+    accepts: [],
+    selection: 'assigned',
+    readConfiguration: true,
+    requirements: EVIDENCE,
     maxOutputTokens: 4000,
-    timeoutMs: 120_000,
+    maxTurns: 200,
+    timeoutMs: 600_000,
+    optionalCalls: 150,
+    bytesPerToken: 3,
+    argumentBytes: 512,
     classifiedFailures: true,
   },
 ]);

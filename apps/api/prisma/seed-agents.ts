@@ -25,10 +25,10 @@ import type {
 // (admin-ui-execution-and-defaults Phase 10, operator directive): no second
 // "reviewing" row on the same harness/model, and no `rogo` fleet (never
 // assigned, gated behind an unset env var).
-// The two model agents (operator directive, 2026-10-19): Opus 5.5 ⇄ GPT-6.1 Sol, each the other's
-// subscription fallback, both at medium effort. Every other model agent was removed.
+// The model agents: Opus 5.5 ⇄ GPT-6.3 Astra, each the other's subscription fallback, both at
+// medium effort, and GPT-6.3 Astra at low effort for the fast steps.
 const HEADLESS_CLAUDE_OPUS_PROFILE = 'headless-claude-opus-5-5';
-const HEADLESS_CODEX_SOL_PROFILE = 'headless-codex-gpt-6-1-sol';
+const HEADLESS_CODEX_GPT_PROFILE = 'headless-codex-gpt-6-3-astra';
 // The hosted conversations' one agent: the same Opus 5.5, in a session Rogo hosts — a headless
 // agent cannot host a chat (intake, the target chat, a CR's assistant, a run conversation).
 const AUTO_SESSION_OPUS_PROFILE = 'auto-session-claude-opus-5-5';
@@ -345,8 +345,8 @@ export const SEED_AGENTS: readonly SeedAgent[] = [
     modelEntryId: null,
     configuration: { parameters: {} },
   },
-  // The Claude ⇄ GPT pair (claude-gpt-assignments-everywhere.md): Opus 5.5 medium and GPT-6.1
-  // Sol medium, one agent on each subscription, each falling back to the other's, so a plan that
+  // The Claude ⇄ GPT pair (claude-gpt-assignments-everywhere.md): Opus 5.5 medium and GPT-6.3
+  // Astra medium, one agent on each subscription, each falling back to the other's, so a plan that
   // runs out moves the step to the other vendor. The only two agents the subscription table
   // assigns (`subscription-chain-policy.ts`), per repository where an environment switches it on
   // (ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS).
@@ -355,11 +355,11 @@ export const SEED_AGENTS: readonly SeedAgent[] = [
     type: 'model',
     family: 'anthropic',
     description:
-      'Claude Code on Opus 5.5, headless, on the subscription — falls back to Codex on GPT-6.1 Sol.',
+      'Claude Code on Opus 5.5, headless, on the subscription — falls back to Codex on GPT-6.3 Astra.',
     profile: HEADLESS_CLAUDE_OPUS_PROFILE,
     modelEntryId: null,
     effort: 'medium',
-    subscriptionFallbacks: [{ profile: HEADLESS_CODEX_SOL_PROFILE, effort: 'medium' }],
+    subscriptionFallbacks: [{ profile: HEADLESS_CODEX_GPT_PROFILE, effort: 'medium' }],
     configuration: { parameters: {} },
   },
   {
@@ -367,10 +367,22 @@ export const SEED_AGENTS: readonly SeedAgent[] = [
     type: 'model',
     family: 'openai',
     description:
-      'Codex on GPT-6.1 Sol, headless, on the ChatGPT plan — falls back to Claude Code on Opus 5.5.',
-    profile: HEADLESS_CODEX_SOL_PROFILE,
+      'Codex on GPT-6.3 Astra, headless, on the ChatGPT plan — falls back to Claude Code on Opus 5.5.',
+    profile: HEADLESS_CODEX_GPT_PROFILE,
     modelEntryId: null,
     effort: 'medium',
+    subscriptionFallbacks: [{ profile: HEADLESS_CLAUDE_OPUS_PROFILE, effort: 'medium' }],
+    configuration: { parameters: {} },
+  },
+  {
+    id: CATALOG_AGENT_IDS.gptFast,
+    type: 'model',
+    family: 'openai',
+    description:
+      'Codex on GPT-6.3 Astra at low effort, headless, on the ChatGPT plan, for the fast steps — falls back to Claude Code on Opus 5.5.',
+    profile: HEADLESS_CODEX_GPT_PROFILE,
+    modelEntryId: null,
+    effort: 'low',
     subscriptionFallbacks: [{ profile: HEADLESS_CLAUDE_OPUS_PROFILE, effort: 'medium' }],
     configuration: { parameters: {} },
   },

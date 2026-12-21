@@ -112,6 +112,26 @@ describe('finite evidence execution budget', () => {
     ).toMatchObject({ ok: false, reason: 'context_limit' });
   });
 
+  it('reserves a purpose’s own argument cap per call instead of the default', () => {
+    const many = {
+      ...requirements,
+      purposeMaxTurns: 200,
+      purposeOptionalCalls: 150,
+      purposeBytesPerToken: 3,
+    };
+    const wide = resolveEvidenceBudget(many, [limit({ contextWindow: 475_000 })], fallback);
+    const narrow = resolveEvidenceBudget(
+      { ...many, purposeArgumentBytes: 512 },
+      [limit({ contextWindow: 475_000 })],
+      fallback,
+    );
+    if (!wide.ok || !narrow.ok) throw new Error('budget refused');
+    expect(narrow.budget.optionalCalls).toBe(150);
+    expect(narrow.budget.responseByteLimit - wide.budget.responseByteLimit).toBe(
+      (EVIDENCE_SUPPORT_POLICY.maxArgumentBytes - 512) * (requirements.requiredReadTurns + 150),
+    );
+  });
+
   it('uses one finite deadline and honors a shorter explicit deadline', () => {
     expect(
       resolveEvidenceBudget({ ...requirements, purposeTimeoutMs: 900_000 }, [limit()], fallback),

@@ -1,5 +1,5 @@
-// The reading claim verifier on the operator's subscription (verified-review-cycle 3.2): the pinned
-// agent (`CLAIM_VERIFIER_PROFILE`), one headless run per batch of claims, reading the repository.
+// The reading claim verifier on the operator's subscription (verified-review-cycle 3.2): the agent
+// the `claim_verifier` assignment names, one headless run per batch of claims, reading the repository.
 //
 // Unlike the obligation judge (`SubscriptionObligationJudge`: no tools, an empty folder), the run
 // has the repository's read tools (`Read`, `Grep`, `Glob`) and starts in the run's worktree. It is
@@ -27,11 +27,7 @@ import { randomUUID } from 'node:crypto';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 
-import { agentConfigFromProfile } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
-import {
-  CLAIM_VERIFIER_EFFORT,
-  CLAIM_VERIFIER_PROFILE,
-} from '../../../../agent-execution/core/domain/profile-catalog.js';
+import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
 import {
   getHeadlessRunner,
   type RunResult,
@@ -54,6 +50,7 @@ import { getSettings } from '../../../../platform/core/ports/Settings.port.js';
 import { withRunContext } from '../../../../run-context.js';
 import { failureEvidence } from '../../../../shared/core/domain/failure-evidence.js';
 import { readJsonReply } from '../../../../shared/core/domain/model-reply.js';
+import type { Agent } from '../../../../shared/core/domain/types.js';
 import {
   CLAIM_VERIFIER_PROMPT_VERSION,
   verificationsOf,
@@ -67,9 +64,14 @@ export const CLAIM_VERIFIER_TOOLS = ['Read', 'Grep', 'Glob'] as const;
 // The citation reader's tools over one worktree, read-only (10.6).
 export type ClaimVerifierCodeTools = (cwd: string) => SessionToolServer;
 
+export const CLAIM_VERIFIER_ACTIVITY = 'claim_verifier';
+
+export type ClaimVerifierAgentOf = (scope: ClaimVerifierRequest['scope']) => Promise<Agent | null>;
+
 export class SubscriptionClaimVerifier implements IClaimVerifier {
   constructor(
     private readonly logger: Pick<Logger, 'info' | 'warn'>,
+    private readonly agentOf: ClaimVerifierAgentOf,
     private readonly codeTools?: ClaimVerifierCodeTools,
   ) {}
 
@@ -120,16 +122,18 @@ export class SubscriptionClaimVerifier implements IClaimVerifier {
     request: ClaimVerifierRequest,
     clock: AbortSignal,
   ): Promise<ClaimVerifierResult> {
-    const profile = agentConfigFromProfile(CLAIM_VERIFIER_PROFILE, {
-      id: 'claim-verifier',
-      name: 'claim-verifier',
-      type: 'model',
-    });
-    if (profile.model === null || profile.authMode === null) {
-      throw new Error(`Execution profile '${CLAIM_VERIFIER_PROFILE}' names no model or authMode`);
+    const agent = await this.agentOf(request.scope);
+    if (agent?.type !== 'model') {
+      throw new Error(`the '${CLAIM_VERIFIER_ACTIVITY}' assignment names no model agent`);
+    }
+    const profile = agentConfigForAssignment(agent);
+    if (profile.mode !== 'headless' || profile.model === null || profile.authMode === null) {
+      throw new Error(
+        `the '${CLAIM_VERIFIER_ACTIVITY}' agent '${agent.name}' is not a headless model with an authMode`,
+      );
     }
     const verifier = {
-      agent: CLAIM_VERIFIER_PROFILE,
+      agent: agent.name,
       model: `${profile.harness}/${profile.model}`,
       promptVersion: CLAIM_VERIFIER_PROMPT_VERSION,
     };
@@ -156,7 +160,7 @@ export class SubscriptionClaimVerifier implements IClaimVerifier {
       authMode: profile.authMode,
       // A verifier is a judge as far as ANTHROPIC_API_KEY goes (claude-api-key-per-use 3.4).
       apiKeyUse: 'judges',
-      effort: CLAIM_VERIFIER_EFFORT,
+      ...(profile.effort !== null && { effort: profile.effort }),
       maxTurns,
       // Read tools only, and no project settings: it reads the code, not the repo's instructions.
       tools: [...CLAIM_VERIFIER_TOOLS],

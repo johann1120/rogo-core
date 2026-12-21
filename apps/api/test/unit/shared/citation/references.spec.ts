@@ -34,6 +34,7 @@ import {
   citationRunTools,
   claimVerifierCodeServer,
 } from '../../../../src/shared/features/agent-tools/citation.js';
+import { verifierAgentOf } from '../../../_helpers/claim-verifier-agent.js';
 
 const FILES = new Map<string, string>([
   [
@@ -154,10 +155,14 @@ describe('the claim verifier’s host (10.6)', () => {
     };
     registerHeadlessRunner('codex', runner);
     const cwds: string[] = [];
-    const verifier = new SubscriptionClaimVerifier({ info: vi.fn(), warn: vi.fn() }, (cwd) => {
-      cwds.push(cwd);
-      return claimVerifierCodeServer({ ...reads, responseLimit: responseLimitOf(null) });
-    });
+    const verifier = new SubscriptionClaimVerifier(
+      { info: vi.fn(), warn: vi.fn() },
+      verifierAgentOf(),
+      (cwd) => {
+        cwds.push(cwd);
+        return claimVerifierCodeServer({ ...reads, responseLimit: responseLimitOf(null) });
+      },
+    );
     await verifier.verify({
       items: [
         {

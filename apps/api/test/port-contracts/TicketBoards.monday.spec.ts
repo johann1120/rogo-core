@@ -59,7 +59,7 @@ describeTicketBoardsContract('Monday adapter on a simulated api', () => {
         boardId: SIM.ticketsBoard,
         createdAt: ticket.createdAt.toISOString(),
         creatorId: ticket.creatorId ?? null,
-        assets: ticket.fileNames ?? [],
+        assets: ticket.attachments ?? [],
         ...(ticket.name !== undefined && { name: ticket.name }),
         values: {
           [SIM.columns.ticketParent]: ticket.parentChecked ?? false,
@@ -78,6 +78,9 @@ describeTicketBoardsContract('Monday adapter on a simulated api', () => {
         boardId: SIM.developmentBoard,
         ...(item.name !== undefined && { name: item.name }),
         values: {
+          ...(item.description !== undefined && {
+            [SIM.columns.devDescription]: item.description,
+          }),
           ...(item.ticketIds !== undefined && {
             [SIM.columns.devTickets]: { item_ids: item.ticketIds.map(Number) },
           }),

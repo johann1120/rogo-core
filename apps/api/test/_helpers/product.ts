@@ -1,3 +1,4 @@
+import { askAttachmentCustomer } from '../../src/agent-execution/core/assist/purpose.js';
 import { getBaseMoves } from '../../src/change-requests/core/ports/BaseMoves.port.js';
 import { getChangeRequestGateway } from '../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
@@ -533,6 +534,7 @@ export function testProduct(
   registerAttachmentOwners(
     new AttachmentOwnerRegistry()
       .register('work_item', (id) => ownerResolvers.workItem(id))
+      .register('ask_conversation', askAttachmentCustomer)
       .register('target_chat', (id) => ownerResolvers.conversation(id))
       .register('product', (id) => orgOwner('product', id))
       .register('project', (id) => orgOwner('project', id))

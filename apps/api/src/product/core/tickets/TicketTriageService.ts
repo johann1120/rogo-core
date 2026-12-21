@@ -35,7 +35,7 @@ import { summaryDetail } from './summary-rule.js';
 import type { TicketStatusMirror } from './TicketStatusMirror.js';
 import { linkedWork, ticketDone } from './ticket-done.js';
 import { proposalKeyOf } from './ticket-proposal.js';
-import { failedLabelOperationId, nextFailure } from './triage-failures.js';
+import { codeUnreadableFailure, failedLabelOperationId, nextFailure } from './triage-failures.js';
 import {
   devItemIdOf,
   documentOf,
@@ -586,8 +586,10 @@ export class TriagePass {
       !first.ok && first.cause === 'invalid' && refused !== undefined
         ? await this.deps.judge.judge({ ...question, refused }, noted, this.signal)
         : first;
-    if (!reply.ok) throw new TriageFailure(`judge_${reply.cause}`);
-    return reply.verdict;
+    if (reply.ok) return reply.verdict;
+    if (reply.cause === 'code_unreadable')
+      throw new TriageFailure(codeUnreadableFailure(reply.repositoryIds));
+    throw new TriageFailure(`judge_${reply.cause}`);
   }
 
   private async triage(

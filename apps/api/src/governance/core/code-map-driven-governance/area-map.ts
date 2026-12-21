@@ -83,7 +83,7 @@ export const ROGO_DIR = '_rogo';
 export const FUNCTIONAL_AREA_LIST_PATH = `${ROGO_DIR}/functional-area-list.yaml`;
 // Never walked, so never mapped: a proposal to put an area in one of these
 // would compile to nothing. Exported for the design gate to refuse up front.
-export const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', 'build', '.next']);
+export const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', '.next']);
 // Runaway-repo backstop; a real map is dozens of folders, not thousands.
 const MAX_POLICY_FILES = 500;
 

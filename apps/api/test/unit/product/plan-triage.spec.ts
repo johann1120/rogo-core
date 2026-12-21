@@ -100,6 +100,53 @@ describe('planTriage', () => {
       { kind: 'propose', workKind: 'bug', projectId: 'p' },
     ]);
   });
+  it('records which proposal comes after which, between proposed placements only', () => {
+    const view = {
+      ...VIEW,
+      modules: VIEW.modules.map((module) =>
+        module.name === 'Mobile' ? { ...module, builtByRogo: true, projectId: 'm' } : module,
+      ),
+    };
+    const pipeline = { ...work, module: 'Mobile', title: 'Raise the limit' };
+    const visuals = { ...work, title: 'Compact grid', comesAfter: [1] };
+    const result = planTriage(
+      TICKET,
+      { placements: [visuals, pipeline], questions: [] },
+      null,
+      view,
+    );
+    if (!result.ok || !result.plan) throw new Error('expected plan');
+    const proposals = result.plan.operations.filter((op) => op.kind === 'propose');
+    expect(proposals).toMatchObject([
+      { title: 'Compact grid', comesAfter: [proposals[1]?.id] },
+      { title: 'Raise the limit', comesAfter: [] },
+    ]);
+    const unproposed = planTriage(
+      TICKET,
+      { placements: [visuals, { ...pipeline, codeChange: false, kind: 'other' }], questions: [] },
+      null,
+      view,
+    );
+    if (!unproposed.ok || !unproposed.plan) throw new Error('expected plan');
+    expect(unproposed.plan.operations.find((op) => op.kind === 'propose')).toMatchObject({
+      comesAfter: [],
+    });
+  });
+  it.each([
+    [[{ ...work, comesAfter: [0] }], 'cannot come after itself'],
+    [[{ ...work, comesAfter: [3] }], 'which is not a placement'],
+    [[existing, { ...work, comesAfter: [0] }], 'links an existing item'],
+    [
+      [
+        { ...work, comesAfter: [1] },
+        { ...work, module: 'Mobile', comesAfter: [0] },
+      ],
+      'form a cycle',
+    ],
+  ])('refuses an order that does not hold (%#)', (placements, why) => {
+    const result = planTriage(TICKET, { placements, questions: [] }, null, VIEW);
+    expect(result).toMatchObject({ ok: false, refused: expect.stringContaining(why) });
+  });
   it('creates at the top level when a child was named as parent', () => {
     expect(plan([{ ...work, parentId: '603' }]).operations[0]).toMatchObject({
       kind: 'create_item',

@@ -1316,6 +1316,24 @@ describe('site conversations: proposals', () => {
     expect(reply.requests.map((row) => row.id)).toEqual(pageIds);
   });
 
+  it('keeps the picture tools in the site prompt order', async () => {
+    const f = await setup();
+    const ada = await f.person('ada@example.com', 'product_owner');
+    const shown = await opened(f, ada.headers);
+    const own = await mounted(shown.id, siteSubject(f.site.id, ada.id));
+    expect(
+      own.toolsets
+        .flatMap((server) => server.tools.map((tool) => tool.name))
+        .filter((name) => name.startsWith('site_show_') || name.startsWith('site_draw_')),
+    ).toEqual([
+      'site_show_image',
+      'site_show_comparison',
+      'site_show_mockup',
+      'site_draw_diagram',
+      'site_show_activity',
+    ]);
+  });
+
   it('mounts the site list only, to its owner only', async () => {
     const f = await setup();
     const ada = await f.person('ada@example.com', 'product_owner');

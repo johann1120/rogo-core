@@ -47,6 +47,7 @@ export const repositoryGitSchema = z.object({
   authorName: z.string().nullable(),
   authorEmail: z.string().nullable(),
   crBranchPrefix: z.string(),
+  allowDirectMerge: z.boolean(),
 });
 export type RepositoryGit = z.infer<typeof repositoryGitSchema>;
 
@@ -56,5 +57,6 @@ export const repositoryGitBodySchema = z.object({
   authorName: z.string().trim().max(255).nullable(),
   authorEmail: z.string().trim().max(255).nullable(),
   crBranchPrefix: z.string().trim().min(1).max(100),
+  allowDirectMerge: z.boolean().optional(),
 });
 export type RepositoryGitBody = z.infer<typeof repositoryGitBodySchema>;

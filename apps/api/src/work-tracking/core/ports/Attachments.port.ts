@@ -96,6 +96,10 @@ export interface Attachments {
   sweep(): Promise<AttachmentSweepResult | null>;
 }
 
+export function askConversationOwner(id: string): AttachmentOwner {
+  return { kind: 'ask_conversation', id };
+}
+
 export const SITE_MESSAGE_OWNER = 'site_message';
 export const SITE_AGENT_FILE_OWNER = 'site_agent_file';
 

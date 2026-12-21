@@ -109,6 +109,11 @@ port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tra
    belongs to links it in its own write path. An owner that goes unlinks its files.
    - A work item's save links the files it names in its own transaction.
    - A conversation links a message's files when it records the message.
+   - Core Ask links mockups and images under `ask_conversation` with the conversation ID.
+     `agent-execution/core/assist/pictures.ts` checks the sender's write access and uploads as
+     that person. Reads and lists require the conversation's customer, `work.view` at its
+     subject and read access to the Ask. A failed event append removes the new link. Closing
+     the Ask unlinks all of its pictures for the normal unreferenced-file sweep.
    - The site conversation links each file a message names under a `site_message` owner, and each
      version the agent makes under a `site_agent_file` owner; the owner id is derived from the
      conversation and the file (`messageFileOwner`, `agentFileOwner`), so "is this file in this

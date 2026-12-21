@@ -26,6 +26,14 @@ export interface TicketProposal {
   readonly workItemId: string | null;
 }
 
+export interface TicketWorkOrder {
+  readonly systemId: string;
+  readonly customerId: string;
+  readonly laterWorkItemId: string;
+  readonly earlierWorkItemId: string;
+  readonly note: string;
+}
+
 export type TicketChangeRequestStage = 'architect' | 'design' | 'code';
 
 export interface TicketChangeRequest {
@@ -86,6 +94,7 @@ export interface TicketWork {
   proposer(systemId: string): Promise<TicketProposer | null>;
   propose(draft: TicketProposalDraft): Promise<TicketProposal>;
   proposal(id: string): Promise<TicketProposal | null>;
+  order(order: TicketWorkOrder): Promise<void>;
   workStatus(customerId: string, workItemId: string): Promise<TicketWorkStatus | null>;
 }
 

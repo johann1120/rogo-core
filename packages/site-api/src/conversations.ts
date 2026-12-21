@@ -213,6 +213,11 @@ export const siteWorkActivitySchema = z.object({
 export type SiteWorkActivity = z.infer<typeof siteWorkActivitySchema>;
 
 export const SITE_DIAGRAM_SOURCE_MAX = 20_000;
+export const siteImagePayloadSchema = z.object({
+  fileId: z.uuid(),
+  label: z.string().trim().max(200),
+});
+
 export const siteDiagramKindSchema = z.enum([
   'flowchart',
   'sequence',

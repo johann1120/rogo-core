@@ -26,6 +26,7 @@ export function repositoryGitOf(repo: Repository): RepositoryGit {
     authorName: git.author?.name ?? null,
     authorEmail: git.author?.email ?? null,
     crBranchPrefix: git.crBranchPrefix,
+    allowDirectMerge: repo.allowDirectMerge !== false,
   };
 }
 
@@ -36,6 +37,7 @@ export type RepositoryGitChange =
       readonly ok: true;
       readonly defaultBranch: string;
       readonly settings: Record<string, unknown>;
+      readonly allowDirectMerge?: boolean;
     }
   | { readonly ok: false; readonly refusals: RepositoryGitRefusals };
 
@@ -66,7 +68,12 @@ export function changeRepositoryGit(
   if (Object.keys(refusals).length > 0) return { ok: false, refusals };
   const git: Record<string, unknown> = { crBranchPrefix };
   if (name !== null && email !== null) Object.assign(git, { authorName: name, authorEmail: email });
-  return { ok: true, defaultBranch: targetBranch, settings: { ...repo.settings, git } };
+  return {
+    ok: true,
+    defaultBranch: targetBranch,
+    settings: { ...repo.settings, git },
+    ...(body.allowDirectMerge !== undefined && { allowDirectMerge: body.allowDirectMerge }),
+  };
 }
 
 export class RepositoryGitNotFound extends DomainError {}
@@ -94,6 +101,7 @@ export async function setRepositoryGit(
   const updated = await getRepositoryService().update(repositoryId, {
     defaultBranch: change.defaultBranch,
     settings: change.settings,
+    ...(change.allowDirectMerge !== undefined && { allowDirectMerge: change.allowDirectMerge }),
   });
   const view = repositoryGitOf(updated);
   getLogger().info({ repositoryId, git: view }, 'repository.git_settings_changed');

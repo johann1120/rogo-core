@@ -16,8 +16,13 @@ export interface TicketStatusMirroring {
   workItemChanged(workItemId: string, customerId?: string): Promise<unknown>;
 }
 
+export interface TicketWorkOrderingOnDecision {
+  proposalDecided(proposalId: string): Promise<unknown>;
+}
+
 export interface TicketStatusConsumerDeps {
   readonly mirror: TicketStatusMirroring;
+  readonly ordering: TicketWorkOrderingOnDecision;
   readonly enabled: () => Promise<boolean>;
   readonly workItemOfChangeRequest: (changeRequestId: string) => Promise<string | null>;
   readonly logger: Pick<Logger, 'warn'>;
@@ -31,7 +36,9 @@ export class TicketStatusConsumer {
       if (!(await this.deps.enabled())) return;
       if (event.type === PROPOSAL_DECIDED) {
         const proposalId = event.data['proposalId'];
-        if (typeof proposalId === 'string') await this.deps.mirror.proposalDecided(proposalId);
+        if (typeof proposalId !== 'string') return;
+        await this.orderAfterDecision(event, proposalId);
+        await this.deps.mirror.proposalDecided(proposalId);
         return;
       }
       if (CR_MOVES.has(event.type) && event.changeRequestId !== '')
@@ -46,6 +53,17 @@ export class TicketStatusConsumer {
           eventId: event.eventId,
         },
         'product.tickets.mirror_failed',
+      );
+    }
+  }
+
+  private async orderAfterDecision(event: WorkflowEvent, proposalId: string): Promise<void> {
+    try {
+      await this.deps.ordering.proposalDecided(proposalId);
+    } catch (error) {
+      this.deps.logger.warn(
+        { err: error, proposalId, eventId: event.eventId, correlationId: event.correlationId },
+        'product.tickets.order_failed',
       );
     }
   }

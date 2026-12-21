@@ -6,10 +6,11 @@ import {
 } from '@rogo/site-api';
 import { z } from 'zod';
 import { getLogger } from '../../../logger.js';
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { ToolErrorForModel } from '../conversations/tool-guard.js';
 import type { ConversationView } from '../ports/Conversations.port.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
-import { SITE_DIAGRAM_EVENT } from './site-filter.js';
+import { SITE_DIAGRAM_EVENT } from './picture-events.js';
 
 export const SITE_DIAGRAM_TOOL = 'site_draw_diagram';
 
@@ -75,23 +76,22 @@ export function checkDiagram(title: string, source: string): SiteDiagram {
   return siteDiagramSchema.parse({ title, kind: kindOf(source), source });
 }
 
-export interface SiteDiagramToolDeps {
+interface SiteDiagramToolDeps {
+  download: boolean;
   emit: (sessionKey: string, name: string, payload: SiteDiagram) => Promise<void>;
 }
 
 export function siteDiagramTool(
   conversation: ConversationView,
-  callerOf: () => string | null,
+  writer: () => Promise<PersonActor>,
   deps: SiteDiagramToolDeps,
 ): SessionToolDefinition {
   return {
     name: SITE_DIAGRAM_TOOL,
-    description:
-      'Draw a picture for the person with Mermaid: a flow, steps, who talks to whom, states, a timeline or a mind map. They see the drawing and the title, and can download it. Plain text labels only; no styling directives, links or HTML.',
+    description: `Draw a picture for the person with Mermaid: a flow, steps, who talks to whom, states, a timeline or a mind map. They see the drawing and the title${deps.download ? ', and can download it' : ''}. Plain text labels only; no styling directives, links or HTML.`,
     inputSchema: input.shape,
     handler: async (raw) => {
-      if (!conversation.openedBy || callerOf() !== conversation.openedBy)
-        throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+      await writer();
       const parsed = input.safeParse(raw);
       if (!parsed.success) throw new ToolErrorForModel('INVALID', 'Give a title and the source.');
       let diagram: SiteDiagram;

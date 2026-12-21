@@ -1,4 +1,4 @@
-import { siteDiagramSchema, siteMockupSchema, siteWorkActivitySchema } from '@rogo/site-api';
+import { PICTURE_EVENTS } from './picture-events.js';
 // Ask as a purpose of the base conversation (_plans/intake-reruns-and-ask-about-intake.md, 4.4):
 // one purpose, `assist`, for every start. A person asks about a subject (or about nothing in
 // particular), and the model may ask to act — every act a card. What it adds to the base:
@@ -18,16 +18,21 @@ import { siteDiagramSchema, siteMockupSchema, siteWorkActivitySchema } from '@ro
 // - its workspace: the start's code (`AskStartKind.codeOf`), while it is the conversation's
 //   customer's — read with Read, Grep and Glob, nothing else.
 
-import { wireframeViewSchema } from '@rogo/api-schemas';
 import { z } from 'zod';
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
-import { sessionSubjectPlace } from '../ports/ConversationAccess.port.js';
+import {
+  askConversationOwner,
+  getAttachments,
+} from '../../../work-tracking/core/ports/Attachments.port.js';
+import { getConversationAccess, sessionSubjectPlace } from '../ports/ConversationAccess.port.js';
 import type {
   ConversationPurpose,
   ConversationScope,
   PurposeAccess,
 } from '../ports/ConversationPurposes.port.js';
+import { getConversationStore } from '../ports/ConversationStore.port.js';
 import {
   ConversationRefusedError,
   type ConversationView,
@@ -39,17 +44,7 @@ import { askAccessPolicy } from './access-policy.js';
 import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature.js';
 import { personTools } from './person-tools.js';
 import { filesBlock, findSiteFiles, SiteFileRefused } from './site-files.js';
-import {
-  SITE_ACTIVITY_EVENT,
-  SITE_COMPARISON_EVENT,
-  SITE_DIAGRAM_EVENT,
-  SITE_FILE_EVENT,
-  SITE_IMAGE_EVENT,
-  SITE_MOCKUP_EVENT,
-  SITE_SUMMARISED_EVENT,
-  siteFilePayloadSchema,
-  siteImagePayloadSchema,
-} from './site-filter.js';
+import { SITE_FILE_EVENT, SITE_SUMMARISED_EVENT, siteFilePayloadSchema } from './site-filter.js';
 import { siteSummarisedPayloadSchema } from './site-primer.js';
 import { type AskStarts, askRefOf } from './starts.js';
 
@@ -127,6 +122,15 @@ function labelsOf(context: AssistContext): string[] {
   return context?.viewing?.map((entry) => entry.label) ?? [];
 }
 
+export async function askAttachmentCustomer(id: string, reader?: PersonActor) {
+  if (!reader) return null;
+  const row = await getConversationStore().get(id);
+  if (row?.purpose !== ASSIST_PURPOSE || askSiteOf(row.ref) !== null || !row.customerId)
+    return null;
+  const access = await getConversationAccess().canRead(reader, id);
+  return access.ok ? row.customerId : null;
+}
+
 export function buildAssistPurpose(service: AskService): ConversationPurpose<AssistContext> {
   return {
     id: ASSIST_PURPOSE,
@@ -137,14 +141,14 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
     toolsets: (conv) => askAccessPolicy(conv.askAccess).tools ?? personTools(),
     // The start's code: after the customer check, the base checks it out, mounts it and releases it.
     workspace: (conv) => service.workspaceOf(conv),
+    onClosed: async (conv) => {
+      if (askSiteOf(conv.ref) === null && conv.customerId)
+        await getAttachments().unlink(askConversationOwner(conv.id));
+    },
     events: {
-      [SITE_COMPARISON_EVENT]: wireframeViewSchema,
-      [SITE_IMAGE_EVENT]: siteImagePayloadSchema,
+      ...PICTURE_EVENTS,
       [SITE_SUMMARISED_EVENT]: siteSummarisedPayloadSchema,
       [SITE_FILE_EVENT]: siteFilePayloadSchema,
-      [SITE_ACTIVITY_EVENT]: siteWorkActivitySchema,
-      [SITE_DIAGRAM_EVENT]: siteDiagramSchema,
-      [SITE_MOCKUP_EVENT]: siteMockupSchema,
     },
     defaultPriority: 'next',
     // The words as they are, the current time before them; the echo, written before this, stays

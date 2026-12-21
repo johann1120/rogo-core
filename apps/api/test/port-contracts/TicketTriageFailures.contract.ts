@@ -39,7 +39,7 @@ export function describeTicketTriageFailures(name: string, build: () => TicketTr
       ]);
     });
 
-    it('lists only given-up tickets across connections and forgets a cleared one', async () => {
+    it('lists every failure across connections, oldest first, and forgets a cleared one', async () => {
       const store = build();
       const connectionId = randomUUID();
       const given = failure(connectionId, '7', {
@@ -49,9 +49,16 @@ export function describeTicketTriageFailures(name: string, build: () => TicketTr
       });
       await store.save(given);
       await store.save(failure(connectionId, '8'));
-      expect(await store.givenUp()).toEqual([given]);
+      const other = failure(randomUUID(), '9', { firstFailedAt: new Date('2026-12-21T09:00:00Z') });
+      await store.save(other);
+      const all = (await store.all()).filter((row) =>
+        [connectionId, other.connectionId].includes(row.connectionId),
+      );
+      expect(all).toEqual([other, given, failure(connectionId, '8')]);
       await store.clear(connectionId, '7');
-      expect(await store.givenUp()).toEqual([]);
+      expect((await store.all()).filter((row) => row.connectionId === connectionId)).toEqual([
+        failure(connectionId, '8'),
+      ]);
       expect(await store.list(connectionId)).toEqual([failure(connectionId, '8')]);
     });
   });

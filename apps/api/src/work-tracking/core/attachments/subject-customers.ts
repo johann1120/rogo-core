@@ -5,6 +5,7 @@ import { getAttachments } from '../ports/Attachments.port.js';
 const args = {
   work_item: 'workItemId',
   target_chat: 'conversationId',
+  ask_conversation: 'conversationId',
   product: 'productId',
   project: 'projectId',
   feature: 'featureId',

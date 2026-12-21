@@ -49,7 +49,7 @@ import {
 // change-request records, the map's own files — and the root `_adf`) are never
 // claimed either: the compiler never descends into them, and they are never a
 // capability.
-const UNINTERESTING_DIRS = new Set(['node_modules', 'dist', 'build', '.next', 'coverage', '.git']);
+const UNINTERESTING_DIRS = new Set(['node_modules', 'dist', '.next', 'coverage', '.git']);
 const UNINTERESTING_FILES = new Set(['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock']);
 
 /**

@@ -1,17 +1,16 @@
 import { wireframeViewSchema } from '@rogo/api-schemas';
 import { z } from 'zod';
 import { getLogger } from '../../../logger.js';
-import { person } from '../../../shared/core/domain/actor.js';
-import {
-  AttachmentRefusedError,
-  getAttachments,
-} from '../../../work-tracking/core/ports/Attachments.port.js';
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
+import { AttachmentRefusedError } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { ToolErrorForModel } from '../conversations/tool-guard.js';
-import { findConversationImageFiles } from '../ports/ConversationImageFiles.port.js';
-import { type ConversationView, getConversations } from '../ports/Conversations.port.js';
+import type { ConversationImageFiles } from '../ports/ConversationImageFiles.port.js';
+import type { ConversationView } from '../ports/Conversations.port.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
-import { SITE_COMPARISON_EVENT, SITE_IMAGE_EVENT } from './site-filter.js';
+import { SITE_COMPARISON_EVENT, SITE_IMAGE_EVENT } from './picture-events.js';
+import type { ShowPicture } from './picture-upload.js';
 
+export const SITE_COMPARISON_TOOL = 'site_show_comparison';
 export const SITE_IMAGE_TOOL = 'site_show_image';
 export const SITE_IMAGE_OWNER = 'site_conversation';
 
@@ -41,23 +40,20 @@ const notFound = () => new ToolErrorForModel('NOT_FOUND', 'No image there.');
 
 export function comparisonTool(
   conversation: ConversationView,
-  callerOf: () => string | null,
+  writer: () => Promise<PersonActor>,
+  emit: (sessionKey: string, name: string, payload: unknown) => Promise<void>,
 ): SessionToolDefinition {
   return {
-    name: 'site_show_comparison',
+    name: SITE_COMPARISON_TOOL,
     description:
       'Draw a before and after view of one screen. Use actual labels, short product language and the changed controls. Mark additions, moves and removals. Never include code or file paths.',
     inputSchema: wireframeViewSchema.omit({ kind: true }).shape,
     handler: async (raw) => {
-      if (!conversation.openedBy || callerOf() !== conversation.openedBy) throw notFound();
+      await writer();
       const view = wireframeViewSchema.safeParse({ ...raw, kind: 'wireframe' });
       if (!view.success)
         throw new ToolErrorForModel('INVALID', 'Provide a bounded before and after view.');
-      await getConversations().emitPurposeEvent(
-        conversation.sessionKey,
-        SITE_COMPARISON_EVENT,
-        view.data,
-      );
+      await emit(conversation.sessionKey, SITE_COMPARISON_EVENT, view.data);
       return { shown: true };
     },
   };
@@ -65,41 +61,31 @@ export function comparisonTool(
 
 export function siteImageTool(
   conversation: ConversationView,
-  callerOf: () => string | null,
-): SessionToolDefinition | null {
-  const { customerId, openedBy } = conversation;
-  if (customerId === null || openedBy === null) return null;
+  writer: () => Promise<PersonActor>,
+  show: ShowPicture,
+  images: () => ConversationImageFiles | undefined,
+): SessionToolDefinition {
   return {
     name: SITE_IMAGE_TOOL,
     description:
       'Show the person an image from the code you can read (PNG, JPEG, GIF or WebP, at most 5 MB). They see the image and your label, never the path.',
     inputSchema: input.shape,
     handler: async (raw) => {
-      const sub = callerOf();
+      const caller = await writer();
       const parsed = input.safeParse(raw);
-      if (sub !== openedBy || !parsed.success) throw notFound();
+      if (!parsed.success) throw notFound();
       const extension = extensionOf(parsed.data.path);
       const contentType = TYPES.get(extension);
       const content =
-        contentType === undefined
-          ? null
-          : await findConversationImageFiles()?.read(conversation.id, parsed.data.path);
+        contentType === undefined ? null : await images()?.read(conversation.id, parsed.data.path);
       if (contentType === undefined || content === undefined || content === null) throw notFound();
       try {
-        const attachments = getAttachments();
-        const file = await attachments.upload(person(sub), {
-          customerId,
-          filename: `image${extension}`,
-          contentType,
-          content,
-        });
-        await attachments.link(customerId, { kind: SITE_IMAGE_OWNER, id: conversation.id }, [
-          file.id,
-        ]);
-        await getConversations().emitPurposeEvent(conversation.sessionKey, SITE_IMAGE_EVENT, {
-          fileId: file.id,
-          label: parsed.data.label,
-        });
+        await show(
+          caller,
+          { filename: `image${extension}`, contentType, content },
+          SITE_IMAGE_EVENT,
+          { label: parsed.data.label },
+        );
         return { shown: true };
       } catch (error) {
         if (error instanceof AttachmentRefusedError) throw notFound();

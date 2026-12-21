@@ -152,6 +152,7 @@ export const ticketTriageDevItemSchema = z
       )
       .max(10)
       .default([]),
+    comesAfter: z.array(z.number().int().min(0).max(7)).max(7).optional(),
   })
   .refine(
     (item) => !item.codeChange || item.kind !== 'other',

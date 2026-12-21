@@ -147,11 +147,11 @@ describe('RepoEnvReadinessCheck', () => {
     const result = await check.run();
     expect(result.passed).toBe(false);
     expect(result.detail).toBe(
-      `sample-repo: ${reader === 'requiredKeys' ? 'required keys unreadable' : 'unreadable'}; other: ${reader === 'requiredKeys' ? 'none needed' : 'ok'}`,
+      `sample-repo: ${reader === 'requiredKeys' ? 'required keys unreadable' : 'unreadable'}`,
     );
   });
 
-  it('lists failures first and each group alphabetically, independent of input order', async () => {
+  it('lists only the failures, alphabetically, independent of input order', async () => {
     const result = await subject({
       repositories: () =>
         Promise.resolve(
@@ -163,8 +163,7 @@ describe('RepoEnvReadinessCheck', () => {
     }).run();
     expect(result).toEqual({
       passed: false,
-      detail:
-        'a-fail: missing file; b-fail: missing file; a-pass: none needed; z-pass: none needed',
+      detail: 'a-fail: missing file; b-fail: missing file',
     });
   });
 

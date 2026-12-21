@@ -23,7 +23,7 @@ import { isAbsence } from '../../../shared/core/domain/absent-on.js';
 import type { Listing, ListingKind } from '../../../shared/core/domain/citation/types.js';
 import { isInsideRoot } from '../../../shared/core/domain/fs-paths.js';
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', 'build', '.next']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', '.next']);
 
 // Runaway-repo backstop. A snapshot that hit the cap is PARTIAL, and a
 // partial snapshot would deny real paths — so it is discarded entirely

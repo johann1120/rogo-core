@@ -7,12 +7,20 @@ import {
   type SiteQuestion,
   siteAgentFileFormatSchema,
   siteDiagramSchema,
+  siteImagePayloadSchema,
   siteMockupSchema,
   siteWorkActivitySchema,
 } from '@rogo/site-api';
 import { z } from 'zod';
 import { TURN_STOPPED_KEY } from '../ports/Conversations.port.js';
 import { ASSIST_PURPOSE } from './feature.js';
+import {
+  SITE_ACTIVITY_EVENT,
+  SITE_COMPARISON_EVENT,
+  SITE_DIAGRAM_EVENT,
+  SITE_IMAGE_EVENT,
+  SITE_MOCKUP_EVENT,
+} from './picture-events.js';
 import { onSiteList } from './site-tools.js';
 
 export const APPROVED_ACT_PREFIX = 'approved:';
@@ -20,14 +28,9 @@ export const APPROVED_ACT_PREFIX = 'approved:';
 type Of<K extends SessionEvent['kind']> = Extract<SessionEvent, { kind: K }>;
 type Builder<K extends SessionEvent['kind']> = (event: Of<K>) => SiteConversationEvent | null;
 
-export const SITE_COMPARISON_EVENT = 'site.comparison';
-export const SITE_IMAGE_EVENT = 'site.image';
 export const SITE_SUMMARISED_EVENT = 'site.summarised';
 export const SUMMARISED_TEXT = 'I continue from a summary of our earlier conversation.';
 export const SITE_FILE_EVENT = 'site.file';
-export const SITE_ACTIVITY_EVENT = 'site.activity';
-export const SITE_DIAGRAM_EVENT = 'site.diagram';
-export const SITE_MOCKUP_EVENT = 'site.mockup';
 export const siteFilePayloadSchema = z.object({
   fileId: z.string().min(1),
   fileKey: z.string().min(1),
@@ -39,11 +42,6 @@ export const siteFilePayloadSchema = z.object({
   sourceSha256: z.string().length(64).optional(),
 });
 export type SiteFilePayload = z.infer<typeof siteFilePayloadSchema>;
-export const siteImagePayloadSchema = z.object({
-  fileId: z.uuid(),
-  label: z.string().trim().max(200),
-});
-
 const FENCED = /^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gm;
 
 export function withoutCodeBlocks(text: string): string {

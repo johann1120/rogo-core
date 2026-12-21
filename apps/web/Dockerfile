@@ -38,7 +38,7 @@ RUN --mount=type=cache,id=pnpm-musl,target=/pnpm \
     pnpm_config_store_dir=/pnpm/store pnpm_config_cache_dir=/pnpm/cache \
     pnpm install --frozen-lockfile --filter @rogo/web...
 
-RUN pnpm --filter @rogo/api-schemas build
+RUN pnpm --filter @rogo/api-schemas --filter @rogo/site-api build
 
 COPY apps/web/app ./apps/web/app
 COPY apps/web/src ./apps/web/src
@@ -95,6 +95,7 @@ RUN corepack enable
 # chowned on its own. No `public/` — the app has none.
 COPY --from=prod-deps --chown=node:node /app /app
 COPY --from=builder --chown=node:node /app/packages/api-schemas/dist ./packages/api-schemas/dist
+COPY --from=builder --chown=node:node /app/packages/site-api/dist ./packages/site-api/dist
 COPY --from=builder --chown=node:node /app/apps/web/.next ./apps/web/.next
 COPY --from=builder --chown=node:node /app/apps/web/next.config.mjs ./apps/web/next.config.mjs
 RUN chown node:node /app

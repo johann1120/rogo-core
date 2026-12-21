@@ -18,6 +18,7 @@
 
 import { z } from 'zod';
 import { personTools } from '../../../agent-execution/core/assist/person-tools.js';
+import { PICTURE_EVENTS } from '../../../agent-execution/core/assist/picture-events.js';
 
 import type {
   ConversationPurpose,
@@ -89,6 +90,7 @@ export function buildTargetChatPurpose(
 ): ConversationPurpose<TargetChatContext, TargetChatAccepted> {
   return {
     id: TARGET_CHAT_PURPOSE,
+    events: PICTURE_EVENTS,
     keyPrefix: TARGET_CHAT_FEATURE,
 
     async find(id: string): Promise<ConversationView | null> {

@@ -27,13 +27,17 @@ import pino from 'pino';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { personTools } from '../../src/agent-execution/core/assist/person-tools.js';
+import { picturesGuidance } from '../../src/agent-execution/core/assist/pictures.js';
 import { InMemoryConversationCallers } from '../../src/agent-execution/core/conversations/callers.js';
 import { CR_STEP_TOOLSETS } from '../../src/agent-execution/core/conversations/purposes/cr-step.js';
 import { ConversationToolsetsService } from '../../src/agent-execution/core/conversations/toolsets.js';
 import { ConversationWorkspacesService } from '../../src/agent-execution/core/conversations/workspaces.js';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
 import { getConversationAccess } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
-import { registerConversationPurpose } from '../../src/agent-execution/core/ports/ConversationPurposes.port.js';
+import {
+  purposeById,
+  registerConversationPurpose,
+} from '../../src/agent-execution/core/ports/ConversationPurposes.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
 import type { ConversationView } from '../../src/agent-execution/core/ports/Conversations.port.js';
 import { registerConversationToolsets } from '../../src/agent-execution/core/ports/ConversationToolsets.port.js';
@@ -242,6 +246,15 @@ const askOffered = () =>
       ].includes(ref.tool),
   );
 
+const chatPictures = ['site_show_comparison', 'site_draw_diagram'];
+const askPictures = [
+  'site_show_image',
+  'site_show_comparison',
+  'site_show_mockup',
+  'site_draw_diagram',
+];
+const pictureWires = (names: string[]) => names.map((name) => `mcp__pictures__${name}`);
+
 const acts = (refs: readonly { toolset: string; tool: string }[]) =>
   refs.filter(
     (ref) =>
@@ -295,6 +308,30 @@ describe('mountToolsets (11 R5)', () => {
     (await toolsets.mount({ conversation, model: 'fake-model' })).allowedTools;
 
   describe('the offered set per purpose', () => {
+    it.each(['full', 'confined'] as const)('offers pictures in a %s Ask', async (askAccess) => {
+      const pictures = async (customer: string | null) =>
+        (await mounted(viewOf('assist', { customerId: customer, askAccess }))).filter((name) =>
+          name.startsWith('mcp__pictures__'),
+        );
+      expect(await pictures(customerId)).toEqual(pictureWires(askPictures));
+      expect(await pictures(null)).toEqual(pictureWires(chatPictures));
+    });
+
+    it('keeps pictures when the confined purpose has no catalog candidates', async () => {
+      const purpose = purposeById('assist');
+      if (!purpose?.toolsets) throw new Error('Missing Ask');
+      vi.spyOn(purpose, 'toolsets').mockReturnValueOnce([]);
+      expect(await mounted(viewOf('assist', { askAccess: 'confined' }))).toEqual(
+        pictureWires(askPictures),
+      );
+    });
+    it('keeps pictures when no catalog candidates are offered', async () => {
+      vi.spyOn(getConversationAccess(), 'offeredTools').mockResolvedValueOnce([]);
+      expect(await mounted(viewOf('assist', { askAccess: 'confined' }))).toEqual(
+        pictureWires(askPictures),
+      );
+    });
+
     it('no purpose mounts an act without its approval card', async () => {
       const conversations = [
         viewOf('plain'),
@@ -312,6 +349,7 @@ describe('mountToolsets (11 R5)', () => {
       for (const conversation of conversations) {
         const mountedTools = await toolsets.mount({ conversation, model: 'fake-model' });
         for (const server of mountedTools.toolsets) {
+          if (server.serverName === 'pictures') continue;
           for (const definition of server.tools) {
             const row = getToolset(server.serverName as ToolsetId).tools.find(
               (tool) => tool.name === definition.name,
@@ -332,10 +370,12 @@ describe('mountToolsets (11 R5)', () => {
         'mcp__rogo-work__list_work_items',
         'mcp__rogo-work__explain_work_item',
         'mcp__rogo-work__work_chain',
+        ...pictureWires(chatPictures),
       ]);
-      expect(await mounted(viewOf('target_chat', { type: 'work_item' }))).toEqual(
-        await mounted(viewOf('assist')),
-      );
+      expect(await mounted(viewOf('target_chat', { type: 'work_item' }))).toEqual([
+        ...wire(askOffered()),
+        ...pictureWires(chatPictures),
+      ]);
       expect(await mounted(viewOf('target_chat', { type: 'merge_conflict' }))).toEqual([
         'mcp__rogo-cr__explain_cr',
         'mcp__rogo-cr__cr_changes',
@@ -464,9 +504,10 @@ describe('mountToolsets (11 R5)', () => {
     });
 
     it('today (EveryoneGrants): the whole allow-list; a Requester its reads and a Requester’s acts only', async () => {
-      expect(await mounted(viewOf('assist', { type: 'change_request' }))).toEqual(
-        wire(askOffered()),
-      );
+      expect(await mounted(viewOf('assist', { type: 'change_request' }))).toEqual([
+        ...wire(askOffered()),
+        ...pictureWires(askPictures),
+      ]);
       registerGrants(new FakeGrants().grant(ADA_SUB, 'requester', customerId));
       const requester = await mounted(viewOf('assist', { type: 'change_request' }));
       // `work.edit` acts (a draft's edit, a work item's), never `cr.process` ones.
@@ -684,9 +725,15 @@ describe('mountToolsets (11 R5)', () => {
           ],
         },
         { serverName: 'product', tools: PRODUCT_TOOLS },
+        { serverName: 'pictures', tools: askPictures },
       ]);
       // Confined Read and Grep, always (cr-assist-tool-limits 1.2), then the toolsets' wire names.
-      expect(params.allowedTools).toEqual(['Read', 'Grep', ...wire(askOffered())]);
+      expect(params.allowedTools).toEqual([
+        'Read',
+        'Grep',
+        ...wire(askOffered()),
+        ...pictureWires(askPictures),
+      ]);
       expect(params.tools).toEqual(['Read', 'Grep']);
       expect(params.confineReads).toBe(true);
       const named = ['rogo-cr', 'rogo-work', 'rogo', 'rogo-ops', 'product']
@@ -702,8 +749,9 @@ describe('mountToolsets (11 R5)', () => {
         [
           noCodePromptOf({ ...cr, title: 'Assist me' }),
           [
-            `Rogo tools you may call for the person you are talking with: ${named}.`,
+            `Rogo tools you may call for the person you are talking with: ${named}; pictures (${askPictures.join(', ')}).`,
             'They answer for this conversation’s customer only, and only what that person may see.',
+            picturesGuidance(askPictures),
           ].join(' '),
         ].join('\n\n'),
       );
@@ -949,7 +997,10 @@ describe('mountToolsets (11 R5)', () => {
       const id = await workItem(h);
       const key = await chatSession(h);
       const { params } = h.intake.sessions.lastOpen(key);
-      expect(params.toolsets?.map((server) => server.serverName)).toEqual(['rogo-work']);
+      expect(params.toolsets?.map((server) => server.serverName)).toEqual([
+        'rogo-work',
+        'pictures',
+      ]);
       expect(params.allowedTools).toEqual(
         expect.arrayContaining([
           'mcp__rogo-work__list_work_items',
@@ -958,7 +1009,7 @@ describe('mountToolsets (11 R5)', () => {
         ]),
       );
       expect(params.systemPromptAppend).toContain(
-        'Rogo tools you may call for the person you are talking with: rogo-work (list_work_items, explain_work_item, work_chain).',
+        'Rogo tools you may call for the person you are talking with: rogo-work (list_work_items, explain_work_item, work_chain); pictures (site_show_comparison, site_draw_diagram).',
       );
       // The model's shape has no `customerId`: the conversation's is filled in.
       const shape = params.toolsets?.[0]?.tools.find((t) => t.name === 'explain_work_item');

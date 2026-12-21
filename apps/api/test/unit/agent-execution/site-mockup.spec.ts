@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SITE_MOCKUP_EVENT } from '../../../src/agent-execution/core/assist/site-filter.js';
-import { siteMockupTool } from '../../../src/agent-execution/core/assist/site-mockup.js';
+import { SITE_MOCKUP_EVENT } from '../../../src/agent-execution/core/assist/picture-events.js';
+import { pictureServer } from '../../../src/agent-execution/core/assist/pictures.js';
 import type { ConversationView } from '../../../src/agent-execution/core/ports/Conversations.port.js';
 import { AttachmentRefusedError } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 
@@ -8,6 +8,8 @@ const OPENER = 'site|ada';
 const CUSTOMER = '00000000-0000-4000-8000-000000000001';
 const conversation = {
   id: 'conversation-1',
+  purpose: 'assist',
+  askAccess: 'site',
   sessionKey: 'session-1',
   openedBy: OPENER,
   customerId: CUSTOMER,
@@ -23,7 +25,10 @@ function world(options: { failEmit?: boolean; refuse?: boolean } = {}) {
   const unlinks: { owner: unknown; ids: readonly string[] }[] = [];
   const emitted: { key: string; name: string; payload: unknown }[] = [];
   let caller: string | null = OPENER;
-  const tool = siteMockupTool(conversation, () => caller, {
+  const tool = pictureServer(conversation, () => caller, {
+    access: () => {
+      throw new Error('Site caller rule expected');
+    },
     emit: (key, name, payload) => {
       if (options.failEmit) return Promise.reject(new Error('store down'));
       emitted.push({ key, name, payload });
@@ -49,8 +54,8 @@ function world(options: { failEmit?: boolean; refuse?: boolean } = {}) {
         return Promise.resolve();
       },
     }),
-  });
-  if (tool === null) throw new Error('no tool');
+  }).tools.find((t) => t.name === 'site_show_mockup');
+  if (!tool) throw new Error('Missing tool');
   return {
     uploads,
     links,
@@ -136,9 +141,12 @@ describe('site_show_mockup', () => {
 
   it('is not offered in a conversation with no customer', () => {
     expect(
-      siteMockupTool({ ...conversation, customerId: null }, () => OPENER, {
+      pictureServer({ ...conversation, customerId: null }, () => OPENER, {
+        access: () => {
+          throw new Error('No caller');
+        },
         emit: () => Promise.resolve(),
-      }),
-    ).toBeNull();
+      }).tools,
+    ).toEqual([]);
   });
 });

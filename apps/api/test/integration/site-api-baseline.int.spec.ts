@@ -55,7 +55,15 @@ describe('what the site API must not change', () => {
     'full',
     'confined',
   ] as const)('Ask for operators at %s offers the same tools', async (access) => {
-    expect(await askTools(access)).toMatchSnapshot();
+    const tools = await askTools(access);
+    const pictures = tools.filter((name) => name.startsWith('mcp__pictures__'));
+    expect(pictures).toEqual([
+      'mcp__pictures__site_draw_diagram',
+      'mcp__pictures__site_show_comparison',
+      'mcp__pictures__site_show_image',
+      'mcp__pictures__site_show_mockup',
+    ]);
+    expect(tools.filter((name) => !pictures.includes(name))).toMatchSnapshot();
   });
 
   it('preferences answer in the same shape', async () => {

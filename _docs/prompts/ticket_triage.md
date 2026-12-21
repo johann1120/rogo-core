@@ -60,6 +60,9 @@ A module without code can be chosen only when its description clearly covers the
   Otherwise omit it to create a new top-level item in the configured group. Include `type` only if a listed
   Development type fits.
 - For work across modules give a placement for each, with at most one new item per module.
+- When one new placement must be built before another (the ticket or the code says so), give the
+  later one `comesAfter`: the positions in `placements` (counting from 0) of the new placements it
+  waits for. Leave it empty when the parts can be built in any order.
 - When the report cannot be sorted or has nothing actionable, give `unsorted` as a short reason
   for the reporter. Rogo will link the ticket to the catch-all.
 

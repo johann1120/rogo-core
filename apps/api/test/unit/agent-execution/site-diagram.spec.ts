@@ -1,26 +1,32 @@
-import type { SiteDiagram } from '@rogo/site-api';
 import { describe, expect, it } from 'vitest';
-import { siteDiagramTool } from '../../../src/agent-execution/core/assist/site-diagram.js';
-import { SITE_DIAGRAM_EVENT } from '../../../src/agent-execution/core/assist/site-filter.js';
+import { SITE_DIAGRAM_EVENT } from '../../../src/agent-execution/core/assist/picture-events.js';
+import { pictureServer } from '../../../src/agent-execution/core/assist/pictures.js';
 import type { ConversationView } from '../../../src/agent-execution/core/ports/Conversations.port.js';
 
 const OPENER = 'site|ada';
 const conversation = {
   id: 'conversation-1',
+  purpose: 'assist',
+  askAccess: 'site',
   sessionKey: 'session-1',
   openedBy: OPENER,
+  customerId: 'customer',
 } as ConversationView;
 
 function world(fail = false) {
-  const emitted: { key: string; name: string; payload: SiteDiagram }[] = [];
+  const emitted: { key: string; name: string; payload: unknown }[] = [];
   let caller: string | null = OPENER;
-  const tool = siteDiagramTool(conversation, () => caller, {
+  const tool = pictureServer(conversation, () => caller, {
+    access: () => {
+      throw new Error('Site caller rule expected');
+    },
     emit: (key, name, payload) => {
       if (fail) return Promise.reject(new Error('store down'));
       emitted.push({ key, name, payload });
       return Promise.resolve();
     },
-  });
+  }).tools.find((t) => t.name === 'site_draw_diagram');
+  if (!tool) throw new Error('Missing tool');
   return {
     emitted,
     draw: (source: string, title = 'How a request moves') =>

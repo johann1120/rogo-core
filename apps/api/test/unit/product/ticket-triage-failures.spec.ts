@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { TicketTriageFailuresCheck } from '../../../src/infrastructure/ticket-triage-failures-check.js';
 import { FakeTicketTriageFailures } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageFailures.js';
 import type { TicketTriageFailure } from '../../../src/product/core/ports/TicketTriageFailures.port.js';
-import { nextFailure } from '../../../src/product/core/tickets/triage-failures.js';
+import {
+  codeUnreadableFailure,
+  isSetupFault,
+  nextFailure,
+} from '../../../src/product/core/tickets/triage-failures.js';
 import { TRIAGE_FROM, triageHarness } from './ticket-triage.fixture.js';
 
 const AFTER = new Date(TRIAGE_FROM.getTime() + 60_000);
@@ -53,6 +57,18 @@ describe('nextFailure', () => {
       'work_unknown_system',
     ])
       expect(nextFailure(null, TICKET, failure, AT, 1)).toBeNull();
+  });
+
+  it('keeps counting a repository whose code cannot be read and never gives up on it', () => {
+    let failure = nextFailure(null, TICKET, codeUnreadableFailure(['repo-1']), AT, 1);
+    failure = nextFailure(failure, TICKET, codeUnreadableFailure(['repo-1']), AT, 1);
+    expect(failure).toMatchObject({
+      attempts: 2,
+      lastFailure: 'code_unreadable:repo-1',
+      givenUpAt: null,
+    });
+    expect(isSetupFault('code_unreadable:repo-1')).toBe(true);
+    expect(isSetupFault('judge_failed')).toBe(false);
   });
 
   it('gives up at once when a person has to look at an uncertain create', () => {
@@ -157,6 +173,30 @@ describe('the pass and a failing ticket', () => {
     expect(await h.failures.list(h.connection.id)).toEqual([]);
   });
 
+  it('writes nothing while a mapped repository cannot be read, and triages it on the next pass that reads', async () => {
+    const h = await withFailedLabel();
+    h.boards.addTicket({ id: '501', createdAt: AFTER });
+    h.settings.maxAttempts = 1;
+    h.judge.cannotReadCode('repo-pipeline').cannotReadCode('repo-pipeline');
+    expect((await h.pass()).tickets).toEqual([
+      { ticketId: '501', outcome: 'failed', failure: 'code_unreadable:repo-pipeline' },
+    ]);
+    await h.pass();
+    expect(h.boards.tickets.get('501')?.status).toBeNull();
+    expect(h.boards.tickets.get('501')?.devItemIds).toEqual([]);
+    expect(await h.failures.list(h.connection.id)).toEqual([
+      expect.objectContaining({
+        attempts: 2,
+        lastFailure: 'code_unreadable:repo-pipeline',
+        givenUpAt: null,
+        labelWritten: false,
+      }),
+    ]);
+    h.judge.answerFor('501', { unsorted: 'A test entry.' });
+    expect((await h.pass()).tickets).toEqual([{ ticketId: '501', outcome: 'unsorted' }]);
+    expect(await h.failures.list(h.connection.id)).toEqual([]);
+  });
+
   it('keeps no failure for a model that is not set up', async () => {
     const h = await triageHarness();
     h.boards.addTicket({ id: '501', createdAt: AFTER });
@@ -178,5 +218,22 @@ describe('TicketTriageFailuresCheck', () => {
     expect(outcome.passed).toBe(false);
     expect(outcome.detail).toContain('Triage gave up on 1 ticket(s): ticket 501 (judge_failed)');
     expect(check.blocking).toBe(false);
+  });
+
+  it('names the tickets held by a repository whose code cannot be read', async () => {
+    const failures = new FakeTicketTriageFailures();
+    const check = new TicketTriageFailuresCheck(failures);
+    await failures.save({
+      ...given('612'),
+      lastFailure: 'code_unreadable:repo-pipeline',
+      givenUpAt: null,
+      labelWritten: false,
+    });
+    const outcome = await check.run();
+    expect(outcome.passed).toBe(false);
+    expect(outcome.detail).toContain(
+      "Triage holds 1 ticket(s) because a mapped repository's code cannot be read: ticket 612 (code_unreadable:repo-pipeline)",
+    );
+    expect(outcome.detail).not.toContain('gave up');
   });
 });

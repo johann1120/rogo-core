@@ -58,8 +58,11 @@ change request:
 | Any other ssh URL, host aliases included — `git@github-ncratleos:org/repo.git` | The box's own `~/.ssh` key and `~/.ssh/config` alias, mounted read-only into the containers. No App. | Rogo **pushes the feature branch and stops.** No PR, no merge — a person opens the PR |
 
 For an ssh URL the script registers the repo with `allowDirectMerge` **off**, so a change
-request can never merge into the target branch and push it to the customer's origin. It
-checks that it is off in every stack.
+request never merges into the target branch and pushes it to the customer's origin on its own.
+To have an approved change request land there, turn on **Merge approved change requests** in the
+repository's Git settings on the Organisation page (or `repo_git_set` with `allowDirectMerge`).
+A re-run leaves a row that is on as it is, and its check reports it on; every other row is set
+off and checked off.
 
 Do not swap an ssh URL for https "because it is GitHub". The App is installed on one
 GitHub account; another org's repo is invisible to it and every fetch fails with
@@ -214,7 +217,7 @@ Verified: the tree, no symlinks, the repo's `_local/<repo>/.env` (mode 600, ever
 `.env.checks.example` (else `<envPath>`) and mandatory `.npmrc` expansions set, `<envPath>` gitignored in the repo, the clone's
 `<envPath>` a copy of it unless the documented copy guard applies). Per governing stack: the ports row,
 the `_repos` and `_local/<repo>` binds in the file **and** mounted in the running worker, the
-worker can read the env file, the row's fields and `envPath`, `allowDirectMerge` off (ssh),
+worker can read the env file, the row's fields and `envPath`, `allowDirectMerge` off unless turned on in Git settings (ssh),
 `~/.ssh` mounted (ssh), and a real fetch of the origin from inside the api container.
 
 Not verified — do these before calling a repo ready:

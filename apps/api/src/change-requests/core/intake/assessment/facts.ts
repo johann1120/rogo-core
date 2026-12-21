@@ -48,7 +48,7 @@ export interface FactPorts {
   documents?: Pick<IProducedDocumentRepository, 'latest'>;
 }
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', 'build', '.next']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm', 'dist', '.next']);
 const MAX_FILES_PER_DIR = 5000;
 const PATH_EXTENSIONS = new Set([
   'ts',

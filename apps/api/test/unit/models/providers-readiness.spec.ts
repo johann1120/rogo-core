@@ -93,8 +93,7 @@ describe('ProvidersReadinessCheck', () => {
     const outcome = await checkOver([OPENROUTER, SPLASH], { probe, keys: ['openrouter'] }).run();
     expect(outcome.passed).toBe(false);
     expect(outcome.detail).toBe(
-      'splash: unreachable — GET http://mac01.test:11500/v1/models failed: fetch failed (connect ECONNREFUSED); ' +
-        'openrouter: reachable',
+      'splash: unreachable — GET http://mac01.test:11500/v1/models failed: fetch failed (connect ECONNREFUSED)',
     );
     expect(outcome.fix).toEqual({ label: 'Providers', href: '/providers' });
   });

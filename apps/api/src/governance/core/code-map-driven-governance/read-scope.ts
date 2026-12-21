@@ -24,7 +24,7 @@ import { filesForAreas } from './labels.js';
 
 // Build output an area sweeps up. Reading it costs context and teaches an
 // agent nothing about the code.
-const BUILD_OUTPUT_DIRS = new Set(['node_modules', 'dist', 'build', '.next', 'coverage', '.git']);
+const BUILD_OUTPUT_DIRS = new Set(['node_modules', 'dist', '.next', 'coverage', '.git']);
 const BUILD_OUTPUT_FILES = new Set(['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock']);
 const BUILD_OUTPUT_SUFFIXES = ['.min.js', '.min.css', '.map', '.tsbuildinfo'];
 

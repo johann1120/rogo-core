@@ -19,7 +19,10 @@ import {
   ASSIST_LEGACY_FEATURE,
 } from '../agent-execution/core/assist/feature.js';
 import { askableCustomers, plainAskStart } from '../agent-execution/core/assist/plain.js';
-import { buildAssistPurpose } from '../agent-execution/core/assist/purpose.js';
+import {
+  askAttachmentCustomer,
+  buildAssistPurpose,
+} from '../agent-execution/core/assist/purpose.js';
 import { registerSiteAskReads } from '../agent-execution/core/assist/site-ask-reads.js';
 import { SiteConversationAnnouncer } from '../agent-execution/core/assist/site-conversation-events.js';
 import {
@@ -833,7 +836,7 @@ import { registerSitePeople, SitePeople } from '../organization/core/identity/si
 import { getActors, registerActors } from '../organization/core/ports/Actors.port.js';
 import { registerClientService } from '../organization/core/ports/ClientService.port.js';
 import { registerCustomerService } from '../organization/core/ports/CustomerService.port.js';
-import { type Grants, registerGrants } from '../organization/core/ports/Grants.port.js';
+import { type Grants, getGrants, registerGrants } from '../organization/core/ports/Grants.port.js';
 import { registerOperatorTools } from '../organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
@@ -1089,6 +1092,7 @@ import { InMemoryFlightRecorder } from '../platform/infrastructure/observability
 import { PinoAuditEmitter } from '../platform/infrastructure/observability/PinoAuditEmitter.js';
 import { getTracer } from '../platform/infrastructure/otel/tracer.js';
 import { TemporalWorkerQueueCheck } from '../platform/infrastructure/temporal/TemporalWorkerQueueCheck.js';
+import { coreActivity } from '../product/core/activity/core-activity.js';
 import { registerWorkActivity, WorkActivity } from '../product/core/activity/work-activity.js';
 import {
   AreaService,
@@ -1209,6 +1213,7 @@ import {
   registerTicketProposalFacts,
   TicketProposalFacts,
 } from '../product/core/tickets/ticket-proposal-facts.js';
+import { TicketWorkOrdering } from '../product/core/tickets/ticket-work-order.js';
 import { fileProposedWork } from '../product/core/work/file-proposed-work.js';
 import {
   PlanFilingService,
@@ -3762,6 +3767,15 @@ export function wireApiPorts({
   // The Rogo toolsets a conversation's session mounts at each open (11 R5), through 12's guard.
   registerConversationToolsets(
     new ConversationToolsetsService({
+      coreActivity: coreActivity({
+        org: getOrgDirectory(),
+        moves: getBaseMoves,
+        requests: getRequestReads(),
+        grants: (sub) => getGrants().read(sub),
+        placeOf: (id) => getSubjectCustomers().placeOf('conversationId', id),
+        intake: (id) => getIntakeStoreForPlaceEvents().get(id),
+        owner: (id) => getWorkItemStore().ownerOf(id),
+      }),
       access: getConversationAccess,
       callers: findConversationCallers,
       log: getAgentSessionLog,
@@ -4974,6 +4988,7 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
   });
   const statusConsumer = new TicketStatusConsumer({
     mirror,
+    ordering: new TicketWorkOrdering({ links, store, connections, work }),
     enabled: () => getSettings().get(PRODUCT_TICKETS_ENABLED),
     workItemOfChangeRequest: async (changeRequestId) => {
       const linked = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
@@ -5734,6 +5749,7 @@ function wireProduct(
       });
       return item?.customerId ?? null;
     })
+    .register('ask_conversation', askAttachmentCustomer)
     .register('target_chat', async (id) => {
       const chat = await getConversationStore().get(id);
       return chat?.customerId ?? null;

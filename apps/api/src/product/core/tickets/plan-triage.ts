@@ -78,6 +78,7 @@ function operationsFor(connectionId: string, ticket: Ticket, round: number) {
 interface NewWork {
   item: TicketTriageDevItem;
   place: NonNullable<ReturnType<typeof placementFor>>;
+  index: number;
 }
 interface Targets {
   existing: DevItem[];
@@ -101,7 +102,7 @@ function targetsOf(
   const existing = new Map<string, DevItem>();
   const work: NewWork[] = [];
   let missing = false;
-  for (const item of verdict.placements) {
+  for (const [index, item] of verdict.placements.entries()) {
     if ('existingId' in item) {
       const found = linkable(view, item.existingId);
       if ('refused' in found) return found;
@@ -111,12 +112,53 @@ function targetsOf(
     if (item.type !== undefined && !view.devTypeLabels.includes(item.type))
       return { refused: `Unknown Development type ${item.type}` };
     const place = placementFor(view, item.module, item.parentId);
-    if (place) work.push({ item, place });
+    if (place) work.push({ item, place, index });
     else missing = true;
   }
   if (missing)
     return { existing: [], work: [], reason: 'A requested module has no available placement.' };
   return { existing: [...existing.values()], work };
+}
+
+function proposes({ item, place }: Pick<NewWork, 'item' | 'place'>): boolean {
+  return (
+    place.module.builtByRogo &&
+    place.module.projectId !== null &&
+    item.codeChange &&
+    item.kind !== 'other'
+  );
+}
+
+function comesAfterProblem(verdict: TicketTriageVerdict): string | null {
+  const placements = verdict.placements;
+  const earlier = (index: number): readonly number[] => {
+    const item = placements.at(index);
+    return item === undefined || 'existingId' in item ? [] : (item.comesAfter ?? []);
+  };
+  for (const [index] of placements.entries()) {
+    for (const before of earlier(index)) {
+      const target = placements.at(before);
+      if (before === index) return `Placement ${String(index)} cannot come after itself`;
+      if (target === undefined)
+        return `Placement ${String(index)} comes after ${String(before)}, which is not a placement`;
+      if ('existingId' in target)
+        return `Placement ${String(index)} comes after ${String(before)}, which links an existing item; only new placements can be ordered`;
+    }
+  }
+  const visiting = new Set<number>();
+  const done = new Set<number>();
+  const cycles = (index: number): boolean => {
+    if (done.has(index)) return false;
+    if (visiting.has(index)) return true;
+    visiting.add(index);
+    const found = earlier(index).some((before) => cycles(before));
+    visiting.delete(index);
+    done.add(index);
+    return found;
+  };
+  return [...placements.keys()].some((index) => cycles(index))
+    ? 'The placements’ comesAfter form a cycle'
+    : null;
 }
 
 function plannedWrites(
@@ -131,6 +173,11 @@ function plannedWrites(
   const proposals: TriageOperation[] = [];
   const refs: ItemRef[] = targets.existing.map((item) => ({ existingId: item.id }));
   const modules = new Set(targets.existing.flatMap((item) => item.moduleItemIds));
+  const proposeIdOf = new Map(
+    targets.work.flatMap((work, index) =>
+      proposes(work) ? [[work.index, base(`propose:${String(index)}`).id] as const] : [],
+    ),
+  );
   for (const [index, { place, item }] of targets.work.entries()) {
     const { module, destination, ownerId, productItemId } = place;
     const create = base(`create:${String(index)}`);
@@ -173,7 +220,7 @@ function plannedWrites(
         devItem,
       ),
     );
-    if (module.builtByRogo && module.projectId && item.codeChange && item.kind !== 'other') {
+    if (module.projectId && proposes({ item, place })) {
       proposals.push({
         ...base(`propose:${String(index)}`),
         kind: 'propose',
@@ -184,6 +231,7 @@ function plannedWrites(
         moduleName: module.name,
         summary: enrichment.summary,
         ...proposalTextOf(ticket, item, enrichment),
+        comesAfter: (item.comesAfter ?? []).flatMap((before) => proposeIdOf.get(before) ?? []),
       });
     }
   }
@@ -312,6 +360,8 @@ export function planTriage(
     return { ok: true, plan: { round, operations, outcome: record.outcome } };
   }
   if (!verdict) return { ok: false, refused: 'A verdict is required.' };
+  const orderProblem = comesAfterProblem(verdict);
+  if (orderProblem !== null) return { ok: false, refused: orderProblem };
   try {
     return placementPlan(ticket, verdict, record, view, round);
   } catch (error) {

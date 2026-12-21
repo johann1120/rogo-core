@@ -117,6 +117,19 @@ transcript). What differs between them is data, never code (`agent-execution/cor
   catalog), narrowed by the person's grants; every act is a card the clicker approves with their
   own grants. A new kind is one registry entry and an `AskButton` — no service, route, purpose,
   activity, page or tool list of its own.
+- `agent-execution/core/assist/pictures.ts` selects picture tools for each conversation and
+  builds Core guidance from the mounted names. Full and confined Core Asks can draw Mermaid
+  diagrams and before/after wireframes even without a workspace or catalog tools. A customer
+  also enables mockups and code images. The running turn's sender must still have write access
+  on every call. Stored pictures belong to the Ask under `ask_conversation`.
+- When the Ask's subject identifies one product, `site_show_activity` draws its changes.
+  `product/core/activity/core-activity.ts` resolves the subject again on each call, limits
+  projects and request titles to the sender's `work.view` grants and uses `WorkActivity`
+  for rows and totals. A missing or ambiguous product leaves the tool out.
+- Site Ask retains opener-only tools under the site server. Work-item and form chats offer
+  only diagram and comparison to their opener. The shared schemas in `assist/picture-events.ts`
+  validate events before append. Core's `pictureEvents.registration.ts` checks payloads again
+  and registers each renderer for the purposes that can show it.
 - On the web one button (`AskButton kind subjectId? customerId?`) opens each Ask in its own window,
   through one opener page and one registered view (`AskView`).
 - The **site Ask** (a customer's Product site, `SiteConversations`) is one conversation per person

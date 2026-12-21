@@ -1,6 +1,6 @@
-import type { SiteWorkActivity } from '@rogo/site-api';
+import { type SiteWorkActivity, siteWorkActivitySchema } from '@rogo/site-api';
 import { describe, expect, it } from 'vitest';
-import { siteActivityTool } from '../../../src/agent-execution/core/assist/site-activity.js';
+import { pictureServer } from '../../../src/agent-execution/core/assist/pictures.js';
 import {
   type SiteAskActivity,
   SiteAskNotFound,
@@ -16,6 +16,9 @@ import { WorkActivity } from '../../../src/product/core/activity/work-activity.j
 const OPENER = 'site|ada';
 const NOW = new Date('2026-12-18T12:00:00.000Z');
 const conversation = {
+  purpose: 'assist',
+  askAccess: 'site',
+  customerId: 'customer-1',
   id: 'conversation-1',
   sessionKey: 'session-1',
   openedBy: OPENER,
@@ -83,7 +86,10 @@ function world(read?: (window: { since: string; until?: string }) => Promise<Sit
     requests: () => Promise.resolve(new Map()),
     now: () => NOW,
   });
-  const tool = siteActivityTool(conversation, () => caller, {
+  const server = pictureServer(conversation, () => caller, {
+    access: () => {
+      throw new Error('Unexpected Core access');
+    },
     activity: (sub, window) => {
       asked.push({ sub, window });
       return (
@@ -96,10 +102,12 @@ function world(read?: (window: { since: string; until?: string }) => Promise<Sit
       );
     },
     emit: (key, name, payload) => {
-      emitted.push({ key, name, payload });
+      emitted.push({ key, name, payload: siteWorkActivitySchema.parse(payload) });
       return Promise.resolve();
     },
   });
+  const tool = server.tools.find((entry) => entry.name === 'site_show_activity');
+  if (!tool) throw new Error('No activity');
   return {
     tool,
     emitted,

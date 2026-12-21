@@ -52,8 +52,7 @@ describe('SubscriptionsReadinessCheck', () => {
       inUse: ['claude_code', 'codex'],
     });
     expect(outcome.passed).toBe(false);
-    expect(outcome.detail?.split('; ')[0]).toBe('codex: no login on this box');
-    expect(outcome.detail).toContain('grok: no login on this box (no assigned agent runs on it)');
+    expect(outcome.detail).toBe('codex: no login on this box');
     expect(outcome.fix).toEqual({ label: 'Subscriptions', href: '/subscriptions' });
   });
 

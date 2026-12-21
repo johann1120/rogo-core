@@ -19,6 +19,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BrowserApiProvider } from '@/shared/lib/browserApi';
+import '../pictures/pictureEvents.registration';
 import { projectSession } from '../agent-session/projection';
 import type { SessionApi } from '../agent-session/useSession';
 import { Conversation, type ConversationProps } from './Conversation';
@@ -107,7 +109,149 @@ afterEach(() => {
   cleanup();
 });
 
+const region = (label: string) => [
+  {
+    label: 'Header',
+    layout: 'row',
+    change: 'changed',
+    items: [{ label, type: 'button', change: 'changed' }],
+  },
+];
+
 describe('Conversation — the status line and the thread', () => {
+  it.each(['assist', 'target_chat'])('shows diagrams and comparisons in %s', (purpose) => {
+    const picture = (name: string, payload: unknown) =>
+      ev({ actor: 'agent', kind: 'purpose.event', purpose, name, payload });
+    renderView(
+      conversationOf([
+        picture('site.diagram', {
+          title: 'Intake architecture',
+          kind: 'flowchart',
+          source: 'flowchart LR\nA --> B',
+        }),
+        picture('site.comparison', {
+          kind: 'wireframe',
+          title: 'List controls',
+          why: 'Make searching easier',
+          surface: 'Work items',
+          before: region('Find'),
+          after: region('Filter'),
+        }),
+        picture('site.diagram', {}),
+        picture('site.unknown', {}),
+      ]),
+    );
+    expect(screen.getAllByTestId('purpose-event')).toHaveLength(2);
+    expect(screen.getByText('Intake architecture')).toBeDefined();
+    expect(screen.getByText('Find')).toBeDefined();
+    expect(screen.getByText('Filter')).toBeDefined();
+  });
+
+  it('loads both Ask pictures for the conversation customer', async () => {
+    const customerId = '00000000-0000-4000-8000-000000000001';
+    const image = '00000000-0000-4000-8000-000000000002';
+    const mockup = '00000000-0000-4000-8000-000000000003';
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url.includes(mockup)
+          ? new Response('<p>Preview</p>', { headers: { 'content-type': 'text/html' } })
+          : new Response('image', { headers: { 'content-type': 'image/png' } }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL() {
+          return 'blob:picture';
+        }
+        static override readonly revokeObjectURL = vi.fn();
+      },
+    );
+    try {
+      const conversation = conversationOf(
+        [
+          ev({
+            actor: 'agent',
+            kind: 'purpose.event',
+            purpose: 'assist',
+            name: 'site.image',
+            payload: { fileId: image, label: 'Original' },
+          }),
+          ev({
+            actor: 'agent',
+            kind: 'purpose.event',
+            purpose: 'assist',
+            name: 'site.mockup',
+            payload: { fileId: mockup, title: 'Proposed' },
+          }),
+        ],
+        { customerId },
+      );
+      render(
+        <BrowserApiProvider apiUrl="http://api.test" accessToken="token">
+          <Conversation
+            conversation={conversation}
+            roleName="assistant"
+            draftKey="ask"
+            placement="dock"
+          />
+        </BrowserApiProvider>,
+      );
+      expect((await screen.findByRole('img', { name: 'Original' })).getAttribute('src')).toBe(
+        'blob:picture',
+      );
+      expect((await screen.findByTitle('Proposed')).getAttribute('sandbox')).toBe('allow-scripts');
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+        [image, mockup].map(
+          (id) => `http://api.test/api/attachments/${id}?customerId=${customerId}`,
+        ),
+      );
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows activity totals and lets a reader inspect a change in Ask', async () => {
+    const user = userEvent.setup();
+    const payload = {
+      title: 'Delivery this week',
+      since: '2026-12-16T00:00:00Z',
+      until: '2026-12-18T00:00:00Z',
+      rows: [
+        {
+          person: 'Rogo',
+          at: '2026-12-17T14:00:00Z',
+          what: 'Added search',
+          size: 'M',
+          request: 'REQ-3',
+          requestedBy: 'Ada',
+        },
+      ],
+      totals: [{ person: 'Rogo', changes: 2, S: 1, M: 1, L: 0 }],
+      cut: 1,
+    };
+    const event = {
+      actor: 'agent',
+      kind: 'purpose.event',
+      purpose: 'assist',
+      name: 'site.activity',
+      payload,
+    };
+    renderView(
+      conversationOf([ev(event), ev({ ...event, payload: { ...payload, since: payload.until } })]),
+    );
+    expect(screen.getAllByTestId('purpose-event')).toHaveLength(1);
+    expect(screen.getByText('Delivery this week')).toBeDefined();
+    expect(screen.getByRole('rowheader', { name: 'Rogo, 2 changes' })).toBeDefined();
+    expect(screen.getByText(/earlier change included/)).toBeDefined();
+    const change = screen.getByRole('button', { name: /Added search/ });
+    await user.click(change);
+    expect(change.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/REQ-3 · Requested by Ada/)).toBeDefined();
+  });
+
   it('says the live state', () => {
     renderView(
       conversationOf([

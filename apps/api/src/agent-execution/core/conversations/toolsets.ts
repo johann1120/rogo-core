@@ -30,7 +30,8 @@ import {
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
 import { type AskAccessPolicy, askAccessPolicy } from '../assist/access-policy.js';
-import { siteActivityTool } from '../assist/site-activity.js';
+import { pictureServer, picturesGuidance } from '../assist/pictures.js';
+import type { SiteActivityToolDeps } from '../assist/site-activity.js';
 import {
   findSiteAskReads,
   SiteAskNotFound,
@@ -39,10 +40,7 @@ import {
   type SiteAskReads,
   type SiteAskSeen,
 } from '../assist/site-ask-reads.js';
-import { siteDiagramTool } from '../assist/site-diagram.js';
 import { findSiteFiles, siteFileTool } from '../assist/site-files.js';
-import { comparisonTool, siteImageTool } from '../assist/site-images.js';
-import { siteMockupTool } from '../assist/site-mockup.js';
 import { SITE_READS_SERVER, siteProductOf } from '../assist/site-tools.js';
 import {
   SITE_ACT_TOOLS,
@@ -74,7 +72,10 @@ import { guardedServer, offeredTools, ToolErrorForModel } from './tool-guard.js'
 // How far back the room's people are read (their subs are replaced in free text, `redactForModel`).
 const ROOM_TAIL = 500;
 
+type ActivityReader = SiteActivityToolDeps['activity'];
+
 export interface ConversationToolsetsDeps {
+  coreActivity?: (conversation: ConversationView) => Promise<ActivityReader | null>;
   access: () => IConversationAccess;
   // Whose turn runs; none (a spec): every call is the opener's.
   callers?: () => ConversationCallers | undefined;
@@ -170,29 +171,15 @@ async function siteSeen(sub: string, customerId: string, productId: string): Pro
 function siteReadsServer(
   conversation: ConversationView,
   callerOf: () => string | null,
+  pictures: SessionToolServer,
 ): SessionToolServer | null {
   const reads = findSiteAskReads()?.tools() ?? [];
   const { customerId, openedBy } = conversation;
   if (reads.length === 0 || customerId === null || openedBy === null) return null;
-  const image = siteImageTool(conversation, callerOf);
+
   const siteFiles = findSiteFiles();
   const file =
     siteFiles === undefined ? null : siteFileTool(conversation, callerOf, () => siteFiles);
-  const productId = siteProductOf(conversation.ref);
-  const activity =
-    productId === null
-      ? null
-      : siteActivityTool(conversation, callerOf, {
-          activity: (sub, window) =>
-            withSessionGrants(sub, true, async () => {
-              const shown = findSiteAskReads();
-              if (shown === undefined) throw new SiteAskNotFound();
-              const seen = await siteSeen(sub, customerId, productId);
-              return shown.activity(seen.place, seen.personId, window);
-            }),
-          emit: (sessionKey, name, payload) =>
-            getConversations().emitPurposeEvent(sessionKey, name, payload),
-        });
   return {
     serverName: SITE_READS_SERVER,
     tools: [
@@ -204,23 +191,7 @@ function siteReadsServer(
           callerOf,
         ),
       ),
-      ...(image === null
-        ? []
-        : [
-            image,
-            comparisonTool(conversation, callerOf),
-            ...[
-              siteMockupTool(conversation, callerOf, {
-                emit: (sessionKey, name, payload) =>
-                  getConversations().emitPurposeEvent(sessionKey, name, payload),
-              }),
-            ].filter((tool) => tool !== null),
-            siteDiagramTool(conversation, callerOf, {
-              emit: (sessionKey, name, payload) =>
-                getConversations().emitPurposeEvent(sessionKey, name, payload),
-            }),
-          ]),
-      ...(activity === null ? [] : [activity]),
+      ...pictures.tools,
       ...(file === null ? [] : [file]),
     ],
   };
@@ -336,6 +307,80 @@ function hiddenFromOpener(
   return policy.ownerOnly && opener !== conversation.openedBy;
 }
 
+function mountedResult(
+  conversation: ConversationView,
+  access: AskAccessPolicy['access'],
+  servers: SessionToolServer[],
+  offered: readonly ToolRef[],
+  { reads, pictures, extra }: Awaited<ReturnType<typeof additionalServers>>,
+): MountedToolsets {
+  const named = [
+    ...(reads?.tools.map((tool) => ({ toolset: SITE_READS_SERVER, tool: tool.name })) ?? []),
+    ...offered,
+    ...extra,
+  ];
+  if (extra.length > 0) servers.push(pictures);
+  if (reads !== null) servers.unshift(reads);
+  getLogger().info(
+    {
+      conversationId: conversation.id,
+      purpose: conversation.purpose,
+      ...(conversation.purpose === 'assist' && { access }),
+      tools: named.map((ref) => `${ref.toolset}.${ref.tool}`),
+    },
+    'conversation.toolsets.mounted',
+  );
+  return {
+    toolsets: servers,
+    allowedTools: named.map((ref) => toolWireNameIn(ref.toolset as ToolsetId, ref.tool)),
+    promptLine: [promptLineOf(named), picturesGuidance(extra.map((ref) => ref.tool))]
+      .filter(Boolean)
+      .join(' '),
+  };
+}
+
+async function activityFor(
+  conversation: ConversationView,
+  deps: ConversationToolsetsDeps,
+): Promise<ActivityReader | null> {
+  const { customerId, purpose, askAccess, ref } = conversation;
+  if (purpose !== 'assist' || !customerId) return null;
+  if (askAccess !== 'site') return (await deps.coreActivity?.(conversation)) ?? null;
+  const productId = siteProductOf(ref);
+  if (productId === null) return null;
+  return (sub, window) =>
+    withSessionGrants(sub, true, async () => {
+      const shown = findSiteAskReads();
+      if (!shown) throw new SiteAskNotFound();
+      const seen = await siteSeen(sub, customerId, productId);
+      return shown.activity(seen.place, seen.personId, window);
+    });
+}
+
+async function additionalServers(
+  conversation: ConversationView,
+  siteReads: boolean,
+  callerOf: () => string | null,
+  callers: ConversationCallers | undefined,
+  deps: ConversationToolsetsDeps,
+) {
+  const pictures = pictureServer(
+    conversation,
+    siteReads ? callerOf : () => callers?.current(conversation.sessionKey) ?? null,
+    {
+      access: deps.access,
+      activity: await activityFor(conversation, deps),
+      emit: (sessionKey, name, payload) =>
+        getConversations().emitPurposeEvent(sessionKey, name, payload),
+    },
+  );
+  const reads = siteReads ? siteReadsServer(conversation, callerOf, pictures) : null;
+  const extra = siteReads
+    ? []
+    : pictures.tools.map((tool) => ({ toolset: pictures.serverName, tool: tool.name }));
+  return { reads, pictures, extra };
+}
+
 export class ConversationToolsetsService implements ConversationToolsets {
   constructor(private readonly deps: ConversationToolsetsDeps) {}
 
@@ -347,7 +392,7 @@ export class ConversationToolsetsService implements ConversationToolsets {
     );
     const candidates = candidatesOf(policy, purpose, conversation);
     const siteReads = policy.access === 'site';
-    if (purpose === undefined || (candidates.length === 0 && !siteReads)) return NOTHING_MOUNTED;
+    if (purpose === undefined) return NOTHING_MOUNTED;
 
     const key = conversation.sessionKey;
     const callers = this.deps.callers?.();
@@ -370,8 +415,15 @@ export class ConversationToolsetsService implements ConversationToolsets {
           .access()
           .offeredTools({ kind: 'person', sub: opener }, conversation, candidates);
     const callerOf = () => (callers === undefined ? opener : callers.current(key));
-    const reads = siteReads ? siteReadsServer(conversation, callerOf) : null;
-    if (offered.length === 0 && reads === null) return NOTHING_MOUNTED;
+    const additional = await additionalServers(
+      conversation,
+      siteReads,
+      callerOf,
+      callers,
+      this.deps,
+    );
+    const { reads, extra } = additional;
+    if (offered.length === 0 && reads === null && extra.length === 0) return NOTHING_MOUNTED;
 
     const roomPeople = await this.roomPeople(key);
     const ctx = {
@@ -388,25 +440,7 @@ export class ConversationToolsetsService implements ConversationToolsets {
       const server = guardedServer(getToolset(id), offered, ctx);
       servers.push(bindSiteWork(server, conversation, siteReads, callerOf));
     }
-    const named = [
-      ...(reads?.tools.map((tool) => ({ toolset: SITE_READS_SERVER, tool: tool.name })) ?? []),
-      ...offered,
-    ];
-    if (reads !== null) servers.unshift(reads);
-    getLogger().info(
-      {
-        conversationId: conversation.id,
-        purpose: conversation.purpose,
-        ...(conversation.purpose === 'assist' && { access: policy.access }),
-        tools: offered.map((ref) => `${ref.toolset}.${ref.tool}`),
-      },
-      'conversation.toolsets.mounted',
-    );
-    return {
-      toolsets: servers,
-      allowedTools: named.map((ref) => toolWireNameIn(ref.toolset as ToolsetId, ref.tool)),
-      promptLine: promptLineOf(named),
-    };
+    return mountedResult(conversation, policy.access, servers, offered, additional);
   }
 
   // Whose grants decide the offer, and the running turn's sender until the first message is taken.

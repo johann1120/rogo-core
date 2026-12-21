@@ -11,7 +11,7 @@ export interface TicketTriageFailure {
 
 export interface TicketTriageFailures {
   list(connectionId: string): Promise<TicketTriageFailure[]>;
-  givenUp(): Promise<TicketTriageFailure[]>;
+  all(): Promise<TicketTriageFailure[]>;
   save(failure: TicketTriageFailure): Promise<void>;
   clear(connectionId: string, ticketId: string): Promise<void>;
 }

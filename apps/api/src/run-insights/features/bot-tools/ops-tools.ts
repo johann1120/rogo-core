@@ -901,7 +901,7 @@ const TOOLS: Record<
   },
   repo_git_set: {
     description:
-      "Change a repository's git settings, all four at once (read them with repo_git_read first): `targetBranch`, `authorName` and `authorEmail` (both or neither; null: Rogo Bot), `crBranchPrefix`. Every other setting is kept. Applies to change requests created after it; one already started keeps its branch. A new targetBranch refreshes the repository's code map at once (read it with plan_context): push the branch first, or the map reads unreadable until it is there. A value git cannot carry is refused, naming the field.",
+      "Change a repository's git settings, all four at once (read them with repo_git_read first): `targetBranch`, `authorName` and `authorEmail` (both or neither; null: Rogo Bot), `crBranchPrefix`; and optionally `allowDirectMerge` (true: a change request a person approved lands on the target branch itself; false: it stops at its pushed branch or a pull request; left out: kept). Every other setting is kept. Applies to change requests created after it; one already started keeps its branch, but `allowDirectMerge` is read when each change request closes. A new targetBranch refreshes the repository's code map at once (read it with plan_context): push the branch first, or the map reads unreadable until it is there. A value git cannot carry is refused, naming the field.",
     run: repoGitSet,
   },
   deployment: {

@@ -16,12 +16,9 @@ export class FakeTicketTriageFailures implements TicketTriageFailures {
     );
   }
 
-  givenUp() {
+  all() {
     return Promise.resolve(
-      [...this.rows.values()]
-        .filter((row) => row.givenUpAt !== null)
-        .toSorted(byFirstFailure)
-        .map((row) => structuredClone(row)),
+      [...this.rows.values()].toSorted(byFirstFailure).map((row) => structuredClone(row)),
     );
   }
 

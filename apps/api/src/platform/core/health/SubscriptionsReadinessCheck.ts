@@ -53,10 +53,7 @@ export class SubscriptionsReadinessCheck implements IReadinessCheck {
         .map((row) => this.lineFor(row, inUse.has(row.harness), now)),
     );
     const failing = lines.filter((line) => line.failing);
-    // What fails first: the banner shows this one line, and the rest is context.
-    const detail = [...failing, ...lines.filter((line) => !line.failing)]
-      .map((line) => line.text)
-      .join('; ');
+    const detail = (failing.length > 0 ? failing : lines).map((line) => line.text).join('; ');
     return {
       passed: failing.length === 0,
       detail,

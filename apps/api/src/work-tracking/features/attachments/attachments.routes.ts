@@ -122,9 +122,12 @@ attachmentsRouter.post(
 );
 
 attachmentsRouter.get('/', validate({ query: attachmentListQuerySchema }), async (req, res) => {
-  personOf(req);
+  const reader = personOf(req);
   const { customerId, ownerKind, ownerId } = req.query as unknown as AttachmentListQuery;
-  if ((await getAttachmentOwners().customerOf({ kind: ownerKind, id: ownerId })) !== customerId)
+  if (
+    (await getAttachmentOwners().customerOf({ kind: ownerKind, id: ownerId }, reader)) !==
+    customerId
+  )
     throw new HttpError(404, 'NOT_FOUND', 'Attachment owner not found');
   const files = await getAttachments().ofOwner({ kind: ownerKind, id: ownerId });
   if (files.some((file) => file.customerId !== customerId))
@@ -136,7 +139,7 @@ attachmentsRouter.get(
   '/:id',
   validate({ params: idParamSchema, query: attachmentReadQuerySchema }),
   async (req, res) => {
-    personOf(req);
+    const reader = personOf(req);
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as AttachmentReadQuery;
     const metadata = await getAttachments().get(id);
@@ -144,7 +147,7 @@ attachmentsRouter.get(
       throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);
     const owners = await getAttachments().ownersOf(id);
     const customers = await Promise.all(
-      owners.map((owner) => getAttachmentOwners().customerOf(owner)),
+      owners.map((owner) => getAttachmentOwners().customerOf(owner, reader)),
     );
     if (customers.some((ownerCustomer) => ownerCustomer !== customerId))
       throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);

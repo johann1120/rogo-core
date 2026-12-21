@@ -47,9 +47,7 @@ export class RepoEnvReadinessCheck implements IReadinessCheck {
     return {
       passed: failing.length === 0,
       ...(cause !== undefined && { cause }),
-      detail: [...failing, ...lines.filter((line) => !line.failing)]
-        .map((line) => line.text)
-        .join('; '),
+      detail: (failing.length > 0 ? failing : lines).map((line) => line.text).join('; '),
     };
   }
 

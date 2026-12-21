@@ -598,7 +598,8 @@ one landing commit — are by the repository's own identity, author and committe
 ```
 
 They are set on the Organisation page (a repository's *Git settings*: merge into, CR branch
-folder, commit author name and email), or with `PUT /api/repositories/:id/git` and the
+folder, commit author name and email, merge approved change requests), or with
+`PUT /api/repositories/:id/git` and the
 `repo_git_set` tool — one owner, `organization/core/repository-git.ts`, which refuses a value git
 cannot carry. With no identity there (or half of one, or one git cannot carry) it is `Rogo Bot
 <rogo-bot@example.com>`. The identity rides on each command as `-c user.name=… -c user.email=…`,

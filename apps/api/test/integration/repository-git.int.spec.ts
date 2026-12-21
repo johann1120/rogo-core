@@ -29,6 +29,7 @@ describe('/api/repositories/:id/git', () => {
       authorName: null,
       authorEmail: null,
       crBranchPrefix: 'feature',
+      allowDirectMerge: true,
     });
   });
 
@@ -49,6 +50,7 @@ describe('/api/repositories/:id/git', () => {
       authorName: 'Johann',
       authorEmail: 'johann@shyfox.ai',
       crBranchPrefix: 'johann',
+      allowDirectMerge: true,
     });
     const repo = await getRepositoryService().findById(TEST_IDS.repositoryId);
     expect(repo?.defaultBranch).toBe('feature/lloyds-develop');
@@ -65,6 +67,36 @@ describe('/api/repositories/:id/git', () => {
       crBranchPrefix: 'feature',
     });
     expect(cleared.body.data).toMatchObject({ authorName: null, authorEmail: null });
+  });
+
+  it('turns direct merge off and on, and a change that leaves it out keeps it', async () => {
+    const body = {
+      targetBranch: 'develop',
+      authorName: null,
+      authorEmail: null,
+      crBranchPrefix: 'feature',
+    };
+    const off = await request(harness.app)
+      .put(path)
+      .set(auth)
+      .send({ ...body, allowDirectMerge: false });
+    expect(off.status).toBe(200);
+    expect(off.body.data).toMatchObject({ allowDirectMerge: false });
+    expect((await getRepositoryService().findById(TEST_IDS.repositoryId))?.allowDirectMerge).toBe(
+      false,
+    );
+
+    const kept = await request(harness.app).put(path).set(auth).send(body);
+    expect(kept.body.data).toMatchObject({ allowDirectMerge: false });
+
+    const on = await request(harness.app)
+      .put(path)
+      .set(auth)
+      .send({ ...body, allowDirectMerge: true });
+    expect(on.body.data).toMatchObject({ allowDirectMerge: true });
+    expect((await getRepositoryService().findById(TEST_IDS.repositoryId))?.allowDirectMerge).toBe(
+      true,
+    );
   });
 
   it('refuses what git could not carry, naming each field, and changes nothing', async () => {

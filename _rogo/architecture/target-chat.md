@@ -71,6 +71,11 @@ message, the per-turn `<target-state>`, the working folder and the files in it, 
 tool, the proposals and decisions (schema `work_tracking`), closing and the idle sweep. The generic
 `form` target takes its form from the caller (a descriptor), so a new form needs no adapter at all.
 
+`agent-execution/core/assist/pictures.ts` gives the opener of a `work_item` or `form` chat
+`site_draw_diagram` and `site_show_comparison`. Both emit inline events without uploading
+files. Merge-conflict chat gets neither. The site and customer-scoped Core Asks can upload
+pictures. A work-item chat keeps its mockup as a proposal until the person accepts it.
+
 The `work_item` form declares a `mockup` field carrying `{ title, html }`, bounded separately
 from Markdown. Its read-only `mockup_check` checks one complete HTML document, before/after
 markers and external resource load sites, and returns repairs or ok. Scripts, comments and prose

@@ -118,10 +118,7 @@ export class ModelUsesReadinessCheck implements IReadinessCheck {
     const perUse = await Promise.all(this.uses.map((use) => this.linesFor(use, providerReady)));
     const lines = perUse.flat();
     const failing = lines.filter((line) => line.failing);
-    const detail = [
-      ...failing.map((line) => line.text),
-      ...lines.filter((line) => !line.failing).map((line) => line.text),
-    ];
+    const detail = (failing.length > 0 ? failing : lines).map((line) => line.text);
     return {
       passed: failing.length === 0,
       detail: detail.length === 0 ? 'no model uses' : detail.join('; '),

@@ -28,8 +28,13 @@ export class FakeTicketTriageJudge implements TicketTriageJudge {
     return this;
   }
 
-  fail(cause: Extract<TicketTriageReply, { ok: false }>['cause']): this {
+  fail(cause: 'invalid' | 'timeout' | 'failed' | 'no_model'): this {
     this.turns.push({ ok: false, cause });
+    return this;
+  }
+
+  cannotReadCode(...repositoryIds: string[]): this {
+    this.turns.push({ ok: false, cause: 'code_unreadable', repositoryIds });
     return this;
   }
 

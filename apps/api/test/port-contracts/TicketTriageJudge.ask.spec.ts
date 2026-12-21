@@ -206,7 +206,6 @@ describe('AskTicketTriageJudge evidence', () => {
       new Map([
         ['repo-ok', areasRead()],
         ['repo-none', areasRead({ status: 'none', areas: [] })],
-        ['repo-unreadable', areasRead({ status: 'unreadable', areas: [], headSha: null })],
         [
           'repo-invalid',
           areasRead({
@@ -224,10 +223,8 @@ describe('AskTicketTriageJudge evidence', () => {
           project('Portal', 'repo-ok'),
           project('Portal API', 'repo-ok'),
           project('Docs', 'repo-none'),
-          project('Mobile', 'repo-unreadable'),
           project('Billing', 'repo-invalid'),
           project('Design', null),
-          project('Ops', 'repo-unknown'),
         ],
       }),
       () => null,
@@ -236,21 +233,45 @@ describe('AskTicketTriageJudge evidence', () => {
       'repo-invalid',
       'repo-none',
       'repo-ok',
-      'repo-unknown',
-      'repo-unreadable',
     ]);
     const sent = seen[0] ?? '';
     expect(sent).not.toContain('Inactive');
     expect(sent).toContain('statements.export');
     expect(sent).toContain('the repository has no code map');
-    expect(sent).toContain('the code map could not be read');
     expect(sent).toContain('the code map has errors; these are the areas that could be read');
     expect(sent).toContain('payments');
     expect(sent).toContain('(in billing)');
     expect(sent).toContain('no repository is mapped; decide from the description only');
-    expect(sent).toContain('the repository is not registered');
     expect(sent).toContain(`Code: repository repo-ok at ${HEAD.slice(0, 12)}`);
-    expect(sent).toContain('Code: cannot be read (repository repo-unreadable)');
+  });
+
+  it.each([
+    ['its code map cannot be read', areasRead({ status: 'unreadable', areas: [] })],
+    ['its code has no head', areasRead({ headSha: null })],
+  ])('stops before the model when a mapped repository cannot be read: %s', async (_why, read) => {
+    const { model, port, asked } = wired(
+      new Map([
+        ['repo-ok', areasRead()],
+        ['repo-bad', read],
+      ]),
+    );
+    const reply = await port.judge(
+      triageQuestion({
+        modules: [
+          project('Portal', 'repo-ok'),
+          project('Mobile', 'repo-bad'),
+          project('Ops', 'repo-unknown'),
+        ],
+      }),
+      () => null,
+    );
+    expect(reply).toEqual({
+      ok: false,
+      cause: 'code_unreadable',
+      repositoryIds: ['repo-bad', 'repo-unknown'],
+    });
+    expect(asked).toHaveLength(3);
+    expect(model.requests).toHaveLength(0);
   });
 
   it('bounds every part of the evidence', async () => {
@@ -466,25 +487,21 @@ describe('AskTicketTriageJudge reads the code before it places work', () => {
     expect(await port.judge(portal(), () => null)).toMatchObject({ ok: true });
   });
 
-  it('refuses to read a module whose code cannot be read, or a file that is not there', async () => {
-    const { model, port, answering } = wired(
-      new Map([['repo-portal', areasRead({ status: 'unreadable', headSha: null })]]),
-    );
+  it('refuses to read a module that has no repository', async () => {
+    const { model, port, answering } = withCode();
     const refusals: string[] = [];
     model.reply(
       answering(VERDICT, async (request) => {
-        for (const call of [
-          () => toolOf(request, 'code_search')({ module: 'Portal', text: 'export' }),
-          () => toolOf(request, 'code_read')({ module: 'Nowhere', path: 'a.ts' }),
-        ])
-          await call().catch((error: unknown) => refusals.push(String(error)));
+        await toolOf(
+          request,
+          'code_read',
+        )({ module: 'Nowhere', path: 'a.ts' }).catch((error: unknown) =>
+          refusals.push(String(error)),
+        );
       }),
     );
     await port.judge(portal(), () => null);
-    expect(refusals).toEqual([
-      expect.stringContaining('cannot be read'),
-      expect.stringContaining('not a module with a repository'),
-    ]);
+    expect(refusals).toEqual([expect.stringContaining('not a module with a repository')]);
   });
 });
 

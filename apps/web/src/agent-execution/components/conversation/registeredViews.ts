@@ -9,3 +9,4 @@ import '@/change-requests/features/cr-intake/intakeView.registration';
 import '@/agent-execution/components/interactive-session/stepSessionView.registration';
 import '@/change-requests/components/cr-detail/step-in/runView.registration';
 import '@/change-requests/components/cr-detail/step-in/runCopyView.registration';
+import '@/agent-execution/components/pictures/pictureEvents.registration';

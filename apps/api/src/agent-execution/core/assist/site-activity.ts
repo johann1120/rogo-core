@@ -1,11 +1,12 @@
 import { type SiteWorkActivity, siteWorkActivitySchema } from '@rogo/site-api';
 import { z } from 'zod';
 import { getLogger } from '../../../logger.js';
+import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { ToolErrorForModel } from '../conversations/tool-guard.js';
 import type { ConversationView } from '../ports/Conversations.port.js';
 import type { SessionToolDefinition } from '../ports/session-tools.js';
+import { SITE_ACTIVITY_EVENT } from './picture-events.js';
 import { type SiteAskActivity, SiteAskNotFound } from './site-ask-reads.js';
-import { SITE_ACTIVITY_EVENT } from './site-filter.js';
 
 export const SITE_ACTIVITY_TOOL = 'site_show_activity';
 
@@ -29,18 +30,16 @@ function sameTime(a: string, b: string): boolean {
 
 export function siteActivityTool(
   conversation: ConversationView,
-  callerOf: () => string | null,
+  writer: () => Promise<PersonActor>,
+  followUp: string,
   deps: SiteActivityToolDeps,
 ): SessionToolDefinition {
   return {
     name: SITE_ACTIVITY_TOOL,
-    description:
-      'Show the person a timeline chart of what changed in the window: one lane per person and one for Rogo, one block per change sized S, M or L. The rows are read again here; pass only the window and a title. Call it after site_work_activity and your short summary.',
+    description: `Show the person a timeline chart of what changed in the window: one lane per person and one for Rogo, one block per change sized S, M or L. The rows are read again here; pass only the window and a title.${followUp}`,
     inputSchema: input.shape,
     handler: async (raw) => {
-      const sub = callerOf();
-      if (!conversation.openedBy || sub !== conversation.openedBy)
-        throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
+      const { sub } = await writer();
       const parsed = input.safeParse(raw);
       if (!parsed.success)
         throw new ToolErrorForModel('INVALID', 'Give since, optionally until, and a title.');

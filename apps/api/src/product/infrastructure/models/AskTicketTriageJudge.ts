@@ -147,7 +147,7 @@ function moduleEvidence(
     const sha = code.get(repository) ?? null;
     lines.push(
       sha === null
-        ? `  Code: cannot be read (repository ${repository}); never place work here without asking`
+        ? `  Code: cannot be read (repository ${repository})`
         : `  Code: repository ${repository} at ${sha.slice(0, 12)}, read it with code_search, code_files and code_read`,
     );
     if (!rendered.has(repository)) {
@@ -300,8 +300,7 @@ export function triageCodeTools(
     const source = sources.get(name.trim().toLowerCase());
     if (source === undefined)
       throw new AskToolRefusedError(`${name} is not a module with a repository.`);
-    if (source.sha === null)
-      throw new AskToolRefusedError(`The code of ${name} cannot be read. Ask instead of guessing.`);
+    if (source.sha === null) throw new AskToolRefusedError(`The code of ${name} cannot be read.`);
     return { ...source, sha: source.sha };
   };
   const moduleName = z.string().trim().min(1).max(200);
@@ -472,6 +471,9 @@ export class AskTicketTriageJudge implements TicketTriageJudge {
   ): Promise<TicketTriageReply> {
     const [instructions, areas] = await Promise.all([this.instructions(), this.areasOf(question)]);
     const code = await this.codeOf(areas);
+    const unreadable = unreadableRepositories(areas, code);
+    if (unreadable.length > 0)
+      return { ok: false, cause: 'code_unreadable', repositoryIds: unreadable };
     const log = newCodeLog();
     const opened = new Set<string>();
     let refused: string | undefined;
@@ -506,6 +508,15 @@ export class AskTicketTriageJudge implements TicketTriageJudge {
       ? { ok: false, cause: 'invalid', refused }
       : { ok: false, cause: answer.reason };
   }
+}
+
+export function unreadableRepositories(
+  areas: ReadonlyMap<string, RepositoryAreasRead | null>,
+  code: ReadonlyMap<string, string | null>,
+): string[] {
+  return [...areas]
+    .filter(([id, read]) => read?.status === 'unreadable' || (code.get(id) ?? null) === null)
+    .map(([id]) => id);
 }
 
 function repositoriesOf(question: TicketTriageQuestion): string[] {

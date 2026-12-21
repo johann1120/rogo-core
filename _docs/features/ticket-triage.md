@@ -69,6 +69,11 @@ repositories' functional areas. Likely code is a hypothesis.
   Modules, Product and Severity where known, and set Triaged or Duplicate only while eligible. Preserve human edits. After Status, propose only new code changes in a module
   Rogo builds. The product owner accepts or declines on the site, under Proposed (a Core person
   can still use Work item proposals). A decline is final.
+- When one part of a ticket must be built before another, the verdict says so with `comesAfter`
+  on the later placement (positions in `placements`). Rogo refuses an order that names itself, a
+  missing or existing item, or a cycle, and keeps it on the later proposal. Once both proposals
+  are accepted, Rogo writes "the later work item comes after the earlier one" as the connection's
+  System. A failed write is logged (`product.tickets.order_failed`) and never stops the mirror.
 
 ## Accepting proposals
 
@@ -136,6 +141,14 @@ A ticket's failure is logged and the ticket is tried again on the next pass. Rog
 failures that are the ticket's own: a model error or timeout, a rejected verdict, a value Monday
 refuses, an item that is gone. It does not count a stopped pass, the token, Monday rate limits,
 outages and timeouts, a model that is not set up, the daily cap or the System.
+
+Triage never places a ticket on partial evidence. Before it asks the model, it reads the code and
+code map of every used module's repository; when one cannot be read (an unknown repository, a
+clone that cannot be fetched, a target branch missing from it, a code map that fails to compile),
+the ticket fails with `code_unreadable:<repositoryIds>` and nothing is written to Monday or Rogo.
+That failure is counted but never given up on: the ticket keeps its untriaged Status, every pass
+tries it again from the start, and the first pass that reads the code triages it and forgets the
+failure. The `product.ticket_triage` check names the tickets it holds.
 
 After `product-tickets.maxAttempts` (default 3) Rogo gives up: it stops judging the ticket, logs
 `gave_up`, and, when the connection maps `triageLabels.failed`, sets the ticket to that label if

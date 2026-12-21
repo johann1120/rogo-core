@@ -1787,11 +1787,14 @@ for env in "${GOVERN[@]}"; do
     say "  would register in $env: ${CLIENT_OF[$env]:-$CLIENT}/$CUSTOMER/$PRODUCT_NAME/${PROJECT_OF[$env]:-$PROJECT}/$REPO  defaultBranch=$DEFAULT_BRANCH clonePath=$CLONE_PATH envPath=$( [ ${#ENV_PATH_ARGS[@]} -gt 0 ] && printf '%s' "$ENV_PATH" || printf 'left as the row has it')"
     continue
   fi
-  # An ssh origin gets no PR (IntegratorResolver), so a CR there must stop at
+  # An ssh origin gets no PR (IntegratorResolver), so a CR there stops at
   # pushing its branch: allowDirectMerge off, or close-cr would merge into the
-  # target branch and push it to the customer's origin.
+  # target branch and push it to the customer's origin. A row a person already
+  # turned on (Git settings on the Organisation page) is left on.
   merge_flag=()
-  [ "$ORIGIN_KIND" = ssh ] && merge_flag=(--direct-merge off)
+  if [ "$ORIGIN_KIND" = ssh ] && [ "$(repo_direct_merge "$env")" != true ]; then
+    merge_flag=(--direct-merge off)
+  fi
   # Where Rogo places `_local/<repo>/.env` in a CR worktree (step 4b): the
   # flag's, or the row's carried forward (see "envPath" above).
   out="$(register_repo "$env" register --url "$ORIGIN" --default-branch "$DEFAULT_BRANCH" --clone-path "$CLONE_PATH" "${merge_flag[@]}" "${ENV_PATH_ARGS[@]}" 2>&1)" && rc=0 || rc=$?
@@ -2058,7 +2061,11 @@ else
 
     if [ "$ORIGIN_KIND" = ssh ]; then
       dm="$(repo_direct_merge "$env")"
-      ok_if "$env: allowDirectMerge is off — a CR stops at pushing its branch (ssh origin, no PR)" "is $dm" [ "$dm" = false ]
+      if [ "$dm" = true ]; then
+        check "$env: allowDirectMerge is on (Git settings) — an approved CR lands on the target branch" 0
+      else
+        ok_if "$env: allowDirectMerge is off — a CR stops at pushing its branch (ssh origin, no PR)" "is $dm" [ "$dm" = false ]
+      fi
     fi
 
     # Until the bind is mounted (prod: until its deploy) the container cannot

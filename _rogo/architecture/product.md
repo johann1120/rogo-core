@@ -244,6 +244,10 @@ The following services live in `product/core/site/` unless a path says otherwise
   port on each action, including undo. Preserve the delivery parts when editing the request.
   The site comparison tool uses the shared wireframe schema. Only the owner can
   read its validated before and after regions through the conversation feed.
+- `agent-execution/core/assist/pictures.ts` mounts images, comparisons, mockups, diagrams and
+  product activity in that order on the site server. It also supplies Core Ask with diagrams
+  and comparisons, stored pictures when a customer is known and activity for a resolved product.
+  Work-item and form target chats receive diagrams and comparisons only.
 - Mockups: `site_show_mockup` (`agent-execution/core/assist/site-mockup.ts`) is the site's tool
   for a screen or a change to one. Only the person who opened the conversation can call it. It
   checks the page with the shared `mockupErrors`, narrows the title to 80 characters before
@@ -456,16 +460,22 @@ Development items excluding the catch-all are Done and at least one qualifies. S
   says which failures are not the ticket's (a stopped pass, the token, Monday rate limits,
   outages and timeouts, a model not set up, the daily cap, the System). After
   `product-tickets.maxAttempts` the pass gives up and skips the ticket; `needs_operator` gives up
-  at once. The optional `triageLabels.failed` must exist on the Status column and is written only
+  at once. A used module's repository whose code or code map cannot be read stops the judge
+  before the model runs (`code_unreadable:<repositoryIds>`): nothing is written, the failure is
+  counted but never given up on, and every pass retries the ticket. The optional `triageLabels.failed` must exist on the Status column and is written only
   over an untriaged Status. An outcome, a successful `ticket_board_run` or a person setting the
   labelled ticket back to untriaged clears the failure. `ticket_board_show` lists failures and the
-  non-blocking readiness check `product.ticket_triage` names given-up tickets.
+  non-blocking readiness check `product.ticket_triage` names given-up tickets and the tickets an
+  unreadable repository holds.
 - **Proposals.** Only new code changes in Rogo-built modules receive proposals, keyed
   `monday:<connectionId>:<devItemId>`. The System proposes through `TicketWork` with
   `fileInProjectId`; the proposal writes `work.signal.proposal_created`. The product owner
   accepts or declines on the site (a Core person on Work item proposals), or `accept: auto`
   accepts it as the person who set it (Product owner controls). A decline is final. The propose
-  operation keeps the ticket's name, module and summary for the site.
+  operation keeps the ticket's name, module and summary for the site, and `comesAfter`: the
+  propose operations of the same ticket it waits for. On each decision `TicketWorkOrdering`
+  writes that order through `TicketWork.order` (`WorkItemOrders`, as the System) once both
+  proposals are accepted.
 - **Customer scope.** `connectionScopeProblems` checks the customer, mapped projects,
   repositories and active System's proposals customer at configuration, pass, preview,
   run and mirror boundaries. Check a typed ticket's board before gathering evidence.

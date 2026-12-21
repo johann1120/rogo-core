@@ -32,12 +32,9 @@ export class PrismaTicketTriageFailures implements TicketTriageFailures {
     });
   }
 
-  givenUp(): Promise<TicketTriageFailure[]> {
+  all(): Promise<TicketTriageFailure[]> {
     return this.db.$transaction(async (tx) => {
-      const rows = await tx.productTicketTriageFailure.findMany({
-        where: { givenUpAt: { not: null } },
-        orderBy: oldestFirst,
-      });
+      const rows = await tx.productTicketTriageFailure.findMany({ orderBy: oldestFirst });
       return rows.map((row) => failureOf(row));
     });
   }

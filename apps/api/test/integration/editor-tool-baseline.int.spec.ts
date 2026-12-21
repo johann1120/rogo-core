@@ -148,6 +148,10 @@ describe('the pre-editor System and conversation baseline', () => {
     }
     const priorAsk = baseline.conversations['assist'];
     if (priorAsk === undefined) throw new Error('The frozen baseline must include Ask');
+    const chatPictures = [
+      'mcp__pictures__site_show_comparison',
+      'mcp__pictures__site_draw_diagram',
+    ];
     const productAsk = [...priorAsk, ...PRODUCT_TOOLS.map((tool) => `mcp__product__${tool}`)];
     expect({
       http: Object.fromEntries(http),
@@ -156,8 +160,18 @@ describe('the pre-editor System and conversation baseline', () => {
       http: baseline.http,
       conversations: {
         ...baseline.conversations,
-        assist: productAsk,
-        'target_chat/work_item': productAsk,
+        assist: [
+          ...productAsk,
+          'mcp__pictures__site_show_image',
+          'mcp__pictures__site_show_comparison',
+          'mcp__pictures__site_show_mockup',
+          'mcp__pictures__site_draw_diagram',
+        ],
+        'target_chat/work_item': [...productAsk, ...chatPictures],
+        'target_chat/form': [
+          ...(baseline.conversations['target_chat/form'] ?? []),
+          ...chatPictures,
+        ],
       },
     });
   });

@@ -7,12 +7,14 @@ import {
   type TicketWork,
   type TicketWorkDetail,
   TicketWorkError,
+  type TicketWorkOrder,
   type TicketWorkStatus,
   ticketWorkPage,
 } from '../product/core/ports/TicketWork.port.js';
 import type { SystemActor } from '../shared/core/domain/actor.js';
 import { getWorkItemChangeRequests } from '../work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { WorkItemProblemsError } from '../work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemOrders } from '../work-tracking/core/ports/WorkItemOrders.port.js';
 import {
   getWorkItemProposals,
   type LinkedProposal,
@@ -91,6 +93,19 @@ export class ComposedTicketWork implements TicketWork {
       if (declined !== null) return answerOf(declined);
       throw new TicketWorkError('refused', error.message);
     }
+  }
+
+  async order(order: TicketWorkOrder): Promise<void> {
+    const system = await this.deps.systemOf(order.systemId);
+    if (system?.active !== true)
+      throw new TicketWorkError('unknown_system', 'The System is unknown or inactive');
+    await getWorkItemOrders().put(
+      order.customerId,
+      order.laterWorkItemId,
+      order.earlierWorkItemId,
+      order.note,
+      callerOf(system),
+    );
   }
 
   async proposal(id: string): Promise<TicketProposal | null> {

@@ -25,7 +25,7 @@ RUN --mount=type=cache,id=pnpm-musl,target=/pnpm \
 # Build workspace packages whose `main` resolves to dist/. The COPY above may
 # bring in a locally-built dist/, but the build step guarantees it's present
 # and current regardless of host state.
-RUN pnpm --filter @rogo/api-schemas build
+RUN pnpm --filter @rogo/api-schemas --filter @rogo/site-api build
 
 EXPOSE 3500
 CMD ["pnpm", "--filter", "@rogo/web", "dev"]

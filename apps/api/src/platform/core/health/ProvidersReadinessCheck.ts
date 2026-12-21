@@ -97,12 +97,10 @@ export class ProvidersReadinessCheck implements IReadinessCheck {
     const lines = await Promise.all(byId.map((provider) => this.lineFor(provider)));
     const notes = [...this.envNotes(providers), ...settingsNotes(rows)];
     const failing = lines.filter((line) => line.failing);
-    // What fails first: the banner shows this one line, and the rest is context.
-    const detail = [
-      ...failing.map((line) => line.text),
-      ...lines.filter((line) => !line.failing).map((line) => line.text),
-      ...notes,
-    ];
+    const detail =
+      failing.length > 0
+        ? failing.map((line) => line.text)
+        : [...lines.map((line) => line.text), ...notes];
     return {
       passed: failing.length === 0,
       detail: detail.length === 0 ? 'no provider rows' : detail.join('; '),

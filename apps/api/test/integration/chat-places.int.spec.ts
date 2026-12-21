@@ -3,6 +3,7 @@ import pino from 'pino';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAskService } from '../../src/agent-execution/core/assist/AskService.js';
+import { InMemoryConversationCallers } from '../../src/agent-execution/core/conversations/callers.js';
 import { ConversationToolsetsService } from '../../src/agent-execution/core/conversations/toolsets.js';
 import { ConversationWorkspacesService } from '../../src/agent-execution/core/conversations/workspaces.js';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
@@ -11,6 +12,7 @@ import {
   withSessionGrants,
 } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
+import { getConversations } from '../../src/agent-execution/core/ports/Conversations.port.js';
 import { registerConversationToolsets } from '../../src/agent-execution/core/ports/ConversationToolsets.port.js';
 import {
   registerConversationWorkspaces,
@@ -18,6 +20,10 @@ import {
   type WorkspaceNeed,
 } from '../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
+import {
+  askConversationOwner,
+  getAttachments,
+} from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { getTargetChatService } from '../../src/work-tracking/core/target-chat/TargetChatService.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -112,6 +118,85 @@ const openTarget = (draft: unknown = state) =>
     .send({ ...target, state: draft });
 
 describe('Ask and target chat use current grants', () => {
+  it('keeps Ask pictures with the running writer, checks live grants and unlinks on close', async () => {
+    const opener = 'auth0|bob';
+    const bob = { 'x-test-user': opener };
+    const peer = await people.create({
+      name: 'Bob',
+      identities: [{ provider: 'auth0', subject: opener }],
+    });
+    await people.give(peer.id, 'requester', { kind: 'project', id: projectId });
+    const opened = await ask(projectId, bob);
+    expect(opened.status).toBe(201);
+    const { id } = opened.body.data as { id: string };
+    const conversation = await getAskService().conversationOf(id);
+    if (!conversation) throw new Error('Missing Ask');
+    const callers = new InMemoryConversationCallers(getAgentSessionLog);
+    const readActivity = vi.fn((_sub: string, window: { since: string; until?: string }) =>
+      Promise.resolve({
+        since: window.since,
+        until: '2026-12-19T00:00:00Z',
+        rows: [],
+        totals: [],
+        cut: 0,
+      }),
+    );
+    const mounted = await new ConversationToolsetsService({
+      access: getConversationAccess,
+      log: getAgentSessionLog,
+      coreActivity: () => Promise.resolve(readActivity),
+      callers: () => callers,
+    }).mount({ conversation, model: 'fake-model', opener });
+    callers.consumed(conversation.sessionKey, subject);
+    const tools = mounted.toolsets.flatMap((server) => server.tools);
+    const mockup = tools.find((tool) => tool.name === 'site_show_mockup');
+    const image = tools.find((tool) => tool.name === 'site_show_image');
+    const activity = tools.find((tool) => tool.name === 'site_show_activity');
+    if (!mockup || !image || !activity) throw new Error('Missing picture tools');
+    expect(mounted.allowedTools).toContain('mcp__pictures__site_show_activity');
+    expect(mounted.promptLine).toContain('Use site_show_activity');
+    expect(activity.description).not.toContain('site_work_activity');
+    const since = '2026-12-18T00:00:00Z';
+    await activity.handler({ since, title: 'Friday' }, {} as never);
+    expect(readActivity).toHaveBeenCalledWith(subject, { since });
+    const owner = askConversationOwner(id);
+    const html =
+      '<!doctype html><html><head></head><body><section data-mockup="before">Old</section><section data-mockup="after">New</section></body></html>';
+    const draw = () => mockup.handler({ title: 'A', html }, undefined as never);
+    const emit = vi
+      .spyOn(getConversations(), 'emitPurposeEvent')
+      .mockRejectedValueOnce(new Error('lost event'));
+    await expect(draw()).rejects.toThrow('lost event');
+    emit.mockRestore();
+    expect(await getAttachments().ofOwner(owner)).toEqual([]);
+    const { fileId } = (await draw()) as { fileId: string };
+    expect(await getAttachments().get(fileId)).toMatchObject({ createdBy: subject });
+    const read = () =>
+      request(h.app).get(`/api/attachments/${fileId}`).query({ customerId }).set(ada);
+    const list = () =>
+      request(h.app)
+        .get('/api/attachments')
+        .query({ customerId, ownerKind: owner.kind, ownerId: id })
+        .set(ada);
+    const data = await read();
+    expect(data.status).toBe(200);
+    expect(data.text).toBe(html);
+    const path = 'web/screen.png';
+    h.conversationImages.put(id, path, Buffer.from('89504e470d0a1a0a0000', 'hex'));
+    await image.handler({ path, label: 'Screen' }, undefined as never);
+    expect((await list()).body.data).toHaveLength(2);
+    await people.remove(grantId);
+    await people.give(personId, 'requester', { kind: 'project', id: otherProject });
+    await expect(activity.handler({ since, title: 'Friday' }, {} as never)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(readActivity).toHaveBeenCalledTimes(1);
+    expect((await read()).status).toBe(404);
+    expect((await list()).status).toBe(404);
+    await request(h.app).post(`/api/conversations/${id}/close`).set(bob).expect(200);
+    expect(await getAttachments().ofOwner(owner)).toEqual([]);
+    expect((await getAttachments().get(fileId))?.unreferencedSince).toBeInstanceOf(Date);
+  });
   it('restricts live worktrees to folders tied to an allowed repository', async () => {
     const needs: WorkspaceNeed[] = [
       { kind: 'folder', repositoryId, name: 'Own worktrees', path: '/own' },

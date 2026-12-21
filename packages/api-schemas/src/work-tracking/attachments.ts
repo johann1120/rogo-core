@@ -56,6 +56,7 @@ export function isAttachmentMockup(contentType: string): boolean {
 export const attachmentOwnerKindSchema = z.enum([
   'work_item',
   'target_chat',
+  'ask_conversation',
   'product',
   'project',
   'feature',

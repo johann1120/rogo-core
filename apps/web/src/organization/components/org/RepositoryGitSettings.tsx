@@ -11,13 +11,14 @@ import { useId, useState } from 'react';
 
 import { Banner } from '@/shared/components/ui/banner';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Dialog } from '@/shared/components/ui/dialog';
 import { Field, FieldHint } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { BrowserApiError, browserFetch, useBrowserApi } from '@/shared/lib/browserApi';
 
-type FieldName = keyof RepositoryGitBody;
+type FieldName = Exclude<keyof RepositoryGitBody, 'allowDirectMerge'>;
 type Draft = Record<FieldName, string>;
 
 const EMPTY: Draft = { targetBranch: '', authorName: '', authorEmail: '', crBranchPrefix: '' };
@@ -50,6 +51,7 @@ export function RepositoryGitSettings({
   const path = `/api/repositories/${repositoryId}/git`;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [directMerge, setDirectMerge] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export function RepositoryGitSettings({
     try {
       const res = await browserFetch<{ data: RepositoryGit }>(api, path);
       setDraft(draftOf(res.data));
+      setDirectMerge(res.data.allowDirectMerge);
     } catch (error_) {
       setError(errorMessage(error_));
     }
@@ -78,6 +81,7 @@ export function RepositoryGitSettings({
       authorName: draft.authorName.trim() === '' ? null : draft.authorName,
       authorEmail: draft.authorEmail.trim() === '' ? null : draft.authorEmail,
       crBranchPrefix: draft.crBranchPrefix,
+      ...(directMerge !== null && { allowDirectMerge: directMerge }),
     };
     try {
       await browserFetch<{ data: RepositoryGit }>(api, path, {
@@ -162,8 +166,22 @@ export function RepositoryGitSettings({
               'Blank: Rogo Bot.',
               'rogo-bot@example.com',
             )}
+            <Field>
+              <Checkbox
+                label="Merge approved change requests"
+                checked={directMerge === true}
+                disabled={loading || saving || directMerge === null}
+                onCheckedChange={setDirectMerge}
+              />
+              <FieldHint>
+                {directMerge === true
+                  ? `Once a person approves it, a change request lands as one commit on ${draft.targetBranch || 'the target branch'}.`
+                  : 'A change request stops at its pushed branch (or a pull request on GitHub); a person merges it.'}
+              </FieldHint>
+            </Field>
             <p className="text-xs text-muted-foreground">
               Applies to change requests created from now on; one already started keeps its branch.
+              Merging is decided when each change request closes.
             </p>
             <div className="flex justify-end gap-2">
               <Button

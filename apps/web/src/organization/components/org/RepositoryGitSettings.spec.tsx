@@ -22,6 +22,7 @@ const DEFAULTS = {
   authorName: null,
   authorEmail: null,
   crBranchPrefix: 'feature',
+  allowDirectMerge: false,
 };
 
 function show() {
@@ -68,6 +69,30 @@ describe('RepositoryGitSettings', () => {
       authorName: 'Johann',
       authorEmail: 'johann@shyfox.ai',
       crBranchPrefix: 'johann',
+      allowDirectMerge: false,
+    });
+  });
+
+  it('turns on merging approved change requests', async () => {
+    const api = stubApi()
+      .on(`GET ${ROUTE}`, DEFAULTS)
+      .on(`PUT ${ROUTE}`, (req) => ({ ...DEFAULTS, ...(req.body as object) }))
+      .install();
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Git settings' }));
+    await screen.findByDisplayValue('develop');
+    const merge = screen.getByLabelText('Merge approved change requests');
+    expect((merge as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/stops at its pushed branch/)).toBeTruthy();
+    await userEvent.click(merge);
+    expect(
+      screen.getByText(
+        'Once a person approves it, a change request lands as one commit on develop.',
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => {
+      expect(api.last(`PUT ${ROUTE}`)?.body).toMatchObject({ allowDirectMerge: true });
     });
   });
 

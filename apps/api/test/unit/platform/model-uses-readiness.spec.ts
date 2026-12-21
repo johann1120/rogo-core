@@ -239,8 +239,7 @@ describe('ModelUsesReadinessCheck', () => {
     }).run();
     expect(outcome.passed).toBe(false);
     expect(outcome.detail).toBe(
-      'required ask.similar_work never succeeded — its last 5 questions ended failed ×2, timeout ×3, since 2026-10-08T00:00:00.000Z; ' +
-        'ask.similar_work: answers on splash/incoai/Qwen3.8-27B-Splash',
+      'required ask.similar_work never succeeded — its last 5 questions ended failed ×2, timeout ×3, since 2026-10-08T00:00:00.000Z',
     );
     expect(unresolvedRequiredUses(outcome)).toEqual([]);
   });

@@ -672,7 +672,7 @@ decides how Rogo reaches the repo and where a change stops:
 |---|---|---|
 | `https://github.com/…` | the App's token (`needsAuth`) — the repo MUST be in the installation | a PR (`isGitHubRepo` → `GitHubIntegrator`) |
 | `git@github.com:…` | the box's ssh key | a PR, through the App |
-| any other ssh URL — a `~/.ssh/config` alias included (`git@github-ncratleos:…`) | the box's ssh key, `~/.ssh` mounted read-only (§6); no App | the feature branch pushed, no PR, no merge (`LocalGitIntegrator`); `setup-repo` registers it with `allowDirectMerge` off |
+| any other ssh URL — a `~/.ssh/config` alias included (`git@github-ncratleos:…`) | the box's ssh key, `~/.ssh` mounted read-only (§6); no App | the feature branch pushed, no PR, no merge (`LocalGitIntegrator`); `setup-repo` registers it with `allowDirectMerge` off. Turned on (*Git settings* → Merge approved change requests, or `repo_git_set`), an approved CR lands as one commit on the target branch and is pushed there; a `setup-repo` re-run keeps it on |
 
 Choose by whether the App is installed on the repo's org, not by the host: an alias URL is how a
 repo outside the installation is governed (`scripts/setup-repo/README.md`).

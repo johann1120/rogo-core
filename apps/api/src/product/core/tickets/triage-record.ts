@@ -38,6 +38,7 @@ export interface ProposeOperation extends OperationBase {
   readonly steps: string | null;
   readonly rationale: string;
   readonly proposalId: string | null;
+  readonly comesAfter?: readonly string[];
   readonly ticketName?: string;
   readonly moduleName?: string;
   readonly summary?: string;

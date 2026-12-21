@@ -268,9 +268,7 @@ describe('system status', () => {
         id: 'providers',
         blocking: false,
         passed: false,
-        detail:
-          'splash: unreachable — GET http://splash.test/v1/models failed: fetch failed; ' +
-          "ROGO_PROVIDER_OLLAMA_URL is unused: no provider row has id 'ollama'",
+        detail: 'splash: unreachable — GET http://splash.test/v1/models failed: fetch failed',
         fix: { label: 'Providers', href: '/providers' },
       }),
     ]);

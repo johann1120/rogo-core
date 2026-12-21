@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowEvent } from '../../../src/change-requests/core/domain/workflow.js';
 import { TicketStatusConsumer } from '../../../src/infrastructure/ticket-status-consumer.js';
 
-function harness(options: { enabled?: boolean; fail?: boolean } = {}) {
+function harness(options: { enabled?: boolean; fail?: boolean; orderFails?: boolean } = {}) {
+  const ordered = vi.fn((_proposalId: string) =>
+    options.orderFails === true ? Promise.reject(new Error('cycle')) : Promise.resolve(1),
+  );
   const proposalDecided = vi.fn((_proposalId: string) =>
     options.fail === true ? Promise.reject(new Error('board down')) : Promise.resolve(1),
   );
@@ -11,12 +14,13 @@ function harness(options: { enabled?: boolean; fail?: boolean } = {}) {
   const warn = vi.fn();
   const consumer = new TicketStatusConsumer({
     mirror: { proposalDecided, workItemChanged },
+    ordering: { proposalDecided: ordered },
     enabled: () => Promise.resolve(options.enabled ?? true),
     workItemOfChangeRequest: (changeRequestId) =>
       Promise.resolve(changeRequestId === 'cr-linked' ? 'wi-1' : null),
     logger: { warn },
   });
-  return { consumer, proposalDecided, workItemChanged, warn };
+  return { consumer, proposalDecided, workItemChanged, warn, ordered };
 }
 
 function event(type: string, over: Partial<WorkflowEvent> = {}): WorkflowEvent {
@@ -39,7 +43,20 @@ describe('TicketStatusConsumer', () => {
       }),
     );
     expect(h.proposalDecided.mock.calls).toEqual([['proposal-1']]);
+    expect(h.ordered.mock.calls).toEqual([['proposal-1']]);
     expect(h.workItemChanged).not.toHaveBeenCalled();
+  });
+
+  it('logs an order that cannot be written and still mirrors the decision', async () => {
+    const h = harness({ orderFails: true });
+    await h.consumer.consume(
+      event('work.signal.proposal_decided', { data: { proposalId: 'proposal-1' } }),
+    );
+    expect(h.proposalDecided.mock.calls).toEqual([['proposal-1']]);
+    expect(h.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: 'proposal-1' }),
+      'product.tickets.order_failed',
+    );
   });
 
   it.each([

@@ -7,6 +7,7 @@ import {
   type TicketWork,
   type TicketWorkDetail,
   TicketWorkError,
+  type TicketWorkOrder,
   type TicketWorkStatus,
   ticketWorkPage,
 } from '../TicketWork.port.js';
@@ -21,6 +22,7 @@ export class FakeTicketWork implements TicketWork {
   readonly statuses = new Map<string, TicketWorkStatus>();
   readonly items = new Map<string, TicketWorkDetail>();
   readonly owners = new Map<string, string>();
+  readonly orders: TicketWorkOrder[] = [];
   private readonly proposals = new Map<string, Stored>();
   private failure: Error | null = null;
 
@@ -65,6 +67,18 @@ export class FakeTicketWork implements TicketWork {
     const stored: Stored = { id: randomUUID(), decision: 'pending', workItemId: null, draft };
     this.proposals.set(stored.id, stored);
     return Promise.resolve(this.answer(stored));
+  }
+
+  order(order: TicketWorkOrder): Promise<void> {
+    if (this.proposers.get(order.systemId) === undefined)
+      return Promise.reject(new TicketWorkError('unknown_system', 'No such System'));
+    const kept = this.orders.filter(
+      (row) =>
+        row.laterWorkItemId !== order.laterWorkItemId ||
+        row.earlierWorkItemId !== order.earlierWorkItemId,
+    );
+    this.orders.splice(0, this.orders.length, ...kept, order);
+    return Promise.resolve();
   }
 
   proposal(id: string): Promise<TicketProposal | null> {

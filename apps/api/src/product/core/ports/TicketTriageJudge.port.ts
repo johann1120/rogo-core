@@ -29,6 +29,12 @@ export type TicketTriageReply =
       readonly ok: false;
       readonly cause: 'invalid' | 'timeout' | 'failed' | 'no_model';
       readonly refused?: string;
+    }
+  | {
+      readonly ok: false;
+      readonly cause: 'code_unreadable';
+      readonly repositoryIds: readonly string[];
+      readonly refused?: undefined;
     };
 
 export interface TicketTriageJudge {

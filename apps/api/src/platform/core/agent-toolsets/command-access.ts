@@ -13,6 +13,7 @@ export const kinds = new Map([
   ['work_item', 'workItemId'],
   ['change_request', 'changeRequestId'],
   ['target_chat', 'conversationId'],
+  ['ask_conversation', 'conversationId'],
   ['description_revision', 'descriptionRevisionId'],
   ['product', 'productId'],
   ['project', 'projectId'],

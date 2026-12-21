@@ -46,6 +46,7 @@ function proposalOf(row: Row): WorkItemProposal {
     decidedAt: row.decidedAt,
     note: row.note,
     projectId: row.projectId,
+    fileInProjectId: row.fileInProjectId,
     workItemId: row.workItemId,
     workItemRef: row.workItemRef,
     filingError: row.filingError,

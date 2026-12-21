@@ -169,6 +169,7 @@ async function main(): Promise<void> {
     stepInEnds: handles.stepIns.consumer,
     agentSignals: handles.agentSignals.consumer,
     workSignalWatch: handles.workSignals.consumer,
+    ticketStatus: handles.productTicketStatus.consumer,
     // 02-base-conversation A5: an intake's work signal told to its conversation's room.
     conversationSignals: new ConversationSignalConsumer({
       emit: async (key, body) => {
@@ -235,6 +236,7 @@ async function main(): Promise<void> {
   // lease, on the run record sweep's interval. 0 disables it.
   const stopProductAttachments = handles.productAttachments.start();
   const stopProductAreaSynchronization = handles.productAreaSynchronization.start();
+  const stopProductTicketTriage = handles.productTicketTriage.start();
   const stopTranscriptSweep = handles.transcripts.startSweep();
 
   // Target chats idle past TARGET_CHAT_IDLE_MINUTES close, under a lease (3.6). 0 disables it.
@@ -349,6 +351,7 @@ async function main(): Promise<void> {
       stopTranscriptSweep();
       stopProductAttachments();
       stopProductAreaSynchronization();
+      stopProductTicketTriage();
       stopApprovalSweep();
       stopAgentSignalSweep();
       stopWorkSignalSweep();

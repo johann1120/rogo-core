@@ -46,6 +46,8 @@ import {
   SOCKETIO_GROUP,
   STEP_IN_ENDS_GROUP,
   setupConsumerGroups,
+  TICKET_STATUS_EVENTS_GROUP,
+  TICKET_STATUS_GROUP,
   WORK_SIGNAL_EVENTS_GROUP,
   WORK_SIGNAL_WATCH_GROUP,
 } from './setupConsumerGroups.js';
@@ -100,6 +102,76 @@ export interface StartConsumersArgs {
   // (_plans/mvp-rework/02-base-conversation.md, A5): an intake's work signal becomes a transient
   // `conversation.changed`. Without it, none is told; a page reads its record when it reconnects.
   conversationSignals?: { signal(message: WorkSignalMessage): Promise<void> };
+  // The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): `consume` reads a
+  // decided proposal and a change request's move off `rogo:events`, `signal` every work-item write
+  // off `rogo:work-signals`. Without it, neither group is read; the triage pass still reconciles
+  // every linked Development item, later.
+  ticketStatus?: IEventConsumer & { signal(message: WorkSignalMessage): Promise<void> };
+}
+
+interface ConsumerLoops {
+  start(): void;
+  stop(): Promise<void>;
+  disconnect(): void;
+}
+
+const NO_LOOPS: ConsumerLoops = {
+  start: () => {
+    /* no-op */
+  },
+  stop: () => Promise.resolve(),
+  disconnect: () => {
+    /* no-op */
+  },
+};
+
+// The ticket boards' status mirror: its two groups, each on its own client.
+function ticketStatusLoops(
+  ticketStatus: StartConsumersArgs['ticketStatus'],
+  consumerHostname: string,
+  options: { blockMs: number; count: number },
+): ConsumerLoops {
+  if (ticketStatus === undefined) return NO_LOOPS;
+  const eventsClient = attachRedisLogging(
+    new Redis(env.REDIS_URL, { lazyConnect: false }),
+    'ticket_status_events',
+  );
+  const signalsClient = attachRedisLogging(
+    new Redis(env.REDIS_URL, { lazyConnect: false }),
+    'ticket_status',
+  );
+  const events = new StreamConsumerLoop(
+    eventsClient,
+    EVENTS_STREAM,
+    TICKET_STATUS_EVENTS_GROUP,
+    `${consumerHostname}-ticket-status-events`,
+    { parse: parseWorkflowEvent, identify: identifyWorkflowEvent, consumer: ticketStatus },
+    options,
+  );
+  const signals = new StreamConsumerLoop(
+    signalsClient,
+    WORK_SIGNALS_STREAM,
+    TICKET_STATUS_GROUP,
+    `${consumerHostname}-ticket-status`,
+    {
+      parse: parseWorkSignal,
+      consumer: { consume: (message) => ticketStatus.signal(message) },
+    },
+    options,
+  );
+  return {
+    start: () => {
+      events.start();
+      signals.start();
+    },
+    stop: async () => {
+      await Promise.all([events.stop(), signals.stop()]);
+    },
+    disconnect: () => {
+      eventsClient.disconnect();
+      signalsClient.disconnect();
+    },
+  };
 }
 
 export async function startConsumers(args: StartConsumersArgs): Promise<ConsumerLifecycle> {
@@ -425,6 +497,11 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
           { blockMs, count },
         );
 
+  const ticketStatus = ticketStatusLoops(args.ticketStatus, args.consumerHostname, {
+    blockMs,
+    count,
+  });
+
   fanout.start();
   notifications.start();
   inFlight.start();
@@ -441,6 +518,7 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
   workWatchEvents?.start();
   workWatchSignals?.start();
   conversations?.start();
+  ticketStatus.start();
   log.info({ stream: EVENTS_STREAM }, 'consumers.started');
 
   return {
@@ -463,6 +541,7 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
         workWatchEvents?.stop(),
         workWatchSignals?.stop(),
         conversations?.stop(),
+        ticketStatus.stop(),
       ]);
       fanoutClient.disconnect();
       notificationClient.disconnect();
@@ -480,6 +559,7 @@ export async function startConsumers(args: StartConsumersArgs): Promise<Consumer
       workWatchEventsClient.disconnect();
       workWatchSignalsClient.disconnect();
       conversationsClient.disconnect();
+      ticketStatus.disconnect();
       log.info('consumers.stop.complete');
     },
   };

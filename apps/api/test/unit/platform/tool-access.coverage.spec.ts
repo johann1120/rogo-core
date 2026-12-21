@@ -69,6 +69,42 @@ const NOT_SUBJECTS: Record<string, string> = {
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
   'site_person_email.personId':
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'ticket_board_connect.newWorkGroupId':
+    'connect checks the group on the connected Development board',
+  'ticket_board_map.modules[].productItemId': 'map checks the item on the shared Product board',
+  'ticket_board_connect.ticketsBoardId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_connect.developmentBoardId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_connect.systemId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_preview.connectionId':
+    'rogo.admin is required and preview checks the connection scope',
+  'ticket_board_preview.ticketId':
+    'preview checks membership in the scoped Tickets board before gathering evidence',
+  'ticket_board_run.connectionId': 'rogo.admin is required and run checks the connection scope',
+  'ticket_board_run.previewId': 'run verifies the stored preview belongs to the named connection',
+  'ticket_board_run.workItemId': 'the mirror reads work in the customer of the scoped connection',
+  'ticket_board_map.modules[].projectId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.modules[].repositoryId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.modules[].ownerId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.connectionId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.modules[].itemId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.modules[].parentItemId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_map.catchAllItemId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_discover.connectionId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_discover.ticketsBoardId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
+  'ticket_board_discover.developmentBoardId':
+    'an operator tool held by rogo.admin across Rogo: the connection’s own scope check holds every id to the customer it names',
   'skip_step.planPhaseId':
     'a plan phase id inside the change request the call names: recordSkip reads it from that change request’s plan alone',
   'skip_step.stepId':

@@ -78,6 +78,16 @@ export interface WorkItemProposalsDeps {
   }) => Promise<CapturedProposalIdea>;
   // Immutable capture receipts make accepted ideas visible after refresh/restart, without writing on reads.
   capturedIdea?: (customerId: string, opId: string) => Promise<CapturedProposalIdea | null>;
+  // Composition supplies Product's work creation for a proposal that names `fileInProjectId`: the
+  // work item is created, linked to the project's product and its intake started. Calling it
+  // again with the same `opId` answers the same work item.
+  fileWork?: (input: {
+    customerId: string;
+    projectId: string;
+    draft: WorkItemInput;
+    opId: string;
+    by: string;
+  }) => Promise<{ id: string; displayNumber: string }>;
   // Where a person opens a proposal: `<WEB_ORIGIN>/work-item-proposals/<id>`.
   linkOf: (id: string) => string;
   // A filing that did not finish, for the log.
@@ -179,6 +189,9 @@ export class WorkItemProposalsService implements WorkItemProposals {
     }
     const draft = draftOf(input.kind, input.draft);
     await this.checkDraft(customerId, input.kind, draft);
+    if (input.fileInProjectId !== undefined) {
+      await this.requireCustomerProject(customerId, [input.fileInProjectId]);
+    }
     const added = await this.deps.store.add({
       id: this.newId(),
       customerId,
@@ -189,6 +202,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
       draft,
       rationale: input.rationale,
       changeRequestId: input.changeRequestId ?? null,
+      fileInProjectId: input.fileInProjectId ?? null,
     });
     if (added !== null) {
       logProposal(added, 'work_item.proposal.proposed');
@@ -198,6 +212,15 @@ export class WorkItemProposalsService implements WorkItemProposals {
     const raced = await this.deps.store.byKey(proposer, customerId, input.key);
     if (raced === null) throw new Error(`proposal ${input.key} vanished after a unique violation`);
     return this.again(raced);
+  }
+
+  async byKey(caller: ToolCaller, key: string): Promise<LinkedProposal | null> {
+    const found = await this.deps.store.byKey(
+      proposerOf(caller),
+      caller.kind === 'system' ? '' : this.proposalsCustomerOf(caller),
+      key,
+    );
+    return found === null ? null : this.linked(found);
   }
 
   async listFor(
@@ -251,13 +274,12 @@ export class WorkItemProposalsService implements WorkItemProposals {
   ): Promise<FiledProposal> {
     const proposal = await this.ownedOrThrow(customerId, id);
     this.refuseUnlessPending(proposal);
-    const projectIds =
-      options.projectId === undefined
-        ? await this.projectsOfChangeRequest(customerId, proposal.changeRequestId)
-        : [options.projectId];
+    const projectIds = await this.acceptProjects(proposal, options.projectId);
     const capturesIdea = this.capturesIdea(proposal);
     const input = capturesIdea ? null : await this.workItemInputOf(proposal, projectIds);
-    if (capturesIdea) await this.requireCaptureProject(customerId, projectIds);
+    if (capturesIdea || proposal.fileInProjectId !== null) {
+      await this.requireCustomerProject(customerId, projectIds);
+    }
     const decidedAt = this.now();
     const accepted = await this.deps.store.accept(
       id,
@@ -473,11 +495,53 @@ export class WorkItemProposalsService implements WorkItemProposals {
     return parsed.data;
   }
 
-  private capturesIdea(proposal: WorkItemProposal): boolean {
-    return proposal.proposer.kind === 'system' && this.deps.captureIdea !== undefined;
+  // The project an accept files in: the person's pick, else the one the proposal names, else its
+  // change request's.
+  private async acceptProjects(
+    proposal: WorkItemProposal,
+    picked: string | undefined,
+  ): Promise<string[]> {
+    if (picked !== undefined) return [picked];
+    if (proposal.fileInProjectId !== null) return [proposal.fileInProjectId];
+    return this.projectsOfChangeRequest(proposal.customerId, proposal.changeRequestId);
   }
 
-  private async requireCaptureProject(customerId: string, projectIds: string[]): Promise<void> {
+  // A System's accepted proposal becomes a captured idea, unless the proposal names the project
+  // it is filed in: that one is filed as a work item.
+  private capturesIdea(proposal: WorkItemProposal): boolean {
+    return (
+      proposal.proposer.kind === 'system' &&
+      proposal.fileInProjectId === null &&
+      this.deps.captureIdea !== undefined
+    );
+  }
+
+  // The work item an accepted proposal is filed as. One that names `fileInProjectId` goes through
+  // the composition's `fileWork` under the proposal's own operation id and its acceptor, so a
+  // filing asked for twice answers one work item.
+  private async createWorkItem(
+    proposal: WorkItemProposal,
+    input: WorkItemInput,
+    person: PersonActor,
+  ): Promise<{ id: string; displayNumber: string }> {
+    const projectId = input.projectIds[0];
+    if (
+      proposal.fileInProjectId === null ||
+      this.deps.fileWork === undefined ||
+      projectId === undefined
+    ) {
+      return getWorkItemCreator().create(input, person, randomUUID());
+    }
+    return this.deps.fileWork({
+      customerId: proposal.customerId,
+      projectId,
+      draft: input,
+      opId: `proposal:${proposal.id}`,
+      by: proposal.decidedBy ?? person.sub,
+    });
+  }
+
+  private async requireCustomerProject(customerId: string, projectIds: string[]): Promise<void> {
     const products = await getOrgDirectory().products(customerId);
     const projectId = projectIds[0];
     if (
@@ -530,7 +594,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     person: PersonActor,
   ): Promise<FiledProposal> {
     try {
-      const created = await getWorkItemCreator().create(input, person, randomUUID());
+      const created = await this.createWorkItem(proposal, input, person);
       const workItem = { id: created.id, ref: created.displayNumber };
       const linked = await this.deps.store.linkWorkItem(
         proposal.id,

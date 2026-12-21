@@ -37,6 +37,7 @@ describe('the model-uses catalog', () => {
       'ask.suggest_functional_areas',
       'ask.plan_fit_judge',
       'ask.review_follow_up_summary',
+      'ask.ticket_triage',
     ]);
     expect(new Set(MODEL_USES.map((u) => u.id)).size).toBe(MODEL_USES.length);
     for (const use of MODEL_USES) {

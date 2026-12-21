@@ -193,6 +193,19 @@ const registry = new AskDeclarationRegistry([
     maxOutputTokens: 600,
     classifiedFailures: true,
   },
+  {
+    name: 'ticket_triage',
+    label: 'Ticket triage',
+    description:
+      "Whether a ticket on a customer's Tickets board is valid, needs information or is invalid, and which Development items cover it. With no answer the ticket stays untriaged until the next pass (_docs/features/ticket-triage.md).",
+    required: false,
+    accepts: TEXT_WIRES,
+    selection: 'configured',
+    requirements: CONFIGURED,
+    maxOutputTokens: 4000,
+    timeoutMs: 120_000,
+    classifiedFailures: true,
+  },
 ]);
 
 export const ASK_DECLARATIONS = registry.declarations;

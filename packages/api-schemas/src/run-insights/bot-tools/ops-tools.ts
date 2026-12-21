@@ -20,6 +20,14 @@ import { repositoryGitBodySchema } from '../../organization/repository.js';
 import { deploymentInfoSchema, deploymentQuerySchema } from '../../platform/deployment.js';
 import { systemStatusReportSchema } from '../../platform/system-status.js';
 import {
+  ticketBoardConnectInputSchema,
+  ticketBoardDiscoverInputSchema,
+  ticketBoardMapInputSchema,
+  ticketBoardPreviewInputSchema,
+  ticketBoardRunInputSchema,
+  ticketBoardShowInputSchema,
+} from '../../product/ticket-triage.js';
+import {
   workItemProposalsInputSchema,
   workItemProposeInputSchema,
 } from '../../work-tracking/work-items/proposals.js';
@@ -204,6 +212,12 @@ export const OPS_TOOL_INPUTS = {
   site_person_invite: sitePersonInviteInputSchema,
   site_person_remove: sitePersonRemoveInputSchema,
   site_person_email: sitePersonEmailInputSchema,
+  ticket_board_connect: ticketBoardConnectInputSchema,
+  ticket_board_show: ticketBoardShowInputSchema,
+  ticket_board_discover: ticketBoardDiscoverInputSchema,
+  ticket_board_map: ticketBoardMapInputSchema,
+  ticket_board_preview: ticketBoardPreviewInputSchema,
+  ticket_board_run: ticketBoardRunInputSchema,
   // The bench on this stack (_plans/post-deploy-bench.md 3.3): refused on production.
   bench_start: benchStartInputSchema,
   bench_status: benchStatusInputSchema,

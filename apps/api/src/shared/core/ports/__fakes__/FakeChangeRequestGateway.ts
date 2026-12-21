@@ -54,6 +54,7 @@ export class FakeChangeRequestGateway implements ChangeRequestGateway {
       title: `CR ${String(number)}`,
       status,
       state,
+      stage: null,
       waitingForYou: state === 'yours',
       prUrl: null,
       completedAt: null,

@@ -92,14 +92,24 @@ async function attachmentsOf(workItemId: string): Promise<WorkItemForIntake['att
 }
 
 export class WorkItemReaderService implements WorkItemReader {
-  async detail(customerId: string, workItemId: string) {
+  async detail(
+    customerId: string,
+    workItemId: string,
+    options?: { includeCreationOperation: boolean },
+  ) {
     const store = getWorkItemStore();
     const item = await store.findById(customerId, workItemId);
     if (item === null) return null;
     const epics = item.kind === 'initiative' ? await store.epicsOf(customerId, item.id) : null;
     const wire = await wireWorkItem(item, epics);
     const files = await attachmentsOf(item.id);
-    return { ...wire, attachmentIds: files.map((file) => file.id) };
+    return {
+      ...wire,
+      ...(options?.includeCreationOperation && {
+        opId: await store.creationOperationId(customerId, workItemId),
+      }),
+      attachmentIds: files.map((file) => file.id),
+    };
   }
 
   async get(customerId: string, workItemId: string): Promise<WorkItemForIntake | null> {
@@ -128,6 +138,7 @@ export class WorkItemReaderService implements WorkItemReader {
   async list(customerId: string, filter: WorkItemListFilter): Promise<WorkItemSummary[]> {
     const page = await getWorkItemStore().list({
       customerId,
+      ...(filter.createdSince !== undefined && { createdSince: filter.createdSince }),
       ...(filter.kinds !== undefined && { kinds: filter.kinds }),
       ...(filter.statuses !== undefined && { statuses: filter.statuses }),
       ...(filter.q !== undefined && { q: filter.q }),
@@ -158,6 +169,7 @@ export class WorkItemReaderService implements WorkItemReader {
           row.createdBy.kind === 'system'
             ? { kind: 'system' as const, systemId: row.createdBy.systemId }
             : { kind: 'person' as const },
+        createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
         projects: row.projectIds.map((id) => ({ id, name: projects.get(id) ?? 'Unknown project' })),
       }));

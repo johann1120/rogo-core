@@ -37,6 +37,10 @@ const MODELS = [
   'productAttachmentOp',
   'productPlanCheck',
   'productPlanFiling',
+  'productTicketBoardConnection',
+  'productTicketTriage',
+  'productTicketWorkLink',
+  'productTicketPreview',
 ] as const;
 function fieldValue(row: Row, key: string): unknown {
   return Object.entries(row).find(([name]) => name === key)?.[1];
@@ -69,6 +73,14 @@ function atCursor(row: Row, rows: readonly Row[], args: Args): boolean {
   const anchor = rows.find((candidate) => matches(candidate, args.cursor));
   return anchor !== undefined && compareRows(row, anchor, args.orderBy) >= 0;
 }
+function matchesCondition(row: Row, key: string, test: Row): boolean {
+  if (test['lte'] instanceof Date) return (fieldValue(row, key) as Date) <= test['lte'];
+  if (test['gte'] instanceof Date) return (fieldValue(row, key) as Date) >= test['gte'];
+  if ('not' in test) return fieldValue(row, key) !== test['not'];
+  if ('in' in test) return (test['in'] as unknown[]).includes(fieldValue(row, key));
+  if ('has' in test) return (fieldValue(row, key) as unknown[]).includes(test['has']);
+  throw new Error(`Unsupported Prisma stub condition: ${key}`);
+}
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === 'AND')
@@ -84,7 +96,10 @@ function matches(row: Row, where: Row = {}): boolean {
       key === 'subjectKind_subjectId' ||
       key === 'subjectKind_subjectId_revision' ||
       key === 'customerId_repositoryId_planPath_digest_contextDigest' ||
-      key === 'customerId_repositoryId_planPath_digest'
+      key === 'customerId_repositoryId_planPath_digest' ||
+      key === 'customerId_provider_ticketsBoardId' ||
+      key === 'connectionId_key' ||
+      key === 'connectionId_ticketId'
     )
       return matches(row, value as Row);
     if (
@@ -94,9 +109,7 @@ function matches(row: Row, where: Row = {}): boolean {
       !(value instanceof Date)
     ) {
       const test = value as Row;
-      if ('not' in test) return fieldValue(row, key) !== test['not'];
-      if ('in' in test) return (test['in'] as unknown[]).includes(fieldValue(row, key));
-      throw new Error(`Unsupported Prisma stub condition: ${key}`);
+      return matchesCondition(row, key, test);
     }
     return fieldValue(row, key) === value;
   });
@@ -113,7 +126,7 @@ function update(row: Row, data: Row): void {
       configurable: true,
     });
   }
-  if ('updatedAt' in row) row['updatedAt'] = new Date();
+  if (Object.keys(data).length > 0 && 'updatedAt' in row) row['updatedAt'] = new Date();
 }
 function defaults(model: string): Row {
   const common = { createdAt: new Date(), updatedAt: new Date() };
@@ -166,6 +179,9 @@ function defaults(model: string): Row {
       createdAt: new Date(),
       filedAt: null,
     },
+    productTicketBoardConnection: { ...common, id: randomUUID(), tokenSealed: null },
+    productTicketTriage: { ...common, openRound: false },
+    productTicketWorkLink: {},
     productAttachmentOp: {
       id: randomUUID(),
       doneAt: null,

@@ -166,6 +166,14 @@ export class FakeWorkItemStore implements IWorkItemStore {
 
   private createTail: Promise<unknown> = Promise.resolve();
   readonly createReceipts = new Map<string, { payloadDigest: string; answer: WorkItem }>();
+  creationOperationId(customerId: string, id: string) {
+    for (const [key, { answer }] of this.createReceipts) {
+      if (answer.customerId === customerId && answer.id === id)
+        return Promise.resolve(key.slice(customerId.length + 1));
+    }
+    return Promise.resolve(null);
+  }
+
   async replayCreate(
     customerId: string,
     operation: WorkItemCreateOperation,

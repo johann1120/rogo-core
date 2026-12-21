@@ -1,0 +1,112 @@
+# Monday ticket triage
+
+Rogo helps people sort tickets and propose work. A question never holds up placement.
+Only people withdraw or defer tickets. Rogo never moves or deletes items and adds no
+columns or labels. A ticket can sit at any level. Rogo skips tickets with children or
+a checked Parent box, including during follow-up and when applying a preview.
+
+## Connecting a board pair
+
+Use the operator tools with `rogo.admin`. Configure `CONNECTOR_SECRET_KEY`, an active
+operations System whose proposals go to the customer, and `ask.ticket_triage` under
+Settings → Model uses. Leave `product-tickets.enabled` off while setting up the boards.
+
+1. Read `ticket_board_discover` with a connection ID or with a Monday token and both board
+   IDs. Check the groups, users, column types, labels, linked boards and Modules descriptions.
+   Before connection, check Development statuses yourself. With a connection, discovery
+   filters out the configured closed labels.
+2. Use `ticket_board_connect` with the customer, System, token, board IDs and mappings below.
+   The token is sealed. Omit it on reconnect to keep it. The first connection sets
+   `triageFrom`, including when disabled. Connections marked `reconnectNeeded` cannot run.
+   Reconnect and map again to retain the token and original cutoff. Use a multi-level Development board whose subitems
+   share the parent's columns. Verify the effects of [Monday rollups](https://developer.monday.com/api-reference/reference/subitems)
+   with the board owner before adding a parent's first child. Monday can clear parent inputs.
+3. Use `ticket_board_map` with `connectionId`, the full `modules` list and `catchAllItemId`.
+   Supply each module's Modules board `itemId`, `used`, Monday `ownerId`, `productItemId` and optional
+   top-level `parentItemId` for direct work. An unused module only needs its ID and `used: false`. A module
+   marked `builtByRogo` needs a distinct project and a repository of that customer.
+   To change an owner, send the updated map. No token is required.
+4. Check `ticket_board_show` with `customerId`. Only an enabled, mapped pair can run.
+
+| Mapping | Use |
+|---|---|
+| Tickets columns | `ticketStatus`, `ticketDevelopment`, `ticketModules`, `ticketProduct`, `ticketParent`, `ticketDetail`, `ticketSeverity` and optional `ticketType` |
+| Development columns | `devOwner`, `devStatus`, `devModules`, `devType`, `devTickets`, `devParent`, `devDescription`, `devProduct` |
+| `newWorkGroupId` | Existing group for top-level Development work. For New Digital Banker use `group_mma787pt`. |
+| `triageLabels` | Use `["Not Started"]` for `untriaged`. Map `triaged`, `duplicate` and `done` to distinct labels. |
+| `closedLabels` | Exclude these Development statuses from open work. |
+| `statusLabels` | Map Queued and Done to distinct existing labels. Other mappings are optional. |
+
+Both Modules columns must target the same board. Both Product columns must target the same Product board. Choose the reciprocal Development
+and Tickets link columns by ID. Similar names can belong to obsolete links. If Monday
+omits partner metadata, discovery checks for matching links in both directions.
+Connect refuses an unverified pair or missing labels. Discovery supplies the available Severity and Development Type labels.
+
+## What happens during a pass
+
+A pass resumes unfinished operations and follows open questions before reading new
+leaf tickets created after `triageFrom` with blank or Not Started Status, oldest first. A stored ticket never starts over.
+The judge reads the conversation, ticket fields, modules, open items and registered
+repositories' functional areas. Likely code is a hypothesis.
+
+- Link existing work, including subitems. Mark Duplicate only when no new work is needed
+  and a linked item other than the catch-all carries another ticket.
+- Create a child only when the judge names an open top-level item of that module.
+  An omitted parent or a child named as parent means new top-level work in the configured
+  group. Refuse foreign or unknown IDs. Supply Owner, Modules, Product, Description,
+  the Queued label and a known Type when available.
+- Link an unsorted ticket to the catch-all and explain why on the ticket.
+- Ask questions in one update, mentioning the reporter when they have a Monday user ID.
+  A reply on an unsorted ticket triggers another assessment. Successful placement removes
+  the catch-all link. For other outcomes, quote the reply once on each created item.
+- For a blank Summary or one longer than `product-tickets.summaryMaxLength` (default 80
+  characters), save a short name and prepend the original to the current Detail in one write.
+  An intervening Summary edit requires a fresh plan. Then change links by delta, fill blank
+  Modules, Product and Severity where known, and set Triaged or Duplicate only while eligible. Preserve human edits. After Status, propose only new code changes in a module
+  Rogo builds. A person accepts on Work item proposals. A decline is final.
+
+The version 1 Done rule requires at least one linked Development item besides the
+catch-all. Every such item must have the mapped Done label. Missing and Canceled items
+prevent completion. Recheck the leaf, links and Triaged or Duplicate Status before writing.
+Automatic selection of tickets for this check is pending the operator's scope decision.
+The rule is independent of direct work mirroring.
+
+The global switch controls the sweep and event consumer. The default interval is five
+minutes (`product-tickets.intervalMs`). Each question round gets one reminder after
+`product-tickets.reminderDays` (default 3, zero disables reminders). The connection reserves
+each new Development item against `product-tickets.maxNewItemsPerDay` (default 10 in 24 hours).
+Ticket and direct work share this allowance. A capped ticket waits for another pass.
+
+## Rogo work on Monday
+
+The mirror posts the Rogo link once on the Development item and changes Status when a mapped
+label changes. Suggested mappings are Queued → Not Started, Designing → Requirements,
+Building → In progress, In review → Review, Waiting on someone → On Hold and Done → Done.
+Leave Canceled unmapped to preserve the board value.
+
+Direct work is off by default. Set `mirrorWork` on connect to include work created from
+that time in exactly one matching Rogo-built module. Direct work goes under the mapped module item when present and into the configured group otherwise. Proposal filings wait for their
+own links. Events trigger a fresh status read. The pass reconciles open links and
+checks one page of 25 direct work items per pass, saving the cursor between passes.
+
+## A run one step at a time
+
+1. Keep the global switch off. Confirm the connection and review the target with the operator.
+2. Call `ticket_board_preview` with `connectionId` and a named `ticketId`. This can include
+   an older ticket, a retry or a reply. It stores the verdict and planned operations in
+   Core without changing Monday or the ticket's triage record.
+3. Review the lines and get approval for this ticket. Call `ticket_board_run` with
+   `connectionId` and `previewId`. It holds the sweep lease and applies only that plan
+   without asking the judge again. On `PASS_BUSY` wait for the pass. On `PREVIEW_STALE`
+   review a fresh preview. Inputs must still match and previews expire after 15 minutes.
+4. For a separate work-item check, show the connection and `workItemId` first. On approval
+   call `ticket_board_run` with those two IDs. Check the Development item, update and Status together.
+   Keep a list of changes for the operator to review and clean up.
+
+A lost update response is reconciled by its operation marker. Monday can replay a create
+for [30 minutes](https://developer.monday.com/api-reference/docs/idempotency). After that,
+an uncertain create requires operator review (`needs_operator`). Inspect the parent's children or recent top-level items in the reserved group before acting. Rogo never adopts one by matching its name.
+A rejected value affects one ticket. A refused token or permission stops the pass.
+
+See [Product rules](../../_rogo/architecture/product.md#ticket-boards) and
+[storage](../storage-layer.md) for ownership and recovery.

@@ -10,9 +10,9 @@ import { BotHookDispatcher } from '../../../src/run-insights/core/bot-hooks/Disp
 import type { DueDelivery } from '../../../src/run-insights/core/bot-hooks/domain.js';
 import { InMemoryBotHookStore } from '../../../src/run-insights/core/bot-hooks/ports/__fakes__/InMemoryBotHookStore.js';
 import type { HookAnswer } from '../../../src/run-insights/core/bot-hooks/ports/HookSender.port.js';
-import { SecretBox } from '../../../src/run-insights/core/bot-hooks/secrets.js';
 import { HttpHookSender } from '../../../src/run-insights/infrastructure/events/bot-hooks/HttpHookSender.js';
 import { FAILURE_EVIDENCE_MAX_CHARS } from '../../../src/shared/core/domain/failure-evidence.js';
+import { SecretBox } from '../../../src/shared/core/domain/secrets.js';
 import { closeLoopbackServers, onLoopback } from '../../_helpers/loopback.js';
 
 const CR = '00000000-0000-4000-8000-0000000000c7';

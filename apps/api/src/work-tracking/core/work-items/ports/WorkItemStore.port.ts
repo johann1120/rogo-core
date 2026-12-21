@@ -145,6 +145,7 @@ export interface IWorkItemStore {
     attachments?: AttachmentPlan,
     operation?: WorkItemCreateOperation,
   ): Promise<WorkItem>;
+  creationOperationId(customerId: string, id: string): Promise<string | null>;
   replayCreate(customerId: string, operation: WorkItemCreateOperation): Promise<WorkItem | null>;
   findById(customerId: string, id: string): Promise<WorkItem | null>;
   // These of the customer's work items, whole, in a fixed number of reads whatever the count

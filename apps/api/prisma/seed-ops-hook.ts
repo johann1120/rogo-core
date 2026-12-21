@@ -31,7 +31,7 @@ import {
   isSignal,
   isWorkSignal,
 } from '../src/run-insights/core/bot-hooks/domain.js';
-import { SecretBox } from '../src/run-insights/core/bot-hooks/secrets.js';
+import { SecretBox } from '../src/shared/core/domain/secrets.js';
 
 // Where rogo-bots' receiver listens, seen from inside a Rogo container.
 // eslint-disable-next-line sonarjs/no-clear-text-protocols -- the box's own host gateway to a 127.0.0.1-bound port; every delivery is HMAC-signed

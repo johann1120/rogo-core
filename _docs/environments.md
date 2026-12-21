@@ -338,8 +338,10 @@ only that.
 **Inert by default.** The api, worker and web load `_copy/app.env` (the clone's `.env` with every
 credential, provider route and harness switch removed by name), not `.env`; there are no GitHub
 App keys (git auth is the stub), no `~/.ssh` (an empty folder in its place), `AUTH_BYPASS=true`,
-and no dispatch sweep, bot hook delivery, reaper, model judgement, merge-conflict proposal or
-functional-area refresh. No worker runs unless `--drive` is passed; with no `--route`, no provider
+and no dispatch sweep, bot hook delivery, reaper, model judgement, merge-conflict proposal,
+functional-area refresh or ticket triage sweep (a ticket board connection names a customer's live
+Monday boards: `CONNECTOR_SECRET_KEY` is removed from `app.env`, so no stored token opens, and
+`rewrite.sql` switches every connection off). No worker runs unless `--drive` is passed; with no `--route`, no provider
 has a URL and every step runs on the Null agent. A route and an `--assign` last one `copy:from` or
 `copy:drive`: each one first clears every provider URL and puts every step back on Null, then the
 seed fills the routed provider's URL at boot and the assigned activity, at every scope, goes to
@@ -350,12 +352,14 @@ every absolute path (any text or JSON column) from the source's `SOURCE_ROOT` / 
 `_copy/`; every `providers.base_url` cleared; every assignment onto the Null agent (System's own
 steps kept), panels removed; the database setting overrides that would beat the copy's env
 deleted, `dispatcher.acts` among them; bot hook subscriptions off, pending deliveries and outboxes
-marked done; attempts `in_progress` → `cancelled`, open runs ended `stranded_reset`, live hosted
+marked done; every ticket board connection disabled and the `product-tickets.enabled` override
+removed (`copy:local` too); attempts `in_progress` → `cancelled`, open runs ended `stranded_reset`, live hosted
 sessions parked, every lease dropped. The dev seed runs on every boot and adds what the working
 tree's code owns (seeded agents' profiles, the postmortems and operations systems, the
 OpenRouter decision entries) — the copy runs today's config on the source's data. It also adds
 the rig repo `rogo-mvp-test` and its org tree; `after-boot.sql` removes those after every `up`.
-Rows sealed with a key only the source has (`BOT_HOOKS_SECRET_KEY`) read as unavailable. A bug in
+Rows sealed with a key only the source has (`BOT_HOOKS_SECRET_KEY`, and a ticket board's Monday
+token under `CONNECTOR_SECRET_KEY`) read as unavailable. A bug in
 any of these may not reproduce on the copy.
 
 **Redo and restart work; signals do not** — on the `copy:from` stack. (`pnpm copy:local` brings the

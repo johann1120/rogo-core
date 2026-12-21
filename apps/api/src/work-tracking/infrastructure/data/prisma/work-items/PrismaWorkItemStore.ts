@@ -537,6 +537,14 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     if (refusal !== null) throw attachmentRefusalError(refusal);
   }
 
+  async creationOperationId(customerId: string, workItemId: string) {
+    const receipt = await this.prisma.workItemCreateReceipt.findFirst({
+      where: { customerId, workItemId },
+      select: { opId: true },
+    });
+    return receipt?.opId ?? null;
+  }
+
   async replayCreate(
     customerId: string,
     operation: WorkItemCreateOperation,
@@ -879,6 +887,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
           ...(filter?.notIn === undefined ? {} : { notIn: [...filter.notIn] }),
         },
       }),
+      ...(filter?.createdSince !== undefined && { createdAt: { gte: filter.createdSince } }),
       ...(filter?.projectIds !== undefined &&
         filter.projectIds.length > 0 && {
           projects: { some: { projectId: { in: [...filter.projectIds] } } },

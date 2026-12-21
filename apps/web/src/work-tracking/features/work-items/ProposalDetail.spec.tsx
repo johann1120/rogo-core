@@ -268,6 +268,21 @@ describe('ProposalDetail — what a person does with it', () => {
     expect(posts()[0]?.body).toEqual({ customerId: CUSTOMER, projectId: PROJECT });
   });
 
+  it('offers the project a proposal names already picked, and files it there', async () => {
+    const named = { ...NO_CR, fileInProjectId: PROJECT };
+    openList(named);
+    posted = { status: 200, body: filed(named, 'RQ-4') };
+    renderDetail(named.id);
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Project').value).toBe(PROJECT);
+    expect(posts()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Accept and file' }));
+    await waitFor(() => {
+      expect(onFiled).toHaveBeenCalledWith(named.id, 'RQ-4', expect.any(Number));
+    });
+    expect(posts()[0]?.body).toEqual({ customerId: CUSTOMER, projectId: PROJECT });
+  });
+
   it('asks for the project when the api says the change request gives none', async () => {
     openList(FROM_CR);
     posted = {

@@ -18,6 +18,7 @@ function matchesProject(test: ProjectTest, id: string) {
     : test.projectId.in.includes(id);
 }
 interface Where {
+  createdAt?: { gte: Date };
   customerId?: string;
   OR?: Where[];
   id?: string | { in?: string[]; notIn?: string[] };
@@ -41,6 +42,7 @@ export function workItemStoreClientStub() {
   let tail: Promise<unknown> = Promise.resolve();
   let failNextReceipt = false;
   const matches = (row: Row, where: Where): boolean =>
+    (where.createdAt === undefined || row.createdAt >= where.createdAt.gte) &&
     (where.OR === undefined || where.OR.some((condition) => matches(row, condition))) &&
     row.customerId === (where.customerId ?? row.customerId) &&
     (typeof where.id === 'string'
@@ -218,6 +220,12 @@ export function workItemStoreClientStub() {
     workItemBug: fields('bug'),
     workItemTechDebt: fields('tech_debt'),
     workItemCreateReceipt: {
+      findFirst: ({ where }: { where: { customerId: string; workItemId: string } }) =>
+        Promise.resolve(
+          state.receipts.find(
+            (row) => row.customerId === where.customerId && row.workItemId === where.workItemId,
+          ) ?? null,
+        ),
       findUnique: ({
         where,
       }: {

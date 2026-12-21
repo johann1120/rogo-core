@@ -398,6 +398,31 @@ export function describeWorkItemReaderContract(
       );
     });
 
+    it('reads a creation timestamp and the operation before a proposal is linked', async () => {
+      const o = org();
+      const opId = `proposal:${randomUUID()}`;
+      const row = await h.store.create(workItemInput(o, 'request'), null, undefined, {
+        opId,
+        payloadDigest: 'a'.repeat(64),
+      });
+      expect(await reader.detail(o.customerId, row.id)).not.toHaveProperty('opId');
+      expect(
+        await reader.detail(o.customerId, row.id, { includeCreationOperation: true }),
+      ).toMatchObject({ opId });
+      expect(
+        await reader.detail(org().customerId, row.id, { includeCreationOperation: true }),
+      ).toBeNull();
+      expect(
+        await reader.list(o.customerId, { limit: 1, createdSince: row.createdAt }),
+      ).toMatchObject([{ id: row.id, createdAt: row.createdAt.toISOString() }]);
+      expect(
+        await reader.list(o.customerId, {
+          limit: 1,
+          createdSince: new Date(row.createdAt.getTime() + 1),
+        }),
+      ).toEqual([]);
+    });
+
     it('filters project and excluded work item ids before the page limit, and names summary projects', async () => {
       const o = org();
       const keep = await h.store.create(

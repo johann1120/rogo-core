@@ -119,7 +119,6 @@ import {
   contentHash,
 } from '../../../src/platform/infrastructure/observability/crCapsule.js';
 import { eventIdOf } from '../../../src/run-insights/core/bot-hooks/BotHooks.js';
-import { SecretBox } from '../../../src/run-insights/core/bot-hooks/secrets.js';
 import { findingFingerprint } from '../../../src/run-insights/core/run-analysis/domain/finding.js';
 import {
   canonicalJson,
@@ -130,6 +129,7 @@ import {
 import { CrNotControllableError } from '../../../src/shared/core/domain/errors.js';
 import { REPLY_ISSUE_TEXT, readJsonReply } from '../../../src/shared/core/domain/model-reply.js';
 import { nameBasedUuid } from '../../../src/shared/core/domain/name-based-uuid.js';
+import { SecretBox } from '../../../src/shared/core/domain/secrets.js';
 import { composeClonePath, slugify } from '../../../src/shared/core/domain/slug.js';
 import { FakeActivityHeartbeat } from '../../../src/shared/core/ports/__fakes__/FakeActivityHeartbeat.js';
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
@@ -563,7 +563,7 @@ import {
         ),
     },
     {
-      id: id('run-insights/core/bot-hooks/secrets.ts', 'SecretBox'),
+      id: id('shared/core/domain/secrets.ts', 'SecretBox'),
       run: () =>
         over(TEXTS, (material) =>
           (new SecretBox(material) as unknown as { key: Buffer }).key.toString('hex'),

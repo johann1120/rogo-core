@@ -101,6 +101,7 @@ function matches(
 ): boolean {
   const areaKeys = new Set(where.functionalAreas.map((area) => areaKey(area)));
   return (
+    (query.createdSince === undefined || item.createdAt >= query.createdSince) &&
     !(query.notIn?.includes(item.id) ?? false) &&
     (query.withoutChangeRequests !== true || item.changeRequestIds.length === 0) &&
     matchesAny(query.kinds, (kind) => kind === item.kind) &&

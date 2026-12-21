@@ -127,6 +127,23 @@ export function describeWorkItemProposalStoreContract(
       await expect(h.store.get(randomUUID())).resolves.toBeNull();
     });
 
+    it('keeps the project a proposal is filed in, and null where it names none', async () => {
+      systemId = randomUUID();
+      customerId = randomUUID();
+      const fileInProjectId = randomUUID();
+      const named = await add({ fileInProjectId });
+      const plain = await add();
+      expect(named.fileInProjectId).toBe(fileInProjectId);
+      expect(plain.fileInProjectId).toBeNull();
+      await expect(h.store.get(named.id)).resolves.toMatchObject({ fileInProjectId });
+      const accepted = await h.store.accept(
+        named.id,
+        { decidedBy: 'ada@example.com', decidedAt: new Date(), projectId: randomUUID() },
+        null,
+      );
+      expect(accepted?.fileInProjectId).toBe(fileInProjectId);
+    });
+
     it('keeps one proposal per System and key', async () => {
       systemId = randomUUID();
       customerId = randomUUID();

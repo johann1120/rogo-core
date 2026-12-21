@@ -190,6 +190,7 @@ describe('/api/model-uses', () => {
       ],
       ['ask.plan_fit_judge', 'Text model', 'Plan fit judge', [...TEXT_WIRES]],
       ['ask.review_follow_up_summary', 'Text model', 'Review follow-up summaries', [...TEXT_WIRES]],
+      ['ask.ticket_triage', 'Text model', 'Ticket triage', [...TEXT_WIRES]],
     ]);
     const [park] = uses;
     expect(park).toMatchObject({ entry: null, fallbacks: [], updatedBy: null, updatedAt: null });
@@ -206,6 +207,7 @@ describe('/api/model-uses', () => {
       { mode: 'shadow', actListed: false, thresholdModels: [] },
       { mode: 'shadow', actListed: false, thresholdModels: [] },
       // Ask uses carry no decide settings.
+      null,
       null,
       null,
       null,
@@ -487,6 +489,7 @@ describe("a decide use's candidates on the seeded rows, as today (Phase 0 baseli
         'ask.suggest_functional_areas',
         'ask.plan_fit_judge',
         'ask.review_follow_up_summary',
+        'ask.ticket_triage',
       ].map((id) => [
         id,
         [

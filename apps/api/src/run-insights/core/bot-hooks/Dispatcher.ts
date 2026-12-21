@@ -12,17 +12,19 @@ import type { Logger } from 'pino';
 
 import { withRunContext } from '../../../run-context.js';
 import { failureEvidence } from '../../../shared/core/domain/failure-evidence.js';
+import { type SecretBox, SecretUnreadableError } from '../../../shared/core/domain/secrets.js';
 
 import { type AttemptOutcome, type DueDelivery, nextTryAt } from './domain.js';
 import type { BotHookStore } from './ports/BotHookStore.port.js';
 import type { HookSender } from './ports/HookSender.port.js';
-import { type SecretBox, SecretUnreadableError, signatureOf } from './secrets.js';
+import { signatureOf } from './secrets.js';
 
 // Longer than any pass; a process that died mid-pass frees it by expiry.
 const LEASE_MS = 5 * 60_000;
 export const DISPATCH_BATCH = 50;
 export const SEND_TIMEOUT_MS = 10_000;
 const ERROR_MAX = 500;
+const HOOK_SECRET_UNREADABLE = 'the hook secret cannot be read with this key: make the hook again';
 
 export interface DispatcherDeps {
   store: BotHookStore;
@@ -125,7 +127,7 @@ export class BotHookDispatcher {
     try {
       secret = this.deps.secrets.open(delivery.secretSealed);
     } catch (error) {
-      if (error instanceof SecretUnreadableError) return failed(null, error.message, true);
+      if (error instanceof SecretUnreadableError) return failed(null, HOOK_SECRET_UNREADABLE, true);
       throw error;
     }
     const body = JSON.stringify(delivery.body);

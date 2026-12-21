@@ -12,6 +12,12 @@ export const OPERATOR_TOOL_NAMES = [
   'site_person_invite',
   'site_person_remove',
   'site_person_email',
+  'ticket_board_connect',
+  'ticket_board_show',
+  'ticket_board_discover',
+  'ticket_board_map',
+  'ticket_board_preview',
+  'ticket_board_run',
 ] as const;
 export type OperatorToolName = (typeof OPERATOR_TOOL_NAMES)[number];
 

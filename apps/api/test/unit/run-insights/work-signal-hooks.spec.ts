@@ -34,8 +34,8 @@ import {
   linksOf,
 } from '../../../src/run-insights/core/bot-hooks/domain.js';
 import { InMemoryBotHookStore } from '../../../src/run-insights/core/bot-hooks/ports/__fakes__/InMemoryBotHookStore.js';
-import { SecretBox } from '../../../src/run-insights/core/bot-hooks/secrets.js';
 import { BotHookConsumer } from '../../../src/run-insights/infrastructure/events/bot-hooks/BotHookConsumer.js';
+import { SecretBox } from '../../../src/shared/core/domain/secrets.js';
 
 const logger = pino({ level: 'silent' });
 const CUSTOMER = '6f1d1c1e-0000-4000-8000-000000000001';

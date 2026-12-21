@@ -111,6 +111,17 @@ update platform.agent_signal_outbox set published_at = now() where published_at 
 -- kept as the source had them, as their tables were: a merge-conflict proposal the source's api held
 -- runs out on its lease and is claimed again; the jsonb loop rewrites any path a comment carries.
 update change_requests.cr_outbox set exported_at = now() where exported_at is null;
+-- Ticket boards (_docs/features/ticket-triage.md): a connection names a customer's live Monday
+-- boards, so no copy triages them — `copy:local` included. Every connection is switched off and the
+-- global switch's override removed; the copy's env has no CONNECTOR_SECRET_KEY, so no stored token
+-- opens either. A dump from before the table existed has none to switch off.
+do $$
+begin
+  if to_regclass('product.ticket_board_connections') is not null then
+    execute 'update product.ticket_board_connections set enabled = false';
+  end if;
+end $$;
+delete from platform.setting_overrides where key = 'product-tickets.enabled';
 
 -- ── Run state ──────────────────────────────────────────────────────────────
 -- The source's processes are not here: their attempts are not running, their leases are not held,

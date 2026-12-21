@@ -5,7 +5,7 @@ description: Domain ownership, idempotent mutations, attachment recovery, publis
 kind: architecture
 status: active
 concerns: [architecture, boundaries, persistence, security]
-functionalAreas: [product]
+functionalAreas: [product, product-tickets]
 paths:
   - apps/api/src/product
   - apps/web/src/work-tracking/features/create-work
@@ -147,7 +147,11 @@ focuses the opener, or opens `/delivery?cr=<id>`, which Delivery reads once on l
 
 Preferences live in platform per person/key, with local cache and retry while disconnected.
 Capture creates a project idea or a subject note through existing attachment owners. Accepted
-System proposals become captured ideas.
+System proposals become captured ideas, with one exception: a proposal that names the project it
+is filed in (`fileInProjectId`, a flag work-tracking owns and a ticket board's proposals set) is
+filed as a work item when accepted. It goes through `fileProposedWork` into that project, or the
+one the person picks instead, under the operation id `proposal:<id>` and its acceptor, is linked
+to the project's product and starts intake; it is never captured as an idea.
 
 Delivery’s **Create work** opens `/change-requests/new`. The route resolves the header
 customer and selected or first product, reads its area tree and keys the work-tracking pane
@@ -356,3 +360,63 @@ requires a converted marker and exact source/backup digests. Keep writers stoppe
 failed verification remains inactive. Fresh customers require explicit zero-legacy initialization.
 Follow [the offline move procedure](../../_docs/move-from-mvp.md); real-data execution
 is an operational action, separate from implementation verification.
+
+## Ticket boards
+
+Rogo assists people with triage and never rejects, holds, withdraws, or defers a ticket.
+Only leaf tickets without a checked Parent box qualify. Start with blank or Not Started.
+Move Triaged or Duplicate to Done only after rechecking links and Status when all linked
+Development items excluding the catch-all are Done and at least one qualifies. See [ticket triage](../../_docs/features/ticket-triage.md).
+
+- **Configuration.** `TicketBoardConnections` owns the board pair, mapped columns, existing
+  labels, catch-all, module map, System and switches. Only enabled, mapped connections run.
+  `module-map.ts` owns the choice of parent and owner. A named item must be open and in
+  the named module. Only a top-level item can receive children. Without a suitable parent,
+  create in the configured Development group. Direct work prefers the mapped parent. Unsorted work links to the catch-all.
+- **Monday writes.** Only `TicketBoards` may write. Add no columns, groups or labels. Never delete, archive or move items or updates.
+  - Create Development items with mapped Owner, Modules, Product, queued Status,
+    Description and optional Type. Link existing work without changing its fields.
+  - Change the ticket's Development links by delta. Fill only blank Modules, Product and Severity.
+    Replace a blank or overlong Summary only after rechecking it. Preserve the full
+    original above the current Detail in the same mutation.
+    Re-read Status before writing Triaged or Duplicate and preserve human decisions.
+  - Ask without blocking placement. Track an open question independently of outcome.
+    Allow one reminder. A reply triggers reassessment when unsorted, otherwise one bounded
+    quotation with a ticket link per created item. Remove the catch-all when placed.
+- **Write order and recovery.** Store the pure `planTriage` result in `TicketTriageStore`
+  under the ticket lock before applying it. Register each kind with dispatch and a done
+  reducer. Apply ticket text, links, fields, Status, then proposals.
+  - A mutation carries its operation ID as idempotency key. Recover an update by marker
+    and author. Reuse a create key within 30 minutes. An uncertain older create needs
+    operator review and is never matched by name.
+  - `TicketWorkLinks` owns reservations and proposal, work and mirror state. Reserve before
+    each create under the connection lock. Count all reservations in the last 24 hours
+    against the customer setting for that connection. A retry reuses its reservation.
+- **Proposals.** Only new code changes in Rogo-built modules receive proposals, keyed
+  `monday:<connectionId>:<devItemId>`. The System proposes through `TicketWork` with
+  `fileInProjectId`. A person accepts or declines. A decline is final.
+- **Customer scope.** `connectionScopeProblems` checks the customer, mapped projects,
+  repositories and active System's proposals customer at configuration, pass, preview,
+  run and mirror boundaries. Check a typed ticket's board before gathering evidence.
+- **The token.** A Monday token is stored only sealed.
+  - It is sealed with `CONNECTOR_SECRET_KEY` through `SecretBox`; without the key no token is
+    stored or opened.
+  - No tool returns it, and it never appears in a log line, an audit event or a stored action.
+- **Logs.** A `product.tickets.*` line carries ids, an outcome and a failure category, and never
+  ticket text, a person's name or an email.
+- **Switches.** `product-tickets.enabled` defaults off and gates the sweep and event consumer.
+  `ticket_board_run` alone may write with it off. Hold the connection lease and apply only
+  the named stored preview or work item. Reject expired previews and changed evidence.
+  Preview changes neither Monday nor triage records. Production copies disable connections,
+  remove the key and clear the override.
+- **The mirror.** `TicketStatusMirror` posts the work link once as an update and writes
+  changed labels from `developmentStatusOf` through `statusLabels`. Unmapped states leave
+  Status alone. Serialize writes per link. Reconcile open work and page through direct work
+  using the durable sweep cursor. Direct mirroring requires `mirrorWorkFrom`, work created
+  at or after it and exactly one matching Rogo-built module. A ticket proposal or a filing
+  operation awaiting its proposal link never creates a second Development item.
+- **Boundaries.** Product reaches work-tracking and change requests only through `TicketWork`.
+  - `ComposedTicketWork` in the composition root implements it.
+  - The judge asks through the `ticket_triage` Ask purpose.
+  - Its code evidence is the code map's functional areas from `RepositoryFunctionalAreas`, and
+    the likely code it names is marked as a hypothesis.

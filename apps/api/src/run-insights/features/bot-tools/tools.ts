@@ -412,7 +412,7 @@ async function workItemsList(
     ...(q !== undefined && { q }),
     limit,
   });
-  return { workItems: items };
+  return { workItems: items.map(({ createdAt: _createdAt, ...summary }) => summary) };
 }
 
 async function workItemRead(

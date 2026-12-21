@@ -1,0 +1,368 @@
+import { describe, expect, it } from 'vitest';
+
+import type { BoardAccess } from '../../src/product/core/ports/TicketBoards.port.js';
+import {
+  MONDAY_API_VERSION,
+  MondayTicketBoards,
+} from '../../src/product/infrastructure/monday/MondayTicketBoards.js';
+import { SecretBox } from '../../src/shared/core/domain/secrets.js';
+import { never } from '../_helpers/decide-fakes.js';
+import { MondaySimulator, SIM } from './monday-simulator.js';
+import { describeTicketBoardsContract } from './TicketBoards.contract.js';
+
+const secrets = new SecretBox('the connector key of the specs');
+const T0 = new Date('2026-12-01T10:00:00.000Z');
+
+function connOf(columns: BoardAccess['columns']): BoardAccess {
+  return {
+    id: 'conn-1',
+    closedLabels: ['Done', 'Canceled', 'Deferred'],
+    triageLabels: {
+      untriaged: ['Not Started'],
+      triaged: 'Triaged',
+      duplicate: 'Duplicate',
+      done: 'Done',
+    },
+    ticketsBoardId: SIM.ticketsBoard,
+    developmentBoardId: SIM.developmentBoard,
+    columns,
+    tokenSealed: secrets.seal(SIM.token),
+  };
+}
+
+function adapterOn(sim: MondaySimulator, sleeps: number[] = [], timeoutMs = 15_000) {
+  return new MondayTicketBoards({
+    secrets,
+    fetch: sim.fetch,
+    timeoutMs,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    },
+  });
+}
+
+describeTicketBoardsContract('Monday adapter on a simulated api', () => {
+  const sim = new MondaySimulator();
+  const port = adapterOn(sim);
+  return {
+    port,
+    conn: connOf(SIM.columns),
+
+    token: SIM.token,
+    meId: SIM.meId,
+    seedTicket: (ticket) => {
+      sim.addItem({
+        id: ticket.id,
+        ...(ticket.parentId && { parentId: ticket.parentId }),
+        ...(ticket.childCount !== undefined && { childCount: ticket.childCount }),
+        boardId: SIM.ticketsBoard,
+        createdAt: ticket.createdAt.toISOString(),
+        creatorId: ticket.creatorId ?? null,
+        assets: ticket.fileNames ?? [],
+        ...(ticket.name !== undefined && { name: ticket.name }),
+        values: {
+          [SIM.columns.ticketParent]: ticket.parentChecked ?? false,
+          ...(ticket.description !== undefined && { long_text_details: ticket.description }),
+          ...(ticket.email !== undefined && { text_email: ticket.email }),
+          ...(ticket.status !== undefined && {
+            [SIM.columns.ticketStatus]: { label: ticket.status },
+          }),
+        },
+      });
+    },
+    seedDevItem: (item) => {
+      sim.addItem({
+        id: item.id,
+        ...(item.parentId && { parentId: item.parentId }),
+        boardId: SIM.developmentBoard,
+        ...(item.name !== undefined && { name: item.name }),
+        values: {
+          ...(item.ticketIds !== undefined && {
+            [SIM.columns.devTickets]: { item_ids: item.ticketIds.map(Number) },
+          }),
+          ...(item.status !== undefined && {
+            [SIM.columns.devStatus]: { label: item.status },
+          }),
+        },
+      });
+    },
+    seedUpdate: (itemId, update) => {
+      sim.addUpdate(itemId, { creatorId: update.authorId, text: update.text, at: update.at });
+    },
+    devItem: (id) => {
+      const item = sim.items.get(id);
+      if (item === undefined) return null;
+      const owner = item.values[SIM.columns.devOwner] as
+        | { personsAndTeams: { id: number }[] }
+        | undefined;
+      return {
+        ownerId: owner === undefined ? null : String(owner.personsAndTeams[0]?.id),
+      };
+    },
+    loseNextResponse: () => {
+      sim.loseNextResponse();
+    },
+  };
+});
+
+const limited = () => new Response('{}', { status: 429, headers: { 'retry-after': '3' } });
+
+describe('MondayTicketBoards', () => {
+  const conn = connOf(SIM.columns);
+
+  it('sends the token, the api version and, on a mutation only, the operation id as idempotency key', async () => {
+    const sim = new MondaySimulator();
+    const port = adapterOn(sim);
+    sim.addItem({ id: '501', boardId: SIM.ticketsBoard });
+    await port.me(conn);
+    await port.setColumns(conn, '501', { on: 'ticket', status: 'Triaged' }, 'op-1');
+    expect(sim.requests.map((request) => request.headers)).toEqual([
+      expect.objectContaining({ authorization: SIM.token, 'api-version': MONDAY_API_VERSION }),
+      expect.objectContaining({ authorization: SIM.token, 'idempotency-key': 'op-1' }),
+    ]);
+    expect(sim.requests[0]?.headers).not.toHaveProperty('idempotency-key');
+  });
+
+  it('identifies a partner using a reciprocal subitem link without listing the subitem as a parent', async () => {
+    const sim = new MondaySimulator();
+    sim.addItem({ id: '701', boardId: SIM.developmentBoard });
+    sim.addItem({
+      id: '702',
+      parentId: '701',
+      boardId: SIM.developmentBoard,
+      values: { [SIM.columns.devTickets]: { item_ids: [501] } },
+    });
+    sim.addItem({
+      id: '501',
+      boardId: SIM.ticketsBoard,
+      values: { [SIM.columns.ticketDevelopment]: { item_ids: [702] } },
+    });
+    const [tickets, development] = await adapterOn(sim).discover(SIM.token, [
+      SIM.ticketsBoard,
+      SIM.developmentBoard,
+    ]);
+    expect(development?.items.map((item) => item.id)).toEqual(['701']);
+    expect(
+      tickets?.columns.find((column) => column.id === SIM.columns.ticketDevelopment)
+        ?.partnerColumnId,
+    ).toBe(SIM.columns.devTickets);
+    expect(
+      development?.columns.find((column) => column.id === SIM.columns.devTickets)?.partnerColumnId,
+    ).toBe(SIM.columns.ticketDevelopment);
+  });
+  it('pages through the Tickets board until it reaches tickets older than the time given', async () => {
+    const sim = new MondaySimulator();
+    sim.pageSize = 2;
+    for (let n = 0; n < 7; n += 1)
+      sim.addItem({
+        id: String(500 + n),
+        boardId: SIM.ticketsBoard,
+        createdAt: new Date(T0.getTime() + (n - 2) * 60_000).toISOString(),
+      });
+    const found = await adapterOn(sim).candidates(conn, T0);
+    expect(found.map((ticket) => ticket.id)).toEqual(['503', '504', '505', '506']);
+    expect(sim.requests.map((request) => request.operation)).toEqual([
+      'RogoCandidates',
+      'RogoCandidatesNext',
+      'RogoCandidatesNext',
+    ]);
+  });
+
+  it('reads all ticket levels and writes only the mapped Detail with the name', async () => {
+    const sim = new MondaySimulator();
+    sim.boards
+      .get(SIM.ticketsBoard)
+      ?.columns.push({ id: 'other', title: 'Other', type: 'long_text', labels: [] });
+    sim.addItem({
+      id: '501',
+      boardId: SIM.ticketsBoard,
+      values: { other: 'Untouched', [SIM.columns.ticketDetail]: 'Existing' },
+    });
+    const port = adapterOn(sim);
+    await port.candidates(conn, T0);
+    expect(sim.requests[0]?.query).toContain('hierarchy_scope_config:"allItems"');
+    expect((await port.ticket(conn, '501'))?.description).toBe('Existing');
+    await port.setTicketText(conn, '501', { name: 'Short', detail: 'Original' }, 'text');
+    expect(sim.requests.filter((r) => r.query.startsWith('mutation'))).toMatchObject([
+      { operation: 'RogoSetValues', headers: { 'idempotency-key': 'text' } },
+    ]);
+    expect(sim.items.get('501')).toMatchObject({
+      name: 'Short',
+      values: { other: 'Untouched', [SIM.columns.ticketDetail]: { text: 'Original' } },
+    });
+  });
+  it('creates only in the configured group or under a top-level Development item', async () => {
+    const sim = new MondaySimulator();
+    sim.pageSize = 1;
+    const port = adapterOn(sim);
+    const draft = {
+      name: 'Request',
+      ownerId: '42',
+      moduleItemId: '805',
+      type: null,
+      status: 'Not Started',
+      productItemId: '806',
+      description: 'Implement',
+    };
+    sim.addItem({ id: '501', boardId: SIM.ticketsBoard });
+    await expect(port.createSubitem(conn, '501', draft, 'foreign')).rejects.toThrow();
+    const { id } = await port.createItem(conn, draft, 'new', 'top');
+    const child = await port.createSubitem(conn, id, draft, 'child');
+    await expect(port.createSubitem(conn, child.id, draft, 'deep')).rejects.toThrow();
+    for (const item of [id, child.id]) {
+      expect(sim.textOf(item, SIM.columns.devDescription)).toBe('Implement');
+      expect(sim.textOf(item, SIM.columns.devStatus)).toBe('Not Started');
+      expect(sim.linkedOf(item, SIM.columns.devProduct)).toEqual(['806']);
+    }
+    expect((await port.itemsCreatedSince(conn, 'new', new Date(0))).map((item) => item.id)).toEqual(
+      [id],
+    );
+    const mutations = sim.requests.filter((r) => r.query.startsWith('mutation'));
+    expect(mutations.map((r) => r.operation)).toEqual(['RogoCreateItem', 'RogoCreateSubitem']);
+    for (const r of mutations) {
+      expect(r.query).toContain('create_labels_if_missing: false');
+      expect(r.query).not.toMatch(/move_|delete_|archive_/);
+    }
+  });
+  it('pages through the Development board', async () => {
+    const sim = new MondaySimulator();
+    sim.pageSize = 2;
+    for (let n = 0; n < 5; n += 1)
+      sim.addItem({ id: String(600 + n), boardId: SIM.developmentBoard });
+    expect(await adapterOn(sim).openDevItems(conn)).toHaveLength(5);
+    expect(sim.requests).toHaveLength(3);
+  });
+
+  it('retries once after the seconds a complexity or rate-limit error names', async () => {
+    const sim = new MondaySimulator();
+    const sleeps: number[] = [];
+    sim.replyNext(
+      Response.json({
+        errors: [
+          {
+            message: 'Complexity budget exhausted',
+            extensions: { code: 'COMPLEXITY_BUDGET_EXHAUSTED', retry_in_seconds: 7 },
+          },
+        ],
+      }),
+    );
+    expect(await adapterOn(sim, sleeps).me(conn)).toEqual({ id: SIM.meId });
+    expect(sleeps).toEqual([7000]);
+    expect(sim.requests).toHaveLength(2);
+  });
+
+  it('retries once after a 429 and then gives up as rate limited', async () => {
+    const sim = new MondaySimulator();
+    const sleeps: number[] = [];
+    sim.replyNext(limited, limited);
+    await expect(adapterOn(sim, sleeps).me(conn)).rejects.toMatchObject({
+      category: 'rate_limited',
+    });
+    expect(sleeps).toEqual([3000]);
+    expect(sim.requests).toHaveLength(2);
+  });
+
+  it('rejects an unknown label without trying to create one', async () => {
+    const sim = new MondaySimulator();
+    sim.replyNext(Response.json({ errors: [{ extensions: { code: 'ColumnValueException' } }] }));
+    await expect(
+      adapterOn(sim).setColumns(conn, '501', { on: 'ticket', status: 'Unknown' }, 'status'),
+    ).rejects.toMatchObject({ category: 'rejected_value' });
+  });
+  it('can inspect an uncertain create after expiry without reissuing it', async () => {
+    const sim = new MondaySimulator();
+    sim.now = () => T0;
+    const port = adapterOn(sim);
+    sim.addItem({ id: '711', boardId: SIM.developmentBoard });
+    sim.loseNextResponse();
+    await expect(
+      port.createSubitem(
+        conn,
+        '711',
+        { name: 'Submit', ownerId: '42', moduleItemId: '805', type: 'Bug' },
+        'sub',
+      ),
+    ).rejects.toMatchObject({ category: 'unavailable' });
+    sim.now = () => new Date(T0.getTime() + 31 * 60_000);
+    expect(await port.subitemsOf(conn, '711', T0)).toHaveLength(1);
+    expect(sim.requests.map((r) => r.operation)).toEqual([
+      'RogoItemDetails',
+      'RogoCreateSubitem',
+      'RogoSubitems',
+    ]);
+  });
+  it('answers a GraphQL error as refused, naming its code and never its message', async () => {
+    const sim = new MondaySimulator();
+    sim.replyNext(
+      Response.json({
+        errors: [
+          {
+            message: 'Item "Ada’s payroll export" not found',
+            extensions: { code: 'ResourceNotFoundException' },
+          },
+        ],
+      }),
+    );
+    const error = await adapterOn(sim)
+      .me(conn)
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      category: 'refused',
+      message: 'Monday refused the request (ResourceNotFoundException).',
+    });
+  });
+
+  it('answers a reply it cannot read as invalid, and a refused token as refused', async () => {
+    const sim = new MondaySimulator();
+    sim.replyNext(
+      Response.json({ data: { me: { name: 'no id' } } }),
+      new Response('<html>', { status: 200 }),
+      new Response('{}', { status: 401 }),
+      new Response('{}', { status: 502 }),
+    );
+    const port = adapterOn(sim);
+    await expect(port.me(conn)).rejects.toMatchObject({ category: 'invalid_reply' });
+    await expect(port.me(conn)).rejects.toMatchObject({ category: 'invalid_reply' });
+    await expect(port.me(conn)).rejects.toMatchObject({ category: 'refused' });
+    await expect(port.me(conn)).rejects.toMatchObject({ category: 'unavailable' });
+  });
+
+  it('aborts the request when Monday does not answer in time', async () => {
+    const sim = new MondaySimulator();
+    sim.replyNext(never);
+    await expect(adapterOn(sim, [], 5).me(conn)).rejects.toMatchObject({ category: 'timeout' });
+    expect(sim.requests[0]?.aborted()).toBe(true);
+  });
+
+  it('refuses with no key, and a token sealed with another key, and says which connection', async () => {
+    const refused: unknown[] = [];
+    const keyless = new MondayTicketBoards({
+      secrets: null,
+      fetch: new MondaySimulator().fetch,
+      refused: (fields) => refused.push(fields),
+    });
+    await expect(keyless.me(conn)).rejects.toMatchObject({ category: 'no_token' });
+    const rekeyed = new MondayTicketBoards({
+      secrets: new SecretBox('another connector key'),
+      fetch: new MondaySimulator().fetch,
+      refused: (fields) => refused.push(fields),
+    });
+    await expect(rekeyed.me(conn)).rejects.toMatchObject({ category: 'no_token' });
+    expect(refused).toEqual([
+      { connectionId: 'conn-1', category: 'no_token' },
+      { connectionId: 'conn-1', category: 'no_token' },
+    ]);
+  });
+});
+
+it('reads an operation marker older than the newest hundred updates', async () => {
+  const sim = new MondaySimulator();
+  sim.addItem({ id: '501', boardId: SIM.ticketsBoard });
+  sim.addUpdate('501', { creatorId: SIM.meId, text: 'Reason [rogo:first]', at: T0 });
+  for (let i = 1; i <= 100; i += 1)
+    sim.addUpdate('501', { creatorId: '1', text: 'Reply', at: new Date(T0.getTime() + i) });
+  const updates = await adapterOn(sim).updatesSince(connOf(SIM.columns), '501', new Date(0));
+  expect(updates).toHaveLength(101);
+  expect(updates[0]?.marker).toBe('first');
+});

@@ -10,6 +10,7 @@
 import type {
   CrStatus,
   InFlightState,
+  OBLIGATION_STAGES,
   RequestKind,
   SubmitAssessmentInput,
 } from '@rogo/api-schemas';
@@ -96,6 +97,8 @@ export interface CreatedChangeRequest {
   created: boolean;
 }
 
+export type ChangeRequestStage = (typeof OBLIGATION_STAGES)[number];
+
 export interface ChangeRequestSummary {
   // Null when the CR has no durable state projection: then `unreadable` says why.
   projection: { generation: number; seq: number; updatedAt: string } | null;
@@ -115,6 +118,11 @@ export interface ChangeRequestSummary {
   // (_plans/initiatives-and-epics/detailed-design-stage3.md, 6a): a draft's is
   // `queued`; null once it failed or was cancelled.
   state: InFlightState | null;
+  // The stage of the activity it is at, from the levels' one declaration
+  // (`stageOfActivity`): `architect`, `design` (the detailed design and the
+  // plan) or `code` (the developer and its reviews); null where it is at no
+  // level's doer or reviewer (intake, the closer), at no activity, or unreadable.
+  stage: ChangeRequestStage | null;
   // A person has to act: `state === 'yours'`. A closed CR with a leftover
   // pending ticket is not waiting.
   waitingForYou: boolean;

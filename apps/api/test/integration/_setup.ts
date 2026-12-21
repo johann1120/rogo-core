@@ -134,6 +134,7 @@ import { productAskStarts } from '../../src/product/core/assist-starts/subjects.
 import { getFeatureLinkStore } from '../../src/product/core/ports/FeatureLinkStore.port.js';
 import { productCode } from '../../src/product/core/site/code-guide.js';
 import { productSubjectResolvers } from '../../src/product/core/subject-customers.js';
+import { fileProposedWork } from '../../src/product/core/work/file-proposed-work.js';
 import {
   registerProductActExecutors,
   registerProductToolset,
@@ -208,6 +209,7 @@ import {
   TestRedoRequests,
   TestStepComments,
 } from '../_helpers/store-records.js';
+import { resetTestTicketBoards, testTicketBoards } from '../_helpers/ticket-boards.js';
 // Integration test harness — boots the real Express app with every port
 // registered to its in-memory fake. No Postgres, no Redis, no Docker.
 
@@ -1057,6 +1059,7 @@ export const siteDocuments = { renderer: new FakeDocumentRenderer() };
 
 export interface TestHarness {
   product: ReturnType<typeof testProduct>;
+  tickets: ReturnType<typeof testTicketBoards>;
   // A listening http.Server, NOT the Express app. See buildTestApp.
   app: Server;
   store: InMemoryStore;
@@ -1598,6 +1601,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     new WorkItemProposalsService({
       store: proposals,
       linkOf: (id) => `http://web.test/work-item-proposals/${id}`,
+      fileWork: fileProposedWork,
     }),
   );
   const approvals = new InMemoryApprovalRequests();
@@ -1883,6 +1887,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     },
     settings,
   );
+  const tickets = testTicketBoards(orgDirectory, systems);
 
   // The settings page saves the switch through the Dispatcher, as the api wires it.
   settings.registerWriter(DISPATCH_ACTS.key, {
@@ -1979,6 +1984,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     app,
     store,
     product,
+    tickets,
     functionalAreaLists,
     agentSessions,
     flightRecorder,
@@ -2083,6 +2089,7 @@ const seedDirs: string[] = [];
 export function resetAllPorts(): void {
   resetCompletionWorkspaceFactory();
   resetTestProduct();
+  resetTestTicketBoards();
   resetPersonPreferences();
   resetOrgWrites();
   resetOrgSetup();

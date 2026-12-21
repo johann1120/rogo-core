@@ -33,6 +33,9 @@ export interface WorkItemProposal {
   note: string | null;
   // The project the accept filed it in.
   projectId: string | null;
+  // Set on a proposal that is filed as a work item when accepted, never captured as an idea: the
+  // project it is filed in unless the person picks another. Null on every other proposal.
+  fileInProjectId: string | null;
   workItemId: string | null;
   workItemRef: string | null;
   // An accept whose filing failed: why (failures-always-visible 1.4). Cleared
@@ -68,6 +71,7 @@ export interface ProposeInput {
   key: string;
   proposedBy?: string;
   changeRequestId?: string;
+  fileInProjectId?: string;
 }
 
 // An accept or a File it: the work item it filed, or why the filing did not finish.
@@ -110,8 +114,10 @@ export interface WorkItemProposals {
   // A caller's proposal in its customer, or an operations System's proposals customer. A
   // pending key returns that proposal and an accepted one returns it with its work item; a declined
   // key is refused DECLINED. The draft is checked as the form's input is, project aside:
-  // `WorkItemProblemsError`.
+  // `WorkItemProblemsError`, also for a `fileInProjectId` that is not one of the customer's.
   propose(caller: ToolCaller, input: ProposeInput): Promise<LinkedProposal>;
+  // The caller's own proposal under a key, in any status; null when it proposed none.
+  byKey(caller: ToolCaller, key: string): Promise<LinkedProposal | null>;
   // The caller's own, newest first; a person's list stays within the selected customer.
   listFor(
     caller: ToolCaller,
@@ -133,7 +139,8 @@ export interface WorkItemProposals {
   ofWorkItem(customerId: string, workItemId: string): Promise<ListedProposal | null>;
   // The customer a proposal belongs to; null when there is none with the id.
   customerOf(id: string): Promise<string | null>;
-  // Files the draft as the person, in the project given or the change request's. A problem with
+  // Files the draft as the person, in the project given, else the proposal's `fileInProjectId`,
+  // else the change request's. A problem with
   // the work item answers `WorkItemProblemsError` and leaves it pending; a filing that fails after
   // the accept is written leaves it accepted with no work item (`filingError`).
   accept(

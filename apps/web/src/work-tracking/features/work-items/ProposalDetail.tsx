@@ -11,8 +11,8 @@
 // - the rest of the draft as it would be filed, in the form's order
 // - what a person may do with it:
 //   - pending: Accept — straight away when its change request gives the project, otherwise after
-//     picking one (and after picking one when the api says the change request gives none) — or
-//     Decline, with a note if they like
+//     picking one (and after picking one when the api says the change request gives none), the
+//     project the proposal names already picked — or Decline, with a note if they like
 //   - accepted with no work item (its filing did not finish): File it
 //   - accepted and filed: a link that opens the work item in the pane
 //   - declined: Reconsider, which puts it back to pending
@@ -315,8 +315,15 @@ function Actions({
         size="sm"
         disabled={entry.busy}
         onClick={() => {
-          if (proposal.changeRequestId === null) workspace.editEntry(id, { mode: 'accepting' });
-          else accept();
+          if (proposal.changeRequestId !== null) {
+            accept();
+            return;
+          }
+          workspace.editEntry(id, {
+            mode: 'accepting',
+            ...(entry.projectId === '' &&
+              proposal.fileInProjectId !== undefined && { projectId: proposal.fileInProjectId }),
+          });
         }}
       >
         Accept

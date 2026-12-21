@@ -9,5 +9,6 @@ export {
   subjectKindSchema,
   subjectRefSchema as productSubjectRefSchema,
 } from './subject.js';
+export * from './ticket-triage.js';
 export * from './tools.js';
 export * from './work.js';

@@ -15,6 +15,7 @@ import type { Logger } from 'pino';
 import type { WorkflowEvent } from '../../../change-requests/core/domain/workflow.js';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { shortDigest } from '../../../shared/core/domain/content-digest.js';
+import type { SecretBox } from '../../../shared/core/domain/secrets.js';
 import {
   type Delivery,
   type DueDelivery,
@@ -32,7 +33,7 @@ import {
 } from './domain.js';
 import type { BotHookStore } from './ports/BotHookStore.port.js';
 import type { PastEvents } from './ports/PastEvents.port.js';
-import { newHookSecret, type SecretBox } from './secrets.js';
+import { newHookSecret } from './secrets.js';
 
 export type HookRefusal = 'NOT_FOUND' | 'SYSTEM_INACTIVE' | 'BUILT_IN' | 'BAD_URL';
 

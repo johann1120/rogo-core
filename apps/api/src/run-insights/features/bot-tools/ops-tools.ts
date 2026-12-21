@@ -960,6 +960,12 @@ export const OPS_TOOL_META: Record<OpsToolName, ToolMeta> = {
   site_person_invite: OPERATOR_ACT,
   site_person_remove: OPERATOR_ACT,
   site_person_email: OPERATOR_ACT,
+  ticket_board_connect: OPERATOR_ACT,
+  ticket_board_show: OPERATOR_READ,
+  ticket_board_discover: OPERATOR_READ,
+  ticket_board_map: OPERATOR_ACT,
+  ticket_board_preview: OPERATOR_READ,
+  ticket_board_run: OPERATOR_ACT,
   assignments_effective: READ,
   // The bench (post-deploy-bench 3.3): an editor's and an operations System's, never mounted in a
   // conversation — its start and cancel are card-less acts, run after the editor asks.

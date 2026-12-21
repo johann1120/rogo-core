@@ -7,7 +7,7 @@
 // - `change-requests/infrastructure/seeds/SourceFingerprints.ts` `hashPaths`: one running sha256
 //   fed each file's bytes as it is read; `sha256` takes one whole input, and the tree is not
 //   gathered into memory to make one.
-// - `run-insights/core/bot-hooks/secrets.ts` `SecretBox`: the raw 32-byte digest is the AES key,
+// - `shared/core/domain/secrets.ts` `SecretBox`: the raw 32-byte digest is the AES key,
 //   not a hex digest.
 // - `platform/features/mcp/editor/{token,file-store}.ts`: the editor bridge imports only its own
 //   folder, `@rogo/api-schemas`, the MCP SDK and node built-ins (.dependency-cruiser.cjs,

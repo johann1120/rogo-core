@@ -52,6 +52,11 @@ export const CONVERSATIONS_GROUP = 'rogo-conversations';
 // A person's step-ins (_plans/mvp-rework/04-join-any-session.md): a change request's move ends a
 // stopped step-in it left behind. Created at `$`.
 export const STEP_IN_ENDS_GROUP = 'rogo-step-in-ends';
+// The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): a decided proposal and a
+// change request's move on the CR stream, every work-item write on the work signals' stream.
+// Created at `$`: what happened before they existed is the triage pass's reconciliation.
+export const TICKET_STATUS_EVENTS_GROUP = 'rogo-ticket-status-events';
+export const TICKET_STATUS_GROUP = 'rogo-ticket-status';
 
 // `$`: a group sees what is published after it exists; `0`: the stream from its start.
 const GROUPS: readonly (readonly [stream: string, group: string, startId?: '$' | '0'])[] = [
@@ -71,6 +76,8 @@ const GROUPS: readonly (readonly [stream: string, group: string, startId?: '$' |
   [EVENTS_STREAM, WORK_SIGNAL_EVENTS_GROUP],
   [WORK_SIGNALS_STREAM, CONVERSATIONS_GROUP],
   [EVENTS_STREAM, STEP_IN_ENDS_GROUP],
+  [EVENTS_STREAM, TICKET_STATUS_EVENTS_GROUP],
+  [WORK_SIGNALS_STREAM, TICKET_STATUS_GROUP],
 ];
 
 export async function setupConsumerGroups(redis: Redis): Promise<void> {

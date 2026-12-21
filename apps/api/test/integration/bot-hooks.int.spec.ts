@@ -28,8 +28,8 @@ import {
 } from '../../src/run-insights/core/bot-hooks/Dispatcher.js';
 import { InMemoryBotHookStore } from '../../src/run-insights/core/bot-hooks/ports/__fakes__/InMemoryBotHookStore.js';
 import type { PastEvent } from '../../src/run-insights/core/bot-hooks/ports/PastEvents.port.js';
-import { SecretBox } from '../../src/run-insights/core/bot-hooks/secrets.js';
 import { HttpHookSender } from '../../src/run-insights/infrastructure/events/bot-hooks/HttpHookSender.js';
+import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
 
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';

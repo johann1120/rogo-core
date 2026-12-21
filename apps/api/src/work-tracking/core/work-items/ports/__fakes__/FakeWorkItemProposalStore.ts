@@ -64,6 +64,7 @@ export class FakeWorkItemProposalStore implements WorkItemProposalStore {
       decidedAt: null,
       note: null,
       projectId: null,
+      fileInProjectId: proposal.fileInProjectId ?? null,
       workItemId: null,
       workItemRef: null,
       filingError: null,

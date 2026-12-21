@@ -124,6 +124,10 @@ Answer these from the file, not from inspecting the box or the code.
   creation retries, activity and Ask tools) — read `_rogo/architecture/product.md`. Products and
   projects remain organization's; Product reads them through `OrgDirectory` and writes projects
   only through `OrgWrites`, never frozen org CRUD.
+- For **ticket triage** (a customer's Monday Tickets and Development boards: the pass, the
+  columns Rogo writes, connecting a board pair, `triageFrom`, the proposal a person accepts and the
+  Development status mirror) — read `_docs/features/ticket-triage.md`; its rules are
+  `_rogo/architecture/product.md` → "Ticket boards".
 - For **the base conversation every chat is built on** (purposes, the one inbound path, hold and
   flush, re-open, the live state) — read `_rogo/architecture/conversations.md`.
 - For **what a code harness is** (Claude Code, dsh, the next one) — its five parts,

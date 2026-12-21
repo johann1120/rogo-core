@@ -23,6 +23,7 @@ import { assertSettingsConsistent, indexSettings } from './list.js';
 import * as observability from './observability.js';
 import * as planning from './planning.js';
 import * as productSubjects from './product-subjects.js';
+import * as productTickets from './product-tickets.js';
 import * as reviewAndShip from './review-and-ship.js';
 import * as runAnalysis from './run-analysis.js';
 import * as runAudit from './run-audit.js';
@@ -39,6 +40,7 @@ const DECLARATION_FILES: readonly Readonly<Record<string, TunableSetting>>[] = [
   dispatcher,
   planning,
   productSubjects,
+  productTickets,
   reviewAndShip,
   // The env variables of 6.2 (1.6): each stays a layer under a database override.
   agentApprovals,

@@ -17,6 +17,7 @@ import { getOrgDirectory } from '../../core/ports/OrgDirectory.port.js';
 import { getOrgSetup } from '../../core/ports/OrgSetup.port.js';
 import { getSiteStore } from '../../core/ports/SiteStore.port.js';
 import { siteAdmin } from './site-refusals.js';
+import { TICKET_BOARD_TOOLS } from './ticket-board-tools.js';
 
 async function customersAll() {
   const directory = getOrgDirectory();
@@ -63,6 +64,7 @@ async function siteList(): Promise<unknown> {
 }
 
 export const OPERATOR_TOOLS: OperatorTools = {
+  ...TICKET_BOARD_TOOLS,
   org_list: {
     description:
       'Every client, its customers and their products, with ids: the ids client_create, customer_create, product_create, site_register and site_person_invite take.',

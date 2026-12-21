@@ -955,6 +955,13 @@ import {
 } from '../platform/core/domain/settings/intake.js';
 import { FLIGHT_RECORDER_BUFFER } from '../platform/core/domain/settings/observability.js';
 import { PRODUCT_AREA_SYNC_DEPTH } from '../platform/core/domain/settings/product-subjects.js';
+import {
+  PRODUCT_TICKETS_ENABLED,
+  PRODUCT_TICKETS_INTERVAL_MS,
+  PRODUCT_TICKETS_MAX_NEW_ITEMS_PER_DAY,
+  PRODUCT_TICKETS_REMINDER_DAYS,
+  PRODUCT_TICKETS_SUMMARY_MAX_LENGTH,
+} from '../platform/core/domain/settings/product-tickets.js';
 import { BASE_CONFLICT_PROPOSE_MS } from '../platform/core/domain/settings/review-and-ship.js';
 import {
   RUN_ANALYSIS_FAILURE_MAXIMUM_ATTEMPTS,
@@ -1120,6 +1127,16 @@ import {
   getSimilarRequestJudge,
   registerSimilarRequestJudge,
 } from '../product/core/ports/SimilarRequestJudge.port.js';
+import { registerTicketBoardAdmin } from '../product/core/ports/TicketBoardAdmin.port.js';
+import {
+  getTicketBoardConnections,
+  registerTicketBoardConnections,
+} from '../product/core/ports/TicketBoardConnections.port.js';
+import { registerTicketBoardControls } from '../product/core/ports/TicketBoardControls.port.js';
+import { registerTicketBoards } from '../product/core/ports/TicketBoards.port.js';
+import { registerTicketTriageJudge } from '../product/core/ports/TicketTriageJudge.port.js';
+import { registerTicketTriageStore } from '../product/core/ports/TicketTriageStore.port.js';
+import { registerTicketWork } from '../product/core/ports/TicketWork.port.js';
 import { productCode } from '../product/core/site/code-guide.js';
 import { registerSiteEvents, SiteEvents } from '../product/core/site/site-events.js';
 import {
@@ -1154,6 +1171,11 @@ import {
 } from '../product/core/subjects/ProductReadService.js';
 import { subjectKinds } from '../product/core/subjects/SubjectKinds.js';
 import { registerSubjectService, SubjectService } from '../product/core/subjects/SubjectService.js';
+import { TicketBoardAdminService } from '../product/core/tickets/TicketBoardAdminService.js';
+import { TicketStatusMirror } from '../product/core/tickets/TicketStatusMirror.js';
+import { TicketTriagePreview } from '../product/core/tickets/TicketTriagePreview.js';
+import { TicketTriageService } from '../product/core/tickets/TicketTriageService.js';
+import { fileProposedWork } from '../product/core/work/file-proposed-work.js';
 import {
   PlanFilingService,
   registerPlanFilingService,
@@ -1182,16 +1204,22 @@ import { PrismaNoteStore } from '../product/infrastructure/data/prisma/PrismaNot
 import { PrismaPlanCheckStore } from '../product/infrastructure/data/prisma/PrismaPlanCheckStore.js';
 import { PrismaPlanFilingStore } from '../product/infrastructure/data/prisma/PrismaPlanFilingStore.js';
 import { PrismaProductReceipts } from '../product/infrastructure/data/prisma/PrismaProductReceipts.js';
+import { PrismaTicketBoardConnections } from '../product/infrastructure/data/prisma/PrismaTicketBoardConnections.js';
+import { PrismaTicketPreviews } from '../product/infrastructure/data/prisma/PrismaTicketPreviews.js';
+import { PrismaTicketTriageStore } from '../product/infrastructure/data/prisma/PrismaTicketTriageStore.js';
+import { PrismaTicketWorkLinks } from '../product/infrastructure/data/prisma/PrismaTicketWorkLinks.js';
 import { AskPlanFitJudge } from '../product/infrastructure/models/AskPlanFitJudge.js';
 import { AskSimilarRequestJudge } from '../product/infrastructure/models/AskSimilarRequestJudge.js';
+import { AskTicketTriageJudge } from '../product/infrastructure/models/AskTicketTriageJudge.js';
+import { MondayTicketBoards } from '../product/infrastructure/monday/MondayTicketBoards.js';
 import { startAreaSynchronization } from '../product/infrastructure/sweeps/startAreaSynchronization.js';
+import { startTicketTriage } from '../product/infrastructure/sweeps/startTicketTriage.js';
 import { registerBenchRuns } from '../run-insights/core/bench/runs/bench-runs.js';
 import { BotHooks, registerBotHooks } from '../run-insights/core/bot-hooks/BotHooks.js';
 import {
   BotHookDispatcher,
   registerBotHookDispatcher,
 } from '../run-insights/core/bot-hooks/Dispatcher.js';
-import { SecretBox } from '../run-insights/core/bot-hooks/secrets.js';
 import {
   ImprovementSuggestionService,
   registerImprovementSuggestionService,
@@ -1300,6 +1328,7 @@ import { TemporalHistorySource } from '../run-insights/infrastructure/temporal/r
 import { absentOn } from '../shared/core/domain/absent-on.js';
 import { currentPlaces } from '../shared/core/domain/access-scope.js';
 import { readRepoGitSettings } from '../shared/core/domain/repo-git-settings.js';
+import { SecretBox } from '../shared/core/domain/secrets.js';
 import { composeClonePath } from '../shared/core/domain/slug.js';
 import type { Agent as AgentRow } from '../shared/core/domain/types.js';
 import { getNextActions, registerNextActions } from '../shared/core/next-actions/index.js';
@@ -1513,6 +1542,8 @@ import {
 import { nextActionsService } from './next-action-subjects.js';
 import { runToolTable } from './run-tools.js';
 import { type ProcessDiagnostics, wireRuntimeDiagnostics } from './runtime-diagnostics.js';
+import { TicketStatusConsumer } from './ticket-status-consumer.js';
+import { ComposedTicketWork } from './ticket-work.js';
 
 // What `wireSharedPorts()` hands back: the raw handles the process must close
 // on shutdown. Both processes (api, worker) get one.
@@ -1552,6 +1583,10 @@ export interface SettingsHandles {
 export interface ApiHandles {
   productAttachments: { start(): () => void };
   productAreaSynchronization: { start(): () => void };
+  productTicketTriage: { start(): () => void };
+  // The ticket boards' status mirror (_plans/monday-ticket-triage.md, 4.3): the consumer the boot
+  // path hands `startConsumers`.
+  productTicketStatus: { consumer: TicketStatusConsumer };
   // Run records (_plans/cr-retro/run-analysis-service.md, phase 4): the
   // consumer the boot path hands `startConsumers`, and the sweeper it starts.
   runRecording: RunRecording;
@@ -2366,6 +2401,7 @@ export async function wireSharedPorts(
     new WorkItemProposalsService({
       store: new PrismaWorkItemProposalStore(prisma),
       captureIdea: (input) => captureProductIdea({ ...input, fileIds: [] }),
+      fileWork: fileProposedWork,
       capturedIdea: async (customerId, opId) => {
         const [created, described] = await Promise.all([
           getProductReceipts().get(customerId, opId),
@@ -3807,6 +3843,7 @@ export function wireApiPorts({
   // turns every verified token's subject into an actor with.
   const systemStore = new PrismaSystemStore(prisma);
   registerSystemStore(systemStore);
+  const ticketBoards = wireTicketBoards(prisma, systemStore);
   const people = new PrismaPeopleStore(prisma);
   registerPeopleStore(people);
   const sites = wireSites(prisma, people);
@@ -4164,6 +4201,19 @@ export function wireApiPorts({
   return {
     productAreaSynchronization: {
       start: () => startAreaSynchronization(getAreaSynchronizationService()),
+    },
+    productTicketStatus: { consumer: ticketBoards.statusConsumer },
+    productTicketTriage: {
+      start: () =>
+        startTicketTriage({
+          service: ticketBoards.triage,
+          connections: getTicketBoardConnections(),
+          leases: new PrismaSweepLeases(prisma),
+          holder: `${env.HOSTNAME}:${String(process.pid)}:${randomUUID().slice(0, 8)}`,
+          enabled: () => getSettings().get(PRODUCT_TICKETS_ENABLED),
+          intervalMs: (customerId) =>
+            getSettings().get(PRODUCT_TICKETS_INTERVAL_MS, { level: 'customer', id: customerId }),
+        }),
     },
     productAttachments: {
       start: () =>
@@ -4781,6 +4831,101 @@ function wireTargetChat(
 // Bot hooks (_plans/cr-retro/improvement-bot.md, phase 2): the store, the fold the consumer runs,
 // a person's hooks, and the dispatcher's timer. Secrets are sealed with BOT_HOOKS_SECRET_KEY, or a
 // key derived from HEALTH_TOKEN where it is unset.
+interface TicketBoardWiring {
+  readonly triage: TicketTriageService;
+  readonly statusConsumer: TicketStatusConsumer;
+}
+
+const maxNewItemsPerDay = (customerId: string) =>
+  getSettings().get(PRODUCT_TICKETS_MAX_NEW_ITEMS_PER_DAY, { level: 'customer', id: customerId });
+
+function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBoardWiring {
+  const secrets =
+    env.CONNECTOR_SECRET_KEY === undefined ? null : new SecretBox(env.CONNECTOR_SECRET_KEY);
+  const boards = new MondayTicketBoards({
+    secrets,
+    refused: (fields) => {
+      getLogger().warn(fields, 'product.tickets.board_refused');
+    },
+  });
+  registerTicketBoards(boards);
+  const connections = new PrismaTicketBoardConnections(prisma);
+  registerTicketBoardConnections(connections);
+  const work = new ComposedTicketWork({
+    systemOf: async (systemId) => {
+      const [system] = await systems.byIds([systemId]);
+      return system ?? null;
+    },
+    workItemLink: (displayNumber) => {
+      const link = new URL('/work-items', env.WEB_ORIGIN);
+      link.searchParams.set('item', displayNumber);
+      return link.toString();
+    },
+  });
+  registerTicketWork(work);
+  const store = new PrismaTicketTriageStore(prisma);
+  registerTicketTriageStore(store);
+  const judge = new AskTicketTriageJudge({
+    promptRoot: env.PROMPT_ROOT,
+    areas: getRepositoryFunctionalAreas(),
+  });
+  registerTicketTriageJudge(judge);
+  const scope = { directory: getOrgDirectory(), work };
+  registerTicketBoardAdmin(new TicketBoardAdminService({ connections, boards, secrets, scope }));
+  const links = new PrismaTicketWorkLinks(prisma);
+  const mirror = new TicketStatusMirror({
+    connections,
+    boards,
+    links,
+    work,
+    scope,
+    maxNewItemsPerDay,
+    cursors: new PrismaSweepCursors(prisma),
+    report: (connectionId, workItemId, reason) => {
+      getLogger().warn({ connectionId, workItemId, reason }, 'product.tickets.direct_work');
+    },
+  });
+  const statusConsumer = new TicketStatusConsumer({
+    mirror,
+    enabled: () => getSettings().get(PRODUCT_TICKETS_ENABLED),
+    workItemOfChangeRequest: async (changeRequestId) => {
+      const linked = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+      return linked.get(changeRequestId)?.id ?? null;
+    },
+    logger: getLogger(),
+  });
+  const triage = new TicketTriageService({
+    links,
+    maxNewItemsPerDay,
+    connections,
+    boards,
+    store,
+    judge,
+    work,
+    mirror,
+    scope,
+    summaryMaxLength: (customerId) =>
+      getSettings().get(PRODUCT_TICKETS_SUMMARY_MAX_LENGTH, { level: 'customer', id: customerId }),
+    reminderDays: (customerId) =>
+      getSettings().get(PRODUCT_TICKETS_REMINDER_DAYS, { level: 'customer', id: customerId }),
+    log: (entry) => {
+      const log = getLogger();
+      if (entry.outcome === 'failed' || entry.outcome === 'refused')
+        log.warn(entry, 'product.tickets.triage');
+      else log.info(entry, 'product.tickets.triage');
+    },
+  });
+  registerTicketBoardControls(
+    new TicketTriagePreview(
+      triage.deps,
+      mirror,
+      new PrismaTicketPreviews(prisma),
+      new PrismaSweepLeases(prisma),
+    ),
+  );
+  return { triage, statusConsumer };
+}
+
 function wireBotHooks(prisma: PrismaClient, systems: ISystemStore, boot: BootValues): BotHooking {
   const log = getLogger();
   const store = new PrismaBotHookStore(prisma, new PrismaSweepLeases(prisma));

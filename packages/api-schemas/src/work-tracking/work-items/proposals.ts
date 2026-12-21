@@ -129,6 +129,9 @@ export const capturedProposalIdeaSchema = z.object({ id: z.uuid(), title: z.stri
 
 export const workItemProposalSchema = z.object({
   captureAsIdea: z.literal(true).optional(),
+  // A proposal filed as a work item when accepted: the project it is filed in unless the person
+  // picks another.
+  fileInProjectId: z.uuid().optional(),
   idea: capturedProposalIdeaSchema.optional(),
   id: z.uuid(),
   customerId: z.uuid(),

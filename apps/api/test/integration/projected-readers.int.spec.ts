@@ -267,6 +267,27 @@ describe('projection-backed current readers', () => {
       projection: { generation: 0, seq: 1 },
     });
   });
+  it('gateway summaries name the stage of the activity it is at, and none outside a level', async () => {
+    const f = await fixture();
+    const stageAt = async (activityType: string | null) => {
+      const view = await readCrStateView(f.cr.id);
+      if (view === null) throw new Error('missing fixture view');
+      const next = structuredClone(view.state);
+      next.seq += 1;
+      next.position = { ...next.position, activityType };
+      await getCrStateProjection().project(next, 'corr');
+      const [summary] = await harness.changeRequestGateway.summaries([f.cr.id]);
+      return summary?.stage;
+    };
+    const [first] = await harness.changeRequestGateway.summaries([f.cr.id]);
+    expect(first?.stage).toBe('architect');
+    expect(await stageAt('detailed_design')).toBe('design');
+    expect(await stageAt('plan_review_l2')).toBe('design');
+    expect(await stageAt('developer')).toBe('code');
+    expect(await stageAt('code_review_l1')).toBe('code');
+    expect(await stageAt('cr_closer')).toBeNull();
+    expect(await stageAt(null)).toBeNull();
+  });
   it('completed predecessor facts use only the referenced merge record', async () => {
     const f = await fixture();
     const [merge] = await getActivityRecordRepository().insertMany([

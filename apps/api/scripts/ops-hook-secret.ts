@@ -18,7 +18,7 @@ import {
   opsHookSecret,
   opsHookStackOf,
 } from '../prisma/seed-ops-hook.js';
-import { SecretBox } from '../src/run-insights/core/bot-hooks/secrets.js';
+import { SecretBox } from '../src/shared/core/domain/secrets.js';
 
 // CLI script — console output is intentional.
 const out = console;

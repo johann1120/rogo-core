@@ -22,12 +22,13 @@ export type NewProposal = Omit<
   | 'decidedAt'
   | 'note'
   | 'projectId'
+  | 'fileInProjectId'
   | 'workItemId'
   | 'workItemRef'
   | 'filingError'
   | 'createdAt'
   | 'updatedAt'
->;
+> & { fileInProjectId?: string | null };
 
 export interface WorkItemProposalStore {
   // Null when the System has a proposal with the key already.

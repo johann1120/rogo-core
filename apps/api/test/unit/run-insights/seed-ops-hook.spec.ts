@@ -13,7 +13,7 @@ import {
   opsHookStackOf,
   seedOpsHook,
 } from '../../../prisma/seed-ops-hook.js';
-import { SecretBox } from '../../../src/run-insights/core/bot-hooks/secrets.js';
+import { SecretBox } from '../../../src/shared/core/domain/secrets.js';
 
 const OPS_SYSTEM = '00000000-0000-4000-8000-000000000304';
 const HEALTH = 'h'.repeat(64);

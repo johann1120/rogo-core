@@ -49,9 +49,9 @@ import {
 import { isHooked } from '../../src/run-insights/core/bot-hooks/domain.js';
 import { InMemoryBotHookStore } from '../../src/run-insights/core/bot-hooks/ports/__fakes__/InMemoryBotHookStore.js';
 import type { PastEvent } from '../../src/run-insights/core/bot-hooks/ports/PastEvents.port.js';
-import { SecretBox } from '../../src/run-insights/core/bot-hooks/secrets.js';
 import { BotHookConsumer } from '../../src/run-insights/infrastructure/events/bot-hooks/BotHookConsumer.js';
 import { HttpHookSender } from '../../src/run-insights/infrastructure/events/bot-hooks/HttpHookSender.js';
+import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import { getEventPublisher } from '../../src/shared/core/ports/EventPublisher.port.js';
 import { InMemoryWorkSignalSweepLease } from '../../src/work-tracking/core/agent-interface/__fakes__/InMemoryWorkSignalSweepLease.js';
 import { WorkSignals } from '../../src/work-tracking/core/agent-interface/signals.js';

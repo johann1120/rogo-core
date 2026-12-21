@@ -47,6 +47,7 @@ function summary(
     title: `CR ${String(number)}`,
     status,
     state: null,
+    stage: null,
     waitingForYou: false,
     prUrl: null,
     completedAt: status === 'completed' ? iso(number) : null,

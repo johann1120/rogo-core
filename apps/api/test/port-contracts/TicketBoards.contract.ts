@@ -1,0 +1,313 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  type BoardAccess,
+  TicketBoardError,
+  type TicketBoards,
+} from '../../src/product/core/ports/TicketBoards.port.js';
+
+export interface TicketBoardsHarness {
+  port: TicketBoards;
+  conn: BoardAccess;
+
+  token: string;
+  meId: string;
+  seedTicket(ticket: {
+    parentId?: string;
+    parentChecked?: boolean;
+    childCount?: number;
+    id: string;
+    name?: string;
+    description?: string;
+    creatorId?: string;
+    email?: string;
+    fileNames?: string[];
+    status?: string;
+    createdAt: Date;
+  }): void;
+  seedDevItem(item: {
+    parentId?: string;
+    id: string;
+    name?: string;
+    ticketIds?: string[];
+    status?: string;
+  }): void;
+  seedUpdate(itemId: string, update: { authorId: string | null; text: string; at: Date }): void;
+  devItem(id: string): {
+    ownerId: string | null;
+  } | null;
+  loseNextResponse(): void;
+}
+
+const T0 = new Date('2026-12-01T10:00:00.000Z');
+const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+const DRAFT = { name: 'Export fails', moduleItemId: '805', ownerId: '41', type: 'Bug' };
+export function describeTicketBoardsContract(
+  name: string,
+  factory: () => TicketBoardsHarness,
+): void {
+  describe(`TicketBoards contract — ${name}`, () => {
+    it('answers the token’s own user', async () => {
+      const h = factory();
+      expect(await h.port.me(h.conn)).toEqual({ id: h.meId });
+    });
+
+    it('lists only tickets created after the time given whose Status is blank or mapped as untriaged, oldest first', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(-5) });
+      h.seedTicket({ id: '502', createdAt: at(2) });
+      h.seedTicket({ id: '503', createdAt: at(1), status: 'Not Started' });
+      h.seedTicket({ id: '504', createdAt: at(3), status: 'Triaged' });
+      h.seedTicket({ id: '505', createdAt: at(4), status: 'Deferred' });
+      h.seedTicket({ id: '506', createdAt: at(5), status: 'Withdrawn' });
+      expect(await h.port.candidates(h.conn, T0)).toEqual([
+        { id: '503', createdAt: at(1), status: 'Not Started' },
+        { id: '502', createdAt: at(2), status: null },
+      ]);
+    });
+
+    it('reads a ticket’s name, description, creator, reporter fields and file names', async () => {
+      const h = factory();
+      h.seedTicket({
+        id: '501',
+        name: 'Cannot export',
+        description: 'The export stops at 1000 rows.',
+        creatorId: '77',
+        email: 'ada@bank.example',
+        fileNames: ['export.png'],
+        createdAt: at(1),
+      });
+      expect(await h.port.ticket(h.conn, '501')).toEqual({
+        id: '501',
+        name: 'Cannot export',
+        description: 'The export stops at 1000 rows.',
+        parentChecked: false,
+        childCount: 0,
+        severity: null,
+        productItemIds: [],
+        creatorId: '77',
+        reporter: [{ title: 'Reporter email', text: 'ada@bank.example' }],
+        fileNames: ['export.png'],
+        devItemIds: [],
+        moduleItemIds: [],
+        reporterId: null,
+        type: null,
+        status: null,
+
+        createdAt: at(1),
+      });
+      expect(await h.port.ticket(h.conn, '599')).toBeNull();
+    });
+
+    it('lists an item’s updates after a time, each with its author, oldest first', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(1) });
+      h.seedUpdate('501', { authorId: '77', text: 'before', at: at(2) });
+      h.seedUpdate('501', { authorId: h.meId, text: 'a question', at: at(4) });
+      h.seedUpdate('501', { authorId: '77', text: 'an answer', at: at(6) });
+      const updates = await h.port.updatesSince(h.conn, '501', at(3));
+      expect(
+        updates.map(({ authorId, text, createdAt }) => ({ authorId, text, createdAt })),
+      ).toEqual([
+        { authorId: h.meId, text: 'a question', createdAt: at(4) },
+        { authorId: '77', text: 'an answer', createdAt: at(6) },
+      ]);
+    });
+
+    it('creates only one child on repeated calls and exposes no structural changes', async () => {
+      const h = factory();
+      expect(h.port).not.toHaveProperty('moveItem');
+      expect(h.port).not.toHaveProperty('deleteItem');
+      expect(h.port).not.toHaveProperty('ensureColumns');
+      h.seedDevItem({ id: '601' });
+      const create = () => h.port.createSubitem(h.conn, '601', DRAFT, 'create');
+      const first = await create();
+      expect(await create()).toEqual(first);
+      const items = await h.port.openDevItems(h.conn);
+      expect(items).toHaveLength(2);
+      expect(items).toContainEqual(expect.objectContaining({ id: first.id, parentId: '601' }));
+      expect(items).toContainEqual(expect.objectContaining({ id: '601', parentId: null }));
+    });
+    it('returns only leaves at every level, including a child of a grouping ticket', async () => {
+      const h = factory();
+      h.seedTicket({ id: '510', createdAt: at(1), childCount: 1 });
+      h.seedTicket({ id: '511', createdAt: at(2), parentId: '510' });
+      h.seedTicket({ id: '512', createdAt: at(3), parentChecked: true });
+      expect((await h.port.candidates(h.conn, T0)).map((item) => item.id)).toEqual(['511']);
+      expect((await h.port.ticket(h.conn, '510'))?.childCount).toBeGreaterThan(0);
+      expect(await h.port.ticket(h.conn, '512')).toMatchObject({ parentChecked: true });
+    });
+    it('creates once in the group and refuses grandchildren', async () => {
+      const h = factory();
+      const draft = { ...DRAFT, description: 'Fix export', status: 'Queued', productItemId: '31' };
+      const create = () => h.port.createItem(h.conn, draft, 'new', 'top');
+      h.loseNextResponse();
+      await expect(create()).rejects.toMatchObject({ category: 'unavailable' });
+      const { id } = await create();
+      expect(h.devItem(id)?.ownerId).toBe('41');
+      expect(await h.port.itemsCreatedSince(h.conn, 'new', new Date(0))).toEqual([
+        expect.objectContaining({ id }),
+      ]);
+      expect(await h.port.itemsCreatedSince(h.conn, 'other', new Date(0))).toEqual([]);
+      const child = await h.port.createSubitem(h.conn, id, draft, 'child');
+      await expect(h.port.createSubitem(h.conn, child.id, draft, 'grandchild')).rejects.toThrow();
+      expect(await h.port.openDevItems(h.conn)).toHaveLength(2);
+      expect(await h.port.itemStatuses(h.conn, [id, child.id])).toEqual(
+        new Map([
+          [id, 'Queued'],
+          [child.id, 'Queued'],
+        ]),
+      );
+    });
+    it('writes name and Detail together and reads Product and Severity', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(1) });
+      const text = { name: 'Short', detail: 'Original text' };
+      await h.port.setTicketText(h.conn, '501', text, 'summary');
+      await h.port.setTicketText(h.conn, '501', text, 'summary');
+      await h.port.setColumns(
+        h.conn,
+        '501',
+        { on: 'ticket', severity: 'Major', productItemIds: ['31'] },
+        'extra',
+      );
+      expect(await h.port.ticket(h.conn, '501')).toMatchObject({
+        name: text.name,
+        description: text.detail,
+        severity: 'Major',
+        productItemIds: ['31'],
+      });
+    });
+    it('leaves done and canceled items out of the open Development items', async () => {
+      const h = factory();
+      h.seedDevItem({ id: '601' });
+      h.seedDevItem({ id: '602', status: 'Deferred' });
+      h.seedDevItem({ id: '603', status: 'Done' });
+      h.seedDevItem({ id: '604', status: 'Canceled' });
+      h.seedDevItem({ id: '605', status: 'Building' });
+      expect(await h.port.itemStatuses(h.conn, ['603', '604', '999'])).toEqual(
+        new Map([
+          ['603', 'Done'],
+          ['604', 'Canceled'],
+        ]),
+      );
+      expect(
+        (await h.port.openDevItems(h.conn))
+          .map((item) => item.id)
+          .toSorted((a, b) => a.localeCompare(b)),
+      ).toEqual(['601', '605']);
+    });
+
+    it('reads the development-side tickets and mirrors a mapped status', async () => {
+      const h = factory();
+      h.seedDevItem({ id: '601', ticketIds: ['501'] });
+      await h.port.setColumns(
+        h.conn,
+        '601',
+        { on: 'devItem', status: 'In progress' },
+        'dev-status',
+      );
+      expect(await h.port.openDevItems(h.conn)).toMatchObject([
+        { id: '601', ticketIds: ['501'], status: 'In progress' },
+      ]);
+    });
+    it('posts a comment once per operation id and answers when it was posted, as the token’s user', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(1) });
+      const posted = await h.port.comment(h.conn, '501', 'What did you expect?', ['77'], 'op-ask');
+      const again = await h.port.comment(h.conn, '501', 'What did you expect?', ['77'], 'op-ask');
+      expect(again).toEqual(posted);
+      const updates = await h.port.updatesSince(h.conn, '501', new Date(0));
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).toMatchObject({
+        marker: 'op-ask',
+        id: posted.id,
+        authorId: h.meId,
+        createdAt: posted.createdAt,
+      });
+      expect(updates[0]?.text).toContain('What did you expect?');
+    });
+
+    it('rejects a typed ticket on Development', async () => {
+      const h = factory();
+      h.seedDevItem({ id: '711' });
+      await expect(h.port.ticket(h.conn, '711')).rejects.toMatchObject({
+        category: 'TICKET_NOT_ON_BOARD',
+      });
+    });
+    it('replays a lost subitem create with its owner, module and parent, and lists only children since the cutoff', async () => {
+      const h = factory();
+      h.seedDevItem({ id: '711' });
+      const draft = { name: 'Submit', ownerId: '42', moduleItemId: '805', type: 'Bug' };
+      const create = () => h.port.createSubitem(h.conn, '711', draft, 'sub-1');
+      h.loseNextResponse();
+      await expect(create()).rejects.toMatchObject({ category: 'unavailable' });
+      const { id } = await create();
+      expect(h.devItem(id)?.ownerId).toBe('42');
+      expect(await h.port.openDevItems(h.conn)).toContainEqual(
+        expect.objectContaining({ id, parentId: '711', moduleItemIds: ['805'] }),
+      );
+      const children = await h.port.subitemsOf(h.conn, '711', new Date(0));
+      expect(children).toEqual([{ id, creatorId: h.meId, createdAt: expect.any(Date) }]);
+      expect(await h.port.subitemsOf(h.conn, '711', new Date('2100-01-01'))).toEqual([]);
+    });
+    it('preserves unrelated links while adding and removing ids, fills fields and writes mapped status labels', async () => {
+      const h = factory();
+      h.seedTicket({ id: '501', createdAt: at(1) });
+      await h.port.setTicketLinks(h.conn, '501', { add: ['601', '602'], remove: [] }, 'links1');
+      await h.port.setTicketLinks(
+        h.conn,
+        '501',
+        { add: ['602', '603'], remove: ['601'] },
+        'links2',
+      );
+      await h.port.setColumns(
+        h.conn,
+        '501',
+        { on: 'ticket', moduleItemId: '805', status: 'Triaged', type: 'Bug' },
+        'fields',
+      );
+      expect(await h.port.ticket(h.conn, '501')).toMatchObject({
+        moduleItemIds: ['805'],
+        devItemIds: ['602', '603'],
+        type: 'Bug',
+        status: 'Triaged',
+      });
+    });
+    it('discovers the boards’ columns with a token before any connection exists', async () => {
+      const h = factory();
+      const boards = await h.port.discover(h.token, [
+        h.conn.ticketsBoardId,
+        h.conn.developmentBoardId,
+      ]);
+      expect(boards.map((board) => board.id)).toEqual([
+        h.conn.ticketsBoardId,
+        h.conn.developmentBoardId,
+      ]);
+      const development = boards[1];
+      expect(development?.groups).toContainEqual({ id: 'new', name: 'New' });
+      expect(development?.users).toContainEqual({ id: h.meId, name: 'Owner' });
+      expect(development?.columns.find((c) => c.id === h.conn.columns.devTickets)).toMatchObject({
+        type: 'board_relation',
+      });
+      expect(development?.columns.find((c) => c.id === h.conn.columns.devType)?.labels).toEqual([
+        'Bug',
+        'Feature',
+      ]);
+    });
+
+    it('refuses a connection that has no token', async () => {
+      const h = factory();
+      const tokenless = { ...h.conn, tokenSealed: null };
+      await expect(h.port.me(tokenless)).rejects.toBeInstanceOf(TicketBoardError);
+      await expect(h.port.candidates(tokenless, T0)).rejects.toMatchObject({
+        category: 'no_token',
+      });
+      await expect(
+        h.port.createSubitem(tokenless, '601', DRAFT, 'op-create'),
+      ).rejects.toMatchObject({
+        category: 'no_token',
+      });
+    });
+  });
+}

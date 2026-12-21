@@ -16,6 +16,7 @@ import { AlreadyStartedError } from '../../../shared/core/domain/errors.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { getEventPublisher } from '../../../shared/core/ports/EventPublisher.port.js';
 import { crDocsDirRel, crPlanFileRel } from '../deliverables/index.js';
+import { stageOfActivity } from '../levels/levels.js';
 import { getActivityRecordRepository } from '../ports/ActivityRecordRepository.port.js';
 import type {
   ChangeRequestBrief,
@@ -269,6 +270,7 @@ export class CoreChangeRequestGateway implements ChangeRequestGateway {
           title: row.title,
           status: stored.success ? stored.data : 'blocked',
           state: null,
+          stage: null,
           waitingForYou: false,
           prUrl: row.prUrl,
           completedAt: null,
@@ -290,6 +292,10 @@ export class CoreChangeRequestGateway implements ChangeRequestGateway {
         title: row.title,
         status: statusOf(projection.state),
         state,
+        stage:
+          projection.state.position.activityType === null
+            ? null
+            : (stageOfActivity(projection.state.position.activityType) ?? null),
         waitingForYou: state === 'yours',
         prUrl: projection.state.delivery.pr?.url ?? null,
         // A done CR's state holds since it completed.

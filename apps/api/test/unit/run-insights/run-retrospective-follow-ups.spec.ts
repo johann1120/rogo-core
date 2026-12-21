@@ -117,6 +117,7 @@ function summary(id: string): ChangeRequestSummary {
     title: 'Add a probe',
     status: 'completed',
     state: null,
+    stage: null,
     waitingForYou: false,
     prUrl: null,
     completedAt: null,

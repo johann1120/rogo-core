@@ -91,6 +91,7 @@ export interface WorkAroundItem {
 // A work item in a list a System reads (_plans/cr-retro/improvement-bot.md, 3.2): enough to tell
 // whether what it would file is already there.
 export interface WorkItemSummary {
+  createdAt: string;
   id: string;
   kind: WorkItemKind;
   // `TD-12`
@@ -103,6 +104,7 @@ export interface WorkItemSummary {
 }
 
 export interface WorkItemListFilter {
+  createdSince?: Date;
   kinds?: readonly WorkItemKind[];
   statuses?: readonly WorkItemStatus[];
   // A number (`TD-12`, `#12`, `12`) or words of a title.
@@ -115,7 +117,11 @@ export interface WorkItemListFilter {
 }
 
 export interface WorkItemReader {
-  detail(customerId: string, workItemId: string): Promise<WorkItemWire | null>;
+  detail(
+    customerId: string,
+    workItemId: string,
+    options?: { includeCreationOperation: boolean },
+  ): Promise<(WorkItemWire & { opId?: string | null }) | null>;
   // Null when the customer has no work item with this id.
   get(customerId: string, workItemId: string): Promise<WorkItemForIntake | null>;
   // The customer's open work items like it, through Ask (stage 1's

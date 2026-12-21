@@ -334,7 +334,7 @@ const SHARED_PRIMITIVE_EXCEPTIONS = [
       "SCRAM's StoredKey is the raw sha256 digest of the client key, fed to HMAC as bytes, not a hex digest.",
   },
   {
-    files: ['apps/api/src/run-insights/core/bot-hooks/secrets.ts'],
+    files: ['apps/api/src/shared/core/domain/secrets.ts'],
     keep: ['createHash'],
     reason: "`SecretBox`'s key is the raw 32-byte digest, not a hex digest (6.3).",
   },

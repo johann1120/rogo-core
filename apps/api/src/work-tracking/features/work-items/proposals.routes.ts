@@ -52,6 +52,7 @@ export function wireProposal(listed: ListedProposal): WorkItemProposalWire {
     id: proposal.id,
     ...(listed.idea === undefined ? {} : { idea: listed.idea }),
     ...(listed.captureAsIdea === undefined ? {} : { captureAsIdea: listed.captureAsIdea }),
+    ...(proposal.fileInProjectId === null ? {} : { fileInProjectId: proposal.fileInProjectId }),
     customerId: proposal.customerId,
     kind: proposal.kind,
     key: proposal.key,

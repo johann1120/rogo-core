@@ -61,6 +61,7 @@ function summary(over: {
     title: over.title,
     status: over.status,
     state: null,
+    stage: null,
     waitingForYou: false,
     prUrl: null,
     completedAt: null,

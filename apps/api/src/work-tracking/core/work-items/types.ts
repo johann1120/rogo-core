@@ -119,6 +119,7 @@ export interface WorkItemListRow extends WorkItemListSource {
 }
 
 export interface WorkItemListQuery {
+  createdSince?: Date;
   customerId: string;
   // Each filter is optional, and matches any of its values.
   kinds?: readonly WorkItemKind[];

@@ -343,6 +343,7 @@ const envSchema = z
     // Unset, it is derived from HEALTH_TOKEN — then a new HEALTH_TOKEN makes every hook's secret
     // unreadable, and its hooks must be made again.
     BOT_HOOKS_SECRET_KEY: z.string().min(16).optional(),
+    CONNECTOR_SECRET_KEY: z.string().min(16).optional(),
     // Grafana's read-only role on the run audit's views (4.1): `scripts/grafana-role.ts` gives
     // `grafana_rogo_ro` this login at every start, from the entrypoint. Unset: no login.
     GRAFANA_ROGO_RO_PASSWORD: z.string().optional(),

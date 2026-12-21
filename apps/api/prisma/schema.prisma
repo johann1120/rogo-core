@@ -1971,6 +1971,9 @@ model WorkItemProposal {
   note               String?   @db.Text
   // The project the accept filed it in, kept for "File it".
   projectId          String?   @map("project_id") @db.Uuid
+  // A proposal filed as a work item when accepted, never captured as an idea: the project it is
+  // filed in unless the person picks another.
+  fileInProjectId    String?   @map("file_in_project_id") @db.Uuid
   workItemId         String?   @map("work_item_id") @db.Uuid
   workItemRef        String?   @map("work_item_ref") @db.VarChar(20)
   // An accept whose filing failed: why. Cleared when File it lands.
@@ -4033,6 +4036,104 @@ model ProductAttachmentOp {
   @@index([doneAt, createdAt])
   @@index([customerId, toId])
   @@map("attachment_ops")
+  @@schema("product")
+}
+
+model ProductTicketBoardConnection {
+  id                 String    @id @default(uuid()) @db.Uuid
+  customerId         String    @map("customer_id") @db.Uuid
+  provider           String    @default("monday") @db.VarChar(40)
+  ticketsBoardId     String    @map("tickets_board_id") @db.VarChar(40)
+  developmentBoardId String    @map("development_board_id") @db.VarChar(40)
+  columns            Json
+  triageLabels       Json?     @map("triage_labels")
+  statusLabels       Json?     @map("status_labels")
+  closedLabels       Json?     @map("closed_labels")
+  newWorkGroupId     String?   @map("new_work_group_id")
+  severityLabels     String[]  @default([]) @map("severity_labels")
+  ticketTypeLabels   Json?     @map("ticket_type_labels")
+  devTypeLabels      Json?     @map("dev_type_labels")
+  modules            Json?
+  catchAllItemId     String?   @map("catch_all_item_id")
+  mirrorWorkFrom     DateTime? @map("mirror_work_from") @db.Timestamptz
+  tokenSealed        String?   @map("token_sealed") @db.Text
+  systemId           String    @map("system_id") @db.Uuid
+  triageFrom         DateTime  @map("triage_from") @db.Timestamptz
+  enabled            Boolean   @default(true)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  triage    ProductTicketTriage[]
+  workLinks ProductTicketWorkLink[]
+  previews  ProductTicketPreview[]
+
+  @@unique([customerId, provider, ticketsBoardId], map: "ticket_board_connections_key")
+  @@index([enabled])
+  @@map("ticket_board_connections")
+  @@schema("product")
+}
+
+model ProductTicketTriage {
+  connectionId String   @map("connection_id") @db.Uuid
+  ticketId     String   @map("ticket_id") @db.VarChar(40)
+  state        String   @db.VarChar(20)
+  openRound    Boolean  @default(false) @map("open_round")
+  doc          Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  connection ProductTicketBoardConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, ticketId])
+  @@index([connectionId, state])
+  @@index([connectionId, openRound])
+  @@map("ticket_triage")
+  @@schema("product")
+}
+
+model ProductTicketPreview {
+  id           String   @id @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  ticketId     String   @map("ticket_id") @db.VarChar(40)
+  createdAt    DateTime @map("created_at") @db.Timestamptz
+  digest       String
+  resumed      Boolean
+  payload      Json
+
+  connection ProductTicketBoardConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([connectionId])
+  @@map("ticket_previews")
+  @@schema("product")
+}
+
+model ProductTicketWorkLink {
+  connectionId   String    @map("connection_id") @db.Uuid
+  key            String
+  createdAt      DateTime  @map("created_at") @db.Timestamptz
+  attemptedAt    DateTime? @map("attempted_at") @db.Timestamptz
+  parentItemId   String?   @map("parent_item_id")
+  groupId        String?   @map("group_id")
+  moduleItemId   String    @map("module_item_id")
+  ticketId       String?   @map("ticket_id")
+  devItemId      String?   @map("dev_item_id")
+  proposalId     String?   @map("proposal_id")
+  decision       String?
+  workItemId     String?   @map("work_item_id")
+  mirroredStatus String?   @map("mirrored_status")
+  linkPosted     Boolean   @map("link_posted")
+  needsOperator  Boolean   @map("needs_operator")
+  open           Boolean
+
+  connection ProductTicketBoardConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, key])
+  @@index([connectionId, createdAt])
+  @@index([connectionId, open])
+  @@index([workItemId])
+  @@index([proposalId])
+  @@map("ticket_work_links")
   @@schema("product")
 }
 

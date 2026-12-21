@@ -72,7 +72,7 @@ overlay_keys=$(sed -n '/^x-copy-env:/,/^services:/p' "$src/docker-compose.copy.y
 required_inert="GITHUB_APP_ID GITHUB_APP_INSTALLATION_ID GITHUB_APP_PRIVATE_KEY CLAUDE_CODE_OAUTH_TOKEN
   ANTHROPIC_API_KEY OPENROUTER_API_KEY VOYAGE_API_KEY OPENAI_API_KEY CODEX_HOME ROGO_OPS_HOOK_SECRET
   ROGO_API_TOKEN ROGO_DEFAULT_HARNESS ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS ROGO_DEV_GRANTS_FILE AUDIT_INGEST_URL
-  ADMIN_INGEST_TOKEN BOT_HOOKS_SECRET_KEY ROGO_PROVIDER_FAKE_URL
+  ADMIN_INGEST_TOKEN BOT_HOOKS_SECRET_KEY CONNECTOR_SECRET_KEY ROGO_PROVIDER_FAKE_URL
   $(grep -o -E 'ROGO_PROVIDER_[A-Z0-9_]+' "$src/.env.example" | sort -u | tr '\n' ' ')"
 {
   for k in $strip_keys $overlay_keys $required_inert; do
@@ -499,7 +499,7 @@ if [ -z "$pglite" ]; then
 else
 cat > "$T/fixture.sql" <<'SQL'
 create schema models; create schema agent_execution; create schema platform; create schema run_insights;
-create schema change_requests; create schema shared; create schema organization;
+create schema change_requests; create schema shared; create schema organization; create schema product;
 create table public._prisma_migrations (id text primary key, logs text);
 create table models.providers (id text primary key, base_url text);
 create table models.subscription_leases (id text primary key);
@@ -525,6 +525,7 @@ create table change_requests.cr_outbox (id text primary key, exported_at timesta
 create table change_requests.cr (cr_id text primary key, doc jsonb);
 create table change_requests.events (id text primary key, message text);
 create table shared.sweep_leases (id text primary key);
+create table product.ticket_board_connections (id text primary key, enabled boolean, token_sealed text);
 create table organization.customers (id text primary key, client_id uuid, name text);
 create table organization.products (id text primary key, customer_id text references organization.customers on delete cascade, name text);
 create table organization.repositories (id text primary key, product_id text references organization.products on delete cascade,
@@ -548,7 +549,8 @@ insert into platform.setting_overrides values
   ('so1', 'customer', 'c1', 'dispatcher.acts', 'true'),
   ('so2', 'global', null, 'dispatcher.sweepMs', '1000'),
   ('so3', 'global', null, 'ui.theme', '"dark"'),
-  ('so-rig', 'repository', 'repo-rig', 'ui.theme', '"light"');
+  ('so-rig', 'repository', 'repo-rig', 'ui.theme', '"light"'),
+  ('so-tickets', 'global', null, 'product-tickets.enabled', 'true');
 insert into platform.agent_signal_outbox values ('ob1', null, '{"path": "/Users/x/_source/shyfox/rogo/_prod/data/signals/1.json"}');
 insert into run_insights.subscriptions values ('sub1', true, 'http://127.0.0.1:7777/hook');
 insert into run_insights.deliveries values ('d1', null, null), ('d2', now() - interval '1 day', null);
@@ -571,6 +573,7 @@ insert into change_requests.cr_transcripts values
 insert into change_requests.events values
   ('e1', 'moved /Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo.git and /Users/x/_source/shyfox/rogo/_prod/data/x to /Users/x/_source/shyfox/rogo/_prod/data/y');
 insert into shared.sweep_leases values ('sw1');
+insert into product.ticket_board_connections values ('tb1', true, 'v1:sealed'), ('tb2', false, null);
 insert into organization.customers values ('cust-shyfox', '00000000-0000-4000-8000-000000000101', 'shyfox');
 insert into organization.products values ('prod-rig', 'cust-shyfox', 'rogo-mvp-test'), ('prod-demo', 'cust-shyfox', 'rogo-demo');
 insert into organization.repositories values
@@ -676,6 +679,14 @@ ok('outbound: subscriptions inactive, pending deliveries given up, outboxes mark
   (await val(`select count(*) from run_insights.sealed_outbox where delivered_at is null`)) == 0 &&
   (await val(`select count(*) from platform.agent_signal_outbox where published_at is null`)) == 0 &&
   (await val(`select count(*) from change_requests.cr_outbox where exported_at is null`)) == 0);
+ok('ticket boards: every connection is switched off and the global switch has no override',
+  (await val(`select count(*) from product.ticket_board_connections where enabled`)) == 0 &&
+  (await val(`select count(*) from product.ticket_board_connections`)) == 2 &&
+  (await val(`select count(*) from platform.setting_overrides where key = 'product-tickets.enabled'`)) == 0);
+await db.exec(`drop table product.ticket_board_connections`);
+let again;
+try { again = await psql(`${dir}/rewrite.sql`); } catch (e) { again = [`ERROR: ${e.message}`]; }
+ok('rewrite.sql runs on a dump from before the ticket boards table existed', !again.some((l) => l.startsWith('ERROR')), again);
 const runs = Object.fromEntries((await one(`select r->>'id' as id, r->>'endReason' as end_reason, r->>'endedAt' as ended_at from change_requests.cr, jsonb_array_elements(doc->'runs') as r`)).map((r) => [r.id, r]));
 ok('run state: in_progress attempts cancelled, open runs stranded_reset, ended ones kept, live sessions parked',
   (await val(`select status from change_requests.activity_records where id = 'ar1'`)) === 'cancelled' &&

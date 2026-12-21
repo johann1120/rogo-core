@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { SessionToolImage } from '../../../agent-execution/core/ports/session-tools.js';
-import { type AskQuestionTool, AskToolRefusedError } from '../../../models/core/ask/types.js';
+import {
+  type AskQuestionTool,
+  AskToolImage,
+  AskToolRefusedError,
+} from '../../../models/core/ask/types.js';
 import type { TicketAttachment } from '../../core/ports/TicketBoards.port.js';
 import type { TicketTriageQuestion } from '../../core/ports/TicketTriageJudge.port.js';
 import { DOCUMENT_TYPES, documentText } from './attachment-text.js';
@@ -118,7 +121,7 @@ export function triageAttachmentTool(
         if (mimeType !== undefined) {
           if (file.content.length > TRIAGE_ATTACHMENT_LIMITS.imageBytes)
             throw new AskToolRefusedError(`Attachment ${id} is too large to view.`);
-          return new SessionToolImage(
+          return new AskToolImage(
             `${attachment.name} (${mimeType})`,
             file.content.toString('base64'),
             mimeType,

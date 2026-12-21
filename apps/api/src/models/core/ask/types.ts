@@ -17,6 +17,8 @@ export interface AskQuestionTool {
 
 // A question tool's refusal the model repairs in the same session (a path not there, a commit not
 // landed); the evidence server answers it as a refused call, not a failure of the tool.
+export { SessionToolImage as AskToolImage } from '../../../agent-execution/core/ports/session-tools.js';
+
 export class AskToolRefusedError extends Error {
   override readonly name = 'AskToolRefusedError';
 }

@@ -293,7 +293,7 @@ export const WORK_TOOL_ACCESS: Record<WorkToolName, ToolAccess> = {
     scope: ['cust', 'subj'],
     subjects: ['workItemId', 'duplicateOfId'],
   },
-  edit_work_item: WORK_EDIT_ONE,
+  edit_work_item: { ...WORK_EDIT_ONE, subjects: ['workItemId', 'projectIds[]'] },
   convert_to_epic: {
     ...WORK_EDIT_ONE,
     customerWide: true,

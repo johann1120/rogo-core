@@ -1,6 +1,6 @@
 // What "Ask about this work item" reads of a work item (`core/assist-starts/work-item.ts`): its
 // customer, how it is named ("RQ-22 <title>", a Request), where it stands and the repositories of
-// its projects. Handed to the `work_item` Ask start from the composition root.
+// its product. Handed to the `work_item` Ask start from the composition root.
 
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkItemAskSubject } from '../assist-starts/work-item.js';

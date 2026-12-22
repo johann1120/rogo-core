@@ -15,7 +15,7 @@ export interface IntakeGateContext {
   // The "Done when" lines as the intake froze them when it started.
   doneWhen: { id: string; text: string }[];
   workItemRepositoryIds: string[];
-  // The work item's repositories and the customer's others: where a
+  // The work item's product's repositories and the customer's others: where a
   // `needs_epic` verdict may put a change request.
   customerRepositoryIds: string[];
   // Per repository, its code map's declared area ids. Undefined when the

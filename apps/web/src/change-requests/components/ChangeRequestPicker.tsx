@@ -5,7 +5,7 @@
 // made before work items existed, or one that turns out to do what a work
 // item asks. Two steps in one dialog:
 //
-//   1. a `Combobox` over the CRs of the work item's repositories, searched
+//   1. a `Combobox` over the CRs of the work item's product's repositories, searched
 //      by the api (by number, `51` or `CR-51`, or by words of the title),
 //      each with its number, repository, title and state. One that belongs
 //      to a work item already is shown, not offered
@@ -99,7 +99,7 @@ function optionOf(
 
 /**
  * The api's search as a person types, the newest answer winning: the change requests of the
- * work item's repositories, or with `scope: 'customer'` every repository of the customer (what a
+ * work item's product's repositories, or with `scope: 'customer'` every repository of the customer (what a
  * change request may come after, stage 4, 7a). `results` is null until the first answer.
  */
 export function useChangeRequestSearch(
@@ -212,7 +212,7 @@ export function ChangeRequestPicker({
               emptyText={
                 results === null ? 'Searching…' : 'No change request of its repositories matches.'
               }
-              footer="The change requests of the work item's repositories. One that has a work item already cannot be linked again."
+              footer="The change requests of the work item's product. One that has a work item already cannot be linked again."
               onQueryChange={onQuery}
               onValueChange={(id) => {
                 const picked = results?.find((result) => result.id === id);

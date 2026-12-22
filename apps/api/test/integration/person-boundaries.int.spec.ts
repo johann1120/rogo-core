@@ -39,6 +39,7 @@ async function setup() {
     name: 'Private repository',
     projectId: sibling,
   });
+  h.intake.checkouts.addRepository(otherRepo, 'private-repository');
   const other = await seedChangeRequest(h, { repositoryId: otherRepo, title: 'Private change' });
   return { h, person, people, local, other, sibling };
 }

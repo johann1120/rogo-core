@@ -287,6 +287,15 @@ describe('the work tracking agent interface’s act tools', () => {
     return repo;
   }
 
+  function siblingProject(): string {
+    const now = new Date();
+    const id = randomUUID();
+    const filed = h.store.projects.get(projectId);
+    if (filed === undefined) throw new Error('no project');
+    h.store.projects.set(id, { ...filed, id, name: 'Sibling', createdAt: now, updatedAt: now });
+    return id;
+  }
+
   // A Request whose one CR completed and covers both of its lines: closable alone.
   async function closable(): Promise<{ id: string; crId: string }> {
     const created = await create({
@@ -1027,6 +1036,44 @@ describe('the work tracking agent interface’s act tools', () => {
       expect(decided, JSON.stringify(decided)).toMatchObject(failedWith('VALIDATION_FAILED'));
       expect(JSON.stringify(decided)).toContain('Epic has no guidance.');
       expect(await item(epic.id)).toEqual(before);
+    });
+  });
+
+  describe('edit_work_item and the projects', () => {
+    it('files a Request under another project, and refuses a second project on it', async () => {
+      const created = await create({ kind: 'request' });
+      const sibling = siblingProject();
+      const moved = await gated(
+        'edit_work_item',
+        { workItemId: created.id, projectIds: [sibling] },
+        created.id,
+      );
+      expect(await approve(moved)).toMatchObject(APPROVED_ONCE);
+      expect(await item(created.id)).toMatchObject({ projectIds: [sibling] });
+
+      const before = await item(created.id);
+      const refused = await gated(
+        'edit_work_item',
+        { workItemId: created.id, projectIds: [sibling, projectId] },
+        created.id,
+      );
+      const decided = await approve(refused);
+      expect(decided, JSON.stringify(decided)).toMatchObject(failedWith('VALIDATION_FAILED'));
+      expect(await item(created.id)).toEqual(before);
+    });
+
+    it('refuses a project of another customer', async () => {
+      const created = await create({ kind: 'request' });
+      const theirs = h.store.repositories.get(otherCustomersRepository())?.projectId;
+      const before = await item(created.id);
+      const refused = await gated(
+        'edit_work_item',
+        { workItemId: created.id, projectIds: [theirs] },
+        created.id,
+      );
+      const decided = await approve(refused);
+      expect(decided, JSON.stringify(decided)).toMatchObject(failedWith('VALIDATION_FAILED'));
+      expect(await item(created.id)).toEqual(before);
     });
   });
 

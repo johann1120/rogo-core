@@ -248,9 +248,9 @@ const afterOrder: GateRule = (proposal) => {
   return findings;
 };
 
-// A change request goes in one of the work item's repositories. A
+// A change request goes in one of the work item's repositories: its product's. A
 // `needs_epic` verdict proposes what the Epic would need, which may be a
-// repository of the customer's the work item does not have yet.
+// repository of another product of the customer's.
 const repositories: GateRule = (proposal, ctx) => {
   const needsEpic = proposal.verdict.outcome === 'needs_epic';
   const allowed = needsEpic ? ctx.customerRepositoryIds : ctx.workItemRepositoryIds;

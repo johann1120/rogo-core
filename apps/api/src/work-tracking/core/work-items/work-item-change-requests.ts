@@ -51,6 +51,7 @@ import { readinessOf } from './readiness.js';
 import { signalWorkItem } from './signal.js';
 import { requireReadableChain, type StartLinkedOptions, startLinked } from './start-linked.js';
 import type { WorkItem } from './types.js';
+import { workItemRepositories } from './work-item-repositories.js';
 
 // A CR that will not deliver anything: its lines read as not covered, and a
 // Request, a Bug or Tech debt may take another.
@@ -327,7 +328,7 @@ export interface HandLink {
 
 // The link an intake makes, made by a person: the same In Progress from To
 // Do, the same refusals, and on top of them a CR outside the work item's
-// repositories, and a second live CR on a kind that has one.
+// product's repositories, and a second live CR on a kind that has one.
 export async function linkByHand(
   customerId: string,
   id: string,
@@ -349,14 +350,11 @@ export async function linkByHand(
   const cr = summaries.find((s) => s.id === hand.changeRequestId);
   if (cr === undefined) throw new ChangeRequestNotFoundError(hand.changeRequestId);
 
-  const repositories = await getOrgDirectory().repositories(
-    workItem.projectIds,
-    viewer.restrictedTo(),
-  );
-  if (!repositories.some((repository) => repository.id === cr.repositoryId)) {
+  const { ofProduct } = await workItemRepositories(workItem, viewer);
+  if (!ofProduct.some((repository) => repository.id === cr.repositoryId)) {
     throw new HandLinkRefusedError(
       'OUTSIDE_ITS_REPOSITORIES',
-      `${cr.displayNumber} is in ${cr.repositoryName}, which none of its projects has.`,
+      `${cr.displayNumber} is in ${cr.repositoryName}, which is not a repository of its product.`,
     );
   }
   if (rules.changeRequests === 'one') {
@@ -433,7 +431,7 @@ export interface LinkableChangeRequest {
   workItem: LinkedWorkItem | null;
 }
 
-// The CRs of the work item's repositories a person may pick, by number or by
+// The CRs of the work item's product's repositories a person may pick, by number or by
 // words of the title, newest first, each with the work item it already has;
 // with `customer`, of every repository of the customer.
 export async function searchLinkable(
@@ -446,10 +444,11 @@ export async function searchLinkable(
   const workItem = await getWorkItemStore().findById(customerId, id, viewer);
   if (workItem === null) throw new WorkItemNotFoundError(id);
   // What it may come after is any change request of the customer (stage 4, 7a).
+  const { ofProduct } = await workItemRepositories(workItem, viewer);
   const repositories =
     scope === 'customer'
       ? await getOrgDirectory().repositoriesOfCustomer(customerId, viewer.restrictedTo())
-      : await getOrgDirectory().repositories(workItem.projectIds, viewer.restrictedTo());
+      : ofProduct;
   if (repositories.length === 0) return [];
   const found = await getChangeRequestGateway().search(
     {

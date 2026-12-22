@@ -57,14 +57,30 @@ describe('/api/work-items — change requests', () => {
     return (res.body.data as { updatedAt: string }).updatedAt;
   };
 
-  // A repository of a project the work items here do not name.
-  function otherRepository(): string {
+  function otherProduct(): string {
+    const now = new Date();
+    const id = randomUUID();
+    h.store.products.set(id, {
+      id,
+      customerId,
+      name: 'Other Product',
+      description: null,
+      settings: {},
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  }
+
+  // A repository of a project the work items here do not name: of their product, or of the one given.
+  function otherRepository(productId: string = TEST_IDS.productId): string {
     const now = new Date();
     const otherProject = randomUUID();
     const otherRepo = randomUUID();
     h.store.projects.set(otherProject, {
       id: otherProject,
-      productId: TEST_IDS.productId,
+      productId,
       name: 'Other Project',
       description: null,
       settings: {},
@@ -267,13 +283,20 @@ describe('/api/work-items — change requests', () => {
     });
   });
 
-  it("refuses a CR outside the work item's repositories", async () => {
+  it("refuses a CR outside the work item's product's repositories", async () => {
     const request_ = await create({ kind: 'request' });
-    const cr = await seedChangeRequest(h, { repositoryId: otherRepository() });
+    const cr = await seedChangeRequest(h, { repositoryId: otherRepository(otherProduct()) });
     const res = await link(request_.id, { changeRequestId: cr.id, updatedAt: request_.updatedAt });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('OUTSIDE_ITS_REPOSITORIES');
     expect(res.body.error.message).toContain('Other Repository');
+  });
+
+  it("links a CR in a repository of another project of the work item's product", async () => {
+    const request_ = await create({ kind: 'request' });
+    const cr = await seedChangeRequest(h, { repositoryId: otherRepository() });
+    const res = await link(request_.id, { changeRequestId: cr.id, updatedAt: request_.updatedAt });
+    expect(res.status).toBe(200);
   });
 
   it('refuses a second CR on a Request until the first is cancelled or failed', async () => {
@@ -502,10 +525,13 @@ describe('/api/work-items — change requests', () => {
     expect(res.body.error.code).toBe('HAS_CHANGE_REQUESTS');
   });
 
-  it('searches the CRs of its repositories by number, with the work item each has', async () => {
+  it("searches the CRs of its product's repositories by number, with the work item each has", async () => {
     const rq = await create({ kind: 'request' });
     const mine = await seedChangeRequest(h, { title: 'Reopen a closed change request' });
-    await seedChangeRequest(h, { repositoryId: otherRepository(), title: 'Reopen elsewhere' });
+    await seedChangeRequest(h, {
+      repositoryId: otherRepository(otherProduct()),
+      title: 'Reopen elsewhere',
+    });
     const taken = await create({ kind: 'bug', expected: 'x' });
     await link(taken.id, { changeRequestId: mine.id, updatedAt: taken.updatedAt });
     const res = await request(h.app).get(

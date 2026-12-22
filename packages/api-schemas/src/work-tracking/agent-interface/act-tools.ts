@@ -57,6 +57,7 @@ export const EDITABLE_FIELDS = [
   'cost',
   'proposedFix',
   'foundIn',
+  'projectIds',
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 
@@ -64,7 +65,8 @@ export type EditableField = (typeof EDITABLE_FIELDS)[number];
 // (`guidance`: a Request's, a Bug's or Tech debt's) and the kind's own text
 // (an Initiative's success measure; an Epic's out of scope; a Request's why; a Bug's what should
 // happen, steps, environment and evidence; Tech debt's cost, proposed fix and where it was
-// found). Only the fields named change; at least one is named. Always a person's approval.
+// found), and its projects (`projectIds`, the full list). Only the fields named change; at least
+// one is named. Always a person's approval.
 export const editWorkItemInputSchema = z
   .object({
     customerId,
@@ -83,6 +85,7 @@ export const editWorkItemInputSchema = z
     cost: text.optional(),
     proposedFix: text.nullable().optional(),
     foundIn: z.string().max(255).nullable().optional(),
+    projectIds: z.array(z.uuid()).min(1).max(50).optional(),
     reason,
   })
   // eslint-disable-next-line security/detect-object-injection -- `field` is one of EDITABLE_FIELDS

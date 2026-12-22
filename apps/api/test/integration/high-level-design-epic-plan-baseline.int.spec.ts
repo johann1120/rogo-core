@@ -36,6 +36,7 @@ const HOSTED_AGENT = '00000000-0000-4000-8000-000000000030';
 // A second project and its repository, fixed so nothing in a golden moves between runs.
 const OTHER_PROJECT = '00000000-0000-4000-8000-0000000000c1';
 const OTHER_REPOSITORY = '00000000-0000-4000-8000-0000000000c2';
+const OTHER_PRODUCT = '00000000-0000-4000-8000-0000000000c3';
 
 interface IntakeRow {
   id: string;
@@ -97,11 +98,26 @@ describe('the high-level design baseline: an old-shape Epic plan, continue as an
       .post(`/api/cr-intake/intakes/${id}/${action}`)
       .send({ customerId, ...body });
 
-  const secondRepository = (): void => {
+  const otherProduct = (): string => {
+    const now = new Date();
+    h.store.products.set(OTHER_PRODUCT, {
+      id: OTHER_PRODUCT,
+      customerId,
+      name: 'Back office',
+      description: null,
+      settings: {},
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return OTHER_PRODUCT;
+  };
+
+  const secondRepository = (productId: string = TEST_IDS.productId): void => {
     const now = new Date();
     h.store.projects.set(OTHER_PROJECT, {
       id: OTHER_PROJECT,
-      productId: TEST_IDS.productId,
+      productId,
       name: 'Admin',
       description: null,
       settings: {},
@@ -150,7 +166,7 @@ describe('the high-level design baseline: an old-shape Epic plan, continue as an
   // A hosted intake on a Request that submits needs_epic, then the work item made an Epic with
   // the projects given, and the intake continued.
   const continued = async (projectIds: string[]) => {
-    secondRepository();
+    secondRepository(otherProduct());
     const item = await createWorkItem();
     const started = await request(h.app)
       .post('/api/dev/cr-intake/intakes')

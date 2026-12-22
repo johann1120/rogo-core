@@ -6,7 +6,7 @@
 //   subjectOf   "RQ-22 <title>", the window's "Ask about RQ-22", the prompt lines (what it is,
 //               where it stood when the Ask opened, that it may be groomed at any time), the opening
 //               (read it with explain_work_item, wait)
-//   codeOf      its projects' repositories at their default branch, each only while it is the
+//   codeOf      its product's repositories at their default branch, each only while it is the
 //               conversation's customer's (repositories can move between customers)
 //
 // Read and joined under `work.view`, as an intake's Ask is. The facts come in through `deps`, from
@@ -25,7 +25,7 @@ export interface WorkItemAskSubject {
   // 'Request', 'Bug'… — the kind as the page names it.
   readonly noun: string;
   readonly status: string;
-  // Its projects' repositories.
+  // Its product's repositories.
   readonly repositoryIds: readonly string[];
 }
 

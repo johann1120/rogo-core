@@ -5,7 +5,7 @@
 //
 // It is a read model, in words: each kind's text under the label its form
 // uses, the "Done when" lines numbered, what the form settled, the
-// repositories of its projects and the customer's others, its functional
+// repositories of its product and the customer's others, its functional
 // areas in order.
 
 import type { WorkItemKind, WorkItemStatus, WorkItem as WorkItemWire } from '@rogo/api-schemas';
@@ -35,10 +35,9 @@ export interface WorkItemForIntake {
   // it was filed from, a strong default design may depart from with a reason. Kept apart from
   // `sections`, which say what is needed. Null when it has none, or its kind takes none.
   guidance: string | null;
-  // The repositories of its projects.
+  // The repositories of its product, its projects' first.
   repositories: { id: string; name: string; defaultBranch: string }[];
-  // The customer's other repositories, for a work item that turns out to need
-  // one it does not name.
+  // The repositories of the customer's other products.
   otherRepositories: { id: string; name: string; projectId: string }[];
   // In order, the first the primary.
   functionalAreas: { repositoryId: string; functionalAreaId: string }[];

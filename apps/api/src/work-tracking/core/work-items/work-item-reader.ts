@@ -24,6 +24,7 @@ import { displayNumber, kindRules } from './kinds.js';
 import { getWorkItemStore } from './ports/WorkItemStore.port.js';
 import { wireWorkItem } from './serialise.js';
 import type { WorkItem, WorkItemListSource } from './types.js';
+import { workItemRepositories } from './work-item-repositories.js';
 
 // How many open work items of its projects the store is asked for before the newest are kept.
 const OPEN_SCAN = 200;
@@ -70,16 +71,10 @@ async function repositoriesOf(
   repositories: WorkItemForIntake['repositories'];
   otherRepositories: WorkItemForIntake['otherRepositories'];
 }> {
-  const org = getOrgDirectory();
-  const own = await org.repositories(item.projectIds, viewer.restrictedTo());
-  const products = await org.products(item.customerId, viewer.restrictedTo());
-  const everyProject = products.flatMap((product) => product.projects.map((p) => p.id));
-  const ownIds = new Set(own.map((repository) => repository.id));
-  const every = await org.repositories(everyProject, viewer.restrictedTo());
-  const others = every.filter((r) => !ownIds.has(r.id));
+  const { ofProduct, ofOtherProducts } = await workItemRepositories(item, viewer);
   return {
-    repositories: own.map(({ id, name, defaultBranch }) => ({ id, name, defaultBranch })),
-    otherRepositories: others.map(({ id, name, projectId }) => ({ id, name, projectId })),
+    repositories: ofProduct.map(({ id, name, defaultBranch }) => ({ id, name, defaultBranch })),
+    otherRepositories: ofOtherProducts.map(({ id, name, projectId }) => ({ id, name, projectId })),
   };
 }
 

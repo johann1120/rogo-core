@@ -116,6 +116,7 @@ import {
   workItemsOfChangeRequests,
 } from '../../core/work-items/work-item-change-requests.js';
 import {
+  areasInProjects,
   createWorkItem,
   deleteWorkItem,
   getWorkItem,
@@ -369,7 +370,8 @@ const setStatus = workActTool({
 // which an edit leaves alone.
 function editableOf(item: WorkItem): Set<string> {
   const settled = new Set(kindRules(item.kind).settled.map((field) => field.field));
-  return new Set([...kindFields(item.kind)].filter((field) => !settled.has(field)));
+  const projects = kindRules(item.kind).projects === 'none' ? [] : ['projectIds'];
+  return new Set([...kindFields(item.kind), ...projects].filter((field) => !settled.has(field)));
 }
 
 type EditArgs = ReturnType<typeof editWorkItemInputSchema.parse>;
@@ -420,7 +422,7 @@ function editedInput(item: WorkItem, args: EditArgs): WorkItemInput {
 const editWorkItem = workActTool({
   name: 'edit_work_item',
   description:
-    'Change a work item’s words: its title, description, “Done when” (`acceptanceCriteria`, one line each), its proposed approach (`guidance`, a Request’s, a Bug’s or Tech debt’s: the steps design follows unless the code says otherwise) and its kind’s own text (an Initiative’s `successMeasure`; an Epic’s `outOfScope`; a Request’s `why`; a Bug’s `expected`, `steps`, `environment`, `evidence`, `proposedFix`; Tech debt’s `cost`, `proposedFix`, `foundIn`). Only the fields named change; its status, kind, projects and files stay. Always asks a person first (your editor asks you before it runs).',
+    'Change a work item’s words: its title, description, “Done when” (`acceptanceCriteria`, one line each), its proposed approach (`guidance`, a Request’s, a Bug’s or Tech debt’s: the steps design follows unless the code says otherwise) and its kind’s own text (an Initiative’s `successMeasure`; an Epic’s `outOfScope`; a Request’s `why`; a Bug’s `expected`, `steps`, `environment`, `evidence`, `proposedFix`; Tech debt’s `cost`, `proposedFix`, `foundIn`). `projectIds` files it under other projects: the full list (one, or an Epic’s several); functional areas outside them are removed. Only the fields named change; its status, kind and files stay. Always asks a person first (your editor asks you before it runs).',
   input: editWorkItemInputSchema,
   async gather(_system, { customerId, workItemId }, viewer: Viewer) {
     return gatheredOf('edit_work_item', await factsOf(customerId, workItemId, viewer), null);
@@ -428,16 +430,26 @@ const editWorkItem = workActTool({
   act: (args, context, viewer: Viewer) =>
     refusing(async () => {
       const { workItem: item } = await getWorkItem(args.customerId, args.workItemId, viewer);
+      const input = editedInput(item, args);
+      const functionalAreas =
+        args.projectIds === undefined
+          ? input.functionalAreas
+          : await areasInProjects(input.functionalAreas, input.projectIds, viewer);
+      const removed = input.functionalAreas.length - functionalAreas.length;
+      const dropped =
+        removed > 0
+          ? ` ${String(removed)} functional area(s) outside its projects were removed.`
+          : '';
       const updated = await updateWorkItem(
         item.id,
-        editedInput(item, args),
+        { ...input, functionalAreas },
         versionOf(context),
         viewer,
         context.audit,
       );
       return {
         status: 'done',
-        says: `${displayNumber(updated.kind, updated.number)} was edited: ${namedFields(args).join(', ')}.`,
+        says: `${displayNumber(updated.kind, updated.number)} was edited: ${namedFields(args).join(', ')}.${dropped}`,
         output: { workItem: itemOut(updated), fields: namedFields(args) },
         audited: true,
       };
@@ -649,7 +661,7 @@ const removeOrder = workActTool({
 const linkChangeRequest = workActTool({
   name: 'link_change_request',
   description:
-    'Link a change request to a work item by hand, naming the “Done when” lines it delivers (`covers`: `DW1`…) and, on an Epic, what it comes after (`after`; left out, the default). Refused when the change request is outside the work item’s repositories, belongs to another work item, or a Request, Bug or Tech debt already has a live one. Always asks a person first (your editor asks you before it runs).',
+    'Link a change request to a work item by hand, naming the “Done when” lines it delivers (`covers`: `DW1`…) and, on an Epic, what it comes after (`after`; left out, the default). Refused when the change request is outside the repositories of the work item’s product, belongs to another work item, or a Request, Bug or Tech debt already has a live one. Always asks a person first (your editor asks you before it runs).',
   input: linkChangeRequestInputSchema,
   async gather(_system, { customerId, workItemId, changeRequestId }, viewer: Viewer) {
     const facts = await factsOf(customerId, workItemId, viewer);

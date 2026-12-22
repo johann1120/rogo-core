@@ -217,7 +217,7 @@ export function describeWorkItemReaderContract(
       ]);
     });
 
-    it("reads the repositories of its projects, the customer's others, and its areas in order", async () => {
+    it("reads the repositories of its product, the customer's others, and its areas in order", async () => {
       const o = org();
       const areas = [
         { repositoryId: o.repoB, functionalAreaId: 'landing' },
@@ -236,6 +236,22 @@ export function describeWorkItemReaderContract(
         { id: o.repoC, name: 'rogo-landing', projectId: o.projectC },
       ]);
       expect(read?.functionalAreas).toEqual(areas);
+    });
+
+    it("reads every repository of its product, its own project's first", async () => {
+      const o = org();
+      const request = await h.store.create(
+        workItemInput(o, 'request', { projectIds: [o.projectB] }),
+        null,
+      );
+      const read = await reader.get(o.customerId, request.id, EVERYONE);
+      expect(read?.repositories).toEqual([
+        { id: o.repoB, name: 'rogo-admin', defaultBranch: 'main' },
+        { id: o.repoA, name: 'rogo-mvp', defaultBranch: 'develop' },
+      ]);
+      expect(read?.otherRepositories).toEqual([
+        { id: o.repoC, name: 'rogo-landing', projectId: o.projectC },
+      ]);
     });
 
     it('reads nothing of another customer, or of a work item that is not there', async () => {

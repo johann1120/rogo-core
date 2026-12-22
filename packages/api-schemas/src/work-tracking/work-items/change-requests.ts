@@ -117,7 +117,7 @@ export const workItemLinkResponseSchema = z.object({
 export type WorkItemLinkResponse = z.infer<typeof workItemLinkResponseSchema>;
 
 // `GET /api/work-items/:id/change-requests/search?customerId=&q=`: CRs of the
-// work item's repositories a hand link may pick, by number or by words.
+// work item's product's repositories a hand link may pick, by number or by words.
 export const changeRequestSearchQuerySchema = z.object({
   customerId: z.uuid(),
   q: z.string().trim().max(200).default(''),

@@ -243,6 +243,16 @@ async function projectProblems(
   ];
 }
 
+export async function areasInProjects(
+  areas: WorkItemInput['functionalAreas'],
+  projectIds: readonly string[],
+  viewer: Viewer,
+): Promise<WorkItemInput['functionalAreas']> {
+  const repositories = await getOrgDirectory().repositories(projectIds, viewer.restrictedTo());
+  const within = new Set(repositories.map((repository) => repository.id));
+  return areas.filter((area) => within.has(area.repositoryId));
+}
+
 // Each functional area it adds is in the code map of a repository of its
 // projects — as it is, or by a former id: a work item filed from something
 // written before a rename (a retrospective's draft) keeps the id it names, and

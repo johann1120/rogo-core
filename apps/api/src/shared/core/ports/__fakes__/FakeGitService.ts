@@ -7,6 +7,7 @@ import type {
 import { shortDigest } from '../../domain/content-digest.js';
 import type { DevWorktreeRefresh, WorktreeInfo } from '../../domain/types.js';
 import type {
+  BaseCheckout,
   BranchMerge,
   ChangedFile,
   CodeMatch,
@@ -236,6 +237,7 @@ export class FakeGitService implements IGitService {
     // A push lease nobody took goes with its branch.
     if (branch !== null) this.refs.delete(pushLeaseRef(branch));
     this.locks.delete(fakeWorktreePath(repoId, crId));
+    this.baseCheckouts.delete(`${fakeWorktreePath(repoId, crId)}.base`);
     // The sweep: every look-only copy of the CR a crash left.
     const copies = `${fakeWorktreePath(repoId, crId)}.look-only/`;
     for (const copy of [...this.lookOnlyCopies.keys()].filter((p) => p.startsWith(copies))) {
@@ -1080,6 +1082,22 @@ export class FakeGitService implements IGitService {
     if (copy === undefined) throw new Error(`moveInLookOnlyCopy: no copy ${copyPath}`);
     if (what === 'head') copy.head = true;
     else copy.index = true;
+  }
+
+  readonly baseCheckouts = new Map<string, string>();
+
+  openBaseCheckout(repoId: string, crId: string, sha: string): Promise<BaseCheckout> {
+    const path = `${fakeWorktreePath(repoId, crId)}.base`;
+    this.baseCheckouts.delete(path);
+    if (!this.store.shaTrees.has(sha))
+      return Promise.reject(new Error(`openBaseCheckout: no commit ${sha}`));
+    this.baseCheckouts.set(path, sha);
+    return Promise.resolve({ path, sha });
+  }
+
+  removeBaseCheckout(repoId: string, crId: string): Promise<void> {
+    this.baseCheckouts.delete(`${fakeWorktreePath(repoId, crId)}.base`);
+    return Promise.resolve();
   }
 
   lookOnlyCopyChanges(copy: LookOnlyCopy): Promise<LookOnlyChanges> {

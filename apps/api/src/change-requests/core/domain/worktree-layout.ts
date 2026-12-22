@@ -54,6 +54,10 @@ export function lookOnlyCopiesPath(sourceRoot: string, repoRoot: string, crKey: 
   return path.join(worktreesRoot(sourceRoot, repoRoot), `${crKey}.look-only`);
 }
 
+export function baseCheckoutPath(sourceRoot: string, repoRoot: string, crKey: string): string {
+  return path.join(worktreesRoot(sourceRoot, repoRoot), `${crKey}.base`);
+}
+
 const COPY_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 export function lookOnlyCopyPath(

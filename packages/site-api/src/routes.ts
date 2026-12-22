@@ -42,6 +42,7 @@ import {
   siteSimilarQuerySchema,
   siteSimilarReplySchema,
 } from './requests.js';
+import { siteIntakeReviewReplySchema } from './review.js';
 import {
   siteConversationSettingsReplySchema,
   siteConversationSettingsSchema,
@@ -148,6 +149,12 @@ export const SITE_ROUTES = {
     path: `${SITE_PLACE_PATH}/requests/:id/workflow`,
     query: sitePlaceQuerySchema,
     reply: siteWorkflowReplySchema,
+  },
+  intakeReview: {
+    method: 'GET',
+    path: `${SITE_PLACE_PATH}/requests/:id/review`,
+    query: sitePlaceQuerySchema,
+    reply: siteIntakeReviewReplySchema,
   },
   progressStations: {
     method: 'GET',

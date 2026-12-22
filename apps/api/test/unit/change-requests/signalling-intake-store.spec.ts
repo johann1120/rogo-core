@@ -1,6 +1,6 @@
 // The intake store behind the Dashboard's signal
 // (_plans/initiatives-and-epics/detailed-design-stage3.md, 6b): each of the
-// five writes that move an intake signals once, with the intake's customer; a
+// writes that move an intake or what its review shows signals once, with the intake's customer; a
 // write that moved nothing and every read signal nothing; a failed signal is
 // logged and leaves the write done.
 
@@ -92,17 +92,32 @@ describe('SignallingIntakeStore', () => {
     expect(told(intake.id)).toEqual([CUSTOMER, CUSTOMER]);
   });
 
-  it('signals a submitted proposal, reading the intake for its customer; a draft signals nothing', async () => {
+  it('signals every proposal version, a draft and a submission, once each', async () => {
     const intake = await store.create(newIntake());
     await store.addProposal(intake.id, { proposal: {}, changed: [] });
-    expect(told(intake.id)).toHaveLength(1);
+    expect(told(intake.id)).toEqual([CUSTOMER, CUSTOMER]);
+    await store.addProposal(intake.id, {
+      proposal: { understood: ['u'] },
+      changed: ['understood'],
+    });
+    expect(told(intake.id)).toHaveLength(3);
+    expect((await inner.get(intake.id))?.status).toBe('reading');
     await store.addProposal(intake.id, {
       proposal: { changeRequests: [{ key: 'C1' }] },
       changed: [],
       submitted: true,
       verdict: 'proceed',
     });
+    expect(told(intake.id)).toHaveLength(4);
+  });
+
+  it('signals decisions recorded', async () => {
+    const intake = await store.create(newIntake());
+    await store.upsertDecisions(intake.id, [
+      { id: 'D1', decision: 'Which export', chosen: 'CSV', reason: 'Asked for', source: 'owner' },
+    ]);
     expect(told(intake.id)).toEqual([CUSTOMER, CUSTOMER]);
+    expect(await inner.decisions(intake.id)).toHaveLength(1);
   });
 
   it('signals a batch of questions asked, with the intake’s customer', async () => {

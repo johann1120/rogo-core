@@ -1,7 +1,5 @@
 // local_verification handler. Runs the repo's checks (via IVerificationRunner)
-// as a developer-gate validator: a failed check is a clean gate rejection
-// (status:'success' + outputData.decision:'rejected') carrying the failing
-// output as `comments`, which the gate threads back to the developer (P8-D4).
+// as a developer-gate validator.
 // A skip (no package.json, no checks detected) is a pass; zero checks without a
 // skip is never one (run-logging 7.1). An install the environment broke is
 // neither: it parks the step (`environmentFailure`).
@@ -62,13 +60,20 @@ import type {
   VerificationResult,
   VerifyOptions,
 } from '../../../core/ports/VerificationRunner.port.js';
+import { baseRunChecksOf } from '../../../core/verification/base-verification.js';
 import { formatFailures } from '../../../core/verification/check-failures.js';
 import {
   type FingerprintTarget,
   keepPassedRun,
   keptRunFor,
+  type TakenFingerprint,
   takeCheckFingerprint,
 } from '../../../core/verification/check-fingerprint.js';
+import {
+  baseEvidenceOfChangeRequest,
+  changedFilesOfChangeRequest,
+  gatherFailureEvidence,
+} from '../../../core/verification/failure-evidence.js';
 
 // Compatibility exports delegate to the core policy; runtime adapters decide no second policy.
 export {
@@ -90,9 +95,28 @@ export function formatPasses(checks: VerificationCheck[]): string {
     .map((c) => `$ ${c.command} (exit ${String(c.exitCode)})`)
     .join('\n');
   const deferred = checks.flatMap((c) => (c.ok ? (c.specManifest ?? []) : []));
-  return [commands, reusedLine(checks), formatSpecManifest(deferred), formatBrowserReports(checks)]
+  return [
+    commands,
+    reusedLine(checks),
+    flakyLines(checks),
+    formatSpecManifest(deferred),
+    formatBrowserReports(checks),
+  ]
     .filter(Boolean)
     .join('\n\n');
+}
+
+function flakyLines(checks: readonly VerificationCheck[]): string {
+  return checks
+    .flatMap((c) => {
+      if (c.flaky === undefined) return [];
+      const tests = c.flaky.failingTests.length === 0 ? '' : `: ${c.flaky.failingTests.join(', ')}`;
+      return [
+        `Failed once (exit ${String(c.flaky.exitCode)}), then passed on this same tree: ` +
+          `${c.command}${tests}. The second run is the result reported.`,
+      ];
+    })
+    .join('\n');
 }
 
 // A check answered from a run kept on the same tree did not run here; the report says so, and
@@ -330,7 +354,23 @@ export async function verifyHandler(
     }),
   };
 
-  const raw = await verifyOncePerTree(context, runner, options, repo?.settings ?? {});
+  const checked = await verifyOncePerTree(context, runner, options, repo?.settings ?? {});
+  const raw = await gatherFailureEvidence({
+    result: checked.result,
+    runner,
+    worktreePath: context.worktreePath,
+    options,
+    before: checked.before,
+    fingerprint: checked.fingerprint,
+    changedFiles: () => changedFilesOfChangeRequest(context.changeRequestId),
+    want: {
+      base: baseEvidenceOfChangeRequest({
+        changeRequestId: context.changeRequestId,
+        repositoryId: context.repositoryId,
+        checksKey: baseRunChecksOf(repo?.settings ?? {}, context.caps).key,
+      }),
+    },
+  });
   const result = { ...raw, checks: boundBrowserReports(raw.checks) };
   const interpretation = interpretVerification(result);
   const unrunnable = couldNotRun(result, interpretation);
@@ -438,8 +478,12 @@ async function verificationReceipt(
 }
 
 async function verificationRepairWork(context: AgentContext): Promise<string[]> {
-  // Aggregate repair belongs to the exact fix's saved scope, never this validator's input list.
-  if (context.completionInput?.aggregate === true) return acceptedFinalFixWork(context);
+  if (context.completionInput?.aggregate === true) {
+    const aggregate = context.upstreamRead?.aggregate;
+    return aggregate?.fix === null
+      ? acceptedPlanWork(context.upstreamRead)
+      : acceptedFinalFixWork(context);
+  }
   if (context.upstreamRead === undefined || context.phase === null) return [];
   try {
     const producer =
@@ -449,6 +493,17 @@ async function verificationRepairWork(context: AgentContext): Promise<string[]> 
     const accepted = acceptedPlanOf(context.upstreamRead, producer);
     const phase = planPhaseAt(accepted.plan, context.phase.phaseNumber);
     return phase === null ? [] : acceptedPhaseWork(phase);
+  } catch (error) {
+    getLogger().warn({ err: error }, 'verification.repair_scope_unavailable');
+    return [];
+  }
+}
+
+function acceptedPlanWork(upstream: UpstreamReads | undefined): string[] {
+  if (upstream === undefined) return [];
+  try {
+    const accepted = acceptedPlanOf(upstream);
+    return [...new Set(accepted.plan.phases.flatMap((phase) => acceptedPhaseWork(phase)))];
   } catch (error) {
     getLogger().warn({ err: error }, 'verification.repair_scope_unavailable');
     return [];
@@ -502,7 +557,9 @@ function couldNotRun(
     parkOutcome: { kind: 'failure', reason: 'environment' },
     outputData: {
       shape: 'system_result',
-      summary: 'verification could not run',
+      summary: redOnBase(interpretation)
+        ? 'the base fails the same check'
+        : 'verification could not run',
       environmentFailure: true,
       packageManager: result.packageManager,
       checks: result.checks,
@@ -515,6 +572,12 @@ function couldNotRun(
     errorMessage: reason,
     artifacts: [],
   };
+}
+
+function redOnBase(interpretation: VerificationInterpretation): boolean {
+  return interpretation.findings.some(
+    (finding) => finding.kind === 'baseline' && finding.check?.evidence?.base?.state === 'red',
+  );
 }
 
 // What `verification.decided` says of a result: each check's outcome, never its output.
@@ -542,12 +605,18 @@ function verificationPlacement(context: AgentContext): 'phase' | 'managed' {
 // The selected checks run once per tree (developer-loop-speed-and-judge-convergence 2.4): on the
 // delivered tree, less the paths the delivery itself wrote, a run kept under the same fingerprint —
 // the developer's own, as a rule — reports them as passed. The required scripts always run.
+interface CheckedTree {
+  result: VerificationResult;
+  before: TakenFingerprint | null;
+  fingerprint: () => Promise<TakenFingerprint | null>;
+}
+
 async function verifyOncePerTree(
   context: AgentContext,
   runner: IVerificationRunner,
   options: VerifyOptions,
   settings: Record<string, unknown>,
-): Promise<VerificationResult> {
+): Promise<CheckedTree> {
   const target: FingerprintTarget = {
     worktreePath: context.worktreePath,
     changeRequestId: context.changeRequestId,
@@ -558,6 +627,8 @@ async function verifyOncePerTree(
     ...(context.caps !== undefined && { caps: context.caps }),
   }).quickOptions;
   const before = await takeCheckFingerprint(target, quick, runner);
+  const fingerprint = (): Promise<TakenFingerprint | null> =>
+    takeCheckFingerprint(target, quick, runner);
   const kept = await keptRunFor(context.changeRequestId, before);
   getLogger().debug(
     { hit: kept !== null, ...(before !== null && { key: before.key }) },
@@ -565,17 +636,25 @@ async function verifyOncePerTree(
   );
   if (kept !== null)
     return {
-      ...(await withKeptRun(runner, context.worktreePath, options, kept, before)),
-      inputFingerprint: kept.key,
-      ...(before?.parts === undefined ? {} : { inputFingerprintParts: before.parts }),
+      before,
+      fingerprint,
+      result: {
+        ...(await withKeptRun(runner, context.worktreePath, options, kept, before)),
+        inputFingerprint: kept.key,
+        ...(before?.parts === undefined ? {} : { inputFingerprintParts: before.parts }),
+      },
     };
   const startedAt = Date.now();
   const result = await runner.verify(context.worktreePath, options);
   await keepPassedRun({ target, options: quick, before, result, startedAt, runner });
   return {
-    ...result,
-    ...(before !== null && { inputFingerprint: before.key }),
-    ...(before?.parts === undefined ? {} : { inputFingerprintParts: before.parts }),
+    before,
+    fingerprint,
+    result: {
+      ...result,
+      ...(before !== null && { inputFingerprint: before.key }),
+      ...(before?.parts === undefined ? {} : { inputFingerprintParts: before.parts }),
+    },
   };
 }
 

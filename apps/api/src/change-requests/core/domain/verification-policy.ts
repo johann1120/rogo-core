@@ -6,14 +6,19 @@ import type { HeadlessRunCaps } from '../../../agent-execution/core/domain/agent
 import { defaultHeadlessRunCaps } from '../../../platform/core/domain/settings/headless-limits.js';
 import { commandKey } from '../../../shared/core/domain/command-key.js';
 import type {
+  VerificationBaseEvidence,
   VerificationCheck,
   VerificationInvocation,
   VerificationLimits,
+  VerificationRepeat,
   VerificationResult,
   VerifyOptions,
 } from '../ports/VerificationRunner.port.js';
 
-export type { VerificationLimits } from '../ports/VerificationRunner.port.js';
+export type {
+  VerificationEvidence,
+  VerificationLimits,
+} from '../ports/VerificationRunner.port.js';
 
 import {
   type RequiredVerificationScript,
@@ -122,8 +127,8 @@ export function commandTimeoutMs(
 export const VERIFICATION_BUDGET_MARGIN_MS = 60_000;
 
 /**
- * The whole run's budget (early-lint 1.4): each command's own limit, the install's when it may
- * install, and the margin. Prepared once by the completion workspace; the verifier's bound and the
+ * The whole run's budget (early-lint 1.4): each command's own limit, one more run of the longest
+ * command (a failed check's second run), the install's when it may install, and the margin. Prepared once by the completion workspace; the verifier's bound and the
  * start check both read it, so neither can stop a command its own limit still allows.
  */
 export function verificationBudgetMs(
@@ -131,11 +136,13 @@ export function verificationBudgetMs(
   install: boolean,
   limits: VerificationLimits,
 ): number {
-  const own = commands.reduce((sum, command) => {
+  const each = commands.map((command) => {
     const [file = '', ...args] = command.split(/\s+/).filter(Boolean);
-    return sum + commandTimeoutMs({ name: command, file, args }, limits);
-  }, 0);
-  return own + (install ? limits.installMs : 0) + VERIFICATION_BUDGET_MARGIN_MS;
+    return commandTimeoutMs({ name: command, file, args }, limits);
+  });
+  const own = each.reduce((sum, limit) => sum + limit, 0);
+  const again = Math.max(0, ...each);
+  return own + again + (install ? limits.installMs : 0) + VERIFICATION_BUDGET_MARGIN_MS;
 }
 
 export interface VerificationPolicyInputs {
@@ -479,13 +486,153 @@ function findingOf(check: VerificationCheck): VerificationFinding | null {
       action: 'repair_here',
       check,
     };
+  return attributedFinding(check);
+}
+
+function unknownFinding(check: VerificationCheck, missing?: string): VerificationFinding {
   return {
     kind: 'unknown',
     reasonId: 'verification.attribution_unknown',
-    reason: `${check.command} failed; attribution is not proved`,
+    reason:
+      missing === undefined
+        ? `${check.command} failed; attribution is not proved`
+        : `${check.command} failed; attribution is not proved: ${missing}`,
     action: 'diagnose',
     check,
   };
+}
+
+function candidateFinding(check: VerificationCheck, why: string): VerificationFinding {
+  return {
+    kind: 'candidate',
+    reasonId: 'verification.change_failed',
+    reason: `${check.command} ${why}`,
+    action: 'repair_here',
+    check,
+  };
+}
+
+function ranClean(check: VerificationRepeat): boolean {
+  return (
+    check.ok &&
+    check.exitCode === 0 &&
+    check.timedOut !== true &&
+    check.notRun === undefined &&
+    check.spawnError === undefined &&
+    check.environmentFailure === undefined
+  );
+}
+
+function repeatUnusable(repeat: VerificationRepeat): string | null {
+  if (repeat.timedOut === true) return 'the second run reached its execution limit';
+  if (repeat.notRun !== undefined) return `the second run did not start: ${repeat.notRun}`;
+  if (repeat.spawnError !== undefined)
+    return `the second run did not start: ${repeat.spawnError.message}`;
+  const environment = environmentReason(repeat);
+  return environment === null ? null : `the second run failed on the environment: ${environment}`;
+}
+
+function sameFile(changed: string, testFile: string): boolean {
+  return changed === testFile || changed.endsWith(`/${testFile}`);
+}
+
+function flakyTestsTheChangeOwns(check: VerificationCheck): string[] {
+  const changed = check.evidence?.changedFiles ?? [];
+  return (check.evidence?.testFiles ?? []).filter((file) =>
+    changed.some((path) => sameFile(path, file)),
+  );
+}
+
+function namesOf(tests: readonly string[]): string {
+  return tests.length === 0 ? '' : `: ${tests.join(', ')}`;
+}
+
+function shortSha(sha: string): string {
+  return sha.slice(0, 12);
+}
+
+function againstRedBase(
+  check: VerificationCheck,
+  both: readonly string[],
+  base: Extract<VerificationBaseEvidence, { state: 'red' }>,
+): VerificationFinding {
+  const own =
+    both.length === 0 || base.failingTests.length === 0
+      ? []
+      : both.filter((test) => !base.failingTests.includes(test));
+  if (own.length > 0)
+    return candidateFinding(
+      check,
+      `failed twice on this tree on tests the base ${shortSha(base.baseSha)} does not fail${namesOf(own)}`,
+    );
+  return {
+    kind: 'baseline',
+    reasonId: 'verification.baseline_failed',
+    reason:
+      `${check.command} also fails on the base ${shortSha(base.baseSha)}${namesOf(base.failingTests)}. ` +
+      'Fix the target branch, then update the base of this change request.',
+    action: 'environment_recovery',
+    check,
+  };
+}
+
+function attributedFinding(check: VerificationCheck): VerificationFinding | null {
+  const evidence = check.evidence;
+  const repeat = evidence?.repeat;
+  if (repeat === undefined) return unknownFinding(check, evidence?.missing);
+  if (ranClean(repeat)) {
+    const owned = flakyTestsTheChangeOwns(check);
+    return owned.length === 0
+      ? null
+      : candidateFinding(
+          check,
+          `failed, then passed on the same tree, in a test file this change edits${namesOf(owned)}`,
+        );
+  }
+  const unusable = repeatUnusable(repeat);
+  if (unusable !== null) return unknownFinding(check, unusable);
+  const base = evidence?.base;
+  if (base === undefined)
+    return unknownFinding(
+      check,
+      evidence?.missing ?? 'it failed twice on this tree and the base was not checked',
+    );
+  if (base.state === 'unavailable')
+    return unknownFinding(check, `the base could not be checked: ${base.reason}`);
+  const first = check.failingTests ?? [];
+  const second = repeat.failingTests ?? [];
+  const both = first.filter((test) => second.includes(test));
+  if (base.state === 'passed')
+    return candidateFinding(
+      check,
+      `failed twice on this tree and passes on the base ${shortSha(base.baseSha)}${namesOf(both)}`,
+    );
+  return againstRedBase(check, both, base);
+}
+
+export function settledByRepeat(check: VerificationCheck): VerificationCheck {
+  const repeat = check.evidence?.repeat;
+  if (repeat === undefined || !ranClean(repeat) || findingOf(check) !== null) return check;
+  return {
+    ...repeat,
+    flaky: { exitCode: check.exitCode, failingTests: [...(check.failingTests ?? [])] },
+  };
+}
+
+export function wantsRepeat(check: VerificationCheck): boolean {
+  const finding = findingOf(check);
+  return finding?.kind === 'unknown' && check.evidence?.repeat === undefined;
+}
+
+export function wantsBase(check: VerificationCheck): boolean {
+  const repeat = check.evidence?.repeat;
+  return (
+    repeat !== undefined &&
+    check.evidence?.base === undefined &&
+    !ranClean(repeat) &&
+    repeatUnusable(repeat) === null &&
+    findingOf(check)?.kind === 'unknown'
+  );
 }
 
 export function interpretVerification(result: VerificationResult): VerificationInterpretation {

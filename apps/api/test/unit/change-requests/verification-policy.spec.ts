@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AgentContext } from '../../../src/agent-execution/core/domain/agent.js';
+import { RepoChecksPassCheck } from '../../../src/change-requests/core/activities/developer/completion-checks.js';
 import {
   commandTimeoutMs,
   interpretVerification,
@@ -12,6 +13,10 @@ import {
   verificationLockfile,
   verificationSkipReason,
 } from '../../../src/change-requests/core/domain/verification-policy.js';
+import {
+  registerChangeRequestService,
+  resetChangeRequestService,
+} from '../../../src/change-requests/core/ports/ChangeRequestService.port.js';
 import {
   InMemoryKeptChecksStore,
   registerKeptChecksStore,
@@ -60,6 +65,7 @@ afterEach(() => {
   resetVerificationRunner();
   resetGitService();
   resetKeptChecksStore();
+  resetChangeRequestService();
 });
 
 describe('one verification profile policy', () => {
@@ -245,6 +251,34 @@ describe('one interpretation of verification evidence', () => {
     });
   });
 
+  it('reads a check with no evidence exactly as before evidence existed', () => {
+    const plain = check({ failingTests: ['src/a.test.ts > a > fails'] });
+    expect(interpretVerification({ packageManager: 'pnpm', checks: [plain] })).toEqual({
+      outcome: 'failed',
+      reason: 'pnpm check failed; attribution is not proved',
+      findings: [
+        {
+          kind: 'unknown',
+          reasonId: 'verification.attribution_unknown',
+          reason: 'pnpm check failed; attribution is not proved',
+          action: 'diagnose',
+          check: plain,
+        },
+      ],
+    });
+    const lockfile = check({
+      name: 'install',
+      command: 'pnpm install',
+      outputTail: 'ERR_PNPM_OUTDATED_LOCKFILE',
+    });
+    expect(interpretVerification({ packageManager: 'pnpm', checks: [lockfile] })).toMatchObject({
+      outcome: 'failed',
+      findings: [
+        { kind: 'candidate', reasonId: 'verification.lockfile_mismatch', action: 'repair_here' },
+      ],
+    });
+  });
+
   it('retains code and environment causes together instead of flattening either one', () => {
     const code = check({
       name: 'install',
@@ -390,6 +424,79 @@ it('reuses the same eligible quick input across actual completion and managed ad
   expect(changedOutput).toMatchObject({ inputFingerprint: expect.any(String) });
   expect(changedOutput).not.toMatchObject({ inputFingerprint: first.inputFingerprint });
   expect(calls[3]?.excludeCommands).toBeUndefined();
+});
+
+it('a developer completion check that fails then passes on the same tree costs no follow-up turn', async () => {
+  registerChangeRequestService({
+    findById: () => Promise.resolve({ id: 'cr-1', repositoryId: 'repo-1', baseSha: 'base-sha' }),
+  } as never);
+  registerGitService({
+    snapshotWorkingTree: () => Promise.resolve('tree-one'),
+    changedFiles: () => Promise.resolve([{ path: 'src/feature.ts' }]),
+  } as never);
+  registerRepositoryService({
+    findById: () =>
+      Promise.resolve({ settings: { verification: { commands: ['pnpm check'], install: false } } }),
+  } as never);
+  registerKeptChecksStore(new InMemoryKeptChecksStore());
+  const calls: VerifyOptions[] = [];
+  registerVerificationRunner({
+    fingerprintInputs: () =>
+      Promise.resolve({
+        packageManager: 'pnpm',
+        quickCommands: ['pnpm check'],
+        install: false,
+        env: 'env-one',
+        declared: '',
+        worktree: 'worktree-one',
+      }),
+    verify: (_worktree, options) => {
+      calls.push(options ?? {});
+      const ok = calls.length > 1;
+      return Promise.resolve({
+        packageManager: 'pnpm',
+        checks: [
+          check({
+            ok,
+            exitCode: ok ? 0 : 1,
+            outputTail: ok ? '' : ' FAIL  src/other.test.ts > other > flakes',
+          }),
+        ],
+      });
+    },
+  });
+  const workspace = completionWorkspaceFor({
+    repositoryId: 'repo-1',
+    changeRequestId: 'cr-1',
+    activityRecordId: 'developer-1',
+    worktreePath: '/fixture',
+    crDocsDir: '/fixture/_rogo/change-requests/CR-1',
+    phase: null,
+  } as AgentContext);
+  const result = await workspace.verification(20_000);
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toMatchObject({ commands: ['pnpm check'], install: false });
+  expect(result.checks).toMatchObject([
+    { ok: true, flaky: { exitCode: 1, failingTests: ['src/other.test.ts > other > flakes'] } },
+  ]);
+  expect(interpretVerification(result)).toMatchObject({ outcome: 'passed', findings: [] });
+  expect(
+    await new RepoChecksPassCheck().check(
+      {
+        trigger: 'end_turn',
+        activityType: 'developer',
+        submitTool: 'submit_file_changes',
+        submitted: {},
+        rejections: [],
+        submits: { attempts: 1, rejected: 0 },
+        finalText: '',
+        gateContext: {},
+        followUpsSent: [],
+        run: { stepParameters: {}, priorOutputs: {} },
+      },
+      { verification: () => Promise.resolve(result) },
+    ),
+  ).toBeNull();
 });
 
 it('names an old empty kept receipt from the current managed-only profile and still executes required verification', async () => {

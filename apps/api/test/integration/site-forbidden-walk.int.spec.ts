@@ -125,6 +125,7 @@ const CALLS: Record<SiteRouteName, Call> = {
     (w) => ({ ids: [w.itemId] }),
   ),
   requestWorkflow: get((w) => `${base}/requests/${w.itemId}/workflow`),
+  intakeReview: get((w) => `${base}/requests/${w.itemId}/review`),
   progressStations: get(() => `${base}/progress/stations`),
   events: get(() => `${base}/events?wait=0`),
   openConversation: send(

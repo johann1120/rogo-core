@@ -139,6 +139,7 @@ export interface DeveloperGateContext {
   // The repository's spec patterns (`settings.verification.specPatterns`, `spec-patterns.ts`), read
   // by `prepareGate` when the payload defers specs. Absent: the defaults.
   specPatterns?: readonly string[];
+  specsRunAfterDelivery?: boolean;
   // The paths the delivery adds or changes — the work tree against HEAD, where the phase's code
   // stays uncommitted until the phase committer (developer-loop-speed-and-judge-convergence 5.4).
   // Read by `prepareGate` when the payload defers specs. Absent or null (not read, or git could
@@ -180,6 +181,7 @@ export type DeveloperGateFinding =
   | { rule: 'deferred_spec_not_a_spec'; paths: string[]; patterns: readonly string[] }
   | { rule: 'deferred_spec_path_unsafe'; paths: string[] }
   | { rule: 'deferred_spec_not_in_diff'; paths: string[] }
+  | { rule: 'deferred_spec_without_verification'; paths: string[] }
   | { rule: 'design_change_outside_final_fix' }
   | { rule: 'functional_area_listed_unused'; ids: string[]; designOwned: string[] }
   // `code.requirement-specs` and `design.trace` — advisory at this gate: recorded, never a refusal.
@@ -208,7 +210,8 @@ export function developerGateFindings(
       switch (finding.rule) {
         case 'deferred_spec_not_a_spec':
         case 'deferred_spec_path_unsafe':
-        case 'deferred_spec_not_in_diff': {
+        case 'deferred_spec_not_in_diff':
+        case 'deferred_spec_without_verification': {
           return finding.paths.map((id) => ({ field: 'deferredSpecs', id }));
         }
         default: {
@@ -402,6 +405,13 @@ const deferredSpecInDiffRule: Rule = (payload, ctx) => {
   return bad.length > 0 ? { rule: 'deferred_spec_not_in_diff', paths: [...new Set(bad)] } : null;
 };
 
+const deferredSpecWithoutVerificationRule: Rule = (payload, ctx) => {
+  const deferred = [...new Set(payload.deferredSpecs)];
+  return ctx.specsRunAfterDelivery === false && deferred.length > 0
+    ? { rule: 'deferred_spec_without_verification', paths: deferred }
+    : null;
+};
+
 // D10 (final-review-sends-fixes-to-developer 2.3) — `needsDesignChange` parks the change request
 // for a person, and only the final review's fix may do that: a phase's run that finds the design
 // wrong blocks a plan step, or asks the person.
@@ -514,6 +524,7 @@ const GATE_STEPS: readonly GateStep<
     ruleStep(deferredSpecIsSpecRule),
     ruleStep(deferredSpecPathRule),
     ruleStep(deferredSpecInDiffRule),
+    ruleStep(deferredSpecWithoutVerificationRule),
     ruleStep(designChangeOnlyInFinalFixRule),
     ruleStep(listedUnusedRule),
     REQUIREMENT_SPECS_STEP,
@@ -573,6 +584,9 @@ export function renderDeveloperGateFinding(finding: DeveloperGateFinding): strin
     }
     case 'deferred_spec_path_unsafe': {
       return `deferredSpecs names ${finding.paths.join(', ')}, which local verification cannot hand to a test runner: a spec path holds only ${SPEC_PATH_CHARACTERS} — a shell or a test runner's filter reads anything else (a parenthesis, a bracket, a space, '$' or '*') as syntax, and the run would mark ${finding.paths.length === 1 ? 'it' : 'them'} invalid. Move the spec to a path without them (and report the move in fileChanges), or drop the entry, then re-submit.`;
+    }
+    case 'deferred_spec_without_verification': {
+      return `deferredSpecs names ${finding.paths.join(', ')}, but this repository has no required verification script, so nothing runs a spec after you deliver and its result would never exist. Drop deferredSpecs. Prove the behaviour with a spec the repository's own checks run in your sandbox; a spec they do not run is not proof of this delivery — report it in fileChanges as any other file and say in its summary that no check of this change request runs it. Then re-submit.`;
     }
     case 'deferred_spec_not_in_diff': {
       return `deferredSpecs names ${finding.paths.join(', ')}, which this delivery did not add or change. List only spec files you created or modified in this phase (and report each in fileChanges); a spec you did not touch is not yours to defer. Then re-submit.`;

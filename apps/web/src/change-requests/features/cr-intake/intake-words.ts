@@ -7,42 +7,14 @@ import type {
   IntakeDecisionView,
   IntakeQuestionView,
   IntakeView,
+  PartChangedBy,
   Proposal,
   ProposalDraft,
 } from '@rogo/api-schemas';
+import { partState as partStateOf } from '@rogo/api-schemas';
 import { countOf } from '@rogo/api-schemas/primitives';
 
-// ── Progress ────────────────────────────────────────────────────────────────
-
-export const PROGRESS_STEPS = ['Reading the code', 'Questions', 'Review', 'Approved'] as const;
-
-// Which step the intake is on (0–3); 4 once approved, so every step reads done.
-export function progressStep(
-  intake: Pick<IntakeView, 'status'>,
-  questions: readonly IntakeQuestionView[],
-): number {
-  switch (intake.status) {
-    case 'reading': {
-      return 0;
-    }
-    case 'asking': {
-      return 1;
-    }
-    case 'drafting': {
-      return questions.length > 0 ? 1 : 0;
-    }
-    case 'submitted':
-    case 'approving': {
-      return 2;
-    }
-    case 'approved': {
-      return 4;
-    }
-    default: {
-      return 2;
-    }
-  }
-}
+export { PROGRESS_STEPS, partOf, progressStep } from '@rogo/api-schemas';
 
 // ── The waiting batch ───────────────────────────────────────────────────────
 
@@ -147,18 +119,22 @@ export function intakeStateWords(
 
 // ── The proposal's parts: needs you, changed by ─────────────────────────────
 
-// The part a path names: `C1.R2` and `C1.R2-AC1` are C1's requirements.
-export function partOf(path: string): string {
-  const requirement = /^(C\d+)\.R\d+/.exec(path);
-  if (requirement !== null) return `${requirement[1] ?? ''}.requirements`;
-  return path;
-}
-
 export type PartState = { kind: 'needs' } | { kind: 'changed'; by: string } | null;
 
-// What a part of the proposal shows beside its title: **Needs you** while a
-// waiting question changes it; **Changed by …** when the latest version
-// changed it, naming what the person did that changed it.
+export function changedByWords(by: PartChangedBy): string {
+  switch (by.type) {
+    case 'answer': {
+      return `your answer to ${by.questionId}`;
+    }
+    case 'comment': {
+      return 'your comment';
+    }
+    case 'analyst': {
+      return 'the analyst';
+    }
+  }
+}
+
 export function partState(
   part: string,
   ctx: {
@@ -168,16 +144,9 @@ export function partState(
     comments: readonly IntakeCommentView[];
   },
 ): PartState {
-  if (ctx.waiting.some((q) => q.answer === null && q.affects.some((a) => partOf(a) === part))) {
-    return { kind: 'needs' };
-  }
-  if (!ctx.changed.some((path) => partOf(path) === part)) return null;
-  const answered = ctx.questions.findLast(
-    (q) => q.answer !== null && q.affects.some((a) => partOf(a) === part),
-  );
-  if (answered !== undefined) return { kind: 'changed', by: `your answer to ${answered.id}` };
-  if (ctx.comments.some((c) => c.anchor === part)) return { kind: 'changed', by: 'your comment' };
-  return { kind: 'changed', by: 'the analyst' };
+  const state = partStateOf(part, ctx);
+  if (state === null || state.kind === 'needs') return state;
+  return { kind: 'changed', by: changedByWords(state.by) };
 }
 
 // ── The footer ──────────────────────────────────────────────────────────────

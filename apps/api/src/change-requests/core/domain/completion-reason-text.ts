@@ -20,6 +20,20 @@ const NEXT: Readonly<Record<CompletionRoute, string>> = {
   person_acceptance: 'Accept the work as it stands, or redo it.',
 };
 
+const RED_BASE_NOTE = 'verification.baseline_failed: ';
+const UNKNOWN_NOTE = 'verification.attribution_unknown: ';
+const RED_BASE_NEXT =
+  'The target branch fails this check itself. Fix it there, update the base of this change request, then resume this step.';
+const UNKNOWN_NEXT =
+  'Rogo could not tell whose failure this is; the note says which evidence is missing. Read the check’s output, then resume this step to run it again, or redo the step that owns the fix.';
+
+function nextOf(route: CompletionRoute, note: string): string {
+  if (route === 'environment_recovery' && note.startsWith(RED_BASE_NOTE)) return RED_BASE_NEXT;
+  if (route === 'environment_recovery' && note.startsWith(UNKNOWN_NOTE)) return UNKNOWN_NEXT;
+  // eslint-disable-next-line security/detect-object-injection -- a closed CompletionRoute key
+  return NEXT[route];
+}
+
 const ROUTES = Object.keys(COMPLETION_RECOVERY) as CompletionRoute[];
 const escapeRegExp = (text: string): string =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
@@ -33,7 +47,7 @@ const RECOVERIES = Object.values(COMPLETION_RECOVERY)
 // eslint-disable-next-line security/detect-non-literal-regexp -- built from closed constants
 const ENTRY = new RegExp(
   String.raw`(?<kind>[a-z][a-z_]*(?:\.[a-z_]+)*)(?::(?<id>[^@\s]+))?@\S+?: (?<note>[\s\S]*?) \((?<route>${ROUTES.join('|')})\)` +
-    String.raw`(?:; source \S+ \S+, revision \S+)? (?:${RECOVERIES})`,
+    String.raw`(?:; source \S+ [^;]+?, revision \S+)? (?:${RECOVERIES})`,
   'y',
 );
 
@@ -67,14 +81,14 @@ export function readableCompletionReason(reason: string): string | null {
   }
   if (entries.length === 0) return null;
   const lines: string[] = [];
-  const routes: CompletionRoute[] = [];
+  const next: string[] = [];
   for (const groups of entries) {
-    const route = groups['route'] as CompletionRoute;
-    lines.push(`${conditionName(groups['kind'] ?? '', groups['id'])} — ${groups['note'] ?? ''}`);
-    if (!routes.includes(route)) routes.push(route);
+    const note = groups['note'] ?? '';
+    const said = nextOf(groups['route'] as CompletionRoute, note);
+    lines.push(`${conditionName(groups['kind'] ?? '', groups['id'])} — ${note}`);
+    if (!next.includes(said)) next.push(said);
   }
-  // eslint-disable-next-line security/detect-object-injection -- a closed CompletionRoute key
-  return [...lines, ...routes.map((route) => NEXT[route])].join('\n');
+  return [...lines, ...next].join('\n');
 }
 
 /** The reason as a person reads it: the completion shape rewritten, anything else unchanged. */

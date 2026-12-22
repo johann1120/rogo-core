@@ -49,6 +49,7 @@ import {
   readRequiredVerificationFacts,
   type UnreadableFactSource,
 } from '../../domain/required-verification-facts.js';
+import { runsSpecsAfterDelivery } from '../../domain/verification-settings.js';
 import { checkOf } from '../../levels/checks.js';
 import { getChangeRequestService } from '../../ports/ChangeRequestService.port.js';
 import type {
@@ -264,7 +265,8 @@ async function buildGateContext(input: GateContextInput): Promise<ReleasePlanGat
   const listing = await snapshotWorktree(input.worktreePath);
   const areaIndex = await compileAreaIndex(input.worktreePath);
   const list = await currentFunctionalAreaList(input.changeRequestId);
-  const { requiredVerification, submitCommands, specPatterns } = await verificationFactsOf(input);
+  const { requiredVerification, submitCommands, specPatterns, specsRunAfterDelivery } =
+    await verificationFactsOf(input);
 
   return {
     requirementIds: requirementUniverse(input.priorOutputs),
@@ -297,6 +299,7 @@ async function buildGateContext(input: GateContextInput): Promise<ReleasePlanGat
     ...(requiredVerification.length > 0 && { requiredVerification }),
     ...(submitCommands.length > 0 && { submitCommands }),
     ...(specPatterns !== null && { specPatterns }),
+    ...(specsRunAfterDelivery !== null && { specsRunAfterDelivery }),
   };
 }
 
@@ -315,12 +318,14 @@ interface VerificationFacts {
   submitCommands: string[];
   // The repository's spec patterns (`readSpecPatterns`); null when its settings were not read.
   specPatterns: readonly string[] | null;
+  specsRunAfterDelivery: boolean | null;
 }
 
 const NO_VERIFICATION_FACTS: VerificationFacts = {
   requiredVerification: [],
   submitCommands: [],
   specPatterns: null,
+  specsRunAfterDelivery: null,
 };
 
 // The repository's required verification scripts, from its settings, with the package scripts
@@ -337,6 +342,7 @@ async function verificationFactsOf(input: GateContextInput): Promise<Verificatio
     if (repo === null) return NO_VERIFICATION_FACTS;
     return {
       specPatterns: readSpecPatterns(repo.settings),
+      specsRunAfterDelivery: runsSpecsAfterDelivery(repo.settings),
       submitCommands: submitCommandsOf(
         repo.settings,
         await readPackageScripts(input.worktreePath, logUnreadableFactSource),

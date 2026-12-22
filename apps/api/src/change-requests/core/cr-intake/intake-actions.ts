@@ -12,6 +12,8 @@ import { getWorkItemReader } from '../../../work-tracking/core/ports/WorkItemRea
 import {
   IntakeActionError,
   type IntakeActions,
+  type IntakeCommentFacts,
+  type IntakeDecisionFacts,
   type IntakeExplained,
   type IntakeFacts,
   type IntakeProposalVersion,
@@ -177,8 +179,10 @@ function questionFacts(
     id: question.id,
     level: question.level,
     levelSetBy: question.levelSetBy,
+    batch: question.batch,
     question: question.question,
     why: question.why,
+    affects: [...question.affects],
     choices: question.options.map(({ id, label, detail }) => ({ id, label, detail })),
     answer: question.answer,
     waiting: waiting.has(question.id),
@@ -202,6 +206,31 @@ async function questionsOf(intake: Intake): Promise<IntakeQuestionFacts[]> {
 export class ServiceIntakeActions implements IntakeActions {
   questions(id: string, customerId: string): Promise<IntakeQuestionFacts[]> {
     return refusing(async () => questionsOf(await intakeOfCustomer(id, customerId)));
+  }
+
+  comments(id: string, customerId: string): Promise<IntakeCommentFacts[]> {
+    return refusing(async () => {
+      const intake = await intakeOfCustomer(id, customerId);
+      const comments = await getIntakeStore().comments(intake.id);
+      return comments.map((comment) => ({
+        anchor: comment.anchor,
+        createdAt: comment.createdAt.toISOString(),
+      }));
+    });
+  }
+
+  decisions(id: string, customerId: string): Promise<IntakeDecisionFacts[]> {
+    return refusing(async () => {
+      const intake = await intakeOfCustomer(id, customerId);
+      const decisions = await getIntakeStore().decisions(intake.id);
+      return decisions.map(({ id: decisionId, decision, chosen, reason, source }) => ({
+        id: decisionId,
+        decision,
+        chosen,
+        reason,
+        source,
+      }));
+    });
   }
 
   async waitingQuestions(

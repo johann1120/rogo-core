@@ -1165,9 +1165,14 @@ import { productCode } from '../product/core/site/code-guide.js';
 import { RequestControls, registerRequestControls } from '../product/core/site/request-controls.js';
 import { registerSiteEvents, SiteEvents } from '../product/core/site/site-events.js';
 import {
+  getSiteFunctionalAreas,
   registerSiteFunctionalAreas,
   SiteFunctionalAreas,
 } from '../product/core/site/site-functional-areas.js';
+import {
+  registerSiteIntakeReview,
+  SiteIntakeReview,
+} from '../product/core/site/site-intake-review.js';
 import {
   getSiteQuestions,
   registerSiteQuestions,
@@ -5954,6 +5959,13 @@ function wireProduct(
       requests: getSiteRequestsForWrites,
       intake: getIntakeActions,
       forwarded: getForwardedQuestionsForSite,
+    }),
+  );
+  registerSiteIntakeReview(
+    new SiteIntakeReview({
+      requests: getSiteRequestsForWrites,
+      intake: getIntakeActions,
+      areas: getSiteFunctionalAreas,
     }),
   );
   registerSimilarRequestJudge(new AskSimilarRequestJudge());

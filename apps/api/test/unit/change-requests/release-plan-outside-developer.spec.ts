@@ -201,6 +201,39 @@ describe('a developer step’s doneMeans names only what its sandbox can do', ()
 
 // ── the facts ──────────────────────────────────────────────────────────────
 
+describe('verifiedBy needs a required verification script to run it', () => {
+  it('refuses verifiedBy where the repository has no required verification script', () => {
+    const findings = releasePlanGateFindings(
+      plan({ verifiedBy: VERIFIED_BY }),
+      ctx({ specsRunAfterDelivery: false }),
+    );
+    expect(findings.map((f) => f.code)).toEqual(['verified_by_without_verification']);
+    expect(findings[0]?.reason).toContain('phase P1, step S1');
+    expect(findings[0]?.reason).toContain('apps/api/test/e2e/operation.e2e.spec.ts');
+    expect(findings[0]?.reason).toContain('no required verification script');
+  });
+
+  it('accepts verifiedBy where a required script runs, or where the settings were not read', () => {
+    expect(
+      releasePlanGateReason(
+        plan({ verifiedBy: VERIFIED_BY }),
+        ctx({ requiredVerification: [SMOKE], specsRunAfterDelivery: true }),
+      ),
+    ).toBeNull();
+    expect(releasePlanGateReason(plan({ verifiedBy: VERIFIED_BY }), ctx())).toBeNull();
+  });
+
+  it('asks nothing of a plan with no verifiedBy', () => {
+    expect(releasePlanGateReason(plan(), ctx({ specsRunAfterDelivery: false }))).toBeNull();
+    expect(
+      releasePlanGateReason(
+        plan({ verifiedBy: { specs: [] } }),
+        ctx({ specsRunAfterDelivery: false }),
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('required verification as facts', () => {
   const SCRIPTS = {
     check: 'scripts/check.sh',
@@ -393,6 +426,7 @@ describe('the facts come from the repository’s settings', () => {
         aliases: ['scripts/verification-smoke.sh', 'e2e:smoke'],
       },
     ]);
+    expect(gateCtx.specsRunAfterDelivery).toBe(true);
     expect(
       releasePlanGateFindings(plan({ doneMeans: ['e2e:smoke passes.'] }), gateCtx).map(
         (f) => f.code,

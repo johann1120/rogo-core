@@ -130,6 +130,12 @@ export function readVerificationScripts(
 
 // Required entries fail closed: dropping a malformed timeout or command here could silently
 // remove the operator's browser gate. Optional document checks retain their existing reader.
+export function runsSpecsAfterDelivery(settings: Record<string, unknown>): boolean | null {
+  const required = readRequiredVerificationScripts(settings);
+  if (required.error !== undefined) return null;
+  return required.scripts.length > 0;
+}
+
 export function readRequiredVerificationScripts(
   settings: Record<string, unknown>,
   defaultTimeoutMs: number = DEFAULT_REQUIRED_VERIFICATION_TIMEOUT_MS,

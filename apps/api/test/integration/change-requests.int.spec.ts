@@ -439,6 +439,12 @@ describe('/api/change-requests', () => {
       removeLookOnlyCopy(): Promise<void> {
         return Promise.reject(new Error('not used'));
       }
+      openBaseCheckout(): Promise<never> {
+        return Promise.reject(new Error('not used'));
+      }
+      removeBaseCheckout(): Promise<void> {
+        return Promise.reject(new Error('not used'));
+      }
       mergeInLookOnlyCopy(): Promise<never> {
         return Promise.reject(new Error('not used'));
       }

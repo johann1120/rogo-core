@@ -240,7 +240,7 @@
       "shape": "system_result",
       "summary": "verification failed",
       "decision": "rejected",
-      "comments": "$ pnpm check (exit 1)\nsrc/unrelated.ts: diagnostic suggestion",
+      "comments": "$ pnpm check (exit 1)\nAttribution unknown: pnpm check failed; attribution is not proved: the base could not be checked: the change request has no base commit\nsrc/unrelated.ts: diagnostic suggestion",
       "packageManager": "pnpm",
       "checks": [
         {
@@ -248,7 +248,20 @@
           "command": "pnpm check",
           "ok": false,
           "exitCode": 1,
-          "outputTail": "src/unrelated.ts: diagnostic suggestion"
+          "outputTail": "src/unrelated.ts: diagnostic suggestion",
+          "evidence": {
+            "repeat": {
+              "name": "check",
+              "command": "pnpm check",
+              "ok": false,
+              "exitCode": 1,
+              "outputTail": "src/unrelated.ts: diagnostic suggestion"
+            },
+            "base": {
+              "state": "unavailable",
+              "reason": "the change request has no base commit"
+            }
+          }
         }
       ],
       "verification": {
@@ -257,18 +270,31 @@
           {
             "kind": "unknown",
             "reasonId": "verification.attribution_unknown",
-            "reason": "pnpm check failed; attribution is not proved",
+            "reason": "pnpm check failed; attribution is not proved: the base could not be checked: the change request has no base commit",
             "action": "diagnose",
             "check": {
               "name": "check",
               "command": "pnpm check",
               "ok": false,
               "exitCode": 1,
-              "outputTail": "src/unrelated.ts: diagnostic suggestion"
+              "outputTail": "src/unrelated.ts: diagnostic suggestion",
+              "evidence": {
+                "repeat": {
+                  "name": "check",
+                  "command": "pnpm check",
+                  "ok": false,
+                  "exitCode": 1,
+                  "outputTail": "src/unrelated.ts: diagnostic suggestion"
+                },
+                "base": {
+                  "state": "unavailable",
+                  "reason": "the change request has no base commit"
+                }
+              }
             }
           }
         ],
-        "reason": "pnpm check failed; attribution is not proved"
+        "reason": "pnpm check failed; attribution is not proved: the base could not be checked: the change request has no base commit"
       }
     },
     "artifacts": []
@@ -290,6 +316,20 @@
           "requiredScriptMs": 1200000
         },
         "changeRequestId": "cr-23-shaped"
+      }
+    },
+    {
+      "consumer": "managed",
+      "options": {
+        "commands": ["pnpm check"],
+        "limits": {
+          "installMs": 300000,
+          "lintMs": 3000000,
+          "commandMs": 300000,
+          "requiredScriptMs": 1200000
+        },
+        "changeRequestId": "cr-23-shaped",
+        "install": false
       }
     }
   ]

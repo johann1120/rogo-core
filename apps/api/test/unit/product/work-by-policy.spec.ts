@@ -248,6 +248,21 @@ describe('WorkByPolicy', () => {
       expect(approve).not.toHaveBeenCalled();
     });
 
+    it('starts nothing on a draft, or while a submitted intake is being revised', async () => {
+      await turnOn('start');
+      member = {
+        ...submitted(),
+        intake: { id: INTAKE, status: 'drafting', verdict: null, submittedVersion: null },
+      };
+      expect(await service().intakeChanged(CUSTOMER, INTAKE)).toBe('not_due');
+      member = {
+        ...submitted(),
+        intake: { id: INTAKE, status: 'drafting', verdict: 'proceed', submittedVersion: 3 },
+      };
+      expect(await service().intakeChanged(CUSTOMER, INTAKE)).toBe('not_due');
+      expect(approve).not.toHaveBeenCalled();
+    });
+
     it('does not start a request the product owner holds', async () => {
       await turnOn('start');
       hold = { heldBy: OWNER, heldAt: new Date('2026-12-21T10:00:00.000Z'), paused: [] };

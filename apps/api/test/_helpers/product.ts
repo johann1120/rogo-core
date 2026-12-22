@@ -133,10 +133,16 @@ import {
   SiteEvents,
 } from '../../src/product/core/site/site-events.js';
 import {
+  getSiteFunctionalAreas,
   registerSiteFunctionalAreas,
   resetSiteFunctionalAreas,
   SiteFunctionalAreas,
 } from '../../src/product/core/site/site-functional-areas.js';
+import {
+  registerSiteIntakeReview,
+  resetSiteIntakeReview,
+  SiteIntakeReview,
+} from '../../src/product/core/site/site-intake-review.js';
 import {
   getSiteQuestions,
   registerSiteQuestions,
@@ -412,6 +418,13 @@ export function testProduct(
       forwarded: getForwardedQuestionsForSite,
     }),
   );
+  registerSiteIntakeReview(
+    new SiteIntakeReview({
+      requests: getSiteRequestsForWrites,
+      intake: getIntakeActions,
+      areas: getSiteFunctionalAreas,
+    }),
+  );
   registerSimilarRequestJudge(new AskSimilarRequestJudge());
   registerSiteSimilar(
     new SiteSimilar({ requests: getSiteRequests, judge: getSimilarRequestJudge }),
@@ -628,6 +641,7 @@ export function resetTestProduct() {
   resetSiteEvents();
   resetSiteWrites();
   resetSiteQuestions();
+  resetSiteIntakeReview();
   resetSiteStreams();
   resetSimilarRequestJudge();
   resetSubjectAttachmentService();

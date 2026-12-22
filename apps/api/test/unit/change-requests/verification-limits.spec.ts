@@ -199,13 +199,13 @@ describe('verificationLimitsOf and the policy', () => {
 });
 
 describe('verificationBudgetMs — the bound and the start check read one number', () => {
-  it('each command at its own limit, the install when it may install, and the margin', () => {
+  it('each command at its own limit, one more run of the longest, the install when it may install, and the margin', () => {
     const limits = verificationLimitsOf();
     expect(
       verificationBudgetMs(['pnpm run lint', 'pnpm run typecheck', 'pnpm run test'], true, limits),
-    ).toBe(3_000_000 + 300_000 + 300_000 + 300_000 + VERIFICATION_BUDGET_MARGIN_MS);
+    ).toBe(3_000_000 + 300_000 + 300_000 + 3_000_000 + 300_000 + VERIFICATION_BUDGET_MARGIN_MS);
     expect(verificationBudgetMs(['pnpm run typecheck'], false, limits)).toBe(
-      300_000 + VERIFICATION_BUDGET_MARGIN_MS,
+      300_000 + 300_000 + VERIFICATION_BUDGET_MARGIN_MS,
     );
     expect(verificationBudgetMs([], false, limits)).toBe(VERIFICATION_BUDGET_MARGIN_MS);
   });

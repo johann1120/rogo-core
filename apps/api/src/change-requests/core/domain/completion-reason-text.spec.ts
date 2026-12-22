@@ -28,6 +28,26 @@ describe('readableCompletionReason', () => {
     ]);
   });
 
+  it('says what to do about a check the base fails too, and about missing attribution evidence', () => {
+    const red =
+      'verification.command:0@rec-1: verification.baseline_failed: npm run check also fails on the base d734e29abcde: src/a.test.ts > a > fails. Fix the target branch, then update the base of this change request. (environment_recovery); source verification npm run check, revision fp Repair the environment or finish diagnosis, then resume this step.';
+    expect(readableCompletionReason(red)?.split('\n')).toEqual([
+      'Check 1 — verification.baseline_failed: npm run check also fails on the base d734e29abcde: src/a.test.ts > a > fails. Fix the target branch, then update the base of this change request.',
+      'The target branch fails this check itself. Fix it there, update the base of this change request, then resume this step.',
+    ]);
+    const unknown =
+      'verification.command:0@rec-1: verification.attribution_unknown: npm run check failed; attribution is not proved: the base could not be checked: the disk is full (environment_recovery); source verification npm run check, revision fp Repair the environment or finish diagnosis, then resume this step.';
+    expect(readableCompletionReason(unknown)?.split('\n')).toEqual([
+      'Check 1 — verification.attribution_unknown: npm run check failed; attribution is not proved: the base could not be checked: the disk is full',
+      'Rogo could not tell whose failure this is; the note says which evidence is missing. Read the check’s output, then resume this step to run it again, or redo the step that owns the fix.',
+    ]);
+    const both = `${red}; verification.command:1@rec-1: the install failed (environment_recovery) Repair the environment or finish diagnosis, then resume this step.`;
+    expect(readableCompletionReason(both)?.split('\n').slice(2)).toEqual([
+      'The target branch fails this check itself. Fix it there, update the base of this change request, then resume this step.',
+      'Fix the environment, then resume this step.',
+    ]);
+  });
+
   it('reads a condition with no id', () => {
     expect(
       readableCompletionReason(

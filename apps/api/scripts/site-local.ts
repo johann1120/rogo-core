@@ -419,6 +419,7 @@ async function seed() {
     },
     operator,
   );
+  await draftIntake(waiting);
   const ids = {
     product: productId,
     multipart: multipart.id,
@@ -426,6 +427,7 @@ async function seed() {
     otherProject: other.id,
     request,
     waiting,
+    reviewed: waiting,
     root,
     area,
     destination,
@@ -613,6 +615,25 @@ async function changeOf(workItemId: string) {
   if (!link) throw new Error('The request has no change request yet');
   return link.changeRequestId;
 }
+async function draftIntake(workItemId: string) {
+  const { getIntakeStore } = await import(
+    '../src/change-requests/core/cr-intake/ports/IntakeStore.port.js'
+  );
+  const { getIntakeActions } = await import(
+    '../src/change-requests/core/ports/IntakeActions.port.js'
+  );
+  const { getWorkItemReader } = await import(
+    '../src/work-tracking/core/ports/WorkItemReader.port.js'
+  );
+  const { nullProposal } = await import('../src/change-requests/core/cr-intake/null-proposals.js');
+  const store = getIntakeStore();
+  const open = await store.openFor(workItemId);
+  const intake = open ?? (await getIntakeActions().start(customerId, workItemId, operator));
+  const intakeId = intake.id;
+  const workItem = await getWorkItemReader().get(customerId, workItemId, SEED);
+  if (!workItem) throw new Error('Missing work item');
+  await store.addProposal(intakeId, { proposal: nullProposal('one_cr', workItem), changed: [] });
+}
 async function submitIntake(workItemId: string) {
   const { getIntakeStore } = await import(
     '../src/change-requests/core/cr-intake/ports/IntakeStore.port.js'
@@ -632,7 +653,8 @@ async function submitIntake(workItemId: string) {
     submitted: true,
     verdict: 'proceed',
   });
-  await policy.signal({ customerId, subject: { type: 'intake', id: intake.id }, created: false });
+  const { getWorkSignal } = await import('../src/dispatch/core/ports/WorkSignal.port.js');
+  await getWorkSignal().changed(customerId, { type: 'intake', id: intake.id });
 }
 async function commitChange(workItemId: string) {
   const { getPhaseService } = await import(

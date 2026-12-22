@@ -238,6 +238,19 @@ The following services live in `product/core/site/` unless a path says otherwise
   work-tracking). A partial batch, an unknown choice and an older version are refused; the first
   answer stays. Matching text, rationale and choices across members share one visible question.
   The saved version, answers and original targets let a retry finish only the outstanding writes.
+- `SiteIntakeReview` — the intake review of a request for a product person, read only, at
+  `work.view`: `SiteRequests.one` first (a request outside the place is `NOT_FOUND`), then one
+  review per member that has an intake, from `IntakeActions` (`latestFor`, the newest proposal
+  version, questions, comments, decisions). It carries the stage steps and the current one
+  (`review-words` in `api-schemas`, the owner Core's own intake page reads too), the intake's
+  state apart from the version's, the verdict, what was understood, each proposed change request
+  under its project name, the decisions with their source and the change of each part. A part
+  reads `needs` only for a caller with `cr.answer` on a product-level batch, `delivery`
+  otherwise. Left out: repository ids, functional area ids (a component is `componentKey` and a
+  label by `SiteFunctionalAreas`' one rule), `location`, smells, open questions, notes, pinned
+  commits, a `derivedFrom` that names a change request and rework lists. Free text is shown as the
+  analyst wrote it. `SignallingIntakeStore` signals every proposal version and every decision
+  write, so a draft raises `request.changed`.
 - `CustomerReleases` (`change-requests/core/customer-releases/`) — whether a change is released.
 - Site creation and edit proposals use the caller’s product scope. Accept and undo
   pass through SiteWrites. Resolve edit access through Organization’s SiteCallers

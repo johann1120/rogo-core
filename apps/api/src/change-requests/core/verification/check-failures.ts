@@ -23,14 +23,49 @@ export function plainOutput(output: string): string {
 
 /** Each failed command with its exit and output, then the browser evidence the run recorded. */
 export function formatFailures(checks: VerificationCheck[]): string {
+  const attributed = attributionsOf(checks);
   const commands = checks
     .filter((c) => !c.ok)
-    .map(
-      (c) =>
-        `$ ${c.command} (exit ${String(c.exitCode)})\n${reserveBrowserHeading(plainOutput(c.outputTail))}`,
-    )
+    .map((c) => {
+      const attribution = attributed.get(c);
+      const said = attribution === undefined ? '' : `${attributionLine(attribution)}\n`;
+      return `$ ${c.command} (exit ${String(c.exitCode)})\n${said}${reserveBrowserHeading(plainOutput(c.outputTail))}`;
+    })
     .join('\n\n');
   return [commands, formatBrowserReports(checks)].filter(Boolean).join('\n\n');
+}
+
+export type CheckAttribution = 'candidate' | 'baseline' | 'unknown';
+
+interface Attributed {
+  attribution: CheckAttribution;
+  reason: string;
+}
+
+const ATTRIBUTION_WORDS: Readonly<Record<CheckAttribution, string>> = {
+  candidate: 'Attributed to this change',
+  baseline: 'Attributed to the base',
+  unknown: 'Attribution unknown',
+};
+
+function attributionLine(attributed: Attributed): string {
+  return `${ATTRIBUTION_WORDS[attributed.attribution]}: ${attributed.reason}`;
+}
+
+function attributionsOf(checks: readonly VerificationCheck[]): Map<VerificationCheck, Attributed> {
+  const found = new Map<VerificationCheck, Attributed>();
+  for (const finding of interpretVerification({ packageManager: null, checks: [...checks] })
+    .findings) {
+    const { check, kind } = finding;
+    if (check === null) continue;
+    if (
+      kind === 'candidate' ||
+      kind === 'baseline' ||
+      (kind === 'unknown' && check.evidence !== undefined)
+    )
+      found.set(check, { attribution: kind, reason: finding.reason });
+  }
+  return found;
 }
 
 // Command output cannot mint the reserved section that the gate-history reader trusts.
@@ -63,6 +98,10 @@ export interface CheckCommandResult {
   output?: string;
   // Not run here: a kept run's pass on the same tree, finished then (ISO).
   reusedFrom?: string;
+  attribution?: CheckAttribution;
+  attributionReason?: string;
+  onBase?: 'red' | 'passed' | 'unavailable';
+  flaky?: { exitCode: number; failingTests: string[] };
 }
 
 export interface CheckResults {
@@ -86,7 +125,11 @@ const FAILING_TESTS = 50;
 /** A run as data: each command's status, its failing tests, and the output of what failed. */
 export function checkResultsOf(result: VerificationResult, outputChars = 4000): CheckResults {
   const interpreted = interpretVerification(result);
-  const commands = result.checks.map((check) => commandResultOf(check, outputChars));
+  const attributed = attributionsOf(result.checks);
+  const commands = result.checks.map((check) => ({
+    ...commandResultOf(check, outputChars),
+    ...attributionFields(check, attributed.get(check)),
+  }));
   const named = (status: CheckCommandStatus): string[] =>
     commands.filter((command) => command.status === status).map((command) => command.name);
   return {
@@ -99,6 +142,21 @@ export function checkResultsOf(result: VerificationResult, outputChars = 4000): 
     notRun: named('not_run'),
     environment: named('environment'),
     ...writesOf(result.writes),
+  };
+}
+
+function attributionFields(
+  check: VerificationCheck,
+  attributed: Attributed | undefined,
+): Pick<CheckCommandResult, 'attribution' | 'attributionReason' | 'onBase' | 'flaky'> {
+  const base = check.evidence?.base?.state;
+  return {
+    ...(attributed !== undefined && {
+      attribution: attributed.attribution,
+      attributionReason: attributed.reason,
+    }),
+    ...(base !== undefined && { onBase: base }),
+    ...(check.flaky !== undefined && { flaky: check.flaky }),
   };
 }
 
@@ -179,6 +237,15 @@ export function failingTestsOf(output: string): string[] {
   return named
     .filter((name) => !named.some((other) => other !== name && other.endsWith(` > ${name}`)))
     .slice(0, FAILING_TESTS);
+}
+
+const TEST_FILE = /^[\w@.\-/[\]()]+\.[cm]?[jt]sx?$/u;
+
+/** The file a failing test's name starts with (`src/a.test.ts > suite > name`); null when none. */
+export function testFileOf(name: string): string | null {
+  const head = name.split(' > ')[0]?.trim() ?? '';
+  const word = head.split(/\s+/u).at(-1) ?? '';
+  return TEST_FILE.test(word) ? word : null;
 }
 
 function writesOf(

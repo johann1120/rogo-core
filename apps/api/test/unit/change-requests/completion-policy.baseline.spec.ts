@@ -12,6 +12,10 @@ import {
   noRun,
 } from '../../../src/agent-execution/infrastructure/agents/harnesses/claude-code/headless-host.js';
 import { RepoChecksPassCheck } from '../../../src/change-requests/core/activities/developer/completion-checks.js';
+import {
+  registerChangeRequestService,
+  resetChangeRequestService,
+} from '../../../src/change-requests/core/ports/ChangeRequestService.port.js';
 import type {
   IVerificationRunner,
   VerificationCheck,
@@ -88,6 +92,7 @@ const CASES = [
 
 afterEach(() => {
   resetRepositoryService();
+  resetChangeRequestService();
 });
 
 describe('completion policy before-change execution baseline', () => {
@@ -95,6 +100,7 @@ describe('completion policy before-change execution baseline', () => {
     CASES,
   )('$id: completion and managed verification, with exact invocation trace', async (row) => {
     registerRepositoryService({ findById: () => Promise.resolve(null) } as never);
+    registerChangeRequestService({ findById: () => Promise.resolve(null) } as never);
     const calls: {
       consumer: string;
       options?: (VerifyOptions & { timeoutMs?: number }) | undefined;
@@ -121,7 +127,8 @@ describe('completion policy before-change execution baseline', () => {
       } as AgentContext,
       runner,
     );
-    expect(calls.map((call) => call.consumer)).toEqual(['completion', 'managed']);
+    const again = ['failure', 'mixed'].includes(row.id) ? ['managed'] : [];
+    expect(calls.map((call) => call.consumer)).toEqual(['completion', 'managed', ...again]);
     pinnedJson(`completion-policy/verification-${row.id}.json`, {
       source: SOURCE,
       disposition: row.owner,

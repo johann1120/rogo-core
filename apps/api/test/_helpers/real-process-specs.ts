@@ -66,6 +66,8 @@ export const REAL_PROCESS_SPEC_REASONS: Readonly<Record<string, string>> = {
   'test/unit/shared/simple-git-worktree-reads-take-no-lock.spec.ts':
     'that git reads of a live worktree take no index.lock',
   // ── the verification runner and run_check, running real commands ───────────────────────────
+  'test/unit/change-requests/base-command-run.process.spec.ts':
+    'the git adapter’s base checkout on a real clone, and a real command run in it',
   'test/unit/change-requests/base-verification.process.spec.ts':
     'the base run’s real install, lint cache and build info, kept through a real reset',
   'test/unit/change-requests/document-script-check.spec.ts':

@@ -5,7 +5,10 @@ import { codeReviewContract } from '../../../src/change-requests/core/activities
 import type { CodeReviewGateContext } from '../../../src/change-requests/core/activities/code-review/gate.js';
 import { nullCodeReviewPayload } from '../../../src/change-requests/core/activities/code-review/null-payload.js';
 import { assessCompletion } from '../../../src/change-requests/core/doer-reviewer/completion-assessment.js';
-import { completionBindingOf } from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
+import {
+  completionBindingOf,
+  verificationCompletion,
+} from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
 import {
   completionFailedEntries,
   completionReviewReasons,
@@ -17,7 +20,9 @@ import {
   completionRoutePark,
 } from '../../../src/change-requests/core/domain/completion-action-routing.js';
 import { parkOfStepOutcome } from '../../../src/change-requests/core/domain/step-park-outcome.js';
+import { interpretVerification } from '../../../src/change-requests/core/domain/verification-policy.js';
 import type { WorkflowStepRow } from '../../../src/change-requests/core/domain/workflow.js';
+import type { VerificationCheck } from '../../../src/change-requests/core/ports/VerificationRunner.port.js';
 import {
   judgeGate,
   outputOf,
@@ -353,5 +358,156 @@ describe('completion remedies through the actual gate', () => {
       'existing correction owns the rewind',
     );
     expect(automatic).toHaveBeenCalledTimes(1);
+  });
+});
+
+function verifierEntries(
+  check: Partial<VerificationCheck>,
+  permittedWork: string[],
+  transition: 'approve_delivery' | 'approve_aggregate' = 'approve_delivery',
+): FailedEntryRecord[] {
+  const result = {
+    packageManager: 'pnpm',
+    inputFingerprint: 'fingerprint-1',
+    checks: [
+      {
+        name: 'check',
+        command: 'pnpm check',
+        ok: false,
+        exitCode: 1,
+        outputTail: ' FAIL  src/a.test.ts > a > fails',
+        ...check,
+      },
+    ],
+  };
+  const assessment = verificationCompletion({
+    transition,
+    targetAttempt: 'verify-1',
+    level: 'fixture',
+    recordId: 'verify-1',
+    requireBinding: true,
+    result,
+    interpretation: interpretVerification(result),
+    permittedWork,
+    binding: completionBindingOf({
+      generation: 0,
+      conditionSetRevision: 'completion-v1',
+      deliveries: [{ level: 'fixture', recordId: 'accepted' }],
+      deliveryDigests: [{ recordId: 'accepted', digest: 'exact-payload' }],
+      verificationFingerprint: 'fingerprint-1',
+    }),
+  });
+  return completionFailedEntries('local_verification', completionReviewReasons([assessment]));
+}
+
+describe('a failed check through the gate, as recorded before attribution evidence', () => {
+  it('a plain failed test is attribution unknown and parks for the environment owner', async () => {
+    const list = verifierEntries({}, ['src/a.ts']);
+    expect(list).toMatchObject([
+      { files: [], completion: { action: { owner: { capability: 'environment_recovery' } } } },
+    ]);
+    expect(list[0]?.output).toContain('verification.attribution_unknown');
+    expect(completionGateHandoffOf(list)?.parkOutcome).toEqual({
+      kind: 'failure',
+      reason: 'environment',
+    });
+    const out = await run(list, { phase: 'phase-1' });
+    expect(out.calls.map((call) => call.activityType)).toEqual(['reviewer']);
+    expect(out.result.status).toBe('blocked');
+  });
+
+  it('a lockfile mismatch at a phase gate goes to the developer with the phase work as its scope', async () => {
+    const list = verifierEntries(
+      { name: 'install', command: 'pnpm install', outputTail: 'ERR_PNPM_OUTDATED_LOCKFILE' },
+      ['package.json', 'pnpm-lock.yaml'],
+    );
+    expect(list).toMatchObject([
+      {
+        files: ['package.json', 'pnpm-lock.yaml'],
+        completion: { action: { owner: { capability: 'repair_here' } } },
+      },
+    ]);
+    expect(completionGateHandoffOf(list)).toBeNull();
+    const out = await run(list, { phase: 'phase-1' });
+    expect(out.calls.map((call) => call.activityType)).toEqual([
+      'reviewer',
+      'fixture_doer',
+      'reviewer',
+    ]);
+  });
+});
+
+describe('a failed check through the gate, attributed from its evidence', () => {
+  const again = {
+    name: 'check',
+    command: 'pnpm check',
+    ok: false,
+    exitCode: 1,
+    outputTail: ' FAIL  src/a.test.ts > a > fails',
+    failingTests: ['src/a.test.ts > a > fails'],
+  };
+  const base = 'b'.repeat(40);
+
+  it.each([
+    ['a phase gate', 'approve_delivery', 'phase-1'],
+    ['the merge gate', 'approve_aggregate', undefined],
+  ] as const)('at %s a check that failed twice and passes on the base goes to the developer inside the permitted work', async (_name, transition, phase) => {
+    const list = verifierEntries(
+      {
+        failingTests: again.failingTests,
+        evidence: { repeat: again, base: { state: 'passed', baseSha: base, source: 'run' } },
+      },
+      ['src/a.ts', 'src/a.test.ts'],
+      transition,
+    );
+    expect(list).toMatchObject([
+      {
+        files: ['src/a.ts', 'src/a.test.ts'],
+        completion: { action: { owner: { capability: 'repair_here' } } },
+      },
+    ]);
+    expect(list[0]?.output).toContain('verification.change_failed');
+    expect(completionGateHandoffOf(list)).toBeNull();
+    const out = await run(list, phase === undefined ? {} : { phase });
+    expect(out.calls.map((call) => call.activityType)).toEqual([
+      'reviewer',
+      'fixture_doer',
+      'reviewer',
+    ]);
+    expect(out.calls[1]?.failedList?.flatMap((entry) => entry.files ?? [])).toEqual([
+      'src/a.ts',
+      'src/a.test.ts',
+    ]);
+    expect(out.result.status).toBe('success');
+  });
+
+  it.each([
+    [
+      'a red base',
+      {
+        repeat: again,
+        base: {
+          state: 'red' as const,
+          baseSha: base,
+          source: 'run' as const,
+          failingTests: again.failingTests,
+        },
+      },
+      'verification.baseline_failed',
+    ],
+    [
+      'an unavailable base',
+      { repeat: again, base: { state: 'unavailable' as const, reason: 'the install timed out' } },
+      'verification.attribution_unknown',
+    ],
+  ])('%s parks before the developer gets a turn', async (_name, evidence, reasonId) => {
+    const list = verifierEntries({ failingTests: again.failingTests, evidence }, ['src/a.ts']);
+    expect(list[0]?.output).toContain(reasonId);
+    expect(list).toMatchObject([
+      { files: [], completion: { action: { owner: { capability: 'environment_recovery' } } } },
+    ]);
+    const out = await run(list, { phase: 'phase-1' });
+    expect(out.calls.map((call) => call.activityType)).toEqual(['reviewer']);
+    expect(out.result.parkOutcome).toEqual({ kind: 'failure', reason: 'environment' });
   });
 });

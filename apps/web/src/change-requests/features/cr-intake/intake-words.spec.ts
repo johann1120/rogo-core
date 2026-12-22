@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   approveWords,
   batchesOf,
+  changedByWords,
   coverage,
   intakeStateWords,
   movedWords,
-  partOf,
   partState,
-  progressStep,
   runWords,
 } from './intake-words';
 
@@ -77,17 +76,6 @@ function proposal(crs: Proposal['changeRequests']): Proposal {
 }
 
 const name = (id: string): string => id.replace('repo-', 'repo ');
-
-describe('progressStep', () => {
-  it('reads, asks, reviews, approves', () => {
-    expect(progressStep({ status: 'reading' }, [])).toBe(0);
-    expect(progressStep({ status: 'asking' }, [question('Q1', 1)])).toBe(1);
-    expect(progressStep({ status: 'drafting' }, [])).toBe(0);
-    expect(progressStep({ status: 'drafting' }, [question('Q1', 1)])).toBe(1);
-    expect(progressStep({ status: 'submitted' }, [])).toBe(2);
-    expect(progressStep({ status: 'approved' }, [])).toBe(4);
-  });
-});
 
 describe('batchesOf', () => {
   it('orders batches and marks only the last, unanswered one waiting', () => {
@@ -181,7 +169,6 @@ describe('partState', () => {
   const base = { waiting: [], changed: [], questions: [], comments: [] };
 
   it('needs you while a waiting question changes the part', () => {
-    expect(partOf('C1.R2')).toBe('C1.requirements');
     expect(partState('C1.requirements', { ...base, waiting: [question('Q1', 1)] })).toEqual({
       kind: 'needs',
     });
@@ -206,6 +193,12 @@ describe('partState', () => {
       by: 'the analyst',
     });
     expect(partState('decisions', base)).toBeNull();
+  });
+
+  it("says each typed reason in the page's words", () => {
+    expect(changedByWords({ type: 'answer', questionId: 'Q4' })).toBe('your answer to Q4');
+    expect(changedByWords({ type: 'comment' })).toBe('your comment');
+    expect(changedByWords({ type: 'analyst' })).toBe('the analyst');
   });
 });
 

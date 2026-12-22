@@ -798,8 +798,11 @@ clone's Git facts; the `rogo-cr` catalog rows of the same names (`features/agent
 chat-read-tools.ts`) read the catalog's own rows in process for the caller, each read held to the
 caller's grants (`agent-execution/core/conversations/catalog-reads.ts`), so Ask, step-in and run
 copy print the same blocks — `answer_env` there says no edit clone is read. Beside them, `cr_checks`
-(each local verification run's failures against the base's own red, `core/verification/
-cr-checks.ts`) and `rogo-ops`' `settings_read` (a setting by key or words, its value in force and
+(each local verification run's failures with whose they are — `attribution`: `candidate` the
+change's, `baseline` the base's, `unknown` with the evidence that is missing — read from the run's
+own recorded evidence, `onBase` beside it, and a check that failed once then passed as `flaky`; a
+run recorded before that evidence is still read against the base's stored red,
+`core/verification/cr-checks.ts`) and `rogo-ops`' `settings_read` (a setting by key or words, its value in force and
 where it is changed, `platform/core/settings/settings-read.ts`).
 
 | `answer_*` | Skill | Reads |

@@ -494,6 +494,7 @@ declareSite('work.view', 'sitePlace', [
   `POST ${SITE_PLACE}/requests/related`,
   `GET ${SITE_PLACE}/requests/:id`,
   `GET ${SITE_PLACE}/requests/:id/workflow`,
+  `GET ${SITE_PLACE}/requests/:id/review`,
   `GET ${SITE_PLACE}/progress/stations`,
   `GET ${SITE_PLACE}/events`,
   `GET ${SITE_PLACE}/files/:id`,

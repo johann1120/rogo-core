@@ -496,6 +496,15 @@ the delivered diff and matches a pattern. Absent, empty or malformed, the defaul
 (`apps/api/src/shared/core/domain/spec-patterns.ts`). The accepted list is on the
 developer record's output, `outputData.deferredSpecs`.
 
+A spec left for verification needs a required script to run it. On a repository whose
+`requiredScripts` is absent or empty nothing runs one after the developer delivers, so the
+release-plan gate refuses a step's `verifiedBy.specs` (`verified_by_without_verification`) and
+the developer gate refuses `deferredSpecs` (`deferred_spec_without_verification`): the step is
+proved by a spec the repository's own checks run. One fact answers both gates,
+`runsSpecsAfterDelivery` (`apps/api/src/change-requests/core/domain/verification-settings.ts`);
+a malformed requirement reads as unknown and refuses nothing here, `local_verification` parks on
+it.
+
 **The quick checks run once per tree.** A run of the quick commands (the repository's checks less
 its required scripts) whose every command ran and passed is kept with the change request
 (`change_requests.metadata.keptChecks`) under a check fingerprint: the working tree's tracked and

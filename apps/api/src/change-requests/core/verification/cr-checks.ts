@@ -113,9 +113,16 @@ function baseWordsOf(base: BaseChecksAnswer): string {
 function latestWordsOf(latest: CrCheckRun): string {
   const failing = latest.notPassed.map((command) => command.name);
   if (failing.length === 0) return `The latest verification ${latest.outcome ?? latest.status}.`;
-  const own = latest.onBase.filter((one) => one.onBase !== 'red');
-  const tail = own.length === 0 ? ', each red on the base too' : '';
-  return `The latest verification did not pass ${failing.join(', ')}${tail}.`;
+  return `The latest verification did not pass ${failing.join(', ')}${attributionTail(latest)}.`;
+}
+
+function attributionTail(latest: CrCheckRun): string {
+  const compared = new Map(latest.onBase.map((one) => [one.name, one.onBase]));
+  if (latest.notPassed.every((command) => compared.get(command.name) === 'red'))
+    return ', each red on the base too';
+  if (latest.notPassed.every((command) => command.attribution === 'candidate'))
+    return ', each attributed to this change';
+  return '';
 }
 
 function saysOf(base: BaseChecksAnswer, runs: readonly CrCheckRun[]): string {

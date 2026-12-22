@@ -29,6 +29,7 @@ export * from './change-requests/change-request.js';
 export * from './change-requests/changes.js';
 export * from './change-requests/claim-verdicts.js';
 export * from './change-requests/cr-intake/proposal.js';
+export * from './change-requests/cr-intake/review-words.js';
 export * from './change-requests/cr-intake/routes.js';
 export * from './change-requests/cr-intake/wire.js';
 export * from './change-requests/cr-state.js';

@@ -96,13 +96,28 @@ export interface IntakeQuestionFacts {
   level: QuestionLevelName;
   // 'analyst', or the actor id of the person who set it; null while it is the default.
   levelSetBy: string | null;
+  batch: number;
   question: string;
   why: string;
+  affects: string[];
   choices: { id: string; label: string; detail: string }[];
   answer: { optionId: string } | { text: string } | { useRecommendation: true } | null;
   // True while its batch waits for an answer.
   waiting: boolean;
   askedAt: string;
+}
+
+export interface IntakeCommentFacts {
+  anchor: string;
+  createdAt: string;
+}
+
+export interface IntakeDecisionFacts {
+  id: string;
+  decision: string;
+  chosen: string;
+  reason: string;
+  source: 'owner' | 'code' | 'default' | 'carried';
 }
 
 export class IntakeActionError extends DomainError {
@@ -140,6 +155,8 @@ export interface IntakeActions {
   ): Promise<void>;
   // Every question the intake asked, oldest first.
   questions(id: string, customerId: string): Promise<IntakeQuestionFacts[]>;
+  comments(id: string, customerId: string): Promise<IntakeCommentFacts[]>;
+  decisions(id: string, customerId: string): Promise<IntakeDecisionFacts[]>;
   // The waiting batch of each of these work items' intakes that is asking.
   waitingQuestions(
     customerId: string,

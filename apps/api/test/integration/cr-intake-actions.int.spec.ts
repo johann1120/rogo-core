@@ -92,6 +92,53 @@ describe('IntakeActions — the agent interface’s intake operations (4.8)', ()
     expect((await actions.read(started.id, customerId)).status).toBe('approved');
   });
 
+  it('reads what a review shows: each question with what it affects, comments by anchor and time, the stored decisions', async () => {
+    const item = await createWorkItem();
+    const actions = getIntakeActions();
+    const { id } = await actions.start(customerId, item.id, OPS);
+    await h.intake.launcher.settled();
+    await h.intake.store.upsertQuestions(id, [
+      {
+        id: 'Q1',
+        batch: 1,
+        question: 'Which invoices?',
+        why: 'It sets the scope.',
+        affects: ['C1.scope'],
+        options: [
+          { id: 'a', label: 'All', detail: 'Every invoice' },
+          { id: 'b', label: 'PDF', detail: 'Only PDF' },
+        ],
+        level: 'product',
+      },
+    ]);
+    await h.intake.store.addComment(id, { anchor: 'C1.scope', text: 'Only PDF.', by: OPS });
+    await h.intake.store.upsertDecisions(id, [
+      { id: 'D9', decision: 'Which format', chosen: 'PDF', reason: 'Asked for', source: 'owner' },
+    ]);
+
+    const [question] = await actions.questions(id, customerId);
+    expect(question).toMatchObject({ id: 'Q1', batch: 1, affects: ['C1.scope'] });
+    expect(await actions.comments(id, customerId)).toEqual([
+      { anchor: 'C1.scope', createdAt: expect.any(String) },
+    ]);
+    expect(await actions.decisions(id, customerId)).toContainEqual({
+      id: 'D9',
+      decision: 'Which format',
+      chosen: 'PDF',
+      reason: 'Asked for',
+      source: 'owner',
+    });
+    const other = randomUUID();
+    expect(await refusal(actions.comments(id, other))).toEqual({
+      code: 'INTAKE_NOT_FOUND',
+      status: 404,
+    });
+    expect(await refusal(actions.decisions(id, other))).toEqual({
+      code: 'INTAKE_NOT_FOUND',
+      status: 404,
+    });
+  });
+
   it("finds nothing of another customer's, for a read or an act", async () => {
     const item = await createWorkItem();
     const actions = getIntakeActions();

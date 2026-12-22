@@ -3498,6 +3498,398 @@
         "additionalProperties": false
       }
     },
+    "intakeReview": {
+      "method": "GET",
+      "path": "/products/:productId/requests/:id/review",
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        }
+      },
+      "reply": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "member": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["id", "title", "number"],
+                      "additionalProperties": false
+                    },
+                    "stage": {
+                      "type": "object",
+                      "properties": {
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "current": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["steps", "current"],
+                      "additionalProperties": false
+                    },
+                    "intake": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "reading",
+                            "questions",
+                            "drafting",
+                            "revising",
+                            "submitted",
+                            "approving",
+                            "approved",
+                            "closed",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": ["state"],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": ["draft", "submitted"]
+                            }
+                          },
+                          "required": ["number", "state"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "verdict": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "outcome": {
+                              "type": "string",
+                              "enum": ["proceed", "needs_epic", "duplicate_of", "reject", "defer"]
+                            },
+                            "reason": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "duplicateOf": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["outcome", "reason"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "understood": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "changeRequests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "requirements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "acceptanceCriteria": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "criterion": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["id", "criterion"],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "from": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "title", "statement", "acceptanceCriteria"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "scope": {
+                            "type": "object",
+                            "properties": {
+                              "in": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "out": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": ["in", "out"],
+                            "additionalProperties": false
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "primary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["key", "label", "primary"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "constraints": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "constraint": {
+                                  "type": "string"
+                                },
+                                "why": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": ["constraint", "why"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "project",
+                          "title",
+                          "requirements",
+                          "scope",
+                          "components",
+                          "constraints"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "decisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "decision": {
+                            "type": "string"
+                          },
+                          "chosen": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": ["you", "code", "assumed", "carried"]
+                          }
+                        },
+                        "required": ["decision", "chosen", "reason", "source"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "changes": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string",
+                            "enum": ["analyst", "answer", "comment", "needs", "delivery"]
+                          },
+                          "question": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["by"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": {
+                        "goals": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "nonGoals": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "risks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "risk": {
+                                "type": "string"
+                              },
+                              "mitigation": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["risk", "mitigation"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "waves": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "required": ["goals", "nonGoals", "risks", "waves"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "member",
+                    "stage",
+                    "intake",
+                    "version",
+                    "verdict",
+                    "understood",
+                    "changeRequests",
+                    "decisions",
+                    "changes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["reviews"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      }
+    },
     "progressStations": {
       "method": "GET",
       "path": "/products/:productId/progress/stations",

@@ -18,6 +18,26 @@ export interface VerificationEnvironmentEvidence {
   paths: string[];
 }
 
+export type VerificationRepeat = Omit<VerificationCheck, 'evidence' | 'flaky'>;
+
+export type VerificationBaseEvidence =
+  | { state: 'passed'; baseSha: string; source: 'recorded' | 'run' }
+  | { state: 'red'; baseSha: string; source: 'recorded' | 'run'; failingTests: string[] }
+  | { state: 'unavailable'; reason: string };
+
+export interface VerificationEvidence {
+  repeat?: VerificationRepeat;
+  base?: VerificationBaseEvidence;
+  changedFiles?: string[];
+  testFiles?: string[];
+  missing?: string;
+}
+
+export interface VerificationFlake {
+  exitCode: number;
+  failingTests: string[];
+}
+
 // One executed check command + its outcome.
 export interface VerificationCheck {
   name: string;
@@ -50,6 +70,8 @@ export interface VerificationCheck {
   // Set when the check did not run here: its result is a kept run's on the same check fingerprint
   // (`check-fingerprint.ts`), and this is when that run finished (ISO). `outputTail` is empty.
   reusedFrom?: string;
+  evidence?: VerificationEvidence;
+  flaky?: VerificationFlake;
 }
 
 // Overrides read from `repository.settings.verification` — all optional.

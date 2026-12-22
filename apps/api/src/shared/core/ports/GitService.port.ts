@@ -33,6 +33,11 @@ export interface ChangedFile {
   readonly from?: string;
 }
 
+export interface BaseCheckout {
+  readonly path: string;
+  readonly sha: string;
+}
+
 export interface GitEvidenceOptions {
   readonly signal?: AbortSignal;
 }
@@ -620,6 +625,8 @@ export interface IGitService {
   // Removes the copy. Idempotent. `removeWorktree` sweeps every copy of its CR
   // a crash left behind.
   removeLookOnlyCopy(copy: LookOnlyCopy): Promise<void>;
+  openBaseCheckout(repoId: string, crId: string, sha: string): Promise<BaseCheckout>;
+  removeBaseCheckout(repoId: string, crId: string): Promise<void>;
   // A merge resolution written into a look-only copy (model-step-tools 9.1, `check_resolution`):
   // the copy's tree put at `ours` outright, `theirs` merged into it with each path as `paths` says,
   // left uncommitted for a check to read. A path the merge leaves unmerged and `paths` does not

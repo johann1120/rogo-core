@@ -167,6 +167,32 @@ describe('developer gate — deferredSpecs', () => {
     expect(developerGateReason(payload(), ctx({ deliveredPaths: new Set() }))).toBeNull();
     expect(developerGateReason(payload([]), ctx({ deliveredPaths: new Set() }))).toBeNull();
   });
+
+  it('refuses a deferred spec where the repository has no required verification script', () => {
+    const findings = developerGateFindings(
+      payload([SPEC]),
+      ctx({ deliveredPaths: DELIVERED, specsRunAfterDelivery: false }),
+    );
+    expect(findings.map((f) => f.code)).toEqual(['deferred_spec_without_verification']);
+    expect(findings[0]?.reason).toContain(SPEC);
+    expect(findings[0]?.reason).toContain('no required verification script');
+  });
+
+  it('keeps a deferred spec where a required script runs it, or where the settings were not read', () => {
+    expect(
+      developerGateReason(
+        payload([SPEC]),
+        ctx({ deliveredPaths: DELIVERED, specsRunAfterDelivery: true }),
+      ),
+    ).toBeNull();
+    expect(developerGateReason(payload([SPEC]), ctx({ deliveredPaths: DELIVERED }))).toBeNull();
+    expect(
+      developerGateReason(
+        payload(),
+        ctx({ deliveredPaths: DELIVERED, specsRunAfterDelivery: false }),
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('spec patterns', () => {
@@ -226,7 +252,13 @@ describe('developer prepareGate — deferredSpecs facts', () => {
         { path: SPEC, status: 'added' },
         { path: 'apps/web/test/e2e/old.spec.ts', status: 'deleted' },
       ],
-      { verification: { specPatterns: ['apps/web/test/e2e/**/*.spec.ts'] } },
+      {
+        verification: {
+          specPatterns: ['apps/web/test/e2e/**/*.spec.ts'],
+          scripts: { 'browser-smoke': { command: 'bash scripts/verification-smoke.sh' } },
+          requiredScripts: ['browser-smoke'],
+        },
+      },
     );
     const prepared = await developerContract.prepareGate?.(
       payload([SPEC]),
@@ -234,11 +266,31 @@ describe('developer prepareGate — deferredSpecs facts', () => {
     );
     expect(calls).toEqual(['snapshot /wt', 'diff cr-base tree-now']);
     expect(prepared?.specPatterns).toEqual(['apps/web/test/e2e/**/*.spec.ts']);
+    expect(prepared?.specsRunAfterDelivery).toBe(true);
     expect([...(prepared?.deliveredPaths ?? [])]).toEqual([SPEC]);
     expect(developerGateReason(payload([SPEC]), prepared ?? ctx())).toBeNull();
     expect(developerGateFindings(payload([API_E2E]), prepared ?? ctx()).map((f) => f.code)).toEqual(
       ['deferred_spec_not_a_spec'],
     );
+  });
+
+  it('refuses a deferred spec on a repository with no required script, and leaves a malformed requirement unread', async () => {
+    wire([{ path: SPEC, status: 'added' }], {});
+    const none = await developerContract.prepareGate?.(
+      payload([SPEC]),
+      ctx({ worktreePath: '/wt', changeRequestId: 'cr-1', functionalAreaList: null }),
+    );
+    expect(none?.specsRunAfterDelivery).toBe(false);
+    expect(developerGateFindings(payload([SPEC]), none ?? ctx()).map((f) => f.code)).toEqual([
+      'deferred_spec_without_verification',
+    ]);
+
+    wire([{ path: SPEC, status: 'added' }], { verification: { requiredScripts: ['missing'] } });
+    const malformed = await developerContract.prepareGate?.(
+      payload([SPEC]),
+      ctx({ worktreePath: '/wt', changeRequestId: 'cr-1', functionalAreaList: null }),
+    );
+    expect(malformed?.specsRunAfterDelivery).toBeUndefined();
   });
 
   it('reads nothing for a payload that defers no spec', async () => {

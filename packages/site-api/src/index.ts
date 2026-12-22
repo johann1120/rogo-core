@@ -10,6 +10,7 @@ export * from './op-id.js';
 export * from './progress.js';
 export * from './proposals.js';
 export * from './requests.js';
+export * from './review.js';
 export * from './routes.js';
 export * from './settings.js';
 export * from './stream.js';

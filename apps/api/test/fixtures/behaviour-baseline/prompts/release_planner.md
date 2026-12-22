@@ -89,7 +89,7 @@ Put the detailed design's files into phases a developer can pick up, one after a
 
     A `beyondCode` entry the phase carries is done in a step too — with `files: []` when it changes no file — so the work is trackable, not a footnote.
 
-    Where no detailed design ran, a step that writes a requirement's spec names the requirement in `verifies` (`verifies: ["R1"]`): the spec files among its `files`, or in its `verifiedBy.specs`, show it. Every requirement the plan satisfies is named by one step's `verifies`.
+    Where no detailed design ran, a step that writes a requirement's spec names the requirement in `verifies` (`verifies: ["R1"]`): the spec files among its `files`, or in its `verifiedBy.specs`, show it. Every requirement the plan satisfies is named by one step's `verifies`. `verifiedBy.specs` is for a repository with a required verification script (the brief lists them); where it has none, nothing runs a spec after the developer delivers, the submit refuses `verifiedBy`, and each step is proved by a spec the repository's own checks run.
 
     A requirement's proof is the repository's tests and its smoke set. The tests the change needs are always in scope: they are among the phase's `files`, written in its steps, and they are what a step's `doneMeans` points at. A phase never builds a verification script, a seed script or a proof document unless an intake requirement (an R-id) names one, and a derived requirement does not unlock it: each is code a developer writes and a reviewer reads, for a proof the test suite already gives.
 

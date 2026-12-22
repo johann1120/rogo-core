@@ -30,6 +30,7 @@ import { CHANGE_REQUESTS_DIR } from '../../../change-requests/core/deliverables/
 import {
   assertDevUser,
   barePath,
+  baseCheckoutPath,
   devBranch,
   devWorktreePath,
   lookOnlyCopiesPath,
@@ -55,6 +56,7 @@ import { scrubUrlCredentials } from '../../core/domain/secret-scrub.js';
 import type { DevWorktreeRefresh, WorktreeInfo } from '../../core/domain/types.js';
 import type { IGitAuthProvider } from '../../core/ports/GitAuthProvider.port.js';
 import {
+  type BaseCheckout,
   type BranchMerge,
   type ChangedFile,
   type CodeMatch,
@@ -442,6 +444,8 @@ async function exists(p: string): Promise<boolean> {
     return false;
   }
 }
+
+const BASE_SHA_RE = /^[0-9a-f]{7,64}$/;
 
 export class SimpleGitService implements IGitService {
   // Per-repo serialization for squashMerge — the shared bare clone can't host
@@ -1031,10 +1035,15 @@ export class SimpleGitService implements IGitService {
     const wt = worktreePath(this.sourceRoot, root, crKey);
     // Every look-only copy a crash left behind (codex-look-only-steps.md).
     await rm(lookOnlyCopiesPath(this.sourceRoot, root, crKey), { recursive: true, force: true });
+    const baseCheckout = baseCheckoutPath(this.sourceRoot, root, crKey);
 
-    if (!(await exists(bare))) return;
+    if (!(await exists(bare))) {
+      await rm(baseCheckout, { recursive: true, force: true });
+      return;
+    }
 
     const bareGit = this.execution.client(bare, SAFE_BARE);
+    await this.dropBaseCheckout(bareGit, baseCheckout, crId);
     await this.dropWorktree(bareGit, wt, branch, crId);
     await dropDeliveredTrees(bareGit, crId);
     // A lease nobody took goes with the branch it was for.
@@ -2103,6 +2112,48 @@ export class SimpleGitService implements IGitService {
       await rm(copyPath, { recursive: true, force: true });
       throw error;
     }
+  }
+
+  async openBaseCheckout(repoId: string, crId: string, sha: string): Promise<BaseCheckout> {
+    if (!BASE_SHA_RE.test(sha)) throw new Error(`openBaseCheckout: "${sha}" is not a commit id`);
+    const root = await this.resolveRepoRoot(repoId);
+    const dir = baseCheckoutPath(this.sourceRoot, root, await this.resolveCrKey(crId));
+    const bareGit = this.execution.client(barePath(this.sourceRoot, root), SAFE_BARE);
+    await this.dropBaseCheckout(bareGit, dir, crId);
+    try {
+      await bareGit.raw(['worktree', 'add', '--detach', ...this.ownerLock(crId), dir, sha]);
+    } catch (error) {
+      await this.dropBaseCheckout(bareGit, dir, crId);
+      throw error;
+    }
+    getLogger().info({ path: dir, sha }, 'git.base_checkout.opened');
+    return { path: dir, sha };
+  }
+
+  async removeBaseCheckout(repoId: string, crId: string): Promise<void> {
+    const root = await this.resolveRepoRoot(repoId);
+    const bare = barePath(this.sourceRoot, root);
+    const dir = baseCheckoutPath(this.sourceRoot, root, await this.resolveCrKey(crId));
+    if (await exists(bare)) {
+      await this.dropBaseCheckout(this.execution.client(bare, SAFE_BARE), dir, crId);
+      return;
+    }
+    await rm(dir, { recursive: true, force: true });
+  }
+
+  private async dropBaseCheckout(bareGit: SimpleGit, dir: string, crId: string): Promise<void> {
+    if (await exists(dir))
+      await bareGit.raw(['worktree', 'remove', '--force', '--force', dir]).catch(
+        gitFallback(null, {
+          op: 'dropBaseCheckout.worktree',
+          changeRequestId: crId,
+          expected: [/is not a working tree/i],
+        }),
+      );
+    await rm(dir, { recursive: true, force: true });
+    await bareGit
+      .raw(['worktree', 'prune'])
+      .catch(gitFallback(null, { op: 'dropBaseCheckout.prune', changeRequestId: crId }));
   }
 
   async lookOnlyCopyChanges(copy: LookOnlyCopy): Promise<LookOnlyChanges> {

@@ -9,10 +9,10 @@
 // process.
 //
 // It signals after the writes that change what the Dashboard shows: an intake
-// made, a status moved, an approval claimed, a proposal submitted, a batch of
-// questions asked. A write that moved nothing (a guarded `setStatus` that
-// matched no status, a lost claim, a draft version) signals nothing, and no
-// read does. A failed signal is logged and never fails the write: the page
+// made, a status moved, an approval claimed, a proposal version written (a draft
+// too: the Product site shows it), decisions recorded, a batch of questions
+// asked. A write that moved nothing (a guarded `setStatus` that matched no
+// status, a lost claim) signals nothing, and no read does. A failed signal is logged and never fails the write: the page
 // re-reads every minute anyway.
 
 import type { WorkSignal } from '../../../dispatch/core/ports/WorkSignal.port.js';
@@ -73,7 +73,7 @@ export class SignallingIntakeStore implements IIntakeStore {
 
   async addProposal(intakeId: string, version: NewProposalVersion): Promise<ProposalVersion> {
     const added = await this.inner.addProposal(intakeId, version);
-    if (added.submitted) await this.changedById(intakeId);
+    await this.changedById(intakeId);
     return added;
   }
 
@@ -95,6 +95,15 @@ export class SignallingIntakeStore implements IIntakeStore {
     const set = await this.inner.setQuestionLevel(intakeId, questionId, level, by);
     await this.changedById(intakeId);
     return set;
+  }
+
+  async upsertDecisions(
+    intakeId: string,
+    decisions: readonly NewDecision[],
+  ): Promise<IntakeDecision[]> {
+    const written = await this.inner.upsertDecisions(intakeId, decisions);
+    await this.changedById(intakeId);
+    return written;
   }
 
   // ── everything else passes straight through ──
@@ -149,10 +158,6 @@ export class SignallingIntakeStore implements IIntakeStore {
     by: string | null,
   ): Promise<IntakeQuestion[]> {
     return this.inner.answer(intakeId, answers, by);
-  }
-
-  upsertDecisions(intakeId: string, decisions: readonly NewDecision[]): Promise<IntakeDecision[]> {
-    return this.inner.upsertDecisions(intakeId, decisions);
   }
 
   decisions(intakeId: string): Promise<IntakeDecision[]> {

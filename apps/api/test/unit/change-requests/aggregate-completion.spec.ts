@@ -21,6 +21,14 @@ import type {
   UpstreamReads,
 } from '../../../src/change-requests/core/domain/prior-output.js';
 import {
+  registerChangeRequestService,
+  resetChangeRequestService,
+} from '../../../src/change-requests/core/ports/ChangeRequestService.port.js';
+import {
+  registerCrStore,
+  resetCrStore,
+} from '../../../src/change-requests/core/ports/CrStore.port.js';
+import {
   registerKeptChecksStore,
   resetKeptChecksStore,
 } from '../../../src/change-requests/core/ports/KeptChecksStore.port.js';
@@ -229,6 +237,8 @@ afterEach(() => {
   resetRepositoryService();
   resetGitService();
   resetKeptChecksStore();
+  resetChangeRequestService();
+  resetCrStore();
   vi.restoreAllMocks();
 });
 
@@ -525,6 +535,247 @@ describe('aggregate proof and actual review contract', () => {
     expect(calls[0]?.specManifest).toEqual([...PLAN, ...DEFERRED, FIX]);
     expect(calls[0]?.requiredScripts).toMatchObject([{ name: 'smoke', command: 'pnpm smoke' }]);
     expect(noLegacyRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('the merge gate’s repair scope for a failed check', () => {
+  const lockfileRunner: IVerificationRunner = {
+    fingerprintInputs: () =>
+      Promise.resolve({
+        packageManager: 'pnpm',
+        quickCommands: ['pnpm install'],
+        install: true,
+        env: 'env',
+        declared: '',
+        worktree: 'worktree',
+      }),
+    verify: () =>
+      Promise.resolve({
+        packageManager: 'pnpm',
+        checks: [
+          {
+            name: 'install',
+            command: 'pnpm install',
+            ok: false,
+            exitCode: 1,
+            outputTail: 'ERR_PNPM_OUTDATED_LOCKFILE',
+          },
+        ],
+      }),
+  };
+  async function failedListAt(upstream: UpstreamReads) {
+    const gate = input(upstream);
+    const result = await verifyHandler(
+      {
+        ...gate,
+        repositoryId: 'repo-1',
+        upstreamRead: gate.upstream,
+        phase: null,
+        reviewed: undefined,
+        activityType: 'local_verification',
+      } as unknown as AgentContext,
+      lockfileRunner,
+    );
+    expect(result.outputData).toMatchObject({ decision: 'rejected' });
+    return (result.outputData as { failedList?: unknown[] }).failedList;
+  }
+
+  it('with no final fix, a candidate failure goes to the developer inside every accepted phase’s work', async () => {
+    expect(await failedListAt(reads())).toMatchObject([
+      {
+        source: 'verifier',
+        files: ['README.md', ...PLAN],
+        completion: { action: { owner: { capability: 'repair_here' } } },
+      },
+    ]);
+  });
+
+  it('with a final fix that cannot be read, it has no permitted work and stays a person’s', async () => {
+    const list = await failedListAt(reads(undefined, report('fix-1', null, { steps: [] })));
+    expect(list).toMatchObject([
+      { files: [], completion: { action: { owner: { capability: 'person_correction' } } } },
+    ]);
+  });
+});
+
+describe('a check that fails then passes at the merge gate', () => {
+  it('is an eligible approval, reporting the first failure, with nothing sent back', async () => {
+    let runs = 0;
+    const runner: IVerificationRunner = {
+      fingerprintInputs: () =>
+        Promise.resolve({
+          packageManager: 'npm',
+          quickCommands: ['npm run check'],
+          install: false,
+          env: 'env',
+          declared: '',
+          worktree: 'worktree',
+        }),
+      verify: () => {
+        const ok = runs++ > 0;
+        return Promise.resolve({
+          packageManager: 'npm',
+          checks: [
+            {
+              name: 'check',
+              command: 'npm run check',
+              ok,
+              exitCode: ok ? 0 : 1,
+              outputTail: ok ? '' : ' FAIL  src/SimulatorScreen.test.tsx > simulator > shows',
+            },
+          ],
+        });
+      },
+    };
+    registerChangeRequestService({
+      findById: () => Promise.resolve({ id: 'cr-1', repositoryId: 'repo-1', baseSha: 'base-sha' }),
+    } as never);
+    registerGitService({
+      snapshotWorkingTree: () => Promise.resolve(TREE),
+      changedFiles: () => Promise.resolve([{ path: 'src/Kiosk.tsx' }]),
+    } as never);
+    const gate = input(reads());
+    const result = await verifyHandler(
+      {
+        ...gate,
+        repositoryId: 'repo-1',
+        upstreamRead: gate.upstream,
+        phase: null,
+        reviewed: undefined,
+        activityType: 'local_verification',
+      } as unknown as AgentContext,
+      runner,
+    );
+    expect(runs).toBe(2);
+    expect(result.status, result.errorMessage).toBe('success');
+    expect(result.outputData).toMatchObject({
+      decision: 'approved',
+      failedList: [],
+      checks: [
+        {
+          ok: true,
+          flaky: {
+            exitCode: 1,
+            failingTests: ['src/SimulatorScreen.test.tsx > simulator > shows'],
+          },
+        },
+      ],
+    });
+    expect(readReviewerVerdict(result.outputData ?? {}).completion?.assessments).toMatchObject([
+      { eligible: true },
+    ]);
+  });
+});
+
+describe('a check that fails twice at the merge gate, against the current base', () => {
+  const BASE = 'd734e29'.padEnd(40, '0');
+  const BASE_DIR = '/not-on-disk/aggregate.base';
+  const TEST_NAME = 'src/SimulatorScreen.test.tsx > simulator > shows';
+  const failing = {
+    name: 'check',
+    command: 'npm run check',
+    ok: false,
+    exitCode: 1,
+    outputTail: ` FAIL  ${TEST_NAME}`,
+  };
+  async function mergeGate(onBase: 'passes' | 'fails' | 'cannot open') {
+    const removed: string[] = [];
+    registerChangeRequestService({
+      findById: () => Promise.resolve({ id: 'cr-1', repositoryId: 'repo-1', baseSha: BASE }),
+    } as never);
+    registerCrStore({ read: () => Promise.resolve(null) } as never);
+    registerGitService({
+      snapshotWorkingTree: () => Promise.resolve(TREE),
+      openBaseCheckout: (_repo: string, _cr: string, sha: string) =>
+        onBase === 'cannot open'
+          ? Promise.reject(new Error('the disk is full'))
+          : Promise.resolve({ path: BASE_DIR, sha }),
+      removeBaseCheckout: () => {
+        removed.push(BASE_DIR);
+        return Promise.resolve();
+      },
+    } as never);
+    const runs: string[] = [];
+    const runner: IVerificationRunner = {
+      fingerprintInputs: () =>
+        Promise.resolve({
+          packageManager: 'npm',
+          quickCommands: ['npm run check'],
+          install: false,
+          env: 'env',
+          declared: '',
+          worktree: 'worktree',
+        }),
+      verify: (worktreePath) => {
+        runs.push(worktreePath);
+        const ok = worktreePath === BASE_DIR && onBase === 'passes';
+        return Promise.resolve({
+          packageManager: 'npm',
+          checks: [ok ? { ...failing, ok: true, exitCode: 0, outputTail: '' } : failing],
+        });
+      },
+    };
+    const gate = input(reads());
+    const result = await verifyHandler(
+      {
+        ...gate,
+        repositoryId: 'repo-1',
+        upstreamRead: gate.upstream,
+        phase: null,
+        reviewed: undefined,
+        activityType: 'local_verification',
+      } as unknown as AgentContext,
+      runner,
+    );
+    return { result, runs, removed };
+  }
+
+  it('passing on the base, it goes to the developer inside the accepted plan’s work', async () => {
+    const { result, runs, removed } = await mergeGate('passes');
+    expect(runs).toEqual(['/not-on-disk/aggregate', '/not-on-disk/aggregate', BASE_DIR]);
+    expect(removed).toEqual([BASE_DIR]);
+    expect(result.status).toBe('success');
+    expect(result.outputData).toMatchObject({
+      decision: 'rejected',
+      failedList: [
+        {
+          source: 'verifier',
+          files: ['README.md', ...PLAN],
+          completion: { action: { owner: { capability: 'repair_here' } } },
+        },
+      ],
+    });
+    const output = result.outputData as { failedList: { output: string }[]; comments: string };
+    expect(output.failedList[0]?.output).toContain('verification.change_failed');
+    expect(output.failedList[0]?.output).toContain(TEST_NAME);
+  });
+
+  it('failing on the base too, it parks once naming the base commit and the failing test', async () => {
+    const { result, removed } = await mergeGate('fails');
+    expect(removed).toEqual([BASE_DIR]);
+    expect(result.status).toBe('blocked');
+    expect(result.parkOutcome).toEqual({ kind: 'failure', reason: 'environment' });
+    expect(result.outputData).toMatchObject({
+      summary: 'the base fails the same check',
+      environmentFailure: true,
+    });
+    expect(result.errorMessage).toContain('npm run check also fails on the base d734e29');
+    expect(result.errorMessage).toContain(TEST_NAME);
+    expect(result.errorMessage).toContain('update the base');
+  });
+
+  it('with a base that cannot be checked, attribution stays unknown and the park says which evidence is missing', async () => {
+    const { result } = await mergeGate('cannot open');
+    expect(result.outputData).toMatchObject({
+      decision: 'rejected',
+      failedList: [
+        { files: [], completion: { action: { owner: { capability: 'environment_recovery' } } } },
+      ],
+    });
+    const output = result.outputData as { failedList: { output: string }[] };
+    expect(output.failedList[0]?.output).toContain(
+      'the base could not be checked: the disk is full',
+    );
   });
 });
 

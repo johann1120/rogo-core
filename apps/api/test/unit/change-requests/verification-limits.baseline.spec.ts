@@ -281,7 +281,7 @@ describe('verification limits baseline — what each caller hands each command',
     ).toBe(42_000);
   });
 
-  it('developer completion check: the bound is the prepared budget — each command at its own limit, the install, a minute — under the ceiling', async () => {
+  it('developer completion check: the bound is the prepared budget — each command at its own limit, the longest once more, the install, a minute — under the ceiling', async () => {
     withSettings({});
     registerVerificationRunner(new ChildProcessVerificationRunner());
     const workspace = completionWorkspaceFor({
@@ -289,8 +289,9 @@ describe('verification limits baseline — what each caller hands each command',
       changeRequestId: 'cr-1',
       worktreePath: await worktree(),
     });
-    // install 5 min + lint 50 min + typecheck 5 min + test 5 min + 1 min.
-    const budget = COMPLETION_IO_MS + LINT_MS + COMPLETION_IO_MS + COMPLETION_IO_MS + 60_000;
+    // install 5 min + lint 50 min + typecheck 5 min + test 5 min + the longest once more + 1 min.
+    const budget =
+      COMPLETION_IO_MS + LINT_MS + COMPLETION_IO_MS + COMPLETION_IO_MS + LINT_MS + 60_000;
     expect(await workspace.verificationBudget?.(COMPLETION_IO_MS)).toBe(budget);
     expect(await new RepoChecksPassCheck().timeoutMs({}, workspace)).toBe(budget);
     // An operator ceiling below it wins.

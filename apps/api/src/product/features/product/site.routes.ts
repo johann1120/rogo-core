@@ -26,8 +26,10 @@ import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getRequestControls } from '../../core/site/request-controls.js';
 import { getSiteEvents } from '../../core/site/site-events.js';
 import { getSiteFunctionalAreas } from '../../core/site/site-functional-areas.js';
+import { getSiteIntakeReview } from '../../core/site/site-intake-review.js';
 import { getSiteRequests, SiteCursorError } from '../../core/site/site-requests.js';
 import { getSiteSimilar, SiteLimitReached } from '../../core/site/site-similar.js';
+import { SiteWriteRefused } from '../../core/site/site-writes.js';
 import { getProductReadService } from '../../core/subjects/ProductReadService.js';
 
 export const siteProductRouter: ExpressRouter = Router();
@@ -139,6 +141,23 @@ siteProductRouter.get(`${PLACE}/requests/:id/workflow`, async (req, res) => {
   );
   if (!data) throw notFound();
   res.json({ data });
+});
+
+siteProductRouter.get(`${PLACE}/requests/:id/review`, async (req, res) => {
+  const params = idParams.safeParse(req.params);
+  if (!params.success) throw notFound();
+  try {
+    const reviews = await getSiteIntakeReview().of(
+      sitePlaceOf(req),
+      { personId: siteCallerOf(req).person.id },
+      params.data.id,
+      viewerOf(res),
+    );
+    res.json({ data: { reviews } });
+  } catch (error) {
+    if (error instanceof SiteWriteRefused && error.code === 'NOT_FOUND') throw notFound();
+    throw error;
+  }
 });
 
 siteProductRouter.get(`${PLACE}/progress/stations`, (_req, res) => {

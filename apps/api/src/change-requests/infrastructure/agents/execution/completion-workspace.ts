@@ -73,6 +73,10 @@ import {
   takeCheckFingerprint,
 } from '../../../core/verification/check-fingerprint.js';
 import { findRunChecks } from '../../../core/verification/check-runs.js';
+import {
+  changedFilesOfChangeRequest,
+  gatherFailureEvidence,
+} from '../../../core/verification/failure-evidence.js';
 
 export function completionWorkspaceFor(
   context: Pick<
@@ -295,8 +299,23 @@ export function completionWorkspaceFor(
     // A run its bound or the step stopped is no pass to keep.
     if (signal?.aborted === true) throw signal.reason;
     await keepPassedRun({ target, options, before, result, startedAt });
+    const evidenced = await gatherFailureEvidence({
+      result,
+      runner: getVerificationRunner(),
+      worktreePath: context.worktreePath,
+      options: {
+        ...configured.options,
+        changeRequestId: context.changeRequestId,
+        ...(signal !== undefined && { signal }),
+      },
+      before,
+      fingerprint: () => takeCheckFingerprint(target, options),
+      changedFiles: () => changedFilesOfChangeRequest(context.changeRequestId),
+      want: {},
+    });
+    signal?.throwIfAborted();
     return {
-      ...result,
+      ...evidenced,
       ...(before !== null && { inputFingerprint: before.key }),
       ...(before?.parts === undefined ? {} : { inputFingerprintParts: before.parts }),
     };

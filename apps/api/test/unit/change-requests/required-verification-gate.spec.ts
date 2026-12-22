@@ -101,7 +101,11 @@ afterEach(() => {
 
 describe('required browser verification in the real phase gate', () => {
   it('runs the required check, revises the developer on failure, then repeats checks and reviews without shifting indexes', async () => {
-    const { execute, context, order, options } = harness([[check(false)], [check(true)]]);
+    const { execute, context, order, options } = harness([
+      [check(false)],
+      [check(false)],
+      [check(true)],
+    ]);
     const phaseGate = gate();
     expect(phaseGate.stepIndex).toBe(2);
     const result = await runGateCycle(
@@ -122,7 +126,8 @@ describe('required browser verification in the real phase gate', () => {
         .find(([input]) => input.activityType === 'developer')?.[0]
         .priorComments?.join('\n'),
     ).toContain('FAIL browser smoke spec');
-    expect(options).toHaveLength(2);
+    expect(options).toHaveLength(3);
+    expect(options[1]).toMatchObject({ commands: [COMMAND], install: false });
     for (const input of options)
       expect(input).toMatchObject({
         requiredScripts: [{ name: 'browser-smoke', command: COMMAND, timeoutMs: 1_200_000 }],
@@ -177,6 +182,11 @@ describe('required browser verification in the real phase gate', () => {
 
   it('sends a code-caused boot failure back to the developer rather than treating marker text as environment evidence', async () => {
     const { execute, context, order } = harness([
+      [
+        check(false, {
+          outputTail: 'ROGO_E2E_BOOT_FAILED\nError: import missing export in changed module',
+        }),
+      ],
       [
         check(false, {
           outputTail: 'ROGO_E2E_BOOT_FAILED\nError: import missing export in changed module',
@@ -277,5 +287,31 @@ describe('required browser verification in the real phase gate', () => {
     expect(resumed.status).toBe('success');
     expect(order.filter((entry) => entry.startsWith('local_verification'))).toHaveLength(2);
     expect(order.some((entry) => entry.startsWith('developer'))).toBe(false);
+  });
+});
+
+describe('a required check that fails once and passes on its second run', () => {
+  it('passes the gate with no developer turn, and the report names the first failure', async () => {
+    const { execute, context, order, options } = harness([[check(false)], [check(true)]]);
+    const result = await runGateCycle(
+      context,
+      gate(),
+      execute,
+      vi.fn().mockResolvedValue(null),
+      HUMAN,
+      () => true,
+    );
+    expect(result.status).toBe('success');
+    expect(order[0]).toBe('local_verification@1');
+    expect(order.some((entry) => entry.startsWith('developer'))).toBe(false);
+    expect(options).toHaveLength(2);
+    const verified = await execute.mock.results[0]?.value;
+    expect(verified?.result.outputData).toMatchObject({
+      decision: 'approved',
+      checks: [{ ok: true, flaky: { exitCode: 1 } }],
+    });
+    expect(String(verified?.result.outputData?.comments)).toContain(
+      'Failed once (exit 1), then passed on this same tree',
+    );
   });
 });

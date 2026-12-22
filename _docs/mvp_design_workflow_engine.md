@@ -580,7 +580,7 @@ phase_planner → developer → code_review_l1 → local_verification → phase_
 | 1 | `phase_planner` | system | Render `phase-plan.md` from plan.yaml's slice for this phase |
 | 2 | `developer` | agent | Write the code |
 | 3 | `code_review_l1` | agent | Review the code changes (gate cycle pattern, see §6) |
-| 4 | `local_verification` | system | Run lint, typecheck, tests in the worktree |
+| 4 | `local_verification` | system | Run lint, typecheck, tests in the worktree; a check that fails is run once more on the same tree and, failing again, on the current base, to say whose failure it is (§6.2.1a) |
 | 5 | `phase_committer` | system | Commit changes to the feature branch, push |
 | 6 | `phase_closer` | system | Update phase status, publish completion event |
 
@@ -1194,6 +1194,24 @@ A gate that holds both a **verifier** (a deterministic check — `classifyValida
 - **Replay.** Guarded by `wf.patched('verify-before-review')`, asked only by a gate that holds both kinds — every other gate, and every history of one, records no marker. A history recorded before the marker keeps the parallel order.
 - **G3 (the false-success guard, `flagFalseSuccess`)** flags a reviewer approving while a verifier rejects in the same cycle. Under the marker it cannot fire — a reviewer never runs beside a failed verification, so what G3 watched for is prevented by the order itself. It stays for histories recorded before the marker.
 - **The UI** reads a reviewer with no record in a round whose system check failed as `not run — checks failed` (`skippedBehindCheck`, `apps/web/src/change-requests/lib/gateValidators.ts`), not as a missing verdict.
+
+#### 6.2.1a Whose failure a red check is (`check-failure-attribution-from-evidence`)
+
+A check that fails on its own — not timed out, not an environment failure, not a lockfile mismatch — is attributed from evidence, not from its output. The verification policy decides (`findingOf` in `change-requests/core/domain/verification-policy.ts`); `change-requests/core/verification/failure-evidence.ts` gathers the evidence and decides nothing; the evidence is recorded on the check itself (`VerificationCheck.evidence`), so a stored result reads the same wherever it is interpreted again.
+
+| Evidence | Finding | What happens |
+|---|---|---|
+| The same command passes on its second run on the same tree | none — the check is replaced by its second run, the first failure kept on it as `flaky` | The gate passes; the step's report and a `verification.flaky` warn line name the tests |
+| It passes on its second run, and a failing test's file is one the change request changed | `candidate` / `repair_here` | Back to the developer |
+| It fails twice and passes on the current base | `candidate` / `repair_here` (`verification.change_failed`) | Back to the developer, inside the accepted plan's work: the phase's at a phase gate, every phase's at the merge gate (the final fix's own scope once a final fix exists) |
+| It fails twice and the base fails it too, on the same tests | `baseline` / `environment_recovery` (`verification.baseline_failed`) | Parks once, naming the base commit, the command and the failing tests: fix the target branch, update the base, resume |
+| It fails twice and the base fails it on other tests only | `candidate` / `repair_here` | Back to the developer, naming the tests that are its own |
+| The evidence could not be had — the tree changed between the runs, the second run timed out or did not start, the base could not be checked or moved meanwhile | `unknown` / `diagnose` (`verification.attribution_unknown`) | Parks, the reason saying which evidence is missing |
+
+- **The second run** is that one command (or that one required script, with its manifest and owner) with no install, under the same limits. Nothing runs again when the tree's check fingerprint changed since the first run.
+- **The base** is asked only by `local_verification`, and only for a check that failed twice. The stored `baseVerification` fact answers when it is for the change request's current `baseSha`, was judged by today's checks (`checksKey`) and ran that command; otherwise the command runs in a detached checkout of the base commit (`IGitService.openBaseCheckout`, at `<crKey>.base`, removed after the run and swept by `removeWorktree`), with its own install. That result is evidence on this run only; the `baseVerification` fact stays `base_verification`'s. With no test names on a side, the command itself is compared.
+- **The developer's completion check** gathers the second run only, so a check that passes on its second run costs no follow-up turn; a check that fails twice there stays the developer's to diagnose in its session, as before. Its time budget (`verificationBudgetMs`) allows one more run of the longest command.
+- **Cost.** A second run happens only after a failure; a base run only after two failures with no stored result for that command.
 
 The reviewer's own `run_check` (§6.5) runs the repository's `typecheck`, `lint` and `test` scripts through the package manager its lockfile names — the detection `local_verification` uses (`VerifyOptions.scripts`); a script the repository lacks returns a result saying so and nothing runs. Every `run_check` is guarded (`VerifyOptions.undoWrites`, `change-requests/infrastructure/git/worktree-write-guard.ts`): the worktree's `git status --porcelain --untracked-files=all` is read before and after, a file the check created is removed, a committed file it changed is checked out, an uncommitted change it touched gets its earlier bytes back, and each is named in the tool's result. Files git ignores are left alone.
 

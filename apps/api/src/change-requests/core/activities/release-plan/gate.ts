@@ -140,6 +140,7 @@ export interface ReleasePlanGateContext extends FunctionalAreaPlanContext {
   // The repository's spec patterns (`settings.verification.specPatterns`, `spec-patterns.ts`): what
   // a step's `verifiedBy.specs` entry must match. Absent: the defaults.
   specPatterns?: readonly string[];
+  specsRunAfterDelivery?: boolean;
 }
 
 export type ReleasePlanFinding =
@@ -187,6 +188,10 @@ export type ReleasePlanFinding =
         reasons: { reason: DoneMeansReason; names: string[] }[];
       }[];
       required: readonly RequiredVerificationFact[];
+    }
+  | {
+      rule: 'verified_by_without_verification';
+      entries: { phaseId: string; stepId: string; specs: string[] }[];
     }
   | {
       rule: 'verified_by_spec_invalid';
@@ -556,6 +561,17 @@ const verifiedBySpecRule: Rule = (payload, ctx) => {
   return entries.length > 0 ? { rule: 'verified_by_spec_invalid', entries, patterns } : null;
 };
 
+const verifiedByWithoutVerificationRule: Rule = (payload, ctx) => {
+  if (ctx.specsRunAfterDelivery !== false) return null;
+  const entries = payload.phases.flatMap((phase) =>
+    phase.steps.flatMap((step) => {
+      const specs = [...new Set(step.verifiedBy?.specs)];
+      return specs.length === 0 ? [] : [{ phaseId: phase.id, stepId: step.id, specs }];
+    }),
+  );
+  return entries.length > 0 ? { rule: 'verified_by_without_verification', entries } : null;
+};
+
 // `design.trace` (design-levels-adoption 6.1), the one registered check every level with a parent
 // declares: each phase's files are the detailed design's, and — where no detailed design ran, the
 // parent then being the high-level design (9.2) — each phase names the components it builds. A
@@ -647,6 +663,7 @@ const GATE_STEPS: readonly GateStep<
     ruleStep(doneMeansEmptyRule),
     ruleStep(outsideDeveloperDoneMeansRule),
     ruleStep(verifiedBySpecRule),
+    ruleStep(verifiedByWithoutVerificationRule),
     checkStep(
       checkOf('planner.area-placement'),
       (payload) => payload,
@@ -832,6 +849,14 @@ export function renderReleasePlanFinding(finding: ReleasePlanFinding): string {
     }
     case 'verified_by_spec_invalid': {
       return verifiedBySpecReason(finding);
+    }
+    case 'verified_by_without_verification': {
+      const named = finding.entries
+        .map(
+          (entry) => `phase ${entry.phaseId}, step ${entry.stepId} names ${codeList(entry.specs)}`,
+        )
+        .join('; ');
+      return `A step's verifiedBy.specs leaves a spec to local verification, but this repository has no required verification script, so nothing runs a spec after the developer delivers: ${named}. Prove each such step with a spec the repository's own checks run in the developer's sandbox, state what that spec asserts in doneMeans, and drop verifiedBy from the step, then re-submit.`;
     }
     case 'new_functional_area_not_planned':
     case 'functional_area_planned_twice':

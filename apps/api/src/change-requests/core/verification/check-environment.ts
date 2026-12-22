@@ -117,7 +117,10 @@ export function baseChecksOf(
     .map((command) => ({
       name: command.name,
       command: command.command,
-      onBase: onBaseOf(judged, command.name),
+      onBase:
+        command.onBase === 'red' || command.onBase === 'passed'
+          ? command.onBase
+          : onBaseOf(judged, command.name),
     }));
   return { ...answer, lastRun: { check: last.check, failing } };
 }
@@ -132,7 +135,7 @@ function stateOfBase(
 }
 
 // Whether the base failed a command too, passed it, or never ran it.
-function onBaseOf(
+export function onBaseOf(
   judged: CrViewBaseVerification | undefined,
   name: string,
 ): 'red' | 'passed' | 'not_checked' {

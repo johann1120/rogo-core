@@ -167,6 +167,63 @@ describe('cr_checks (10.2)', () => {
     );
   });
 
+  it('reads a failure’s attribution and what the base said from the run’s own evidence', async () => {
+    const deps = checksDeps();
+    const typecheck = check('typecheck', false, 'FAIL  test/a.spec.ts > adds');
+    const attributed = {
+      ...typecheck,
+      failingTests: ['test/a.spec.ts > adds'],
+      evidence: {
+        repeat: { ...typecheck, failingTests: ['test/a.spec.ts > adds'] },
+        base: { state: 'passed' as const, baseSha: BASE, source: 'run' as const },
+      },
+    };
+    const answer = await crChecks(CR, {
+      ...deps,
+      store: {
+        ...deps.store,
+        attempts: {
+          list: () =>
+            Promise.resolve([
+              verification('v3', '2026-11-14T13:00:00.000Z', [attributed]),
+            ] as never),
+        },
+      },
+    });
+    expect(answer.runs[0]?.notPassed).toMatchObject([
+      { name: 'typecheck', attribution: 'candidate', onBase: 'passed' },
+    ]);
+    expect(answer.runs[0]?.onBase).toEqual([{ name: 'typecheck', onBase: 'passed' }]);
+    expect(answer.says).toBe(
+      "The latest verification did not pass typecheck, each attributed to this change. The base's checks are not run.",
+    );
+  });
+
+  it('says "each red on the base too" only when every failure was compared and is red there', async () => {
+    const deps = checksDeps(RED_BASE);
+    const withRuns = (checks: VerificationCheck[]): CrChecksDeps => ({
+      ...deps,
+      store: {
+        ...deps.store,
+        attempts: {
+          list: () =>
+            Promise.resolve([verification('v4', '2026-11-14T14:00:00.000Z', checks)] as never),
+        },
+      },
+    });
+    expect((await crChecks(CR, withRuns([check('lint', false, 'x')]))).says).toBe(
+      'The latest verification did not pass lint, each red on the base too. The base fails lint on its own.',
+    );
+    const timedOut = { ...check('e2e', false, ''), timedOut: true };
+    const notRun = { ...check('smoke', false, ''), notRun: 'no script', exitCode: -1 };
+    expect((await crChecks(CR, withRuns([notRun]))).says).toBe(
+      'The latest verification did not pass smoke. The base fails lint on its own.',
+    );
+    expect((await crChecks(CR, withRuns([check('lint', false, 'x'), timedOut]))).says).toBe(
+      'The latest verification did not pass lint, e2e. The base fails lint on its own.',
+    );
+  });
+
   it('says no verification ran, and a base not checked, when neither is recorded', async () => {
     const deps = checksDeps();
     const none = await crChecks(CR, {

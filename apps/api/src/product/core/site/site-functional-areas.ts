@@ -8,6 +8,22 @@ export function componentKey(repositoryId: string, areaId: string): string {
   return shortDigest(`${repositoryId}\u0000${areaId}`, 24);
 }
 
+export const UNNAMED_COMPONENT = 'Unnamed component';
+
+export interface ProposedArea {
+  area: string;
+  role?: 'primary' | 'touched' | undefined;
+  name?: string | undefined;
+}
+
+export function componentLabel(
+  area: ProposedArea,
+  names: ReadonlyMap<string, string>,
+): string | null {
+  if (area.area === 'unmapped') return null;
+  return names.get(area.area) ?? area.name ?? UNNAMED_COMPONENT;
+}
+
 export interface SiteFunctionalAreasDeps {
   org: Pick<IOrgDirectory, 'products' | 'repositories'>;
   areas: () => RepositoryFunctionalAreas;
@@ -28,6 +44,40 @@ export class SiteFunctionalAreas {
           return [];
         },
       );
+  }
+
+  async projectNames(place: SiteScopePlace): Promise<Map<string, string>> {
+    const [projectIds, products] = await Promise.all([
+      siteProjectsAt(this.deps.org, place),
+      this.deps.org.products(place.customerId),
+    ]);
+    const product = products.find((entry) => entry.id === place.productId);
+    const projects = (product?.projects ?? []).filter((project) => projectIds.includes(project.id));
+    const names = new Map(projects.map((project) => [project.id, project.name]));
+    const repositories = await this.deps.org.repositories([...names.keys()]);
+    return new Map(
+      repositories.flatMap((repository) => {
+        const name = names.get(repository.projectId);
+        return name === undefined ? [] : [[repository.id, name] as const];
+      }),
+    );
+  }
+
+  async components(
+    repositoryId: string,
+    proposed: readonly ProposedArea[],
+  ): Promise<{ key: string; label: string; primary: boolean }[]> {
+    const areas = await this.areasOf(repositoryId);
+    const names = new Map(areas.map((area) => [area.id, area.name]));
+    const byKey = new Map<string, { key: string; label: string; primary: boolean }>();
+    for (const area of proposed) {
+      const label = componentLabel(area, names);
+      if (label === null) continue;
+      const key = componentKey(repositoryId, area.area);
+      const primary = area.role === 'primary' || byKey.get(key)?.primary === true;
+      byKey.set(key, { key, label, primary });
+    }
+    return [...byKey.values()];
   }
 
   async of(place: SiteScopePlace): Promise<SiteProjectComponents[]> {

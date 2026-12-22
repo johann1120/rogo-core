@@ -15,7 +15,7 @@ import { getLogger } from '../../../../logger.js';
 import { getGitService } from '../../../../shared/core/ports/GitService.port.js';
 import { getChangeRequestService } from '../../ports/ChangeRequestService.port.js';
 import { changeBaseOf } from '../../scope/change-tree-facts.js';
-import { repositorySpecPatterns } from '../repository-spec-patterns.js';
+import { repositorySpecFacts } from '../repository-spec-patterns.js';
 
 import type { DeveloperGateContext } from './gate.js';
 import type { SubmitFileChangesInput } from './schema.js';
@@ -26,22 +26,21 @@ export async function withDeferredSpecFacts(
   ctx: DeveloperGateContext,
 ): Promise<DeveloperGateContext> {
   if ((payload.deferredSpecs ?? []).length === 0) return ctx;
-  const [specPatterns, deliveredPaths] = await Promise.all([
-    specPatternsOf(ctx.changeRequestId),
+  const [facts, deliveredPaths] = await Promise.all([
+    repositorySpecFacts(
+      ctx.changeRequestId,
+      'developer gate: the repository settings could not be read — deferredSpecs are held to the default spec patterns',
+    ),
     deliveredPathsOf(ctx),
   ]);
   return {
     ...ctx,
-    ...(specPatterns !== null && { specPatterns }),
+    ...(facts !== null && { specPatterns: facts.specPatterns }),
+    ...(typeof facts?.runsAfterDelivery === 'boolean' && {
+      specsRunAfterDelivery: facts.runsAfterDelivery,
+    }),
     deliveredPaths,
   };
-}
-
-function specPatternsOf(changeRequestId: string | undefined): Promise<readonly string[] | null> {
-  return repositorySpecPatterns(
-    changeRequestId,
-    'developer gate: the repository settings could not be read — deferredSpecs are held to the default spec patterns',
-  );
 }
 
 async function deliveredPathsOf(ctx: DeveloperGateContext): Promise<Set<string> | null> {

@@ -6,7 +6,7 @@
 
 import type { ActionConsequence } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorFromId } from '../../../shared/core/domain/actor.js';
 import {
   type ActionCatalog,
@@ -30,13 +30,13 @@ export interface ApprovalState {
 
 export interface ApprovalOperations {
   get(id: string): Promise<ApprovalRequest | null>;
-  approve(id: string, personId: string): Promise<unknown>;
+  approve(id: string, personId: string, viewer: Viewer): Promise<unknown>;
   reject(id: string, personId: string): Promise<unknown>;
 }
 
 const portApprovals: ApprovalOperations = {
   get: (id) => getApprovalService().get(id),
-  approve: (id, personId) => getApprovalService().approve(id, personId),
+  approve: (id, personId, viewer: Viewer) => getApprovalService().approve(id, personId, viewer),
   reject: (id, personId) => getApprovalService().reject(id, personId),
 };
 
@@ -77,10 +77,10 @@ export function approvalSubject(
     fencedExecutor<ApprovalState>({
       done,
       currentVersion,
-      send: async ({ id, caller }): Promise<Sent> => {
+      send: async ({ id, caller, viewer }): Promise<Sent> => {
         try {
           const by = personOf(caller.by);
-          await (kind === 'approve' ? ops.approve(id, by) : ops.reject(id, by));
+          await (kind === 'approve' ? ops.approve(id, by, viewer) : ops.reject(id, by));
           return { status: 'done', says: kind === 'approve' ? 'Approved; it runs.' : 'Rejected.' };
         } catch (error) {
           if (error instanceof Error && 'statusCode' in error)

@@ -30,6 +30,7 @@ import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemRe
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { cleanPlanFit, nativePlanFixture } from '../_helpers/native-plan.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -53,21 +54,23 @@ function json(result: ToolResult): Record<string, unknown> {
 }
 
 const file = (checkId: string): Promise<PlanFileResult> =>
-  getPlanFilingService().file(CUSTOMER, checkId, ADA);
+  getPlanFilingService().file(CUSTOMER, checkId, ADA, EVERYONE);
 
 const detail = async (id: string) => {
-  const item = await getWorkItemReader().detail(CUSTOMER, id);
+  const item = await getWorkItemReader().detail(CUSTOMER, id, EVERYONE);
   if (item === null) throw new Error(`no work item ${id}`);
   return item;
 };
 
 const itemsOf = async () =>
-  (await getWorkItemStore().list({ customerId: CUSTOMER, limit: 100 })).rows.filter(
+  (await getWorkItemStore().list({ customerId: CUSTOMER, limit: 100 }, EVERYONE)).rows.filter(
     (row) => !row.context,
   );
 
 const areasTitled = async (title: string) =>
-  (await getAreaService().list(CUSTOMER, TEST_IDS.productId)).filter((f) => f.title === title);
+  (await getAreaService().list(CUSTOMER, TEST_IDS.productId, EVERYONE)).filter(
+    (f) => f.title === title,
+  );
 
 const refs = (result: PlanFileResult) =>
   Object.fromEntries(result.workItems.map((w) => [w.ref, w.workItemId]));
@@ -87,12 +90,15 @@ describe('plan_file', () => {
   const clients: Client[] = [];
 
   const check = async (text = planText): Promise<string> => {
-    const result = await getPlanFilingService().check({
-      customerId: CUSTOMER,
-      repositoryId: TEST_IDS.repositoryId,
-      planPath: '_plans/invoice-exports.md',
-      planText: text,
-    });
+    const result = await getPlanFilingService().check(
+      {
+        customerId: CUSTOMER,
+        repositoryId: TEST_IDS.repositoryId,
+        planPath: '_plans/invoice-exports.md',
+        planText: text,
+      },
+      EVERYONE,
+    );
     if (result.checkId === null) throw new Error(JSON.stringify(result));
     return result.checkId;
   };
@@ -203,7 +209,7 @@ describe('plan_file', () => {
       ]);
 
       // W2 comes after W1, with the grid's why as its note.
-      const edges = await getWorkItemStore().workItemOrder({ later: [ids['W2'] ?? ''] });
+      const edges = await getWorkItemStore().workItemOrder({ later: [ids['W2'] ?? ''] }, EVERYONE);
       expect(edges.map((e) => [e.workItemId, e.afterWorkItemId, e.note])).toEqual([
         [ids['W2'], ids['W1'], 'the audit line names the export batch'],
       ]);
@@ -307,13 +313,17 @@ describe('plan_file', () => {
       const result = await file(await check());
       const ids = refs(result);
       const draft = await seedChangeRequest(h, { title: 'Audit each refund' });
-      await getWorkItemChangeRequests().link(ids['W2'] ?? '', {
-        changeRequestId: draft.id,
-        repositoryId: draft.repositoryId,
-        covers: [],
-        after: [],
-        source: MANUAL_SOURCE,
-      });
+      await getWorkItemChangeRequests().link(
+        ids['W2'] ?? '',
+        {
+          changeRequestId: draft.id,
+          repositoryId: draft.repositoryId,
+          covers: [],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
       const res = await request(h.app)
         .get(`/api/work-items/${ids['W2'] ?? ''}/order?customerId=${CUSTOMER}`)
         .set({ 'x-test-user': ADA });
@@ -389,7 +399,7 @@ describe('plan_file', () => {
         vi.spyOn(work, 'createAndLink').mockImplementation(async (input) => {
           calls += 1;
           if (calls === 2) throw new Error('the database is away');
-          return createAndLink(input);
+          return createAndLink(input, EVERYONE);
         });
       } else {
         failing.mockRejectedValueOnce(new Error('the database is away'));
@@ -401,7 +411,9 @@ describe('plan_file', () => {
       expect(await itemsOf()).toHaveLength(3);
       expect(await areasTitled('Refund audit')).toHaveLength(1);
       const ids = refs(result);
-      expect(await getWorkItemStore().workItemOrder({ later: [ids['W2'] ?? ''] })).toHaveLength(1);
+      expect(
+        await getWorkItemStore().workItemOrder({ later: [ids['W2'] ?? ''] }, EVERYONE),
+      ).toHaveLength(1);
       expect(h.audit.ofType('plan.filed')).toHaveLength(1);
     });
 
@@ -414,16 +426,19 @@ describe('plan_file', () => {
       const refusing = vi.spyOn(work, 'createAndLink').mockImplementation((input) => {
         calls += 1;
         return calls === 2
-          ? createAndLink({
-              ...input,
-              draft: {
-                ...input.draft,
-                functionalAreas: [
-                  { repositoryId: TEST_IDS.repositoryId, functionalAreaId: 'not-mapped' },
-                ],
+          ? createAndLink(
+              {
+                ...input,
+                draft: {
+                  ...input.draft,
+                  functionalAreas: [
+                    { repositoryId: TEST_IDS.repositoryId, functionalAreaId: 'not-mapped' },
+                  ],
+                },
               },
-            })
-          : createAndLink(input);
+              EVERYONE,
+            )
+          : createAndLink(input, EVERYONE);
       });
       await expect(file(checkId)).rejects.toThrow('Not in the code map');
       refusing.mockRestore();
@@ -441,7 +456,7 @@ describe('plan_file', () => {
         calls += 1;
         return calls === 2
           ? Promise.reject(new Error('Interrupted after first work item'))
-          : original(input);
+          : original(input, EVERYONE);
       });
       await expect(file(originalCheck)).rejects.toThrow('Interrupted');
       failing.mockRestore();
@@ -465,7 +480,7 @@ describe('plan_file', () => {
       let calls = 0;
       const failing = vi.spyOn(work, 'createAndLink').mockImplementation((input) => {
         calls += 1;
-        return calls === 2 ? Promise.reject(new Error('Interrupted')) : original(input);
+        return calls === 2 ? Promise.reject(new Error('Interrupted')) : original(input, EVERYONE);
       });
       await expect(file(checkId)).rejects.toThrow('Interrupted');
       failing.mockRestore();
@@ -574,10 +589,14 @@ describe('plan_file', () => {
     it('files one card in a conversation, named by its counts, approved into a filing', async () => {
       h.product.planJudge.answer(clean());
       const checkId = await check();
-      const card = (await planFileTool().request(conversationCaller, {
-        customerId: CUSTOMER,
-        checkId,
-      })) as { status: string; requestId: string; summary: string };
+      const card = (await planFileTool().request(
+        conversationCaller,
+        {
+          customerId: CUSTOMER,
+          checkId,
+        },
+        EVERYONE,
+      )) as { status: string; requestId: string; summary: string };
       expect(card.status).toBe('needs_approval');
       expect(card.summary).toContain(
         'File plan Invoice exports and refund audit: 3 work items, 1 new product area, 1 dependency.',
@@ -593,10 +612,14 @@ describe('plan_file', () => {
     it('refuses the card STALE when a feature changed between the card and the approval', async () => {
       h.product.planJudge.answer(clean());
       const checkId = await check();
-      const card = (await planFileTool().request(conversationCaller, {
-        customerId: CUSTOMER,
-        checkId,
-      })) as { requestId: string };
+      const card = (await planFileTool().request(
+        conversationCaller,
+        {
+          customerId: CUSTOMER,
+          checkId,
+        },
+        EVERYONE,
+      )) as { requestId: string };
       await getAreaService().create({
         customerId: CUSTOMER,
         opId: 'plan-file-late-feature',

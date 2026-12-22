@@ -14,7 +14,7 @@ import type {
   SubjectRef,
 } from '@rogo/api-schemas';
 import type { ZodType } from 'zod';
-
+import type { Viewer } from '../domain/access-scope.js';
 import type { ActionAuditContext } from '../domain/action-audit.js';
 
 // Who acts. A person through a route, a System through a tool, or a person through a model —
@@ -95,6 +95,7 @@ export interface ExecuteInput<S> {
   snapshot: SubjectSnapshot<S>;
   args: Record<string, unknown>;
   caller: NextActionCaller;
+  viewer: Viewer;
   reason: string | null;
   // The durable execution an act runs under: a repeat with the same id is the same act.
   executionId: string;

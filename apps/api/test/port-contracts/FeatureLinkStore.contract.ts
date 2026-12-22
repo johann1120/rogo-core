@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FeatureLinkWrite } from '../../src/product/core/ports/FeatureLinkStore.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import type { ProductStoresFactory, ProductStoresHarness } from './product-stores.harness.js';
 
 export function describeFeatureLinkStoreContract(
@@ -188,7 +189,7 @@ export function describeProductAreaLinkStoreContract(
         version: 1,
       });
       expect(first.areaIds).toEqual([a.id, b.id].toSorted((a, b) => a.localeCompare(b)));
-      expect(await h.links.ofProduct(h.customerId, write.productId)).toEqual([first]);
+      expect(await h.links.ofProduct(h.customerId, write.productId, EVERYONE)).toEqual([first]);
       first.areaIds.length = 0;
       expect((await h.links.getAreas(h.customerId, write.workItemId))?.areaIds).toHaveLength(2);
       await expect(h.links.replaceAreas({ ...write, areaIds: [a.id] })).rejects.toMatchObject({
@@ -216,7 +217,7 @@ export function describeProductAreaLinkStoreContract(
         areaIds: [],
         version: 2,
       });
-      expect(await h.links.ofProduct(h.customerId, write.productId)).toEqual([empty]);
+      expect(await h.links.ofProduct(h.customerId, write.productId, EVERYONE)).toEqual([empty]);
       const third = await h.links.replaceAreas({
         ...write,
         opId: randomUUID(),
@@ -237,14 +238,14 @@ export function describeProductAreaLinkStoreContract(
         version: 1,
       });
       expect(await h.links.getAreas(h.customerId, write.workItemId)).toEqual(empty);
-      expect(await h.links.ofProduct(h.customerId, write.productId)).toEqual([empty]);
+      expect(await h.links.ofProduct(h.customerId, write.productId, EVERYONE)).toEqual([empty]);
     });
     it('isolates customers/products and refuses changing an established execution context', async () => {
       const { a, write } = await setup();
       await h.links.replaceAreas(write);
       expect(await h.links.getAreas(h.otherCustomerId, write.workItemId)).toBeNull();
-      expect(await h.links.ofProduct(h.otherCustomerId, write.productId)).toEqual([]);
-      expect(await h.links.ofProduct(h.customerId, randomUUID())).toEqual([]);
+      expect(await h.links.ofProduct(h.otherCustomerId, write.productId, EVERYONE)).toEqual([]);
+      expect(await h.links.ofProduct(h.customerId, randomUUID(), EVERYONE)).toEqual([]);
       for (const changes of [
         { customerId: h.otherCustomerId },
         { productId: randomUUID() },

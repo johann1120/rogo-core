@@ -252,8 +252,14 @@ export class PrismaChangeRequestService implements IChangeRequestService {
     createdBy: string | null,
     extra: { originKey?: string; metadata?: Prisma.InputJsonObject; briefSha?: string | null },
   ) {
+    const repository = await tx.repository.findUniqueOrThrow({
+      where: { id: input.repositoryId },
+      select: { project: { select: { product: { select: { customerId: true } } } } },
+    });
     const agg = await tx.changeRequest.aggregate({
-      where: { repositoryId: input.repositoryId },
+      where: {
+        repository: { project: { product: { customerId: repository.project.product.customerId } } },
+      },
       _max: { crNumber: true },
     });
     const crNumber = (agg._max.crNumber ?? 0) + 1;

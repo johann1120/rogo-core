@@ -63,6 +63,7 @@ import {
   registerWorkToolset,
   workErrorOf,
 } from '../../../src/work-tracking/features/agent-interface/mcp.routes.js';
+import { EVERYONE, SEES_ALL } from '../../_helpers/tool-call.js';
 
 const keys = (...tables: Record<string, unknown>[]): string[] =>
   tables.flatMap((table) => Object.keys(table)).toSorted((a, b) => a.localeCompare(b));
@@ -225,7 +226,7 @@ describe('the toolset catalog', () => {
   it('a System-keyed tool refuses a person through a model before reading its arguments', async () => {
     for (const id of TOOLSET_IDS) {
       for (const name of systemsOnlyNames(id)) {
-        const refusal = await refusalOf(tool(id, name).run(VIA, { not: 'valid' }));
+        const refusal = await refusalOf(tool(id, name).run(VIA, { not: 'valid' }, SEES_ALL));
         expect(refusal.statusCode, `${id}/${name}`).toBe(403);
         expect(refusal.code, `${id}/${name}`).toBe('SYSTEMS_ONLY');
       }
@@ -236,7 +237,7 @@ describe('the toolset catalog', () => {
     for (const toolset of toolsets()) {
       for (const row of toolset.tools.filter((t) => t.effect === 'act' && t.card)) {
         for (const caller of [VIA, EDITOR]) {
-          const refusal = await refusalOf(row.run(caller, {}));
+          const refusal = await refusalOf(row.run(caller, {}, SEES_ALL));
           expect(refusal.code, `${toolset.id}/${row.name}`).toBe('SYSTEMS_ONLY');
           expect(refusal.message, `${toolset.id}/${row.name}`).toContain('a person approves');
         }
@@ -251,7 +252,7 @@ describe('the toolset catalog', () => {
     const act = tool('rogo-cr', 'cancel_cr').act;
     if (act === undefined) throw new Error('no cancel act');
     for (const caller of [VIA, OPS_SYSTEM]) {
-      const refusal = await refusalOf(act.perform(caller, { not: 'valid' }));
+      const refusal = await refusalOf(act.perform(caller, { not: 'valid' }, EVERYONE));
       expect(refusal.statusCode).toBe(403);
       expect(refusal.code).toBe('EDITOR_ONLY');
     }
@@ -264,8 +265,8 @@ describe('the toolset catalog', () => {
       { description: 'An editor act', run: () => Promise.resolve({ done: true }) },
       z.object({}),
     );
-    expect(await row.run(EDITOR, {})).toEqual({ done: true });
-    expect((await refusalOf(row.run(VIA, {}))).code).toBe('SYSTEMS_ONLY');
+    expect(await row.run(EDITOR, {}, SEES_ALL)).toEqual({ done: true });
+    expect((await refusalOf(row.run(VIA, {}, SEES_ALL))).code).toBe('SYSTEMS_ONLY');
     expect(mountableTools({ ...getToolset('rogo'), tools: [row] })).toEqual([]);
   });
 
@@ -275,16 +276,16 @@ describe('the toolset catalog', () => {
         expect(row.act, `${toolset.id}/${row.name}`).toBeUndefined();
       }
     }
-    const answer = await tool('rogo-ops', 'deployed').run(VIA, {});
+    const answer = await tool('rogo-ops', 'deployed').run(VIA, {}, SEES_ALL);
     expect(answer).toMatchObject({ apiVersion: expect.any(String) });
     // A `rogo` read of one customer's rows needs one: a conversation of no customer names none.
-    const refusal = await refusalOf(tool('rogo', 'runs_recent').run(VIA, {}));
+    const refusal = await refusalOf(tool('rogo', 'runs_recent').run(VIA, {}, SEES_ALL));
     expect(refusal.code).toBe('NO_CUSTOMER');
   });
 
   it("a System still runs a System-keyed tool's arguments through its schema", async () => {
     await expect(
-      tool('rogo-cr', 'pending_approvals').run(OPS_SYSTEM, { limit: 'many' }),
+      tool('rogo-cr', 'pending_approvals').run(OPS_SYSTEM, { limit: 'many' }, SEES_ALL),
     ).rejects.toBeInstanceOf(z.ZodError);
   });
 

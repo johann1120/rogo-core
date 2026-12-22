@@ -10,6 +10,7 @@ import {
   type WorkItemProposalsDeps,
   WorkItemProposalsService,
 } from '../../src/work-tracking/core/work-items/proposals.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -69,13 +70,13 @@ async function proposal(
 beforeEach(() => {
   h = buildTestApp();
   store = new FakeWorkItemProposalStore();
-  capture = vi.fn((input) => captureIdea({ ...input, fileIds: [] }));
+  capture = vi.fn((input) => captureIdea({ ...input, fileIds: [] }, EVERYONE));
   wire();
 });
 afterEach(resetAllPorts);
 it('accepts a System draft as a captured Product idea, retaining every field and rationale, and survives a fresh service', async () => {
   const id = await proposal();
-  const before = (await h.workItems.listSources(TEST_IDS.customerId)).length;
+  const before = (await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).length;
   const accepted = await request(h.app)
     .post(`/api/work-item-proposals/${id}/accept`)
     .set(by)
@@ -96,7 +97,7 @@ it('accepts a System draft as a captured Product idea, retaining every field and
   expect(description?.body).toContain('Keep it.');
   expect(description?.body).toContain('Open two tabs.');
   expect(description?.body).toContain('Two reviewers reported this.');
-  expect((await h.workItems.listSources(TEST_IDS.customerId)).length).toBe(before);
+  expect((await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).length).toBe(before);
   wire();
   const read = await request(h.app)
     .get(`/api/work-item-proposals/${id}?customerId=${TEST_IDS.customerId}`)
@@ -110,7 +111,7 @@ it('accepts a System draft as a captured Product idea, retaining every field and
 it('retries a lost capture reply with the original operation and acceptor after service restart, creating one idea', async () => {
   const id = await proposal();
   capture.mockImplementationOnce(async (input) => {
-    await captureIdea({ ...input, fileIds: [] });
+    await captureIdea({ ...input, fileIds: [] }, EVERYONE);
     throw new Error('Reply lost');
   });
   const accepted = await request(h.app)
@@ -143,7 +144,7 @@ it('resumes a partial capture through concurrent File it retries without losing 
   const id = await proposal();
   capture.mockImplementationOnce(async (input) => {
     const { body, ...write } = input;
-    await getIdeaService().create({ ...write, context: { body, fileIds: [] } });
+    await getIdeaService().create({ ...write, context: { body, fileIds: [] } }, EVERYONE);
     throw new Error('Description step interrupted');
   });
   await request(h.app)

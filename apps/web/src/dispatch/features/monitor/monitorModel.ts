@@ -60,6 +60,19 @@ export function openMonitorItems(view: Pick<InFlightView, 'items'>): MonitorItem
     );
 }
 
+export function projectNameOf(
+  item: MonitorItem,
+  view: Pick<InFlightView, 'workItems' | 'repositories' | 'projects'>,
+): string | null {
+  const projectId =
+    item.type === 'change_request'
+      ? view.repositories[item.repositoryId]?.projectId
+      : view.workItems[item.workItemId]?.projectIds[0];
+  return projectId === undefined
+    ? null
+    : (new Map(Object.entries(view.projects)).get(projectId)?.name ?? null);
+}
+
 /** The header's counts. */
 export function monitorCounts(items: readonly MonitorItem[]): { open: number; yours: number } {
   return { open: items.length, yours: items.filter((item) => item.state === 'yours').length };

@@ -7,7 +7,7 @@
 // whole tab out of the room, and the other went deaf. Here:
 //
 //   - **Counted.** The first subscriber to a key joins its room, the last one out leaves it; the
-//     shape `holdInFlightRoom`/`releaseInFlightRoom` already have (`dispatch/lib/inFlightClient.ts`).
+//     shape `followInFlightRoom` already has (`dispatch/lib/inFlightClient.ts`).
 //   - **Dispatched by key.** An event reaches only the subscribers of `event.ticketId`.
 //   - **Acknowledged.** The join carries an ack (02 A3): `{ ok: true }` once the socket is in the
 //     room and caught up. Every steer — a message, answers, a permission, an interrupt — waits for
@@ -19,6 +19,12 @@
 
 import type { SessionEvent } from '@rogo/api-schemas';
 import type { Socket } from 'socket.io-client';
+import {
+  ROOM_REFUSED,
+  type RoomRefusal,
+  type RoomRejoin,
+  roomRejoin,
+} from '@/shared/lib/roomRefusal';
 
 // Wire names (agent-session Phase A). The room is implied by the key: the server derives
 // `agent-session:<key>`.
@@ -26,6 +32,7 @@ export const SESSION_EVENT = 'agent-session:event';
 export const SESSION_JOIN = 'agent-session:join';
 export const SESSION_LEAVE = 'agent-session:leave';
 export const SESSION_STEER = 'agent-session:client';
+export const SESSION_ROOM_PREFIX = 'agent-session:';
 
 // How long a steer waits for the room before it gives up and keeps the text.
 export const JOIN_ACK_TIMEOUT_MS = 10_000;
@@ -52,6 +59,7 @@ export interface SessionSubscriber {
 }
 
 export interface SessionSubscription {
+  readonly rejoin: () => void;
   // Emit a steering message for the key once the socket is in its room. Rejects with
   // `JoinRefusedError` on a denied join or a join that never came back.
   readonly steer: (message: Record<string, unknown>) => Promise<void>;
@@ -71,6 +79,9 @@ interface RoomEntry {
   waiters: Waiter[];
   // Bumped on every join, so an ack that comes back for an older join is ignored.
   attempt: number;
+  // The server refused a delivery: joins again, a bounded number of times, until one is acked ok.
+  recovering: boolean;
+  readonly rejoin: RoomRejoin;
 }
 
 // One hub per socket object: its listeners and its rooms.
@@ -87,12 +98,25 @@ class SessionHub {
     socket.on('disconnect', () => {
       this.dropAll();
     });
+    socket.on(ROOM_REFUSED, (refusal: RoomRefusal) => {
+      this.refused(refusal);
+    });
   }
 
   subscribe(key: string, subscriber: SessionSubscriber): SessionSubscription {
     let entry = this.rooms.get(key);
     if (entry === undefined) {
-      entry = { subscribers: new Set(), state: 'idle', refusal: null, waiters: [], attempt: 0 };
+      entry = {
+        subscribers: new Set(),
+        state: 'idle',
+        refusal: null,
+        waiters: [],
+        attempt: 0,
+        recovering: false,
+        rejoin: roomRejoin(() => {
+          this.join(key);
+        }),
+      };
       this.rooms.set(key, entry);
     }
     entry.subscribers.add(subscriber);
@@ -108,6 +132,9 @@ class SessionHub {
     if (!this.socket.connected) this.socket.connect();
     let released = false;
     return {
+      rejoin: () => {
+        if (!released && this.socket.connected && entry.state === 'ready') this.join(key);
+      },
       steer: (message) => this.steer(key, message),
       release: () => {
         if (released) return;
@@ -152,6 +179,8 @@ class SessionHub {
     if (ack.ok) {
       entry.state = 'ready';
       entry.refusal = null;
+      entry.recovering = false;
+      entry.rejoin.joined();
       for (const waiter of waiters) waiter.resolve();
       for (const subscriber of entry.subscribers) subscriber.onReady?.();
       return;
@@ -159,6 +188,21 @@ class SessionHub {
     entry.state = 'refused';
     entry.refusal = ack.reason;
     for (const waiter of waiters) waiter.reject(new JoinRefusedError(ack.reason));
+    if (entry.recovering && !entry.rejoin.refused()) entry.recovering = false;
+  }
+
+  // The server took this socket out of the key's room (its delivery check refused it): the entry
+  // is no longer ready, and the room is joined again. The ok ack's `onReady` is the catch-up.
+  private refused(refusal: RoomRefusal): void {
+    if (!refusal.room.startsWith(SESSION_ROOM_PREFIX)) return;
+    const key = refusal.room.slice(SESSION_ROOM_PREFIX.length);
+    const entry = this.rooms.get(key);
+    if (entry === undefined) return;
+    entry.state = 'idle';
+    entry.refusal = refusal.reason;
+    entry.recovering = true;
+    entry.rejoin.joined();
+    this.join(key);
   }
 
   private async steer(key: string, message: Record<string, unknown>): Promise<void> {
@@ -199,6 +243,7 @@ class SessionHub {
     entry.subscribers.delete(subscriber);
     if (entry.subscribers.size > 0) return;
     this.rooms.delete(key);
+    entry.rejoin.stop();
     for (const waiter of entry.waiters) waiter.reject(new JoinRefusedError('stopped following'));
     this.socket.emit(SESSION_LEAVE, { ticketId: key });
   }
@@ -215,6 +260,7 @@ class SessionHub {
     for (const entry of this.rooms.values()) {
       entry.state = 'idle';
       entry.attempt += 1;
+      entry.rejoin.stop();
       for (const subscriber of entry.subscribers) subscriber.onConnection?.(false);
     }
   }

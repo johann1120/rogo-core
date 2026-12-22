@@ -44,7 +44,7 @@ import {
   registerWorkItemStore,
 } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { onLoopback } from '../_helpers/loopback.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -183,13 +183,17 @@ describe('the work tracking agent interface', () => {
     covers: { id: string; text: string }[] = [],
   ) => {
     const cr = await seedChangeRequest(h, input);
-    await getWorkItemChangeRequests().link(workItemId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers,
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      workItemId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers,
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr;
   };
 

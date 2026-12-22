@@ -46,6 +46,7 @@ import {
   assertWorkFactsUnchanged,
   registerWorkActExecutors,
 } from '../../../../src/work-tracking/features/agent-interface/act-tools.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 // A target of each tool's shape, aimed at `crId`.
 function targetOf(tool: WorkActToolName, crId: string): unknown {
@@ -139,20 +140,24 @@ describe('work tracking agent interface facts', () => {
     covers: { id: string; text: string }[] = [],
     after: string[] = [],
   ): Promise<void> {
-    await store.link(workItemId, {
-      changeRequestId,
-      repositoryId: REPO,
-      covers,
-      after,
-      source: MANUAL_SOURCE,
-    });
+    await store.link(
+      workItemId,
+      {
+        changeRequestId,
+        repositoryId: REPO,
+        covers,
+        after,
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
   }
 
   async function closable(): Promise<{ facts: WorkItemFacts; crId: string; itemId: string }> {
     const item = await store.create(input({ acceptanceCriteria: 'It reopens' }), null);
     const done = cr('completed', 1);
     await link(item.id, done.id, [{ id: 'DW1', text: 'It reopens' }]);
-    return { facts: await factsOf(CUSTOMER, item.id), crId: done.id, itemId: item.id };
+    return { facts: await factsOf(CUSTOMER, item.id, EVERYONE), crId: done.id, itemId: item.id };
   }
 
   it('reads a Request whose one CR completed and covers every line as ready to close', async () => {
@@ -163,7 +168,7 @@ describe('work tracking agent interface facts', () => {
       { id: 'DW2', text: 'It says who reopened it' },
     ]);
 
-    const facts = await factsOf(CUSTOMER, item.id);
+    const facts = await factsOf(CUSTOMER, item.id, EVERYONE);
     expect(facts).toMatchObject({
       id: item.id,
       customerId: CUSTOMER,
@@ -202,7 +207,7 @@ describe('work tracking agent interface facts', () => {
     const open = cr('implementation', 3);
     await link(item.id, open.id, [{ id: 'DW1', text: 'It reopens' }]);
 
-    const facts = await factsOf(CUSTOMER, item.id);
+    const facts = await factsOf(CUSTOMER, item.id, EVERYONE);
     expect(facts.uncovered).toEqual([{ id: 'DW2', text: 'It says who reopened it' }]);
     expect(facts.readyToClose).toBe(false);
     expect(facts.lastMovement).toBe(iso(3));
@@ -210,7 +215,7 @@ describe('work tracking agent interface facts', () => {
 
   it('has no uncovered line and is not ready to close while it has no CR', async () => {
     const item = await store.create(input(), null);
-    const facts = await factsOf(CUSTOMER, item.id);
+    const facts = await factsOf(CUSTOMER, item.id, EVERYONE);
     expect(facts).toMatchObject({
       changeRequests: [],
       uncovered: [],
@@ -241,7 +246,7 @@ describe('work tracking agent interface facts', () => {
       MANUAL_SOURCE,
     );
 
-    const facts = await factsOf(CUSTOMER, epic.id);
+    const facts = await factsOf(CUSTOMER, epic.id, EVERYONE);
     expect(facts.displayNumber).toBe('E-1');
     expect(facts.planVersion).toBe(1);
     expect(facts.changeRequests.map((c) => [c.id, c.wave, c.position])).toEqual([
@@ -282,7 +287,7 @@ describe('work tracking agent interface facts', () => {
       MANUAL_SOURCE,
     );
 
-    const facts = await factsOf(CUSTOMER, epic.id);
+    const facts = await factsOf(CUSTOMER, epic.id, EVERYONE);
     const byId = new Map(facts.changeRequests.map((c) => [c.id, c]));
     expect(facts.planVersion).toBe(2);
     expect(byId.get(running.id)?.planMoved).toEqual([{ version: 2, what: 'Reads the new column' }]);
@@ -294,19 +299,23 @@ describe('work tracking agent interface facts', () => {
     const item = await store.create(input(), null);
     const gone = randomUUID();
     await link(item.id, gone);
-    const facts = await factsOf(CUSTOMER, item.id);
+    const facts = await factsOf(CUSTOMER, item.id, EVERYONE);
     expect(facts.changeRequests).toEqual([]);
     expect(facts.danglingChangeRequestIds).toEqual([gone]);
   });
 
   it("refuses a work item the customer does not have, and leaves out another customer's", async () => {
     const theirs = await store.create(input({ customerId: OTHER }), null);
-    await expect(factsOf(CUSTOMER, theirs.id)).rejects.toBeInstanceOf(WorkItemNotFoundError);
-    await expect(factsOf(CUSTOMER, randomUUID())).rejects.toBeInstanceOf(WorkItemNotFoundError);
+    await expect(factsOf(CUSTOMER, theirs.id, EVERYONE)).rejects.toBeInstanceOf(
+      WorkItemNotFoundError,
+    );
+    await expect(factsOf(CUSTOMER, randomUUID(), EVERYONE)).rejects.toBeInstanceOf(
+      WorkItemNotFoundError,
+    );
     const mine = await store.create(input(), null);
-    const all = await workFactsOf(CUSTOMER);
+    const all = await workFactsOf(CUSTOMER, EVERYONE);
     expect(all.map((f) => f.id)).toEqual([mine.id]);
-    await expect(workFactsOf(CUSTOMER, [])).resolves.toEqual([]);
+    await expect(workFactsOf(CUSTOMER, EVERYONE, [])).resolves.toEqual([]);
   });
 
   it("reads every work item of the customer, by number, with each one's facts", async () => {
@@ -314,7 +323,7 @@ describe('work tracking agent interface facts', () => {
     const b = await store.create(input({ kind: 'bug', title: 'B', expected: 'It works' }), null);
     const done = cr('completed', 1);
     await link(b.id, done.id, [{ id: 'DW1', text: 'It works' }]);
-    const all = await workFactsOf(CUSTOMER);
+    const all = await workFactsOf(CUSTOMER, EVERYONE);
     expect(all.map((f) => [f.displayNumber, f.readyToClose])).toEqual([
       ['RQ-1', false],
       ['B-2', true],
@@ -322,7 +331,7 @@ describe('work tracking agent interface facts', () => {
     // Ready to close reads the CRs alone; a Bug's What should happen is its first line, and the
     // other two are not covered.
     expect(all[1]?.uncovered.map((line) => line.id)).toEqual(['DW2', 'DW3']);
-    const one = await workFactsOf(CUSTOMER, [a.id, a.id]);
+    const one = await workFactsOf(CUSTOMER, EVERYONE, [a.id, a.id]);
     expect(one.map((f) => f.id)).toEqual([a.id]);
   });
 
@@ -348,7 +357,7 @@ describe('work tracking agent interface facts', () => {
         ),
     });
     try {
-      const [facts] = await workFactsOf(CUSTOMER, [item.id]);
+      const [facts] = await workFactsOf(CUSTOMER, EVERYONE, [item.id]);
       const byId = new Map(facts?.changeRequests.map((c) => [c.id, c]));
       expect(byId.get(paused.id)?.dispatcherPause).toEqual({ waitsFor: ['CR-1'] });
       expect(byId.get(first.id)?.dispatcherPause).toBeNull();
@@ -381,12 +390,12 @@ describe('work tracking agent interface facts', () => {
 
     await seedEpic(1);
     calls.length = 0;
-    const few = await workFactsOf(CUSTOMER);
+    const few = await workFactsOf(CUSTOMER, EVERYONE);
     const fewCalls = [...calls];
 
     for (let n = 2; n <= 8; n++) await seedEpic(n * 10);
     calls.length = 0;
-    const many = await workFactsOf(CUSTOMER);
+    const many = await workFactsOf(CUSTOMER, EVERYONE);
 
     expect(few).toHaveLength(2);
     expect(many).toHaveLength(16);
@@ -424,15 +433,15 @@ describe('work tracking agent interface facts', () => {
 
       // A link to an In Progress item does not move its `updatedAt`; the link set catches it.
       await link(itemId, cr('draft', 2).id);
-      const linked = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId), null);
+      const linked = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId, EVERYONE), null);
       expect(linked.updatedAt).toBe(before.updatedAt);
       expect(linked).not.toEqual(before);
 
       gateway.setStatus(crId, 'implementation');
-      const restarted = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId), null);
+      const restarted = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId, EVERYONE), null);
       expect(restarted.links).not.toEqual(linked.links);
 
-      const item = await store.findById(CUSTOMER, itemId);
+      const item = await store.findById(CUSTOMER, itemId, EVERYONE);
       if (item === null) throw new Error('no work item');
       await store.update(
         CUSTOMER,
@@ -440,7 +449,7 @@ describe('work tracking agent interface facts', () => {
         input({ acceptanceCriteria: 'It reopens on Tuesdays', projectIds: item.projectIds }),
         item.updatedAt,
       );
-      const edited = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId), null);
+      const edited = fingerprintOf('mark_done', await factsOf(CUSTOMER, itemId, EVERYONE), null);
       expect(edited).toMatchObject({ doneWhen: ['It reopens on Tuesdays'] });
       expect(edited.updatedAt).not.toBe(restarted.updatedAt);
     });
@@ -479,7 +488,7 @@ describe('work tracking agent interface facts', () => {
       const draft = cr('draft', 2);
       await link(epic.id, ended.id);
       await link(epic.id, draft.id, [], [ended.id]);
-      const facts = await factsOf(CUSTOMER, epic.id);
+      const facts = await factsOf(CUSTOMER, epic.id, EVERYONE);
       expect(fingerprintOf('start_anyway', facts, { changeRequestId: draft.id })).toMatchObject({
         readiness: { kind: 'ended', refs: [`change_request:${ended.id}:failed`] },
       });
@@ -504,20 +513,23 @@ describe('work tracking agent interface facts', () => {
         subject: { kind: 'work_item' as const, id: itemId },
         facts: fingerprintOf('mark_done', facts, null),
       };
-      await expect(assertWorkFactsUnchanged(request, 'mark_done', null)).resolves.toMatchObject({
+      await expect(
+        assertWorkFactsUnchanged(request, 'mark_done', null, EVERYONE),
+      ).resolves.toMatchObject({
         id: itemId,
         readyToClose: true,
       });
 
       await link(itemId, cr('draft', 9).id);
-      await expect(assertWorkFactsUnchanged(request, 'mark_done', null)).rejects.toBeInstanceOf(
-        ApprovalStaleError,
-      );
+      await expect(
+        assertWorkFactsUnchanged(request, 'mark_done', null, EVERYONE),
+      ).rejects.toBeInstanceOf(ApprovalStaleError);
       await expect(
         assertWorkFactsUnchanged(
           { subject: { kind: 'change_request', id: itemId }, facts: request.facts },
           'mark_done',
           null,
+          EVERYONE,
         ),
       ).rejects.toThrow(/work item/);
     });

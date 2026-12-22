@@ -72,10 +72,10 @@ import {
 import { getInFlightService } from '../../../dispatch/core/in-flight/InFlightService.js';
 import { permissionWire } from '../../../dispatch/features/permissions.js';
 import { crLogger, getLogger } from '../../../logger.js';
-import { readGrants } from '../../../organization/core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { getRunAuditService } from '../../../run-insights/core/run-audit/RunAuditService.js';
 import { wireRunAudit } from '../../../run-insights/features/run-audit/run-audit.routes.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type SystemActor, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import { ChangeRequestNotFoundError } from '../../../shared/core/domain/errors.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
@@ -242,18 +242,19 @@ async function factsOfInFlight(item: InFlightChangeRequestItem): Promise<CrFacts
 
 // One change request's facts now, keyed as every read tool keys them (`cr_wait`, 1.2); null when
 // it is not in its customer's in-flight read. 404 when there is no such change request.
-export async function crFactsNow(changeRequestId: string): Promise<CrFacts | null> {
-  const found = await inFlightItemOf(await crOr404(changeRequestId));
+export async function crFactsNow(changeRequestId: string, viewer: Viewer): Promise<CrFacts | null> {
+  const found = await inFlightItemOf(await crOr404(changeRequestId), viewer);
   return found === undefined ? null : factsOfInFlight(found.item);
 }
 
 async function changeRequestsInFlight(
   customerId: string | undefined,
   done: InFlightDone | null,
+  viewer: Viewer,
 ): Promise<InFlightCr[]> {
   const out: InFlightCr[] = [];
   for (const id of await customersOf(customerId)) {
-    const view = await getInFlightService().view(id, done, null);
+    const view = await getInFlightService().view(id, done, null, viewer);
     for (const item of view.items) {
       if (item.type === 'change_request') out.push({ customerId: id, item });
     }
@@ -281,8 +282,9 @@ function summaryOf({ customerId, item }: InFlightCr, facts: CrFacts): CrSummary 
 export async function whatsWaiting(
   _caller: ToolCaller,
   { customerId }: z.infer<typeof whatsWaitingInputSchema>,
+  viewer: Viewer,
 ): Promise<WhatsWaitingResult> {
-  const inFlight = await changeRequestsInFlight(customerId, null);
+  const inFlight = await changeRequestsInFlight(customerId, null, viewer);
   const waiting = inFlight.filter(({ item }) => item.state === 'yours');
   const changeRequests = await Promise.all(
     waiting.map(async (cr) => summaryOf(cr, await factsOfInFlight(cr.item))),
@@ -301,8 +303,9 @@ export async function whatsWaiting(
 export async function listCrs(
   _caller: ToolCaller,
   { customerId, state, cause, done, limit }: z.infer<typeof listCrsInputSchema>,
+  viewer: Viewer,
 ): Promise<ListCrsResult> {
-  const inFlight = await changeRequestsInFlight(customerId, done ?? null);
+  const inFlight = await changeRequestsInFlight(customerId, done ?? null, viewer);
   const all = await Promise.all(
     inFlight.map(async (cr) => summaryOf(cr, await factsOfInFlight(cr.item))),
   );
@@ -339,11 +342,12 @@ interface RepositoryName {
   customerId: string;
 }
 
-async function repositoriesReadBy(caller: ToolCaller): Promise<Map<string, RepositoryName>> {
-  const view = caller.kind === 'system' ? null : await readGrants(caller.sub);
-  const places = view?.placesWith('cr.view') ?? ([{ kind: 'everything' }] as const);
+async function repositoriesReadBy(
+  caller: ToolCaller,
+  viewer: Viewer,
+): Promise<Map<string, RepositoryName>> {
   const repositories = await getOrgDirectory().repositoriesIn(
-    places,
+    viewer.placesWith('cr.view'),
     caller.customerId ?? undefined,
   );
   return new Map(repositories.map(({ id, name, customerId }) => [id, { name, customerId }]));
@@ -371,8 +375,9 @@ const newestWords = (n: { repositoryName: string; crNumber: number }): string =>
 export async function findCr(
   caller: ToolCaller,
   { number, repository }: z.infer<typeof findCrInputSchema>,
+  viewer: Viewer,
 ): Promise<FindCrResult> {
-  const repositories = await repositoriesReadBy(caller);
+  const repositories = await repositoriesReadBy(caller, viewer);
   const named = (id: string): RepositoryName | undefined => repositories.get(id);
   const scope = [...repositories].filter(
     ([id, repo]) => repository === undefined || sameRepository(repository, id, repo.name),
@@ -461,10 +466,11 @@ function workflowOf(
 // included; undefined when it is not there (failed, cancelled, or finished long ago).
 async function inFlightItemOf(
   cr: ChangeRequest,
+  viewer: Viewer,
 ): Promise<{ customerId: string; item: InFlightChangeRequestItem } | undefined> {
   const customerId = await getOrgDirectory().customerOfRepository(cr.repositoryId);
   if (customerId === null) return undefined;
-  const view = await getInFlightService().view(customerId, EXPLAIN_DONE, null);
+  const view = await getInFlightService().view(customerId, EXPLAIN_DONE, null, viewer);
   const item = view.items.find(
     (i): i is InFlightChangeRequestItem => i.type === 'change_request' && i.id === cr.id,
   );
@@ -621,11 +627,12 @@ function explanation(
 export async function explainCr(
   _caller: ToolCaller,
   { changeRequestId }: z.infer<typeof explainCrInputSchema>,
+  viewer: Viewer,
 ): Promise<ExplainCrResult> {
   const cr = await crOr404(changeRequestId);
   const snapshot = await getCrSnapshotService().getSnapshot(changeRequestId, null);
   if (snapshot === null) throw notFound('ChangeRequest', changeRequestId);
-  const found = await inFlightItemOf(cr);
+  const found = await inFlightItemOf(cr, viewer);
   // The failure facts ride beside the reason (6.4); a change request failed before they were
   // recorded has none, and keeps today's text with nulls.
   const failure = snapshot.problem?.failure ?? null;
@@ -1341,8 +1348,9 @@ export async function crTiming(
 export async function dispatchReport(
   _caller: ToolCaller,
   { customerId }: z.infer<typeof dispatchReportInputSchema>,
+  viewer: Viewer,
 ): Promise<DispatchReportResult> {
-  const report = await getDispatchService().report(customerId);
+  const report = await getDispatchService().report(customerId, viewer);
   const suggested = String(report.outOfDate.filter((finding) => finding.proposes !== null).length);
   const next = countOf(report.next.length, 'change request');
   const overlaps = countOf(report.overlaps.length, 'overlap');
@@ -1356,9 +1364,10 @@ export async function dispatchReport(
 export async function dispatchCheck(
   _caller: ToolCaller,
   { changeRequestId, fresh }: z.infer<typeof dispatchCheckInputSchema>,
+  viewer: Viewer,
 ): Promise<DispatchCheckResult> {
   try {
-    const check = await getDispatchService().check(changeRequestId, fresh);
+    const check = await getDispatchService().check(changeRequestId, fresh, viewer);
     // Its own branch beside the base (cr-assist-tool-limits 5.2): here, on the remote, a push
     // pending.
     const branch = await crBranchOf(changeRequestId);
@@ -1381,8 +1390,9 @@ export async function dispatchCheck(
 export async function listPermissions(
   _caller: ToolCaller,
   { customerId }: z.infer<typeof listPermissionsInputSchema>,
+  viewer: Viewer,
 ): Promise<ListPermissionsResult> {
-  const inForce = await getDispatchService().permissionsInForce(customerId);
+  const inForce = await getDispatchService().permissionsInForce(customerId, viewer);
   const permissions = inForce.map((p) => permissionWire(p));
   const n = permissions.length;
   return {

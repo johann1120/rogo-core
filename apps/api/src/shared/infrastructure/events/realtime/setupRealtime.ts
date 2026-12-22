@@ -27,6 +27,7 @@ import { findHostedSessions } from '../../../../agent-execution/infrastructure/a
 import { getLogger } from '../../../../logger.js';
 import { getFlightRecorder } from '../../../../platform/core/ports/FlightRecorder.port.js';
 import { registerRealtimeBroadcaster } from '../../../core/ports/RealtimeBroadcaster.port.js';
+import { RecipientAccess } from './room-access.js';
 import { SocketIOAgentSessionTransport } from './SocketIOAgentSessionTransport.js';
 
 import { SocketIORealtimeBroadcaster } from './SocketIORealtimeBroadcaster.js';
@@ -45,13 +46,17 @@ export function setupRealtime(args: {
   // Socket.io's heartbeat, as read at boot (settings-registry 6.2).
   ping: SocketIOPing;
 }): RealtimeHandle {
-  const { io } = createSocketIOServer(args.httpServer, args.verifier, args.ping);
-  registerRealtimeBroadcaster(new SocketIORealtimeBroadcaster(io));
+  const recipients = new RecipientAccess({
+    prefix: roomForTicket(''),
+    check: createTicketJoinAuthorizer(),
+  });
+  const { io } = createSocketIOServer(args.httpServer, args.verifier, args.ping, recipients);
+  registerRealtimeBroadcaster(new SocketIORealtimeBroadcaster(io, recipients));
 
   // Phase 3 — the interactive-session bridge over the shared io instance.
   // Phase 5a — the join is authorized (parity with the HTTP routes) via the
-  // default ticket authorizer before any socket may join a ticket room.
-  const transport = new SocketIOAgentSessionTransport(io, createTicketJoinAuthorizer());
+  // recipient check before any socket may join a ticket room.
+  const transport = new SocketIOAgentSessionTransport(io, recipients);
   transport.install();
   // The idle reclaim lives in the session service (wired in wiring.ts with
   // `sessions.idleTimeoutMs`, read at boot); the bridge subscribes to its parks.

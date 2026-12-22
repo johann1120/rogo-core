@@ -7,6 +7,7 @@
 // Its implementation is `next-to-run.ts` (the decision, pure, on `design-currency`) and
 // `NextToRunService.ts` (the reads, the lock, the history, the acts).
 
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { DesignStep } from '../design-currency/currency.js';
 import type { RedoStage } from '../design-currency/stage.js';
@@ -104,9 +105,9 @@ export interface NextToRunOptions {
 
 export interface INextToRun {
   // The public entry point: takes the customer's acting lock for an act.
-  run(customerId: string, options: NextToRunOptions): Promise<NextToRunResult>;
+  run(customerId: string, options: NextToRunOptions, viewer: Viewer): Promise<NextToRunResult>;
   // The change request's customer, for a caller that holds only the change request.
-  customerOf(changeRequestId: string): Promise<string>;
+  customerOf(changeRequestId: string, viewer: Viewer): Promise<string>;
 }
 
 let _impl: INextToRun | undefined;

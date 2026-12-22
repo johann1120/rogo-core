@@ -11,6 +11,7 @@ import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGran
 import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
 import { getIdeaService } from '../../src/product/core/ideas/IdeaService.js';
 import { sha256 } from '../../src/shared/core/domain/content-digest.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const ADA = 'auth0|ada';
@@ -174,7 +175,7 @@ it('requires the saved Undo authorization intent as well as a matching deletion 
     ...source.undo?.args,
     opId: `undo:${sha256(source.refId)}`,
   });
-  await getIdeaService().delete({ ...args, id: args.ideaId, by: ADA });
+  await getIdeaService().delete({ ...args, id: args.ideaId, by: ADA }, EVERYONE);
   expect(h.product.memory.state.ideas.size).toBe(0);
   const replay = await undo(source);
   expect(replay.status, JSON.stringify(replay.body)).toBe(404);

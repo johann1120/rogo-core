@@ -18,11 +18,12 @@ import {
   wireframeFenceErrors,
 } from '@rogo/api-schemas';
 import { type ZodType, z } from 'zod';
-import type { SessionToolDefinition } from '../../../../agent-execution/core/ports/session-tools.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { mockupErrors } from '../../domain/mockup.js';
 import type {
   ChatTarget,
   ChatTargetContext,
+  ChatTargetTool,
   ChatTargetToolContext,
   TargetRepository,
 } from '../../ports/ChatTargets.port.js';
@@ -142,12 +143,11 @@ export interface FormTargetOptions {
   activityType?: string;
   allowedActivities?: readonly string[];
   title?: (ctx: ChatTargetContext<FormRef, FormValues, FormDescriptor>) => string;
-  tools?: (
-    ctx: ChatTargetToolContext<FormRef, FormValues, FormDescriptor>,
-  ) => SessionToolDefinition[];
+  tools?: (ctx: ChatTargetToolContext<FormRef, FormValues, FormDescriptor>) => ChatTargetTool[];
   // The repositories its chat mounts read-only; absent, none (the plain form target).
   repositoriesOf?: (
     ctx: ChatTargetContext<FormRef, FormValues, FormDescriptor>,
+    viewer: Viewer,
   ) => Promise<readonly TargetRepository[]>;
 }
 

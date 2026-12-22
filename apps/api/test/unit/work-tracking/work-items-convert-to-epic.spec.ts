@@ -42,6 +42,7 @@ import {
 } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import type { WorkItem } from '../../../src/work-tracking/core/work-items/types.js';
 import { updateWorkItem } from '../../../src/work-tracking/core/work-items/work-item-service.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const byText = (a: string, b: string): number => a.localeCompare(b);
 
@@ -131,7 +132,7 @@ describe('Make it an Epic', () => {
       expect(epicConversionOf(request, []).description).toBe(
         'Let an operator reopen one.\n\n## Why it matters\n\nOperators ask for it weekly.\n\n## Proposed approach — strong default, not binding\n\n1. Add the button\n2. Keep the history',
       );
-      const epic = await convertToEpic(CUSTOMER, request.id, [], request.updatedAt);
+      const epic = await convertToEpic(CUSTOMER, request.id, [], request.updatedAt, EVERYONE);
       expect(epic.guidance).toBeNull();
       expect(epic.description).toContain('## Proposed approach');
     });
@@ -189,7 +190,7 @@ describe('Make it an Epic', () => {
         acceptanceCriteria: 'It is fast',
       });
       const before = doneWhenLines(bug);
-      const epic = await convertToEpic(CUSTOMER, bug.id, [P2], bug.updatedAt);
+      const epic = await convertToEpic(CUSTOMER, bug.id, [P2], bug.updatedAt, EVERYONE);
       expect(epic).toMatchObject({ id: bug.id, kind: 'epic', number: 2, outOfScope: null });
       expect(epic.projectIds.toSorted(byText)).toEqual([P1, P2].toSorted(byText));
       expect(doneWhenLines(epic)).toEqual(before);
@@ -200,64 +201,77 @@ describe('Make it an Epic', () => {
     it('refuses a work item with a change request, naming it', async () => {
       const request = await create({ kind: 'request' });
       const cr = gateway.seed({ repositoryId: R1, title: 'Reopen', status: 'design' });
-      await store.link(request.id, {
-        changeRequestId: cr.id,
-        repositoryId: R1,
-        covers: [],
-        after: [],
-        source: MANUAL_SOURCE,
-      });
-      const moved = await store.findById(CUSTOMER, request.id);
+      await store.link(
+        request.id,
+        {
+          changeRequestId: cr.id,
+          repositoryId: R1,
+          covers: [],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
+      const moved = await store.findById(CUSTOMER, request.id, EVERYONE);
       if (moved === null) throw new Error('the request is there');
-      const refused = convertToEpic(CUSTOMER, request.id, [], moved.updatedAt);
+      const refused = convertToEpic(CUSTOMER, request.id, [], moved.updatedAt, EVERYONE);
       await expect(refused).rejects.toBeInstanceOf(HasChangeRequestsError);
       await expect(refused).rejects.toMatchObject({ changeRequests: [{ id: cr.id }] });
-      expect((await store.findById(CUSTOMER, request.id))?.kind).toBe('request');
+      expect((await store.findById(CUSTOMER, request.id, EVERYONE))?.kind).toBe('request');
     });
 
     it('does not count a link whose change request no longer exists', async () => {
       const request = await create({ kind: 'request' });
       const gone = randomUUID();
-      await store.link(request.id, {
-        changeRequestId: gone,
-        repositoryId: R1,
-        covers: [],
-        after: [],
-        source: MANUAL_SOURCE,
-      });
-      const moved = await store.findById(CUSTOMER, request.id);
+      await store.link(
+        request.id,
+        {
+          changeRequestId: gone,
+          repositoryId: R1,
+          covers: [],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
+      const moved = await store.findById(CUSTOMER, request.id, EVERYONE);
       if (moved === null) throw new Error('the request is there');
-      const epic = await convertToEpic(CUSTOMER, request.id, [], moved.updatedAt);
+      const epic = await convertToEpic(CUSTOMER, request.id, [], moved.updatedAt, EVERYONE);
       expect(epic.kind).toBe('epic');
-      expect(await store.linksOf([request.id])).toEqual([]);
+      expect(await store.linksOf([request.id], EVERYONE)).toEqual([]);
     });
 
     it('refuses an Epic, an Initiative, and a closed work item', async () => {
       const epic = await create({ kind: 'epic' });
       const initiative = await create({ kind: 'initiative', projectIds: [] });
       const done = await create({ kind: 'bug', expected: 'x', status: 'done' });
-      await expect(convertToEpic(CUSTOMER, epic.id, [], epic.updatedAt)).rejects.toThrow(
+      await expect(convertToEpic(CUSTOMER, epic.id, [], epic.updatedAt, EVERYONE)).rejects.toThrow(
         'It is an Epic already.',
       );
       await expect(
-        convertToEpic(CUSTOMER, initiative.id, [], initiative.updatedAt),
+        convertToEpic(CUSTOMER, initiative.id, [], initiative.updatedAt, EVERYONE),
       ).rejects.toThrow('An Initiative is not made an Epic.');
-      await expect(convertToEpic(CUSTOMER, done.id, [], done.updatedAt)).rejects.toBeInstanceOf(
-        CannotConvertError,
-      );
+      await expect(
+        convertToEpic(CUSTOMER, done.id, [], done.updatedAt, EVERYONE),
+      ).rejects.toBeInstanceOf(CannotConvertError);
     });
 
     it("refuses to add a project that is not the customer's", async () => {
       const request = await create({ kind: 'request' });
       await expect(
-        convertToEpic(CUSTOMER, request.id, [randomUUID()], request.updatedAt),
+        convertToEpic(CUSTOMER, request.id, [randomUUID()], request.updatedAt, EVERYONE),
       ).rejects.toBeInstanceOf(WorkItemProblemsError);
     });
 
     it('still refuses a kind change through the ordinary update', async () => {
       const request = await create({ kind: 'request' });
       await expect(
-        updateWorkItem(request.id, input({ kind: 'epic', projectIds: [P1] }), request.updatedAt),
+        updateWorkItem(
+          request.id,
+          input({ kind: 'epic', projectIds: [P1] }),
+          request.updatedAt,
+          EVERYONE,
+        ),
       ).rejects.toMatchObject({
         problems: [{ field: 'kind', message: "A work item's kind does not change." }],
       });

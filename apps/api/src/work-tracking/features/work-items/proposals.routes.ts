@@ -35,6 +35,7 @@ import {
 import { type Router as ExpressRouter, type Request, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { orProposalHttp } from '../../../shared/features/_shared/proposal-errors.js';
@@ -101,7 +102,7 @@ workItemProposalsRouter.get(
     const { customerId, changeRequestId, status } =
       req.query as unknown as WorkItemProposalListQuery;
     if (changeRequestId !== undefined) {
-      const linked = await getWorkItemProposals().ofChangeRequest(changeRequestId);
+      const linked = await getWorkItemProposals().ofChangeRequest(changeRequestId, viewerOf(res));
       if (linked === null || (customerId !== undefined && linked.customerId !== customerId)) {
         throw new HttpError(404, 'NOT_FOUND', `No change request ${changeRequestId}`);
       }
@@ -112,7 +113,7 @@ workItemProposalsRouter.get(
     if (customerId === undefined) {
       throw new HttpError(400, 'VALIDATION_FAILED', 'customerId or changeRequestId is required');
     }
-    const proposals = await getWorkItemProposals().list(customerId, status);
+    const proposals = await getWorkItemProposals().list(customerId, status, viewerOf(res));
     res.json({ data: proposals.map((p) => wireProposal(p)) });
   },
 );
@@ -123,7 +124,9 @@ workItemProposalsRouter.get(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    const proposal = await orProposalHttp(() => getWorkItemProposals().get(customerId, id));
+    const proposal = await orProposalHttp(() =>
+      getWorkItemProposals().get(customerId, id, viewerOf(res)),
+    );
     res.json({ data: wireProposal(proposal) });
   },
 );
@@ -146,9 +149,15 @@ workItemProposalsRouter.post(
     const { id } = req.params as { id: string };
     const { customerId, projectId } = req.body as WorkItemProposalAcceptBody;
     const filed = await orProposalHttp(() =>
-      getWorkItemProposals().accept(personOf(req), customerId, id, {
-        ...(projectId !== undefined && { projectId }),
-      }),
+      getWorkItemProposals().accept(
+        personOf(req),
+        customerId,
+        id,
+        {
+          ...(projectId !== undefined && { projectId }),
+        },
+        viewerOf(res),
+      ),
     );
     res.json({ data: wireFiled(filed) });
   },
@@ -161,7 +170,7 @@ workItemProposalsRouter.post(
     const { id } = req.params as { id: string };
     const { customerId } = req.body as WorkItemProposalCustomerBody;
     const filed = await orProposalHttp(() =>
-      getWorkItemProposals().fileIt(personOf(req), customerId, id),
+      getWorkItemProposals().fileIt(personOf(req), customerId, id, viewerOf(res)),
     );
     res.json({ data: wireFiled(filed) });
   },
@@ -174,7 +183,7 @@ workItemProposalsRouter.post(
     const { id } = req.params as { id: string };
     const { customerId, note } = req.body as WorkItemProposalDeclineBody;
     const declined = await orProposalHttp(() =>
-      getWorkItemProposals().decline(personOf(req), customerId, id, note),
+      getWorkItemProposals().decline(personOf(req), customerId, id, viewerOf(res), note),
     );
     res.json({ data: wireProposal(declined) });
   },
@@ -186,7 +195,9 @@ workItemProposalsRouter.post(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.body as WorkItemProposalCustomerBody;
-    const pending = await orProposalHttp(() => getWorkItemProposals().reconsider(customerId, id));
+    const pending = await orProposalHttp(() =>
+      getWorkItemProposals().reconsider(customerId, id, viewerOf(res)),
+    );
     res.json({ data: wireProposal(pending) });
   },
 );

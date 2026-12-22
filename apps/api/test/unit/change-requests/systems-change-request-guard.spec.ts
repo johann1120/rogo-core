@@ -7,10 +7,10 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  type ChangeRequestGateway,
-  registerChangeRequestGateway,
-  resetChangeRequestGateway,
-} from '../../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
+  type IChangeRequestService,
+  registerChangeRequestService,
+  resetChangeRequestService,
+} from '../../../src/change-requests/core/ports/ChangeRequestService.port.js';
 import { changeRequestSubjectResolvers } from '../../../src/change-requests/core/subject-customers.js';
 import {
   type IOrgDirectory,
@@ -67,17 +67,17 @@ function appAs(actor: Actor) {
 
 beforeEach(() => {
   // The CR's customer is read through `SubjectCustomers` (12-authorize-by-permissions, B2), over
-  // the gateway and the org directory registered here.
+  // the change request service and the org directory registered here.
   registerSubjectResolvers(changeRequestSubjectResolvers());
-  registerChangeRequestGateway({
-    summaries: vi.fn((ids: string[]) =>
+  registerChangeRequestService({
+    findById: vi.fn((id: string) =>
       Promise.resolve(
-        ids
-          .filter((id) => id === 'cr-mine' || id === 'cr-theirs')
-          .map((id) => ({ id, repositoryId: id === 'cr-mine' ? 'repo-mine' : 'repo-theirs' })),
+        id === 'cr-mine' || id === 'cr-theirs'
+          ? { id, repositoryId: id === 'cr-mine' ? 'repo-mine' : 'repo-theirs' }
+          : null,
       ),
     ),
-  } as unknown as ChangeRequestGateway);
+  } as unknown as IChangeRequestService);
   registerOrgDirectory({
     placeOf: vi.fn((_kind: string, repositoryId: string) =>
       Promise.resolve({ customerId: repositoryId === 'repo-mine' ? MINE : THEIRS }),
@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetChangeRequestGateway();
+  resetChangeRequestService();
   resetOrgDirectory();
   resetSubjectCustomers();
   closeLoopbackServers();

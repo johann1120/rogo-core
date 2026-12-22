@@ -36,6 +36,7 @@ import type { ZodError } from 'zod';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getWorkItemCreator } from '../../core/ports/WorkItemCreator.port.js';
 import { attachmentIdsOf } from '../../core/work-items/attachments.js';
@@ -95,9 +96,11 @@ workItemsRouter.get(
   async (req, res) => {
     const query = req.query as unknown as WorkItemListQuery;
     const areas =
-      query.functionalArea === undefined ? undefined : await expandAreaFilter(query.functionalArea);
-    const page = await getWorkItemStore().list(storeQueryOf(query, areas));
-    res.json(await listResponseOf(query.customerId, page));
+      query.functionalArea === undefined
+        ? undefined
+        : await expandAreaFilter(query.functionalArea, viewerOf(res));
+    const page = await getWorkItemStore().list(storeQueryOf(query, areas), viewerOf(res));
+    res.json(await listResponseOf(query.customerId, page, viewerOf(res)));
   },
 );
 
@@ -108,8 +111,12 @@ workItemsRouter.post('/', allowsSystems(), async (req, res) => {
   const body: unknown = actor.kind === 'system' ? await withClientOfCustomer(req.body) : req.body;
   const parsed = workItemInputSchema.safeParse(body);
   if (!parsed.success) throw refusedBody(parsed.error, body);
-  const created = await orHttp(() => getWorkItemCreator().create(parsed.data, actor, randomUUID()));
-  const { workItem } = await orHttp(() => getWorkItem(created.customerId, created.id));
+  const created = await orHttp(() =>
+    getWorkItemCreator().create(parsed.data, actor, randomUUID(), viewerOf(res)),
+  );
+  const { workItem } = await orHttp(() =>
+    getWorkItem(created.customerId, created.id, viewerOf(res)),
+  );
   res.status(201).json({ data: await withAttachments(await wireWorkItem(workItem)) });
 });
 
@@ -123,10 +130,10 @@ workItemsRouter.get(
     const { customerId } = req.query as unknown as { customerId: string };
     const parsed = parseWorkItemNumber(number);
     if (parsed === null) throw new HttpError(404, 'NOT_FOUND', `No work item ${number}`);
-    const page = await getWorkItemStore().list({ customerId, q: String(parsed) });
+    const page = await getWorkItemStore().list({ customerId, q: String(parsed) }, viewerOf(res));
     const row = page.rows.find((r) => !r.context && r.number === parsed);
     if (row === undefined) throw new HttpError(404, 'NOT_FOUND', `No work item ${number}`);
-    const { workItem, epics } = await orHttp(() => getWorkItem(customerId, row.id));
+    const { workItem, epics } = await orHttp(() => getWorkItem(customerId, row.id, viewerOf(res)));
     res.json({ data: await withAttachments(await wireWorkItem(workItem, epics)) });
   },
 );
@@ -154,7 +161,7 @@ workItemsRouter.get(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    const { workItem, epics } = await orHttp(() => getWorkItem(customerId, id));
+    const { workItem, epics } = await orHttp(() => getWorkItem(customerId, id, viewerOf(res)));
     res.json({ data: await withAttachments(await wireWorkItem(workItem, epics)) });
   },
 );
@@ -164,7 +171,7 @@ workItemsRouter.patch('/:id', validate({ params: idParamSchema }), async (req, r
   const parsed = workItemUpdateBodySchema.safeParse(req.body);
   if (!parsed.success) throw refusedBody(parsed.error, req.body);
   const { updatedAt, ...input } = parsed.data;
-  const updated = await orHttp(() => updateWorkItem(id, input, new Date(updatedAt)));
+  const updated = await orHttp(() => updateWorkItem(id, input, new Date(updatedAt), viewerOf(res)));
   res.json({ data: await withAttachments(await wireWorkItem(updated)) });
 });
 
@@ -183,6 +190,7 @@ workItemsRouter.patch('/:id/status', validate({ params: idParamSchema }), async 
         duplicateOfId: body.duplicateOfId ?? null,
       },
       new Date(body.updatedAt),
+      viewerOf(res),
     ),
   );
   res.json({ data: await withAttachments(await wireWorkItem(updated)) });
@@ -194,7 +202,7 @@ workItemsRouter.delete(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    await orHttp(() => deleteWorkItem(customerId, id));
+    await orHttp(() => deleteWorkItem(customerId, id, viewerOf(res)));
     res.status(204).send();
   },
 );

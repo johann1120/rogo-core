@@ -1,5 +1,6 @@
 import type { AidDraft, WorkItemFunctionalArea } from '@rogo/api-schemas';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { FunctionalAreaSuggestions } from '../../../work-tracking/core/ports/FunctionalAreaSuggestions.port.js';
 
 export interface ProjectChoice {
@@ -11,6 +12,7 @@ export async function chooseProjects(
   org: Pick<IOrgDirectory, 'repositories'>,
   suggest: FunctionalAreaSuggestions,
   draft: AidDraft,
+  viewer: Viewer,
 ): Promise<ProjectChoice[]> {
   const repositories = await org.repositories(draft.projectIds);
   const eligible = new Map(
@@ -19,7 +21,7 @@ export async function chooseProjects(
       .map((repo) => [repo.id, repo.projectId]),
   );
   const choices = new Map<string, ProjectChoice>();
-  for (const { repositoryId, functionalAreaId } of await suggest(draft)) {
+  for (const { repositoryId, functionalAreaId } of await suggest(draft, viewer)) {
     const projectId = eligible.get(repositoryId);
     if (!projectId) continue;
     const choice = choices.get(projectId) ?? {

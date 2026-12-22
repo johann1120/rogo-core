@@ -1,4 +1,5 @@
 import type { Severity, WorkItemStatus } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedAuthor } from './RecordedAuthors.port.js';
 
 export type RequestKind = 'request' | 'bug';
@@ -52,9 +53,14 @@ export interface RequestScope {
 }
 
 export interface RequestReads {
-  current(scope: RequestScope, completedSince: Date): Promise<RequestRow[]>;
-  completedBefore(scope: RequestScope, before: RequestCursor, limit: number): Promise<RequestRow[]>;
-  one(scope: RequestScope, id: string): Promise<RequestDetail | null>;
+  current(scope: RequestScope, completedSince: Date, viewer: Viewer): Promise<RequestRow[]>;
+  completedBefore(
+    scope: RequestScope,
+    before: RequestCursor,
+    limit: number,
+    viewer: Viewer,
+  ): Promise<RequestRow[]>;
+  one(scope: RequestScope, id: string, viewer: Viewer): Promise<RequestDetail | null>;
 }
 
 let impl: RequestReads | undefined;

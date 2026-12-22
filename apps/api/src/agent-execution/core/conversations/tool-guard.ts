@@ -6,9 +6,8 @@ import { getLogger } from '../../../logger.js';
 import {
   decisionFor,
   type GrantView,
-  readGrants,
+  getGrants,
   recordDecision,
-  withGrantView,
 } from '../../../organization/core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import {
@@ -18,6 +17,7 @@ import {
 } from '../../../platform/core/agent-toolsets/command-access.js';
 import type {
   CatalogTool,
+  ToolCall,
   Toolset,
   ToolsetId,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
@@ -31,6 +31,7 @@ import {
 import { agentActionFact } from '../../../platform/core/audit/action.js';
 import { emitAudit } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   PersonViaConversation,
   PersonViaModelActor,
@@ -105,16 +106,20 @@ async function held<T>(read: () => Promise<T>, what: Record<string, unknown>): P
 }
 
 function grantsFor(sub: string): Promise<GrantView> {
-  return held(() => readGrants(sub), {});
+  return held(() => getGrants().read(sub), {});
 }
 
-async function effectiveWay(view: GrantView, way: GuardWay): Promise<GuardWay> {
+async function viewerFor(sub: string): Promise<Viewer> {
+  return Viewer.person(sub, await grantsFor(sub));
+}
+
+async function effectiveWay(view: Viewer, way: GuardWay): Promise<GuardWay> {
   return way.way === 'conversation' && fullAsk(way) && !(await view.can('rogo.admin', 'everything'))
     ? { ...way, access: 'confined' }
     : way;
 }
 
-async function narrowPlaces(view: GrantView, permission: Permission): Promise<Place[]> {
+async function narrowPlaces(view: Viewer, permission: Permission): Promise<Place[]> {
   const places: Place[] = [];
   for (const grant of view.placesWith(permission)) {
     if (grant.kind !== 'project' && grant.kind !== 'product') continue;
@@ -125,7 +130,7 @@ async function narrowPlaces(view: GrantView, permission: Permission): Promise<Pl
 }
 
 async function holdsForScope(
-  view: GrantView,
+  view: Viewer,
   permission: Permission,
   way: GuardWay,
   access: ToolAccess,
@@ -195,7 +200,7 @@ export async function offeredTools(
   candidates: readonly ToolCandidate[],
 ): Promise<ToolRef[]> {
   if (sub === null) return [];
-  const view = await grantsFor(sub);
+  const view = await viewerFor(sub);
   way = await effectiveWay(view, way);
   const byPermission = new Map<Permission, Place[]>();
   const offered: ToolRef[] = [];
@@ -290,10 +295,12 @@ export interface CheckedCall {
   // The customer the caller is pinned to (a conversation's, or the one this call named); null for
   // none.
   readonly customerId: string | null;
+  // Who the call was checked for: the same view the tool reads with.
+  readonly viewer: Viewer;
 }
 
 async function customerOfCall(
-  view: GrantView,
+  view: Viewer,
   permission: Permission,
   way: GuardWay,
   named: unknown,
@@ -310,7 +317,7 @@ async function customerOfCall(
 }
 
 async function availableCustomers(
-  view: GrantView,
+  view: Viewer,
   permission: Permission,
 ): Promise<Set<string> | null> {
   const customers = new Set<string>();
@@ -369,7 +376,7 @@ async function targetPlaces(
 }
 
 async function authorizePlaces(
-  view: GrantView,
+  view: Viewer,
   permission: Permission,
   places: readonly Place[],
   customerId: string | null,
@@ -394,7 +401,7 @@ async function authorizePlaces(
 }
 
 async function checkFilteredCustomer(
-  view: GrantView,
+  view: Viewer,
   permission: Permission,
   customerId: string | null,
 ) {
@@ -404,7 +411,7 @@ async function checkFilteredCustomer(
 }
 
 async function checkApprovalSubject(
-  view: GrantView,
+  view: Viewer,
   toolset: ToolsetId,
   tool: CatalogTool,
   args: Record<string, unknown>,
@@ -421,7 +428,7 @@ async function checkApprovalSubject(
 }
 
 async function checkAgainst(
-  view: GrantView,
+  view: Viewer,
   way: GuardWay,
   toolset: ToolsetId,
   tool: CatalogTool,
@@ -438,7 +445,7 @@ async function checkAgainst(
     (access.filtered && toolset === 'rogo-cr')
   ) {
     if (!(await holdsForScope(view, permission, way, access, new Map()))) throw refuse('FORBIDDEN');
-    return { args, customerId };
+    return { args, customerId, viewer: view };
   }
   if (
     access.scope.includes('cust') &&
@@ -452,7 +459,7 @@ async function checkAgainst(
   const places = await targetPlaces(tool.name, access, args, customerId);
   await checkApprovalSubject(view, toolset, tool, args);
   await authorizePlaces(view, permission, places, customerId, access);
-  return { args, customerId };
+  return { args, customerId, viewer: view };
 }
 
 export async function checkToolCall(
@@ -463,7 +470,7 @@ export async function checkToolCall(
   input: Record<string, unknown>,
 ): Promise<CheckedCall> {
   if (sub === null) throw refuse('FORBIDDEN');
-  const view = await grantsFor(sub);
+  const view = await viewerFor(sub);
   return checkAgainst(view, await effectiveWay(view, way), toolset, tool, input);
 }
 
@@ -586,42 +593,51 @@ async function runActTool(
   caller: PersonViaModelActor,
   args: Record<string, unknown>,
   ctx: GuardContext,
+  viewer: Viewer,
   session?: SessionToolContext,
 ): Promise<unknown> {
-  const policy = await act.decide(caller, args);
+  const policy = await act.decide(caller, args, viewer);
   const reversibleAlone = act.reversible === true && policy.decision === 'alone';
   const ask = askAccessPolicy(caller.way === 'conversation' ? caller.access : undefined);
   if (
     caller.way === 'conversation' &&
     (cardedBy(ask, reversibleAlone) || (await act.personOnly?.(caller, args)))
   ) {
-    const outcome = await actThroughCard({
-      toolset: toolset.id,
-      tool,
-      caller,
-      args,
-      session,
-      waitMs: ctx.cardWaitMs,
-    });
+    const outcome = await actThroughCard(
+      {
+        toolset: toolset.id,
+        tool,
+        caller,
+        args,
+        session,
+        waitMs: ctx.cardWaitMs,
+      },
+      viewer,
+    );
     return ask.cardEveryAct ? cardOutcomeOnly(outcome) : outcome;
   }
-  const output = await act.perform(caller, args);
+  const output = await act.perform(caller, args, viewer);
   if (caller.way === 'conversation' && reversibleAlone && session !== undefined)
     emitAloneAct(toolset, tool, output, session);
   return output;
+}
+
+function callOf(viewer: Viewer, signal: AbortSignal | undefined): ToolCall {
+  return signal === undefined ? { viewer } : { viewer, signal };
 }
 
 async function runCheckedTool(
   toolset: Toolset,
   tool: CatalogTool,
   caller: PersonViaModelActor,
+  viewer: Viewer,
   args: Record<string, unknown>,
   ctx: GuardContext,
   session?: SessionToolContext,
 ): Promise<unknown> {
   if (tool.effect === 'act' && tool.act !== undefined)
-    return runActTool(toolset, tool, tool.act, caller, args, ctx, session);
-  const result = await tool.run(caller, args, ctx.signal);
+    return runActTool(toolset, tool, tool.act, caller, args, ctx, viewer, session);
+  const result = await tool.run(caller, args, callOf(viewer, ctx.signal));
   if (tool.effect === 'act' && fullAsk(ctx.way) && caller.way === 'conversation') {
     auditFullCardlessAct(tool, caller, args);
   }
@@ -643,13 +659,19 @@ export async function callGuarded(
   let personId: string | undefined;
   try {
     if (sub === null) throw refuse('FORBIDDEN');
-    const view = await grantsFor(sub);
+    const view = await viewerFor(sub);
     personId = view.personId;
     const way = await effectiveWay(view, ctx.way);
     const checked = await checkAgainst(view, way, toolset.id, tool, input);
     const caller = viaCaller(sub, way, checked.customerId);
-    const result = await withGrantView(sub, view, () =>
-      runCheckedTool(toolset, tool, caller, checked.args, { ...ctx, way }, session),
+    const result = await runCheckedTool(
+      toolset,
+      tool,
+      caller,
+      view,
+      checked.args,
+      { ...ctx, way },
+      session,
     );
     getLogger().info(
       {

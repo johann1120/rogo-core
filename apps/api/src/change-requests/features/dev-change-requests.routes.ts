@@ -29,6 +29,7 @@ import {
 import { type Router as ExpressRouter, Router } from 'express';
 import { actorOf } from '../../platform/features/middleware/actor.js';
 import { validate } from '../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../platform/features/middleware/viewer.js';
 import { withRunContext } from '../../run-context.js';
 import { actorId } from '../../shared/core/domain/actor.js';
 import { HttpError, notFound } from '../../shared/features/_shared/httpErrors.js';
@@ -107,10 +108,14 @@ devChangeRequestsRouter.post(
       const { id } = req.params as { id: string };
       const cr = await getChangeRequestService().findById(id);
       if (!cr) throw notFound('ChangeRequest', id);
-      const { workflowId, correlationId } = await getWorkItemChangeRequests().startLinked(id, {
-        by: actorOf(req),
-        exempt: true,
-      });
+      const { workflowId, correlationId } = await getWorkItemChangeRequests().startLinked(
+        id,
+        {
+          by: actorOf(req),
+          exempt: true,
+        },
+        viewerOf(res),
+      );
       res.status(202).json({ workflowId, correlationId });
     } catch (error) {
       next(toHttpError(error));

@@ -46,7 +46,7 @@ import {
   registerDispatcherPauses,
   resetDispatcherPauses,
 } from '../../src/shared/core/ports/DispatcherPauses.port.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -288,7 +288,7 @@ describe('unblock_cr over MCP', () => {
       requestedBy: `system:${opsId}`,
     });
 
-    const decided = await getApprovalService().approve(requestId, APPROVER);
+    const decided = await getApprovalService().approve(requestId, APPROVER, EVERYONE);
     expect(decided.request, JSON.stringify(decided.request.result)).toMatchObject({
       status: 'approved',
       result: { code: 'done' },
@@ -302,7 +302,11 @@ describe('unblock_cr over MCP', () => {
     const { id } = await seedChangeRequest(h, { status: 'blocked' });
     const { body } = await call('unblock_cr', { changeRequestId: id, mode: 'act' });
     unblock.action = 'reconcile';
-    const decided = await getApprovalService().approve(body['requestId'] as string, APPROVER);
+    const decided = await getApprovalService().approve(
+      body['requestId'] as string,
+      APPROVER,
+      EVERYONE,
+    );
     expect(decided.request).toMatchObject({ status: 'failed', result: { code: 'stale' } });
     expect(unblock.acts()).toEqual([]);
   });
@@ -311,7 +315,11 @@ describe('unblock_cr over MCP', () => {
     const { id } = await seedChangeRequest(h, { status: 'blocked' });
     unblock.actOutcome = 'refused';
     const { body } = await call('unblock_cr', { changeRequestId: id, mode: 'act' });
-    const decided = await getApprovalService().approve(body['requestId'] as string, APPROVER);
+    const decided = await getApprovalService().approve(
+      body['requestId'] as string,
+      APPROVER,
+      EVERYONE,
+    );
     expect(decided.request).toMatchObject({ status: 'failed', result: { code: 'failed' } });
     expect(JSON.stringify(decided.request.result)).toContain('a person paused it since');
   });
@@ -355,7 +363,7 @@ describe('next_to_run over MCP', () => {
       tool: 'next_to_run',
       subject: { kind: 'change_request', id },
     });
-    const decided = await getApprovalService().approve(requestId, APPROVER);
+    const decided = await getApprovalService().approve(requestId, APPROVER, EVERYONE);
     expect(decided.request, JSON.stringify(decided.request.result)).toMatchObject({
       status: 'approved',
       result: { code: 'done' },

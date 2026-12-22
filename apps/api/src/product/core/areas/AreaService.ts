@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import { areasChange } from '../activity/changed.js';
 import type { ProductWrite } from '../domain/types.js';
@@ -27,8 +28,8 @@ export class AreaService {
     if (area === null) throw new ProductError('NOT_FOUND', 'Area not found');
     return area;
   }
-  async list(customerId: string, productId: string) {
-    await this.deps.subjects.resolve(customerId, 'product', productId);
+  async list(customerId: string, productId: string, viewer: Viewer) {
+    await this.deps.subjects.resolve(customerId, 'product', productId, viewer);
     return this.deps.store.ofProduct(customerId, productId);
   }
   create(input: AreaSynchronizationCreate) {
@@ -48,18 +49,18 @@ export class AreaService {
       await this.get(input.customerId, input.id);
     return areasChange(input.customerId, this.deps.store.archive(input));
   }
-  async delete(input: AreaCommand) {
+  async delete(input: AreaCommand, viewer: Viewer) {
     const owner = await this.deps.store.customerOf(input.id);
     if (owner !== null && owner !== input.customerId)
       throw new ProductError('NOT_FOUND', 'Area not found');
     if ((await this.deps.receipts.get(input.customerId, input.opId)) === null) {
       const area = await this.get(input.customerId, input.id);
       if (area.productId !== null) {
-        const links = await this.deps.links.ofProduct(input.customerId, area.productId);
+        const links = await this.deps.links.ofProduct(input.customerId, area.productId, viewer);
         for (const link of links)
           if (
             link.areaIds.includes(area.id) &&
-            (await this.deps.workItems.get(input.customerId, link.workItemId)) === null
+            (await this.deps.workItems.get(input.customerId, link.workItemId, viewer)) === null
           )
             await this.deps.links.dropMissingAreas(input.customerId, link.workItemId);
       }

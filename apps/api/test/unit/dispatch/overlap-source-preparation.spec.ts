@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OverlapSourcePreparation } from '../../../src/dispatch/core/overlap-score/OverlapSourcePreparation.js';
 import { CUSTOMER, crId, dcr, dispatchFacts, OTHER_CUSTOMER } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const sources = { version: 'prepared', documents: [], brief: null, accepted: [] };
 describe('worker overlap source preparation', () => {
@@ -22,7 +23,7 @@ describe('worker overlap source preparation', () => {
       enqueue,
       maxPerPass: 2,
     });
-    expect(await service.pass()).toBe(1);
+    expect(await service.pass(EVERYONE)).toBe(1);
     expect(prepare).toHaveBeenCalledWith(crId(1));
     expect(read).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledWith(CUSTOMER);
@@ -40,9 +41,9 @@ describe('worker overlap source preparation', () => {
       enqueue: () => Promise.resolve(0),
       maxPerPass: 2,
     });
-    await service.pass();
-    await service.pass();
-    await service.pass();
+    await service.pass(EVERYONE);
+    await service.pass(EVERYONE);
+    await service.pass(EVERYONE);
     expect(prepare.mock.calls.map((one) => one[0])).toEqual([
       crId(1),
       crId(2),
@@ -67,9 +68,9 @@ describe('worker overlap source preparation', () => {
       enqueue,
       maxPerPass: 1,
     });
-    await service.pass();
-    await service.pass();
-    await service.pass();
+    await service.pass(EVERYONE);
+    await service.pass(EVERYONE);
+    await service.pass(EVERYONE);
     expect(enqueue.mock.calls.map((one) => one[0].customerId)).toEqual([
       CUSTOMER,
       OTHER_CUSTOMER,
@@ -93,8 +94,8 @@ describe('worker overlap source preparation', () => {
       maxPerPass: 2,
       warn,
     });
-    await service.pass();
-    await service.pass();
+    await service.pass(EVERYONE);
+    await service.pass(EVERYONE);
     expect(prepare.mock.calls.map((one) => one[0])).toEqual([crId(1), crId(2), crId(3), crId(1)]);
     expect(warn).toHaveBeenCalledTimes(2);
     expect(enqueue).toHaveBeenCalledTimes(2);

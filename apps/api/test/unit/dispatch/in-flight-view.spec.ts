@@ -19,11 +19,12 @@ import {
 } from '../../../src/dispatch/core/in-flight/InFlightService.js';
 import { composeView, countOf, raiseDraft } from '../../../src/dispatch/core/in-flight/view.js';
 import { outageOf } from '../../../src/platform/core/health/outage.js';
-import { withPlaces } from '../../../src/shared/core/domain/access-scope.js';
+import { Viewer } from '../../../src/shared/core/domain/access-scope.js';
 import type {
   ChangeRequestLinkInFlight,
   WorkItemsInFlight,
 } from '../../../src/work-tracking/core/ports/WorkItemsInFlight.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const NOW = new Date('2026-09-28T12:00:00.000Z');
 const CUSTOMER = '00000000-0000-4000-8000-00000000c001';
@@ -427,7 +428,7 @@ describe('InFlightService', () => {
   it('reads only the customer’s repositories, open work only by default', async () => {
     const d = deps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
-    const view = await new InFlightService(d).view(CUSTOMER, null, null);
+    const view = await new InFlightService(d).view(CUSTOMER, null, null, EVERYONE);
     expect(view.items.map((item) => item.id)).toEqual([CR(1)]);
     expect(inFlight).toHaveBeenCalledWith({ repositoryIds: [REPO], doneSince: NOW });
   });
@@ -435,7 +436,7 @@ describe('InFlightService', () => {
   it('asks for what finished in the period when Done asks for it', async () => {
     const d = deps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
-    await new InFlightService(d).view(CUSTOMER, '7d', null);
+    await new InFlightService(d).view(CUSTOMER, '7d', null, EVERYONE);
     expect(inFlight).toHaveBeenCalledWith({
       repositoryIds: [REPO],
       doneSince: new Date(NOW.getTime() - 7 * 86_400_000),
@@ -446,7 +447,10 @@ describe('InFlightService', () => {
     const d = deps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
     const service = new InFlightService(d);
-    await Promise.all([service.view(CUSTOMER, null, null), service.count(CUSTOMER)]);
+    await Promise.all([
+      service.view(CUSTOMER, null, null, EVERYONE),
+      service.count(CUSTOMER, EVERYONE),
+    ]);
     expect(inFlight).toHaveBeenCalledTimes(1);
   });
 
@@ -454,12 +458,12 @@ describe('InFlightService', () => {
     const d = deps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
     const service = new InFlightService(d);
-    await service.view(CUSTOMER, null, null);
+    await service.view(CUSTOMER, null, null, EVERYONE);
     service.invalidate(OTHER_CUSTOMER);
-    await service.count(CUSTOMER);
+    await service.count(CUSTOMER, EVERYONE);
     expect(inFlight).toHaveBeenCalledTimes(1);
     service.invalidate(CUSTOMER);
-    await service.view(CUSTOMER, null, null);
+    await service.view(CUSTOMER, null, null, EVERYONE);
     expect(inFlight).toHaveBeenCalledTimes(2);
   });
 
@@ -478,13 +482,16 @@ describe('InFlightService', () => {
     d.pipeline.inFlight = () => Promise.resolve([editor]);
     d.pipeline.editorLinks = () =>
       Promise.resolve(new Map([['00000000-0000-4000-8000-00000000d001', 'vscode://x']]));
-    const view = await new InFlightService(d).view(CUSTOMER, null, { userId: 'u' });
+    const view = await new InFlightService(d).view(CUSTOMER, null, { userId: 'u' }, EVERYONE);
     const attention = view.items[0]?.type === 'change_request' ? view.items[0].attention : null;
     expect(attention).toMatchObject({ editorHref: 'vscode://x' });
   });
 
   it('answers the areas of the first repository with a code map', async () => {
-    const areas = await new InFlightService(deps()).areas({ customerId: CUSTOMER, done: null });
+    const areas = await new InFlightService(deps()).areas(
+      { customerId: CUSTOMER, done: null },
+      EVERYONE,
+    );
     expect(areas.repositoryId).toBe(REPO);
     expect(areas.repositories).toEqual([
       { id: REPO, name: 'sample-repo', hasCodeMap: true, count: 2 },
@@ -501,12 +508,15 @@ describe('InFlightService', () => {
   });
 
   it('answers the question of a parent area, its path and what is under it', async () => {
-    const answer = await new InFlightService(deps()).answer({
-      customerId: CUSTOMER,
-      repositoryId: REPO,
-      areaId: 'orchestration',
-      done: null,
-    });
+    const answer = await new InFlightService(deps()).answer(
+      {
+        customerId: CUSTOMER,
+        repositoryId: REPO,
+        areaId: 'orchestration',
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(answer.path).toEqual([{ id: 'orchestration', name: 'Orchestration' }]);
     expect(answer.under).toEqual([{ id: 'scheduler', name: 'Scheduler' }]);
     expect(answer.targets).toEqual([{ id: WI, through: ['orchestration'] }]);
@@ -519,13 +529,16 @@ describe('InFlightService', () => {
   it('refuses a repository that is not the customer’s and an area not in the map', async () => {
     const service = new InFlightService(deps());
     await expect(
-      service.answer({ customerId: CUSTOMER, repositoryId: OTHER_REPO, done: null }),
+      service.answer({ customerId: CUSTOMER, repositoryId: OTHER_REPO, done: null }, EVERYONE),
     ).rejects.toBeInstanceOf(InFlightNotFoundError);
     await expect(
-      service.answer({ customerId: CUSTOMER, repositoryId: REPO, areaId: 'gone', done: null }),
+      service.answer(
+        { customerId: CUSTOMER, repositoryId: REPO, areaId: 'gone', done: null },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({ refreshedAt: NOW.toISOString() });
     await expect(
-      service.areas({ customerId: OTHER_CUSTOMER, repositoryId: REPO, done: null }),
+      service.areas({ customerId: OTHER_CUSTOMER, repositoryId: REPO, done: null }, EVERYONE),
     ).rejects.toBeInstanceOf(InFlightNotFoundError);
   });
 
@@ -562,7 +575,7 @@ describe('InFlightService', () => {
           ],
         })),
     };
-    const work = await new InFlightService(d).of(CUSTOMER);
+    const work = await new InFlightService(d).of(CUSTOMER, EVERYONE);
     expect(work.targets[0]?.targets).toEqual([
       { repositoryId: REPO, functionalAreaId: 'scheduler' },
       { repositoryId: REPO, functionalAreaId: 'orchestration' },
@@ -597,24 +610,33 @@ describe('InFlightService', () => {
         ),
     };
     const service = new InFlightService(d);
-    const renamed = await service.answer({
-      customerId: CUSTOMER,
-      repositoryId: REPO,
-      areaId: 'jobs',
-      done: null,
-    });
+    const renamed = await service.answer(
+      {
+        customerId: CUSTOMER,
+        repositoryId: REPO,
+        areaId: 'jobs',
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(renamed.area).toEqual({ id: 'scheduler', name: 'Scheduler' });
     expect(renamed.path.map((p) => p.id)).toEqual(['orchestration', 'scheduler']);
     // `cron` was split into both: the first part in the map's order.
-    const split = await service.answer({
-      customerId: CUSTOMER,
-      repositoryId: REPO,
-      areaId: 'cron',
-      done: null,
-    });
+    const split = await service.answer(
+      {
+        customerId: CUSTOMER,
+        repositoryId: REPO,
+        areaId: 'cron',
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(split.area?.id).toBe('orchestration');
     await expect(
-      service.answer({ customerId: CUSTOMER, repositoryId: REPO, areaId: 'gone', done: null }),
+      service.answer(
+        { customerId: CUSTOMER, repositoryId: REPO, areaId: 'gone', done: null },
+        EVERYONE,
+      ),
     ).rejects.toBeInstanceOf(InFlightNotFoundError);
   });
 
@@ -656,7 +678,7 @@ describe('InFlightService', () => {
         ]),
     };
     const service = new InFlightService(d);
-    const areas = await service.areas({ customerId: CUSTOMER, done: null });
+    const areas = await service.areas({ customerId: CUSTOMER, done: null }, EVERYONE);
     const [renamed, split] = areas.capabilities;
     // The stored id is kept; the count and the touches are what it became.
     expect(renamed?.members).toEqual([{ repositoryId: REPO, functionalAreaId: 'jobs' }]);
@@ -679,11 +701,14 @@ describe('InFlightService', () => {
       [CR(1), 'changed', 'scheduler'],
     ]);
 
-    const jobs = await service.answerCapability({
-      customerId: CUSTOMER,
-      capabilityId: CAPABILITY_ID,
-      done: null,
-    });
+    const jobs = await service.answerCapability(
+      {
+        customerId: CUSTOMER,
+        capabilityId: CAPABILITY_ID,
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(jobs?.members[0]).toMatchObject({
       functionalAreaId: 'jobs',
       area: { id: 'scheduler', name: 'Scheduler' },
@@ -692,11 +717,14 @@ describe('InFlightService', () => {
       changed: [{ id: CR(1), files: [{ areaId: 'scheduler', files: 2, undeclared: false }] }],
       declared: [],
     });
-    const cron = await service.answerCapability({
-      customerId: CUSTOMER,
-      capabilityId: SPLIT_ID,
-      done: null,
-    });
+    const cron = await service.answerCapability(
+      {
+        customerId: CUSTOMER,
+        capabilityId: SPLIT_ID,
+        done: null,
+      },
+      EVERYONE,
+    );
     // Named by the first part; both answered for, each piece of work once.
     expect(cron?.members[0]).toMatchObject({
       functionalAreaId: 'cron',
@@ -722,19 +750,19 @@ describe('InFlightService', () => {
       },
     };
     const service = new InFlightService(d);
-    await service.of(CUSTOMER, { unmerged: { seen: [CR(9)] } });
+    await service.of(CUSTOMER, EVERYONE, { unmerged: { seen: [CR(9)] } });
     expect(asked.at(-1)?.unmerged).toEqual({ seen: [CR(9)] });
-    await service.of(CUSTOMER);
+    await service.of(CUSTOMER, EVERYONE);
     expect(asked.at(-1)).not.toHaveProperty('unmerged');
   });
 
   it('adds up what a work item’s change requests changed, per area', async () => {
     const service = new InFlightService(deps());
-    expect(await service.workItemAreas(CUSTOMER, WI)).toEqual({
+    expect(await service.workItemAreas(CUSTOMER, WI, EVERYONE)).toEqual({
       workItemId: WI,
       changed: [{ repositoryId: REPO, areaId: 'scheduler', files: 3, undeclared: false }],
     });
-    expect(await service.workItemAreas(OTHER_CUSTOMER, WI)).toBeNull();
+    expect(await service.workItemAreas(OTHER_CUSTOMER, WI, EVERYONE)).toBeNull();
   });
 });
 
@@ -842,7 +870,7 @@ describe('InFlightService — one product of the customer', () => {
   it('reads only the product’s repositories, projects and the intakes of its work items', async () => {
     const d = productDeps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
-    const view = await new InFlightService(d).view(CUSTOMER, null, null, P1);
+    const view = await new InFlightService(d).view(CUSTOMER, null, null, EVERYONE, P1);
     expect(view.productId).toBe(P1);
     expect(view.items.map((item) => item.id)).toEqual([CR(1), CR(81)]);
     expect(Object.keys(view.repositories)).toEqual([R1]);
@@ -852,7 +880,7 @@ describe('InFlightService — one product of the customer', () => {
   });
 
   it('reads the whole customer with no product, intakes with no project included', async () => {
-    const view = await new InFlightService(productDeps()).view(CUSTOMER, null, null);
+    const view = await new InFlightService(productDeps()).view(CUSTOMER, null, null, EVERYONE);
     expect(view.productId).toBeUndefined();
     expect(view.items.map((item) => item.id)).toEqual([CR(1), CR(2), CR(81), CR(82), CR(83)]);
     expect(Object.keys(view.projects)).toEqual([F1, F2]);
@@ -864,12 +892,14 @@ describe('InFlightService — one product of the customer', () => {
     d.workItems = {
       ...workItems,
       headers: (customerId, ids) =>
-        workItems.headers(customerId, ids).then((read) => read.filter((row) => row.id !== WI2)),
+        workItems
+          .headers(customerId, ids, EVERYONE)
+          .then((read) => read.filter((row) => row.id !== WI2)),
     };
     const service = new InFlightService(d);
-    const view = await service.view(CUSTOMER, null, null);
+    const view = await service.view(CUSTOMER, null, null, EVERYONE);
     expect(view.items.map((item) => item.id)).toEqual([CR(1), CR(2), CR(81), CR(83)]);
-    expect((await service.count(CUSTOMER)).intakes).toBe(2);
+    expect((await service.count(CUSTOMER, EVERYONE)).intakes).toBe(2);
   });
 
   it('shows a person with one product the intakes of that product’s work items only', async () => {
@@ -882,14 +912,23 @@ describe('InFlightService — one product of the customer', () => {
       ...d.org,
       products: () => Promise.resolve([{ id: P1, projects: [{ id: F1, name: 'Project one' }] }]),
     };
-    const snapshot = await withPlaces(scope, () => new InFlightService(d).snapshot(CUSTOMER));
+    const snapshot = await new InFlightService(d).snapshot(
+      CUSTOMER,
+      Viewer.person('person', scope),
+    );
     expect(
       snapshot.items.filter((item) => item.type === 'intake').map((item) => item.workItemId),
     ).toEqual([WI1]);
   });
 
   it('shows nothing of a product that is not the customer’s', async () => {
-    const view = await new InFlightService(productDeps()).view(CUSTOMER, null, null, CR(99));
+    const view = await new InFlightService(productDeps()).view(
+      CUSTOMER,
+      null,
+      null,
+      EVERYONE,
+      CR(99),
+    );
     expect(view.items).toEqual([]);
     expect(view.repositories).toEqual({});
   });
@@ -898,42 +937,51 @@ describe('InFlightService — one product of the customer', () => {
     const d = productDeps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');
     const service = new InFlightService(d);
-    const product = await service.view(CUSTOMER, null, null, P1);
-    const customer = await service.view(CUSTOMER, null, null);
+    const product = await service.view(CUSTOMER, null, null, EVERYONE, P1);
+    const customer = await service.view(CUSTOMER, null, null, EVERYONE);
     expect(product.items).toHaveLength(2);
     expect(customer.items).toHaveLength(5);
     // The nav badge is the customer's, whatever product is picked.
-    expect(await service.count(CUSTOMER)).toEqual(countOf(customer));
+    expect(await service.count(CUSTOMER, EVERYONE)).toEqual(countOf(customer));
     expect(inFlight).toHaveBeenCalledTimes(2);
     service.invalidate(CUSTOMER);
-    await service.view(CUSTOMER, null, null, P1);
-    await service.view(CUSTOMER, null, null);
+    await service.view(CUSTOMER, null, null, EVERYONE, P1);
+    await service.view(CUSTOMER, null, null, EVERYONE);
     expect(inFlight).toHaveBeenCalledTimes(4);
   });
 
   it('answers the areas of the product’s repositories, falling back from one outside it', async () => {
     const service = new InFlightService(productDeps());
-    const areas = await service.areas({
-      customerId: CUSTOMER,
-      productId: P1,
-      repositoryId: R2,
-      done: null,
-    });
+    const areas = await service.areas(
+      {
+        customerId: CUSTOMER,
+        productId: P1,
+        repositoryId: R2,
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(areas.repositoryId).toBe(R1);
     expect(areas.repositories.map((repo) => repo.id)).toEqual([R1]);
     expect(Object.keys(areas.workItems)).toEqual([WI1]);
     await expect(
-      service.areas({ customerId: CUSTOMER, productId: P1, repositoryId: OTHER_REPO, done: null }),
+      service.areas(
+        { customerId: CUSTOMER, productId: P1, repositoryId: OTHER_REPO, done: null },
+        EVERYONE,
+      ),
     ).rejects.toBeInstanceOf(InFlightNotFoundError);
   });
 
   it('names a capability’s member in another product’s repository, with nothing touching it', async () => {
-    const answer = await new InFlightService(productDeps()).answerCapability({
-      customerId: CUSTOMER,
-      productId: P1,
-      capabilityId: CAPABILITY,
-      done: null,
-    });
+    const answer = await new InFlightService(productDeps()).answerCapability(
+      {
+        customerId: CUSTOMER,
+        productId: P1,
+        capabilityId: CAPABILITY,
+        done: null,
+      },
+      EVERYONE,
+    );
     expect(answer?.members.map((m) => [m.repositoryName, m.targets.length])).toEqual([
       ['repo one', 1],
       ['repo two', 0],

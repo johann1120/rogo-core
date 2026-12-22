@@ -22,7 +22,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
 import { installCrFixture } from '../_helpers/projected-cr-fixture.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -95,13 +95,17 @@ describe('dispatcher.acts on the settings page (settings-registry 6.1)', () => {
       });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const seeded = await cr(declared, input);
-    await getWorkItemChangeRequests().link(res.body.data.id as string, {
-      changeRequestId: seeded.id,
-      repositoryId: seeded.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      res.body.data.id as string,
+      {
+        changeRequestId: seeded.id,
+        repositoryId: seeded.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return seeded;
   };
 
@@ -278,7 +282,7 @@ describe('dispatcher.acts on the settings page (settings-registry 6.1)', () => {
     await h.dispatch.evaluate(customerId);
     expect(startedBy(overlapping.id)).toBeNull();
     h.dispatch.invalidate(customerId);
-    expect((await h.dispatch.report(customerId)).next).toMatchObject([
+    expect((await h.dispatch.report(customerId, EVERYONE)).next).toMatchObject([
       {
         kind: 'ready',
         changeRequest: { id: overlapping.id },

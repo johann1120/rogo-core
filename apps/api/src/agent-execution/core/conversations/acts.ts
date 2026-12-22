@@ -16,6 +16,7 @@ import {
   type ToolsetId,
   toolsets,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type PersonViaConversation, person } from '../../../shared/core/domain/actor.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
@@ -122,6 +123,7 @@ export async function undoConversationAct(
   conv: ConversationView,
   sub: string,
   source: StoredActSource,
+  viewer: Viewer,
 ) {
   await writable(conv, sub);
   const log = getAgentSessionLog();
@@ -143,12 +145,12 @@ export async function undoConversationAct(
   let replayed: { output: unknown } | null = null;
   if (named.tool.act.replayUndo !== undefined) {
     await permittedUndoReplay(conv, sub, named.toolset, named.tool, args);
-    replayed = await named.tool.act.replayUndo(caller, args);
+    replayed = await named.tool.act.replayUndo(caller, args, viewer);
   }
   let output: unknown;
   if (replayed === null) {
     await permitted(conv, sub, named.toolset, named.tool, args);
-    output = await named.tool.act.undo(caller, args);
+    output = await named.tool.act.undo(caller, args, viewer);
   } else output = replayed.output;
   await getSessionHost().emit(conv.sessionKey, {
     kind: 'act.completed',
@@ -167,7 +169,11 @@ interface CaptureChoice extends CatalogCaptureTarget {
   toolset: ToolsetId;
   tool: CatalogTool;
 }
-async function captureChoices(conv: ConversationView, sub: string): Promise<CaptureChoice[]> {
+async function captureChoices(
+  conv: ConversationView,
+  sub: string,
+  viewer: Viewer,
+): Promise<CaptureChoice[]> {
   if (conv.customerId === null) return [];
   const candidates = toolsets().flatMap((set) =>
     set.tools
@@ -183,7 +189,8 @@ async function captureChoices(conv: ConversationView, sub: string): Promise<Capt
   const choices: CaptureChoice[] = [];
   for (const candidate of candidates) {
     if (!allowed.has(`${candidate.toolset}.${candidate.tool.name}`)) continue;
-    const destinations = (await candidate.tool.capture?.destinations(conv.customerId)) ?? [];
+    const destinations =
+      (await candidate.tool.capture?.destinations(conv.customerId, viewer)) ?? [];
     for (const destination of destinations) {
       const id = sha256(
         canonicalJson({ toolset: candidate.toolset, tool: candidate.tool.name, destination }),
@@ -196,21 +203,23 @@ async function captureChoices(conv: ConversationView, sub: string): Promise<Capt
 export async function conversationCaptureDestinations(
   conv: ConversationView,
   sub: string,
+  viewer: Viewer,
 ): Promise<ConversationCaptureDestination[]> {
   await writable(conv, sub);
-  const choices = await captureChoices(conv, sub);
+  const choices = await captureChoices(conv, sub, viewer);
   return choices.map(({ id, label }) => ({ id, label }));
 }
 export async function captureConversationMessage(
   conv: ConversationView,
   sub: string,
   source: StoredActSource & { destinationId: string },
+  viewer: Viewer,
 ) {
   await writable(conv, sub);
   const event = await sourceEvent(getAgentSessionLog(), conv.sessionKey, source);
   if (event.kind !== 'owner.text' && event.kind !== 'agent.text')
     throw new ConversationRefusedError('NOT_CAPTUREABLE', 'Choose a text message to capture.', 422);
-  const choices = await captureChoices(conv, sub);
+  const choices = await captureChoices(conv, sub, viewer);
   const choice = choices.find((option) => option.id === source.destinationId);
   if (choice?.tool.act === undefined)
     throw new ConversationRefusedError(
@@ -228,14 +237,14 @@ export async function captureConversationMessage(
   };
   await permitted(conv, sub, choice.toolset, choice.tool, args);
   const caller = callerOf(conv, sub);
-  const verdict = await choice.tool.act.decide(caller, args);
+  const verdict = await choice.tool.act.decide(caller, args, viewer);
   if (verdict.decision !== 'alone')
     throw new ConversationRefusedError(
       'CAPTURE_NEEDS_APPROVAL',
       'This destination requires an approval.',
       409,
     );
-  const output = await choice.tool.act.perform(caller, args);
+  const output = await choice.tool.act.perform(caller, args, viewer);
   const refId = `capture:${sha256(opId)}`;
   await getSessionHost().emit(conv.sessionKey, {
     kind: 'act.completed',

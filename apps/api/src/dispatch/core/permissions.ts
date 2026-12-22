@@ -18,6 +18,7 @@ import type {
   ChangeRequestGateway,
   ChangeRequestSummary,
 } from '../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../shared/core/domain/access-scope.js';
 import { areasMetOf, declaredKeyOf, type PermissionParty } from './overlap/hold.js';
 import type { CapabilityMap } from './ports/CapabilityMap.port.js';
 import type {
@@ -97,13 +98,14 @@ export async function permissionWriteOf(
   deps: PermissionDeps,
   body: GrantPermissionBody,
   grantedBy: string,
+  viewer: Viewer,
 ): Promise<PermissionWrite> {
   const { customerId, earlierChangeRequestId, laterChangeRequestId } = body;
   const seen = await deps.store.mergesSeen(customerId);
   const [work, summaries] = await Promise.all([
     // With the completed ones whose merge is not seen: an earlier one may be one of those.
-    deps.work.of(customerId, { unmerged: { seen: seen.map((m) => m.changeRequestId) } }),
-    deps.gateway.summaries([earlierChangeRequestId, laterChangeRequestId]),
+    deps.work.of(customerId, viewer, { unmerged: { seen: seen.map((m) => m.changeRequestId) } }),
+    deps.gateway.summaries([earlierChangeRequestId, laterChangeRequestId], viewer),
   ]);
   const byId = new Map(summaries.map((s) => [s.id, s]));
   const theirs = (id: string): ChangeRequestSummary => {

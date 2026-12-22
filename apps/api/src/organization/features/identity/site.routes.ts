@@ -3,9 +3,9 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { SiteSettings } from '../../../platform/core/site-settings/SiteSettings.js';
 import { siteCallerOf } from '../../../platform/features/middleware/site-caller.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { siteMe, sitePlaces } from '../../core/identity/site-me.js';
-import { readGrants } from '../../core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../core/ports/OrgDirectory.port.js';
 import { getPeopleStore } from '../../core/ports/PeopleStore.port.js';
 import { getSiteStore } from '../../core/ports/SiteStore.port.js';
@@ -23,7 +23,7 @@ async function holds(places: Me['places'], { productId, projectId }: SiteLastPla
 
 siteMeRouter.get('/me', async (req, res) => {
   const caller = siteCallerOf(req);
-  const view = await readGrants(caller.actor.sub);
+  const view = viewerOf(res);
   const [me, last] = await Promise.all([
     siteMe(caller, view, {
       directory: getOrgDirectory(),
@@ -45,7 +45,7 @@ siteMeRouter.get('/me', async (req, res) => {
 siteMeRouter.put('/me/last-place', validate({ body: siteLastPlaceSchema }), async (req, res) => {
   const caller = siteCallerOf(req);
   const place = req.body as SiteLastPlace;
-  const view = await readGrants(caller.actor.sub);
+  const view = viewerOf(res);
   const places = await sitePlaces(view, caller.site.customerId, getOrgDirectory());
   if (!(await holds(places, place))) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
   await settings.rememberPlace(caller.person.id, caller.site.customerId, {

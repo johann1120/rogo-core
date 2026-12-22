@@ -4,6 +4,7 @@ import type {
   ProgressRequest,
   RequestProgress,
 } from '../../src/dispatch/core/ports/RequestProgress.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export function describeRequestProgress(name: string, setup: () => RequestProgress) {
   describe(`RequestProgress — ${name}`, () => {
@@ -22,9 +23,9 @@ export function describeRequestProgress(name: string, setup: () => RequestProgre
         changeRequestIds: [randomUUID()],
         question,
       };
-      const row = (await progress.statusOf(customer, [request])).get(request.id);
+      const row = (await progress.statusOf(customer, [request], EVERYONE)).get(request.id);
       expect(row?.waitingOn).toBe(question);
-      const workflow = await progress.workflowOf(customer, request);
+      const workflow = await progress.workflowOf(customer, request, EVERYONE);
       expect(workflow.changes).toMatchObject([
         {
           startedAt: null,
@@ -46,7 +47,7 @@ export function describeRequestProgress(name: string, setup: () => RequestProgre
         changedAt: '2026-12-15T12:00:00.000Z',
         changeRequestIds: [],
       };
-      const found = await progress.functionalAreasOf(randomUUID(), [request]);
+      const found = await progress.functionalAreasOf(randomUUID(), [request], EVERYONE);
       expect(found.get(request.id)).toEqual([]);
     });
   });

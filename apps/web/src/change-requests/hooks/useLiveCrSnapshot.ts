@@ -52,6 +52,7 @@ import { adoptServerSnapshot, foldCrEvent } from '@/change-requests/lib/crReduce
 import type { CrSnapshot, WorkflowEventOnWire } from '@/change-requests/lib/snapshotTypes';
 import { surfaceFor } from '@/change-requests/lib/surfaceFor';
 import { reportClientEvent } from '@/platform/lib/clientTelemetry';
+import { joinRefused, onRoomRefused, type RoomJoinAck, roomRejoin } from '@/shared/lib/roomRefusal';
 import { getSocket } from '@/shared/lib/socketClient';
 
 import { useRevisionPoll } from '../../shared/hooks/useRevisionPoll';
@@ -268,7 +269,20 @@ export function useLiveCrSnapshot(
     // Invariant 4 — check first, fetch second. The room join is acked once the
     // socket is really in the room, so from here on nothing is missed; what
     // happened before is a revision compare away.
-    const onJoined = (): void => {
+    let up = false;
+    const join = (): void => {
+      if (!disposed && up) socket.emit('join:cr', { crId }, onJoined);
+    };
+    const rejoin = roomRejoin(join);
+    const onJoined = (ack?: RoomJoinAck): void => {
+      if (disposed) return;
+      if (joinRefused(ack)) {
+        setDegraded(true);
+        rejoin.refused();
+        return;
+      }
+      rejoin.joined();
+      setDegraded(false);
       fetchCrRevision(apiUrl, accessToken, crId)
         .then((revision) => {
           if (disposed) return;
@@ -288,11 +302,21 @@ export function useLiveCrSnapshot(
         });
     };
     const onConnect = (): void => {
+      up = true;
       setConnected(true);
       setDegraded(false);
-      socket.emit('join:cr', { crId }, onJoined);
+      join();
     };
+    // The server took this socket out of the room: the faster poll carries the page while the
+    // room is joined again; the join's ack reads what was missed.
+    const stopRefused = onRoomRefused(socket, `cr:${crId}`, () => {
+      setDegraded(true);
+      rejoin.joined();
+      join();
+    });
     const onDisconnect = (): void => {
+      up = false;
+      rejoin.stop();
       setConnected(false);
     };
     // Invariant 6 — socket.io does not retry a middleware rejection; the
@@ -350,6 +374,8 @@ export function useLiveCrSnapshot(
       markDirtyRef.current = unsubscribed;
       refetchNowRef.current = unsubscribed;
       document.removeEventListener('visibilitychange', onVisibility);
+      rejoin.stop();
+      stopRefused();
       socket.emit('leave:cr', { crId });
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);

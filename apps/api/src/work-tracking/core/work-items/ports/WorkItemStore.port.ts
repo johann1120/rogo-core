@@ -14,7 +14,7 @@ import type {
   WorkItemKind,
   WorkItemStatus,
 } from '@rogo/api-schemas';
-
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type { Actor } from '../../../../shared/core/domain/actor.js';
 import type {
   DoneWhenRef,
@@ -128,12 +128,14 @@ export interface IWorkItemStore {
   listCurrent(
     customerId: string,
     window: WorkWindow & { completedSince: Date },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]>;
   listCompletedBefore(
     customerId: string,
     window: WorkWindow & { before: CompletionCursor; limit: number },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]>;
-  findCompleted(customerId: string, id: string): Promise<CompletedWorkItem | null>;
+  findCompleted(customerId: string, id: string, viewer: Viewer): Promise<CompletedWorkItem | null>;
   // Takes the customer's next number, one sequence for every kind, and writes
   // the shared row and the kind's own row together. Records who created it
   // (stage 4, 11): `created_by` the actor id, `created_by_kind` and, for a
@@ -147,12 +149,12 @@ export interface IWorkItemStore {
   ): Promise<WorkItem>;
   creationOperationId(customerId: string, id: string): Promise<string | null>;
   replayCreate(customerId: string, operation: WorkItemCreateOperation): Promise<WorkItem | null>;
-  findById(customerId: string, id: string): Promise<WorkItem | null>;
+  findById(customerId: string, id: string, viewer: Viewer): Promise<WorkItem | null>;
   // These of the customer's work items, whole, in a fixed number of reads whatever the count
   // (_plans/work-tracking-agent-interface.md, 2.3: what the agent interface's batched read needs
   // for each one's "Done when" lines). With no `ids`, every one of the customer's. In no order;
   // an unknown id, or another customer's, is left out.
-  findByIds(customerId: string, ids?: readonly string[]): Promise<WorkItem[]>;
+  findByIds(customerId: string, viewer: Viewer, ids?: readonly string[]): Promise<WorkItem[]>;
   // Whose a work item is, whatever customer the caller has picked: its customer, kind and number
   // (_plans/work-tracking-agent-interface.md, 1.5) — what a link to it switches the tenant to.
   // Null when there is none.
@@ -186,6 +188,7 @@ export interface IWorkItemStore {
     customerId: string,
     id: string,
     expected: CompletionFacts,
+    viewer: Viewer,
   ): Promise<GuardedCompletion>;
   // A real delete. An Initiative's Epics stay, with no Initiative. Throws
   // `HasDuplicatesError` naming them when others are marked a duplicate of it,
@@ -194,15 +197,24 @@ export interface IWorkItemStore {
   // after; any other link refuses it with `WorkItemHasLinksError`. A work item
   // others come after refuses it with `ComesBeforeOthersError` (stage 4, 7a).
   // Its attached files are unlinked in the same transaction.
-  delete(customerId: string, id: string, dropLinks?: readonly string[]): Promise<void>;
+  delete(
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+    dropLinks?: readonly string[],
+  ): Promise<void>;
   // The customer's work items, most recently updated first.
-  list(query: WorkItemListQuery): Promise<WorkItemListPage>;
+  list(query: WorkItemListQuery, viewer: Viewer): Promise<WorkItemListPage>;
   // An Initiative's Epics, most recently updated first.
-  epicsOf(customerId: string, initiativeId: string): Promise<WorkItemRefRow[]>;
+  epicsOf(customerId: string, initiativeId: string, viewer: Viewer): Promise<WorkItemRefRow[]>;
   // The customer's work items as the list reads them, before the list's
   // rules; with `ids`, only those. In no order. What the Dashboard reads
   // (stage 3, 6b): headers, and the areas open work targets.
-  listSources(customerId: string, ids?: readonly string[]): Promise<WorkItemListSource[]>;
+  listSources(
+    customerId: string,
+    viewer: Viewer,
+    ids?: readonly string[],
+  ): Promise<WorkItemListSource[]>;
 
   // ── change requests and an Epic's plan (stage 2, chunk 4d) ──
   // Each write below reads the rows inside its transaction and asks the rules
@@ -214,14 +226,16 @@ export interface IWorkItemStore {
   link(
     workItemId: string,
     input: LinkChangeRequestInput,
+    viewer: Viewer,
     options?: LinkOptions,
   ): Promise<StoredLink>;
   // The links of these work items, each work item's in position order.
-  linksOf(workItemIds: readonly string[]): Promise<StoredLink[]>;
-  canReadChain(changeRequestId: string): Promise<boolean>;
+  linksOf(workItemIds: readonly string[], viewer: Viewer): Promise<StoredLink[]>;
+  canReadChain(changeRequestId: string, viewer: Viewer): Promise<boolean>;
   // The work item of each of these CRs that has one, keyed by CR id, in one read.
   workItemsOfChangeRequests(
     changeRequestIds: readonly string[],
+    viewer: Viewer,
   ): Promise<Map<string, LinkedWorkItem>>;
   // Removes a link made by hand (`decideUnlink`) and what its CR comes after;
   // refused while anything comes after the CR, in any work item. An Epic's
@@ -275,7 +289,7 @@ export interface IWorkItemStore {
     changeRequestId: string,
     restated: { covers: DoneWhenRef[]; after: string[]; planVersion: number },
   ): Promise<void>;
-  workItemOrder(query: OrderQuery): Promise<StoredWorkItemOrder[]>;
+  workItemOrder(query: OrderQuery, viewer: Viewer): Promise<StoredWorkItemOrder[]>;
   // Makes it an Epic, in one transaction: the kind's own row goes, an Epic's
   // is written, the kind, the text and the projects change, the number stays.
   // Under the version check; refused with `WorkItemHasLinksError` when it has

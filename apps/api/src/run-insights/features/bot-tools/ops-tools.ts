@@ -74,6 +74,7 @@ import { getFrozenSettings } from '../../../platform/core/ports/FrozenSettings.p
 import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { settingsRead } from '../../../platform/core/settings/settings-read.js';
 import { catalogTool, rowOf } from '../../../platform/features/mcp/catalog-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type SystemActor, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import type { Agent } from '../../../shared/core/domain/types.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
@@ -815,7 +816,7 @@ function deployment(
 
 type Runner = (system: OpsSystem, args: never) => Promise<unknown>;
 // A read every caller may make (its row is `callers: 'any'`).
-type ReadRunner = (caller: ToolCaller, args: never) => Promise<unknown>;
+type ReadRunner = (caller: ToolCaller, args: never, viewer: Viewer) => Promise<unknown>;
 
 const TOOLS: Record<
   Exclude<OpsToolName, OperatorToolName>,

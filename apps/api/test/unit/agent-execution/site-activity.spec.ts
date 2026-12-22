@@ -12,6 +12,7 @@ import type {
   LandedCommit,
 } from '../../../src/change-requests/core/ports/BaseMoves.port.js';
 import { WorkActivity } from '../../../src/product/core/activity/work-activity.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const OPENER = 'site|ada';
 const NOW = new Date('2026-12-18T12:00:00.000Z');
@@ -98,6 +99,7 @@ function world(read?: (window: { since: string; until?: string }) => Promise<Sit
           { customerId: 'customer-1', productId: 'product-1', projectIds: null },
           'me',
           window,
+          EVERYONE,
         )
       );
     },

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CrStatus, EndedPredecessor, PredecessorRef, WorkItemStatus } from '@rogo/api-schemas';
 import type { ChangeRequestSummary } from '../../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type { ChangeRequestFacts, WorkItemFacts } from '../../agent-interface/facts.js';
 import type { Names } from '../../agent-interface/reads.js';
 import { blockedOf, namesWanted, readyOf, staleOf } from '../../agent-interface/work-status.js';
@@ -90,16 +91,29 @@ export class FakeWorkStatus implements WorkStatus {
     this.items.get(workItemId)?.after.push(afterId);
   }
 
-  blocked(customerId: string, workItemIds?: readonly string[]): Promise<BlockedFacts> {
+  blocked(
+    customerId: string,
+    _viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<BlockedFacts> {
     const items = this.factsOf(customerId, workItemIds);
     return Promise.resolve(blockedOf(items, this.namesOf(customerId, items)));
   }
 
-  stale(customerId: string, days: number, workItemIds?: readonly string[]): Promise<StaleFacts> {
+  stale(
+    customerId: string,
+    days: number,
+    _viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<StaleFacts> {
     return Promise.resolve(staleOf(this.factsOf(customerId, workItemIds), days, this.now()));
   }
 
-  readyToClose(customerId: string, workItemIds?: readonly string[]): Promise<ReadyFacts> {
+  readyToClose(
+    customerId: string,
+    _viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<ReadyFacts> {
     return Promise.resolve(readyOf(this.factsOf(customerId, workItemIds)));
   }
 

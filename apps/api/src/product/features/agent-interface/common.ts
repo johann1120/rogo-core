@@ -4,6 +4,7 @@ import { registerApprovalExecutor } from '../../../platform/core/agent-approvals
 import type { CatalogTool } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
 import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getProductReceipts } from '../../core/ports/ProductReceipts.port.js';
@@ -78,11 +79,11 @@ function undoIntent(caller: ToolCaller, name: string, args: unknown) {
 export function act<S extends ZodObject>(
   name: string,
   input: S,
-  run: (caller: ToolCaller, args: z.infer<S>) => Promise<unknown>,
+  run: (caller: ToolCaller, args: z.infer<S>, viewer: Viewer) => Promise<unknown>,
   subjectOf: (args: z.infer<S>) => ApprovalSubject,
   alone = false,
   replayReceipt?: string,
-  inverse?: (caller: ToolCaller, args: unknown) => Promise<unknown>,
+  inverse?: (caller: ToolCaller, args: unknown, viewer: Viewer) => Promise<unknown>,
 ): { tool: CatalogTool; register: () => void } {
   const handle = personCardAct<S>({
     name,
@@ -97,7 +98,7 @@ export function act<S extends ZodObject>(
               await getProductReceipts().remember(intent, { tool: name });
             });
           },
-          replayUndo: (caller, args) =>
+          replayUndo: (caller, args, viewer) =>
             productReply(async () => {
               const intent = undoIntent(caller, name, args);
               const { opId } = undoScopeSchema.parse(args);
@@ -109,7 +110,7 @@ export function act<S extends ZodObject>(
               // The immutable intent verifies tool, normalized args, actor and customer. The actual
               // service then verifies its own command/payload receipt before replaying any result.
               await getProductReceipts().remember(intent, authorized.answer);
-              return { output: await run(caller, args) };
+              return { output: await run(caller, args, viewer) };
             }),
         }),
     ...(alone
@@ -120,7 +121,7 @@ export function act<S extends ZodObject>(
           },
         }
       : {}),
-    run: (caller, args) => productReply(() => run(caller, args)),
+    run: (caller, args, viewer) => productReply(() => run(caller, args, viewer)),
     subjectOf: (_caller, args) => Promise.resolve(subjectOf(args)),
     describe: () => name.replaceAll('_', ' '),
   });

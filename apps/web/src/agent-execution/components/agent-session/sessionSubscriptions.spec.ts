@@ -9,6 +9,7 @@ import type { SessionEvent } from '@rogo/api-schemas';
 import type { Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { REJOIN_DELAYS_MS, ROOM_REFUSED } from '@/shared/lib/roomRefusal';
 import {
   JOIN_ACK_TIMEOUT_MS,
   JoinRefusedError,
@@ -298,5 +299,78 @@ describe('subscribeSession — ready', () => {
     expect(late.ready).toBe(1);
     expect(late.connection).toEqual([true]);
     expect(socket.named(SESSION_JOIN, 'k1')).toHaveLength(1);
+  });
+});
+
+function refuse(key: string, reason = 'denied'): void {
+  socket.fire(ROOM_REFUSED, { room: `agent-session:${key}`, kind: 'agent-session', reason });
+}
+
+describe('subscribeSession — a room the server refused', () => {
+  it('leaves ready, joins again from where it was, and catches up on the ok ack', async () => {
+    const s = subscriber();
+    const sub = follow(socket, 'k1', s);
+    socket.ack('k1');
+    s.seq = 7;
+    refuse('k1', 'unavailable');
+    expect(socket.named(SESSION_JOIN, 'k1').at(-1)).toEqual({ ticketId: 'k1', lastSeq: 7 });
+    let sent = false;
+    void sub.steer({ kind: 'interrupt' }).then(() => {
+      sent = true;
+    });
+    await settle();
+    expect(sent).toBe(false);
+    socket.ack('k1');
+    await settle();
+    expect(sent).toBe(true);
+    expect(s.ready).toBe(2);
+  });
+
+  it('a denied re-join is tried again a bounded number of times, then left', () => {
+    vi.useFakeTimers();
+    const s = subscriber();
+    follow(socket, 'k1', s);
+    socket.ack('k1');
+    refuse('k1');
+    const joins = (): number => socket.named(SESSION_JOIN, 'k1').length;
+    expect(joins()).toBe(2);
+    for (const delay of REJOIN_DELAYS_MS) {
+      const before = joins();
+      socket.ack('k1', { ok: false, reason: 'unknown session' });
+      vi.advanceTimersByTime(delay - 1);
+      expect(joins()).toBe(before);
+      vi.advanceTimersByTime(1);
+      expect(joins()).toBe(before + 1);
+    }
+    const last = joins();
+    socket.ack('k1', { ok: false, reason: 'unknown session' });
+    vi.advanceTimersByTime(60_000);
+    expect(joins()).toBe(last);
+  });
+
+  it('a re-join that gets in starts the count over', () => {
+    vi.useFakeTimers();
+    follow(socket, 'k1', subscriber());
+    socket.ack('k1');
+    refuse('k1');
+    socket.ack('k1', { ok: false, reason: 'unknown session' });
+    vi.advanceTimersByTime(REJOIN_DELAYS_MS[0] ?? 0);
+    socket.ack('k1');
+    refuse('k1');
+    socket.ack('k1', { ok: false, reason: 'unknown session' });
+    const before = socket.named(SESSION_JOIN, 'k1').length;
+    vi.advanceTimersByTime(REJOIN_DELAYS_MS[0] ?? 0);
+    expect(socket.named(SESSION_JOIN, 'k1').length).toBe(before + 1);
+  });
+
+  it('ignores a refusal of a room it does not hold, and a refused first join is not retried', () => {
+    vi.useFakeTimers();
+    const s = subscriber();
+    follow(socket, 'k1', s);
+    socket.ack('k1', { ok: false, reason: 'unknown session' });
+    refuse('k2');
+    socket.fire(ROOM_REFUSED, { room: 'cr:k1', kind: 'cr', reason: 'denied' });
+    vi.advanceTimersByTime(60_000);
+    expect(socket.named(SESSION_JOIN)).toEqual([{ ticketId: 'k1' }]);
   });
 });

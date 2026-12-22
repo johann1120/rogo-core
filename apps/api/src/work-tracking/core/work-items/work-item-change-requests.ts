@@ -1,4 +1,4 @@
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Carried } from '../domain/carried.js';
 import { carriedFor } from './carried.js';
 // A work item's change requests (_plans/initiatives-and-epics/detailed-design-stage2.md,
@@ -86,8 +86,11 @@ function planOf(stored: StoredPlan): EpicPlanRecord {
 
 // The Dashboard is told of a link made or removed through the port (stage 3,
 // 6b). The port's writes name no customer, so the CR's work item names it.
-async function ownerOf(changeRequestId: string): Promise<LinkedWorkItem | undefined> {
-  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId]);
+async function ownerOf(
+  changeRequestId: string,
+  viewer: Viewer,
+): Promise<LinkedWorkItem | undefined> {
+  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId], viewer);
   return owners.get(changeRequestId);
 }
 
@@ -96,27 +99,33 @@ async function signal(owner: LinkedWorkItem | undefined): Promise<void> {
 }
 
 export class WorkItemChangeRequestsService implements WorkItemChangeRequests {
-  async carried(changeRequestId: string, repositoryId: string): Promise<Carried> {
-    return carriedFor(changeRequestId, repositoryId, await chainFacts([changeRequestId]));
+  async carried(changeRequestId: string, repositoryId: string, viewer: Viewer): Promise<Carried> {
+    return carriedFor(
+      changeRequestId,
+      repositoryId,
+      await chainFacts([changeRequestId], viewer),
+      viewer,
+    );
   }
 
   async link(
     workItemId: string,
     input: LinkChangeRequestInput,
+    viewer: Viewer,
   ): Promise<WorkItemChangeRequestLink> {
-    const link = await getWorkItemStore().link(workItemId, input);
+    const link = await getWorkItemStore().link(workItemId, input, viewer);
     logWorkItem(
       workItemId,
       'work_item.linked',
       { source: link.source.feature },
       { changeRequestId: link.changeRequestId },
     );
-    await signal(await ownerOf(link.changeRequestId));
+    await signal(await ownerOf(link.changeRequestId, viewer));
     return linkOf(link);
   }
 
-  async ofWorkItem(workItemId: string): Promise<WorkItemChangeRequestLink[]> {
-    const links = await getWorkItemStore().linksOf([workItemId]);
+  async ofWorkItem(workItemId: string, viewer: Viewer): Promise<WorkItemChangeRequestLink[]> {
+    const links = await getWorkItemStore().linksOf([workItemId], viewer);
     return links.map((link) => linkOf(link));
   }
 
@@ -141,32 +150,38 @@ export class WorkItemChangeRequestsService implements WorkItemChangeRequests {
   }
 
   // Its work item is read before the link goes.
-  async unlink(workItemId: string, changeRequestId: string): Promise<void> {
-    const owner = await ownerOf(changeRequestId);
+  async unlink(workItemId: string, changeRequestId: string, viewer: Viewer): Promise<void> {
+    const owner = await ownerOf(changeRequestId, viewer);
     await getWorkItemStore().unlink(workItemId, changeRequestId);
     logWorkItem(workItemId, 'work_item.unlinked', {}, { changeRequestId });
     await signal(owner);
   }
 
-  async workItemsOf(changeRequestIds: readonly string[]): Promise<Map<string, LinkedWorkItem>> {
-    const owners = await getWorkItemStore().workItemsOfChangeRequests(changeRequestIds);
-    if (currentPlaces())
-      for (const id of changeRequestIds) if (!owners.has(id)) await requireReadableChain(id);
+  async workItemsOf(
+    changeRequestIds: readonly string[],
+    viewer: Viewer,
+  ): Promise<Map<string, LinkedWorkItem>> {
+    const owners = await getWorkItemStore().workItemsOfChangeRequests(changeRequestIds, viewer);
+    if (viewer.restrictedTo())
+      for (const id of changeRequestIds)
+        if (!owners.has(id)) await requireReadableChain(id, viewer);
     return owners;
   }
 
   startLinked(
     changeRequestId: string,
     options: StartLinkedOptions,
+    viewer: Viewer,
   ): Promise<{ workflowId: string; correlationId: string }> {
-    return startLinked(changeRequestId, options);
+    return startLinked(changeRequestId, options, viewer);
   }
 
   async restateLink(
     changeRequestId: string,
     restated: { covers: DoneWhenRef[]; after: string[]; planVersion: number },
+    viewer: Viewer,
   ): Promise<void> {
-    const owner = await ownerOf(changeRequestId);
+    const owner = await ownerOf(changeRequestId, viewer);
     if (owner === undefined) {
       throw new WorkItemLinkRefusedError('NOT_LINKED', 'The change request has no work item.');
     }
@@ -179,10 +194,13 @@ export class WorkItemChangeRequestsService implements WorkItemChangeRequests {
 
 // The summaries of these CRs in one read; none asked, none read. A CR that no
 // longer exists is left out.
-export async function summariesOf(ids: readonly string[]): Promise<ChangeRequestSummary[]> {
+export async function summariesOf(
+  ids: readonly string[],
+  viewer: Viewer,
+): Promise<ChangeRequestSummary[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
-  return getChangeRequestGateway().summaries(unique);
+  return getChangeRequestGateway().summaries(unique, viewer);
 }
 
 export interface LinkedChangeRequest {
@@ -198,12 +216,18 @@ export interface LinkedChangeRequestWithReadiness extends LinkedChangeRequest {
 
 // The links whose CR still exists, with its summary, in the work item's
 // order; and the CR ids of those whose CR is gone.
-export async function liveChangeRequests(links: readonly StoredLink[]): Promise<{
+export async function liveChangeRequests(
+  links: readonly StoredLink[],
+  viewer: Viewer,
+): Promise<{
   linked: LinkedChangeRequest[];
   live: ChangeRequestSummary[];
   dangling: string[];
 }> {
-  const summaries = await summariesOf(links.map((link) => link.changeRequestId));
+  const summaries = await summariesOf(
+    links.map((link) => link.changeRequestId),
+    viewer,
+  );
   const byId = new Map(summaries.map((s) => [s.id, s]));
   const linked = links.flatMap((link) => {
     const summary = byId.get(link.changeRequestId);
@@ -260,16 +284,17 @@ export function isReadyToClose(
 export async function changeRequestsOf(
   customerId: string,
   id: string,
+  viewer: Viewer,
 ): Promise<ChangeRequestsOfWorkItem> {
   const store = getWorkItemStore();
-  const workItem = await store.findById(customerId, id);
+  const workItem = await store.findById(customerId, id, viewer);
   if (workItem === null) throw new WorkItemNotFoundError(id);
-  const links = await store.linksOf([id]);
+  const links = await store.linksOf([id], viewer);
   const lines = doneWhenLines(workItem);
   // What a CR comes after may be in any work item (stage 4, 7a): the chain's reads, its own
   // CRs' summaries among them, in one read of the CR workflow.
   const ids = links.map((link) => link.changeRequestId);
-  const facts = await chainFacts(ids, ids);
+  const facts = await chainFacts(ids, viewer, ids);
   const linked = links.flatMap((link) => {
     const summary = facts.summaries.get(link.changeRequestId);
     const visible = facts.links.get(link.changeRequestId);
@@ -307,23 +332,27 @@ export async function linkByHand(
   customerId: string,
   id: string,
   hand: HandLink,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<ChangeRequestsOfWorkItem> {
   const store = getWorkItemStore();
-  const workItem = await store.findById(customerId, id);
+  const workItem = await store.findById(customerId, id, viewer);
   if (workItem === null) throw new WorkItemNotFoundError(id);
   const rules = kindRules(workItem.kind);
   if (rules.changeRequests === 'none') throw takesNoChangeRequests(workItem.kind);
-  const links = await store.linksOf([id]);
+  const links = await store.linksOf([id], viewer);
   // The CR and the work item's own, in one read.
-  const summaries = await summariesOf([
-    hand.changeRequestId,
-    ...links.map((link) => link.changeRequestId),
-  ]);
+  const summaries = await summariesOf(
+    [hand.changeRequestId, ...links.map((link) => link.changeRequestId)],
+    viewer,
+  );
   const cr = summaries.find((s) => s.id === hand.changeRequestId);
   if (cr === undefined) throw new ChangeRequestNotFoundError(hand.changeRequestId);
 
-  const repositories = await getOrgDirectory().repositories(workItem.projectIds, currentPlaces());
+  const repositories = await getOrgDirectory().repositories(
+    workItem.projectIds,
+    viewer.restrictedTo(),
+  );
   if (!repositories.some((repository) => repository.id === cr.repositoryId)) {
     throw new HandLinkRefusedError(
       'OUTSIDE_ITS_REPOSITORIES',
@@ -368,6 +397,7 @@ export async function linkByHand(
       after,
       source: MANUAL_SOURCE,
     },
+    viewer,
     { expectedUpdatedAt: hand.expectedUpdatedAt, placeInPlan: true },
   );
   auditAgentAct(audit, { kind: 'work_item', id, changeRequestId: cr.id });
@@ -378,22 +408,23 @@ export async function linkByHand(
     { changeRequestId: cr.id },
   );
   await signalWorkItem(customerId, id);
-  return changeRequestsOf(customerId, id);
+  return changeRequestsOf(customerId, id, viewer);
 }
 
 export async function unlinkByHand(
   customerId: string,
   id: string,
   changeRequestId: string,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<ChangeRequestsOfWorkItem> {
   const store = getWorkItemStore();
-  if ((await store.findById(customerId, id)) === null) throw new WorkItemNotFoundError(id);
+  if ((await store.findById(customerId, id, viewer)) === null) throw new WorkItemNotFoundError(id);
   await store.unlink(id, changeRequestId);
   auditAgentAct(audit, { kind: 'work_item', id, changeRequestId });
   logWorkItem(id, 'work_item.unlinked', {}, { changeRequestId });
   await signalWorkItem(customerId, id);
-  return changeRequestsOf(customerId, id);
+  return changeRequestsOf(customerId, id, viewer);
 }
 
 export interface LinkableChangeRequest {
@@ -409,22 +440,29 @@ export async function searchLinkable(
   customerId: string,
   id: string,
   q: string,
+  viewer: Viewer,
   scope: 'work_item' | 'customer' = 'work_item',
 ): Promise<LinkableChangeRequest[]> {
-  const workItem = await getWorkItemStore().findById(customerId, id);
+  const workItem = await getWorkItemStore().findById(customerId, id, viewer);
   if (workItem === null) throw new WorkItemNotFoundError(id);
   // What it may come after is any change request of the customer (stage 4, 7a).
   const repositories =
     scope === 'customer'
-      ? await getOrgDirectory().repositoriesOfCustomer(customerId, currentPlaces())
-      : await getOrgDirectory().repositories(workItem.projectIds, currentPlaces());
+      ? await getOrgDirectory().repositoriesOfCustomer(customerId, viewer.restrictedTo())
+      : await getOrgDirectory().repositories(workItem.projectIds, viewer.restrictedTo());
   if (repositories.length === 0) return [];
-  const found = await getChangeRequestGateway().search({
-    repositoryIds: repositories.map((repository) => repository.id),
-    q,
-    limit: SEARCH_LIMIT,
-  });
-  const owners = await getWorkItemStore().workItemsOfChangeRequests(found.map((s) => s.id));
+  const found = await getChangeRequestGateway().search(
+    {
+      repositoryIds: repositories.map((repository) => repository.id),
+      q,
+      limit: SEARCH_LIMIT,
+    },
+    viewer,
+  );
+  const owners = await getWorkItemStore().workItemsOfChangeRequests(
+    found.map((s) => s.id),
+    viewer,
+  );
   return found.map((summary) => ({ summary, workItem: owners.get(summary.id) ?? null }));
 }
 
@@ -434,6 +472,7 @@ export async function searchLinkable(
 // page names it, the Change requests tab one page of them at a time.
 export async function workItemsOfChangeRequests(
   changeRequestIds: readonly string[],
+  viewer: Viewer,
 ): Promise<Map<string, LinkedWorkItem>> {
-  return getWorkItemStore().workItemsOfChangeRequests([...new Set(changeRequestIds)]);
+  return getWorkItemStore().workItemsOfChangeRequests([...new Set(changeRequestIds)], viewer);
 }

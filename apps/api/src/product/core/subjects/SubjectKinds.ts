@@ -1,6 +1,6 @@
 import type { ProductSubjectRef, SubjectKind } from '@rogo/api-schemas';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { IAreaStore } from '../ports/AreaStore.port.js';
 import type { IIdeaStore } from '../ports/IdeaStore.port.js';
 
@@ -15,7 +15,7 @@ export interface SubjectKindRules {
   attachmentOwnerKind: SubjectKind;
   askStart: SubjectKind;
   owned: boolean;
-  resolve(customerId: string, id: string): Promise<ProductSubject | null>;
+  resolve(customerId: string, id: string, viewer: Viewer): Promise<ProductSubject | null>;
 }
 export function subjectKinds(deps: {
   org: IOrgDirectory;
@@ -27,8 +27,8 @@ export function subjectKinds(deps: {
       attachmentOwnerKind: 'product',
       askStart: 'product',
       owned: false,
-      resolve: async (customerId, id) => {
-        const products = await deps.org.products(customerId, currentPlaces());
+      resolve: async (customerId, id, viewer: Viewer) => {
+        const products = await deps.org.products(customerId, viewer.restrictedTo());
         const product = products.find((p) => p.id === id);
         return product === undefined
           ? null
@@ -46,8 +46,8 @@ export function subjectKinds(deps: {
       attachmentOwnerKind: 'project',
       askStart: 'project',
       owned: false,
-      resolve: async (customerId, id) => {
-        for (const product of await deps.org.products(customerId, currentPlaces())) {
+      resolve: async (customerId, id, viewer: Viewer) => {
+        for (const product of await deps.org.products(customerId, viewer.restrictedTo())) {
           const project = product.projects.find((p) => p.id === id);
           if (project !== undefined)
             return {

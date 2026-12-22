@@ -29,6 +29,7 @@ import type {
   RunningActivity,
 } from '../../../change-requests/core/ports/FinishedActivities.port.js';
 import type { ChangedAreas } from '../../../change-requests/core/ports/PipelineView.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   ProgressPart,
   ProgressRequest,
@@ -50,7 +51,7 @@ export interface InFlightSnapshot {
 }
 
 export interface ProductProgressDeps {
-  inFlight: (customerId: string) => Promise<InFlightSnapshot>;
+  inFlight: (customerId: string, viewer: Viewer) => Promise<InFlightSnapshot>;
   finished: () => FinishedActivities;
   releases: () => CustomerReleaseAnswers;
   changedAreas: (changeRequestIds: string[]) => Promise<Map<string, ChangedAreas>>;
@@ -421,8 +422,8 @@ export class ProductProgress implements RequestProgress {
     return STATIONS.map((station) => ({ id: station.id, name: station.label }));
   }
 
-  private async live(customerId: string): Promise<Live | null> {
-    return this.deps.inFlight(customerId).then(
+  private async live(customerId: string, viewer: Viewer): Promise<Live | null> {
+    return this.deps.inFlight(customerId, viewer).then(
       (snapshot) => liveOf(snapshot),
       (error: unknown) => {
         this.deps.warn?.('product_progress.in_flight_unavailable', { err: error, customerId });
@@ -587,13 +588,14 @@ export class ProductProgress implements RequestProgress {
   async statusOf(
     customerId: string,
     requests: readonly ProgressRequest[],
+    viewer: Viewer,
   ): Promise<Map<string, SiteStatus>> {
     const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
     const inputs = requests.flatMap((request) => members(request));
     const open = inputs.filter(
       (request) => request.state !== 'done' && request.state !== 'canceled',
     );
-    const live = open.length > 0 ? await this.live(customerId) : null;
+    const live = open.length > 0 ? await this.live(customerId, viewer) : null;
     if (live !== null) await this.startable(customerId, live, open);
     const absent = open.flatMap((request) =>
       request.changeRequestIds.filter((id) => !live?.items.has(id)),
@@ -651,13 +653,14 @@ export class ProductProgress implements RequestProgress {
   async functionalAreasOf(
     customerId: string,
     requests: readonly ProgressRequest[],
+    viewer: Viewer,
   ): Promise<Map<string, RequestFunctionalArea[]>> {
     const idsOf = (request: ProgressRequest) =>
       members(request).flatMap((part) => part.changeRequestIds);
     const all = [...new Set(requests.flatMap((request) => idsOf(request)))];
     if (all.length === 0) return new Map(requests.map((request) => [request.id, []]));
     const [live, projects] = await Promise.all([
-      this.live(customerId),
+      this.live(customerId, viewer),
       this.projectsOf(customerId),
     ]);
     const changed = await this.changed(all.filter((id) => !live?.items.has(id)));
@@ -685,7 +688,11 @@ export class ProductProgress implements RequestProgress {
     );
   }
 
-  async workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow> {
+  async workflowOf(
+    customerId: string,
+    request: ProgressRequest,
+    viewer: Viewer,
+  ): Promise<SiteWorkflow> {
     const computedAt = (this.deps.now?.() ?? new Date()).toISOString();
     const parts = members(request);
     const ids = parts.flatMap((part) => part.changeRequestIds);
@@ -693,7 +700,7 @@ export class ProductProgress implements RequestProgress {
       parts.flatMap((part) => part.changeRequestIds.map((id) => [id, part] as const)),
     );
     const [live, histories, releases] = await Promise.all([
-      this.live(customerId),
+      this.live(customerId, viewer),
       this.histories(ids),
       this.releases(ids),
     ]);

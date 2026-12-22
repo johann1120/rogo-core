@@ -17,7 +17,8 @@ import type { ActPreview } from '@rogo/api-schemas';
 
 import type { ZodRawShape } from 'zod';
 
-import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
+import type { SystemActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 
 export const TOOLSET_IDS = ['rogo-cr', 'rogo-work', 'rogo', 'rogo-ops', 'product'] as const;
 export type ToolsetId = (typeof TOOLSET_IDS)[number];
@@ -74,22 +75,36 @@ export interface CatalogAct {
   // Only explicitly reversible acts may run without a conversation card.
   readonly reversible?: boolean;
   // Explicit Undo of a verified stored inverse, never exposed as a model tool.
-  undo?(caller: ToolCaller, args: unknown): Promise<unknown>;
+  undo?(caller: ToolCaller, args: unknown, viewer: Viewer): Promise<unknown>;
   // Only a fully receipted inverse may be replayed without resolving its now-deleted subject.
   // The base supplies a verified stored inverse and checks current customer-scoped tool grants.
-  replayUndo?(caller: ToolCaller, args: unknown): Promise<{ output: unknown } | null>;
+  replayUndo?(
+    caller: ToolCaller,
+    args: unknown,
+    viewer: Viewer,
+  ): Promise<{ output: unknown } | null>;
   personOnly?(caller: ToolCaller, args: unknown): Promise<boolean>;
   // What the policy would say of this call; nothing is filed or done.
-  decide(caller: ToolCaller, args: unknown): Promise<CatalogActVerdict>;
+  decide(caller: ToolCaller, args: unknown, viewer: Viewer): Promise<CatalogActVerdict>;
   // Files the call as an approval request, whatever the policy says — after the same call-time
   // checks `run` makes, so a call the HTTP interface would refuse files nothing — and answers the
   // request. Nothing acts until a person approves it. A System, or a person through a conversation
   // (11, A2) or their own editor (14).
-  request(caller: ToolCaller, args: unknown): Promise<CatalogActRequested>;
+  request(caller: ToolCaller, args: unknown, viewer: Viewer): Promise<CatalogActRequested>;
   // The person's own editor, after the client's confirmation: file the same request and approve
   // it as that person at once, through the existing executor with decision `approval`.
   // Every other caller is refused. Conversations continue to use their approval card.
-  perform(caller: ToolCaller, args: unknown): Promise<unknown>;
+  perform(caller: ToolCaller, args: unknown, viewer: Viewer): Promise<unknown>;
+}
+
+export interface ToolCall {
+  readonly viewer: Viewer;
+  readonly signal?: AbortSignal;
+}
+
+export function systemCall(system: SystemActor, signal?: AbortSignal): ToolCall {
+  const viewer = Viewer.system(system.customerId);
+  return signal === undefined ? { viewer } : { viewer, signal };
 }
 
 export interface CatalogCaptureTarget {
@@ -100,7 +115,9 @@ export interface CatalogCaptureTarget {
 }
 export interface CatalogTool extends ToolMeta {
   readonly siteOnly?: boolean;
-  readonly capture?: { destinations(customerId: string): Promise<readonly CatalogCaptureTarget[]> };
+  readonly capture?: {
+    destinations(customerId: string, viewer: Viewer): Promise<readonly CatalogCaptureTarget[]>;
+  };
   readonly name: string;
   // The HTTP MCP's description, which a conversation shows the model too.
   readonly description: string;
@@ -112,9 +129,9 @@ export interface CatalogTool extends ToolMeta {
   readonly looseInput?: boolean;
   // Parses `args` and runs the row. A System-only row refuses every personal caller. Shared card
   // acts use `act`; card-less acts run here for an editor only. `editorOnly` reads refuse a
-  // conversation too. Systems retain the row's existing runner. `signal` is the MCP call's abort
-  // signal, passed on to the row's runner; only a tool that waits reads it.
-  run(caller: ToolCaller, args: unknown, signal?: AbortSignal): Promise<unknown>;
+  // conversation too. Systems retain the row's existing runner. `call` carries who the result is
+  // read for (`viewer`) and the MCP call's abort signal, which only a tool that waits reads.
+  run(caller: ToolCaller, args: unknown, call: ToolCall): Promise<unknown>;
   // Present on every act tool built on the shared act mechanism.
   readonly act?: CatalogAct;
 }

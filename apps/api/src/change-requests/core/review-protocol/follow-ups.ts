@@ -19,6 +19,7 @@
 
 import { REVIEW_FOLLOW_UPS_SYSTEM_ID, REVIEW_FOLLOW_UPS_SYSTEM_NAME } from '@rogo/api-schemas';
 import { oneLine } from '@rogo/api-schemas/primitives';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor } from '../../../shared/core/domain/actor.js';
 import type { WorkItemProposals } from '../../../work-tracking/core/ports/WorkItemProposals.port.js';
 import type { IReviewFollowUps, ReviewFollowUp } from '../ports/ReviewFollowUps.port.js';
@@ -29,6 +30,8 @@ import {
   type FollowUpSummary,
   followUpSummaryPrompt,
 } from './follow-up-summary.js';
+
+const ROGO = Viewer.rogo('a review files the follow-ups it found');
 
 // The built-in System review follow-ups are proposed as (`prisma/seed.ts`), shared with the web's
 // proposal detail, which folds its findings.
@@ -152,7 +155,7 @@ interface DraftText {
 export interface WorkItemReviewFollowUpsDeps {
   proposals: Pick<WorkItemProposals, 'propose'>;
   // The customer a change request belongs to; null when it is not known.
-  customerOf(changeRequestId: string): Promise<string | null>;
+  customerOf(changeRequestId: string, viewer: Viewer): Promise<string | null>;
   // Reads the summary's model use once for a batch under `signal`, and answers how to ask it.
   summariser(signal: AbortSignal): Promise<Summarise>;
   info(fields: Record<string, unknown>, message: string): void;
@@ -321,7 +324,7 @@ export class WorkItemReviewFollowUps implements IReviewFollowUps {
   }
 
   private async fileOne(followUp: ReviewFollowUp, draft: DraftText): Promise<void> {
-    const customerId = await this.deps.customerOf(followUp.changeRequestId);
+    const customerId = await this.deps.customerOf(followUp.changeRequestId, ROGO);
     if (customerId === null) {
       throw new Error(`change request ${followUp.changeRequestId} has no customer`);
     }
@@ -331,26 +334,30 @@ export class WorkItemReviewFollowUps implements IReviewFollowUps {
       name: REVIEW_FOLLOW_UPS_SYSTEM_NAME,
       customerId,
     };
-    await this.deps.proposals.propose(system, {
-      kind: 'tech_debt',
-      key: followUpKey(followUp),
-      changeRequestId: followUp.changeRequestId,
-      proposedBy: followUp.raisedBy.slice(0, 120),
-      rationale:
-        followUp.origin === 'person_override'
-          ? `From a person's override: ${followUp.raisedBy} raised this finding and the person accepted the work as it stands. Accept it to file it as Tech debt, or decline it.`
-          : `${followUp.raisedBy} raised this in review as real but outside the change request's ` +
-            'scope, so it did not block the change. Accept it to file it as Tech debt, or decline it.',
-      draft: {
-        title: draft.title,
-        description: draft.description,
-        // A Tech debt item says what carrying it costs (`kinds.ts`, required). A reviewer judging
-        // a change does not measure that; the proposal says so, for the person who accepts it.
-        cost: `Not assessed in review: ${followUp.raisedBy} judged it outside the change. Say what carrying it costs when you accept it.`,
-        ...(followUp.toHold !== null && { proposedFix: followUp.toHold }),
-        ...(followUp.anchor !== null && { foundIn: followUp.anchor.slice(0, 255) }),
+    await this.deps.proposals.propose(
+      system,
+      {
+        kind: 'tech_debt',
+        key: followUpKey(followUp),
+        changeRequestId: followUp.changeRequestId,
+        proposedBy: followUp.raisedBy.slice(0, 120),
+        rationale:
+          followUp.origin === 'person_override'
+            ? `From a person's override: ${followUp.raisedBy} raised this finding and the person accepted the work as it stands. Accept it to file it as Tech debt, or decline it.`
+            : `${followUp.raisedBy} raised this in review as real but outside the change request's ` +
+              'scope, so it did not block the change. Accept it to file it as Tech debt, or decline it.',
+        draft: {
+          title: draft.title,
+          description: draft.description,
+          // A Tech debt item says what carrying it costs (`kinds.ts`, required). A reviewer judging
+          // a change does not measure that; the proposal says so, for the person who accepts it.
+          cost: `Not assessed in review: ${followUp.raisedBy} judged it outside the change. Say what carrying it costs when you accept it.`,
+          ...(followUp.toHold !== null && { proposedFix: followUp.toHold }),
+          ...(followUp.anchor !== null && { foundIn: followUp.anchor.slice(0, 255) }),
+        },
       },
-    });
+      ROGO,
+    );
   }
 }
 

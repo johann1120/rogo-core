@@ -21,6 +21,7 @@ import {
 } from '../../../platform/core/domain/settings/ask.js';
 import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { SiteSettings } from '../../../platform/core/site-settings/SiteSettings.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
@@ -123,6 +124,7 @@ export interface SiteConversationsDeps {
     conv: ConversationView,
     sub: string,
     source: { refId: string; seq: number },
+    viewer: Viewer,
   ) => Promise<unknown>;
   now?: () => Date;
 }
@@ -332,8 +334,10 @@ export class SiteConversations {
     }
   }
 
-  async current(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversation> {
-    const start = await this.deps.reads()?.startOf(place, asker.personId, { kind: CURRENT_KIND });
+  async current(asker: SiteAsker, place: SiteAskPlace, viewer: Viewer): Promise<SiteConversation> {
+    const start = await this.deps
+      .reads()
+      ?.startOf(place, asker.personId, { kind: CURRENT_KIND }, viewer);
     if (start === undefined || start === null) throw new SiteConversationRefused(404);
     const view = await this.locked(place.customerId, async () => {
       const opened = await this.deps
@@ -345,8 +349,10 @@ export class SiteConversations {
     return this.shownById(view.id, view.sessionKey, place);
   }
 
-  async next(asker: SiteAsker, place: SiteAskPlace): Promise<SiteConversation> {
-    const start = await this.deps.reads()?.startOf(place, asker.personId, { kind: CURRENT_KIND });
+  async next(asker: SiteAsker, place: SiteAskPlace, viewer: Viewer): Promise<SiteConversation> {
+    const start = await this.deps
+      .reads()
+      ?.startOf(place, asker.personId, { kind: CURRENT_KIND }, viewer);
     if (start === undefined || start === null) throw new SiteConversationRefused(404);
     const view = await this.locked(place.customerId, async () => {
       const shown = await this.deps.store().findOpen(this.currentMatch(asker, place));
@@ -364,6 +370,7 @@ export class SiteConversations {
     asker: SiteAsker,
     place: SiteAskPlace,
     subject: SiteConversationSubject,
+    viewer: Viewer,
   ): Promise<SiteConversation> {
     const current = await this.deps.store().findOpen(this.currentMatch(asker, place));
     if (current?.sessionKey) {
@@ -371,7 +378,7 @@ export class SiteConversations {
       if (conv !== null && (await this.readable(conv, asker)))
         return this.shownById(conv.id, conv.sessionKey, place);
     }
-    const start = await this.deps.reads()?.startOf(place, asker.personId, subject);
+    const start = await this.deps.reads()?.startOf(place, asker.personId, subject, viewer);
     if (start === undefined || start === null) throw new SiteConversationRefused(404);
     const view = await this.locked(place.customerId, async () => {
       const own = { kind: start.kind, subjectId: start.subjectId, siteProductId: place.productId };
@@ -447,6 +454,7 @@ export class SiteConversations {
     asker: SiteAsker,
     place: SiteAskPlace,
     viewing: readonly SiteViewing[],
+    viewer: Viewer,
   ): Promise<{ kind: 'area' | 'request'; id: string; label: string }[]> {
     const reads = this.deps.reads();
     const unique = [
@@ -454,11 +462,11 @@ export class SiteConversations {
     ];
     const out: { kind: 'area' | 'request'; id: string; label: string }[] = [];
     for (const entry of unique) {
-      const start = await reads?.startOf(place, asker.personId, entry);
+      const start = await reads?.startOf(place, asker.personId, entry, viewer);
       const label =
         start === undefined || start === null
           ? null
-          : await reads?.labelOf(place, asker.personId, entry);
+          : await reads?.labelOf(place, asker.personId, entry, viewer);
       if (label === undefined || label === null) throw new SiteConversationRefused(404);
       out.push({ kind: entry.kind, id: entry.id, label });
     }
@@ -577,9 +585,10 @@ export class SiteConversations {
       fileIds?: readonly string[] | undefined;
       priority?: 'now' | 'next' | undefined;
     },
+    viewer: Viewer,
   ): Promise<'sent' | 'duplicate'> {
     const conv = await this.owned(asker, place, id, true);
-    const viewing = await this.viewingOf(asker, place, input.viewing ?? []);
+    const viewing = await this.viewingOf(asker, place, input.viewing ?? [], viewer);
     const length = await this.replyLengthOf(asker, place);
     const replyLength = length === 'normal' ? undefined : length;
     const fileIds = [...new Set(input.fileIds)];
@@ -673,9 +682,10 @@ export class SiteConversations {
     id: string,
     proposalId: string,
     decision: 'approve' | 'reject',
+    viewer: Viewer,
   ): Promise<boolean> {
     const conv = await this.owned(asker, place, id, true);
-    const decided = await decideConversationCard(conv, asker.sub, proposalId, decision);
+    const decided = await decideConversationCard(conv, asker.sub, proposalId, decision, viewer);
     return decided.changed;
   }
 
@@ -691,12 +701,18 @@ export class SiteConversations {
     }
   }
 
-  async undo(asker: SiteAsker, place: SiteAskPlace, id: string, proposalId: string): Promise<void> {
+  async undo(
+    asker: SiteAsker,
+    place: SiteAskPlace,
+    id: string,
+    proposalId: string,
+    viewer: Viewer,
+  ): Promise<void> {
     const conv = await this.owned(asker, place, id, true);
     const refId = `${APPROVED_ACT_PREFIX}${proposalId}`;
     const act = await this.actOf(conv.sessionKey, refId);
     if (act === null) throw new SiteConversationRefused(404);
-    await this.deps.undo(conv, asker.sub, { refId, seq: act.seq });
+    await this.deps.undo(conv, asker.sub, { refId, seq: act.seq }, viewer);
   }
 
   async file(

@@ -1,13 +1,21 @@
 import type { SubjectKind } from '@rogo/api-schemas';
 import { subjectKindSchema } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { ProductError } from './errors.js';
 import type { ProductSubject, SubjectKindRules } from './SubjectKinds.js';
 
 export class SubjectService {
   constructor(readonly kinds: Record<SubjectKind, SubjectKindRules>) {}
-  async resolve(customerId: string, kind: string, id: string): Promise<ProductSubject> {
+  async resolve(
+    customerId: string,
+    kind: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<ProductSubject> {
     const parsed = subjectKindSchema.safeParse(kind);
-    const subject = parsed.success ? await this.kinds[parsed.data].resolve(customerId, id) : null;
+    const subject = parsed.success
+      ? await this.kinds[parsed.data].resolve(customerId, id, viewer)
+      : null;
     if (subject === null) throw new ProductError('NOT_FOUND', 'Subject not found');
     return subject;
   }

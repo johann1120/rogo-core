@@ -8,13 +8,13 @@ import { getOrgDirectory } from '../../organization/core/ports/OrgDirectory.port
 import { getSubjectCustomers } from '../../platform/core/ports/SubjectCustomers.port.js';
 import type { Place } from '../../shared/core/domain/permission.js';
 import { getNextActions } from '../../shared/core/next-actions/service.js';
-import { getChangeRequestGateway } from './ports/ChangeRequestGateway.port.js';
+import { getChangeRequestService } from './ports/ChangeRequestService.port.js';
 import { getStepIns } from './ports/StepIns.port.js';
 
 async function placeOfChangeRequest(changeRequestId: string): Promise<Place | null> {
-  const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
-  if (summary === undefined) return null;
-  return getOrgDirectory().placeOf('repository', summary.repositoryId);
+  const row = await getChangeRequestService().findById(changeRequestId);
+  if (row === null) return null;
+  return getOrgDirectory().placeOf('repository', row.repositoryId);
 }
 
 async function placeOfTicket(ticketId: string): Promise<Place | null> {

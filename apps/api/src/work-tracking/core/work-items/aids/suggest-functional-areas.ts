@@ -21,7 +21,7 @@ import {
   getOrgDirectory,
   type OrgRepository,
 } from '../../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { namedPathsIn } from '../../../../shared/core/domain/named-paths.js';
 import { kindRules } from '../kinds.js';
 
@@ -151,11 +151,18 @@ export function suggestionFromCodeMap(
 
 export async function suggestFunctionalAreas(
   draft: AidDraft,
+  viewer: Viewer,
   signal?: AbortSignal,
 ): Promise<SuggestedFunctionalArea[]> {
   if (draft.title.trim() === '' || draft.projectIds.length === 0) return [];
-  const repositories = await getOrgDirectory().repositories(draft.projectIds, currentPlaces());
-  const maps = await mapsOf(repositories.map((r) => r.id));
+  const repositories = await getOrgDirectory().repositories(
+    draft.projectIds,
+    viewer.restrictedTo(),
+  );
+  const maps = await mapsOf(
+    repositories.map((r) => r.id),
+    viewer,
+  );
   // What the draft already names, as it is now: a former id is the areas it
   // became, so none of those is suggested again.
   const taken = new Set(

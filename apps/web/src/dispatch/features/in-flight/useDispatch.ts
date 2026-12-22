@@ -19,11 +19,7 @@ import type { DispatchReport } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { fetchDispatchReport } from '@/dispatch/lib/dispatchClient';
-import {
-  holdInFlightRoom,
-  IN_FLIGHT_CHANGED,
-  releaseInFlightRoom,
-} from '@/dispatch/lib/inFlightClient';
+import { followInFlightRoom, IN_FLIGHT_CHANGED } from '@/dispatch/lib/inFlightClient';
 import { useBrowserApi } from '@/shared/lib/browserApi';
 import { getSocket } from '@/shared/lib/socketClient';
 
@@ -129,14 +125,15 @@ export function useDispatch({
     };
 
     // Once in the room, read again: what changed before the join reached nobody.
-    const joined = (): void => {
-      if (!disposed) markDirty();
-    };
+    const room = followInFlightRoom(socket, customerId, {
+      joined: () => {
+        if (!disposed) markDirty();
+      },
+    });
     const onConnect = (): void => {
-      socket.emit('join:in-flight', { customerId }, joined);
+      room.enter();
     };
 
-    holdInFlightRoom(socket, customerId, joined);
     socket.on('connect', onConnect);
     socket.on(IN_FLIGHT_CHANGED, markDirty);
     if (!socket.connected) socket.connect();
@@ -154,7 +151,7 @@ export function useDispatch({
       rereadRef.current = unset;
       socket.off('connect', onConnect);
       socket.off(IN_FLIGHT_CHANGED, markDirty);
-      releaseInFlightRoom(socket, customerId);
+      room.release();
     };
   }, [api, customerId]);
 

@@ -22,6 +22,7 @@ import {
   type ApprovalEffect,
   ApprovalStaleError,
 } from '../../../platform/core/agent-approvals/executors.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor } from '../../../shared/core/domain/actor.js';
 import {
   getWorkflowEngine,
@@ -36,7 +37,6 @@ import {
   type RecoveryCheck,
   type RecoveryRequest,
 } from '../../core/ports/CrRecovery.port.js';
-
 import { type ActOutcome, type ActTool, actTool, type Gathered } from './act-tools.js';
 
 type Args = CrRecoveryToolInput<'recover_cr'>;
@@ -179,7 +179,7 @@ const recoverCrTool = actTool({
 // `cannot_replay` has no `action`; otherwise the mechanism files the request.
 const recoverCr: ActTool = {
   ...recoverCrTool,
-  async run(system: SystemActor, raw: never) {
+  async run(system: SystemActor, raw: never, viewer: Viewer) {
     const args = raw as Args;
     const check = await causeOf(args.changeRequestId);
     if (check.cause === null) {
@@ -203,7 +203,7 @@ const recoverCr: ActTool = {
         { retriable: true, remediation: 'call recover_cr again with action cancel or restart' },
       );
     }
-    return recoverCrTool.run(system, raw);
+    return recoverCrTool.run(system, raw, viewer);
   },
 };
 

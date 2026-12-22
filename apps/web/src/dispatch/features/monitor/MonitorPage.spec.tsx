@@ -68,6 +68,15 @@ describe('MonitorPage', () => {
     expect(screen.getByText(/in flight · \d+ waiting on you/)).toBeTruthy();
     expect(screen.getByText(/^Updated \d+s ago$/)).toBeTruthy();
   });
+  it('names each row project in the Matrix, from its repository', () => {
+    show(inFlightView({ items: [cr({ id: uid(7001), number: 7001 })] }));
+    const row = screen
+      .getByRole('table', { name: 'Matrix' })
+      .querySelector('[data-slot="matrix-row"]');
+    expect(row?.querySelector('[data-slot="matrix-project"]')?.textContent).toBe('rogo-mvp');
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toBeTruthy();
+  });
+
   it('puts waiting work first and leaves ready work items and finished work out', () => {
     const ready = {
       type: 'work_item_ready' as const,

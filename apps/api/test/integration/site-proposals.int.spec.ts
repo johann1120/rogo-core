@@ -22,6 +22,7 @@ import {
 import { FakeWorkItemProposalStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemProposalStore.js';
 import { WorkItemProposalsService } from '../../src/work-tracking/core/work-items/proposals.js';
 import { type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(() => {
@@ -79,13 +80,17 @@ async function world(): Promise<World> {
 }
 
 async function propose(w: World, fileInProjectId: string, title = 'Keep the draft') {
-  const { proposal } = await getWorkItemProposals().propose(w.system, {
-    kind: 'bug',
-    draft: { title, description: DESCRIPTION, expected: 'Keep it.', steps: 'Open two tabs.' },
-    rationale: RATIONALE,
-    key: `monday:${randomUUID()}`,
-    fileInProjectId,
-  });
+  const { proposal } = await getWorkItemProposals().propose(
+    w.system,
+    {
+      kind: 'bug',
+      draft: { title, description: DESCRIPTION, expected: 'Keep it.', steps: 'Open two tabs.' },
+      rationale: RATIONALE,
+      key: `monday:${randomUUID()}`,
+      fileInProjectId,
+    },
+    EVERYONE,
+  );
   return proposal.id;
 }
 
@@ -348,7 +353,9 @@ describe('work proposals on the site', () => {
     await request(w.f.app).get(`${base}/work-proposals`).set(headers).expect(403);
     for (const name of ['accept', 'decline', 'file'] as const)
       expect((await act(w, id, name, {}, headers)).status).toBe(403);
-    expect((await getWorkItemProposals().get(customerId, id)).proposal.status).toBe('pending');
+    expect((await getWorkItemProposals().get(customerId, id, EVERYONE)).proposal.status).toBe(
+      'pending',
+    );
   });
 
   describe('accept: auto', () => {
@@ -373,7 +380,7 @@ describe('work proposals on the site', () => {
       const [shown] = await listed(w);
       const workItemId = shown?.workItem?.id ?? '';
       expect(await getWorkByPolicy().start(customerId, workItemId)).toBe('done');
-      expect(await getWorkItemChangeRequests().ofWorkItem(workItemId)).toHaveLength(1);
+      expect(await getWorkItemChangeRequests().ofWorkItem(workItemId, EVERYONE)).toHaveLength(1);
     });
 
     it('leaves a proposal made before accept turned auto, and one of another product, to a person', async () => {
@@ -386,7 +393,9 @@ describe('work proposals on the site', () => {
       expect(await getWorkByPolicy().proposalCreated(customerId, elsewhere)).toBe('manual');
       await getWorkByPolicy().sweep();
       for (const id of [before, elsewhere])
-        expect((await getWorkItemProposals().get(customerId, id)).proposal.status).toBe('pending');
+        expect((await getWorkItemProposals().get(customerId, id, EVERYONE)).proposal.status).toBe(
+          'pending',
+        );
     });
 
     it('waits for a person when the owner who turned it on no longer controls work', async () => {
@@ -395,7 +404,9 @@ describe('work proposals on the site', () => {
       for (const grant of await w.f.people.grantsFor(w.owner.id)) await w.f.people.remove(grant.id);
       const id = await propose(w, projectId);
       expect(await getWorkByPolicy().proposalCreated(customerId, id)).toBe('setter_without_access');
-      expect((await getWorkItemProposals().get(customerId, id)).proposal.status).toBe('pending');
+      expect((await getWorkItemProposals().get(customerId, id, EVERYONE)).proposal.status).toBe(
+        'pending',
+      );
     });
   });
 });

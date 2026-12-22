@@ -27,6 +27,7 @@ import { siteCallerOf } from '../../../platform/features/middleware/site-caller.
 import { sitePlaceOf } from '../../../platform/features/middleware/site-decision.js';
 import { SiteError } from '../../../platform/features/middleware/site-errors.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getSiteQuestions } from '../../core/site/site-questions.js';
 import { getSiteWrites, type SiteWriter } from '../../core/site/site-writes.js';
 import { siteWrite } from './site-write-errors.js';
@@ -54,7 +55,7 @@ siteWritesRouter.patch(
     const id = idOf(req);
     const body = req.body as SiteEditRequestBody;
     const data = await siteWrite(() =>
-      getSiteWrites().editRequest(sitePlaceOf(req), writerOf(req), id, body),
+      getSiteWrites().editRequest(sitePlaceOf(req), writerOf(req), id, body, viewerOf(res)),
     );
     res.json({ data });
   },
@@ -66,7 +67,7 @@ siteWritesRouter.post(
   async (req, res) => {
     const body = req.body as SiteCreateRequestBody;
     const data = await siteWrite(() =>
-      getSiteWrites().createRequest(sitePlaceOf(req), writerOf(req), body),
+      getSiteWrites().createRequest(sitePlaceOf(req), writerOf(req), body, viewerOf(res)),
     );
     res.status(201).json({ data });
   },
@@ -79,7 +80,7 @@ siteWritesRouter.post(
     const body = req.body as SiteAddNoteBody;
     const id = idOf(req);
     const data = await siteWrite(() =>
-      getSiteWrites().addNote(sitePlaceOf(req), writerOf(req), id, body),
+      getSiteWrites().addNote(sitePlaceOf(req), writerOf(req), id, body, viewerOf(res)),
     );
     res.status(201).json({ data });
   },
@@ -105,11 +106,17 @@ siteWritesRouter.post(
     const id = idOf(req);
     const content = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const data = await siteWrite(() =>
-      getSiteWrites().addFile(sitePlaceOf(req), writerOf(req), id, {
-        filename: name,
-        contentType,
-        content,
-      }),
+      getSiteWrites().addFile(
+        sitePlaceOf(req),
+        writerOf(req),
+        id,
+        {
+          filename: name,
+          contentType,
+          content,
+        },
+        viewerOf(res),
+      ),
     );
     res.status(201).json({ data });
   },
@@ -121,7 +128,9 @@ siteWritesRouter.put(
   async (req, res) => {
     const { afterId } = req.body as SiteOrderBody;
     const id = idOf(req);
-    await siteWrite(() => getSiteWrites().putAfter(sitePlaceOf(req), writerOf(req), id, afterId));
+    await siteWrite(() =>
+      getSiteWrites().putAfter(sitePlaceOf(req), writerOf(req), id, afterId, viewerOf(res)),
+    );
     res.status(204).end();
   },
 );
@@ -179,7 +188,7 @@ siteWritesRouter.put(
 
 siteWritesRouter.get(`${PLACE}/requests/:id/questions`, async (req, res) => {
   const data = await siteWrite(() =>
-    getSiteQuestions().open(sitePlaceOf(req), writerOf(req), idOf(req)),
+    getSiteQuestions().open(sitePlaceOf(req), writerOf(req), idOf(req), viewerOf(res)),
   );
   res.json({ data });
 });
@@ -190,7 +199,7 @@ siteWritesRouter.post(
   async (req, res) => {
     const body = req.body as SiteQuestionAnswersBody;
     const data = await siteWrite(() =>
-      getSiteQuestions().answer(sitePlaceOf(req), writerOf(req), idOf(req), body),
+      getSiteQuestions().answer(sitePlaceOf(req), writerOf(req), idOf(req), body, viewerOf(res)),
     );
     res.json({ data });
   },

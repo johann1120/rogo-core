@@ -4,10 +4,11 @@
 // order, refuses a cycle under the customer lock and tells the Dashboard. Product's plan filing
 // writes a plan's dependencies through it. Written again, an edge keeps one row and its new note.
 
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 
 export interface WorkItemOrders {
-  remove(customerId: string, later: string, earlier: string): Promise<void>;
+  remove(customerId: string, later: string, earlier: string, viewer: Viewer): Promise<void>;
   // `later` comes after `earlier`, with a note to the later one.
   put(
     customerId: string,
@@ -15,6 +16,7 @@ export interface WorkItemOrders {
     earlier: string,
     note: string | null,
     by: RecordedActor,
+    viewer: Viewer,
   ): Promise<void>;
 }
 

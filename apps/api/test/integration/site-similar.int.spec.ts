@@ -14,6 +14,7 @@ import { person } from '../../src/shared/core/domain/actor.js';
 import type { FakeWorkItemStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemStore.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { byText, OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -61,7 +62,7 @@ async function work(
 }
 
 async function finish(id: string, daysAgo: number) {
-  const item = await store().findById(customerId, id);
+  const item = await store().findById(customerId, id, EVERYONE);
   if (!item) throw new Error('missing item');
   await store().setStatus(
     customerId,
@@ -99,13 +100,17 @@ async function inArea(f: SiteFixture, title: string, areaId: string) {
 
 async function building(id: string) {
   const changeRequestId = randomUUID();
-  await store().link(id, {
-    changeRequestId,
-    repositoryId: randomUUID(),
-    covers: [],
-    after: [],
-    source: { feature: 'manual', id: null },
-  });
+  await store().link(
+    id,
+    {
+      changeRequestId,
+      repositoryId: randomUUID(),
+      covers: [],
+      after: [],
+      source: { feature: 'manual', id: null },
+    },
+    EVERYONE,
+  );
   const item = {
     type: 'change_request',
     id: changeRequestId,

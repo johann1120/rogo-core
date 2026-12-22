@@ -5,6 +5,7 @@ import { getPlanFilingService } from '../../../src/product/core/work/PlanFilingS
 import { getProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
 import { getWorkItemStore } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { cleanPlanFit, nativePlanFixture } from '../../_helpers/native-plan.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -18,7 +19,10 @@ const by = 'ada@example.com';
 const write = () => ({ customerId, by, opId: randomUUID() });
 const service = () => getPlanFilingService();
 const check = (planText = text) =>
-  service().check({ customerId, repositoryId, planPath: '_plans/invoice-exports.md', planText });
+  service().check(
+    { customerId, repositoryId, planPath: '_plans/invoice-exports.md', planText },
+    EVERYONE,
+  );
 beforeEach(async () => {
   h = buildTestApp();
   const fixture = await nativePlanFixture(h, by);
@@ -38,25 +42,28 @@ afterEach(() => {
   resetAllPorts();
 });
 async function existingWork(status: 'todo' | 'done' = 'todo') {
-  const item = await getProductWorkService().createAndLink({
-    customerId,
-    productId,
-    projectId,
-    areaIds: [billing],
-    opId: randomUUID(),
-    by: { kind: 'person', sub: by },
-    draft: {
+  const item = await getProductWorkService().createAndLink(
+    {
       customerId,
-      clientId,
-      projectIds: [projectId],
-      title: 'Existing export',
-      description: 'Context',
-      kind: 'request',
-      status: 'todo',
-      functionalAreas: [],
+      productId,
+      projectId,
+      areaIds: [billing],
+      opId: randomUUID(),
+      by: { kind: 'person', sub: by },
+      draft: {
+        customerId,
+        clientId,
+        projectIds: [projectId],
+        title: 'Existing export',
+        description: 'Context',
+        kind: 'request',
+        status: 'todo',
+        functionalAreas: [],
+      },
+      keepAttachmentIds: [],
     },
-    keepAttachmentIds: [],
-  });
+    EVERYONE,
+  );
   if (status === 'done')
     await getWorkItemStore().setStatus(
       customerId,
@@ -85,7 +92,7 @@ describe('Native plan context/check identity', () => {
       areaIds: [billing, child.id],
       baseVersion: link?.version ?? 0,
     });
-    const context = await service().context(customerId, repositoryId);
+    const context = await service().context(customerId, repositoryId, EVERYONE);
     expect(context).toMatchObject({
       formatVersion: 2,
       product: { id: productId },
@@ -108,7 +115,9 @@ describe('Native plan context/check identity', () => {
     ).toEqual([open.id]);
     expect(context.productWorkItems.map((row) => row.id)).not.toContain(closed.id);
     expect(context.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect((await service().context(customerId, repositoryId)).digest).toBe(context.digest);
+    expect((await service().context(customerId, repositoryId, EVERYONE)).digest).toBe(
+      context.digest,
+    );
   });
   it('reports unreadable or missing maps instead of hiding publication state', async () => {
     h.product.mapOverrides.set(repositoryId, {
@@ -117,7 +126,7 @@ describe('Native plan context/check identity', () => {
       messages: ['Branch unavailable'],
       areas: [],
     });
-    expect((await service().context(customerId, repositoryId)).codeMap).toMatchObject({
+    expect((await service().context(customerId, repositoryId, EVERYONE)).codeMap).toMatchObject({
       status: 'unreadable',
       messages: ['Branch unavailable'],
     });
@@ -127,10 +136,12 @@ describe('Native plan context/check identity', () => {
       messages: [],
       areas: [],
     });
-    expect((await service().context(customerId, repositoryId)).codeMap.status).toBe('none');
+    expect((await service().context(customerId, repositoryId, EVERYONE)).codeMap.status).toBe(
+      'none',
+    );
   });
   it('moves its digest on area/content/work versions, N, selected repository scope and map revision', async () => {
-    const before = (await service().context(customerId, repositoryId)).digest;
+    const before = (await service().context(customerId, repositoryId, EVERYONE)).digest;
     await h.product.descriptions.write({
       ...write(),
       subject: { kind: 'area', id: billing },
@@ -139,15 +150,15 @@ describe('Native plan context/check identity', () => {
       source: 'person',
       sourceNoteIds: [],
     });
-    const described = (await service().context(customerId, repositoryId)).digest;
+    const described = (await service().context(customerId, repositoryId, EVERYONE)).digest;
     expect(described).not.toBe(before);
     await getAreaService().create({ ...write(), productId, parentId: billing, title: 'Audit' });
-    const added = (await service().context(customerId, repositoryId)).digest;
+    const added = (await service().context(customerId, repositoryId, EVERYONE)).digest;
     expect(added).not.toBe(described);
     const map = h.product.mapOverrides.get(repositoryId);
     if (map === undefined) throw new Error('Missing map');
     h.product.mapOverrides.set(repositoryId, { ...map, headSha: 'b'.repeat(40) });
-    const published = (await service().context(customerId, repositoryId)).digest;
+    const published = (await service().context(customerId, repositoryId, EVERYONE)).digest;
     expect(published).not.toBe(added);
     const original = h.product.synchronization.choices.bind(h.product.synchronization);
     const choices = vi
@@ -156,20 +167,22 @@ describe('Native plan context/check identity', () => {
         ...(await original(...args)),
         enforcedDepth: 2,
       }));
-    expect((await service().context(customerId, repositoryId)).digest).not.toBe(published);
-    const deeper = (await service().context(customerId, repositoryId)).digest;
+    expect((await service().context(customerId, repositoryId, EVERYONE)).digest).not.toBe(
+      published,
+    );
+    const deeper = (await service().context(customerId, repositoryId, EVERYONE)).digest;
     choices.mockImplementation(async (...args) => ({
       ...(await original(...args)),
       enforcedDepth: 2,
       repositoryIds: [],
     }));
-    expect((await service().context(customerId, repositoryId)).digest).not.toBe(deeper);
+    expect((await service().context(customerId, repositoryId, EVERYONE)).digest).not.toBe(deeper);
   });
   it('refuses another customer’s repository and scopes areas/work to this product', async () => {
-    await expect(service().context(randomUUID(), repositoryId)).rejects.toMatchObject({
+    await expect(service().context(randomUUID(), repositoryId, EVERYONE)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(service().context(customerId, randomUUID())).rejects.toMatchObject({
+    await expect(service().context(customerId, randomUUID(), EVERYONE)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
     const foreign = await h.product.areas.create({
@@ -178,7 +191,9 @@ describe('Native plan context/check identity', () => {
       title: 'Foreign',
     });
     expect(
-      (await service().context(customerId, repositoryId)).productAreas.map((row) => row.id),
+      (await service().context(customerId, repositoryId, EVERYONE)).productAreas.map(
+        (row) => row.id,
+      ),
     ).not.toContain(foreign.id);
   });
   it('checks and keeps the parsed v2 grid once, with no repeat model call', async () => {
@@ -316,12 +331,14 @@ describe('Native plan context/check identity', () => {
     expect(await service().history(randomUUID(), repositoryId, key.planPath)).toEqual({
       filings: [],
     });
-    await expect(service().file(customerId, checkId, by)).rejects.toMatchObject({
+    await expect(service().file(customerId, checkId, by, EVERYONE)).rejects.toMatchObject({
       code: 'PLAN_CHANGED',
     });
     h.product.planJudge.answer(cleanPlanFit());
     const current = await check();
-    await expect(service().file(customerId, current.checkId ?? '', by)).rejects.toMatchObject({
+    await expect(
+      service().file(customerId, current.checkId ?? '', by, EVERYONE),
+    ).rejects.toMatchObject({
       code: 'PLAN_CHANGED',
     });
   });

@@ -140,7 +140,7 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
     access: assistAccess(service.starts),
     toolsets: (conv) => askAccessPolicy(conv.askAccess).tools ?? personTools(),
     // The start's code: after the customer check, the base checks it out, mounts it and releases it.
-    workspace: (conv) => service.workspaceOf(conv),
+    workspace: (conv, viewer) => service.workspaceOf(conv, viewer),
     onClosed: async (conv) => {
       if (askSiteOf(conv.ref) === null && conv.customerId)
         await getAttachments().unlink(askConversationOwner(conv.id));

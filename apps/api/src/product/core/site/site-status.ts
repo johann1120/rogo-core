@@ -1,4 +1,5 @@
 import { countOf } from '@rogo/api-schemas/primitives';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkStatus } from '../../../work-tracking/core/ports/WorkStatus.port.js';
 import type { SiteRequestGroup, SiteRequests, SiteWorkPlace } from './site-requests.js';
 
@@ -68,8 +69,8 @@ class Visible {
 export class SiteStatus {
   constructor(private readonly deps: SiteStatusDeps) {}
 
-  private async visible(place: SiteWorkPlace, me: string): Promise<Visible> {
-    const groups = await this.deps.requests().groups(place, me);
+  private async visible(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<Visible> {
+    const groups = await this.deps.requests().groups(place, me, viewer);
     const { projectIds } = place;
     return new Visible(
       projectIds === null
@@ -78,10 +79,11 @@ export class SiteStatus {
     );
   }
 
-  async blocked(place: SiteWorkPlace, me: string): Promise<SiteBlocked> {
-    const visible = await this.visible(place, me);
+  async blocked(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<SiteBlocked> {
+    const visible = await this.visible(place, me, viewer);
     const ids = visible.memberIds;
-    const facts = ids.length === 0 ? null : await this.deps.status().blocked(place.customerId, ids);
+    const facts =
+      ids.length === 0 ? null : await this.deps.status().blocked(place.customerId, viewer, ids);
     const why = new Map<string, Set<string>>();
     const add = (workItemId: string, reason: string): void => {
       const group = visible.of(workItemId);
@@ -113,11 +115,16 @@ export class SiteStatus {
     };
   }
 
-  async stale(place: SiteWorkPlace, me: string, days = STALE_DAYS): Promise<SiteStale> {
-    const visible = await this.visible(place, me);
+  async stale(
+    place: SiteWorkPlace,
+    me: string,
+    viewer: Viewer,
+    days = STALE_DAYS,
+  ): Promise<SiteStale> {
+    const visible = await this.visible(place, me, viewer);
     const ids = visible.memberIds;
     const facts =
-      ids.length === 0 ? null : await this.deps.status().stale(place.customerId, days, ids);
+      ids.length === 0 ? null : await this.deps.status().stale(place.customerId, days, viewer, ids);
     const moved = new Set(
       (facts?.moved ?? []).flatMap((entry) => visible.of(entry.workItemId)?.id ?? []),
     );
@@ -142,11 +149,13 @@ export class SiteStatus {
     };
   }
 
-  async readyToClose(place: SiteWorkPlace, me: string): Promise<SiteReadyToClose> {
-    const visible = await this.visible(place, me);
+  async readyToClose(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<SiteReadyToClose> {
+    const visible = await this.visible(place, me, viewer);
     const ids = visible.memberIds;
     const facts =
-      ids.length === 0 ? null : await this.deps.status().readyToClose(place.customerId, ids);
+      ids.length === 0
+        ? null
+        : await this.deps.status().readyToClose(place.customerId, viewer, ids);
     const ready = new Map((facts?.ready ?? []).map((entry) => [entry.workItem.id, entry]));
     const requests = visible.groups.flatMap((group) => {
       const open = group.members.filter((member) => !CLOSED.has(member.state ?? ''));

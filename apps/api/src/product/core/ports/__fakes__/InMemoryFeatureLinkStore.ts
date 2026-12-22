@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type { FeatureLink, ProductWorkLink } from '../../domain/types.js';
 import { readableProjects } from '../../idea-scope.js';
 import { ProductError } from '../../subjects/errors.js';
@@ -18,8 +19,12 @@ export class InMemoryFeatureLinkStore implements IFeatureLinkStore {
     const row = this.memory.state.productWork.get(workItemId);
     return Promise.resolve(row?.customerId === customerId ? structuredClone(row) : null);
   }
-  async ofProduct(customerId: string, productId: string): Promise<ProductWorkLink[]> {
-    const projectIds = await readableProjects(customerId);
+  async ofProduct(
+    customerId: string,
+    productId: string,
+    viewer: Viewer,
+  ): Promise<ProductWorkLink[]> {
+    const projectIds = await readableProjects(customerId, viewer);
     return structuredClone(
       [...this.memory.state.productWork.values()].filter(
         (row) =>

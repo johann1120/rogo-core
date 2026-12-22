@@ -31,12 +31,11 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 
 import { featureOwner } from '../../../change-requests/core/domain/run-owner.js';
-import type { GrantView } from '../../../organization/core/ports/Grants.port.js';
 import { ASK_ACCESS } from '../../../platform/core/domain/settings/ask.js';
 import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
 import { type RunIds, withRunContext } from '../../../run-context.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { type AskAccess, askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
@@ -51,7 +50,7 @@ import {
   type AccessDecision,
   type IConversationAccess,
   sessionScope,
-  withSessionGrants,
+  sessionViewer,
 } from '../ports/ConversationAccess.port.js';
 import type {
   ConversationRecord,
@@ -104,8 +103,8 @@ export interface AskServiceDeps {
   // The customer's code every Ask reads besides its kind's (`askCodeOf` in the composition root):
   // each repository at its default branch, and its change requests' live worktrees. Absent: the
   // kind's code alone.
-  productCode?: (customerId: string, productId: string) => Promise<WorkspaceNeed[]>;
-  customerCode?: (customerId: string) => Promise<WorkspaceNeed[]>;
+  productCode?: (customerId: string, productId: string, viewer: Viewer) => Promise<WorkspaceNeed[]>;
+  customerCode?: (customerId: string, viewer: Viewer) => Promise<WorkspaceNeed[]>;
   agentFor: (customerId: string) => Promise<string | null>;
   agentOf: (agentId: string) => Promise<Agent | null>;
   // The session's working folder (it reads no files of its own; the harness needs one). The key
@@ -197,8 +196,8 @@ export class AskService {
   // In the subject's frame (run-logging 8.8), as its session's opening.
   async open(start: AskStart, by: string): Promise<ConversationView> {
     const kind = this.kindOf(start);
-    return withRunContext(runIdsOf(kind, start.subjectId), () =>
-      withSessionGrants(by, false, (grants) => this.openIn(kind, start, by, grants)),
+    return withRunContext(runIdsOf(kind, start.subjectId), async () =>
+      this.openIn(kind, start, by, await sessionViewer(by)),
     );
   }
 
@@ -206,14 +205,14 @@ export class AskService {
     kind: AskStartKind,
     start: AskStart,
     by: string,
-    grants: GrantView,
+    viewer: Viewer,
   ): Promise<ConversationView> {
     const subjectId = kind.hasSubject ? start.subjectId : undefined;
     const subjects = getSubjectCustomers();
     const customerId =
       subjectId && kind.subjectArg && subjects.resolves(kind.subjectArg)
         ? await subjects.of(kind.subjectArg, subjectId)
-        : await kind.customerOf(start, by);
+        : await kind.customerOf(start, by, viewer);
     if (!customerId || (start.customerId && start.customerId !== customerId)) {
       throw new AskRefusedError('NOT_FOUND', 'Not found.');
     }
@@ -222,9 +221,9 @@ export class AskService {
         .access()
         .canOpen(person(by), ASSIST_PURPOSE, { type: kind.type, customerId, ref: start }),
     );
-    const subject = await kind.subjectOf(subjectId);
+    const subject = await kind.subjectOf(subjectId, viewer);
     if (!subject) throw new AskRefusedError('NOT_FOUND', 'Not found.');
-    const key = await sessionScope(grants, customerId);
+    const key = await sessionScope(viewer, customerId);
     const siteId = parseSiteSubject(by)?.siteId;
     // The person's open one, whatever the assignment says now: it keeps the agent it opened with.
     const site =
@@ -266,7 +265,7 @@ export class AskService {
     if (site === undefined) {
       // The opening prompt goes straight to the session, past `turnText`: stamped here.
       const intro = shownSubject(subject, view.askAccess).intro;
-      await this.openSession(view, kind, agent, subject, this.timed(intro), by);
+      await this.openSession(view, kind, agent, subject, this.timed(intro), by, viewer);
     }
     this.deps.logger.info({ id, by, kind: kind.kind }, 'assist.opened');
     return this.delivered({ ...view, live: this.deps.host().isOpen(sessionKey) }, start, by);
@@ -305,39 +304,39 @@ export class AskService {
     const opener = by ?? row.openedBy;
     if (!opener) throw new AskRefusedError('NOT_FOUND', 'Not found.');
     const view = this.viewOf(row, row.sessionKey);
-    return withSessionGrants(opener, true, async () => {
-      assertAllowed(await this.deps.access().canWrite(person(opener), view));
-      const ref = askRefOf(row.ref);
-      const kind = ref === null ? undefined : this.deps.starts.get(ref.kind);
-      const subject = kind === undefined ? null : await kind.subjectOf(ref?.subjectId);
-      const agent = row.agentId === null ? null : await this.deps.agentOf(row.agentId);
-      if (kind === undefined || subject === null || agent === null) {
-        throw new AskRefusedError('NOT_FOUND', 'Its subject or its agent is gone.');
-      }
-      const primer =
-        askSiteOf(row.ref) === null || this.deps.sitePrimer === undefined
-          ? null
-          : await this.deps.sitePrimer.of(view);
-      if (primer === null) {
-        await this.openSession(view, kind, agent, subject, firstMessage, opener);
-        return;
-      }
-      const { resumed } = await this.openSession(
-        view,
-        kind,
-        agent,
-        subject,
-        `${primer.text}\n\n${firstMessage}`,
-        opener,
-        firstMessage,
-      );
-      if (!resumed) await this.deps.sitePrimer?.summarised(view, primer.upToSeq);
-    });
+    const viewer = await sessionViewer(opener);
+    assertAllowed(await this.deps.access().canWrite(person(opener), view));
+    const ref = askRefOf(row.ref);
+    const kind = ref === null ? undefined : this.deps.starts.get(ref.kind);
+    const subject = kind === undefined ? null : await kind.subjectOf(ref?.subjectId, viewer);
+    const agent = row.agentId === null ? null : await this.deps.agentOf(row.agentId);
+    if (kind === undefined || subject === null || agent === null) {
+      throw new AskRefusedError('NOT_FOUND', 'Its subject or its agent is gone.');
+    }
+    const primer =
+      askSiteOf(row.ref) === null || this.deps.sitePrimer === undefined
+        ? null
+        : await this.deps.sitePrimer.of(view);
+    if (primer === null) {
+      await this.openSession(view, kind, agent, subject, firstMessage, opener, viewer);
+      return;
+    }
+    const { resumed } = await this.openSession(
+      view,
+      kind,
+      agent,
+      subject,
+      `${primer.text}\n\n${firstMessage}`,
+      opener,
+      viewer,
+      firstMessage,
+    );
+    if (!resumed) await this.deps.sitePrimer?.summarised(view, primer.upToSeq);
   }
 
   // The purpose's `workspace`: the kind's code first (its branch wins for its repository), then
   // the customer's, only while it is the conversation's customer's.
-  async workspaceOf(conv: ConversationView): Promise<WorkspaceNeed[]> {
+  async workspaceOf(conv: ConversationView, viewer: Viewer): Promise<WorkspaceNeed[]> {
     const ref = askRefOf(conv.ref);
     const kind = ref === null ? undefined : this.deps.starts.get(ref.kind);
     if (kind === undefined || conv.customerId === null) return [];
@@ -345,13 +344,14 @@ export class AskService {
     if (conv.askAccess === 'site' || askSiteOf(conv.ref) !== null || productId !== undefined) {
       if (typeof productId !== 'string' || !productId || !this.deps.productCode) return [];
       return scopedWorkspace(
+        viewer,
         conv.customerId,
-        await this.deps.productCode(conv.customerId, productId),
+        await this.deps.productCode(conv.customerId, productId, viewer),
       );
     }
-    const own = await kind.codeOf(ref?.subjectId, conv.customerId);
-    const customer = (await this.deps.customerCode?.(conv.customerId)) ?? [];
-    return scopedWorkspace(conv.customerId, [...own, ...customer]);
+    const own = await kind.codeOf(ref?.subjectId, conv.customerId, viewer);
+    const customer = (await this.deps.customerCode?.(conv.customerId, viewer)) ?? [];
+    return scopedWorkspace(viewer, conv.customerId, [...own, ...customer]);
   }
 
   private assertHostable(agent: Agent): void {
@@ -367,11 +367,12 @@ export class AskService {
     agent: Agent,
     subject: AskSubject,
     initialPrompt: string,
-    opener: string | null,
+    opener: string,
+    viewer: Viewer,
     resumePrompt?: string,
   ): Promise<{ resumed: boolean }> {
     return withRunContext(runIdsOf(kind, askRefOf(view.ref)?.subjectId), () =>
-      this.openSessionIn(view, kind, agent, subject, initialPrompt, opener, resumePrompt),
+      this.openSessionIn(view, kind, agent, subject, initialPrompt, opener, viewer, resumePrompt),
     );
   }
 
@@ -381,7 +382,8 @@ export class AskService {
     agent: Agent,
     subject: AskSubject,
     initialPrompt: string,
-    opener: string | null,
+    opener: string,
+    viewer: Viewer,
     resumePrompt?: string,
   ): Promise<{ resumed: boolean }> {
     const config = agentConfigForAssignment(agent);
@@ -390,27 +392,22 @@ export class AskService {
     }
     const policy = askAccessPolicy(
       view.askAccess ??
-        (currentPlaces('rogo.admin') === undefined
-          ? ((await getSettings().get(ASK_ACCESS)) as AskAccess)
-          : 'confined'),
+        (viewer.isAdmin() ? ((await getSettings().get(ASK_ACCESS)) as AskAccess) : 'confined'),
     );
     const conversation: ConversationView = { ...view, askAccess: policy.access };
     const cwd = await this.deps.folderOf(view.id, view.sessionKey);
     const maxTurns = await this.turnCapOf(view, kind, config);
     // 11 R5: the toolsets the purpose offers the person, through 12's guard.
     const mounted = toolsetsWired()
-      ? await mountFor(
-          { conversation, model: config.model, ...(opener !== null && { opener }) },
-          (error) => {
-            this.deps.logger.warn({ id: view.id, err: error }, 'assist.toolsets.failed');
-          },
-        )
+      ? await mountFor({ conversation, model: config.model, opener }, (error) => {
+          this.deps.logger.warn({ id: view.id, err: error }, 'assist.toolsets.failed');
+        })
       : NOTHING_MOUNTED;
     const confines = readsDirectories(config.harness);
     // The kind's code, checked out read-only by the base and mounted on a harness that reads extra
     // directories (conversations.md Constraint 9).
     const workspace = workspacesWired()
-      ? await mountWorkspace({ conversation, readsDirectories: confines }, (error) => {
+      ? await mountWorkspace({ conversation, viewer, readsDirectories: confines }, (error) => {
           this.deps.logger.warn({ id: view.id, err: error }, 'conversation.workspace.failed');
         })
       : NO_WORKSPACE;

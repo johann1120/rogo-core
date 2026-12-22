@@ -8,7 +8,7 @@ import { formatAge, itemName, msSince } from '@/dispatch/lib/inFlightWords';
 import { Button } from '@/shared/components/ui/button';
 import { dotClassOf } from '@/shared/lib/status';
 import { cn } from '@/shared/lib/utils';
-import type { MonitorItem } from './monitorModel';
+import { type MonitorItem, projectNameOf } from './monitorModel';
 import type { MonitorViewProps } from './viewProps';
 
 export function MatrixView({ items, view, nowMs, selectedId, onSelect }: MonitorViewProps) {
@@ -16,6 +16,7 @@ export function MatrixView({ items, view, nowMs, selectedId, onSelect }: Monitor
     <table aria-label="Matrix" className="w-full table-fixed border-collapse text-xs">
       <colgroup>
         <col className="w-56" />
+        <col className="w-32" />
         <col />
         <col className="w-20" />
       </colgroup>
@@ -23,6 +24,9 @@ export function MatrixView({ items, view, nowMs, selectedId, onSelect }: Monitor
         <tr className="border-b">
           <th scope="col" className="px-3 py-2 text-left font-medium text-muted-foreground">
             Change request
+          </th>
+          <th scope="col" className="px-3 py-2 text-left font-medium text-muted-foreground">
+            Project
           </th>
           <th scope="col" className="p-0 font-medium text-muted-foreground">
             <span data-slot="matrix-stations" className="grid grid-cols-9">
@@ -48,6 +52,7 @@ export function MatrixView({ items, view, nowMs, selectedId, onSelect }: Monitor
             key={item.id}
             item={item}
             work={view.workItems[item.workItemId ?? '']}
+            project={projectNameOf(item, view)}
             nowMs={nowMs}
             selected={selectedId === item.id}
             onSelect={onSelect}
@@ -61,12 +66,14 @@ export function MatrixView({ items, view, nowMs, selectedId, onSelect }: Monitor
 function MatrixRow({
   item,
   work,
+  project,
   nowMs,
   selected,
   onSelect,
 }: {
   readonly item: MonitorItem;
   readonly work: { readonly displayNumber: string } | undefined;
+  readonly project: string | null;
   readonly nowMs: number;
   readonly selected: boolean;
   readonly onSelect: (item: MonitorItem) => void;
@@ -94,6 +101,13 @@ function MatrixRow({
           </span>
           <span className="min-w-0 flex-1 truncate">{title}</span>
         </Button>
+      </td>
+      <td
+        data-slot="matrix-project"
+        className="truncate px-3 py-1.5 text-muted-foreground"
+        title={project ?? undefined}
+      >
+        {project ?? '—'}
       </td>
       <td className="p-0">
         <StationRail

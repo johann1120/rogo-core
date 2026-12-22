@@ -5,12 +5,13 @@
 // whether that record is open. It registers its rule here; the realtime join
 // asks it. A key whose feature registered no rule is refused.
 
-export type SessionJoinDecision = { ok: true } | { ok: false; reason: string };
+export type SessionJoinDecision = { ok: true } | { ok: false; reason: string; unavailable?: true };
 
 // `id` is the key's part after the feature's name; `principal` is who asks.
 export type SessionJoinRule = (input: {
   id: string;
   principal: { sub: string };
+  moment: 'join' | 'delivery';
 }) => Promise<SessionJoinDecision>;
 
 const _rules = new Map<string, SessionJoinRule>();

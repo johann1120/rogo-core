@@ -22,6 +22,7 @@ import type {
   WorkItemStatus,
 } from '@rogo/api-schemas';
 import type { ChangeRequestSummary } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import {
   type DispatcherPauseFact,
   getDispatcherPauses,
@@ -145,18 +146,23 @@ function grouped<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, 
 // An unknown id, or another customer's, is left out.
 export async function workFactsOf(
   customerId: string,
+  viewer: Viewer,
   ids?: readonly string[],
 ): Promise<WorkItemFacts[]> {
   if (ids?.length === 0) return [];
   const store = getWorkItemStore();
   const items = await store.findByIds(
     customerId,
+    viewer,
     ids === undefined ? undefined : [...new Set(ids)],
   );
   if (items.length === 0) return [];
-  const links = await store.linksOf(items.map((item) => item.id));
+  const links = await store.linksOf(
+    items.map((item) => item.id),
+    viewer,
+  );
   const changeRequestIds = links.map((link) => link.changeRequestId);
-  const chain = await chainFacts(changeRequestIds, changeRequestIds);
+  const chain = await chainFacts(changeRequestIds, viewer, changeRequestIds);
   const pauses = await getDispatcherPauses()
     .liveOf(changeRequestIds)
     // silent-catch-ok: pauses that cannot be read read as a person's; nothing else depends on them.
@@ -178,8 +184,12 @@ export async function workFactsOf(
 }
 
 // One work item's facts; `WorkItemNotFoundError` when the customer has none by that id.
-export async function factsOf(customerId: string, workItemId: string): Promise<WorkItemFacts> {
-  const [facts] = await workFactsOf(customerId, [workItemId]);
+export async function factsOf(
+  customerId: string,
+  workItemId: string,
+  viewer: Viewer,
+): Promise<WorkItemFacts> {
+  const [facts] = await workFactsOf(customerId, viewer, [workItemId]);
   if (facts === undefined) throw new WorkItemNotFoundError(workItemId);
   return facts;
 }

@@ -17,6 +17,7 @@ import {
   snapshot,
   ticket,
 } from '../../shared/lib/__fixtures__/snapshot';
+import { REJOIN_DELAYS_MS } from '../../shared/lib/roomRefusal';
 import type { CrSnapshot, WorkflowEventOnWire } from '../lib/snapshotTypes';
 
 import { useLiveCrSnapshot } from './useLiveCrSnapshot';
@@ -31,20 +32,33 @@ const handlers: {
   disconnect: (() => void) | null;
   connectError: ((error: Error) => void) | null;
   any: ((name: string, payload: unknown) => void) | null;
-  joinAck: (() => void) | null;
-} = { connect: null, disconnect: null, connectError: null, any: null, joinAck: null };
+  joinAck: ((ack?: { ok: true } | { ok: false; reason: string }) => void) | null;
+  roomRefused: ((refusal: { room: string; kind: string; reason: string }) => void) | null;
+  joins: number;
+} = {
+  connect: null,
+  disconnect: null,
+  connectError: null,
+  any: null,
+  joinAck: null,
+  roomRefused: null,
+  joins: 0,
+};
 
 vi.mock('../../shared/lib/socketClient', () => {
   const socket = {
     connected: false,
     connect: vi.fn(),
     emit: vi.fn((event: string, _payload: unknown, ack?: () => void) => {
-      if (event === 'join:cr' && ack !== undefined) handlers.joinAck = ack;
+      if (event !== 'join:cr') return;
+      handlers.joins += 1;
+      if (ack !== undefined) handlers.joinAck = ack;
     }),
     on: vi.fn((event: string, fn: (...args: never[]) => void) => {
       if (event === 'connect') handlers.connect = fn;
       if (event === 'disconnect') handlers.disconnect = fn;
       if (event === 'connect_error') handlers.connectError = fn as (error: Error) => void;
+      if (event === 'room.refused') handlers.roomRefused = fn as typeof handlers.roomRefused;
     }),
     off: vi.fn(),
     onAny: vi.fn((fn: (name: string, payload: unknown) => void) => {
@@ -164,6 +178,8 @@ describe('useLiveCrSnapshot', () => {
     handlers.connectError = null;
     handlers.any = null;
     handlers.joinAck = null;
+    handlers.roomRefused = null;
+    handlers.joins = 0;
     api.revision = 0;
     api.revisionStatus = 200;
     api.snapshotStatus = 200;
@@ -380,6 +396,58 @@ describe('useLiveCrSnapshot', () => {
       expect(result.current.degraded).toBe(false);
       await tick(5000);
       expect(api.revisionCalls).toBe(1);
+    });
+  });
+
+  describe('a refused room', () => {
+    it('a refused join tightens the poll and joins again, a bounded number of times', async () => {
+      const { result } = mount(pipeline());
+      act(() => {
+        handlers.connect?.();
+      });
+      expect(handlers.joins).toBe(1);
+      for (const delay of REJOIN_DELAYS_MS) {
+        const before = handlers.joins;
+        act(() => {
+          handlers.joinAck?.({ ok: false, reason: 'denied' });
+        });
+        expect(result.current.degraded).toBe(true);
+        await tick(delay);
+        expect(handlers.joins).toBe(before + 1);
+      }
+      const last = handlers.joins;
+      act(() => {
+        handlers.joinAck?.({ ok: false, reason: 'denied' });
+      });
+      await tick(60_000);
+      expect(handlers.joins).toBe(last);
+      expect(api.snapshotCalls).toBe(0);
+    });
+
+    it('a refused delivery joins again at once; the ok ack reads what was missed', async () => {
+      api.revision = 3;
+      api.snapshots = [
+        pipeline({ changeRequest: changeRequest({ status: 'planning', revision: 3 }) }),
+      ];
+      const { result } = mount(pipeline());
+      act(() => {
+        handlers.connect?.();
+      });
+      act(() => {
+        handlers.roomRefused?.({ room: 'cr:other', kind: 'cr', reason: 'denied' });
+      });
+      expect(handlers.joins).toBe(1);
+      act(() => {
+        handlers.roomRefused?.({ room: 'cr:cr-1', kind: 'cr', reason: 'unavailable' });
+      });
+      expect(handlers.joins).toBe(2);
+      expect(result.current.degraded).toBe(true);
+      act(() => {
+        handlers.joinAck?.({ ok: true });
+      });
+      expect(result.current.degraded).toBe(false);
+      await tick(DEBOUNCE_MAX);
+      expect(result.current.state.changeRequest.revision).toBe(3);
     });
   });
 

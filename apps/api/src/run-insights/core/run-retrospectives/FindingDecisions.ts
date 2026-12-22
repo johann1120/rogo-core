@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import type { IEventPublisher } from '../../../shared/core/ports/EventPublisher.port.js';
 import type { OwnedFinding } from '../run-analysis/RunAnalysisService.js';
@@ -39,6 +40,8 @@ import {
 import type { TechDebtFiler } from './TechDebtFiler.js';
 import type { RetrospectiveTypeRegistry } from './types/type.js';
 
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
+
 export interface FindingDecisionsDeps {
   analysis: Pick<RunsAnalysis, 'finding' | 'rogoShasOf'>;
   store: RunRetrospectiveStore;
@@ -49,6 +52,7 @@ export interface FindingDecisionsDeps {
   workItemOf?: (
     customerId: string,
     workItemId: string,
+    viewer: Viewer,
   ) => Promise<{ id: string; displayNumber: string } | null>;
   events: IEventPublisher;
   logger: Logger;
@@ -286,7 +290,7 @@ export class FindingDecisions {
     const found =
       workItemId === undefined || destination === null || this.deps.workItemOf === undefined
         ? null
-        : await this.deps.workItemOf(destination.customerId, workItemId);
+        : await this.deps.workItemOf(destination.customerId, workItemId, ROGO);
     if (found === null) {
       throw new RetrospectiveRefusedError(
         'WORK_ITEM_NOT_FOUND',
@@ -374,7 +378,7 @@ export class FindingDecisions {
   }
 
   private async foundIn(retrospective: Retrospective): Promise<string> {
-    const [summary] = await this.deps.crs.summaries([retrospective.changeRequestId]);
+    const [summary] = await this.deps.crs.summaries([retrospective.changeRequestId], ROGO);
     const title = this.deps.types.get(retrospective.typeId)?.title ?? retrospective.typeId;
     return `${summary?.displayNumber ?? 'A change request'} · ${title}`;
   }

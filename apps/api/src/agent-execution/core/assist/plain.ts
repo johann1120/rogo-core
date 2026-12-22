@@ -12,7 +12,7 @@
 // One open plain Ask per person and customer (the purpose's open rule, `findOpen` on ref
 // `{ kind: 'ask' }` at the customer).
 
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import type { GrantPlace } from '../../../shared/core/domain/permission.js';
 import type { IConversationAccess } from '../ports/ConversationAccess.port.js';
@@ -28,7 +28,7 @@ export interface PlainAskCustomer {
 
 export interface PlainAskStartDeps {
   // The customers the person may open an Ask on, by their own grants.
-  customersOf: (by: string) => Promise<readonly PlainAskCustomer[]>;
+  customersOf: (by: string, viewer: Viewer) => Promise<readonly PlainAskCustomer[]>;
 }
 
 // The org as plain Ask reads it: every client's customers (the composition root's `OrgDirectory`).
@@ -43,9 +43,10 @@ export async function askableCustomers(
   by: string,
   org: PlainAskOrg,
   access: Pick<IConversationAccess, 'canOpen'>,
+  viewer: Viewer,
 ): Promise<PlainAskCustomer[]> {
   const out: PlainAskCustomer[] = [];
-  const places = currentPlaces('work.edit');
+  const places = viewer.restrictedTo('work.edit');
   for (const client of await org.clients(places)) {
     for (const customer of await org.customers(client.id, places)) {
       const allowed = await access.canOpen(person(by), ASSIST_PURPOSE, {
@@ -78,8 +79,8 @@ export function plainAskStart(deps: PlainAskStartDeps): AskStartKind {
     hasSubject: false,
     type: 'ask',
     read: 'work.view',
-    customerOf: async (start, by) => {
-      const customers = await deps.customersOf(by);
+    customerOf: async (start, by, viewer: Viewer) => {
+      const customers = await deps.customersOf(by, viewer);
       if (start.customerId !== undefined) {
         // One they may not open an Ask on reads as one that is not there (R7.2).
         return customers.some((customer) => customer.id === start.customerId)

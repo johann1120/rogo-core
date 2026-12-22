@@ -159,6 +159,7 @@ beforeEach(() => {
   resetSessionSubscriptions();
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -265,6 +266,40 @@ describe('useConversation — sending', () => {
     const rows = ownerRows(result.current);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ unconfirmed: false, localId });
+  });
+
+  it('recovers a parked chat when a connected socket misses the entire turn', async () => {
+    vi.useFakeTimers();
+    const api = fakeApi();
+    api.events.push(event({ kind: 'session.status', actor: 'system', status: 'paused' }));
+    const { result } = renderConversation();
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.liveState.state).toBe('parked');
+    await act(async () => {
+      expect(await result.current.send('hello', { localId: 'l-test' })).toBe(true);
+    });
+    api.events.push(
+      event({ kind: 'owner.text', actor: 'owner', clientId: 'l-test', text: 'hello' }),
+      event({ kind: 'session.status', actor: 'system', status: 'reopening' }),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(result.current.liveState.state).toBe('reopening');
+    expect(ownerRows(result.current)).toMatchObject([{ unconfirmed: false }]);
+    expect(socket.emitted.filter(([name]) => name === 'agent-session:join')).toHaveLength(2);
+    api.events.push(
+      event({ kind: 'agent.text', actor: 'agent', refId: 'a1', text: 'Hi.', state: 'done' }),
+      event({ kind: 'session.status', actor: 'system', status: 'idle' }),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(result.current.liveState.state).toBe('replied');
+    expect(result.current.projection.items.map((item) => item.kind)).toEqual([
+      'owner.text',
+      'agent.text',
+    ]);
+    const reads = api.calls.length;
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(api.calls).toHaveLength(reads);
+    expect(posted(api.calls, '/messages')).toHaveLength(1);
   });
 
   it('a blank message sends nothing', async () => {

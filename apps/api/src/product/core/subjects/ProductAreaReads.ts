@@ -11,7 +11,7 @@ import type {
   IOrgDirectory,
   OrgProduct,
 } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   Attachments,
   LinkedAttachmentFile,
@@ -104,14 +104,14 @@ function mappingInvalid(area: Area, enforced: boolean, choices: SyncChoices | nu
 const PAGE_SIZE = 100;
 export class ProductAreaReads {
   constructor(private readonly deps: ProductAreaReadsDeps) {}
-  async workInProduct(customerId: string, productId: string) {
-    const products = await this.deps.org.products(customerId, currentPlaces());
+  async workInProduct(customerId: string, productId: string, viewer: Viewer) {
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const product = products.find((row) => row.id === productId);
     if (product === undefined) throw new ProductError('NOT_FOUND', 'Product not found');
-    return this.work(customerId, product, products);
+    return this.work(customerId, product, products, viewer);
   }
-  async paths(customerId: string, productId: string) {
-    const products = await this.deps.org.products(customerId, currentPlaces());
+  async paths(customerId: string, productId: string, viewer: Viewer) {
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const product = products.find((row) => row.id === productId);
     const areas = await this.visibleAreas(customerId, productId, product);
     return areaPaths(areas);
@@ -132,14 +132,15 @@ export class ProductAreaReads {
     customerId: string,
     productId: string,
     flight: readonly InFlightItem[],
+    viewer: Viewer,
     seen: Record<string, string> = {},
   ) {
-    const products = await this.deps.org.products(customerId, currentPlaces());
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const product = products.find((row) => row.id === productId);
     if (product === undefined) throw new ProductError('NOT_FOUND', 'Product not found');
     const [areas, work, sync] = await Promise.all([
       this.visibleAreas(customerId, productId, product),
-      this.work(customerId, product, products),
+      this.work(customerId, product, products, viewer),
       product.projectOnly
         ? { choices: null, operations: [], error: null }
         : this.synchronization(customerId, productId),
@@ -326,20 +327,25 @@ export class ProductAreaReads {
     customerId: string,
     product: OrgProduct,
     products: readonly OrgProduct[],
+    viewer: Viewer,
   ): Promise<ProductReadWork[]> {
-    const work = await this.linkedWork(customerId, product.id);
+    const work = await this.linkedWork(customerId, product.id, viewer);
     const projectIds = product.projects.map((row) => row.id);
     if (projectIds.length === 0) return [...work.values()];
     let cursor: string | undefined;
     const visited = new Set<string>();
     for (;;) {
-      const page = await this.deps.workItems.list(customerId, {
-        projectIds,
-        limit: PAGE_SIZE,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
+      const page = await this.deps.workItems.list(
+        customerId,
+        {
+          projectIds,
+          limit: PAGE_SIZE,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+        viewer,
+      );
       for (const summary of page)
-        await this.addInferredWork(work, customerId, summary.id, product.id, products);
+        await this.addInferredWork(work, customerId, summary.id, product.id, products, viewer);
       if (page.length < PAGE_SIZE) break;
       cursor = page.at(-1)?.id;
       if (cursor === undefined || visited.has(cursor))
@@ -348,12 +354,13 @@ export class ProductAreaReads {
     }
     return [...work.values()];
   }
-  private async linkedWork(customerId: string, productId: string) {
+  private async linkedWork(customerId: string, productId: string, viewer: Viewer) {
     const work = new Map<string, ProductReadWork>();
-    for (const link of await this.deps.links.ofProduct(customerId, productId)) {
-      const item = await this.deps.workItems.detail(customerId, link.workItemId);
+    for (const link of await this.deps.links.ofProduct(customerId, productId, viewer)) {
+      const item = await this.deps.workItems.detail(customerId, link.workItemId, viewer);
       if (item === null) {
-        if (!currentPlaces()) await this.deps.links.dropMissingAreas(customerId, link.workItemId);
+        if (!viewer.restrictedTo())
+          await this.deps.links.dropMissingAreas(customerId, link.workItemId);
       } else work.set(item.id, { item, link });
     }
     return work;
@@ -364,11 +371,12 @@ export class ProductAreaReads {
     workItemId: string,
     productId: string,
     products: readonly OrgProduct[],
+    viewer: Viewer,
   ) {
     if (work.has(workItemId)) return;
     // A durable product association is authoritative even when execution context changes.
     if ((await this.deps.links.getAreas(customerId, workItemId)) !== null) return;
-    const item = await this.deps.workItems.detail(customerId, workItemId);
+    const item = await this.deps.workItems.detail(customerId, workItemId, viewer);
     if (item !== null && this.inferredProduct(item, products) === productId)
       work.set(item.id, { item, link: null });
   }

@@ -26,6 +26,7 @@ import { z } from 'zod';
 
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import type { StepInRow } from '../../core/ports/StepIns.port.js';
 import { getStepInService, StepInRefusedError } from '../../core/step-in/StepInService.js';
@@ -138,7 +139,7 @@ export const stepInsRouter: ExpressRouter = Router();
 stepInsRouter.get('/', validate({ query: stepInListQuerySchema }), async (req, res, next) => {
   try {
     const by = personOf(req);
-    const rows = await getStepInService().listOpenBy(by);
+    const rows = await getStepInService().listOpenBy(by, viewerOf(res));
     res.json({ data: rows.map((row) => stepInWire(row)) });
   } catch (error) {
     next(httpErrorOf(error));

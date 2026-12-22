@@ -11,7 +11,7 @@ import {
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { getSimilarityIndex } from '../../../platform/core/ports/SimilarityIndex.port.js';
 import { withRunContext } from '../../../run-context.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { AlreadyStartedError } from '../../../shared/core/domain/errors.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { getEventPublisher } from '../../../shared/core/ports/EventPublisher.port.js';
@@ -145,11 +145,14 @@ export class CoreChangeRequestGateway implements ChangeRequestGateway {
     }
   }
 
-  async briefs(changeRequestIds: string[]): Promise<Map<string, ChangeRequestBrief>> {
+  async briefs(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, ChangeRequestBrief>> {
     if (changeRequestIds.length === 0) return new Map();
     const rows = await getChangeRequestService().findSummaries(
       changeRequestIds,
-      await visibleRepositories(),
+      await visibleRepositories(viewer),
     );
     return new Map(
       rows.map((row) => [
@@ -164,10 +167,13 @@ export class CoreChangeRequestGateway implements ChangeRequestGateway {
   }
 
   // A few predecessors at a start: one records read each for the closer's merge.
-  async completedFacts(changeRequestIds: string[]): Promise<Map<string, CompletedFacts>> {
+  async completedFacts(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, CompletedFacts>> {
     const found = await getChangeRequestService().findSummaries(
       changeRequestIds,
-      await visibleRepositories(),
+      await visibleRepositories(viewer),
     );
     const projections = await getCrStateReader().readMany(found.map((row) => row.id));
     const byId = new Map(projections.map((projection) => [projection.state.crId, projection]));
@@ -205,34 +211,44 @@ export class CoreChangeRequestGateway implements ChangeRequestGateway {
     return out;
   }
 
-  async summaries(changeRequestIds: string[]): Promise<ChangeRequestSummary[]> {
+  async summaries(changeRequestIds: string[], viewer: Viewer): Promise<ChangeRequestSummary[]> {
     return await this.toSummaries(
-      await getChangeRequestService().findSummaries(changeRequestIds, await visibleRepositories()),
+      await getChangeRequestService().findSummaries(
+        changeRequestIds,
+        await visibleRepositories(viewer),
+      ),
     );
   }
 
-  async search(input: {
-    repositoryIds: string[];
-    q: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]> {
+  async search(
+    input: {
+      repositoryIds: string[];
+      q: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]> {
     return await this.toSummaries(
       await getChangeRequestService().search({
         ...input,
-        repositoryIds: (await visibleRepositories(input.repositoryIds)) ?? input.repositoryIds,
+        repositoryIds:
+          (await visibleRepositories(viewer, input.repositoryIds)) ?? input.repositoryIds,
       }),
     );
   }
 
-  async similar(input: {
-    repositoryIds: string[];
-    text: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]> {
+  async similar(
+    input: {
+      repositoryIds: string[];
+      text: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]> {
     // The index knows every repository's CRs; asked for more than the limit
     // so the ones outside these repositories can be dropped and still leave
     // enough.
-    if (currentPlaces()) return [];
+    if (viewer.restrictedTo()) return [];
     const matches = await getSimilarityIndex().query(input.text, input.limit * 4);
     const rows = await getChangeRequestService().findSummaries(
       matches.map((match) => match.changeRequestId),
@@ -332,8 +348,8 @@ export function originKeyOf(origin: { feature: string; id: string; key: string }
   return `${origin.feature}:${origin.id}:${origin.key}`;
 }
 
-async function visibleRepositories(filter?: readonly string[]) {
-  const places = currentPlaces('cr.view');
+async function visibleRepositories(viewer: Viewer, filter?: readonly string[]) {
+  const places = viewer.restrictedTo('cr.view');
   if (!places) return;
   const allowed = await getOrgDirectory().repositoryIdsOf(undefined, undefined, places);
   return filter ? allowed.filter((id) => filter.includes(id)) : allowed;

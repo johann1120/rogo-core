@@ -53,7 +53,7 @@ import {
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { registerWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemChangeRequestsService } from '../../src/work-tracking/core/work-items/work-item-change-requests.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   type ContractOrg,
   contractOrgDirectory,
@@ -173,13 +173,17 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const source = intake();
-      const link = await port.link(request.id, {
-        changeRequestId: randomUUID(),
-        repositoryId: o.repoA,
-        covers: [{ id: 'DW1', text: 'It works' }],
-        after: [],
-        source,
-      });
+      const link = await port.link(
+        request.id,
+        {
+          changeRequestId: randomUUID(),
+          repositoryId: o.repoA,
+          covers: [{ id: 'DW1', text: 'It works' }],
+          after: [],
+          source,
+        },
+        EVERYONE,
+      );
       expect(link).toMatchObject({
         workItemId: request.id,
         repositoryId: o.repoA,
@@ -189,10 +193,10 @@ export function describeWorkItemChangeRequestsContract(
         source,
       });
       expect(Number.isNaN(Date.parse(link.createdAt))).toBe(false);
-      const moved = await h.store.findById(o.customerId, request.id);
+      const moved = await h.store.findById(o.customerId, request.id, EVERYONE);
       expect(moved?.status).toBe('in_progress');
       expect(moved?.updatedAt.getTime()).toBeGreaterThan(request.updatedAt.getTime());
-      expect(await port.ofWorkItem(request.id)).toEqual([link]);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toEqual([link]);
     });
 
     it.each([
@@ -201,8 +205,8 @@ export function describeWorkItemChangeRequestsContract(
     ] as const)('leaves a work item that is %s as it is', async (status) => {
       const o = org();
       const request = await h.store.create(workItemInput(o, 'request', { status }), null);
-      await port.link(request.id, linkInput());
-      const after = await h.store.findById(o.customerId, request.id);
+      await port.link(request.id, linkInput(), EVERYONE);
+      const after = await h.store.findById(o.customerId, request.id, EVERYONE);
       expect(after?.status).toBe(status);
       expect(after?.updatedAt).toEqual(request.updatedAt);
     });
@@ -213,8 +217,8 @@ export function describeWorkItemChangeRequestsContract(
         workItemInput(o, 'request', { status: 'canceled', cancelReason: 'wont_do' }),
         null,
       );
-      await port.link(request.id, linkInput());
-      expect((await h.store.findById(o.customerId, request.id))?.status).toBe('canceled');
+      await port.link(request.id, linkInput(), EVERYONE);
+      expect((await h.store.findById(o.customerId, request.id, EVERYONE))?.status).toBe('canceled');
     });
 
     it('gives positions in link order across two intakes and a hand link', async () => {
@@ -222,33 +226,37 @@ export function describeWorkItemChangeRequestsContract(
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const first = intake();
       const second = intake();
-      const c1 = await port.link(epic.id, linkInput({ source: first }));
+      const c1 = await port.link(epic.id, linkInput({ source: first }), EVERYONE);
       const c2 = await port.link(
         epic.id,
         linkInput({ source: first, after: [c1.changeRequestId] }),
+        EVERYONE,
       );
-      const hand = await port.link(epic.id, linkInput({ after: [c2.changeRequestId] }));
+      const hand = await port.link(epic.id, linkInput({ after: [c2.changeRequestId] }), EVERYONE);
       const c3 = await port.link(
         epic.id,
         linkInput({ source: second, after: [hand.changeRequestId] }),
+        EVERYONE,
       );
       expect([c1, c2, hand, c3].map((l) => l.position)).toEqual([1, 2, 3, 4]);
-      expect((await port.ofWorkItem(epic.id)).map((l) => l.changeRequestId)).toEqual(
+      expect((await port.ofWorkItem(epic.id, EVERYONE)).map((l) => l.changeRequestId)).toEqual(
         [c1, c2, hand, c3].map((l) => l.changeRequestId),
       );
-      expect((await port.ofWorkItem(epic.id))[3]?.after).toEqual([hand.changeRequestId]);
+      expect((await port.ofWorkItem(epic.id, EVERYONE))[3]?.after).toEqual([hand.changeRequestId]);
     });
 
     it('returns the same link when the same source links the same CR again', async () => {
       const o = org();
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const input = linkInput({ source: intake(), covers: [{ id: 'DW1', text: 'It works' }] });
-      const first = await port.link(request.id, input);
-      const version = (await h.store.findById(o.customerId, request.id))?.updatedAt;
-      const again = await port.link(request.id, { ...input, covers: [] });
+      const first = await port.link(request.id, input, EVERYONE);
+      const version = (await h.store.findById(o.customerId, request.id, EVERYONE))?.updatedAt;
+      const again = await port.link(request.id, { ...input, covers: [] }, EVERYONE);
       expect(again).toEqual(first);
-      expect(await port.ofWorkItem(request.id)).toHaveLength(1);
-      expect((await h.store.findById(o.customerId, request.id))?.updatedAt).toEqual(version);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toHaveLength(1);
+      expect((await h.store.findById(o.customerId, request.id, EVERYONE))?.updatedAt).toEqual(
+        version,
+      );
     });
 
     it('refuses the CR from another source, or on another work item, naming it', async () => {
@@ -256,14 +264,14 @@ export function describeWorkItemChangeRequestsContract(
       const a = await h.store.create(workItemInput(o, 'request'), null);
       const b = await h.store.create(workItemInput(o, 'bug'), null);
       const input = linkInput({ source: intake() });
-      await port.link(a.id, input);
-      expect(await refusal(port.link(a.id, { ...input, source: intake() }))).toBe(
+      await port.link(a.id, input, EVERYONE);
+      expect(await refusal(port.link(a.id, { ...input, source: intake() }, EVERYONE))).toBe(
         'LINKED_FROM_ANOTHER_SOURCE',
       );
-      expect(await refusal(port.link(a.id, { ...input, source: MANUAL_SOURCE }))).toBe(
+      expect(await refusal(port.link(a.id, { ...input, source: MANUAL_SOURCE }, EVERYONE))).toBe(
         'LINKED_FROM_ANOTHER_SOURCE',
       );
-      const elsewhere = port.link(b.id, input);
+      const elsewhere = port.link(b.id, input, EVERYONE);
       await expect(elsewhere).rejects.toMatchObject({
         refusal: 'ALREADY_LINKED',
         detail: { workItem: { id: a.id, displayNumber: `RQ-${String(a.number)}` } },
@@ -274,31 +282,36 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const other = await h.store.create(workItemInput(o, 'epic'), null);
-      const elsewhere = await port.link(other.id, linkInput());
-      const c1 = await port.link(epic.id, linkInput());
+      const elsewhere = await port.link(other.id, linkInput(), EVERYONE);
+      const c1 = await port.link(epic.id, linkInput(), EVERYONE);
       expect(
-        await refusal(port.link(epic.id, linkInput({ after: [elsewhere.changeRequestId] }))),
+        await refusal(
+          port.link(epic.id, linkInput({ after: [elsewhere.changeRequestId] }), EVERYONE),
+        ),
       ).toBe('AFTER_OUTSIDE_WORK_ITEM');
-      expect(await refusal(port.link(epic.id, linkInput({ after: [randomUUID()] })))).toBe(
-        'AFTER_OUTSIDE_WORK_ITEM',
-      );
+      expect(
+        await refusal(port.link(epic.id, linkInput({ after: [randomUUID()] }), EVERYONE)),
+      ).toBe('AFTER_OUTSIDE_WORK_ITEM');
       const self = randomUUID();
       expect(
         await refusal(
           port.link(
             epic.id,
             linkInput({ changeRequestId: self, after: [c1.changeRequestId, self] }),
+            EVERYONE,
           ),
         ),
       ).toBe('AFTER_CYCLE');
-      expect(await port.ofWorkItem(epic.id)).toHaveLength(1);
+      expect(await port.ofWorkItem(epic.id, EVERYONE)).toHaveLength(1);
     });
 
     it('refuses an Initiative, and a work item that does not exist', async () => {
       const o = org();
       const initiative = await h.store.create(workItemInput(o, 'initiative'), null);
-      expect(await refusal(port.link(initiative.id, linkInput()))).toBe('TAKES_NO_CHANGE_REQUESTS');
-      expect(await refusal(port.link(randomUUID(), linkInput()))).toBe('NO_WORK_ITEM');
+      expect(await refusal(port.link(initiative.id, linkInput(), EVERYONE))).toBe(
+        'TAKES_NO_CHANGE_REQUESTS',
+      );
+      expect(await refusal(port.link(randomUUID(), linkInput(), EVERYONE))).toBe('NO_WORK_ITEM');
     });
 
     // Meaningful against a database, where the links really race.
@@ -306,7 +319,9 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const links = await Promise.all(
-        Array.from({ length: 6 }, () => port.link(epic.id, linkInput({ source: intake() }))),
+        Array.from({ length: 6 }, () =>
+          port.link(epic.id, linkInput({ source: intake() }), EVERYONE),
+        ),
       );
       expect(links.map((l) => l.position).toSorted((x, y) => x - y)).toEqual([1, 2, 3, 4, 5, 6]);
     });
@@ -316,18 +331,18 @@ export function describeWorkItemChangeRequestsContract(
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const input = linkInput({ source: intake() });
       const [a, b] = await Promise.all([
-        port.link(request.id, input),
-        port.link(request.id, input),
+        port.link(request.id, input, EVERYONE),
+        port.link(request.id, input, EVERYONE),
       ]);
       expect(a).toEqual(b);
-      expect(await port.ofWorkItem(request.id)).toHaveLength(1);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toHaveLength(1);
     });
 
     it("keeps every version of an Epic's plan, and reads the latest", async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const c1 = await port.link(epic.id, linkInput());
-      const c2 = await port.link(epic.id, linkInput({ after: [c1.changeRequestId] }));
+      const c1 = await port.link(epic.id, linkInput(), EVERYONE);
+      const c2 = await port.link(epic.id, linkInput({ after: [c1.changeRequestId] }), EVERYONE);
       expect(await port.planOf(epic.id)).toBeNull();
       const source = intake();
       const v1 = await port.recordPlan(epic.id, plan([c1.changeRequestId]), source);
@@ -356,19 +371,19 @@ export function describeWorkItemChangeRequestsContract(
     it('unlinks a hand link and writes the plan without it; an intake link stays', async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const byIntake = await port.link(epic.id, linkInput({ source: intake() }));
-      const hand = await port.link(epic.id, linkInput());
+      const byIntake = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
+      const hand = await port.link(epic.id, linkInput(), EVERYONE);
       await port.recordPlan(
         epic.id,
         plan([byIntake.changeRequestId], [hand.changeRequestId]),
         intake(),
       );
-      expect(await refusal(port.unlink(epic.id, byIntake.changeRequestId))).toBe(
+      expect(await refusal(port.unlink(epic.id, byIntake.changeRequestId, EVERYONE))).toBe(
         'NOT_LINKED_BY_HAND',
       );
-      expect(await refusal(port.unlink(epic.id, randomUUID()))).toBe('NOT_LINKED');
-      await port.unlink(epic.id, hand.changeRequestId);
-      expect((await port.ofWorkItem(epic.id)).map((l) => l.changeRequestId)).toEqual([
+      expect(await refusal(port.unlink(epic.id, randomUUID(), EVERYONE))).toBe('NOT_LINKED');
+      await port.unlink(epic.id, hand.changeRequestId, EVERYONE);
+      expect((await port.ofWorkItem(epic.id, EVERYONE)).map((l) => l.changeRequestId)).toEqual([
         byIntake.changeRequestId,
       ]);
       const latest = await port.planOf(epic.id);
@@ -377,14 +392,14 @@ export function describeWorkItemChangeRequestsContract(
         { changeRequests: [byIntake.changeRequestId], why: 'Wave 0' },
       ]);
       // The next link takes the next free position, after the last one there.
-      expect((await port.link(epic.id, linkInput())).position).toBe(2);
+      expect((await port.link(epic.id, linkInput(), EVERYONE)).position).toBe(2);
     });
 
     it('tells the Dashboard of a link made and removed, with its customer (stage 3, 6b)', async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const hand = await port.link(epic.id, linkInput());
-      await port.unlink(epic.id, hand.changeRequestId);
+      const hand = await port.link(epic.id, linkInput(), EVERYONE);
+      await port.unlink(epic.id, hand.changeRequestId, EVERYONE);
       expect(signals.of('work_item', epic.id)).toEqual([
         { customerId: o.customerId, subject: { type: 'work_item', id: epic.id } },
         { customerId: o.customerId, subject: { type: 'work_item', id: epic.id } },
@@ -394,9 +409,9 @@ export function describeWorkItemChangeRequestsContract(
     it('refuses to unlink a CR others come after', async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const hand = await port.link(epic.id, linkInput());
-      const next = await port.link(epic.id, linkInput({ after: [hand.changeRequestId] }));
-      await expect(port.unlink(epic.id, hand.changeRequestId)).rejects.toMatchObject({
+      const hand = await port.link(epic.id, linkInput(), EVERYONE);
+      const next = await port.link(epic.id, linkInput({ after: [hand.changeRequestId] }), EVERYONE);
+      await expect(port.unlink(epic.id, hand.changeRequestId, EVERYONE)).rejects.toMatchObject({
         refusal: 'OTHERS_COME_AFTER',
         detail: { changeRequestIds: [next.changeRequestId] },
       });
@@ -406,10 +421,10 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const a = await port.link(request.id, linkInput());
-      const b = await port.link(epic.id, linkInput());
+      const a = await port.link(request.id, linkInput(), EVERYONE);
+      const b = await port.link(epic.id, linkInput(), EVERYONE);
       const none = randomUUID();
-      const found = await port.workItemsOf([a.changeRequestId, b.changeRequestId, none]);
+      const found = await port.workItemsOf([a.changeRequestId, b.changeRequestId, none], EVERYONE);
       expect(found.get(a.changeRequestId)).toEqual({
         id: request.id,
         customerId: o.customerId,
@@ -421,7 +436,7 @@ export function describeWorkItemChangeRequestsContract(
       });
       expect(found.get(b.changeRequestId)?.displayNumber).toBe(`E-${String(epic.number)}`);
       expect(found.has(none)).toBe(false);
-      expect((await port.workItemsOf([])).size).toBe(0);
+      expect((await port.workItemsOf([], EVERYONE)).size).toBe(0);
     });
 
     // ── the chain (stage 4, 7a) ──
@@ -434,7 +449,11 @@ export function describeWorkItemChangeRequestsContract(
       after: string[] = [],
     ): Promise<ChangeRequestSummary> {
       const summary = gateway.seed({ id: randomUUID(), repositoryId, status: 'draft', ...over });
-      await port.link(workItemId, linkInput({ changeRequestId: summary.id, repositoryId, after }));
+      await port.link(
+        workItemId,
+        linkInput({ changeRequestId: summary.id, repositoryId, after }),
+        EVERYONE,
+      );
       return summary;
     }
 
@@ -442,8 +461,8 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const earlier = await port.link(bug.id, linkInput());
-      const later = await port.link(epic.id, linkInput());
+      const earlier = await port.link(bug.id, linkInput(), EVERYONE);
+      const later = await port.link(epic.id, linkInput(), EVERYONE);
       const row = await h.store.putChangeRequestOrder(
         o.customerId,
         crRow(later.changeRequestId, earlier.changeRequestId, 'Read what the fix changed'),
@@ -461,16 +480,19 @@ export function describeWorkItemChangeRequestsContract(
       ]);
       expect(await h.store.changeRequestOrder({})).toEqual([]);
       // The port's `after` is read from the rows, in any work item.
-      expect((await port.ofWorkItem(epic.id))[0]?.after).toEqual([earlier.changeRequestId]);
+      expect((await port.ofWorkItem(epic.id, EVERYONE))[0]?.after).toEqual([
+        earlier.changeRequestId,
+      ]);
     });
 
     it('edits the note of a row that is there, keeping who wrote it and its source', async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const c1 = await port.link(epic.id, linkInput({ source: intake() }));
+      const c1 = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
       const c2 = await port.link(
         epic.id,
         linkInput({ source: intake(), after: [c1.changeRequestId] }),
+        EVERYONE,
       );
       await port.recordPlan(epic.id, plan([c1.changeRequestId], [c2.changeRequestId]), intake());
       const [first] = await h.store.changeRequestOrder({ later: [c2.changeRequestId] });
@@ -499,8 +521,8 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const a = await h.store.create(workItemInput(o, 'request'), null);
       const b = await h.store.create(workItemInput(o, 'bug'), null);
-      const ca = await port.link(a.id, linkInput());
-      const cb = await port.link(b.id, linkInput());
+      const ca = await port.link(a.id, linkInput(), EVERYONE);
+      const cb = await port.link(b.id, linkInput(), EVERYONE);
       // Nothing after itself.
       expect(
         await chainRefusal(
@@ -529,7 +551,7 @@ export function describeWorkItemChangeRequestsContract(
       // The same way round is fine.
       await h.store.putWorkItemOrder(o.customerId, itemRow(b.id, a.id));
       expect(await h.store.changeRequestOrder({ later: [ca.changeRequestId] })).toEqual([]);
-      expect(await h.store.workItemOrder({ later: [a.id] })).toEqual([]);
+      expect(await h.store.workItemOrder({ later: [a.id] }, EVERYONE)).toEqual([]);
     });
 
     it('refuses a cycle of work items that have no change request yet', async () => {
@@ -558,16 +580,16 @@ export function describeWorkItemChangeRequestsContract(
         note: 'After A',
         createdBy: 'auth0|writer',
       });
-      expect(await h.store.workItemOrder({ later: [b.id] })).toEqual([row]);
-      expect(await h.store.workItemOrder({ earlier: [a.id] })).toEqual([row]);
+      expect(await h.store.workItemOrder({ later: [b.id] }, EVERYONE)).toEqual([row]);
+      expect(await h.store.workItemOrder({ earlier: [a.id] }, EVERYONE)).toEqual([row]);
       const edited = await h.store.putWorkItemOrder(o.customerId, {
         ...itemRow(b.id, a.id, 'After A, read its PR'),
         by: 'auth0|someone-else',
       });
       expect(edited).toMatchObject({ note: 'After A, read its PR', createdBy: 'auth0|writer' });
-      expect(await h.store.workItemOrder({ later: [b.id] })).toHaveLength(1);
+      expect(await h.store.workItemOrder({ later: [b.id] }, EVERYONE)).toHaveLength(1);
       await h.store.removeWorkItemOrder(o.customerId, b.id, a.id);
-      expect(await h.store.workItemOrder({ later: [b.id] })).toEqual([]);
+      expect(await h.store.workItemOrder({ later: [b.id] }, EVERYONE)).toEqual([]);
       expect(await chainRefusal(h.store.removeWorkItemOrder(o.customerId, b.id, a.id))).toBe(
         'NO_SUCH_ORDER',
       );
@@ -577,15 +599,15 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const a = await h.store.create(workItemInput(o, 'request'), null);
       const b = await h.store.create(workItemInput(o, 'request'), null);
-      const ca = await port.link(a.id, linkInput());
-      const cb = await port.link(b.id, linkInput());
+      const ca = await port.link(a.id, linkInput(), EVERYONE);
+      const cb = await port.link(b.id, linkInput(), EVERYONE);
       await h.store.putChangeRequestOrder(
         o.customerId,
         crRow(cb.changeRequestId, ca.changeRequestId),
       );
       await h.store.removeChangeRequestOrder(o.customerId, cb.changeRequestId, ca.changeRequestId);
       expect(await h.store.changeRequestOrder({ later: [cb.changeRequestId] })).toEqual([]);
-      expect((await port.ofWorkItem(b.id))[0]?.after).toEqual([]);
+      expect((await port.ofWorkItem(b.id, EVERYONE))[0]?.after).toEqual([]);
       expect(
         await chainRefusal(
           h.store.removeChangeRequestOrder(o.customerId, cb.changeRequestId, ca.changeRequestId),
@@ -597,9 +619,9 @@ export function describeWorkItemChangeRequestsContract(
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
-      const c1 = await port.link(epic.id, linkInput({ source: intake() }));
-      const c2 = await port.link(epic.id, linkInput({ source: intake() }));
-      const outside = await port.link(bug.id, linkInput());
+      const c1 = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
+      const c2 = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
+      const outside = await port.link(bug.id, linkInput(), EVERYONE);
       await port.recordPlan(epic.id, plan([c1.changeRequestId, c2.changeRequestId]), intake());
 
       // After one outside the Epic: its place in the plan does not move.
@@ -635,49 +657,56 @@ export function describeWorkItemChangeRequestsContract(
       const earlier = await h.store.create(workItemInput(o, 'request'), null);
       const later = await h.store.create(workItemInput(o, 'bug'), null);
       await h.store.putWorkItemOrder(o.customerId, itemRow(later.id, earlier.id));
-      const refused = h.store.delete(o.customerId, earlier.id);
+      const refused = h.store.delete(o.customerId, earlier.id, EVERYONE);
       await expect(refused).rejects.toBeInstanceOf(ComesBeforeOthersError);
       await expect(refused).rejects.toMatchObject({
         after: [{ id: later.id, kind: 'bug', number: later.number }],
       });
-      expect(await h.store.findById(o.customerId, earlier.id)).not.toBeNull();
-      await h.store.delete(o.customerId, later.id);
-      expect(await h.store.workItemOrder({ earlier: [earlier.id] })).toEqual([]);
-      await h.store.delete(o.customerId, earlier.id);
-      expect(await h.store.findById(o.customerId, earlier.id)).toBeNull();
+      expect(await h.store.findById(o.customerId, earlier.id, EVERYONE)).not.toBeNull();
+      await h.store.delete(o.customerId, later.id, EVERYONE);
+      expect(await h.store.workItemOrder({ earlier: [earlier.id] }, EVERYONE)).toEqual([]);
+      await h.store.delete(o.customerId, earlier.id, EVERYONE);
+      expect(await h.store.findById(o.customerId, earlier.id, EVERYONE)).toBeNull();
     });
 
     it('refuses to unlink a CR a CR of another work item comes after; the later one unlinks with its order', async () => {
       const o = org();
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
-      const earlier = await port.link(request.id, linkInput());
-      const later = await port.link(bug.id, linkInput());
+      const earlier = await port.link(request.id, linkInput(), EVERYONE);
+      const later = await port.link(bug.id, linkInput(), EVERYONE);
       await h.store.putChangeRequestOrder(
         o.customerId,
         crRow(later.changeRequestId, earlier.changeRequestId),
       );
-      await expect(port.unlink(request.id, earlier.changeRequestId)).rejects.toMatchObject({
+      await expect(
+        port.unlink(request.id, earlier.changeRequestId, EVERYONE),
+      ).rejects.toMatchObject({
         refusal: 'OTHERS_COME_AFTER',
         detail: { changeRequestIds: [later.changeRequestId] },
       });
-      await port.unlink(bug.id, later.changeRequestId);
+      await port.unlink(bug.id, later.changeRequestId, EVERYONE);
       expect(await h.store.changeRequestOrder({ later: [later.changeRequestId] })).toEqual([]);
-      await port.unlink(request.id, earlier.changeRequestId);
-      expect(await port.ofWorkItem(request.id)).toEqual([]);
+      await port.unlink(request.id, earlier.changeRequestId, EVERYONE);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toEqual([]);
     });
 
     it("writes a link's `after` as rows, the source from the link's, and reads it back", async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const byIntake = intake();
-      const c1 = await port.link(epic.id, linkInput({ source: byIntake }));
-      const c2 = await port.link(epic.id, linkInput({ source: byIntake }));
+      const c1 = await port.link(epic.id, linkInput({ source: byIntake }), EVERYONE);
+      const c2 = await port.link(epic.id, linkInput({ source: byIntake }), EVERYONE);
       const planned = await port.link(
         epic.id,
         linkInput({ source: byIntake, after: [c1.changeRequestId, c2.changeRequestId] }),
+        EVERYONE,
       );
-      const byHand = await port.link(epic.id, linkInput({ after: [planned.changeRequestId] }));
+      const byHand = await port.link(
+        epic.id,
+        linkInput({ after: [planned.changeRequestId] }),
+        EVERYONE,
+      );
       expect(planned.after.toSorted(byText)).toEqual(
         [c1.changeRequestId, c2.changeRequestId].toSorted(byText),
       );
@@ -715,7 +744,7 @@ export function describeWorkItemChangeRequestsContract(
           },
         ].toSorted((x, y) => byText(`${x.later}${x.earlier}`, `${y.later}${y.earlier}`)),
       );
-      const read = await port.ofWorkItem(epic.id);
+      const read = await port.ofWorkItem(epic.id, EVERYONE);
       expect(
         read.find((l) => l.changeRequestId === planned.changeRequestId)?.after.toSorted(byText),
       ).toEqual([c1.changeRequestId, c2.changeRequestId].toSorted(byText));
@@ -731,7 +760,9 @@ export function describeWorkItemChangeRequestsContract(
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const first = await linkedCr(epic.id, o.repoA, { status: 'design' });
       const next = await linkedCr(epic.id, o.repoA, {}, [first.id]);
-      const refused = await startRefusal(port.startLinked(next.id, { by: person('auth0|p') }));
+      const refused = await startRefusal(
+        port.startLinked(next.id, { by: person('auth0|p') }, EVERYONE),
+      );
       expect(refused.refusal).toBe('NOT_READY');
       expect(refused.readiness).toEqual({
         kind: 'waits',
@@ -755,7 +786,7 @@ export function describeWorkItemChangeRequestsContract(
       const next = await linkedCr(epic.id, o.repoA, {}, [first.id]);
       await settings.override(DISPATCH_DECISION, 'degree');
       try {
-        await port.startLinked(next.id, { by: person('auth0|p') });
+        await port.startLinked(next.id, { by: person('auth0|p') }, EVERYONE);
       } finally {
         await settings.override(DISPATCH_DECISION, 'hold');
       }
@@ -768,7 +799,7 @@ export function describeWorkItemChangeRequestsContract(
       const request = await h.store.create(workItemInput(o, 'request'), null);
       await h.store.putWorkItemOrder(o.customerId, itemRow(request.id, before.id));
       const draft = await linkedCr(request.id, o.repoA);
-      const refused = await startRefusal(port.startLinked(draft.id, { by: DISPATCHER }));
+      const refused = await startRefusal(port.startLinked(draft.id, { by: DISPATCHER }, EVERYONE));
       expect(refused.refusal).toBe('NOT_READY');
       expect(refused.readiness).toEqual({
         kind: 'waits',
@@ -789,12 +820,18 @@ export function describeWorkItemChangeRequestsContract(
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
       const failed = await linkedCr(epic.id, o.repoA, { status: 'failed' });
       const next = await linkedCr(epic.id, o.repoA, {}, [failed.id]);
-      const refused = await startRefusal(port.startLinked(next.id, { by: person('auth0|p') }));
+      const refused = await startRefusal(
+        port.startLinked(next.id, { by: person('auth0|p') }, EVERYONE),
+      );
       expect(refused.refusal).toBe('PREDECESSOR_ENDED');
       expect(refused.readiness).toMatchObject({ kind: 'ended', by: [{ id: failed.id }] });
       expect(gateway.starts.has(next.id)).toBe(false);
 
-      const started = await port.startLinked(next.id, { by: person('auth0|p'), anyway: true });
+      const started = await port.startLinked(
+        next.id,
+        { by: person('auth0|p'), anyway: true },
+        EVERYONE,
+      );
       expect(started.workflowId).toBe(`cr-${next.id}`);
       // A failed one carries nothing. Phase 5 (functional-area-hierarchy 5.3): Start anyway also
       // acknowledges the start admission's overlap warning.
@@ -830,13 +867,13 @@ export function describeWorkItemChangeRequestsContract(
       });
       try {
         for (const options of [{ by: DISPATCHER }, { by: person('auth0|p'), anyway: true }]) {
-          const refused = await startRefusal(port.startLinked(draft.id, options));
+          const refused = await startRefusal(port.startLinked(draft.id, options, EVERYONE));
           expect(refused.refusal).toBe('OWNER_HOLD');
           expect(refused.message).toBe('It is on hold by the product owner.');
         }
         expect(gateway.starts.has(draft.id)).toBe(false);
         held.clear();
-        await port.startLinked(draft.id, { by: person('auth0|p') });
+        await port.startLinked(draft.id, { by: person('auth0|p') }, EVERYONE);
         expect(gateway.starts.has(draft.id)).toBe(true);
       } finally {
         resetOwnerHolds();
@@ -882,7 +919,7 @@ export function describeWorkItemChangeRequestsContract(
       await h.store.putWorkItemOrder(o.customerId, itemRow(request.id, byHand.id, 'Fixed by hand'));
 
       const before = signals.of('work_item', request.id).length;
-      await port.startLinked(draft.id, { by: person('auth0|starter') });
+      await port.startLinked(draft.id, { by: person('auth0|starter') }, EVERYONE);
 
       const start = gateway.starts.get(draft.id);
       expect(start?.by).toEqual({ kind: 'person', sub: 'auth0|starter' });
@@ -939,7 +976,7 @@ export function describeWorkItemChangeRequestsContract(
       const cancelled = await linkedCr(earlier.id, o.repoA, { status: 'cancelled' });
       await h.store.putWorkItemOrder(o.customerId, itemRow(epic.id, earlier.id, 'After E'));
       const first = await linkedCr(epic.id, o.repoA);
-      await port.startLinked(first.id, { by: DISPATCHER });
+      await port.startLinked(first.id, { by: DISPATCHER }, EVERYONE);
       const start = gateway.starts.get(first.id);
       expect(start?.by).toEqual(DISPATCHER);
       expect(start?.carried).toMatchObject([
@@ -955,12 +992,12 @@ export function describeWorkItemChangeRequestsContract(
     it('starts a CR with no work item with nothing carried, and passes the CR workflow’s refusal on', async () => {
       const o = org();
       const alone = gateway.seed({ id: randomUUID(), repositoryId: o.repoA });
-      await port.startLinked(alone.id, { by: person('auth0|p') });
+      await port.startLinked(alone.id, { by: person('auth0|p') }, EVERYONE);
       expect(gateway.starts.get(alone.id)).toEqual({ by: { kind: 'person', sub: 'auth0|p' } });
       // Claimed once: a second start is the CR workflow's to refuse.
-      await expect(port.startLinked(alone.id, { by: person('auth0|q') })).rejects.toBeInstanceOf(
-        AlreadyStartedError,
-      );
+      await expect(
+        port.startLinked(alone.id, { by: person('auth0|q') }, EVERYONE),
+      ).rejects.toBeInstanceOf(AlreadyStartedError);
     });
 
     // ── what the store does beside the port ──
@@ -970,25 +1007,37 @@ export function describeWorkItemChangeRequestsContract(
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const stale = new Date(request.updatedAt.getTime() - 1000);
       await expect(
-        h.store.link(request.id, linkInput(), { expectedUpdatedAt: stale }),
+        h.store.link(request.id, linkInput(), EVERYONE, { expectedUpdatedAt: stale }),
       ).rejects.toBeInstanceOf(StaleWorkItemError);
-      expect(await port.ofWorkItem(request.id)).toEqual([]);
-      await h.store.link(request.id, linkInput(), { expectedUpdatedAt: request.updatedAt });
-      expect(await port.ofWorkItem(request.id)).toHaveLength(1);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toEqual([]);
+      await h.store.link(request.id, linkInput(), EVERYONE, {
+        expectedUpdatedAt: request.updatedAt,
+      });
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toHaveLength(1);
     });
 
     it("places a person's link in the Epic's plan, in the wave after what it comes after", async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const c1 = await port.link(epic.id, linkInput({ source: intake() }));
-      const c2 = await port.link(epic.id, linkInput({ source: intake() }));
+      const c1 = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
+      const c2 = await port.link(epic.id, linkInput({ source: intake() }), EVERYONE);
       await port.recordPlan(epic.id, plan([c1.changeRequestId], [c2.changeRequestId]), intake());
-      const late = await h.store.link(epic.id, linkInput({ after: [c2.changeRequestId] }), {
-        placeInPlan: true,
-      });
-      const alongside = await h.store.link(epic.id, linkInput({ after: [c1.changeRequestId] }), {
-        placeInPlan: true,
-      });
+      const late = await h.store.link(
+        epic.id,
+        linkInput({ after: [c2.changeRequestId] }),
+        EVERYONE,
+        {
+          placeInPlan: true,
+        },
+      );
+      const alongside = await h.store.link(
+        epic.id,
+        linkInput({ after: [c1.changeRequestId] }),
+        EVERYONE,
+        {
+          placeInPlan: true,
+        },
+      );
       const latest = await port.planOf(epic.id);
       expect(latest?.version).toBe(3);
       expect(latest?.plan['goals']).toEqual(['Evidence from every step']);
@@ -1002,17 +1051,17 @@ export function describeWorkItemChangeRequestsContract(
     it('refuses to delete a work item with links, unless they are the ones it may drop', async () => {
       const o = org();
       const epic = await h.store.create(workItemInput(o, 'epic'), null);
-      const link = await port.link(epic.id, linkInput());
+      const link = await port.link(epic.id, linkInput(), EVERYONE);
       await port.recordPlan(epic.id, plan([link.changeRequestId]), intake());
-      await expect(h.store.delete(o.customerId, epic.id)).rejects.toBeInstanceOf(
+      await expect(h.store.delete(o.customerId, epic.id, EVERYONE)).rejects.toBeInstanceOf(
         WorkItemHasLinksError,
       );
-      expect(await h.store.findById(o.customerId, epic.id)).not.toBeNull();
-      await h.store.delete(o.customerId, epic.id, [link.changeRequestId]);
-      expect(await h.store.findById(o.customerId, epic.id)).toBeNull();
-      expect(await port.ofWorkItem(epic.id)).toEqual([]);
+      expect(await h.store.findById(o.customerId, epic.id, EVERYONE)).not.toBeNull();
+      await h.store.delete(o.customerId, epic.id, EVERYONE, [link.changeRequestId]);
+      expect(await h.store.findById(o.customerId, epic.id, EVERYONE)).toBeNull();
+      expect(await port.ofWorkItem(epic.id, EVERYONE)).toEqual([]);
       expect(await port.planOf(epic.id)).toBeNull();
-      expect((await port.workItemsOf([link.changeRequestId])).size).toBe(0);
+      expect((await port.workItemsOf([link.changeRequestId], EVERYONE)).size).toBe(0);
     });
 
     it('makes a work item an Epic in one write: kind, text, projects; the number stays', async () => {
@@ -1041,7 +1090,7 @@ export function describeWorkItemChangeRequestsContract(
       expect(epic.projectIds.toSorted(byText)).toEqual([o.projectA, o.projectB].toSorted(byText));
       expect('severity' in epic).toBe(false);
       expect(epic.updatedAt.getTime()).toBeGreaterThan(bug.updatedAt.getTime());
-      expect(await h.store.findById(o.customerId, bug.id)).toEqual(epic);
+      expect(await h.store.findById(o.customerId, bug.id, EVERYONE)).toEqual(epic);
     });
 
     it('refuses to make one an Epic from an old version, or while it has a link', async () => {
@@ -1056,18 +1105,18 @@ export function describeWorkItemChangeRequestsContract(
           new Date(request.updatedAt.getTime() - 1000),
         ),
       ).rejects.toBeInstanceOf(StaleWorkItemError);
-      const link = await port.link(request.id, linkInput());
-      const moved = await h.store.findById(o.customerId, request.id);
+      const link = await port.link(request.id, linkInput(), EVERYONE);
+      const moved = await h.store.findById(o.customerId, request.id, EVERYONE);
       if (moved === null) throw new Error('the request is there');
       await expect(
         h.store.convertToEpic(o.customerId, request.id, change, moved.updatedAt),
       ).rejects.toBeInstanceOf(WorkItemHasLinksError);
-      expect((await h.store.findById(o.customerId, request.id))?.kind).toBe('request');
+      expect((await h.store.findById(o.customerId, request.id, EVERYONE))?.kind).toBe('request');
       const epic = await h.store.convertToEpic(o.customerId, request.id, change, moved.updatedAt, [
         link.changeRequestId,
       ]);
       expect(epic.kind).toBe('epic');
-      expect(await port.ofWorkItem(request.id)).toEqual([]);
+      expect(await port.ofWorkItem(request.id, EVERYONE)).toEqual([]);
     });
 
     it("lists each work item's CR ids in order, and an Initiative's through its Epics", async () => {
@@ -1078,10 +1127,10 @@ export function describeWorkItemChangeRequestsContract(
         null,
       );
       const request = await h.store.create(workItemInput(o, 'request'), null);
-      const e1 = await port.link(epic.id, linkInput());
-      const e2 = await port.link(epic.id, linkInput());
-      const r1 = await port.link(request.id, linkInput());
-      const page = await h.store.list({ customerId: o.customerId });
+      const e1 = await port.link(epic.id, linkInput(), EVERYONE);
+      const e2 = await port.link(epic.id, linkInput(), EVERYONE);
+      const r1 = await port.link(request.id, linkInput(), EVERYONE);
+      const page = await h.store.list({ customerId: o.customerId }, EVERYONE);
       const row = (id: string) => page.rows.find((r) => r.id === id);
       expect(row(epic.id)?.changeRequestIds).toEqual([e1.changeRequestId, e2.changeRequestId]);
       expect(row(request.id)?.changeRequestIds).toEqual([r1.changeRequestId]);

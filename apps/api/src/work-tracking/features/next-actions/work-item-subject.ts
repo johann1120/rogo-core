@@ -5,7 +5,7 @@
 // `core/next-actions/work-item.ts`.
 
 import { errorMessage } from '@rogo/api-schemas/primitives';
-
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorFromId } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
 import {
@@ -31,30 +31,41 @@ import { getWorkItemChangeRequests } from '../../core/ports/WorkItemChangeReques
 import { completeIfStillReady } from '../../core/work-items/complete-guarded.js';
 import { completionExpectationOf } from '../../core/work-items/completion.js';
 
+const SUBJECT = Viewer.rogo('a next action reads its subject as it is');
+
 export interface WorkItemOperations {
-  facts(customerId: string, workItemId: string): Promise<WorkItemFacts | null>;
-  complete(customerId: string, facts: WorkItemFacts): Promise<boolean>;
-  startDraft(changeRequestId: string, by: string): Promise<void>;
+  facts(customerId: string, workItemId: string, viewer: Viewer): Promise<WorkItemFacts | null>;
+  complete(customerId: string, facts: WorkItemFacts, viewer: Viewer): Promise<boolean>;
+  startDraft(changeRequestId: string, by: string, viewer: Viewer): Promise<void>;
 }
 
 const portWorkItems: WorkItemOperations = {
-  async facts(customerId, workItemId) {
+  async facts(customerId, workItemId, viewer: Viewer) {
     try {
-      return await factsOf(customerId, workItemId);
+      return await factsOf(customerId, workItemId, viewer);
     } catch (error) {
       if (error instanceof DomainError || error instanceof HttpError) return null;
       throw error;
     }
   },
-  async complete(customerId, facts) {
-    const result = await completeIfStillReady(customerId, facts.id, completionExpectationOf(facts));
+  async complete(customerId, facts, viewer: Viewer) {
+    const result = await completeIfStillReady(
+      customerId,
+      facts.id,
+      completionExpectationOf(facts),
+      viewer,
+    );
     return result.completed;
   },
-  async startDraft(changeRequestId, by) {
-    await getWorkItemChangeRequests().startLinked(changeRequestId, {
-      by: actorFromId(by),
-      anyway: false,
-    });
+  async startDraft(changeRequestId, by, viewer: Viewer) {
+    await getWorkItemChangeRequests().startLinked(
+      changeRequestId,
+      {
+        by: actorFromId(by),
+        anyway: false,
+      },
+      viewer,
+    );
   },
 };
 
@@ -77,7 +88,7 @@ export function workItemSubject(
   const done = new Map<string, ExecuteOutcome>();
   const read = async (id: string): Promise<WorkItemState | null> => {
     const ref = workItemRefOf(id);
-    const facts = ref === null ? null : await ops.facts(ref.customerId, ref.workItemId);
+    const facts = ref === null ? null : await ops.facts(ref.customerId, ref.workItemId, SUBJECT);
     return facts === null ? null : { facts };
   };
   const currentVersion = async (id: string) => {
@@ -105,9 +116,9 @@ export function workItemSubject(
       mark_done: fencedExecutor<WorkItemState>({
         done,
         currentVersion,
-        send: ({ snapshot }) =>
+        send: ({ snapshot, viewer }) =>
           refusedOn(async () =>
-            (await ops.complete(snapshot.state.facts.customerId, snapshot.state.facts))
+            (await ops.complete(snapshot.state.facts.customerId, snapshot.state.facts, viewer))
               ? `${snapshot.state.facts.displayNumber} is Done.`
               : null,
           ),
@@ -115,11 +126,11 @@ export function workItemSubject(
       start_ready_draft: fencedExecutor<WorkItemState>({
         done,
         currentVersion,
-        send: ({ snapshot, caller }) =>
+        send: ({ snapshot, caller, viewer }) =>
           refusedOn(async () => {
             const draft = readyDraftOf(snapshot.state.facts);
             if (draft === null) return null;
-            await ops.startDraft(draft, caller.by);
+            await ops.startDraft(draft, caller.by, viewer);
             return 'The draft started.';
           }),
       }),

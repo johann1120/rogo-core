@@ -12,6 +12,7 @@ import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkIte
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { getWorkItemStore } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -71,7 +72,7 @@ async function input() {
     keepAttachmentIds: [] as string[],
   };
 }
-const once = () => getWorkItemReader().list(customerId, { limit: 100 });
+const once = () => getWorkItemReader().list(customerId, { limit: 100 }, EVERYONE);
 async function file(owner: { kind: 'product' | 'area' | 'idea'; id: string }) {
   const attachments = getAttachments();
   const uploaded = await attachments.upload(
@@ -91,10 +92,10 @@ describe('ProductWorkService recovery and scope', () => {
       await original(...values);
       throw new Error('reply lost');
     });
-    await expect(service().create(args)).rejects.toThrow('reply lost');
+    await expect(service().create(args, EVERYONE)).rejects.toThrow('reply lost');
     expect(await once()).toHaveLength(1);
     const orphan = (await once())[0];
-    const result = await service().create(args);
+    const result = await service().create(args, EVERYONE);
     expect(result.id).toBe(orphan?.id);
     expect(await once()).toHaveLength(1);
     expect(await h.product.links.getAreas(customerId, result.id)).toMatchObject({
@@ -127,7 +128,7 @@ describe('ProductWorkService recovery and scope', () => {
       vi.spyOn(getWorkItemReader(), 'detail').mockRejectedValueOnce(new Error('interrupted'));
     if (stage === 'intake')
       vi.spyOn(getIntakeActions(), 'start').mockRejectedValueOnce(new Error('interrupted'));
-    await expect(service().create(args)).rejects.toThrow('interrupted');
+    await expect(service().create(args, EVERYONE)).rejects.toThrow('interrupted');
     const rows = await once();
     expect(rows).toHaveLength(1);
     if (stage === 'areas')
@@ -136,7 +137,7 @@ describe('ProductWorkService recovery and scope', () => {
         areaIds: [],
         version: 1,
       });
-    const result = await service().create(args);
+    const result = await service().create(args, EVERYONE);
     expect(await once()).toHaveLength(1);
     expect(await h.product.links.getAreas(customerId, result.id)).toMatchObject({
       productId,
@@ -148,18 +149,20 @@ describe('ProductWorkService recovery and scope', () => {
   it('supports concurrent retries, restart and normalized area/file sets; changed commands are refused', async () => {
     const args = await input();
     const [a, b] = await Promise.all([
-      service().create(args),
-      service().create({ ...args, areaIds: [...args.areaIds, ...args.areaIds] }),
+      service().create(args, EVERYONE),
+      service().create({ ...args, areaIds: [...args.areaIds, ...args.areaIds] }, EVERYONE),
     ]);
     expect(a.id).toBe(b.id);
     expect(await once()).toHaveLength(1);
-    expect((await service().create(args)).id).toBe(a.id);
+    expect((await service().create(args, EVERYONE)).id).toBe(a.id);
     for (const changed of [
       { ...args, areaIds: [] },
       { ...args, draft: { ...args.draft, title: 'Changed' } },
       { ...args, keepAttachmentIds: [randomUUID()] },
     ])
-      await expect(service().create(changed)).rejects.toMatchObject({ code: 'OP_MISMATCH' });
+      await expect(service().create(changed, EVERYONE)).rejects.toMatchObject({
+        code: 'OP_MISMATCH',
+      });
   });
   it('does not restart intake when its start committed but the reply was lost', async () => {
     const args = await input();
@@ -169,14 +172,14 @@ describe('ProductWorkService recovery and scope', () => {
       await original(...values);
       throw new Error('reply lost');
     });
-    await expect(service().create(args)).rejects.toThrow('reply lost');
-    await service().create(args);
+    await expect(service().create(args, EVERYONE)).rejects.toThrow('reply lost');
+    await service().create(args, EVERYONE);
     expect(start).toHaveBeenCalledTimes(1);
   });
   it('createAndLink files Uncategorized product work without starting intake', async () => {
     const args = { ...(await input()), areaIds: [] };
     const start = vi.spyOn(getIntakeActions(), 'start');
-    const item = await service().createAndLink(args);
+    const item = await service().createAndLink(args, EVERYONE);
     expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({
       productId,
       projectId,
@@ -186,8 +189,11 @@ describe('ProductWorkService recovery and scope', () => {
   });
   it('files a draft without execution projects under the selected project', async () => {
     const args = await input();
-    const item = await service().create({ ...args, draft: { ...args.draft, projectIds: [] } });
-    expect((await getWorkItemReader().detail(customerId, item.id))?.projectIds).toEqual([
+    const item = await service().create(
+      { ...args, draft: { ...args.draft, projectIds: [] } },
+      EVERYONE,
+    );
+    expect((await getWorkItemReader().detail(customerId, item.id, EVERYONE))?.projectIds).toEqual([
       projectId,
     ]);
     expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({ projectId });
@@ -209,12 +215,14 @@ describe('ProductWorkService recovery and scope', () => {
       { ...args, areaIds: [foreign.id] },
       { ...args, areaIds: [randomUUID()] },
     ])
-      await expect(service().create(changed)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(service().create(changed, EVERYONE)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
     await expect(
-      service().create({ ...args, draft: { ...args.draft, kind: 'initiative' } }),
+      service().create({ ...args, draft: { ...args.draft, kind: 'initiative' } }, EVERYONE),
     ).rejects.toMatchObject({ problems: expect.any(Array) });
     await expect(
-      service().create({ ...args, draft: { ...args.draft, projectIds: [randomUUID()] } }),
+      service().create({ ...args, draft: { ...args.draft, projectIds: [randomUUID()] } }, EVERYONE),
     ).rejects.toThrow('Use the selected execution project');
     expect(creator).not.toHaveBeenCalled();
   });
@@ -224,19 +232,27 @@ describe('ProductWorkService recovery and scope', () => {
     const selected = await file({ kind: 'product', id: productId });
     const ignored = await file({ kind: 'area', id: areaId });
     await getAttachments().link(customerId, { kind: 'area', id: areaId }, [selected]);
-    const choices = await service().attachmentChoices(customerId, productId, args.areaIds);
+    const choices = await service().attachmentChoices(
+      customerId,
+      productId,
+      args.areaIds,
+      EVERYONE,
+    );
     expect(choices.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual(
       [selected, ignored].toSorted((a, b) => a.localeCompare(b)),
     );
-    const item = await service().createAndLink({
-      ...args,
-      keepAttachmentIds: [selected, selected],
-    });
+    const item = await service().createAndLink(
+      {
+        ...args,
+        keepAttachmentIds: [selected, selected],
+      },
+      EVERYONE,
+    );
     const files = await getAttachments().ofOwner({ kind: 'work_item', id: item.id });
     expect(files.map((row) => row.id)).toEqual([selected]);
-    expect((await service().createAndLink({ ...args, keepAttachmentIds: [selected] })).id).toBe(
-      item.id,
-    );
+    expect(
+      (await service().createAndLink({ ...args, keepAttachmentIds: [selected] }, EVERYONE)).id,
+    ).toBe(item.id);
   });
   it('accepts explicitly confirmed fresh uploads owned by this person and refuses another person’s upload', async () => {
     const args = await input();
@@ -257,17 +273,23 @@ describe('ProductWorkService recovery and scope', () => {
       },
     );
     await expect(
-      service().create({
-        ...args,
-        draft: { ...args.draft, attachmentIds: [other.id] },
-        keepAttachmentIds: [other.id],
-      }),
+      service().create(
+        {
+          ...args,
+          draft: { ...args.draft, attachmentIds: [other.id] },
+          keepAttachmentIds: [other.id],
+        },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    const item = await service().createAndLink({
-      ...args,
-      draft: { ...args.draft, attachmentIds: [own.id] },
-      keepAttachmentIds: [own.id],
-    });
+    const item = await service().createAndLink(
+      {
+        ...args,
+        draft: { ...args.draft, attachmentIds: [own.id] },
+        keepAttachmentIds: [own.id],
+      },
+      EVERYONE,
+    );
     expect(
       (await attachments.ofOwner({ kind: 'work_item', id: item.id })).map((file) => file.id),
     ).toEqual([own.id]);
@@ -280,9 +302,17 @@ describe('ProductWorkService recovery and scope', () => {
     if (area === undefined) throw new Error('Missing area fixture');
     h.product.memory.state.areas.set(areaId, { ...area, convertedFromIdeaId: ideaId });
     const inherited = await file({ kind: 'idea', id: ideaId });
-    const choices = await service().attachmentChoices(customerId, productId, args.areaIds);
+    const choices = await service().attachmentChoices(
+      customerId,
+      productId,
+      args.areaIds,
+      EVERYONE,
+    );
     expect(choices.map((row) => row.id)).toContain(inherited);
-    const item = await service().createAndLink({ ...args, keepAttachmentIds: [inherited] });
+    const item = await service().createAndLink(
+      { ...args, keepAttachmentIds: [inherited] },
+      EVERYONE,
+    );
     expect(
       (await getAttachments().ofOwner({ kind: 'work_item', id: item.id })).map((row) => row.id),
     ).toEqual([inherited]);
@@ -292,23 +322,29 @@ describe('ProductWorkService recovery and scope', () => {
     const unselected = await file({ kind: 'area', id: randomUUID() });
     const creator = vi.spyOn(getWorkItemCreator(), 'create');
     await expect(
-      service().create({ ...args, keepAttachmentIds: [unselected] }),
+      service().create({ ...args, keepAttachmentIds: [unselected] }, EVERYONE),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(
-      service().create({ ...args, draft: { ...args.draft, attachmentIds: [unselected] } }),
+      service().create(
+        { ...args, draft: { ...args.draft, attachmentIds: [unselected] } },
+        EVERYONE,
+      ),
     ).rejects.toThrow('Confirm every attachment');
     await expect(
-      service().create({
-        ...args,
-        draft: { ...args.draft, description: `![file](attachment:${unselected})` },
-      }),
+      service().create(
+        {
+          ...args,
+          draft: { ...args.draft, description: `![file](attachment:${unselected})` },
+        },
+        EVERYONE,
+      ),
     ).rejects.toThrow('Confirm every attachment');
     expect(creator).not.toHaveBeenCalled();
   });
   it('refuses missing work or a foreign execution target before editing its area set', async () => {
     const args = await input(),
       work = service();
-    const item = await work.createAndLink(args);
+    const item = await work.createAndLink(args, EVERYONE);
     const edit = {
       customerId,
       productId,
@@ -319,13 +355,13 @@ describe('ProductWorkService recovery and scope', () => {
       opId: randomUUID(),
       by: 'ada',
     };
-    await expect(work.move({ ...edit, workItemId: randomUUID() })).rejects.toMatchObject({
+    await expect(work.move({ ...edit, workItemId: randomUUID() }, EVERYONE)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(work.move({ ...edit, projectId: randomUUID() })).rejects.toMatchObject({
+    await expect(work.move({ ...edit, projectId: randomUUID() }, EVERYONE)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(work.move({ ...edit, customerId: randomUUID() })).rejects.toMatchObject({
+    await expect(work.move({ ...edit, customerId: randomUUID() }, EVERYONE)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
     expect(await h.product.links.getAreas(customerId, item.id)).toMatchObject({
@@ -336,7 +372,7 @@ describe('ProductWorkService recovery and scope', () => {
   it('edits whole area sets with stale refusal and does not overwrite later edits on create retry', async () => {
     const args = await input(),
       work = service();
-    const item = await work.createAndLink(args);
+    const item = await work.createAndLink(args, EVERYONE);
     const link = await h.product.links.getAreas(customerId, item.id);
     const edit = {
       customerId,
@@ -348,13 +384,13 @@ describe('ProductWorkService recovery and scope', () => {
       opId: randomUUID(),
       by: 'ada',
     };
-    const empty = await work.move(edit);
+    const empty = await work.move(edit, EVERYONE);
     expect(empty.areaIds).toEqual([]);
-    expect(await work.move(edit)).toEqual(empty);
+    expect(await work.move(edit, EVERYONE)).toEqual(empty);
     await expect(
-      work.move({ ...edit, opId: randomUUID(), areaIds: args.areaIds }),
+      work.move({ ...edit, opId: randomUUID(), areaIds: args.areaIds }, EVERYONE),
     ).rejects.toMatchObject({ code: 'STALE' });
-    await work.createAndLink(args);
+    await work.createAndLink(args, EVERYONE);
     expect(await h.product.links.getAreas(customerId, item.id)).toEqual(empty);
   });
 });
@@ -390,15 +426,20 @@ it('resumes ordered parts after interruption, rejects changes and starts intake 
       await create(...args);
       throw new Error('lost second reply');
     });
-  await expect(service().create(command)).rejects.toThrow('lost second reply');
+  await expect(service().create(command, EVERYONE)).rejects.toThrow('lost second reply');
   expect(start).not.toHaveBeenCalled();
-  await expect(service().create({ ...command, parts: parts.slice(0, 1) })).rejects.toMatchObject({
+  await expect(
+    service().create({ ...command, parts: parts.slice(0, 1) }, EVERYONE),
+  ).rejects.toMatchObject({
     code: 'OP_MISMATCH',
   });
   const put = vi.spyOn(getWorkItemOrders(), 'put');
-  const [left, right] = await Promise.all([service().create(command), service().create(command)]);
+  const [left, right] = await Promise.all([
+    service().create(command, EVERYONE),
+    service().create(command, EVERYONE),
+  ]);
   expect(left.id).toBe(right.id);
-  const links = await getFeatureLinkStore().ofProduct(customerId, productId);
+  const links = await getFeatureLinkStore().ofProduct(customerId, productId, EVERYONE);
   expect(links).toHaveLength(2);
   expect(links.every((link) => link.requestId === left.id)).toBe(true);
   expect(put).toHaveBeenCalledWith(
@@ -407,18 +448,19 @@ it('resumes ordered parts after interruption, rejects changes and starts intake 
     left.id,
     null,
     base.by,
+    EVERYONE,
   );
-  const inverse = await service().inverse(command, left.id);
+  const inverse = await service().inverse(command, left.id, EVERYONE);
   const undo = { ...inverse, opId: randomUUID(), by: base.by.sub };
   const remove = vi
     .spyOn(getWorkItemOrders(), 'remove')
     .mockRejectedValueOnce(new Error('interrupted'));
-  await expect(service().undo(undo)).rejects.toThrow('interrupted');
-  await service().undo(undo);
-  await service().undo(undo);
+  await expect(service().undo(undo, EVERYONE)).rejects.toThrow('interrupted');
+  await service().undo(undo, EVERYONE);
+  await service().undo(undo, EVERYONE);
   expect(remove).toHaveBeenCalledTimes(2);
   for (const link of links)
-    expect((await getWorkItemReader().detail(customerId, link.workItemId))?.status).toBe(
+    expect((await getWorkItemReader().detail(customerId, link.workItemId, EVERYONE))?.status).toBe(
       'canceled',
     );
   expect(put.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0] ?? 0);
@@ -426,39 +468,46 @@ it('resumes ordered parts after interruption, rejects changes and starts intake 
 
 it('refuses an inverse after the area link changed', async () => {
   const command = await input();
-  const item = await service().create(command);
-  const inverse = await service().inverse(command, item.id);
+  const item = await service().create(command, EVERYONE);
+  const inverse = await service().inverse(command, item.id, EVERYONE);
   const link = await getFeatureLinkStore().getAreas(customerId, item.id);
-  await service().move({
-    customerId,
-    productId,
-    projectId,
-    workItemId: item.id,
-    by: command.by.sub,
-    baseVersion: link?.version ?? 0,
-    areaIds: [],
-    opId: randomUUID(),
-  });
+  await service().move(
+    {
+      customerId,
+      productId,
+      projectId,
+      workItemId: item.id,
+      by: command.by.sub,
+      baseVersion: link?.version ?? 0,
+      areaIds: [],
+      opId: randomUUID(),
+    },
+    EVERYONE,
+  );
   await expect(
-    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }),
+    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }, EVERYONE),
   ).rejects.toMatchObject({ code: 'STALE' });
-  expect((await getWorkItemReader().detail(customerId, item.id))?.status).toBe('todo');
+  expect((await getWorkItemReader().detail(customerId, item.id, EVERYONE))?.status).toBe('todo');
 });
 
 it('refuses undo after a change request is linked without cancelling intake', async () => {
   const command = await input();
-  const item = await service().create(command);
-  const inverse = await service().inverse(command, item.id);
+  const item = await service().create(command, EVERYONE);
+  const inverse = await service().inverse(command, item.id, EVERYONE);
   const cancel = vi.spyOn(getIntakeActions(), 'cancel');
-  await getWorkItemStore().link(item.id, {
-    changeRequestId: randomUUID(),
-    repositoryId: TEST_IDS.repositoryId,
-    covers: [],
-    after: [],
-    source: { feature: 'manual', id: null },
-  });
+  await getWorkItemStore().link(
+    item.id,
+    {
+      changeRequestId: randomUUID(),
+      repositoryId: TEST_IDS.repositoryId,
+      covers: [],
+      after: [],
+      source: { feature: 'manual', id: null },
+    },
+    EVERYONE,
+  );
   await expect(
-    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }),
+    service().undo({ ...inverse, opId: randomUUID(), by: command.by.sub }, EVERYONE),
   ).rejects.toMatchObject({ code: 'STALE' });
   expect(cancel).not.toHaveBeenCalled();
 });

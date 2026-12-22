@@ -48,6 +48,7 @@ import {
   statusOfCrProjection,
 } from '../../../../../change-requests/core/ports/CrStateReader.port.js';
 import type { VisibleOrgIds } from '../../../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../../../shared/core/domain/access-scope.js';
 import { type Actor, actorId } from '../../../../../shared/core/domain/actor.js';
 import {
   type RequestEdit,
@@ -615,15 +616,19 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     });
   }
 
-  async findById(customerId: string, id: string): Promise<WorkItem | null> {
-    const [item] = await this.findByIds(customerId, [id]);
+  async findById(customerId: string, id: string, viewer: Viewer): Promise<WorkItem | null> {
+    const [item] = await this.findByIds(customerId, viewer, [id]);
     return item ?? null;
   }
 
   // One read of the shared rows, then one of each kind's own rows that has any.
-  async findByIds(customerId: string, ids?: readonly string[]): Promise<WorkItem[]> {
+  async findByIds(
+    customerId: string,
+    viewer: Viewer,
+    ids?: readonly string[],
+  ): Promise<WorkItem[]> {
     if (ids?.length === 0) return [];
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     const where = { customerId, ...(ids !== undefined && { id: { in: [...ids] } }) };
     return this.prisma.$transaction(async (tx) =>
       this.assemble(tx, await visibleRows(tx, scope, where)),
@@ -650,9 +655,10 @@ export class PrismaWorkItemStore implements IWorkItemStore {
   private async completed(
     customerId: string,
     where: Prisma.WorkItemWhereInput,
+    viewer: Viewer,
     page?: Pick<Prisma.WorkItemFindManyArgs, 'orderBy' | 'take'>,
   ): Promise<CompletedWorkItem[]> {
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     return this.prisma.$transaction(async (tx) => {
       const rows = await visibleRows(tx, scope, { customerId, ...where }, page);
       const completedAt = new Map(rows.map((row) => [row.id, row.completedAt]));
@@ -664,6 +670,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
   listCurrent(
     customerId: string,
     window: WorkWindow & { completedSince: Date },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]> {
     return this.completed(
       customerId,
@@ -671,6 +678,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
         ...windowWhere(window),
         AND: [{ OR: [{ completedAt: null }, { completedAt: { gte: window.completedSince } }] }],
       },
+      viewer,
       { orderBy: { number: 'desc' } },
     );
   }
@@ -678,6 +686,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
   listCompletedBefore(
     customerId: string,
     window: WorkWindow & { before: CompletionCursor; limit: number },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]> {
     const { completedAt, id } = window.before;
     return this.completed(
@@ -689,12 +698,17 @@ export class PrismaWorkItemStore implements IWorkItemStore {
           { OR: [{ completedAt: { lt: completedAt } }, { completedAt, id: { lt: id } }] },
         ],
       },
+      viewer,
       { orderBy: [{ completedAt: 'desc' }, { id: 'desc' }], take: window.limit },
     );
   }
 
-  async findCompleted(customerId: string, id: string): Promise<CompletedWorkItem | null> {
-    const found = await this.completed(customerId, { id });
+  async findCompleted(
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<CompletedWorkItem | null> {
+    const found = await this.completed(customerId, { id }, viewer);
     return found.at(0) ?? null;
   }
 
@@ -806,8 +820,13 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     });
   }
 
-  async delete(customerId: string, id: string, dropLinks: readonly string[] = []): Promise<void> {
-    const scope = await workVisibility(customerId);
+  async delete(
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+    dropLinks: readonly string[] = [],
+  ): Promise<void> {
+    const scope = await workVisibility(viewer, customerId);
     const readable = readableItems(scope);
     const duplicatesOf = (): Promise<WorkItemRefRow[]> =>
       this.prisma.workItem
@@ -862,10 +881,11 @@ export class PrismaWorkItemStore implements IWorkItemStore {
 
   // Every work item of the customer in one read, then the list's rules
   // (`buildWorkItemList`), the same function the fake answers with.
-  async list(query: WorkItemListQuery): Promise<WorkItemListPage> {
+  async list(query: WorkItemListQuery, viewer: Viewer): Promise<WorkItemListPage> {
     return buildWorkItemList(
       await this.listSources(
         query.customerId,
+        viewer,
         undefined,
         query.includeContext === false ? query : undefined,
       ),
@@ -875,10 +895,11 @@ export class PrismaWorkItemStore implements IWorkItemStore {
 
   async listSources(
     customerId: string,
+    viewer: Viewer,
     ids?: readonly string[],
     filter?: WorkItemListQuery,
   ): Promise<WorkItemListSource[]> {
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     const where: Prisma.WorkItemWhereInput = {
       customerId,
       ...((ids !== undefined || filter?.notIn !== undefined) && {
@@ -941,9 +962,17 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     });
   }
 
-  async epicsOf(customerId: string, initiativeId: string): Promise<WorkItemRefRow[]> {
+  async epicsOf(
+    customerId: string,
+    initiativeId: string,
+    viewer: Viewer,
+  ): Promise<WorkItemRefRow[]> {
     const rows = await this.prisma.workItem.findMany({
-      where: { customerId, initiativeId, ...readableItems(await workVisibility(customerId)) },
+      where: {
+        customerId,
+        initiativeId,
+        ...readableItems(await workVisibility(viewer, customerId)),
+      },
       select: REF_SELECT,
       orderBy: [{ updatedAt: 'desc' }, { number: 'desc' }],
     });
@@ -955,21 +984,22 @@ export class PrismaWorkItemStore implements IWorkItemStore {
   async link(
     workItemId: string,
     input: LinkChangeRequestInput,
+    viewer: Viewer,
     options: LinkOptions = {},
   ): Promise<StoredLink> {
     try {
-      return await this.linkOnce(workItemId, input, options);
+      return await this.linkOnce(workItemId, input, options, viewer);
     } catch (error) {
       // The same CR linked at the same moment elsewhere: read again, and the
       // rules answer as if this one had come second.
-      if (isUniqueViolation(error)) return this.linkOnce(workItemId, input, options);
+      if (isUniqueViolation(error)) return this.linkOnce(workItemId, input, options, viewer);
       throw error;
     }
   }
 
-  async linksOf(workItemIds: readonly string[]): Promise<StoredLink[]> {
+  async linksOf(workItemIds: readonly string[], viewer: Viewer): Promise<StoredLink[]> {
     if (workItemIds.length === 0) return [];
-    const scope = await workVisibility();
+    const scope = await workVisibility(viewer);
     const rows = await this.prisma.workItemChangeRequest.findMany({
       where: {
         workItemId: { in: [...workItemIds] },
@@ -981,8 +1011,8 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     return withAfter(this.prisma, rows);
   }
 
-  async canReadChain(changeRequestId: string): Promise<boolean> {
-    const scope = await workVisibility();
+  async canReadChain(changeRequestId: string, viewer: Viewer): Promise<boolean> {
+    const scope = await workVisibility(viewer);
     if (!scope) return true;
     const readable = readableItems(scope);
     const hidden = await this.prisma.workItemChangeRequest.findFirst({
@@ -1001,9 +1031,10 @@ export class PrismaWorkItemStore implements IWorkItemStore {
 
   async workItemsOfChangeRequests(
     changeRequestIds: readonly string[],
+    viewer: Viewer,
   ): Promise<Map<string, LinkedWorkItem>> {
     if (changeRequestIds.length === 0) return new Map();
-    const scope = await workVisibility();
+    const scope = await workVisibility(viewer);
     const rows = await this.prisma.workItemChangeRequest.findMany({
       where: {
         changeRequestId: { in: [...changeRequestIds] },
@@ -1249,10 +1280,10 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     });
   }
 
-  async workItemOrder(query: OrderQuery): Promise<StoredWorkItemOrder[]> {
+  async workItemOrder(query: OrderQuery, viewer: Viewer): Promise<StoredWorkItemOrder[]> {
     const where = orderWhere(query, 'workItemId', 'afterWorkItemId');
     if (where === null) return [];
-    const scope = await workVisibility();
+    const scope = await workVisibility(viewer);
     const readable = readableItems(scope);
     const rows = await this.prisma.workItemOrder.findMany({
       where: { ...where, ...(scope && { workItem: readable, afterItem: readable }) },
@@ -1306,6 +1337,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
     workItemId: string,
     input: LinkChangeRequestInput,
     options: LinkOptions,
+    viewer: Viewer,
   ): Promise<StoredLink> {
     return this.prisma.$transaction(async (tx) => {
       const target = await this.lock(tx, workItemId);
@@ -1324,7 +1356,7 @@ export class PrismaWorkItemStore implements IWorkItemStore {
           : await tx.workItem.findFirst({
               where: {
                 id: existingRow.workItemId,
-                ...readableItems(await workVisibility(target.customerId)),
+                ...readableItems(await workVisibility(viewer, target.customerId)),
               },
               select: LINKED_SELECT,
             });

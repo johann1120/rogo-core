@@ -2,6 +2,7 @@ import { subjectKindSchema } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getSubjectAttachmentService } from '../../core/subject-files/SubjectAttachmentService.js';
 import { productReply } from './http-errors.js';
 import { person, subjectRef, writeFields } from './request.js';
@@ -14,7 +15,10 @@ subjectAttachmentsRouter.post(
     const by = person(req);
     res.status(201).json({
       data: await productReply(() =>
-        getSubjectAttachmentService().add({ ...req.body, by, subject: subjectRef(req) }),
+        getSubjectAttachmentService().add(
+          { ...req.body, by, subject: subjectRef(req) },
+          viewerOf(res),
+        ),
       ),
     });
   },
@@ -26,12 +30,15 @@ subjectAttachmentsRouter.delete(
     const by = person(req);
     res.json({
       data: await productReply(() =>
-        getSubjectAttachmentService().remove({
-          ...req.body,
-          by,
-          fileId: req.params['fileId'],
-          subject: subjectRef(req),
-        }),
+        getSubjectAttachmentService().remove(
+          {
+            ...req.body,
+            by,
+            fileId: req.params['fileId'],
+            subject: subjectRef(req),
+          },
+          viewerOf(res),
+        ),
       ),
     });
   },
@@ -44,14 +51,17 @@ subjectAttachmentsRouter.post(
     const { customerId, opId, toKind, toId } = req.body;
     res.json({
       data: await productReply(() =>
-        getSubjectAttachmentService().move({
-          customerId,
-          opId,
-          by,
-          fileId: req.params['fileId'] as string,
-          subject: subjectRef(req),
-          toSubject: { kind: toKind, id: toId },
-        }),
+        getSubjectAttachmentService().move(
+          {
+            customerId,
+            opId,
+            by,
+            fileId: req.params['fileId'] as string,
+            subject: subjectRef(req),
+            toSubject: { kind: toKind, id: toId },
+          },
+          viewerOf(res),
+        ),
       ),
     });
   },

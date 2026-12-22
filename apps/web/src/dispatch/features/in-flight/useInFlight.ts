@@ -33,9 +33,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   fetchInFlight,
-  holdInFlightRoom,
+  followInFlightRoom,
   IN_FLIGHT_CHANGED,
-  releaseInFlightRoom,
 } from '@/dispatch/lib/inFlightClient';
 import { BrowserApiError, useBrowserApi } from '@/shared/lib/browserApi';
 import { getSocket } from '@/shared/lib/socketClient';
@@ -239,18 +238,26 @@ export function useInFlight({
 
     // Once in the room, read again: what changed between the page's read (or
     // while the socket was down) and the join reached nobody.
-    const joined = (): void => {
-      if (!disposed) markDirty();
-    };
-    const onConnect = (): void => {
-      setDown(false);
-      socket.emit('join:in-flight', { customerId }, joined);
-    };
     const onDrop = (): void => {
       setDown(true);
     };
+    // A refused room is a room that carries nothing: the page reads on the faster poll until
+    // the room takes it back.
+    const room = followInFlightRoom(socket, customerId, {
+      joined: () => {
+        if (disposed) return;
+        setDown(false);
+        markDirty();
+      },
+      refused: () => {
+        if (!disposed) setDown(true);
+      },
+    });
+    const onConnect = (): void => {
+      setDown(false);
+      room.enter();
+    };
 
-    holdInFlightRoom(socket, customerId, joined);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDrop);
     socket.on('connect_error', onDrop);
@@ -267,7 +274,7 @@ export function useInFlight({
       socket.off('disconnect', onDrop);
       socket.off('connect_error', onDrop);
       socket.off(IN_FLIGHT_CHANGED, markDirty);
-      releaseInFlightRoom(socket, customerId);
+      room.release();
     };
   }, [api, customerId, productId]);
 

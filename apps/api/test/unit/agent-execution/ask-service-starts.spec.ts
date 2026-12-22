@@ -29,6 +29,7 @@ import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers
 import { crAskStarts } from '../../_helpers/ask-cr.js';
 import { RecordingSessionHost } from '../../_helpers/cr-intake-harness.js';
 import { withSessionTestGrants } from '../../_helpers/session-grants.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-0000000000c1';
 const AGENT = '00000000-0000-4000-8000-000000000101';
@@ -253,7 +254,7 @@ describe('AskService — the code an Ask reads', () => {
         { kind: 'folder', name: 'repo worktrees', path: '/src/repo/_worktrees' },
       ]);
     });
-    expect(await service.workspaceOf(view(CUSTOMER))).toEqual([
+    expect(await service.workspaceOf(view(CUSTOMER), EVERYONE)).toEqual([
       { repositoryId: 'repo-own', branch: 'feature' },
       { repositoryId: 'repo-own' },
       { kind: 'folder', name: 'repo worktrees', path: '/src/repo/_worktrees' },
@@ -262,11 +263,14 @@ describe('AskService — the code an Ask reads', () => {
   });
 
   it("reads the kind's code alone without it, and nothing with no customer", async () => {
-    expect(await serviceWith().workspaceOf(view(CUSTOMER))).toEqual([
+    expect(await serviceWith().workspaceOf(view(CUSTOMER), EVERYONE)).toEqual([
       { repositoryId: 'repo-own', branch: 'feature' },
     ]);
     expect(
-      await serviceWith(() => Promise.resolve([{ repositoryId: 'x' }])).workspaceOf(view(null)),
+      await serviceWith(() => Promise.resolve([{ repositoryId: 'x' }])).workspaceOf(
+        view(null),
+        EVERYONE,
+      ),
     ).toEqual([]);
   });
 });

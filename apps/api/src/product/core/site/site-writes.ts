@@ -10,6 +10,7 @@ import type {
   SiteRequestDetail,
 } from '@rogo/site-api';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { Attachments } from '../../../work-tracking/core/ports/Attachments.port.js';
@@ -73,10 +74,11 @@ export interface SiteWritesDeps {
   receipts: IProductReceipts;
   requests: () => Pick<SiteRequests, 'one' | 'memberIds'>;
   work: () => Pick<ProductWorkService, 'create'>;
-  captureIdea: (input: IdeaCapture) => Promise<Idea>;
-  captureNote: (input: NoteCapture) => Promise<Note>;
+  captureIdea: (input: IdeaCapture, viewer: Viewer) => Promise<Idea>;
+  captureNote: (input: NoteCapture, viewer: Viewer) => Promise<Note>;
   removeNote: (
     input: Omit<NoteCapture, 'body' | 'fileIds'> & { noteId: string },
+    viewer: Viewer,
   ) => Promise<{ text: string } | 'gone' | null>;
   requestWrites: () => RequestWrites;
   areas: () => Pick<AreaService, 'create' | 'rename' | 'reparent' | 'archive'>;
@@ -111,31 +113,41 @@ export class SiteWrites {
     };
   }
 
-  private async detail(place: SiteWorkPlace, by: SiteWriter, id: string) {
-    const found = await this.deps.requests().one(place, by.personId, id);
+  private async detail(place: SiteWorkPlace, by: SiteWriter, id: string, viewer: Viewer) {
+    const found = await this.deps.requests().one(place, by.personId, id, viewer);
     if (!found) throw notFound();
     return found;
   }
 
-  async chooseProjects(place: SiteScopePlace, draft: SiteProjectDraft): Promise<ProjectChoice[]> {
+  async chooseProjects(
+    place: SiteScopePlace,
+    draft: SiteProjectDraft,
+    viewer: Viewer,
+  ): Promise<ProjectChoice[]> {
     const org = this.deps.org();
     const customer = await org.placeOf('customer', place.customerId);
     if (!customer?.clientId) throw notFound();
-    return chooseProjects(org, this.deps.suggest, {
-      clientId: customer.clientId,
-      customerId: place.customerId,
-      projectIds: await siteProjectsAt(org, place),
-      kind: draft.kind,
-      title: draft.title,
-      description: draft.description,
-      functionalAreas: [],
-    });
+    return chooseProjects(
+      org,
+      this.deps.suggest,
+      {
+        clientId: customer.clientId,
+        customerId: place.customerId,
+        projectIds: await siteProjectsAt(org, place),
+        kind: draft.kind,
+        title: draft.title,
+        description: draft.description,
+        functionalAreas: [],
+      },
+      viewer,
+    );
   }
 
   private async projectsFor(
     place: SiteWorkPlace,
     by: SiteWriter,
     body: SiteCreateRequestBody,
+    viewer: Viewer,
   ): Promise<ProjectChoice[]> {
     const { projectIds, customerId } = await this.scope(place, by);
     if (body.projectId !== undefined) {
@@ -146,11 +158,15 @@ export class SiteWrites {
     const prior = await this.deps.receipts.get(customerId, opId);
     const choices =
       prior?.answer ??
-      (await this.chooseProjects(place, {
-        kind: body.kind === 'bug' ? 'bug' : 'request',
-        title: body.title,
-        description: body.text,
-      }));
+      (await this.chooseProjects(
+        place,
+        {
+          kind: body.kind === 'bug' ? 'bug' : 'request',
+          title: body.title,
+          description: body.text,
+        },
+        viewer,
+      ));
     if (!Array.isArray(choices) || choices.length === 0) throw new SiteWriteRefused('INVALID');
     const saved = (await this.deps.receipts.remember(
       {
@@ -172,8 +188,14 @@ export class SiteWrites {
     if (ids.some((id) => !visible.has(id))) throw notFound();
   }
 
-  async editRequest(place: SiteWorkPlace, by: SiteWriter, id: string, body: SiteEditRequestBody) {
-    const found = await this.detail(place, by, id);
+  async editRequest(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    body: SiteEditRequestBody,
+    viewer: Viewer,
+  ) {
+    const found = await this.detail(place, by, id, viewer);
     if (found.id !== id || !found.version) throw notFound();
     await this.areasAt(place, body.areaIds);
     const scope = await this.scope(place, by);
@@ -193,34 +215,38 @@ export class SiteWrites {
       scope.projectIds,
     );
     await writes.edited(place.customerId, ids);
-    return this.detail(place, by, id);
+    return this.detail(place, by, id, viewer);
   }
 
   async createRequest(
     place: SiteWorkPlace,
     by: SiteWriter,
     body: SiteCreateRequestBody,
+    viewer: Viewer,
   ): Promise<SiteRequestDetail> {
     await this.areasAt(place, body.areaIds);
     const opId = siteOpId(by, body.opId);
     const { customerId, productId } = place;
     const customer = await this.deps.org().placeOf('customer', customerId);
     if (!customer?.clientId) throw notFound();
-    const choices = await this.projectsFor(place, by, body);
+    const choices = await this.projectsFor(place, by, body, viewer);
     const first = choices[0];
     if (!first) throw notFound();
     const { projectId } = first;
     if (body.kind === 'idea') {
-      const idea = await this.deps.captureIdea({
-        customerId,
-        opId,
-        by: by.actor.sub,
-        projectId,
-        title: body.title,
-        body: body.text,
-        fileIds: [],
-      });
-      return this.detail(place, by, idea.id);
+      const idea = await this.deps.captureIdea(
+        {
+          customerId,
+          opId,
+          by: by.actor.sub,
+          projectId,
+          title: body.title,
+          body: body.text,
+          fileIds: [],
+        },
+        viewer,
+      );
+      return this.detail(place, by, idea.id, viewer);
     }
 
     const draft = workItemInputSchema.safeParse({
@@ -238,25 +264,28 @@ export class SiteWrites {
       }),
     });
     if (!draft.success) throw new SiteWriteRefused('INVALID');
-    const item = await this.deps.work().create({
-      customerId,
-      opId,
-      productId,
-      projectId,
-      areaIds: [...body.areaIds],
-      keepAttachmentIds: [],
-      by: { kind: 'person', sub: by.actor.sub },
-      draft: draft.data,
-      ...(choices.length > 1 && {
-        parts: choices.map((choice) => ({
-          ...choice,
-          title: body.title,
-          text: '',
-          after: [],
-        })),
-      }),
-    });
-    return this.detail(place, by, item.id);
+    const item = await this.deps.work().create(
+      {
+        customerId,
+        opId,
+        productId,
+        projectId,
+        areaIds: [...body.areaIds],
+        keepAttachmentIds: [],
+        by: { kind: 'person', sub: by.actor.sub },
+        draft: draft.data,
+        ...(choices.length > 1 && {
+          parts: choices.map((choice) => ({
+            ...choice,
+            title: body.title,
+            text: '',
+            after: [],
+          })),
+        }),
+      },
+      viewer,
+    );
+    return this.detail(place, by, item.id, viewer);
   }
 
   async addNote(
@@ -264,24 +293,34 @@ export class SiteWrites {
     by: SiteWriter,
     id: string,
     input: { opId: string; text: string },
+    viewer: Viewer,
   ): Promise<SiteNote> {
-    const found = await this.detail(place, by, id);
+    const found = await this.detail(place, by, id, viewer);
     const opId = siteOpId(by, input.opId);
     if (found.kind !== 'idea') {
       const note = await this.deps
         .requestWrites()
-        .addNote(await this.scope(place, by), found.id, by.actor, { opId, text: input.text });
+        .addNote(
+          await this.scope(place, by),
+          found.id,
+          by.actor,
+          { opId, text: input.text },
+          viewer,
+        );
       if (!note) throw notFound();
       return note;
     }
-    const note = await this.deps.captureNote({
-      customerId: place.customerId,
-      opId,
-      by: by.actor.sub,
-      subject: { kind: 'idea', id },
-      body: input.text,
-      fileIds: [],
-    });
+    const note = await this.deps.captureNote(
+      {
+        customerId: place.customerId,
+        opId,
+        by: by.actor.sub,
+        subject: { kind: 'idea', id },
+        body: input.text,
+        fileIds: [],
+      },
+      viewer,
+    );
     const author = await this.deps.authors().resolve([note.by], by.personId);
     return { id: note.id, text: note.body, createdBy: author(note.by), createdAt: note.createdAt };
   }
@@ -291,12 +330,13 @@ export class SiteWrites {
     by: SiteWriter,
     id: string,
     upload: RequestUpload,
+    viewer: Viewer,
   ): Promise<SiteFile> {
-    const found = await this.detail(place, by, id);
+    const found = await this.detail(place, by, id, viewer);
     if (found.kind !== 'idea') {
       const file = await this.deps
         .requestWrites()
-        .addFile(await this.scope(place, by), found.id, by.actor, upload);
+        .addFile(await this.scope(place, by), found.id, by.actor, upload, viewer);
       if (!file) throw notFound();
       return file;
     }
@@ -308,13 +348,16 @@ export class SiteWrites {
       same ??
       (await this.deps.attachments().upload(by.actor, { customerId: place.customerId, ...upload }));
     if (!same)
-      await this.deps.subjectFiles().add({
-        customerId: place.customerId,
-        by: by.actor.sub,
-        opId: siteOpId(by, `file-${digest.slice(0, 40)}`),
-        subject,
-        fileId: file.id,
-      });
+      await this.deps.subjectFiles().add(
+        {
+          customerId: place.customerId,
+          by: by.actor.sub,
+          opId: siteOpId(by, `file-${digest.slice(0, 40)}`),
+          subject,
+          fileId: file.id,
+        },
+        viewer,
+      );
     return {
       id: file.id,
       name: file.filename,
@@ -324,12 +367,18 @@ export class SiteWrites {
     };
   }
 
-  async putAfter(place: SiteWorkPlace, by: SiteWriter, id: string, afterId: string): Promise<void> {
+  async putAfter(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    afterId: string,
+    viewer: Viewer,
+  ): Promise<void> {
     const scope = await this.scope(place, by);
     const [later, earlier] = await Promise.all(
       [id, afterId].map(async (key) => {
-        const request = await this.detail(place, by, key);
-        return this.deps.requests().memberIds(place, request.id);
+        const request = await this.detail(place, by, key, viewer);
+        return this.deps.requests().memberIds(place, request.id, viewer);
       }),
     );
     if (!later || !earlier) throw notFound();
@@ -337,7 +386,9 @@ export class SiteWrites {
       throw new SiteWriteRefused('INVALID', 'order_loop');
     for (const member of later)
       for (const predecessor of earlier)
-        if (!(await this.deps.requestWrites().putAfter(scope, member, predecessor, by.actor)))
+        if (
+          !(await this.deps.requestWrites().putAfter(scope, member, predecessor, by.actor, viewer))
+        )
           throw notFound();
   }
 
@@ -345,12 +396,13 @@ export class SiteWrites {
     place: SiteWorkPlace,
     by: SiteWriter,
     to: SiteFileTarget,
+    viewer: Viewer,
   ): Promise<{ kind: 'work_item' | 'idea' | 'area'; id: string; label: string }> {
     if (to.kind === 'area') {
       const area = await this.area(place, to.id);
       return { kind: 'area', id: area.id, label: area.name };
     }
-    const found = await this.detail(place, by, to.id);
+    const found = await this.detail(place, by, to.id, viewer);
     return { kind: found.kind === 'idea' ? 'idea' : 'work_item', id: found.id, label: found.title };
   }
 
@@ -360,22 +412,28 @@ export class SiteWrites {
     to: SiteFileTarget,
     fileId: string,
     opId: string,
+    viewer: Viewer,
   ): Promise<{ added: boolean }> {
-    const owner = await this.ownerOf(place, by, to);
+    const owner = await this.ownerOf(place, by, to, viewer);
     const held = await this.deps.attachments().ofOwner({ kind: owner.kind, id: owner.id });
     if (held.some((file) => file.id === fileId)) return { added: false };
     if (owner.kind === 'work_item') {
       if (
-        !(await this.deps.requestWrites().linkFile(await this.scope(place, by), owner.id, fileId))
+        !(await this.deps
+          .requestWrites()
+          .linkFile(await this.scope(place, by), owner.id, fileId, viewer))
       )
         throw notFound();
       return { added: true };
     }
-    await this.deps.subjectFiles().add({
-      ...this.write(place, by, opId),
-      subject: { kind: owner.kind, id: owner.id },
-      fileId,
-    });
+    await this.deps.subjectFiles().add(
+      {
+        ...this.write(place, by, opId),
+        subject: { kind: owner.kind, id: owner.id },
+        fileId,
+      },
+      viewer,
+    );
     return { added: true };
   }
 
@@ -385,22 +443,28 @@ export class SiteWrites {
     to: SiteFileTarget,
     fileId: string,
     opId: string,
+    viewer: Viewer,
   ): Promise<void> {
-    const owner = await this.ownerOf(place, by, to);
+    const owner = await this.ownerOf(place, by, to, viewer);
     if (owner.kind === 'work_item') {
       if (
-        !(await this.deps.requestWrites().unlinkFile(await this.scope(place, by), owner.id, fileId))
+        !(await this.deps
+          .requestWrites()
+          .unlinkFile(await this.scope(place, by), owner.id, fileId, viewer))
       )
         throw notFound();
       return;
     }
     const held = await this.deps.attachments().ofOwner({ kind: owner.kind, id: owner.id });
     if (!held.some((file) => file.id === fileId)) return;
-    await this.deps.subjectFiles().remove({
-      ...this.write(place, by, opId),
-      subject: { kind: owner.kind, id: owner.id },
-      fileId,
-    });
+    await this.deps.subjectFiles().remove(
+      {
+        ...this.write(place, by, opId),
+        subject: { kind: owner.kind, id: owner.id },
+        fileId,
+      },
+      viewer,
+    );
   }
 
   async removeNote(
@@ -409,26 +473,35 @@ export class SiteWrites {
     id: string,
     noteId: string,
     opId: string,
+    viewer: Viewer,
   ): Promise<{ text: string } | null> {
-    const found = await this.detail(place, by, id);
+    const found = await this.detail(place, by, id, viewer);
     const removed =
       found.kind === 'idea'
-        ? await this.deps.removeNote({
-            customerId: place.customerId,
-            opId: siteOpId(by, opId),
-            by: by.actor.sub,
-            subject: { kind: 'idea', id: found.id },
-            noteId,
-          })
+        ? await this.deps.removeNote(
+            {
+              customerId: place.customerId,
+              opId: siteOpId(by, opId),
+              by: by.actor.sub,
+              subject: { kind: 'idea', id: found.id },
+              noteId,
+            },
+            viewer,
+          )
         : await this.deps
             .requestWrites()
-            .removeNote(await this.scope(place, by), found.id, by.actor, noteId);
+            .removeNote(await this.scope(place, by), found.id, by.actor, noteId, viewer);
     if (removed === null) throw notFound();
     return removed === 'gone' ? null : removed;
   }
 
-  async targetLabel(place: SiteWorkPlace, by: SiteWriter, to: SiteFileTarget): Promise<string> {
-    const owner = await this.ownerOf(place, by, to);
+  async targetLabel(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    to: SiteFileTarget,
+    viewer: Viewer,
+  ): Promise<string> {
+    const owner = await this.ownerOf(place, by, to, viewer);
     return owner.kind === 'area' ? `the area ${owner.label}` : `the request ${owner.label}`;
   }
 

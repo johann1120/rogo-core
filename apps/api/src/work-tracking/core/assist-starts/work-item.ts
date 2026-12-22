@@ -14,6 +14,7 @@
 
 import type { AskStartKind, AskSubject } from '../../../agent-execution/core/assist/starts.js';
 import type { WorkspaceNeed } from '../../../agent-execution/core/ports/ConversationWorkspaces.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 // What the start reads of a work item.
 export interface WorkItemAskSubject {
@@ -30,7 +31,7 @@ export interface WorkItemAskSubject {
 
 export interface WorkItemAskStartDeps {
   // The work item; null when there is no such work item.
-  workItemOf: (workItemId: string) => Promise<WorkItemAskSubject | null>;
+  workItemOf: (workItemId: string, viewer: Viewer) => Promise<WorkItemAskSubject | null>;
   // A repository's customer now (the conversation's is fixed at open).
   customerOfRepository: (repositoryId: string) => Promise<string | null>;
 }
@@ -80,18 +81,18 @@ export function workItemAskStart(deps: WorkItemAskStartDeps): AskStartKind {
     subjectArg: 'workItemId',
     type: 'work_item',
     read: 'work.view',
-    customerOf: async (start) => {
+    customerOf: async (start, _by, viewer) => {
       if (start.subjectId === undefined) return null;
-      const subject = await deps.workItemOf(start.subjectId);
+      const subject = await deps.workItemOf(start.subjectId, viewer);
       return subject?.customerId ?? null;
     },
-    subjectOf: async (workItemId) => {
+    subjectOf: async (workItemId, viewer) => {
       if (workItemId === undefined) return null;
-      const subject = await deps.workItemOf(workItemId);
+      const subject = await deps.workItemOf(workItemId, viewer);
       return subject === null ? null : workItemAskSubjectOf(subject, workItemId);
     },
-    codeOf: async (workItemId, customerId): Promise<WorkspaceNeed[]> => {
-      const subject = workItemId === undefined ? null : await deps.workItemOf(workItemId);
+    codeOf: async (workItemId, customerId, viewer): Promise<WorkspaceNeed[]> => {
+      const subject = workItemId === undefined ? null : await deps.workItemOf(workItemId, viewer);
       if (subject === null) return [];
       const needs: WorkspaceNeed[] = [];
       for (const repositoryId of subject.repositoryIds) {

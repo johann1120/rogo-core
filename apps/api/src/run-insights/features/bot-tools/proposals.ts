@@ -10,7 +10,7 @@ import type {
   workItemProposeInputSchema,
 } from '@rogo/api-schemas';
 import type { z } from 'zod';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { orProposalHttp } from '../../../shared/features/_shared/proposal-errors.js';
 import {
@@ -34,17 +34,22 @@ function refOf({ proposal, link }: LinkedProposal): WorkItemProposalRef {
 export async function workItemPropose(
   caller: ToolCaller,
   args: z.infer<typeof workItemProposeInputSchema>,
+  viewer: Viewer,
 ): Promise<WorkItemProposalRef> {
   const { kind, rationale, key, proposedBy, changeRequestId, ...draft } = args;
   const proposed = await orProposalHttp(() =>
-    getWorkItemProposals().propose(caller, {
-      kind,
-      rationale,
-      key,
-      draft,
-      ...(proposedBy !== undefined && { proposedBy }),
-      ...(changeRequestId !== undefined && { changeRequestId }),
-    }),
+    getWorkItemProposals().propose(
+      caller,
+      {
+        kind,
+        rationale,
+        key,
+        draft,
+        ...(proposedBy !== undefined && { proposedBy }),
+        ...(changeRequestId !== undefined && { changeRequestId }),
+      },
+      viewer,
+    ),
   );
   return refOf(proposed);
 }

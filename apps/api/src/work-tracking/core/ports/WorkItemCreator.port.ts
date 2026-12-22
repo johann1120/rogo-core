@@ -9,10 +9,9 @@
 // item records who created it, and the same validation runs. No model aid runs on a create.
 
 import type { WorkItemInput } from '@rogo/api-schemas';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Actor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
-
 import type { LinkedWorkItem } from './WorkItemChangeRequests.port.js';
 
 // Why a system may not create this one: a kind it may not file (SYSTEM_NOT_ALLOWED), or
@@ -36,6 +35,7 @@ export interface WorkItemCreator {
     input: WorkItemInput,
     actor: Actor,
     opId: string,
+    viewer: Viewer,
     beforeSignal?: (id: string) => Promise<void>,
   ): Promise<LinkedWorkItem>;
 }

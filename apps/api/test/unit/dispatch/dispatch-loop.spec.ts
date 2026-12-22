@@ -41,6 +41,7 @@ import {
 } from '../../_helpers/dispatch.js';
 import { attachImpactWorker, type ImpactWorkerFixture } from '../../_helpers/impact-worker.js';
 import { EvidenceModelCompletion } from '../../_helpers/read-ask-evidence.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 // A promise the spec settles.
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -278,7 +279,9 @@ describe('DispatchService.sweep', () => {
     };
     const of = rig.deps.work.of.bind(rig.deps.work);
     rig.deps.work.of = (customerId) =>
-      customerId === OTHER_CUSTOMER ? Promise.reject(new Error('unreadable')) : of(customerId);
+      customerId === OTHER_CUSTOMER
+        ? Promise.reject(new Error('unreadable'))
+        : of(customerId, EVERYONE);
     const evaluate = vi.spyOn(rig.service, 'evaluate');
     await rig.service.sweep();
     // 'Elsewhere' sorts before 'Shop': it failed first, and the Shop was still evaluated.

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ProductFeatureWorkItem, ProductWorkItem } from '@prisma/client';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type { FeatureLink, ProductWorkLink } from '../../../core/domain/types.js';
 import { readableProjects } from '../../../core/idea-scope.js';
 import type {
@@ -38,8 +39,12 @@ export class PrismaFeatureLinkStore implements IFeatureLinkStore {
       { isolationLevel: 'RepeatableRead' },
     );
   }
-  async ofProduct(customerId: string, productId: string): Promise<ProductWorkLink[]> {
-    const projectIds = await readableProjects(customerId);
+  async ofProduct(
+    customerId: string,
+    productId: string,
+    viewer: Viewer,
+  ): Promise<ProductWorkLink[]> {
+    const projectIds = await readableProjects(customerId, viewer);
     return this.db.$transaction(
       async (tx) => {
         const rows = await tx.productWorkItem.findMany({

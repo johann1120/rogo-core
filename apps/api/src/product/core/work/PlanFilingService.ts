@@ -6,6 +6,7 @@
 // remain version-tagged raw history and are never executed by this owner.
 
 import type { PlanCheckResult, PlanContext, PlanProblem } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import type {
   CurrentPlanCheckRecord,
@@ -80,13 +81,13 @@ export class PlanFilingService {
 
   constructor(private readonly deps: PlanFilingDeps) {}
 
-  context(customerId: string, repositoryId: string): Promise<PlanContext> {
-    return this.deps.context.read(customerId, repositoryId);
+  context(customerId: string, repositoryId: string, viewer: Viewer): Promise<PlanContext> {
+    return this.deps.context.read(customerId, repositoryId, viewer);
   }
 
   // `plan_file`: the check's stored payload filed as the person `by` (Phase 5).
-  file(customerId: string, checkId: string, by: string): Promise<PlanFileResult> {
-    return this.deps.filer.file(customerId, checkId, by);
+  file(customerId: string, checkId: string, by: string, viewer: Viewer): Promise<PlanFileResult> {
+    return this.deps.filer.file(customerId, checkId, by, viewer);
   }
 
   async history(customerId: string, repositoryId: string, planPath: string) {
@@ -102,7 +103,7 @@ export class PlanFilingService {
   }
 
   // What a filing would write, for its card: the check's counts and the context it was made on.
-  async filingSummary(customerId: string, checkId: string) {
+  async filingSummary(customerId: string, checkId: string, viewer: Viewer) {
     const check = await this.deps.checks.get(customerId, checkId);
     if (check === null) throw new ProductError('NOT_FOUND', 'Plan check not found');
     if (check.formatVersion !== 2)
@@ -110,7 +111,7 @@ export class PlanFilingService {
         'PLAN_CHANGED',
         'This legacy check is readable through plan_history only',
       );
-    const context = await this.deps.context.read(customerId, check.repositoryId);
+    const context = await this.deps.context.read(customerId, check.repositoryId, viewer);
     return {
       checkId: check.id,
       title: check.grid.plan.title,
@@ -126,7 +127,7 @@ export class PlanFilingService {
   }
 
   // The open work items of the customer a grid's dependencies name by number or id.
-  private async dependencyTargets(customerId: string, parsed: ParsedPlan) {
+  private async dependencyTargets(customerId: string, parsed: ParsedPlan, viewer: Viewer) {
     const named = new Set(
       parsed.grid.workItems.flatMap((item) =>
         item.dependsOn.flatMap((dep) => ('workItem' in dep.on ? [dep.on.workItem] : [])),
@@ -134,13 +135,19 @@ export class PlanFilingService {
     );
     const found = new Map<string, { id: string; displayNumber: string }>();
     for (const target of named) {
-      const rows = await this.deps.workItems.list(customerId, {
-        q: target,
-        statuses: OPEN,
-        limit: 10,
-      });
+      const rows = await this.deps.workItems.list(
+        customerId,
+        {
+          q: target,
+          statuses: OPEN,
+          limit: 10,
+        },
+        viewer,
+      );
       for (const row of rows) found.set(row.id, { id: row.id, displayNumber: row.displayNumber });
-      const byId = UUID.test(target) ? await this.deps.workItems.get(customerId, target) : null;
+      const byId = UUID.test(target)
+        ? await this.deps.workItems.get(customerId, target, viewer)
+        : null;
       if (byId !== null && (OPEN as readonly string[]).includes(byId.status)) {
         found.set(byId.id, { id: byId.id, displayNumber: byId.displayNumber });
       }
@@ -148,8 +155,12 @@ export class PlanFilingService {
     return [...found.values()];
   }
 
-  async check(input: PlanCheckInput, signal?: AbortSignal): Promise<PlanCheckResult> {
-    const context = await this.context(input.customerId, input.repositoryId);
+  async check(
+    input: PlanCheckInput,
+    viewer: Viewer,
+    signal?: AbortSignal,
+  ): Promise<PlanCheckResult> {
+    const context = await this.context(input.customerId, input.repositoryId, viewer);
     const parsed = parsePlanGrid(input.planText);
     const key: PlanCheckKey = {
       customerId: input.customerId,
@@ -166,7 +177,7 @@ export class PlanFilingService {
       productAreas: context.productAreas,
       synchronization: context.synchronization,
       functionalAreaIds: context.functionalAreas.map((a) => a.id),
-      openWorkItems: await this.dependencyTargets(input.customerId, parsed),
+      openWorkItems: await this.dependencyTargets(input.customerId, parsed, viewer),
     };
     const rules = checkPlanGrid(parsed, rulesContext);
     const errors = [...headerProblems(parsed, context), ...rules.errors];

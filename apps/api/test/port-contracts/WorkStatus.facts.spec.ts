@@ -6,6 +6,7 @@ import { FactsWorkStatus } from '../../src/work-tracking/core/agent-interface/wo
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, TEST_IDS } from '../integration/_setup.js';
 import { describeWorkStatusContract } from './WorkStatus.contract.js';
 
@@ -46,13 +47,17 @@ describeWorkStatusContract('FactsWorkStatus over the work items line', () => {
       }),
     async changeRequest(workItemId, { title, status, movedAt, covers }) {
       const cr = await seedChangeRequest(h, { title });
-      await getWorkItemChangeRequests().link(workItemId, {
-        changeRequestId: cr.id,
-        repositoryId: cr.repositoryId,
-        covers: (covers ?? []).map((text, index) => ({ id: `DW${String(index + 1)}`, text })),
-        after: [],
-        source: MANUAL_SOURCE,
-      });
+      await getWorkItemChangeRequests().link(
+        workItemId,
+        {
+          changeRequestId: cr.id,
+          repositoryId: cr.repositoryId,
+          covers: (covers ?? []).map((text, index) => ({ id: `DW${String(index + 1)}`, text })),
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
       if (status !== undefined && status !== 'draft')
         await setCrFixtureStatus(h.store, cr.id, status);
       const row = h.store.changeRequests.get(cr.id);

@@ -6,7 +6,8 @@ import { getConversationAccess } from '../../src/agent-execution/core/ports/Conv
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
 import { getApprovalService } from '../../src/platform/core/agent-approvals/ApprovalService.js';
 import {
-  mayReceive,
+  RecipientAccess,
+  ROOM_REFUSED,
   RoomDelivery,
 } from '../../src/shared/infrastructure/events/realtime/room-access.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, TEST_IDS } from './_setup.js';
@@ -15,6 +16,8 @@ afterEach(resetAllPorts);
 const { clientId, customerId, projectId, productId } = TEST_IDS;
 const auth = { 'x-test-user': 'reader' };
 const socket = { data: { user: { sub: 'reader' } } } as unknown as Socket;
+const rooms = new RecipientAccess();
+const mayReceive = (member: Socket, room: string) => rooms.mayReceive(member, room);
 async function setup() {
   const people = new FakePeopleStore();
   const h = buildTestApp(people);
@@ -229,7 +232,7 @@ it('rechecks membership before emitting the next event to an already joined sock
       sockets: new Map([['reader', member]]),
     },
   };
-  const delivery = new RoomDelivery(io as unknown as Server);
+  const delivery = new RoomDelivery(io as unknown as Server, rooms);
   delivery.emit(room, 'updated', 'first');
   await vi.waitFor(() => {
     expect(member.emit).toHaveBeenCalledWith('updated', 'first');
@@ -239,7 +242,13 @@ it('rechecks membership before emitting the next event to an already joined sock
   await vi.waitFor(() => {
     expect(member.leave).toHaveBeenCalledWith(room);
   });
-  expect(member.emit).toHaveBeenCalledTimes(1);
+  expect(member.emit).toHaveBeenCalledTimes(2);
+  expect(member.emit).toHaveBeenLastCalledWith(ROOM_REFUSED, {
+    room,
+    kind: 'cr',
+    reason: 'denied',
+  });
+  expect(member.emit).not.toHaveBeenCalledWith('updated', 'private');
 });
 it('checks the project and its parent on product work in the API and editor', async () => {
   const { h, person, people, sibling } = await setup();

@@ -12,6 +12,7 @@ import type {
   RequestProgress,
 } from '../../../dispatch/core/ports/RequestProgress.port.js';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Attachments } from '../../../work-tracking/core/ports/Attachments.port.js';
 import type { RecordedAuthors } from '../../../work-tracking/core/ports/RecordedAuthors.port.js';
 import type {
@@ -168,9 +169,9 @@ export class SiteRequests {
     };
   }
 
-  private async index(place: SiteWorkPlace) {
+  private async index(place: SiteWorkPlace, viewer: Viewer) {
     const [membership, areas] = await Promise.all([
-      new ProductRequests(this.deps.links).membership(place.customerId, place.productId),
+      new ProductRequests(this.deps.links).membership(place.customerId, place.productId, viewer),
       visibleSiteAreas(this.deps, place),
     ]);
     const visible = new Set(areas.map((area) => area.id));
@@ -179,10 +180,11 @@ export class SiteRequests {
     return { ...membership, areasOf };
   }
 
-  async memberIds(place: SiteWorkPlace, id: string) {
+  async memberIds(place: SiteWorkPlace, id: string, viewer: Viewer) {
     const index = await new ProductRequests(this.deps.links).membership(
       place.customerId,
       place.productId,
+      viewer,
     );
     const links = index.members(id);
     return links.length > 0 ? links.map((row) => row.workItemId) : [id];
@@ -205,6 +207,7 @@ export class SiteRequests {
     scope: ReadScope,
     index: Awaited<ReturnType<SiteRequests['index']>>,
     rows: RequestRow[],
+    viewer: Viewer,
   ) {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const ids = new Set(rows.map((row) => index.root(row.id)));
@@ -220,7 +223,7 @@ export class SiteRequests {
       const members = await Promise.all(
         links.map((link) =>
           Promise.resolve(
-            byId.get(link.workItemId) ?? this.deps.requests().one(scope, link.workItemId),
+            byId.get(link.workItemId) ?? this.deps.requests().one(scope, link.workItemId, viewer),
           ),
         ),
       );
@@ -259,19 +262,20 @@ export class SiteRequests {
     index: Awaited<ReturnType<SiteRequests['index']>>,
     cursor: RequestCursor,
     limit: number,
+    viewer: Viewer,
   ) {
     const multi = index.links.filter((link) => link.requestId !== link.workItemId);
     const rows = await this.deps
       .requests()
-      .completedBefore(scope, cursor, limit + multi.length * 2);
+      .completedBefore(scope, cursor, limit + multi.length * 2, viewer);
     const known = new Set(rows.map((row) => row.id));
     for (const id of new Set(multi.map((link) => link.requestId))) {
       if (!known.has(id)) {
-        const row = await this.deps.requests().one(scope, id);
+        const row = await this.deps.requests().one(scope, id, viewer);
         if (row) rows.push(row);
       }
     }
-    const grouped = await this.grouped(scope, index, rows);
+    const grouped = await this.grouped(scope, index, rows, viewer);
     return grouped
       .filter(
         ({ request }) =>
@@ -326,8 +330,10 @@ export class SiteRequests {
     return new Map(rows);
   }
 
-  private async ideas(place: SiteWorkPlace, scope: RequestScope): Promise<Draft[]> {
-    const ideas = await this.deps.ideas.list(place.customerId, { productId: place.productId });
+  private async ideas(place: SiteWorkPlace, scope: RequestScope, viewer: Viewer): Promise<Draft[]> {
+    const ideas = await this.deps.ideas.list(place.customerId, viewer, {
+      productId: place.productId,
+    });
     const mine = ideas.filter((idea) => scope.projectIds.includes(idea.projectId));
     const rows = await this.ideaRows(mine, scope);
     return [...rows.values()];
@@ -350,6 +356,7 @@ export class SiteRequests {
   private async progressRequests(
     scope: ReadScope,
     drafts: readonly Draft[],
+    viewer: Viewer,
   ): Promise<ProgressRequest[]> {
     const members = drafts.flatMap((draft) => draft.parts ?? [draft]);
     const [owner, asking, waits] = await Promise.all([
@@ -360,6 +367,7 @@ export class SiteRequests {
         members
           .filter((member) => member.request.kind !== 'idea')
           .map((member) => member.request.id),
+        viewer,
       ),
     ]);
     const { canAnswer } = scope;
@@ -421,12 +429,16 @@ export class SiteRequests {
     }
   }
 
-  private async placed(scope: ReadScope, drafts: readonly Draft[]): Promise<SiteRequest[]> {
-    const requests = await this.progressRequests(scope, drafts);
+  private async placed(
+    scope: ReadScope,
+    drafts: readonly Draft[],
+    viewer: Viewer,
+  ): Promise<SiteRequest[]> {
+    const requests = await this.progressRequests(scope, drafts, viewer);
     const progress = this.deps.progress();
     const [statuses, areas] = await Promise.all([
-      progress.statusOf(scope.customerId, requests),
-      progress.functionalAreasOf(scope.customerId, requests),
+      progress.statusOf(scope.customerId, requests, viewer),
+      progress.functionalAreasOf(scope.customerId, requests, viewer),
     ]);
     const visible = new Set(scope.projectIds);
     return drafts.flatMap((draft) => {
@@ -441,38 +453,48 @@ export class SiteRequests {
     });
   }
 
-  async list(place: SiteWorkPlace, me: string): Promise<SiteRequestsReply> {
+  async list(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<SiteRequestsReply> {
     const scope = await this.scope(place, me);
     const now = this.deps.now?.() ?? new Date();
     const since = new Date(now.getTime() - SITE_DONE_DAYS * DAY);
     const first = { completedAt: since.toISOString(), id: FIRST_ID };
     const [rows, index, ideas] = await Promise.all([
-      this.deps.requests().current(scope, since),
-      this.index(place),
-      this.ideas(place, scope),
+      this.deps.requests().current(scope, since, viewer),
+      this.index(place, viewer),
+      this.ideas(place, scope, viewer),
     ]);
     const [current, older] = await Promise.all([
-      this.grouped(scope, index, rows),
-      this.older(scope, index, first, 1),
+      this.grouped(scope, index, rows, viewer),
+      this.older(scope, index, first, 1, viewer),
     ]);
     return {
-      requests: await this.placed(scope, [...current, ...ideas]),
+      requests: await this.placed(scope, [...current, ...ideas], viewer),
       olderDone: older.length > 0 ? encodeCursor(first) : null,
     };
   }
 
-  private async visible(place: SiteWorkPlace, me: string, since: Date): Promise<Draft[]> {
+  private async visible(
+    place: SiteWorkPlace,
+    me: string,
+    since: Date,
+    viewer: Viewer,
+  ): Promise<Draft[]> {
     const scope = await this.scope(place, me);
     const [rows, index] = await Promise.all([
-      this.deps.requests().current(scope, since),
-      this.index(place),
+      this.deps.requests().current(scope, since, viewer),
+      this.index(place, viewer),
     ]);
-    return this.grouped(scope, index, rows);
+    return this.grouped(scope, index, rows, viewer);
   }
 
-  async groups(place: SiteWorkPlace, me: string): Promise<SiteRequestGroup[]> {
+  async groups(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<SiteRequestGroup[]> {
     const now = this.deps.now?.() ?? new Date();
-    const drafts = await this.visible(place, me, new Date(now.getTime() - SITE_DONE_DAYS * DAY));
+    const drafts = await this.visible(
+      place,
+      me,
+      new Date(now.getTime() - SITE_DONE_DAYS * DAY),
+      viewer,
+    );
     return drafts.map((draft) => ({
       id: draft.request.id,
       number: draft.request.number,
@@ -490,11 +512,12 @@ export class SiteRequests {
     me: string,
     changeRequestIds: readonly string[],
     since: Date,
+    viewer: Viewer,
   ): Promise<Map<string, { number: string | null; title: string; requestedBy: string }>> {
     const wanted = new Set(changeRequestIds);
     const found = new Map<string, { number: string | null; title: string; requestedBy: string }>();
     if (wanted.size === 0) return found;
-    for (const draft of await this.visible(place, me, since)) {
+    for (const draft of await this.visible(place, me, since, viewer)) {
       const request = {
         number: draft.request.number,
         title: draft.request.title,
@@ -511,13 +534,20 @@ export class SiteRequests {
     me: string,
     cursor: string,
     limit: number,
+    viewer: Viewer,
   ): Promise<SiteRequestsReply> {
     const scope = await this.scope(place, me);
-    const rows = await this.older(scope, await this.index(place), decodeCursor(cursor), limit + 1);
+    const rows = await this.older(
+      scope,
+      await this.index(place, viewer),
+      decodeCursor(cursor),
+      limit + 1,
+      viewer,
+    );
     const page = rows.slice(0, limit);
     const last = page.at(-1)?.request;
     return {
-      requests: await this.placed(scope, page),
+      requests: await this.placed(scope, page, viewer),
       olderDone:
         rows.length > limit && last?.doneAt
           ? encodeCursor({ completedAt: last.doneAt, id: last.id })
@@ -536,7 +566,11 @@ export class SiteRequests {
     return shown ? idea : null;
   }
 
-  private async ideaDetail(scope: RequestScope, idea: Idea): Promise<SiteRequestDetail | null> {
+  private async ideaDetail(
+    scope: RequestScope,
+    idea: Idea,
+    viewer: Viewer,
+  ): Promise<SiteRequestDetail | null> {
     const subject = { kind: 'idea' as const, id: idea.id };
     const [rows, notes, files] = await Promise.all([
       this.ideaRows([idea], scope),
@@ -545,7 +579,7 @@ export class SiteRequests {
     ]);
     const draft = rows.get(idea.id);
     if (!draft) return null;
-    const [row] = await this.placed(scope, [draft]);
+    const [row] = await this.placed(scope, [draft], viewer);
     if (!row) return null;
     const author = await this.deps.authors().resolve(
       notes.map((note) => note.by),
@@ -569,36 +603,61 @@ export class SiteRequests {
     };
   }
 
-  async one(place: SiteWorkPlace, me: string, id: string): Promise<SiteRequestDetail | null> {
+  async one(
+    place: SiteWorkPlace,
+    me: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<SiteRequestDetail | null> {
     const scope = await this.scope(place, me);
-    const index = await this.index(place);
-    const found = await this.deps.requests().one(scope, index.root(id));
+    const index = await this.index(place, viewer);
+    const found = await this.deps.requests().one(scope, index.root(id), viewer);
     if (found) {
-      const [row] = await this.placed(scope, await this.grouped(scope, index, [found]));
+      const [row] = await this.placed(
+        scope,
+        await this.grouped(scope, index, [found], viewer),
+        viewer,
+      );
       return row ? { ...row, notes: found.notes, files: found.files } : null;
     }
     const idea = await this.idea(scope, place.productId, id);
-    return idea && this.ideaDetail(scope, idea);
+    return idea && this.ideaDetail(scope, idea, viewer);
   }
 
-  async workflow(place: SiteWorkPlace, me: string, id: string): Promise<SiteWorkflow | null> {
+  async workflow(
+    place: SiteWorkPlace,
+    me: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<SiteWorkflow | null> {
     const scope = await this.scope(place, me);
-    const index = await this.index(place);
-    const found = await this.deps.requests().one(scope, index.root(id));
+    const index = await this.index(place, viewer);
+    const found = await this.deps.requests().one(scope, index.root(id), viewer);
     if (found) {
-      const [input] = await this.progressRequests(scope, await this.grouped(scope, index, [found]));
-      return input ? this.deps.progress().workflowOf(scope.customerId, input) : null;
+      const [input] = await this.progressRequests(
+        scope,
+        await this.grouped(scope, index, [found], viewer),
+        viewer,
+      );
+      return input ? this.deps.progress().workflowOf(scope.customerId, input, viewer) : null;
     }
     const idea = await this.idea(scope, place.productId, id);
     if (!idea) return null;
     const drafts = await this.ideaRows([idea], scope);
     const draft = drafts.get(idea.id);
-    return draft ? this.deps.progress().workflowOf(scope.customerId, progressOf(draft)) : null;
+    return draft
+      ? this.deps.progress().workflowOf(scope.customerId, progressOf(draft), viewer)
+      : null;
   }
 
-  async kindOf(place: SiteWorkPlace, me: string, id: string): Promise<'work_item' | 'idea' | null> {
+  async kindOf(
+    place: SiteWorkPlace,
+    me: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<'work_item' | 'idea' | null> {
     const scope = await this.scope(place, me);
-    if ((await this.deps.requests().one(scope, id)) !== null) return 'work_item';
+    if ((await this.deps.requests().one(scope, id, viewer)) !== null) return 'work_item';
     return (await this.idea(scope, place.productId, id)) === null ? null : 'idea';
   }
 
@@ -606,18 +665,19 @@ export class SiteRequests {
     scope: RequestScope,
     productId: string,
     owner: { kind: string; id: string },
+    viewer: Viewer,
   ): Promise<boolean> {
     if (owner.kind === 'work_item')
-      return (await this.deps.requests().one(scope, owner.id)) !== null;
+      return (await this.deps.requests().one(scope, owner.id, viewer)) !== null;
     if (owner.kind === 'idea') return (await this.idea(scope, productId, owner.id)) !== null;
     return false;
   }
 
-  async file(place: SiteWorkPlace, me: string, id: string) {
+  async file(place: SiteWorkPlace, me: string, id: string, viewer: Viewer) {
     const scope = await this.scope(place, me);
     const owners = await this.deps.attachments.ownersOf(id);
     for (const owner of owners) {
-      if (!(await this.sees(scope, place.productId, owner))) continue;
+      if (!(await this.sees(scope, place.productId, owner, viewer))) continue;
       const read = await this.deps.attachments.read(id);
       return read?.file.customerId === place.customerId ? read : null;
     }

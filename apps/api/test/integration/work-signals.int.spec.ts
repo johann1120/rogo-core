@@ -62,7 +62,7 @@ import { WorkItemProposalsService } from '../../src/work-tracking/core/work-item
 import { WorkItemCreatorService } from '../../src/work-tracking/core/work-items/work-item-creator.js';
 import { recentWorkSignals } from '../../src/work-tracking/features/agent-interface/signal-tools.js';
 import { WorkSignalWatchConsumer } from '../../src/work-tracking/infrastructure/events/WorkSignalWatchConsumer.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -111,14 +111,18 @@ const event = (type: WorkflowEvent['type'], changeRequestId: string): WorkflowEv
 });
 
 const link = (workItemId: string, changeRequestId: string) =>
-  getWorkItemChangeRequests().link(workItemId, {
-    changeRequestId,
-    repositoryId,
-    covers: [],
-    after: [],
-    // By hand, as the pane links one: only such a link may be unlinked.
-    source: { feature: 'manual', id: null },
-  });
+  getWorkItemChangeRequests().link(
+    workItemId,
+    {
+      changeRequestId,
+      repositoryId,
+      covers: [],
+      after: [],
+      // By hand, as the pane links one: only such a link may be unlinked.
+      source: { feature: 'manual', id: null },
+    },
+    EVERYONE,
+  );
 
 // Explicit terminal checkpoints stamp completion after the work item links exist.
 
@@ -309,7 +313,7 @@ describe('work signals, from event to delivery', () => {
     registerBotHooks(
       new BotHooks({
         store,
-        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids) },
+        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids, EVERYONE) },
         customerOfRepository: (id) => getOrgDirectory().customerOfRepository(id),
         systemOf: async (id) => {
           const [system] = await h.systems.byIds([id]);
@@ -425,7 +429,7 @@ describe('work signals, from event to delivery', () => {
     await hear(consumer);
     // Heard twice, and the sweep: one row.
     await consumer.signal({ customerId, subject: { type: 'work_item', id: epic.id } });
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     expect(rowsOf(epic.id)).toMatchObject([
       { type: 'work.signal.ready_to_close', changeRequestId: null },
     ]);
@@ -455,10 +459,10 @@ describe('work signals, from event to delivery', () => {
     await setCrFixtureStatus(h.store, running.id, 'failed');
     await consumer.consume(event('cr.workflow.failed', running.id));
     // The failed one unlinked: the link set it closes on changed; no change request made it.
-    await getWorkItemChangeRequests().unlink(epic.id, running.id);
+    await getWorkItemChangeRequests().unlink(epic.id, running.id, EVERYONE);
     await hear(consumer);
     await hear(consumer);
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     expect(rowsOf(epic.id).map((r) => [r.type, r.changeRequestId])).toEqual([
       ['work.signal.ready_to_close', running.id],
       ['work.signal.ready_to_close', null],
@@ -514,7 +518,7 @@ describe('work signals, from event to delivery', () => {
     // `recordPlan` signals the Epic.
     expect(h.workSignal.of('work_item', epic.id).length).toBeGreaterThan(0);
     await hear(consumer);
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     expect(rowsOf(epic.id)).toMatchObject([
       {
         type: 'work.signal.plan_moved',
@@ -646,7 +650,7 @@ describe('work signals, from event to delivery', () => {
         `work-signal:proposal_decided:${id}:accepted:${workItem.id}`,
       ]);
       expect(await workSignals().relay()).toBe(0);
-      await workSignals().sweep();
+      await workSignals().sweep(EVERYONE);
       await deliver();
       expect(
         decidedOnly(bodiesFor(mine.secret)).map(
@@ -718,7 +722,7 @@ describe('work signals, from event to delivery', () => {
     expect(rowsOf(item.id)).toHaveLength(1);
 
     const status = async (to: string) => {
-      const current = await h.workItems.findById(customerId, item.id);
+      const current = await h.workItems.findById(customerId, item.id, EVERYONE);
       const res = await request(h.app)
         .patch(`/api/work-items/${item.id}/status`)
         .set(PERSON)
@@ -728,7 +732,7 @@ describe('work signals, from event to delivery', () => {
     };
 
     // Its title and text edited, still ready: the same cause.
-    const current = await h.workItems.findById(customerId, item.id);
+    const current = await h.workItems.findById(customerId, item.id, EVERYONE);
     const edited = await request(h.app)
       .patch(`/api/work-items/${item.id}`)
       .set(PERSON)
@@ -758,7 +762,7 @@ describe('work signals, from event to delivery', () => {
     expect(rows).toHaveLength(2);
     expect(rows[1]?.causeKey).not.toBe(rows[0]?.causeKey);
     // The sweep reads the same episode: nothing new.
-    await workSignals().sweep();
+    await workSignals().sweep(EVERYONE);
     expect(rowsOf(item.id)).toHaveLength(2);
     await deliver();
     expect(bodiesFor(ops.secret)).toHaveLength(2);
@@ -771,17 +775,17 @@ describe('work signals, from event to delivery', () => {
 
     // The sweep first (the consumer was down), then the consumer reads the late message.
     const signals = workSignals();
-    expect(await signals.sweep()).toEqual({ written: 1, published: 1 });
+    expect(await signals.sweep(EVERYONE)).toEqual({ written: 1, published: 1 });
     const consumer = new WorkSignalWatchConsumer(signals, logger);
     await hear(consumer);
     await consumer.consume(event('cr.workflow.completed', done.id));
-    expect(await signals.sweep()).toEqual({ written: 0, published: 0 });
+    expect(await signals.sweep(EVERYONE)).toEqual({ written: 0, published: 0 });
     expect(rowsOf(epic.id)).toHaveLength(1);
     expect(publishes).toHaveLength(1);
 
     // Another process holds the pass: this one runs none.
     await lease.take('another-api', 60_000);
-    expect(await workSignals().sweep()).toBeNull();
+    expect(await workSignals().sweep(EVERYONE)).toBeNull();
   });
 
   it('a signal about no change request: listed by recent_work_signals, redelivered', async () => {
@@ -794,8 +798,8 @@ describe('work signals, from event to delivery', () => {
     // Eight days on, nothing moved: the sweep's stale signal, of no change request.
     const later = new Date(Date.now() + 8 * DAY);
     const signals = workSignals(() => later);
-    await signals.sweep();
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
+    await signals.sweep(EVERYONE);
     const rows = rowsOf(epic.id);
     expect(rows).toMatchObject([
       {

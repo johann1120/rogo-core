@@ -1,4 +1,5 @@
 import { sectionRange, splitLines } from '@rogo/api-schemas/primitives';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { requirementsPathRel } from '../deliverables/index.js';
 import { PARALLEL_HEADING } from '../deliverables/requirements-brief.js';
@@ -9,6 +10,8 @@ import {
   parallelWorkForDesign,
 } from '../ports/ParallelWork.port.js';
 import { getProducedDocumentRepository } from '../ports/ProducedDocumentRepository.port.js';
+
+const ROGO = Viewer.rogo('a change request run reads what its steps need');
 
 export { PARALLEL_HEADING } from '../deliverables/requirements-brief.js';
 
@@ -51,7 +54,7 @@ export function withParallelWork(requirements: string, work: readonly ParallelWo
 // worktree. Never a commit (_plans/cr-lands-as-one-commit.md 1.1).
 export async function refreshParallelWork(cr: ChangeRequest): Promise<void> {
   if (cr.worktreePath === null || !parallelWorkConfigured()) return;
-  const work = await parallelWorkForDesign(cr.id);
+  const work = await parallelWorkForDesign(cr.id, ROGO);
   const path = requirementsPathRel(cr.crNumber, cr.slug);
   const document = await getProducedDocumentRepository().latest(cr.id, path);
   const before = document?.content ?? cr.requirements ?? '';

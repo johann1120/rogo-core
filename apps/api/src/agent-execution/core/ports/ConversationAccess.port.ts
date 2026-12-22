@@ -18,26 +18,20 @@ import {
   decisionFor,
   type GrantView,
   getGrants,
-  readGrants,
   recordDecision,
-  withGrantView,
 } from '../../../organization/core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
+import { type AccessView, Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { Place } from '../../../shared/core/domain/permission.js';
 import type { ConversationScope, ToolRef } from './ConversationPurposes.port.js';
 import { ConversationRefusedError, type ConversationView } from './Conversations.port.js';
 
-export async function withSessionGrants<T>(
-  sub: string,
-  fresh: boolean,
-  run: (grants: GrantView) => Promise<T>,
-): Promise<T> {
-  let grants: GrantView;
+async function sessionGrants(read: () => Promise<GrantView>): Promise<GrantView> {
   try {
-    grants = await (fresh ? getGrants().read(sub) : readGrants(sub));
+    return await read();
   } catch (error) {
     recordDecision(503);
     getLogger().error({ err: error }, 'conversation.grants_unreadable');
@@ -47,11 +41,16 @@ export async function withSessionGrants<T>(
       503,
     );
   }
-  return withGrantView(sub, grants, () => run(grants));
 }
 
+export async function sessionViewer(sub: string): Promise<Viewer> {
+  return Viewer.person(sub, await sessionGrants(() => getGrants().read(sub)));
+}
+
+type Holder = AccessView & { readonly personId?: string | undefined };
+
 export async function sessionScope(
-  grants: GrantView,
+  grants: Holder,
   customerId: string,
 ): Promise<string | undefined> {
   if (await grants.can('rogo.admin', 'everything'))
@@ -76,7 +75,7 @@ export async function sessionSubjectPlace(
 }
 
 export async function visibleSessionFile(
-  grants: GrantView,
+  grants: AccessView,
   customerId: string,
   id: string,
 ): Promise<boolean> {

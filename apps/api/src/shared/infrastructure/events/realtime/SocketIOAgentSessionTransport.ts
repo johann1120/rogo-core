@@ -34,10 +34,9 @@ import {
   AGENT_SESSION_EVENT,
   roomForTicket,
 } from '../../../../agent-execution/infrastructure/agents/sessions/AgentSessionBridge.js';
-import type { AgentSessionJoinAuthorizer } from '../../../../agent-execution/infrastructure/agents/sessions/AgentSessionJoinAuthorizer.js';
 import { getLogger } from '../../../../logger.js';
 import { type RunIds, withRunContext } from '../../../../run-context.js';
-import { RoomDelivery } from './room-access.js';
+import { type Recipients, RoomDelivery } from './room-access.js';
 import type { SocketData } from './socketAuthMiddleware.js';
 
 // Client → server inbound channel name. The web client emits this with the
@@ -86,17 +85,9 @@ export class SocketIOAgentSessionTransport implements AgentSessionTransport {
 
   constructor(
     private readonly io: SocketIOServer,
-    // The authz seam (DIP). Called before a socket may join a ticket room; the
-    // transport stays a thin delivery layer and never knows the rules.
-    private readonly authorize: AgentSessionJoinAuthorizer,
+    private readonly recipients: Recipients,
   ) {
-    this.delivery = new RoomDelivery(io, async (socket, room) => {
-      const decision = await this.authorize({
-        ticketId: room.slice(roomForTicket('').length),
-        user: (socket.data as SocketData).user,
-      });
-      return decision.ok;
-    });
+    this.delivery = new RoomDelivery(io, recipients);
   }
   private readonly delivery: RoomDelivery;
 
@@ -151,10 +142,7 @@ export class SocketIOAgentSessionTransport implements AgentSessionTransport {
       return;
     }
 
-    const decision = await this.authorize({
-      ticketId,
-      user: (socket.data as SocketData).user,
-    });
+    const decision = await this.recipients.decide(socket, roomForTicket(ticketId), 'join');
     if (!decision.ok) {
       // A denied join gets ONE terminal status on this socket only. It is not
       // part of any transcript (no session was joined), but the server's log
@@ -163,7 +151,7 @@ export class SocketIOAgentSessionTransport implements AgentSessionTransport {
         {
           socketId: socket.id,
           userSub: (socket.data as SocketData).user?.sub,
-          reason: decision.reason,
+          reason: decision.detail ?? decision.reason,
         },
         'agent_session.join.denied',
       );

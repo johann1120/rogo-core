@@ -4,12 +4,15 @@
 
 import type { Server as SocketIOServer } from 'socket.io';
 import type { IRealtimeBroadcaster } from '../../../core/ports/RealtimeBroadcaster.port.js';
-import { RoomDelivery } from './room-access.js';
+import { type Recipients, RoomDelivery } from './room-access.js';
 
 export class SocketIORealtimeBroadcaster implements IRealtimeBroadcaster {
   private readonly delivery: RoomDelivery;
-  constructor(private readonly io: SocketIOServer) {
-    this.delivery = new RoomDelivery(io);
+  constructor(
+    private readonly io: SocketIOServer,
+    recipients: Recipients,
+  ) {
+    this.delivery = new RoomDelivery(io, recipients);
   }
 
   broadcastToCr(crId: string, name: string, payload: unknown): void {

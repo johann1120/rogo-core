@@ -7,6 +7,7 @@ import { FakeWorkSignal } from '../../src/shared/core/ports/__fakes__/FakeWorkSi
 import { registerFunctionalAreaCatalog } from '../../src/work-tracking/core/work-items/ports/FunctionalAreaCatalog.port.js';
 import { registerWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemCreatorService } from '../../src/work-tracking/core/work-items/work-item-creator.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   contractOrgDirectory,
   type WorkItemPortsHarness,
@@ -48,8 +49,8 @@ export function describeWorkItemCreatorContract(
       const o = org();
       const input = workItemInput(o, 'request');
       const opId = randomUUID();
-      const first = await creator.create(input, actor, opId);
-      const item = await harness.store.findById(o.customerId, first.id);
+      const first = await creator.create(input, actor, opId, EVERYONE);
+      const item = await harness.store.findById(o.customerId, first.id, EVERYONE);
       if (item === null) throw new Error('No created item');
       await harness.store.update(
         o.customerId,
@@ -58,20 +59,22 @@ export function describeWorkItemCreatorContract(
         item.updatedAt,
       );
       const restarted = new WorkItemCreatorService();
-      expect(await restarted.create(input, actor, opId)).toEqual(first);
-      expect(await harness.store.findByIds(o.customerId)).toHaveLength(1);
+      expect(await restarted.create(input, actor, opId, EVERYONE)).toEqual(first);
+      expect(await harness.store.findByIds(o.customerId, EVERYONE)).toHaveLength(1);
     });
     it('checks receipts before validation or org resolution, and refuses changed payloads or actors', async () => {
       const o = org();
       const input = workItemInput(o, 'request');
       const opId = randomUUID();
-      const first = await creator.create(input, actor, opId);
+      const first = await creator.create(input, actor, opId, EVERYONE);
       registerOrgDirectory(contractOrgDirectory().directory);
-      expect(await creator.create(input, actor, opId)).toEqual(first);
+      expect(await creator.create(input, actor, opId, EVERYONE)).toEqual(first);
       await expect(
-        creator.create({ ...input, title: 'Different' }, actor, opId),
+        creator.create({ ...input, title: 'Different' }, actor, opId, EVERYONE),
       ).rejects.toMatchObject({ code: 'OP_MISMATCH' });
-      await expect(creator.create(input, person('auth0|other'), opId)).rejects.toMatchObject({
+      await expect(
+        creator.create(input, person('auth0|other'), opId, EVERYONE),
+      ).rejects.toMatchObject({
         code: 'OP_MISMATCH',
       });
       registerOrgDirectory(orgs.directory);
@@ -81,12 +84,12 @@ export function describeWorkItemCreatorContract(
       const input = workItemInput(o, 'request');
       const opId = randomUUID();
       const [one, two] = await Promise.all([
-        creator.create(input, actor, opId),
-        new WorkItemCreatorService().create(input, actor, opId),
+        creator.create(input, actor, opId, EVERYONE),
+        new WorkItemCreatorService().create(input, actor, opId, EVERYONE),
       ]);
       expect(one).toEqual(two);
-      expect(await harness.store.findByIds(o.customerId)).toHaveLength(1);
-      const next = await creator.create(input, actor, randomUUID());
+      expect(await harness.store.findByIds(o.customerId, EVERYONE)).toHaveLength(1);
+      const next = await creator.create(input, actor, randomUUID(), EVERYONE);
       expect(next.number).toBe(one.number + 1);
     });
     it('does not receipt a refused create, so the same operation can succeed after its input is corrected', async () => {
@@ -94,17 +97,17 @@ export function describeWorkItemCreatorContract(
       const input = workItemInput(o, 'request');
       const opId = randomUUID();
       await expect(
-        creator.create({ ...input, projectIds: [randomUUID()] }, actor, opId),
+        creator.create({ ...input, projectIds: [randomUUID()] }, actor, opId, EVERYONE),
       ).rejects.toHaveProperty('problems');
-      expect(await harness.store.findByIds(o.customerId)).toEqual([]);
-      expect((await creator.create(input, actor, opId)).number).toBe(1);
+      expect(await harness.store.findByIds(o.customerId, EVERYONE)).toEqual([]);
+      expect((await creator.create(input, actor, opId, EVERYONE)).number).toBe(1);
     });
     it('scopes operation ids to the customer', async () => {
       const o = org(),
         other = org();
       const opId = randomUUID();
-      const one = await creator.create(workItemInput(o, 'request'), actor, opId);
-      const two = await creator.create(workItemInput(other, 'request'), actor, opId);
+      const one = await creator.create(workItemInput(o, 'request'), actor, opId, EVERYONE);
+      const two = await creator.create(workItemInput(other, 'request'), actor, opId, EVERYONE);
       expect(one.id).not.toBe(two.id);
       expect(one.number).toBe(1);
       expect(two.number).toBe(1);

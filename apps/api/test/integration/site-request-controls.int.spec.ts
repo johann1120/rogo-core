@@ -28,6 +28,7 @@ import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
 import { installProjectedInputUpdates } from '../_helpers/cr-state-controls.js';
 import { type SiteFixture, siteFixture } from '../_helpers/site.js';
 import { installTicketWaitFixture } from '../_helpers/ticket-wait-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(() => {
@@ -116,7 +117,7 @@ function refusal(reply: request.Response) {
 }
 
 async function onlyChange(workItemId: string) {
-  const [change] = await work.ofWorkItem(customerId, workItemId);
+  const [change] = await work.ofWorkItem(customerId, workItemId, EVERYONE);
   if (change === undefined) throw new Error('no change request');
   return change;
 }
@@ -333,7 +334,7 @@ describe('the controls on a site request', () => {
     const w = await world();
     const id = await created(w);
     expect(await acted(w, id, 'cancel')).toMatchObject({ done: [id] });
-    expect((await getWorkItemStore().findById(customerId, id))?.status).toBe('canceled');
+    expect((await getWorkItemStore().findById(customerId, id, EVERYONE))?.status).toBe('canceled');
     expect((await getIntakeActions().latestFor(customerId, id))?.status).toBe('cancelled');
     expect((await offered(w, id)).cancel).toEqual({ offered: false, reason: 'It is finished.' });
   });
@@ -381,36 +382,39 @@ describe('the controls on a site request', () => {
 async function twoParts(w: World) {
   const repository = await w.f.repository(w.f.siblingProjectId);
   w.f.h.intake.checkouts.addRepository(repository, 'Second');
-  const made = await getProductWorkService().create({
-    customerId,
-    productId,
-    projectId,
-    areaIds: [],
-    opId: randomUUID(),
-    by: { kind: 'person', sub: siteSubject(w.f.site.id, w.owner.id) },
-    draft: {
-      kind: 'request',
-      status: 'todo',
+  const made = await getProductWorkService().create(
+    {
       customerId,
-      clientId,
-      projectIds: [projectId],
-      title: 'Export invoices',
-      description: 'Export invoices monthly',
-      functionalAreas: [],
-    },
-    keepAttachmentIds: [],
-    parts: [
-      { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
-      {
-        projectId: w.f.siblingProjectId,
-        title: 'Show invoices',
-        text: 'Display',
+      productId,
+      projectId,
+      areaIds: [],
+      opId: randomUUID(),
+      by: { kind: 'person', sub: siteSubject(w.f.site.id, w.owner.id) },
+      draft: {
+        kind: 'request',
+        status: 'todo',
+        customerId,
+        clientId,
+        projectIds: [projectId],
+        title: 'Export invoices',
+        description: 'Export invoices monthly',
         functionalAreas: [],
-        after: [projectId],
       },
-    ],
-  });
-  const links = await getFeatureLinkStore().ofProduct(customerId, productId);
+      keepAttachmentIds: [],
+      parts: [
+        { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
+        {
+          projectId: w.f.siblingProjectId,
+          title: 'Show invoices',
+          text: 'Display',
+          functionalAreas: [],
+          after: [projectId],
+        },
+      ],
+    },
+    EVERYONE,
+  );
+  const links = await getFeatureLinkStore().ofProduct(customerId, productId, EVERYONE);
   const second = links.find((link) => link.projectId === w.f.siblingProjectId)?.workItemId;
   if (second === undefined) throw new Error('missing second part');
   return { id: made.id, first: made.id, second };
@@ -421,10 +425,10 @@ async function approved(w: World) {
   const chain = getWorkItemChangeRequests();
   const startLinked = chain.startLinked.bind(chain);
   vi.spyOn(chain, 'startLinked').mockImplementation(async (changeRequestId, options) => {
-    const links = await getWorkItemStore().linksOf([parts.second]);
+    const links = await getWorkItemStore().linksOf([parts.second], EVERYONE);
     if (links.some((link) => link.changeRequestId === changeRequestId))
       throw new StartRefusedError('NOT_READY', 'It waits for the first part.');
-    return startLinked(changeRequestId, options);
+    return startLinked(changeRequestId, options, EVERYONE);
   });
   await w.analyse();
   const started = await acted(w, parts.id, 'start');
@@ -458,7 +462,9 @@ describe('a request of two parts, the second after the first', () => {
     expect(cancelled.done.toSorted(byId)).toEqual([parts.first, parts.second].toSorted(byId));
     expect(sent(w, parts.firstCr).some((input) => input.includes('cancel'))).toBe(true);
     expect(w.f.h.store.changeRequests.get(parts.secondCr)?.status).toBe('cancelled');
-    expect((await getWorkItemStore().findById(customerId, parts.second))?.status).toBe('canceled');
+    expect((await getWorkItemStore().findById(customerId, parts.second, EVERYONE))?.status).toBe(
+      'canceled',
+    );
   });
 
   it('returns the parts done when the second part fails, and a repeat finishes the rest', async () => {
@@ -486,7 +492,7 @@ describe('a request of two parts, the second after the first', () => {
     expect(siteControlReplySchema.parse(finished.body).data.done.toSorted(byId)).toEqual(
       [parts.first, parts.second].toSorted(byId),
     );
-    expect(await work.ofWorkItem(customerId, parts.second)).toHaveLength(1);
+    expect(await work.ofWorkItem(customerId, parts.second, EVERYONE)).toHaveLength(1);
     const replayed = await act(w, parts.id, 'start', version, opId);
     expect(siteControlReplySchema.parse(replayed.body).data.done.toSorted(byId)).toEqual(
       [parts.first, parts.second].toSorted(byId),
@@ -560,7 +566,7 @@ describe('work by the product owner’s policy, and a hold on every start path',
     await acted(w, id, 'hold');
     const intake = await submittedIntake(id);
     expect(await getWorkByPolicy().intakeChanged(customerId, intake.id)).toBe('held');
-    expect(await work.ofWorkItem(customerId, id)).toEqual([]);
+    expect(await work.ofWorkItem(customerId, id, EVERYONE)).toEqual([]);
     await acted(w, id, 'resume');
     await getWorkByPolicy().sweep();
     expect((await onlyChange(id)).lifecycle).toBe('running');
@@ -581,10 +587,14 @@ describe('work by the product owner’s policy, and a hold on every start path',
     const waiting = await onlyChange(id);
     expect(waiting.lifecycle).toBe('draft');
     await expect(
-      getWorkItemChangeRequests().startLinked(waiting.id, {
-        by: { kind: 'person', sub: 'auth0|operator' },
-        anyway: true,
-      }),
+      getWorkItemChangeRequests().startLinked(
+        waiting.id,
+        {
+          by: { kind: 'person', sub: 'auth0|operator' },
+          anyway: true,
+        },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({ refusal: 'OWNER_HOLD' });
     await acted(w, id, 'resume');
     expect(await acted(w, id, 'start')).toMatchObject({ done: [id] });

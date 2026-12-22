@@ -31,6 +31,7 @@ import { harnessCapabilities } from '../../../agent-execution/core/domain/execut
 import { stepSessionKey } from '../../../agent-execution/core/domain/session-key.js';
 import { getLogger } from '../../../logger.js';
 import { withRunContext } from '../../../run-context.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { CrStatus } from '../domain/workflow.js';
 import type { IActivityRecordRepository } from '../ports/ActivityRecordRepository.port.js';
 import {
@@ -524,8 +525,8 @@ export class StepInService {
     return this.deps.stepIns().listForChangeRequest(changeRequestId);
   }
 
-  listOpenBy(by: string): Promise<StepInRow[]> {
-    return this.deps.stepIns().listOpenBy(by);
+  listOpenBy(by: string, viewer: Viewer): Promise<StepInRow[]> {
+    return this.deps.stepIns().listOpenBy(by, viewer);
   }
 
   // Events can arrive after newer checkpoints, or during park construction. Only the live

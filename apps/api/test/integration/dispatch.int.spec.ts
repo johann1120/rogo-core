@@ -26,7 +26,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
 import { installCrFixture } from '../_helpers/projected-cr-fixture.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -76,13 +76,17 @@ describe('/api/dispatch — the Dispatcher (stage 4, 7c and 8)', () => {
         areas: declared.map((area, i) => ({ area, role: i === 0 ? 'primary' : 'touched' })),
       },
     });
-    await getWorkItemChangeRequests().link(workItemId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      workItemId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr;
   };
 
@@ -529,7 +533,7 @@ describe('/api/dispatch — the Dispatcher (stage 4, 7c and 8)', () => {
       await h.baseMoves.refresh(repositoryId);
       await h.dispatch.evaluate(customerId);
       expect(h.model.requests).toHaveLength(0);
-      const { facts } = await h.dispatch.factsOf(customerId);
+      const { facts } = await h.dispatch.factsOf(customerId, EVERYONE);
       const subject = facts.changeRequests.find((cr) => cr.ref.id === second.id);
       if (subject === undefined) throw new Error('Missing waiting change request');
       const impact = impactJobInputOf(facts, subject);
@@ -552,7 +556,7 @@ describe('/api/dispatch — the Dispatcher (stage 4, 7c and 8)', () => {
       expect(h.dispatcherControl.redos).toEqual([]);
       // `next_to_run`, as the pass calls it: under the pass's lock, acting on its facts.
       const nextToRun = new NextToRunService({
-        facts: (id) => h.dispatch.factsAndHeld(id),
+        facts: (id) => h.dispatch.factsAndHeld(id, EVERYONE),
         store: h.dispatchStore,
         history: new FakeActionHistory(),
         control: h.dispatcherControl,
@@ -563,7 +567,7 @@ describe('/api/dispatch — the Dispatcher (stage 4, 7c and 8)', () => {
         now: () => new Date(),
       });
       const runNext = () =>
-        nextToRun.runLocked(customerId, { mode: 'act', by: 'system:dispatcher' });
+        nextToRun.runLocked(customerId, { mode: 'act', by: 'system:dispatcher' }, EVERYONE);
       expect((await runNext()).acted).toMatchObject({ action: 'redo', outcome: 'done' });
       expect(h.dispatcherControl.redos).toEqual([
         {

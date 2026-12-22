@@ -13,7 +13,7 @@ import {
   type PlanStepAmendmentFields,
   planAmendInputSchema,
 } from '@rogo/api-schemas';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import { stepDigest } from '../../core/pipeline/owed-steps/owed-steps.js';
 import {
@@ -47,7 +47,7 @@ const planAmend = actTool({
     'Change ONE step of the accepted plan (`planPhaseId` e.g. `P1`, `stepId` e.g. `S6`): its `title`, `does`, `doneMeans` or `verifies` — name only the fields that change, each given whole. For a step that turned out wrong or depends on work outside the change request, instead of a redo from the planner. Always a person’s approval, shown the exact before and after; `reason` is kept on the amendment and audited. Every later reader — the developer, the completion checks, code review, the final and integration reviews — reads the amended step. Nothing is redone or re-run: after it is approved, `retry_step` / `resume_cr` the parked step to have it judged against the amended plan; `work_item_create` and `order_after` hand off what moved out. To drop a whole step, `skip_step`; to rewrite the plan, a redo from the planner. Refused for a closed phase, a step the plan does not have, or a change that changes nothing.',
   input: planAmendInputSchema,
   personOnly: () => true,
-  async gather(_caller, args) {
+  async gather(_caller, args, viewer: Viewer) {
     const cr = await changeRequestOf(args.changeRequestId);
     const preview = await previewAmendment({
       changeRequest: cr,
@@ -65,7 +65,7 @@ const planAmend = actTool({
         before: preview.before,
         after: preview.after,
       },
-      policyFacts: { cr: await factsOfCr(cr) },
+      policyFacts: { cr: await factsOfCr(cr, viewer) },
     };
   },
   async act(args, { by, executionId }): Promise<ActOutcome> {

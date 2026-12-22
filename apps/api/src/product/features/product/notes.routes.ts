@@ -2,6 +2,7 @@ import { productSubjectRefSchema } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getNoteService } from '../../core/notes/NoteService.js';
 import { getNoteStore } from '../../core/ports/NoteStore.port.js';
 import { getSubjectService } from '../../core/subjects/SubjectService.js';
@@ -16,7 +17,9 @@ notesRouter.get(
     person(req);
     const { customerId } = customerQuery.parse(req.query);
     const { kind, id } = req.params as { kind: string; id: string };
-    const subject = await productReply(() => getSubjectService().resolve(customerId, kind, id));
+    const subject = await productReply(() =>
+      getSubjectService().resolve(customerId, kind, id, viewerOf(res)),
+    );
     res.json({ data: await getNoteStore().list(customerId, subject) });
   },
 );
@@ -26,9 +29,11 @@ notesRouter.post(
   async (req, res) => {
     const by = person(req);
     const subject = await productReply(() => Promise.resolve(subjectRef(req)));
-    res
-      .status(201)
-      .json({ data: await productReply(() => getNoteService().add({ ...req.body, subject, by })) });
+    res.status(201).json({
+      data: await productReply(() =>
+        getNoteService().add({ ...req.body, subject, by }, viewerOf(res)),
+      ),
+    });
   },
 );
 notesRouter.patch(
@@ -38,7 +43,11 @@ notesRouter.patch(
     const by = person(req);
     res.json({
       data: await productReply(() =>
-        getNoteService().edit({ ...req.body, by, id: req.params['noteId'] }, subjectRef(req)),
+        getNoteService().edit(
+          { ...req.body, by, id: req.params['noteId'] },
+          viewerOf(res),
+          subjectRef(req),
+        ),
       ),
     });
   },
@@ -50,7 +59,11 @@ notesRouter.delete(
     const by = person(req);
     res.json({
       data: await productReply(() =>
-        getNoteService().delete({ ...req.body, by, id: req.params['noteId'] }, subjectRef(req)),
+        getNoteService().delete(
+          { ...req.body, by, id: req.params['noteId'] },
+          viewerOf(res),
+          subjectRef(req),
+        ),
       ),
     });
   },
@@ -62,7 +75,11 @@ notesRouter.post(
     const by = person(req);
     res.json({
       data: await productReply(() =>
-        getNoteService().move({ ...req.body, by, id: req.params['noteId'] }, subjectRef(req)),
+        getNoteService().move(
+          { ...req.body, by, id: req.params['noteId'] },
+          viewerOf(res),
+          subjectRef(req),
+        ),
       ),
     });
   },

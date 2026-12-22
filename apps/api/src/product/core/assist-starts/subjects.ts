@@ -1,7 +1,6 @@
 import { nativeSubjectKindSchema } from '@rogo/api-schemas';
 import type { AskStartKind } from '../../../agent-execution/core/assist/starts.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
 import { customerOfProductSubject } from '../subject-customers.js';
 import { getSubjectService } from '../subjects/SubjectService.js';
 
@@ -16,11 +15,11 @@ export function productAskStarts(): AskStartKind[] {
       start.subjectId === undefined
         ? Promise.resolve(null)
         : customerOfProductSubject(kind, start.subjectId),
-    subjectOf: async (id) => {
+    subjectOf: async (id, viewer) => {
       if (id === undefined) return null;
       const customerId = await customerOfProductSubject(kind, id);
       if (customerId === null) return null;
-      const subject = await getSubjectService().resolve(customerId, kind, id);
+      const subject = await getSubjectService().resolve(customerId, kind, id, viewer);
       return {
         name: subject.name,
         title: `Ask about ${subject.name}`,
@@ -31,10 +30,10 @@ export function productAskStarts(): AskStartKind[] {
         ref: { [`${kind}Id`]: id },
       };
     },
-    codeOf: async (id, customerId) => {
+    codeOf: async (id, customerId, viewer) => {
       if (id === undefined || (await customerOfProductSubject(kind, id)) !== customerId) return [];
-      const subject = await getSubjectService().resolve(customerId, kind, id);
-      const products = await getOrgDirectory().products(customerId, currentPlaces());
+      const subject = await getSubjectService().resolve(customerId, kind, id, viewer);
+      const products = await getOrgDirectory().products(customerId, viewer.restrictedTo());
       const projects =
         subject.projectId === null
           ? products
@@ -42,7 +41,7 @@ export function productAskStarts(): AskStartKind[] {
               .flatMap((product) => product.projects)
               .map((project) => project.id)
           : [subject.projectId];
-      const repos = await getOrgDirectory().repositories(projects, currentPlaces());
+      const repos = await getOrgDirectory().repositories(projects, viewer.restrictedTo());
       const needs = [];
       for (const repo of repos)
         if ((await getOrgDirectory().customerOfRepository(repo.id)) === customerId)

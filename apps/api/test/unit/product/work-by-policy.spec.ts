@@ -18,6 +18,7 @@ import type {
   RequestFacts,
 } from '../../../src/product/core/site/request-control-rules.js';
 import { pausedModes } from '../../../src/product/core/site/site-work-policy.js';
+import { Viewer } from '../../../src/shared/core/domain/access-scope.js';
 import type {
   ListedProposal,
   WorkItemProposal,
@@ -171,6 +172,7 @@ describe('WorkByPolicy', () => {
         CUSTOMER,
         PROPOSAL,
         new Set(['project-1', 'project-2']),
+        expect.any(Viewer),
       );
       expect(await receipts.get(CUSTOMER, `policy:accept:${PROPOSAL}`)).not.toBeNull();
       expect(info).toHaveBeenCalledWith(
@@ -448,8 +450,8 @@ describe('WorkPolicyConsumer', () => {
     await consumer.consume(event('work.signal.proposal_decided', proposalData));
     await consumer.consume(event('work.signal.proposal_decided', { customerId: CUSTOMER }));
     expect(announce.mock.calls).toEqual([
-      [CUSTOMER, PROPOSAL, 'work_proposal.created'],
-      [CUSTOMER, PROPOSAL, 'work_proposal.changed'],
+      [CUSTOMER, PROPOSAL, 'work_proposal.created', expect.any(Viewer)],
+      [CUSTOMER, PROPOSAL, 'work_proposal.changed', expect.any(Viewer)],
     ]);
     expect(proposalCreated.mock.calls).toEqual([[CUSTOMER, PROPOSAL]]);
   });

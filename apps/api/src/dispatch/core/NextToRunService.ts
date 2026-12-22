@@ -21,6 +21,7 @@ import {
   NEXT_TO_RUN_TRIES_PER_SPELL,
 } from '../../platform/core/domain/settings/dispatcher.js';
 import { withRunContext } from '../../run-context.js';
+import type { Viewer } from '../../shared/core/domain/access-scope.js';
 import { actorFromId } from '../../shared/core/domain/actor.js';
 import { AlreadyStartedError } from '../../shared/core/domain/errors.js';
 import {
@@ -76,7 +77,10 @@ export interface NextToRunDeps {
   // `dispatcher.nextToRun.*`, read at each run; absent: their defaults.
   limits?: () => Promise<NextToRunLimits>;
   // The customer's facts as a pass reads them, and what holds acting (`heldOf`).
-  facts: (customerId: string) => Promise<{ facts: DispatchFacts; held: Held | null }>;
+  facts: (
+    customerId: string,
+    viewer: Viewer,
+  ) => Promise<{ facts: DispatchFacts; held: Held | null }>;
   store: Pick<
     IDispatchStore,
     'dispatcherPauses' | 'recordAction' | 'actionsSince' | 'recordDispatcherResume'
@@ -85,7 +89,7 @@ export interface NextToRunDeps {
   control: Pick<IDispatcherControl, 'release' | 'redoDesign' | 'resume'>;
   starter: Pick<WorkItemChangeRequests, 'startLinked'>;
   withActingLock: <T>(customerId: string, act: () => Promise<T>) => Promise<T | null>;
-  customerOf: (changeRequestId: string) => Promise<string>;
+  customerOf: (changeRequestId: string, viewer: Viewer) => Promise<string>;
   // `dispatcher.maxRedosPerChangeRequest`, frozen per change request.
   maxRedos: PerCrBound;
   now: () => Date;
@@ -116,17 +120,21 @@ export class NextToRunService implements INextToRun {
 
   constructor(private readonly deps: NextToRunDeps) {}
 
-  customerOf(changeRequestId: string): Promise<string> {
-    return this.deps.customerOf(changeRequestId);
+  customerOf(changeRequestId: string, viewer: Viewer): Promise<string> {
+    return this.deps.customerOf(changeRequestId, viewer);
   }
 
-  async run(customerId: string, options: NextToRunOptions): Promise<NextToRunResult> {
-    if (options.mode === 'read') return this.runLocked(customerId, options);
+  async run(
+    customerId: string,
+    options: NextToRunOptions,
+    viewer: Viewer,
+  ): Promise<NextToRunResult> {
+    if (options.mode === 'read') return this.runLocked(customerId, options, viewer);
     const locked = await this.deps.withActingLock(customerId, () =>
-      this.runLocked(customerId, options),
+      this.runLocked(customerId, options, viewer),
     );
     if (locked !== null) return locked;
-    const read = await this.runLocked(customerId, { ...options, mode: 'read' });
+    const read = await this.runLocked(customerId, { ...options, mode: 'read' }, viewer);
     return {
       ...read,
       mode: 'act',
@@ -140,10 +148,11 @@ export class NextToRunService implements INextToRun {
   async runLocked(
     customerId: string,
     options: NextToRunOptions,
+    viewer: Viewer,
     given?: { facts: DispatchFacts; held: Held | null },
   ): Promise<NextToRunResult> {
     this.limits = (await this.deps.limits?.()) ?? DEFAULT_LIMITS;
-    const { facts, held } = given ?? (await this.deps.facts(customerId));
+    const { facts, held } = given ?? (await this.deps.facts(customerId, viewer));
     const live = await this.deps.store.dispatcherPauses(customerId);
     const decisions = nextToRunDecisions(facts, live);
     if (options.mode === 'act') await this.noteWhatCameNext(customerId, decisions);
@@ -172,7 +181,7 @@ export class NextToRunService implements INextToRun {
     let acted: Acted | null = null;
     if (options.mode === 'act' && chosen !== null && heldBy === null) {
       const cr = facts.changeRequests.find((c) => c.ref.id === chosen.changeRequestId);
-      if (cr !== undefined) acted = await this.act(facts, cr, chosen, live, options);
+      if (cr !== undefined) acted = await this.act(facts, cr, chosen, live, options, viewer);
     }
     await this.recordAnswers(customerId, candidates, chosen, options);
     return {
@@ -293,6 +302,7 @@ export class NextToRunService implements INextToRun {
     chosen: NextCandidate,
     live: Awaited<ReturnType<IDispatchStore['dispatcherPauses']>>,
     options: NextToRunOptions,
+    viewer: Viewer,
   ): Promise<Acted | null> {
     const { action } = chosen;
     const base = claimKeyBase(chosen, live, facts);
@@ -330,7 +340,7 @@ export class NextToRunService implements INextToRun {
     let outcome: Acted;
     let detail: RefusalDetail | undefined;
     try {
-      const sent = await this.send(facts, cr, action, options);
+      const sent = await this.send(facts, cr, action, options, viewer);
       if (!sent.sent) detail = sent.detail;
       outcome = sent.sent
         ? {
@@ -408,11 +418,12 @@ export class NextToRunService implements INextToRun {
     cr: DispatchChangeRequest,
     action: NextAction,
     options: NextToRunOptions,
+    viewer: Viewer,
   ): Promise<ControlSent> {
     switch (action.kind) {
       case 'start': {
         try {
-          await this.deps.starter.startLinked(cr.ref.id, { by: actorFromId(options.by) });
+          await this.deps.starter.startLinked(cr.ref.id, { by: actorFromId(options.by) }, viewer);
           return { sent: true };
         } catch (error) {
           if (error instanceof AlreadyStartedError || error instanceof StartRefusedError) {

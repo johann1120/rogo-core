@@ -51,6 +51,7 @@ import {
   outsideCustomerOf,
   type SystemTarget,
 } from '../../../platform/features/middleware/systems.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person, type SystemActor, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
@@ -404,25 +405,31 @@ async function findingDecide(
 async function workItemsList(
   caller: ToolCaller,
   { kind, status, q, limit }: z.infer<typeof workItemsListInputSchema>,
+  viewer: Viewer,
 ): Promise<unknown> {
   const statuses = status === 'open' ? (['todo', 'in_progress'] as const) : status;
-  const items = await getWorkItemReader().list(requireCustomer(caller), {
-    ...(kind !== undefined && { kinds: kind }),
-    ...(statuses !== undefined && { statuses }),
-    ...(q !== undefined && { q }),
-    limit,
-  });
+  const items = await getWorkItemReader().list(
+    requireCustomer(caller),
+    {
+      ...(kind !== undefined && { kinds: kind }),
+      ...(statuses !== undefined && { statuses }),
+      ...(q !== undefined && { q }),
+      limit,
+    },
+    viewer,
+  );
   return { workItems: items.map(({ createdAt: _createdAt, ...summary }) => summary) };
 }
 
 async function workItemRead(
   caller: ToolCaller,
   { workItemId }: z.infer<typeof workItemReadInputSchema>,
+  viewer: Viewer,
 ): Promise<unknown> {
   const customerId =
     customerOfCaller(caller) ?? (await getSubjectCustomers().of('workItemId', workItemId));
   if (customerId === null) throw notFound(`work item ${workItemId}`);
-  const item = await getWorkItemReader().get(customerId, workItemId);
+  const item = await getWorkItemReader().get(customerId, workItemId, viewer);
   if (item === null) throw notFound(`work item ${workItemId} of this customer`);
   return item;
 }
@@ -432,9 +439,10 @@ async function projectsOf(
   caller: ToolCaller,
   customerId: string,
   changeRequestId: string,
+  viewer: Viewer,
 ): Promise<string[]> {
   await reach(caller, { changeRequest: changeRequestId });
-  const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+  const [summary] = await getChangeRequestGateway().summaries([changeRequestId], viewer);
   if (summary === undefined) return [];
   const repositories = await getOrgDirectory().repositoriesOfCustomer(customerId);
   const projectId = repositories.find((r) => r.id === summary.repositoryId)?.projectId;
@@ -478,7 +486,11 @@ function proposeKept(args: ProposeArgs): ProposeArgs {
   };
 }
 
-async function workItemCreate(caller: ToolCaller, args: CreateArgs): Promise<unknown> {
+async function workItemCreate(
+  caller: ToolCaller,
+  args: CreateArgs,
+  viewer: Viewer,
+): Promise<unknown> {
   const { changeRequestId, projectIds, ...fields } = createKept(args);
   // The guard already checked the CR's customer before an editor's call reaches this runner.
   // A System keeps its own customer; only an unpinned person derives one from that subject.
@@ -497,7 +509,9 @@ async function workItemCreate(caller: ToolCaller, args: CreateArgs): Promise<unk
     );
   }
   const fromCr =
-    changeRequestId === undefined ? [] : await projectsOf(caller, customerId, changeRequestId);
+    changeRequestId === undefined
+      ? []
+      : await projectsOf(caller, customerId, changeRequestId, viewer);
   const customer = await getOrgDirectory().customer(customerId);
   if (customer === null) throw notFound(`customer ${customerId}`);
   const projects = projectIds ?? fromCr;
@@ -522,6 +536,7 @@ async function workItemCreate(caller: ToolCaller, args: CreateArgs): Promise<unk
       input,
       caller.kind === 'system' ? caller : person(caller.sub),
       randomUUID(),
+      viewer,
     );
     return {
       id: created.id,
@@ -548,7 +563,7 @@ async function workItemCreate(caller: ToolCaller, args: CreateArgs): Promise<unk
 
 // ── the toolset ──
 
-type Runner = (caller: ToolCaller, args: never) => Promise<unknown>;
+type Runner = (caller: ToolCaller, args: never, viewer: Viewer) => Promise<unknown>;
 
 const TOOLS: Record<BotToolName, { description: string; run: Runner }> = {
   runs_recent: {

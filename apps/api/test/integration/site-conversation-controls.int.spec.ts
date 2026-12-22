@@ -12,6 +12,7 @@ import type { SystemActor } from '../../src/shared/core/domain/actor.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 const { customerId, productId, projectId } = TEST_IDS;
@@ -248,18 +249,22 @@ describe('site conversation acts: the product owner’s controls', () => {
       name: 'Ticket boards',
       customerId,
     };
-    const { proposal } = await getWorkItemProposals().propose(system, {
-      kind: 'bug',
-      draft: {
-        title: 'Keep the draft',
-        description: 'It disappears.',
-        expected: 'Kept.',
-        steps: '',
+    const { proposal } = await getWorkItemProposals().propose(
+      system,
+      {
+        kind: 'bug',
+        draft: {
+          title: 'Keep the draft',
+          description: 'It disappears.',
+          expected: 'Kept.',
+          steps: '',
+        },
+        rationale: 'A ticket said so.',
+        key: `monday:${randomUUID()}`,
+        fileInProjectId: projectId,
       },
-      rationale: 'A ticket said so.',
-      key: `monday:${randomUUID()}`,
-      fileInProjectId: projectId,
-    });
+      EVERYONE,
+    );
     const read = (await toolsOf(f, ada, conversation)).find(
       (tool) => tool.name === 'site_work_proposals',
     );
@@ -279,9 +284,9 @@ describe('site conversation acts: the product owner’s controls', () => {
     );
     await decided(f, ada, conversation, proposalId, 'accept').expect(200);
     await call;
-    expect((await getWorkItemProposals().get(customerId, proposal.id)).proposal.status).toBe(
-      'declined',
-    );
+    expect(
+      (await getWorkItemProposals().get(customerId, proposal.id, EVERYONE)).proposal.status,
+    ).toBe('declined');
     expect((await cardOf(f, ada, conversation, proposalId)).undoable).toBe(false);
   });
 });

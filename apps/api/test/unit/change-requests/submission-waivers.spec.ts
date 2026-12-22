@@ -41,6 +41,7 @@ import {
 } from '../../../src/shared/core/ports/__fakes__/FakeCrStore.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
 import { ensureCrRow } from '../../_helpers/store-facts.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const schema = z.object({ value: z.string() });
 type Payload = z.infer<typeof schema>;
@@ -172,6 +173,7 @@ describe('one check waiver on one exact submitted candidate', () => {
         args: { checkId: check.id, reason: 'The person accepted this exact finding.' },
       },
       { kind: 'person', by: 'ada' },
+      { viewer: EVERYONE },
     );
     expect(result.status).toBe('done');
     return subject;
@@ -200,6 +202,7 @@ describe('one check waiver on one exact submitted candidate', () => {
         await actions.act(
           { subject: prior, kind: 'waive_check', args: { checkId: check.id, reason: 'Replay' } },
           { kind: 'person', by: 'ada' },
+          { viewer: EVERYONE },
         )
       ).status,
     ).toBe('refused');
@@ -274,6 +277,7 @@ describe('one check waiver on one exact submitted candidate', () => {
         await actions.act(
           { subject, kind: 'waive_check', args: { checkId: check.id, reason: 'Bot' } },
           { kind: 'system', by: 'system:bot' },
+          { viewer: EVERYONE },
         )
       ).status,
     ).toBe('refused');
@@ -282,6 +286,7 @@ describe('one check waiver on one exact submitted candidate', () => {
         await actions.act(
           { subject, kind: 'waive_check', args: { checkId: check.id, reason: 'Full Ask model' } },
           { kind: 'person_via_model', by: 'via:ask:ada' },
+          { viewer: EVERYONE },
         )
       ).status,
     ).toBe('refused');

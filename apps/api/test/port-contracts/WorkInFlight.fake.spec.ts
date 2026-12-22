@@ -14,6 +14,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
 import { installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -21,7 +22,6 @@ import {
   TEST_IDS,
   type TestHarness,
 } from '../integration/_setup.js';
-
 import { describeWorkInFlightContract } from './WorkInFlight.contract.js';
 
 const { clientId, customerId, projectId, repositoryId } = TEST_IDS;
@@ -105,13 +105,17 @@ describeWorkInFlightContract('the in-memory wiring', () => {
         },
       });
       if (workItemId !== undefined) {
-        await getWorkItemChangeRequests().link(workItemId, {
-          changeRequestId: cr.id,
-          repositoryId: cr.repositoryId,
-          covers: [],
-          after: [],
-          source: MANUAL_SOURCE,
-        });
+        await getWorkItemChangeRequests().link(
+          workItemId,
+          {
+            changeRequestId: cr.id,
+            repositoryId: cr.repositoryId,
+            covers: [],
+            after: [],
+            source: MANUAL_SOURCE,
+          },
+          EVERYONE,
+        );
       }
       return { id: cr.id, displayNumber: `CR-${String(cr.number)}` };
     },

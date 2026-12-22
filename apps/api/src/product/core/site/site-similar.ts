@@ -5,6 +5,7 @@ import {
   type SiteRequestSummary,
   type SiteSimilarRequest,
 } from '@rogo/site-api';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { SimilarRequestJudge } from '../ports/SimilarRequestJudge.port.js';
 import type { SiteRequests, SiteWorkPlace } from './site-requests.js';
@@ -126,13 +127,13 @@ export class SiteSimilar {
     this.kept.set(key, { at: this.now(), similar });
   }
 
-  private async listing(place: SiteWorkPlace, me: string): Promise<SiteRequest[]> {
-    const first = await this.deps.requests().list(place, me);
+  private async listing(place: SiteWorkPlace, me: string, viewer: Viewer): Promise<SiteRequest[]> {
+    const first = await this.deps.requests().list(place, me, viewer);
     if (first.olderDone === null || first.requests.length >= MAX_CANDIDATES)
       return newestFirst(first.requests);
     const older = await this.deps
       .requests()
-      .olderDone(place, me, first.olderDone, SITE_DONE_PAGE_MAX);
+      .olderDone(place, me, first.olderDone, SITE_DONE_PAGE_MAX, viewer);
     return newestFirst([...first.requests, ...older.requests]);
   }
 
@@ -201,18 +202,28 @@ export class SiteSimilar {
     });
   }
 
-  async similar(place: SiteWorkPlace, me: string, text: string): Promise<SiteSimilarRequest[]> {
-    const listing = await this.listing(place, me);
+  async similar(
+    place: SiteWorkPlace,
+    me: string,
+    text: string,
+    viewer: Viewer,
+  ): Promise<SiteSimilarRequest[]> {
+    const listing = await this.listing(place, me, viewer);
     const [similar] = await this.similarOf(place, me, [{ id: null, text: text.trim() }], listing);
     return similar ?? [];
   }
 
-  async related(place: SiteWorkPlace, me: string, ids: readonly string[]): Promise<SiteRelated[]> {
-    const listing = await this.listing(place, me);
+  async related(
+    place: SiteWorkPlace,
+    me: string,
+    ids: readonly string[],
+    viewer: Viewer,
+  ): Promise<SiteRelated[]> {
+    const listing = await this.listing(place, me, viewer);
     const listed = new Map(listing.map((request) => [request.id, request]));
     const seen = await Promise.all(
       [...new Set(ids)].map(
-        async (id) => listed.get(id) ?? (await this.deps.requests().one(place, me, id)),
+        async (id) => listed.get(id) ?? (await this.deps.requests().one(place, me, id, viewer)),
       ),
     );
     const subjects = seen.flatMap((request) => request ?? []);

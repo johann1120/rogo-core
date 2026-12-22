@@ -16,6 +16,7 @@ import type {
 } from '../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { AlreadyStartedError } from '../../src/shared/core/domain/errors.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 const byText = (a: string, b: string): number => a.localeCompare(b);
 
@@ -79,7 +80,7 @@ export function describeChangeRequestGatewayContract(
       expect(created.created).toBe(true);
       expect(created.repositoryId).toBe(h.repositoryId);
       expect(created.number).toBeGreaterThan(0);
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
       expect(summary).toMatchObject({
         id: created.id,
         number: created.number,
@@ -98,7 +99,7 @@ export function describeChangeRequestGatewayContract(
       const created = await h.gateway.createWithIntake(input());
       await h.openTicket(created.id);
 
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
 
       expect(summary).toMatchObject({
         state: 'yours',
@@ -112,7 +113,7 @@ export function describeChangeRequestGatewayContract(
       await h.openTicket(created.id);
       await h.complete(created.id);
 
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
 
       expect(summary).toMatchObject({ status: 'completed', state: 'done', waitingForYou: false });
       expect(summary?.completedAt).not.toBeNull();
@@ -154,10 +155,10 @@ export function describeChangeRequestGatewayContract(
       const a = await h.gateway.createWithIntake(input());
       const b = await h.gateway.createWithIntake(input({ title: 'Refund a payment' }));
 
-      const summaries = await h.gateway.summaries([a.id, randomUUID(), b.id]);
+      const summaries = await h.gateway.summaries([a.id, randomUUID(), b.id], EVERYONE);
 
       expect(summaries.map((s) => s.id).toSorted(byText)).toEqual([a.id, b.id].toSorted(byText));
-      expect(await h.gateway.summaries([])).toEqual([]);
+      expect(await h.gateway.summaries([], EVERYONE)).toEqual([]);
     });
 
     it('searches by number and by a word of the title, only in the repositories given', async () => {
@@ -166,18 +167,24 @@ export function describeChangeRequestGatewayContract(
         input({ repositoryId: h.otherRepositoryId, title: 'Refund elsewhere' }),
       );
 
-      const byNumber = await h.gateway.search({
-        repositoryIds: [h.repositoryId],
-        q: `CR-${String(refund.number)}`,
-        limit: 10,
-      });
+      const byNumber = await h.gateway.search(
+        {
+          repositoryIds: [h.repositoryId],
+          q: `CR-${String(refund.number)}`,
+          limit: 10,
+        },
+        EVERYONE,
+      );
       expect(byNumber.map((s) => s.id)).toEqual([refund.id]);
 
-      const byWord = await h.gateway.search({
-        repositoryIds: [h.repositoryId],
-        q: 'Refund',
-        limit: 10,
-      });
+      const byWord = await h.gateway.search(
+        {
+          repositoryIds: [h.repositoryId],
+          q: 'Refund',
+          limit: 10,
+        },
+        EVERYONE,
+      );
       expect(byWord.map((s) => s.id)).toContain(refund.id);
       expect(byWord.every((s) => s.repositoryId === h.repositoryId)).toBe(true);
     });
@@ -200,7 +207,7 @@ export function describeChangeRequestGatewayContract(
 
       await h.gateway.restateDraft(created.id, restatement());
 
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
       expect(summary).toMatchObject({
         id: created.id,
         number: created.number,
@@ -209,7 +216,7 @@ export function describeChangeRequestGatewayContract(
         status: 'draft',
         startedBy: null,
       });
-      const briefs = await h.gateway.briefs([created.id]);
+      const briefs = await h.gateway.briefs([created.id], EVERYONE);
       expect(briefs.get(created.id)?.requirements).toBe(
         'A card payment is refunded to the card it was paid with.',
       );
@@ -229,7 +236,7 @@ export function describeChangeRequestGatewayContract(
       await expect(h.gateway.restateDraft(created.id, restatement())).rejects.toBeInstanceOf(
         AlreadyStartedError,
       );
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
       expect(summary?.title).toBe('Record payments against invoices');
     });
 
@@ -240,7 +247,7 @@ export function describeChangeRequestGatewayContract(
       await expect(h.gateway.restateDraft(created.id, restatement())).rejects.toBeInstanceOf(
         AlreadyStartedError,
       );
-      const [summary] = await h.gateway.summaries([created.id]);
+      const [summary] = await h.gateway.summaries([created.id], EVERYONE);
       expect(summary).toMatchObject({
         title: 'Record payments against invoices',
         status: 'completed',
@@ -258,7 +265,7 @@ export function describeChangeRequestGatewayContract(
       ).rejects.toBeInstanceOf(AlreadyStartedError);
 
       const summaries = new Map(
-        (await h.gateway.summaries([draft.id, started.id])).map((s) => [s.id, s]),
+        (await h.gateway.summaries([draft.id, started.id], EVERYONE)).map((s) => [s.id, s]),
       );
       expect(summaries.get(draft.id)).toMatchObject({ status: 'cancelled', state: null });
       expect(summaries.get(started.id)?.status).not.toBe('cancelled');

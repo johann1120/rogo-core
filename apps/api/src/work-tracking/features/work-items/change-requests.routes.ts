@@ -46,6 +46,8 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { LinkedWorkItem } from '../../core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemChangeRequests } from '../../core/ports/WorkItemChangeRequests.port.js';
 import { convertToEpic } from '../../core/work-items/convert-to-epic.js';
@@ -65,7 +67,6 @@ import {
   unlinkByHand,
   workItemsOfChangeRequests,
 } from '../../core/work-items/work-item-change-requests.js';
-
 import { orHttp } from './http-errors.js';
 import { serialiseChangeRequestsView, serialiseOrderView, wireWorkItem } from './serialise.js';
 
@@ -88,8 +89,8 @@ async function linkResponse(view: ChangeRequestsOfWorkItem) {
 
 // ── the work item of a CR ───────────────────────────────────────────────────
 
-async function byChangeRequests(ids: readonly string[]) {
-  const found = await workItemsOfChangeRequests(ids);
+async function byChangeRequests(ids: readonly string[], viewer: Viewer) {
+  const found = await workItemsOfChangeRequests(ids, viewer);
   return { data: Object.fromEntries([...found].map(([crId, item]) => [crId, linkedOf(item)])) };
 }
 
@@ -98,7 +99,7 @@ workItemChangeRequestsRouter.get(
   validate({ query: byChangeRequestsQuerySchema }),
   async (req, res) => {
     const { ids } = req.query as unknown as { ids: string[] };
-    res.json(await byChangeRequests(ids));
+    res.json(await byChangeRequests(ids, viewerOf(res)));
   },
 );
 
@@ -109,7 +110,7 @@ workItemChangeRequestsRouter.post(
   validate({ body: byChangeRequestsBodySchema }),
   async (req, res) => {
     const { ids } = req.body as { ids: string[] };
-    res.json(await byChangeRequests(ids));
+    res.json(await byChangeRequests(ids, viewerOf(res)));
   },
 );
 
@@ -118,7 +119,7 @@ workItemChangeRequestsRouter.get(
   validate({ params: crIdParamSchema }),
   async (req, res) => {
     const { crId } = req.params as { crId: string };
-    const found = await workItemsOfChangeRequests([crId]);
+    const found = await workItemsOfChangeRequests([crId], viewerOf(res));
     const item = found.get(crId);
     res.json({ data: item === undefined ? null : linkedOf(item) });
   },
@@ -132,7 +133,7 @@ workItemChangeRequestsRouter.get(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    const view = await orHttp(() => changeRequestsOf(customerId, id));
+    const view = await orHttp(() => changeRequestsOf(customerId, id, viewerOf(res)));
     res.json({ data: serialiseChangeRequestsView(view) });
   },
 );
@@ -147,7 +148,7 @@ workItemChangeRequestsRouter.get(
       q: string;
       scope: 'work_item' | 'customer';
     };
-    const found = await orHttp(() => searchLinkable(customerId, id, q, scope));
+    const found = await orHttp(() => searchLinkable(customerId, id, q, viewerOf(res), scope));
     res.json({
       data: found.map(({ summary, workItem }) => ({
         ...summary,
@@ -174,12 +175,17 @@ workItemChangeRequestsRouter.post(
     const { id } = req.params as { id: string };
     const body = req.body as LinkChangeRequestBody;
     const view = await orHttp(() =>
-      linkByHand(body.customerId, id, {
-        changeRequestId: body.changeRequestId,
-        covers: body.covers,
-        after: body.after,
-        expectedUpdatedAt: new Date(body.updatedAt),
-      }),
+      linkByHand(
+        body.customerId,
+        id,
+        {
+          changeRequestId: body.changeRequestId,
+          covers: body.covers,
+          after: body.after,
+          expectedUpdatedAt: new Date(body.updatedAt),
+        },
+        viewerOf(res),
+      ),
     );
     res.json(await linkResponse(view));
   },
@@ -191,7 +197,9 @@ workItemChangeRequestsRouter.post(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const body = req.body as UnlinkChangeRequestBody;
-    const view = await orHttp(() => unlinkByHand(body.customerId, id, body.changeRequestId));
+    const view = await orHttp(() =>
+      unlinkByHand(body.customerId, id, body.changeRequestId, viewerOf(res)),
+    );
     res.json(await linkResponse(view));
   },
 );
@@ -205,7 +213,7 @@ workItemChangeRequestsRouter.post(
     const { id } = req.params as { id: string };
     const body = req.body as ConvertToEpicBody;
     const epic = await orHttp(() =>
-      convertToEpic(body.customerId, id, body.projectIds, new Date(body.updatedAt)),
+      convertToEpic(body.customerId, id, body.projectIds, new Date(body.updatedAt), viewerOf(res)),
     );
     res.json({ data: await wireWorkItem(epic) });
   },
@@ -213,8 +221,8 @@ workItemChangeRequestsRouter.post(
 
 // ── the chain (stage 4, 7a) ─────────────────────────────────────────────────
 
-async function orderResponse(customerId: string, workItemId: string) {
-  return { data: serialiseOrderView(await orHttp(() => orderOf(customerId, workItemId))) };
+async function orderResponse(customerId: string, workItemId: string, viewer: Viewer) {
+  return { data: serialiseOrderView(await orHttp(() => orderOf(customerId, workItemId, viewer))) };
 }
 
 workItemChangeRequestsRouter.get(
@@ -223,7 +231,7 @@ workItemChangeRequestsRouter.get(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    res.json(await orderResponse(customerId, id));
+    res.json(await orderResponse(customerId, id, viewerOf(res)));
   },
 );
 
@@ -235,11 +243,15 @@ workItemChangeRequestsRouter.put(
     const { crId, afterId } = req.params as { crId: string; afterId: string };
     const body = req.body as PutOrderBody;
     await orHttp(() =>
-      putChangeRequestOrder(body.customerId, crId, afterId, body.note, actorOf(req)),
+      putChangeRequestOrder(body.customerId, crId, afterId, body.note, actorOf(req), viewerOf(res)),
     );
-    const owners = await workItemsOfChangeRequests([crId]);
+    const owners = await workItemsOfChangeRequests([crId], viewerOf(res));
     const owner = owners.get(crId);
-    res.json(owner === undefined ? { data: null } : await orderResponse(body.customerId, owner.id));
+    res.json(
+      owner === undefined
+        ? { data: null }
+        : await orderResponse(body.customerId, owner.id, viewerOf(res)),
+    );
   },
 );
 
@@ -249,7 +261,7 @@ workItemChangeRequestsRouter.delete(
   async (req, res) => {
     const { crId, afterId } = req.params as { crId: string; afterId: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    await orHttp(() => removeChangeRequestOrder(customerId, crId, afterId));
+    await orHttp(() => removeChangeRequestOrder(customerId, crId, afterId, viewerOf(res)));
     res.status(204).send();
   },
 );
@@ -261,9 +273,16 @@ workItemChangeRequestsRouter.put(
     const { id, afterWorkItemId } = req.params as { id: string; afterWorkItemId: string };
     const body = req.body as PutOrderBody;
     await orHttp(() =>
-      putWorkItemOrder(body.customerId, id, afterWorkItemId, body.note, actorOf(req)),
+      putWorkItemOrder(
+        body.customerId,
+        id,
+        afterWorkItemId,
+        body.note,
+        actorOf(req),
+        viewerOf(res),
+      ),
     );
-    res.json(await orderResponse(body.customerId, id));
+    res.json(await orderResponse(body.customerId, id, viewerOf(res)));
   },
 );
 
@@ -273,7 +292,7 @@ workItemChangeRequestsRouter.delete(
   async (req, res) => {
     const { id, afterWorkItemId } = req.params as { id: string; afterWorkItemId: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    await orHttp(() => removeWorkItemOrder(customerId, id, afterWorkItemId));
+    await orHttp(() => removeWorkItemOrder(customerId, id, afterWorkItemId, viewerOf(res)));
     res.status(204).send();
   },
 );
@@ -287,13 +306,17 @@ workItemChangeRequestsRouter.post(
     const { crId } = req.params as { crId: string };
     const body = req.query as unknown as StartLinkedQuery;
     const started = await orHttp(async () => {
-      const owners = await workItemsOfChangeRequests([crId]);
+      const owners = await workItemsOfChangeRequests([crId], viewerOf(res));
       const owner = owners.get(crId);
       if (owner?.customerId !== body.customerId) throw new WorkItemNotFoundError(crId);
-      return getWorkItemChangeRequests().startLinked(crId, {
-        by: actorOf(req),
-        anyway: body.anyway,
-      });
+      return getWorkItemChangeRequests().startLinked(
+        crId,
+        {
+          by: actorOf(req),
+          anyway: body.anyway,
+        },
+        viewerOf(res),
+      );
     });
     res.status(202).json(started);
   },

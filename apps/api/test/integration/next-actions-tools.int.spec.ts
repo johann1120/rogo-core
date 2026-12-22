@@ -23,6 +23,7 @@ import {
   registerNextActions,
   resetNextActions,
 } from '../../src/shared/core/next-actions/index.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { jobFixture, silentAudit } from '../port-contracts/next-actions/fake-subject.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, type TestHarness } from './_setup.js';
 
@@ -160,11 +161,15 @@ describe('next_actions and act', () => {
       sub: 'ada@example.com',
       client: 'codex',
     };
-    await catalogAct().perform(editor, {
-      subject: { type: 'job', id: 'j-parked', version: VERSION },
-      kind: 'resume',
-      reason: REASON,
-    });
+    await catalogAct().perform(
+      editor,
+      {
+        subject: { type: 'job', id: 'j-parked', version: VERSION },
+        kind: 'resume',
+        reason: REASON,
+      },
+      EVERYONE,
+    );
     expect(h.approvals.all()).toMatchObject([
       { tool: 'act', status: 'approved', requestedBy: 'via:editor:codex:ada@example.com' },
     ]);
@@ -180,11 +185,15 @@ describe('next_actions and act', () => {
       model: 'claude-sonnet-5-5',
       customerId: null,
     };
-    const filed = await catalogAct().request(via, {
-      subject: { type: 'job', id: 'j-parked', version: VERSION },
-      kind: 'resume',
-      reason: REASON,
-    });
+    const filed = await catalogAct().request(
+      via,
+      {
+        subject: { type: 'job', id: 'j-parked', version: VERSION },
+        kind: 'resume',
+        reason: REASON,
+      },
+      EVERYONE,
+    );
     expect(fixture.effects('j-parked', 'resume')).toBe(0);
     const approved = await request(h.app)
       .post(`/api/agent-approvals/${filed.requestId}/approve`)

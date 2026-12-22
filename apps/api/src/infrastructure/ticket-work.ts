@@ -11,6 +11,7 @@ import {
   type TicketWorkStatus,
   ticketWorkPage,
 } from '../product/core/ports/TicketWork.port.js';
+import { Viewer } from '../shared/core/domain/access-scope.js';
 import type { SystemActor } from '../shared/core/domain/actor.js';
 import { getWorkItemChangeRequests } from '../work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { WorkItemProblemsError } from '../work-tracking/core/ports/WorkItemCreator.port.js';
@@ -21,6 +22,8 @@ import {
   ProposalRefusedError,
 } from '../work-tracking/core/ports/WorkItemProposals.port.js';
 import { getWorkItemReader } from '../work-tracking/core/ports/WorkItemReader.port.js';
+
+const ROGO = Viewer.rogo('ticket triage and work policy act on every product');
 
 export interface TicketSystem {
   readonly id: string;
@@ -71,18 +74,22 @@ export class ComposedTicketWork implements TicketWork {
     const caller = callerOf(system);
     try {
       return answerOf(
-        await getWorkItemProposals().propose(caller, {
-          kind: draft.kind,
-          draft: {
-            title: draft.title,
-            description: draft.description,
-            ...(draft.expected !== null && { expected: draft.expected }),
-            ...(draft.steps !== null && { steps: draft.steps }),
+        await getWorkItemProposals().propose(
+          caller,
+          {
+            kind: draft.kind,
+            draft: {
+              title: draft.title,
+              description: draft.description,
+              ...(draft.expected !== null && { expected: draft.expected }),
+              ...(draft.steps !== null && { steps: draft.steps }),
+            },
+            rationale: draft.rationale,
+            key: draft.key,
+            fileInProjectId: draft.projectId,
           },
-          rationale: draft.rationale,
-          key: draft.key,
-          fileInProjectId: draft.projectId,
-        }),
+          ROGO,
+        ),
       );
     } catch (error) {
       if (error instanceof WorkItemProblemsError)
@@ -105,21 +112,22 @@ export class ComposedTicketWork implements TicketWork {
       order.earlierWorkItemId,
       order.note,
       callerOf(system),
+      ROGO,
     );
   }
 
   async proposal(id: string): Promise<TicketProposal | null> {
     const customerId = await getWorkItemProposals().customerOf(id);
     if (customerId === null) return null;
-    return answerOf(await getWorkItemProposals().get(customerId, id));
+    return answerOf(await getWorkItemProposals().get(customerId, id, ROGO));
   }
 
   async workItem(customerId: string, id: string): Promise<TicketWorkDetail | null> {
-    const item = await getWorkItemReader().detail(customerId, id, {
+    const item = await getWorkItemReader().detail(customerId, id, ROGO, {
       includeCreationOperation: true,
     });
     if (!item) return null;
-    const linked = await getWorkItemProposals().ofWorkItem(customerId, id);
+    const linked = await getWorkItemProposals().ofWorkItem(customerId, id, ROGO);
     return {
       id: item.id,
       displayNumber: item.displayNumber,
@@ -139,23 +147,30 @@ export class ComposedTicketWork implements TicketWork {
     cursor: string | null,
   ) {
     if (projectIds.length === 0) return ticketWorkPage([]);
-    const rows = await getWorkItemReader().list(customerId, {
-      projectIds,
-      createdSince: since,
-      ...(cursor !== null && { cursor }),
-      limit: TICKET_WORK_PAGE_SIZE + 1,
-    });
+    const rows = await getWorkItemReader().list(
+      customerId,
+      {
+        projectIds,
+        createdSince: since,
+        ...(cursor !== null && { cursor }),
+        limit: TICKET_WORK_PAGE_SIZE + 1,
+      },
+      ROGO,
+    );
     return ticketWorkPage(rows);
   }
 
   async workStatus(customerId: string, workItemId: string): Promise<TicketWorkStatus | null> {
-    const item = await getWorkItemReader().detail(customerId, workItemId);
+    const item = await getWorkItemReader().detail(customerId, workItemId, ROGO);
     if (item === null) return null;
-    const links = await getWorkItemChangeRequests().ofWorkItem(workItemId);
+    const links = await getWorkItemChangeRequests().ofWorkItem(workItemId, ROGO);
     const summaries =
       links.length === 0
         ? []
-        : await getChangeRequestGateway().summaries(links.map((link) => link.changeRequestId));
+        : await getChangeRequestGateway().summaries(
+            links.map((link) => link.changeRequestId),
+            ROGO,
+          );
     return {
       workItem: {
         id: item.id,

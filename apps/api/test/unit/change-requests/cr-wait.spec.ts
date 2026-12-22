@@ -13,6 +13,7 @@ import {
   waitForCr,
 } from '../../../src/change-requests/core/agent-interface/wait.js';
 import { crWait } from '../../../src/change-requests/features/agent-interface/signal-tools.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CR = '00000000-0000-4000-8000-0000000000c1';
 const T0 = Date.parse('2026-11-17T10:00:00.000Z');
@@ -99,7 +100,7 @@ describe('waitForCr', () => {
         if (tick === 2) state.rows.push(row(state.clock));
       },
     });
-    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 50_000 });
+    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 50_000 }, EVERYONE);
     expect(out.woke).toBe('signal');
     expect(out.signals).toHaveLength(1);
     expect(out.cursor.at.getTime()).toBe(T0 + 6000);
@@ -115,7 +116,7 @@ describe('waitForCr', () => {
         }
       },
     });
-    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 50_000 });
+    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 50_000 }, EVERYONE);
     expect(out.woke).toBe('changed');
     expect(out.facts?.step.activityType).toBe('code_review_l1');
     expect(out.signals).toEqual([]);
@@ -130,13 +131,13 @@ describe('waitForCr', () => {
         }
       },
     });
-    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 9000 });
+    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 9000 }, EVERYONE);
     expect(out.woke).toBe('timeout');
   });
 
   it('times out at the timeout, keeping the cursor', async () => {
     const { state, deps } = world();
-    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 10_000 });
+    const out = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 10_000 }, EVERYONE);
     expect(out.woke).toBe('timeout');
     expect(state.clock).toBe(T0 + 10_000);
     expect(out.cursor).toEqual({ at: new Date(T0), seenIds: [] });
@@ -144,7 +145,7 @@ describe('waitForCr', () => {
 
   it('does not re-read the facts while the marker stands still', async () => {
     const { state, deps } = world();
-    await waitForCr(deps, { changeRequestId: CR, timeoutMs: 30_000 });
+    await waitForCr(deps, { changeRequestId: CR, timeoutMs: 30_000 }, EVERYONE);
     // Once at the start; ten polls read the marker alone.
     expect(state.sleeps).toBe(10);
     expect(state.factsReads).toBe(1);
@@ -160,6 +161,7 @@ describe('waitForCr', () => {
     const out = await waitForCr(
       deps,
       { changeRequestId: CR, timeoutMs: 50_000 },
+      EVERYONE,
       controller.signal,
     );
     expect(out.woke).toBe('aborted');
@@ -170,26 +172,34 @@ describe('waitForCr', () => {
     const at = T0 + 1;
     const first = row(at);
     state.rows.push(first);
-    const one = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 5000 });
+    const one = await waitForCr(deps, { changeRequestId: CR, timeoutMs: 5000 }, EVERYONE);
     expect(one.signals.map((s) => s.id)).toEqual([first.id]);
 
     // A second signal written in the same millisecond, after the first wait returned.
     const second = row(at);
     state.rows.push(second);
-    const two = await waitForCr(deps, {
-      changeRequestId: CR,
-      cursor: one.cursor,
-      timeoutMs: 5000,
-    });
+    const two = await waitForCr(
+      deps,
+      {
+        changeRequestId: CR,
+        cursor: one.cursor,
+        timeoutMs: 5000,
+      },
+      EVERYONE,
+    );
     expect(two.signals.map((s) => s.id)).toEqual([second.id]);
     expect(new Set(two.cursor.seenIds)).toEqual(new Set([first.id, second.id]));
 
     // Nothing new: the third wait times out with neither told again.
-    const three = await waitForCr(deps, {
-      changeRequestId: CR,
-      cursor: two.cursor,
-      timeoutMs: 5000,
-    });
+    const three = await waitForCr(
+      deps,
+      {
+        changeRequestId: CR,
+        cursor: two.cursor,
+        timeoutMs: 5000,
+      },
+      EVERYONE,
+    );
     expect(three.woke).toBe('timeout');
     expect(three.signals).toEqual([]);
   });
@@ -208,6 +218,7 @@ describe('cr_wait', () => {
     const out = await crWait(
       { kind: 'system', systemId: 's', name: 'Ops', customerId: null },
       { changeRequestId: CR, timeoutSeconds: 50 },
+      EVERYONE,
       undefined,
       deps,
     );

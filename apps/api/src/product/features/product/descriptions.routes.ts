@@ -1,6 +1,7 @@
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getDescriptionService } from '../../core/descriptions/DescriptionService.js';
 import { getDescriptionStore } from '../../core/ports/DescriptionStore.port.js';
 import { getSubjectService } from '../../core/subjects/SubjectService.js';
@@ -16,7 +17,9 @@ descriptionsRouter.get(
     person(req);
     const { customerId } = customerQuery.parse(req.query);
     const { kind, id } = req.params as { kind: string; id: string };
-    const subject = await productReply(() => getSubjectService().resolve(customerId, kind, id));
+    const subject = await productReply(() =>
+      getSubjectService().resolve(customerId, kind, id, viewerOf(res)),
+    );
     res.json({ data: await getDescriptionStore().revisions(customerId, subject) });
   },
 );
@@ -34,7 +37,10 @@ descriptionsRouter.put(
     const subject = await productReply(() => Promise.resolve(subjectRef(req)));
     res.json({
       data: await productReply(() =>
-        getDescriptionService().write({ ...req.body, by, subject, source: 'person' }),
+        getDescriptionService().write(
+          { ...req.body, by, subject, source: 'person' },
+          viewerOf(res),
+        ),
       ),
     });
   },
@@ -46,7 +52,9 @@ descriptionsRouter.post(
     const by = person(req);
     const subject = await productReply(() => Promise.resolve(subjectRef(req)));
     res.json({
-      data: await productReply(() => getDescriptionService().restore({ ...req.body, by, subject })),
+      data: await productReply(() =>
+        getDescriptionService().restore({ ...req.body, by, subject }, viewerOf(res)),
+      ),
     });
   },
 );

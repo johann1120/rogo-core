@@ -30,6 +30,7 @@ import {
 } from '../../../../src/change-requests/core/agent-interface/watch.js';
 import type { WorkflowEvent } from '../../../../src/change-requests/core/domain/workflow.js';
 import { InMemorySignalOutbox } from '../../../../src/platform/core/agent-signals/__fakes__/InMemorySignalOutbox.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const CR_ID = '11111111-1111-4111-8111-111111111111';
 const DRAFT_ID = '66666666-6666-4666-8666-666666666666';
@@ -447,8 +448,8 @@ describe('the agent signals (5.1, 5.3)', () => {
     const r = rig();
     r.items.push(item('yours', ticket('ticket_review')));
     await Promise.all([
-      r.signals.onEvent(event('cr.changed', { reason: 'ticket.opened' })),
-      r.signals.onEvent(event('cr.human.requested', { ticketId: TICKET_A })),
+      r.signals.onEvent(event('cr.changed', { reason: 'ticket.opened' }), EVERYONE),
+      r.signals.onEvent(event('cr.human.requested', { ticketId: TICKET_A }), EVERYONE),
     ]);
     await r.signals.relay();
     expect(r.outbox.rows).toHaveLength(1);
@@ -459,7 +460,7 @@ describe('the agent signals (5.1, 5.3)', () => {
     const r = rig();
     r.items.push(item('stuck', failed('model')));
     r.approval.value = { id: TICKET_B, url: 'http://web.test/approvals/1' };
-    await r.signals.onEvent(event('cr.blocked'));
+    await r.signals.onEvent(event('cr.blocked'), EVERYONE);
     expect(r.published[0]?.data).toMatchObject({
       approvalRequestId: TICKET_B,
       approveUrl: 'http://web.test/approvals/1',
@@ -522,8 +523,8 @@ describe('the agent signals (5.1, 5.3)', () => {
         { id: DRAFT_ID, displayNumber: 'CR-13' },
       ),
     );
-    expect(await r.signals.onEvent(event('cr.workflow.failed'))).toBe(2);
-    await r.signals.sweep();
+    expect(await r.signals.onEvent(event('cr.workflow.failed'), EVERYONE)).toBe(2);
+    await r.signals.sweep(EVERYONE);
     expect(r.published.map((e) => [e.type, e.changeRequestId])).toEqual([
       ['cr.signal.ended', CR_ID],
       ['cr.signal.ready', DRAFT_ID],
@@ -540,7 +541,7 @@ describe('the agent signals (5.1, 5.3)', () => {
       updatedAt: r.now.at,
     });
     r.items.push(item('stuck', { kind: 'quiet', quietForMs: 3_600_000, correlationId: 'c' }));
-    expect(await r.signals.sweep()).toEqual({ written: 2, published: 2 });
+    expect(await r.signals.sweep(EVERYONE)).toEqual({ written: 2, published: 2 });
     expect(r.published.map((e) => e.type).toSorted((x, y) => x.localeCompare(y))).toEqual([
       'cr.signal.finished',
       'cr.signal.stuck',
@@ -550,7 +551,7 @@ describe('the agent signals (5.1, 5.3)', () => {
     });
     // The next sweep reads from where this one began: nothing again.
     r.now.at = new Date(r.now.at.getTime() + 60_000);
-    expect(await r.signals.sweep()).toEqual({ written: 0, published: 0 });
+    expect(await r.signals.sweep(EVERYONE)).toEqual({ written: 0, published: 0 });
   });
 
   it('a new quiet spell on the same step, after progress, is a second signal', async () => {
@@ -558,12 +559,12 @@ describe('the agent signals (5.1, 5.3)', () => {
     const quiet = (since: string) =>
       item('stuck', { kind: 'quiet', quietForMs: 3_600_000, correlationId: 'c' }, { since });
     r.items.push(quiet('2026-10-15T10:00:00.000Z'));
-    expect(await r.signals.sweep()).toEqual({ written: 1, published: 1 });
-    expect(await r.signals.sweep()).toEqual({ written: 0, published: 0 });
+    expect(await r.signals.sweep(EVERYONE)).toEqual({ written: 1, published: 1 });
+    expect(await r.signals.sweep(EVERYONE)).toEqual({ written: 0, published: 0 });
     r.items.splice(0, 1, item('moving', null));
-    await r.signals.sweep();
+    await r.signals.sweep(EVERYONE);
     r.items.splice(0, 1, quiet('2026-10-15T11:00:00.000Z'));
-    expect(await r.signals.sweep()).toEqual({ written: 1, published: 1 });
+    expect(await r.signals.sweep(EVERYONE)).toEqual({ written: 1, published: 1 });
     expect(r.published.map((e) => e.type)).toEqual(['cr.signal.stuck', 'cr.signal.stuck']);
   });
 
@@ -579,13 +580,13 @@ describe('the agent signals (5.1, 5.3)', () => {
         },
       ),
     );
-    await r.signals.sweep();
+    await r.signals.sweep(EVERYONE);
     expect(r.outbox.rows[0]?.causeKey).toContain('phaseId=phase-2');
   });
 
   it('never throws: a read that fails is logged and nothing is written', async () => {
     const r = rig({ inFlight: () => Promise.reject(new Error('db down')) });
-    await expect(r.signals.onEvent(event('cr.blocked'))).resolves.toBe(0);
-    await expect(r.signals.sweep()).resolves.toEqual({ written: 0, published: 0 });
+    await expect(r.signals.onEvent(event('cr.blocked'), EVERYONE)).resolves.toBe(0);
+    await expect(r.signals.sweep(EVERYONE)).resolves.toEqual({ written: 0, published: 0 });
   });
 });

@@ -11,24 +11,26 @@
 
 import { getBaseMoves } from '../../../change-requests/core/ports/BaseMoves.port.js';
 import { getChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
-
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { CrHandoffStanding, KnownFactsChangeRequests } from './service.js';
+
+const ROGO = Viewer.rogo('known facts follow a change request through its run');
 
 export function changeRequestsForKnownFacts(): KnownFactsChangeRequests {
   return {
     async describe(changeRequestId) {
-      const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+      const [summary] = await getChangeRequestGateway().summaries([changeRequestId], ROGO);
       return summary === undefined
         ? null
         : { repositoryId: summary.repositoryId, crNumber: summary.number };
     },
     async standing(changeRequestId, claimedAt): Promise<CrHandoffStanding> {
       const gateway = getChangeRequestGateway();
-      const [summary] = await gateway.summaries([changeRequestId]);
+      const [summary] = await gateway.summaries([changeRequestId], ROGO);
       if (summary === undefined) return { state: 'ended' };
       if (summary.status === 'failed' || summary.status === 'cancelled') return { state: 'ended' };
       if (summary.status !== 'completed') return { state: 'open' };
-      const completed = await gateway.completedFacts([changeRequestId]);
+      const completed = await gateway.completedFacts([changeRequestId], ROGO);
       const facts = completed.get(changeRequestId);
       if (facts?.mergeSha !== null && facts?.mergeSha !== undefined) {
         return { state: 'merged', sha: facts.mergeSha };

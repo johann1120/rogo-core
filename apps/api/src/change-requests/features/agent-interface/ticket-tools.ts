@@ -68,6 +68,7 @@ import {
   type ApprovalExecution,
   ApprovalStaleError,
 } from '../../../platform/core/agent-approvals/executors.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import {
   CrNotControllableError,
@@ -122,7 +123,6 @@ import {
   overrideReview,
   ParkedGateMovedError,
 } from '../override-review.js';
-
 import {
   type ActContext,
   type ActOutcome,
@@ -141,10 +141,13 @@ export async function changeRequestOf(changeRequestId: string): Promise<ChangeRe
 }
 
 // The change request in its customer's open work, read fresh; null when it is not in flight.
-async function inFlightOf(cr: ChangeRequest): Promise<InFlightChangeRequestItem | null> {
+async function inFlightOf(
+  cr: ChangeRequest,
+  viewer: Viewer,
+): Promise<InFlightChangeRequestItem | null> {
   const customerId = await getOrgDirectory().customerOfRepository(cr.repositoryId);
   if (customerId === null) return null;
-  const { view } = await getInFlightService().of(customerId);
+  const { view } = await getInFlightService().of(customerId, viewer);
   return (
     view.items.find(
       (i): i is InFlightChangeRequestItem => i.type === 'change_request' && i.id === cr.id,
@@ -152,8 +155,8 @@ async function inFlightOf(cr: ChangeRequest): Promise<InFlightChangeRequestItem 
   );
 }
 
-export async function factsOfCr(cr: ChangeRequest): Promise<CrFacts | null> {
-  const item = await inFlightOf(cr);
+export async function factsOfCr(cr: ChangeRequest, viewer: Viewer): Promise<CrFacts | null> {
+  const item = await inFlightOf(cr, viewer);
   return item === null ? null : factsOf(item);
 }
 
@@ -582,7 +585,11 @@ async function targetEffect(execution: ApprovalExecution): Promise<ApprovalEffec
 // repeat it — the fingerprint and the service do.
 export function checked<S extends Parameters<typeof actTool>[0]['input']>(
   definition: ActToolDefinition<S>,
-  check: (caller: ToolCaller, args: Parameters<ActToolDefinition<S>['gather']>[1]) => Promise<void>,
+  check: (
+    caller: ToolCaller,
+    args: Parameters<ActToolDefinition<S>['gather']>[1],
+    viewer: Viewer,
+  ) => Promise<void>,
 ): ActTool {
   return actTool({ ...definition, preflight: check });
 }
@@ -681,9 +688,10 @@ async function gatherDecision(
   changeRequestId: string,
   args: TargetArgs,
   redoOnGate: boolean,
+  viewer: Viewer,
 ): Promise<Gathered> {
   const cr = await changeRequestOf(changeRequestId);
-  const facts = await factsOfCr(cr);
+  const facts = await factsOfCr(cr, viewer);
   const target = await targetOf(cr, facts, args);
   const gate = target.kind === 'gate' ? target.gate : null;
   const redo =
@@ -731,7 +739,8 @@ const approve = checked(
     description:
       'Approve what holds the change request: a pending review or task ticket (`ticketId`, or the cause’s), or the review or phase-closer gate it is parked on (`gate`, or the cause’s). A closer approval accepts its blocked steps or unreadable statuses and carries on; a review approval overrides the review. Always asks a person first (your editor asks you before it runs); approved, it is applied once, unless the ticket, gate or closer attempt moved meanwhile (STALE). A hosted or editor session’s ticket is decided by the person in it: hand them the link, or cancel_session.',
     input: approveInputSchema,
-    gather: (_system, args) => gatherDecision(args.changeRequestId, args, false),
+    gather: (_system, args, viewer: Viewer) =>
+      gatherDecision(args.changeRequestId, args, false, viewer),
     async act(args, context) {
       const target = gatheredTarget(context);
       return attempt(async () => {
@@ -785,9 +794,9 @@ const approve = checked(
       return `Approve what change request ${args.changeRequestId} waits on (its ticket, review, or blocked phase steps).`;
     },
   },
-  async (_system, args) => {
+  async (_system, args, viewer) => {
     const cr = await changeRequestOf(args.changeRequestId);
-    const facts = await factsOfCr(cr);
+    const facts = await factsOfCr(cr, viewer);
     const target = await targetOf(cr, facts, args);
     if (target.kind === 'ticket') await checkTicket(target, facts, ['review', 'task']);
     else if (target.kind === 'gate') checkGate(cr, target, args.gate);
@@ -801,7 +810,8 @@ const reject = checked(
     description:
       'Reject what holds the change request: a pending review or task ticket (`ticketId`, or the cause’s; `comments` required — the producer’s notes), or the review or phase-closer gate it is parked on (`gate`, or the cause’s) — which redoes the work from the gate’s producer step, `comments` its instructions. Rejecting blocked phase steps redoes the developer. A gate’s reject never overrides it. Always asks a person first (your editor asks you before it runs); approved, it is applied once, unless the ticket, gate, closer attempt or redo preview moved meanwhile (STALE).',
     input: rejectInputSchema,
-    gather: (_system, args) => gatherDecision(args.changeRequestId, args, true),
+    gather: (_system, args, viewer: Viewer) =>
+      gatherDecision(args.changeRequestId, args, true, viewer),
     async act(args, context) {
       const target = gatheredTarget(context);
       return attempt(async () => {
@@ -844,9 +854,9 @@ const reject = checked(
       return `Reject what change request ${args.changeRequestId} waits on (its ticket, or redo its parked review gate from the producer).`;
     },
   },
-  async (_system, args) => {
+  async (_system, args, viewer) => {
     const cr = await changeRequestOf(args.changeRequestId);
-    const facts = await factsOfCr(cr);
+    const facts = await factsOfCr(cr, viewer);
     const target = await targetOf(cr, facts, args);
     if (target.kind === 'ticket') {
       await checkTicket(target, facts, ['review', 'task']);
@@ -875,9 +885,9 @@ const answerTicket = checked(
     description:
       'Answer a task ticket (`ticketId`, or the cause’s): mark the person’s part done, with what was done (`comments`) and, for a structured step, its result (`payload`) — the web’s Done. Always asks a person first (your editor asks you before it runs); approved, it is delivered once.',
     input: answerTicketInputSchema,
-    async gather(_system, args) {
+    async gather(_system, args, viewer: Viewer) {
       const cr = await changeRequestOf(args.changeRequestId);
-      const facts = await factsOfCr(cr);
+      const facts = await factsOfCr(cr, viewer);
       const target = await targetOf(cr, facts, args, false);
       return {
         subject: subjectOf(cr),
@@ -909,9 +919,9 @@ const answerTicket = checked(
     describe: (args) =>
       `Answer the task ticket ${args.ticketId ?? 'it waits on'} of change request ${args.changeRequestId}: mark it done.`,
   },
-  async (_system, args) => {
+  async (_system, args, viewer) => {
     const cr = await changeRequestOf(args.changeRequestId);
-    const facts = await factsOfCr(cr);
+    const facts = await factsOfCr(cr, viewer);
     const target = await targetOf(cr, facts, args, false);
     if (target.kind === 'ticket') await checkTicket(target, facts, ['task']);
     else throw new CrNotControllableError(cr.id, 'nothing to answer: it waits on no task ticket');
@@ -958,7 +968,7 @@ const answerAsk = checked(
     description:
       "Answer the agent's question to the person (an `ask` ticket: the change request waits for a person to answer it), as the CR page's answer form does: one answer per item (`answers[].itemId`; a question takes `{optionId}`, `{text}` or `{useRecommendation: true}`, a task `{done, note}`). `askId` names the ask; omitted, the one it waits on — a call with wrong items is refused with the ask's items listed. Always asks a person first (your editor asks you before it runs); approved, it is their answer, delivered once, and the run resumes.",
     input: answerAskInputSchema,
-    async gather(_system, args) {
+    async gather(_system, args, viewer: Viewer) {
       const cr = await changeRequestOf(args.changeRequestId);
       const ask = await pendingAskOf(cr.id, args.askId);
       return {
@@ -971,7 +981,7 @@ const answerAsk = checked(
           activityType: ask.activityType,
           answers: args.answers,
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
     async act(args, context) {
@@ -1057,7 +1067,7 @@ const redoFromStepTool = checked(
     description:
       'Redo the change request from one step (`activityType`; `implementation` for the whole build; `phaseId` for a phase’s own step), with optional instructions and an update from its base; `currentDefinition` runs it on today’s CR definition instead of the one frozen at its start. Pass the `previewToken` redo_preview gave. Always asks a person first (your editor asks you before it runs); approved, it is filed once, unless what it replaces moved meanwhile (STALE). To drop one step of the plan, `skip_step` — not a redo.',
     input: redoFromStepInputSchema,
-    async gather(_system, args) {
+    async gather(_system, args, viewer: Viewer) {
       const cr = await changeRequestOf(args.changeRequestId);
       return {
         subject: subjectOf(cr),
@@ -1068,7 +1078,7 @@ const redoFromStepTool = checked(
           phaseId: args.phaseId ?? null,
           ...redoAndDrops(await previewOf(cr, args)),
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
     async act(args, context) {
@@ -1098,7 +1108,7 @@ const cancelSession = checked(
     description:
       'End the hosted session (or the editor session) of a pending ticket. The ticket stays pending and can be opened again. Always asks a person first (your editor asks you before it runs).',
     input: cancelSessionInputSchema,
-    async gather(_system, { changeRequestId, ticketId }) {
+    async gather(_system, { changeRequestId, ticketId }, viewer: Viewer) {
       const cr = await changeRequestOf(changeRequestId);
       const ticket = await ticketOrNotFound(cr.id, ticketId, 'cancel_session');
       return {
@@ -1110,7 +1120,7 @@ const cancelSession = checked(
           kind: ticket.kind,
           status: ticket.status,
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
     async act({ changeRequestId, ticketId }) {
@@ -1146,7 +1156,7 @@ const designReviewVerdictTool = checked(
     description:
       'The structured design-review verdict on a design review ticket — approve, approve_with_conditions or revise — against the revision under review (`verdict.revisionId`). Always asks a person first (your editor asks you before it runs); approved, it is delivered once, unless the revision under review moved meanwhile (STALE).',
     input: designReviewVerdictInputSchema,
-    async gather(_system, { changeRequestId, ticketId }) {
+    async gather(_system, { changeRequestId, ticketId }, viewer: Viewer) {
       const cr = await changeRequestOf(changeRequestId);
       const ticket = await ticketOrNotFound(cr.id, ticketId, 'design_review_verdict');
       const revisions = await orNull(cr.id, 'design_revisions', () =>
@@ -1161,7 +1171,7 @@ const designReviewVerdictTool = checked(
           activityRecordId: ticket.activityRecordId,
           revisionId: revisions?.current.revisionId ?? null,
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
     async act({ changeRequestId, ticketId, verdict }, context) {
@@ -1234,12 +1244,12 @@ function controlTool(
           ? 'Pause the change request at its next gate. Always asks a person first (your editor asks you before it runs).'
           : 'Cancel the change request: its workflow is cancelled (a draft is cancelled before it starts). Always asks a person first (your editor asks you before it runs).',
       input,
-      async gather(_system, { changeRequestId }) {
+      async gather(_system, { changeRequestId }, viewer: Viewer) {
         const cr = await changeRequestOf(changeRequestId);
         return {
           subject: subjectOf(cr),
           facts: { changeRequestId: cr.id, runId: await runIdOf(cr) },
-          policyFacts: { cr: await factsOfCr(cr) },
+          policyFacts: { cr: await factsOfCr(cr, viewer) },
         };
       },
       async act({ changeRequestId }, { by, audit }) {
@@ -1294,11 +1304,15 @@ async function strandedOf(cr: ChangeRequest): Promise<boolean> {
   return (cr.startedBy ?? null) !== null && (await getCrStateReader().read(cr.id)) === null;
 }
 
-async function restartStranded(changeRequestId: string, by: ActContext['by']): Promise<ActOutcome> {
+async function restartStranded(
+  changeRequestId: string,
+  by: ActContext['by'],
+  viewer: Viewer,
+): Promise<ActOutcome> {
   return attempt(async () => ({
     status: 'done',
     says: 'It was on an older workflow version: it was restarted from the beginning on this one, its intake kept (instructions are not carried).',
-    output: await restartStrandedCr(changeRequestId, by),
+    output: await restartStrandedCr(changeRequestId, by, viewer),
   }));
 }
 
@@ -1308,13 +1322,13 @@ const restartCr = checked(
     description:
       'Restart the change request: redo it from its first step, with optional instructions — its run (if one is open) is stopped and a new run starts at the first step on the latest target branch (its branch starts over at the head of the target branch on origin, so every step works on the code there now); everything runs again, its intake kept. Works on a running, parked, failed or cancelled change request; refused when it is completed, or once its worktree is gone. One stranded on an older workflow version (no state record) goes back to a draft with its intake kept and starts again from the beginning instead (instructions are not carried). Always asks a person first (your editor asks you before it runs); approved, it is done once, unless what it replaces moved meanwhile (STALE).',
     input: restartCrInputSchema,
-    async gather(_system, { changeRequestId }) {
+    async gather(_system, { changeRequestId }, viewer: Viewer) {
       const cr = await changeRequestOf(changeRequestId);
       if (await strandedOf(cr)) {
         return {
           subject: subjectOf(cr),
           facts: { changeRequestId: cr.id, runId: await runIdOf(cr), stranded: true },
-          policyFacts: { cr: await factsOfCr(cr) },
+          policyFacts: { cr: await factsOfCr(cr, viewer) },
         };
       }
       const activityType = await orNull(cr.id, 'first_step', () => firstStepOf(cr.id));
@@ -1326,12 +1340,12 @@ const restartCr = checked(
           activityType,
           ...redoAndDrops(activityType === null ? null : await previewOf(cr, { activityType })),
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
-    async act({ changeRequestId, instructions }, context) {
+    async act({ changeRequestId, instructions }, context, viewer: Viewer) {
       if (context.gathered.facts['stranded'] === true) {
-        return restartStranded(changeRequestId, context.by);
+        return restartStranded(changeRequestId, context.by, viewer);
       }
       const activityType = context.gathered.facts['activityType'];
       if (typeof activityType !== 'string') {

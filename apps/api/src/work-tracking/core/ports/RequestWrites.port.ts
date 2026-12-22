@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
 import type { RequestFile, RequestNote, RequestScope } from './RequestReads.port.js';
@@ -64,22 +65,31 @@ export interface RequestWrites {
     id: string,
     by: PersonActor,
     input: RequestNoteInput,
+    viewer: Viewer,
   ): Promise<RequestNote | null>;
   addFile(
     scope: RequestScope,
     id: string,
     by: PersonActor,
     upload: RequestUpload,
+    viewer: Viewer,
   ): Promise<RequestFile | null>;
-  linkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean>;
-  unlinkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean>;
+  linkFile(scope: RequestScope, id: string, fileId: string, viewer: Viewer): Promise<boolean>;
+  unlinkFile(scope: RequestScope, id: string, fileId: string, viewer: Viewer): Promise<boolean>;
   removeNote(
     scope: RequestScope,
     id: string,
     by: PersonActor,
     noteId: string,
+    viewer: Viewer,
   ): Promise<{ text: string } | 'gone' | null>;
-  putAfter(scope: RequestScope, id: string, afterId: string, by: PersonActor): Promise<boolean>;
+  putAfter(
+    scope: RequestScope,
+    id: string,
+    afterId: string,
+    by: PersonActor,
+    viewer: Viewer,
+  ): Promise<boolean>;
 }
 
 let impl: RequestWrites | undefined;

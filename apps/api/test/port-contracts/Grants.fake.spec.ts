@@ -1,15 +1,8 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, it, vi } from 'vitest';
 import { StoredGrants } from '../../src/organization/core/grants/StoredGrants.js';
 import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
-import {
-  readGrants,
-  registerGrants,
-  resetGrants,
-  withGrantView,
-} from '../../src/organization/core/ports/Grants.port.js';
-import { currentPlaces, customerVisible } from '../../src/shared/core/domain/access-scope.js';
+import { Viewer } from '../../src/shared/core/domain/access-scope.js';
 import { describeGrants } from './Grants.contract.js';
 
 describeGrants('FakeGrants', () => {
@@ -48,29 +41,28 @@ describeGrants('StoredGrants', async () => {
   };
 });
 
-it('reuses a read for the same person and operation only', async () => {
+it('reads the store on every read: a revoked grant is gone on the next one', async () => {
   const grants = new FakeGrants().grant('one', 'engineer', 'b');
-  registerGrants(grants);
-  try {
-    const view = await readGrants('one');
-    await withGrantView('one', view, async () => {
-      expect(await readGrants('one')).toBe(view);
-      expect((await readGrants('two')).placesWith('work.view')).toEqual([]);
-    });
-    grants.revokeAll('one');
-    expect((await readGrants('one')).placesWith('work.view')).toEqual([]);
-    expect(grants.asked).toHaveLength(3);
-  } finally {
-    resetGrants();
-  }
+  const before = await grants.read('one');
+  grants.revokeAll('one');
+  const after = await grants.read('one');
+  expect(before.placesWith('work.view')).not.toEqual([]);
+  expect(after.placesWith('work.view')).toEqual([]);
+  expect(grants.asked).toHaveLength(2);
 });
 
-it('expires the query scope when a request finishes even for detached work', async () => {
+it('a viewer answers the same in work that outlives the call that built it', async () => {
   const view = await new FakeGrants().grant('one', 'viewer', 'b').read('one');
-  const after = await withGrantView('one', view, async () => {
-    expect(await customerVisible('b')).toBe(true);
-    expect(await customerVisible('c')).toBe(false);
-    return AsyncLocalStorage.bind(async () => [currentPlaces(), await customerVisible('b')]);
+  const viewer = Viewer.person('one', view);
+  const later = await new Promise<unknown>((resolve, reject) => {
+    setImmediate(() => {
+      Promise.all([
+        viewer.can('work.view', { customerId: 'b' }),
+        viewer.can('work.view', { customerId: 'c' }),
+      ]).then(([own, other]) => {
+        resolve([viewer.restrictedTo(), own, other]);
+      }, reject);
+    });
   });
-  expect(await after()).toEqual([[], false]);
+  expect(later).toEqual([view.placesWith('work.view'), true, false]);
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SiteAskNotFound } from '../../../agent-execution/core/assist/site-ask-reads.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { GrantPlace, Place } from '../../../shared/core/domain/permission.js';
 import { FakeBaseMoves } from '../../../shared/core/ports/__fakes__/FakeBaseMoves.js';
 import { FakeOrgDirectory } from '../../../shared/core/ports/__fakes__/FakeOrgDirectory.js';
@@ -81,7 +82,7 @@ function setup() {
     placeOf,
     owner,
     intake,
-    grants: () => Promise.resolve({ personId: 'writer', placesWith }),
+    viewer: (sub) => Promise.resolve(Viewer.person(sub, { personId: 'writer', placesWith })),
   });
   return { mount, placeOf, placesWith, current, owner, intake };
 }
@@ -96,6 +97,7 @@ describe('Core Ask activity', () => {
     expect(current).toHaveBeenCalledWith(
       { customerId, projectIds: ['a'], me: 'writer' },
       new Date(window.since),
+      expect.any(Viewer),
     );
     expect(result.rows.map((row) => row.what)).toEqual(['a', 'Visible', HIDDEN_REQUEST_WORK]);
     expect(result.rows[1]).toMatchObject({ request: 'RQ-1', requestedBy: 'Sam' });

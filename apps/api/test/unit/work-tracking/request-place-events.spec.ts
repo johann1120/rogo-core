@@ -6,6 +6,7 @@ import { person } from '../../../src/shared/core/domain/actor.js';
 import { PlaceEventHub } from '../../../src/shared/core/place-events/PlaceEventHub.js';
 import { FakeWorkItemStore } from '../../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemStore.js';
 import { RequestPlaceEvents } from '../../../src/work-tracking/core/work-items/request-place-events.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 function pending() {
   const held: { done: (value: true) => void } = {
@@ -74,8 +75,8 @@ describe('request place events', () => {
 
   it('raises a created and a changed request with its id and its projects', async () => {
     const item = await work();
-    await signals.subject(customerId, { type: 'work_item', id: item.id }, true);
-    await signals.subject(customerId, { type: 'work_item', id: item.id }, false);
+    await signals.subject(customerId, { type: 'work_item', id: item.id }, true, EVERYONE);
+    await signals.subject(customerId, { type: 'work_item', id: item.id }, false, EVERYONE);
     expect(raised()).toEqual([
       {
         cursor: 'e.1',
@@ -97,18 +98,32 @@ describe('request place events', () => {
   it('raises the request of a change request that moved and of an intake', async () => {
     const item = await work('bug');
     const changeRequestId = randomUUID();
-    await store.link(item.id, {
-      changeRequestId,
-      repositoryId: randomUUID(),
-      covers: [],
-      after: [],
-      source: { feature: 'manual', id: null },
-    });
-    await signals.subject(customerId, { type: 'change_request', id: changeRequestId }, false);
-    await signals.subject(customerId, { type: 'change_request', id: randomUUID() }, false);
+    await store.link(
+      item.id,
+      {
+        changeRequestId,
+        repositoryId: randomUUID(),
+        covers: [],
+        after: [],
+        source: { feature: 'manual', id: null },
+      },
+      EVERYONE,
+    );
+    await signals.subject(
+      customerId,
+      { type: 'change_request', id: changeRequestId },
+      false,
+      EVERYONE,
+    );
+    await signals.subject(
+      customerId,
+      { type: 'change_request', id: randomUUID() },
+      false,
+      EVERYONE,
+    );
     intakes.set('intake-1', item.id);
-    await signals.subject(customerId, { type: 'intake', id: 'intake-1' }, false);
-    await signals.subject(customerId, { type: 'intake', id: 'unknown' }, false);
+    await signals.subject(customerId, { type: 'intake', id: 'intake-1' }, false, EVERYONE);
+    await signals.subject(customerId, { type: 'intake', id: 'unknown' }, false, EVERYONE);
     expect(raised().map((event) => event.event)).toEqual([
       { type: 'request.changed', id: item.id },
       { type: 'request.changed', id: item.id },
@@ -117,11 +132,16 @@ describe('request place events', () => {
 
   it('raises nothing for work a site does not show, a work item that is gone or another signal', async () => {
     const initiative = await work('initiative');
-    await signals.subject(customerId, { type: 'work_item', id: initiative.id }, true);
-    await signals.subject(customerId, { type: 'work_item', id: randomUUID() }, false);
-    await signals.subject(randomUUID(), { type: 'work_item', id: (await work()).id }, false);
-    await signals.subject(customerId, { type: 'dispatch', id: customerId }, false);
-    await signals.changes([]);
+    await signals.subject(customerId, { type: 'work_item', id: initiative.id }, true, EVERYONE);
+    await signals.subject(customerId, { type: 'work_item', id: randomUUID() }, false, EVERYONE);
+    await signals.subject(
+      randomUUID(),
+      { type: 'work_item', id: (await work()).id },
+      false,
+      EVERYONE,
+    );
+    await signals.subject(customerId, { type: 'dispatch', id: customerId }, false, EVERYONE);
+    await signals.changes([], EVERYONE);
     expect(raised()).toEqual([]);
   });
 
@@ -135,9 +155,9 @@ describe('request place events', () => {
       workItemOfIntake: () => Promise.reject(new Error('down')),
       warn: (message) => warned.push(message),
     });
-    await broken.subject(customerId, { type: 'work_item', id: randomUUID() }, false);
-    await broken.subject(customerId, { type: 'intake', id: 'x' }, false);
-    await broken.changes([randomUUID()]);
+    await broken.subject(customerId, { type: 'work_item', id: randomUUID() }, false, EVERYONE);
+    await broken.subject(customerId, { type: 'intake', id: 'x' }, false, EVERYONE);
+    await broken.changes([randomUUID()], EVERYONE);
     expect(warned).toEqual([
       'request_place_events.failed',
       'request_place_events.failed',
@@ -149,13 +169,17 @@ describe('request place events', () => {
     const item = await work();
     const changeRequestId = randomUUID();
     const repositoryId = randomUUID();
-    await store.link(item.id, {
-      changeRequestId,
-      repositoryId,
-      covers: [],
-      after: [],
-      source: { feature: 'manual', id: null },
-    });
+    await store.link(
+      item.id,
+      {
+        changeRequestId,
+        repositoryId,
+        covers: [],
+        after: [],
+        source: { feature: 'manual', id: null },
+      },
+      EVERYONE,
+    );
     const asked: string[] = [];
     const { finished, done } = pending();
     const announce = releaseAnnouncer({
@@ -164,7 +188,7 @@ describe('request place events', () => {
         return Promise.resolve([changeRequestId]);
       },
       changed: async (ids) => {
-        await signals.changes(ids);
+        await signals.changes(ids, EVERYONE);
         done(true);
       },
       warn: (message) => warned.push(message),

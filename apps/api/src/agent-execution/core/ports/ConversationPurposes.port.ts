@@ -10,10 +10,9 @@
 // → the purpose whose `keyPrefix` is null (`cr_step`); a prefix no purpose claims → `plain`.
 
 import type { ZodType } from 'zod';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Permission, Place } from '../../../shared/core/domain/permission.js';
 import { featureOfSessionKey, featureSessionKey } from '../domain/session-key.js';
-
 import type {
   ConversationView,
   DeliverInput,
@@ -136,7 +135,7 @@ export interface ConversationPurpose<Context = unknown, Accepted = unknown> {
   // repositories and branches the base checks out read-only and mounts at each open, `[]` for none.
   // Read once per open, from the view — a purpose that needs its form state asks its own service.
   // Absent: the conversation reads no code, and the base never checks out or releases for it.
-  workspace?(conv: ConversationView): Promise<readonly WorkspaceNeed[]>;
+  workspace?(conv: ConversationView, viewer: Viewer): Promise<readonly WorkspaceNeed[]>;
   // Its `purpose.event` names (A5).
   events?: Record<string, ZodType>;
   onParked?(key: string, why: SessionParkReason): Promise<void>;

@@ -34,7 +34,7 @@ import { worktreeKey } from '../../src/shared/core/ports/__fakes__/store.js';
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -82,13 +82,17 @@ describe('the Dispatcher with two or more change requests, through the chain (Ph
         areas: declared.map((area, i) => ({ area, role: i === 0 ? 'primary' : 'touched' })),
       },
     });
-    await getWorkItemChangeRequests().link(workItemId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      workItemId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr;
   };
 
@@ -102,7 +106,7 @@ describe('the Dispatcher with two or more change requests, through the chain (Ph
 
   const report = async () => {
     h.dispatch.invalidate(customerId);
-    return h.dispatch.report(customerId);
+    return h.dispatch.report(customerId, EVERYONE);
   };
 
   // The closer's record, as it writes its output.

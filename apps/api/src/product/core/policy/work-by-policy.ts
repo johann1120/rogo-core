@@ -4,6 +4,7 @@ import {
   type IntakeActions,
 } from '../../../change-requests/core/ports/IntakeActions.port.js';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type PersonActor, person } from '../../../shared/core/domain/actor.js';
 import type {
   WorkItemProposal,
@@ -22,6 +23,8 @@ import type { ChangeControls } from '../ports/RequestWork.port.js';
 import { type MemberStage, stageOf } from '../site/request-control-rules.js';
 import type { RequestControlPlace, RequestControls } from '../site/request-controls.js';
 import type { SetterAccess } from './setter-access.js';
+
+const ROGO = Viewer.rogo('ticket triage and work policy act on every product');
 
 export type ByPolicyOutcome =
   | 'done'
@@ -46,13 +49,14 @@ export interface WorkByPolicyDeps {
   readonly links: Pick<IFeatureLinkStore, 'getAreas' | 'ofProduct'>;
   readonly intake: () => Pick<IntakeActions, 'read' | 'approve'>;
   readonly changes: Pick<ChangeControls, 'release'>;
-  readonly ownerOfChange: (changeRequestId: string) => Promise<ChangeOwner | null>;
+  readonly ownerOfChange: (changeRequestId: string, viewer: Viewer) => Promise<ChangeOwner | null>;
   readonly proposals: () => Pick<WorkItemProposals, 'get' | 'list'>;
   readonly acceptProposal: (
     by: PersonActor,
     customerId: string,
     proposalId: string,
     projectIds: ReadonlySet<string>,
+    viewer: Viewer,
   ) => Promise<boolean>;
   readonly org: () => Pick<IOrgDirectory, 'products'>;
   readonly receipts: IProductReceipts;
@@ -92,7 +96,7 @@ export class WorkByPolicy {
   }
 
   async ticketOpened(changeRequestId: string): Promise<ByPolicyOutcome> {
-    const owner = await this.deps.ownerOfChange(changeRequestId);
+    const owner = await this.deps.ownerOfChange(changeRequestId, ROGO);
     if (owner === null) return 'not_in_product';
     return this.release(owner.customerId, owner.workItemId, changeRequestId);
   }
@@ -127,7 +131,7 @@ export class WorkByPolicy {
   }
 
   async proposalCreated(customerId: string, proposalId: string): Promise<ByPolicyOutcome> {
-    const { proposal } = await this.deps.proposals().get(customerId, proposalId);
+    const { proposal } = await this.deps.proposals().get(customerId, proposalId, ROGO);
     return this.accept(proposal);
   }
 
@@ -150,7 +154,7 @@ export class WorkByPolicy {
       subject: { proposalId: proposal.id },
     };
     return this.once(scope, 'accept', proposal.id, (by) =>
-      this.deps.acceptProposal(person(by), customerId, proposal.id, projectIds),
+      this.deps.acceptProposal(person(by), customerId, proposal.id, projectIds, ROGO),
     );
   }
 
@@ -159,7 +163,7 @@ export class WorkByPolicy {
     for (const policy of await this.deps.policy.withAuto('accept')) {
       if (seen.has(policy.customerId)) continue;
       seen.add(policy.customerId);
-      const pending = await this.deps.proposals().list(policy.customerId, 'pending');
+      const pending = await this.deps.proposals().list(policy.customerId, 'pending', ROGO);
       for (const { proposal } of pending) {
         try {
           await this.accept(proposal);
@@ -183,7 +187,7 @@ export class WorkByPolicy {
     await this.sweepAccepts();
     for (const mode of ['start', 'release'] as const) {
       for (const policy of await this.deps.policy.withAuto(mode)) {
-        const links = await this.deps.links.ofProduct(policy.customerId, policy.productId);
+        const links = await this.deps.links.ofProduct(policy.customerId, policy.productId, ROGO);
         for (const link of links) {
           try {
             await (mode === 'start'
@@ -212,7 +216,7 @@ export class WorkByPolicy {
     const place = { customerId, productId: link.productId };
     const policy = await this.deps.policy.of(customerId, link.productId);
     if (modeOf(policy, mode) !== 'auto') return { outcome: 'manual' };
-    const facts = await this.deps.requests.facts(place, link.requestId);
+    const facts = await this.deps.requests.facts(place, link.requestId, ROGO);
     const member = facts?.members.find((candidate) => candidate.workItemId === workItemId);
     if (facts === null || member === undefined) return { outcome: 'not_in_product' };
     if (facts.hold !== null) return { outcome: 'held' };

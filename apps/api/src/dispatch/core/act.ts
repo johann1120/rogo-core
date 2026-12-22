@@ -15,6 +15,7 @@ import { nextStart } from './decide/decide.js';
 
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { withRunContext } from '../../run-context.js';
+import type { Viewer } from '../../shared/core/domain/access-scope.js';
 import type { RecordedActor } from '../../shared/core/domain/actor.js';
 import { AlreadyStartedError } from '../../shared/core/domain/errors.js';
 import {
@@ -175,9 +176,10 @@ function reasonOf(error: unknown): string {
 async function startOneOf(
   cr: DispatchChangeRequest,
   deps: Pick<ActDeps, 'starter' | 'by' | 'log'>,
+  viewer: Viewer,
 ): Promise<{ outcome: ActOutcome; startedWork: boolean }> {
   try {
-    await deps.starter.startLinked(cr.ref.id, { by: deps.by });
+    await deps.starter.startLinked(cr.ref.id, { by: deps.by }, viewer);
     return {
       outcome: { kind: 'start', changeRequestId: cr.ref.id, outcome: 'done', reason: null },
       startedWork: true,
@@ -201,6 +203,7 @@ export async function actOn(
   facts: DispatchFacts,
   held: Held | null,
   deps: ActDeps,
+  viewer: Viewer,
 ): Promise<ActOutcome[]> {
   if (held !== null) return [];
   const since = new Date(facts.now.getTime() - HOUR_MS);
@@ -218,7 +221,7 @@ export async function actOn(
     const stops = stopsOn(facts, cr);
     if (!stops && holdIn(facts, cr, startedNow).held) continue;
     const { outcome, startedWork } = await inFrameOf(cr, async () => {
-      const started = await startOneOf(cr, deps);
+      const started = await startOneOf(cr, deps, viewer);
       await deps.store.recordAction({
         customerId: facts.customerId,
         kind: 'start',

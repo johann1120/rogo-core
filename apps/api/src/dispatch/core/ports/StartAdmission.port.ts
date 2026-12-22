@@ -22,6 +22,7 @@ import type { StopArrival } from '../../../change-requests/core/domain/stop-arri
 export type { StopArrival } from '../../../change-requests/core/domain/stop-arrival.js';
 
 import type { StopAfter } from '../../../change-requests/core/domain/stop-point.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 // Why a held change request is held: it meets started work, or its repository's code map cannot
 // be trusted.
@@ -107,11 +108,15 @@ export interface AdmitOptions {
 }
 
 export interface StartAdmission {
-  admit(changeRequestId: string, options: AdmitOptions): Promise<Admission>;
+  admit(changeRequestId: string, options: AdmitOptions, viewer: Viewer): Promise<Admission>;
   // The release from the stop point into implementation (10), decided and claimed under the same
   // per-customer lock as a start: the hold over implementing work, the candidate's declared and
   // designed areas; admitted, `released_by` / `released_at` are claimed before this returns.
-  admitRelease(changeRequestId: string, options: ReleaseOptions): Promise<ReleaseAdmission>;
+  admitRelease(
+    changeRequestId: string,
+    options: ReleaseOptions,
+    viewer: Viewer,
+  ): Promise<ReleaseAdmission>;
   // A person's release let through a hold (`heldBy`) and paused for it: recorded as the
   // Dispatcher's pause (`dispatch.pauses`), waiting for `waitsFor`, so the Dispatcher resumes it
   // once that work lands and the read tools say why it is paused. A person's Resume overrules it.

@@ -37,6 +37,7 @@ import {
 } from '@rogo/api-schemas';
 import { countOf, listOf } from '@rogo/api-schemas/primitives';
 import type { z } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import {
   type ChangeRequestFacts,
@@ -123,10 +124,11 @@ function countsWords(counts: WorkItemCrCounts): string {
 async function namesFor(
   customerId: string,
   items: readonly WorkItemFacts[],
+  viewer: Viewer,
   alsoItems: readonly string[] = [],
 ): Promise<Names> {
   const wanted = namesWanted(items);
-  return namesOf(customerId, wanted.crs, [...wanted.items, ...alsoItems]);
+  return namesOf(customerId, wanted.crs, [...wanted.items, ...alsoItems], viewer);
 }
 
 function afterRef(id: string, names: Names): WorkChangeRequestRef[] {
@@ -218,14 +220,19 @@ const planMovedStarted = (item: WorkItemFacts): boolean =>
 export async function listWorkItems(
   _caller: ToolCaller,
   { customerId, kind, status, text, limit }: z.infer<typeof listWorkItemsInputSchema>,
+  viewer: Viewer,
 ): Promise<ListWorkItemsResult> {
   await clientOfCustomer(customerId);
-  const read = await listRead(customerId, {
-    ...(kind !== undefined && { kinds: kind }),
-    ...(status !== undefined && { statuses: status }),
-    ...(text !== undefined && { text }),
-    limit,
-  });
+  const read = await listRead(
+    customerId,
+    {
+      ...(kind !== undefined && { kinds: kind }),
+      ...(status !== undefined && { statuses: status }),
+      ...(text !== undefined && { text }),
+      limit,
+    },
+    viewer,
+  );
   const workItems = read.items.map((item) => ({
     ...refOf(item),
     changeRequests: countsOf(item),
@@ -269,13 +276,19 @@ function explainWords(
 export async function explainWorkItem(
   _caller: ToolCaller,
   { customerId, id, number }: z.infer<typeof explainWorkItemInputSchema>,
+  viewer: Viewer,
 ): Promise<ExplainWorkItemResult> {
   await clientOfCustomer(customerId);
-  const workItemId = await idOf(customerId, { id, number });
-  const item = await factsOf(customerId, workItemId);
-  const initiativeId = await initiativeIdOf(customerId, workItemId);
-  const names = await namesFor(customerId, [item], initiativeId === null ? [] : [initiativeId]);
-  const listedProposal = await getWorkItemProposals().ofWorkItem(customerId, workItemId);
+  const workItemId = await idOf(customerId, { id, number }, viewer);
+  const item = await factsOf(customerId, workItemId, viewer);
+  const initiativeId = await initiativeIdOf(customerId, workItemId, viewer);
+  const names = await namesFor(
+    customerId,
+    [item],
+    viewer,
+    initiativeId === null ? [] : [initiativeId],
+  );
+  const listedProposal = await getWorkItemProposals().ofWorkItem(customerId, workItemId, viewer);
   const proposal =
     listedProposal === null ? null : workItemOriginSchema.parse(wireProposal(listedProposal));
   const initiative = initiativeId === null ? undefined : names.workItems.get(initiativeId);
@@ -317,15 +330,16 @@ function chainLink(
 export async function workChain(
   _caller: ToolCaller,
   { customerId, id, number }: z.infer<typeof workChainInputSchema>,
+  viewer: Viewer,
 ): Promise<WorkChainResult> {
   await clientOfCustomer(customerId);
-  const workItemId = await idOf(customerId, { id, number });
-  const order = await orderOf(customerId, workItemId);
+  const workItemId = await idOf(customerId, { id, number }, viewer);
+  const order = await orderOf(customerId, workItemId, viewer);
   const neighbours = [...order.comesAfter, ...order.comesBefore].map((e) => e.workItem.id);
-  const read = await workFactsOf(customerId, [workItemId, ...neighbours]);
+  const read = await workFactsOf(customerId, viewer, [workItemId, ...neighbours]);
   const facts = new Map(read.map((f) => [f.id, f]));
-  const item = facts.get(workItemId) ?? (await factsOf(customerId, workItemId));
-  const names = await namesFor(customerId, [item]);
+  const item = facts.get(workItemId) ?? (await factsOf(customerId, workItemId, viewer));
+  const names = await namesFor(customerId, [item], viewer);
   const comesAfter = order.comesAfter.map((e) =>
     chainLink(e, facts, () => `${item.displayNumber} comes after`),
   );
@@ -396,9 +410,10 @@ function emptyWaitDraft(
 export async function whatsBlocked(
   _caller: ToolCaller,
   { customerId }: z.infer<typeof whatsBlockedInputSchema>,
+  viewer: Viewer,
 ): Promise<WhatsBlockedResult> {
   await clientOfCustomer(customerId);
-  const facts = await getWorkStatus().blocked(customerId);
+  const facts = await getWorkStatus().blocked(customerId, viewer);
   const ended = facts.ended.map((entry) =>
     endedDraft(entry.changeRequest, entry.workItem, facts.names),
   );
@@ -422,9 +437,10 @@ export async function whatsBlocked(
 export async function readyToClose(
   _caller: ToolCaller,
   { customerId }: z.infer<typeof readyToCloseInputSchema>,
+  viewer: Viewer,
 ): Promise<ReadyToCloseResult> {
   await clientOfCustomer(customerId);
-  const { ready } = await getWorkStatus().readyToClose(customerId);
+  const { ready } = await getWorkStatus().readyToClose(customerId, viewer);
   const workItems = ready.map(({ workItem: item }) => {
     const uncovered =
       item.uncovered.length === 0
@@ -454,9 +470,10 @@ export async function readyToClose(
 export async function staleWork(
   _caller: ToolCaller,
   { customerId, days }: z.infer<typeof staleWorkInputSchema>,
+  viewer: Viewer,
 ): Promise<StaleWorkResult> {
   await clientOfCustomer(customerId);
-  const facts = await getWorkStatus().stale(customerId, days);
+  const facts = await getWorkStatus().stale(customerId, days, viewer);
   const noChangeRequests: StaleWorkResult['noChangeRequests'] = facts.noChangeRequests.map(
     (item) => ({
       ...refOf(item),
@@ -489,10 +506,11 @@ export async function staleWork(
 export async function similarWorkTool(
   _caller: ToolCaller,
   { customerId, id }: z.infer<typeof similarWorkInputSchema>,
+  viewer: Viewer,
 ): Promise<SimilarWorkResult> {
-  const draft = await aidDraftOf(customerId, id);
-  const item = await factsOf(customerId, id);
-  const suggestions = await similarWork(draft);
+  const draft = await aidDraftOf(customerId, id, viewer);
+  const item = await factsOf(customerId, id, viewer);
+  const suggestions = await similarWork(draft, viewer);
   return {
     says:
       suggestions.length === 0

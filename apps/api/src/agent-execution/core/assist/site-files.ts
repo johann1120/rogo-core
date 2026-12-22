@@ -25,8 +25,8 @@ import { ToolErrorForModel } from '../conversations/tool-guard.js';
 import { getAgentSessionLog, type IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
 import {
   sessionSubjectPlace,
+  sessionViewer,
   visibleSessionFile,
-  withSessionGrants,
 } from '../ports/ConversationAccess.port.js';
 import { type ConversationView, getConversations } from '../ports/Conversations.port.js';
 import {
@@ -479,13 +479,13 @@ export function siteFilesFromPorts(write: SiteFilesDeps['write']): SiteFiles {
     emit: (sessionKey, name, payload) =>
       getConversations().emitPurposeEvent(sessionKey, name, payload),
     write,
-    visible: async (sub, customerId, productId, id) =>
-      withSessionGrants(sub, false, async (grants) => {
-        if (!(await visibleSessionFile(grants, customerId, id))) return false;
-        if (productId === null) return true;
-        const place = await sessionSubjectPlace(customerId, 'attachmentId', id);
-        return place?.productId === productId;
-      }),
+    visible: async (sub, customerId, productId, id) => {
+      const viewer = await sessionViewer(sub);
+      if (!(await visibleSessionFile(viewer, customerId, id))) return false;
+      if (productId === null) return true;
+      const place = await sessionSubjectPlace(customerId, 'attachmentId', id);
+      return place?.productId === productId;
+    },
     warn: (message, fields) => {
       getLogger().warn(fields, message);
     },

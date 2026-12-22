@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import { AttachmentRefusedError, type Attachments } from '../ports/Attachments.port.js';
@@ -22,7 +23,13 @@ interface Deps {
   notes: () => IWorkItemNoteStore;
   attachments: () => Pick<Attachments, 'upload' | 'link' | 'unlink' | 'ofOwner'>;
   authors: () => RecordedAuthors;
-  putAfter: (customerId: string, id: string, afterId: string, by: PersonActor) => Promise<unknown>;
+  putAfter: (
+    customerId: string,
+    id: string,
+    afterId: string,
+    by: PersonActor,
+    viewer: Viewer,
+  ) => Promise<unknown>;
   changed: (customerId: string, id: string) => Promise<void>;
 }
 
@@ -64,8 +71,8 @@ export class WorkItemRequestWrites implements RequestWrites {
     return this.deps.store().editRequest(tx, edit);
   }
 
-  private async visible(scope: RequestScope, id: string): Promise<boolean> {
-    const item = await this.deps.store().findById(scope.customerId, id);
+  private async visible(scope: RequestScope, id: string, viewer: Viewer): Promise<boolean> {
+    const item = await this.deps.store().findById(scope.customerId, id, viewer);
     return (
       item !== null &&
       siteKindOf(item.kind) !== null &&
@@ -78,8 +85,9 @@ export class WorkItemRequestWrites implements RequestWrites {
     id: string,
     by: PersonActor,
     input: RequestNoteInput,
+    viewer: Viewer,
   ): Promise<RequestNote | null> {
-    if (!(await this.visible(scope, id))) return null;
+    if (!(await this.visible(scope, id, viewer))) return null;
     const note = await refusing(() =>
       this.deps.notes().add({
         workItemId: id,
@@ -104,8 +112,9 @@ export class WorkItemRequestWrites implements RequestWrites {
     id: string,
     by: PersonActor,
     upload: RequestUpload,
+    viewer: Viewer,
   ): Promise<RequestFile | null> {
-    if (!(await this.visible(scope, id))) return null;
+    if (!(await this.visible(scope, id, viewer))) return null;
     const owner = { kind: WORK_ITEM_OWNER, id };
     const digest = sha256(upload.content);
     const held = await this.deps.attachments().ofOwner(owner);
@@ -129,8 +138,13 @@ export class WorkItemRequestWrites implements RequestWrites {
     };
   }
 
-  async linkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean> {
-    if (!(await this.visible(scope, id))) return false;
+  async linkFile(
+    scope: RequestScope,
+    id: string,
+    fileId: string,
+    viewer: Viewer,
+  ): Promise<boolean> {
+    if (!(await this.visible(scope, id, viewer))) return false;
     const owner = { kind: WORK_ITEM_OWNER, id };
     const held = await this.deps.attachments().ofOwner(owner);
     if (held.some((file) => file.id === fileId)) return true;
@@ -139,8 +153,13 @@ export class WorkItemRequestWrites implements RequestWrites {
     return true;
   }
 
-  async unlinkFile(scope: RequestScope, id: string, fileId: string): Promise<boolean> {
-    if (!(await this.visible(scope, id))) return false;
+  async unlinkFile(
+    scope: RequestScope,
+    id: string,
+    fileId: string,
+    viewer: Viewer,
+  ): Promise<boolean> {
+    if (!(await this.visible(scope, id, viewer))) return false;
     const owner = { kind: WORK_ITEM_OWNER, id };
     const held = await this.deps.attachments().ofOwner(owner);
     if (!held.some((file) => file.id === fileId)) return true;
@@ -154,8 +173,9 @@ export class WorkItemRequestWrites implements RequestWrites {
     id: string,
     by: PersonActor,
     noteId: string,
+    viewer: Viewer,
   ): Promise<{ text: string } | 'gone' | null> {
-    if (!(await this.visible(scope, id))) return null;
+    if (!(await this.visible(scope, id, viewer))) return null;
     const notes = await this.deps.notes().ofWorkItem(scope.customerId, id);
     const note = notes.find((row) => row.id === noteId);
     if (note === undefined) return 'gone';
@@ -171,13 +191,14 @@ export class WorkItemRequestWrites implements RequestWrites {
     id: string,
     afterId: string,
     by: PersonActor,
+    viewer: Viewer,
   ): Promise<boolean> {
     const [later, earlier] = await Promise.all([
-      this.visible(scope, id),
-      this.visible(scope, afterId),
+      this.visible(scope, id, viewer),
+      this.visible(scope, afterId, viewer),
     ]);
     if (!later || !earlier) return false;
-    await refusing(() => this.deps.putAfter(scope.customerId, id, afterId, by));
+    await refusing(() => this.deps.putAfter(scope.customerId, id, afterId, by, viewer));
     return true;
   }
 }

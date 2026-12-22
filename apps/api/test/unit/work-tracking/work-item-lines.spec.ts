@@ -45,6 +45,7 @@ import {
   setWorkItemStatus,
   updateWorkItem,
 } from '../../../src/work-tracking/core/work-items/work-item-service.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CLIENT = randomUUID();
 const CUSTOMER = randomUUID();
@@ -116,7 +117,7 @@ describe('work item lines', () => {
   const line = (msg: string) => logged.find((l) => l['msg'] === msg);
 
   it('a create is one info line carrying the new workItemId, outside any request frame', async () => {
-    const item = await createWorkItem(input(), person('ops@example.com'));
+    const item = await createWorkItem(input(), person('ops@example.com'), EVERYONE);
     expect(line('work_item.created')).toMatchObject({
       level: 30,
       workItemId: item.id,
@@ -127,14 +128,20 @@ describe('work item lines', () => {
   });
 
   it('an edit names the fields it changed; a status change says from and to', async () => {
-    const item = await createWorkItem(input(), null);
-    const edited = await updateWorkItem(item.id, input({ title: 'Reopen it' }), item.updatedAt);
+    const item = await createWorkItem(input(), null, EVERYONE);
+    const edited = await updateWorkItem(
+      item.id,
+      input({ title: 'Reopen it' }),
+      item.updatedAt,
+      EVERYONE,
+    );
     expect(line('work_item.edited')).toMatchObject({ workItemId: item.id, fields: ['title'] });
     await setWorkItemStatus(
       CUSTOMER,
       item.id,
       { status: 'in_progress', cancelReason: null, duplicateOfId: null },
       edited.updatedAt,
+      EVERYONE,
     );
     expect(line('work_item.status_changed')).toMatchObject({
       workItemId: item.id,
@@ -144,30 +151,35 @@ describe('work item lines', () => {
   });
 
   it('a link and an unlink carry the change request from the frame; a delete is logged', async () => {
-    const item = await createWorkItem(input(), null);
+    const item = await createWorkItem(input(), null, EVERYONE);
     const cr = gateway.seed({ repositoryId: REPO, status: 'design' });
-    await linkByHand(CUSTOMER, item.id, {
-      changeRequestId: cr.id,
-      covers: [],
-      expectedUpdatedAt: item.updatedAt,
-    });
+    await linkByHand(
+      CUSTOMER,
+      item.id,
+      {
+        changeRequestId: cr.id,
+        covers: [],
+        expectedUpdatedAt: item.updatedAt,
+      },
+      EVERYONE,
+    );
     expect(line('work_item.linked')).toMatchObject({
       workItemId: item.id,
       changeRequestId: cr.id,
       source: 'manual',
     });
-    await unlinkByHand(CUSTOMER, item.id, cr.id);
+    await unlinkByHand(CUSTOMER, item.id, cr.id, EVERYONE);
     expect(line('work_item.unlinked')).toMatchObject({
       workItemId: item.id,
       changeRequestId: cr.id,
     });
-    await deleteWorkItem(CUSTOMER, item.id);
+    await deleteWorkItem(CUSTOMER, item.id, EVERYONE);
     expect(line('work_item.deleted')).toMatchObject({ workItemId: item.id });
   });
 
   it('a signal that throws is logged at warn with its error, and the write stands', async () => {
     signal.failWith(new Error('redis is down'));
-    const item = await createWorkItem(input(), null);
+    const item = await createWorkItem(input(), null, EVERYONE);
     expect(item.title).toBe('Reopen a closed change request');
     expect(line('work_signal.failed')).toMatchObject({
       level: 40,

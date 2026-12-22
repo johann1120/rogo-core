@@ -31,7 +31,7 @@ import type { PastEvent } from '../../src/run-insights/core/bot-hooks/ports/Past
 import { HttpHookSender } from '../../src/run-insights/infrastructure/events/bot-hooks/HttpHookSender.js';
 import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ada@example.com' };
@@ -116,7 +116,7 @@ describe('a System’s hooks', () => {
     registerBotHooks(
       new BotHooks({
         store,
-        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids) },
+        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids, EVERYONE) },
         customerOfRepository: (id) => getOrgDirectory().customerOfRepository(id),
         systemOf: async (id) => {
           const [system] = await h.systems.byIds([id]);

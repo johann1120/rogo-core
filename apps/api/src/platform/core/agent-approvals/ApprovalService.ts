@@ -40,7 +40,7 @@ import {
 } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
-
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionVia } from '../../../shared/core/domain/action-audit.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type {
@@ -61,6 +61,8 @@ import {
   approvalExecutors,
   canonicalJson,
 } from './executors.js';
+
+const RECOVERY = Viewer.rogo('an approved act a restart interrupted is carried out');
 
 const DEFAULT_TTL_MS = 24 * 60 * 60_000;
 const DEFAULT_RECOVER_AFTER_MS = 5 * 60_000;
@@ -366,7 +368,7 @@ export class ApprovalService {
   }
 
   // A person approves: claim, run once, record. See the header for the outcomes.
-  async approve(id: string, personId: string): Promise<ApprovalDecision> {
+  async approve(id: string, personId: string, viewer: Viewer): Promise<ApprovalDecision> {
     const current = await this.pendingOrOutcome(id);
     if ('decided' in current) return current.decided;
     const executor = this.executorOf(current.request.tool);
@@ -381,7 +383,7 @@ export class ApprovalService {
       { requestId: id, tool: claimed.tool, executionId, approvedBy: personId },
       'agent_approvals.claimed',
     );
-    return { request: await this.execute(claimed, executor, false), changed: true };
+    return { request: await this.execute(claimed, executor, false, viewer), changed: true };
   }
 
   async reject(id: string, personId: string): Promise<ApprovalDecision> {
@@ -493,7 +495,7 @@ export class ApprovalService {
         return true;
       }
       case 'not_done': {
-        const after = await this.execute(mine, executor, true);
+        const after = await this.execute(mine, executor, true, RECOVERY);
         return after.status !== 'claimed';
       }
     }
@@ -504,12 +506,13 @@ export class ApprovalService {
     claimed: ApprovalRequest,
     executor: ApprovalExecutor,
     recovered: boolean,
+    viewer: Viewer,
   ): Promise<ApprovalRequest> {
     const execution = this.executionOf(claimed);
     const flag = recovered ? { recovered: true } : {};
     let output: unknown;
     try {
-      output = await executor.run(execution);
+      output = await executor.run(execution, viewer);
     } catch (error: unknown) {
       this.noteRefused(claimed, error);
       if (error instanceof ApprovalStaleError) {

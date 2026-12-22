@@ -50,6 +50,7 @@ import {
 } from '../../_helpers/dispatch.js';
 import { attachImpactWorker, type ImpactWorkerFixture } from '../../_helpers/impact-worker.js';
 import { EvidenceModelCompletion } from '../../_helpers/read-ask-evidence.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const routes = new Map([
   ['agent', { billed: false, tools: true, capabilities: { contextWindow: 2_000_000 } }],
@@ -381,7 +382,7 @@ describe('DispatchService — judging what landed', () => {
 
   const reportNow = async () => {
     rig.service.invalidate(CUSTOMER);
-    return rig.service.report(CUSTOMER);
+    return rig.service.report(CUSTOMER, EVERYONE);
   };
 
   const landedStatus = async (changeRequestId: string) => {
@@ -683,7 +684,7 @@ describe('DispatchService — judging what landed', () => {
       await Promise.all([
         rig.service.evaluate(CUSTOMER),
         rig.service.evaluate(OTHER_CUSTOMER),
-        rig.service.parallelWorkForDesign(draft.id),
+        rig.service.parallelWorkForDesign(draft.id, EVERYONE),
       ]);
       expect(rig.gateway.started).toEqual([draft.id]);
       expect(model.requests).toHaveLength(1);

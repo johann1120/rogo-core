@@ -42,7 +42,7 @@ import {
 import { getOrgDirectory } from '../../organization/core/ports/OrgDirectory.port.js';
 import { actorOf } from '../../platform/features/middleware/actor.js';
 import { validate } from '../../platform/features/middleware/validate.js';
-import { currentPlaces } from '../../shared/core/domain/access-scope.js';
+import { viewerOf } from '../../platform/features/middleware/viewer.js';
 import { actorId } from '../../shared/core/domain/actor.js';
 import { HttpError, notFound } from '../../shared/features/_shared/httpErrors.js';
 import {
@@ -104,7 +104,7 @@ changeRequestsRouter.get(
     const { cursor, limit, customerId, productId } = req.query as ChangeRequestListQuery;
     // Every repository the customer (or the product) owns, deactivated ones
     // too: their CRs are still its. A product not the customer's owns none.
-    const places = currentPlaces('cr.view');
+    const places = viewerOf(res).restrictedTo('cr.view');
     const repositoryIds =
       customerId === undefined && !places
         ? undefined
@@ -460,7 +460,11 @@ changeRequestsRouter.post(
     try {
       const { id } = req.params as { id: string };
       const { anyway } = req.body as z.infer<typeof startBodySchema>;
-      const { workflowId, correlationId } = await startCr(id, { by: actorOf(req), anyway });
+      const { workflowId, correlationId } = await startCr(
+        id,
+        { by: actorOf(req), anyway },
+        viewerOf(res),
+      );
       res.status(202).json({ workflowId, correlationId });
     } catch (error) {
       next(toHttpError(error));
@@ -486,7 +490,7 @@ changeRequestsRouter.post(
       const { id } = req.params as { id: string };
       const { expectedRunId } = req.body as z.infer<typeof restartBodySchema>;
       res.status(202).json(
-        await restartCr(id, actorOf(req), {
+        await restartCr(id, actorOf(req), viewerOf(res), {
           ...(expectedRunId !== undefined && { expectedRunId }),
         }),
       );

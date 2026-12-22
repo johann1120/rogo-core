@@ -5,6 +5,7 @@ import { getWorkInFlight } from '../../../src/dispatch/core/ports/WorkInFlight.p
 import { getWorkItemChangeRequests } from '../../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { MANUAL_SOURCE } from '../../../src/work-tracking/core/work-items/links.js';
 import { installCrFixture } from '../../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -35,23 +36,27 @@ it('shows ready-to-close work with Done hidden even when its last CR ended month
     status: 'completed',
     completedAt: new Date(Date.now() - 90 * 86_400_000),
   });
-  await getWorkItemChangeRequests().link(workItemId, {
-    changeRequestId: cr.id,
-    repositoryId: cr.repositoryId,
-    covers: [],
-    after: [],
-    source: MANUAL_SOURCE,
-  });
+  await getWorkItemChangeRequests().link(
+    workItemId,
+    {
+      changeRequestId: cr.id,
+      repositoryId: cr.repositoryId,
+      covers: [],
+      after: [],
+      source: MANUAL_SOURCE,
+    },
+    EVERYONE,
+  );
   const service = getInFlightService();
-  const view = await service.view(customerId, null, null);
+  const view = await service.view(customerId, null, null, EVERYONE);
   expect(view.items).toEqual([
     expect.objectContaining({ type: 'work_item_ready', id: workItemId, state: 'yours' }),
   ]);
-  expect(await service.count(customerId)).toEqual({
+  expect(await service.count(customerId, EVERYONE)).toEqual({
     yours: 0,
     intakes: 0,
     stuck: 0,
     readyToClose: 1,
   });
-  expect((await getWorkInFlight().of(customerId)).view.items).toEqual([]);
+  expect((await getWorkInFlight().of(customerId, EVERYONE)).view.items).toEqual([]);
 });

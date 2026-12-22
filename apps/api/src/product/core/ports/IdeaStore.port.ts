@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Area, Feature, Idea, ProductWrite } from '../domain/types.js';
 export interface IdeaCreate extends ProductWrite {
   context?: unknown;
@@ -26,7 +27,7 @@ export interface IIdeaStore {
   ownerOf(id: string): Promise<Pick<Idea, 'customerId' | 'productId' | 'projectId'> | null>;
   customerOf(id: string): Promise<string | null>;
   get(customerId: string, id: string): Promise<Idea | null>;
-  list(customerId: string, filter?: IdeaFilter): Promise<Idea[]>;
+  list(customerId: string, viewer: Viewer, filter?: IdeaFilter): Promise<Idea[]>;
   creatorsOf(customerId: string, ids: readonly string[]): Promise<Map<string, string>>;
   create(input: IdeaCreate): Promise<Idea>;
   update(input: IdeaUpdate): Promise<Idea>;

@@ -14,6 +14,7 @@ import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { getForwardedQuestions } from '../../src/work-tracking/core/ports/ForwardedQuestions.port.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -387,36 +388,39 @@ it('groups ordered work, signals one request and resumes a shared answer after i
   const repository = await f.repository(f.siblingProjectId);
   f.h.intake.checkouts.addRepository(repository, 'Second');
   const start = await cursor(f, ada.headers);
-  const created = await getProductWorkService().create({
-    customerId,
-    productId,
-    projectId,
-    areaIds: [],
-    opId: randomUUID(),
-    by: { kind: 'person', sub: siteSubject(f.site.id, ada.id) },
-    draft: {
-      kind: 'request',
-      status: 'todo',
+  const created = await getProductWorkService().create(
+    {
       customerId,
-      clientId,
-      projectIds: [projectId],
-      title: 'Export invoices',
-      description: 'Export invoices monthly',
-      functionalAreas: [],
-    },
-    keepAttachmentIds: [],
-    parts: [
-      { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
-      {
-        projectId: f.siblingProjectId,
-        title: 'Show invoices',
-        text: 'Display',
+      productId,
+      projectId,
+      areaIds: [],
+      opId: randomUUID(),
+      by: { kind: 'person', sub: siteSubject(f.site.id, ada.id) },
+      draft: {
+        kind: 'request',
+        status: 'todo',
+        customerId,
+        clientId,
+        projectIds: [projectId],
+        title: 'Export invoices',
+        description: 'Export invoices monthly',
         functionalAreas: [],
-        after: [projectId],
       },
-    ],
-  });
-  const links = await getFeatureLinkStore().ofProduct(customerId, productId);
+      keepAttachmentIds: [],
+      parts: [
+        { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
+        {
+          projectId: f.siblingProjectId,
+          title: 'Show invoices',
+          text: 'Display',
+          functionalAreas: [],
+          after: [projectId],
+        },
+      ],
+    },
+    EVERYONE,
+  );
+  const links = await getFeatureLinkStore().ofProduct(customerId, productId, EVERYONE);
   const second = links.find((link) => link.projectId === f.siblingProjectId)?.workItemId;
   if (!second) throw new Error('Missing second part');
   const events = await eventsAfter(f, ada.headers, start);
@@ -434,7 +438,7 @@ it('groups ordered work, signals one request and resumes a shared answer after i
     .set(owner.headers)
     .send({ opId: randomUUID(), afterId: other })
     .expect(204);
-  const order = await getWorkItemStore().workItemOrder({ later: [created.id, second] });
+  const order = await getWorkItemStore().workItemOrder({ later: [created.id, second] }, EVERYONE);
   expect(order.filter((row) => row.afterWorkItemId === other)).toHaveLength(2);
   await forward(f, created.id);
   await forward(f, second);

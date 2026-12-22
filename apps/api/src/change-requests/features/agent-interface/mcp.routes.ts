@@ -13,6 +13,7 @@ import {
   getToolset,
   registerToolset,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { systemTools } from '../../../platform/features/mcp/catalog-tool.js';
 import {
   type OperationsSystem,
   operationsSystemOf,
@@ -21,6 +22,7 @@ import {
   statelessServer,
 } from '../../../platform/features/mcp/stateless-server.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { toHttpError } from '../errors.js';
 import { crToolset } from './tools.js';
 
@@ -43,7 +45,7 @@ agentInterfaceRouter.post('/mcp', allowsSystems({ operations: true }), async (re
   const server = statelessServer<OperationsSystem>({
     name: 'rogo-cr',
     system: operationsSystemOf(req, 'The change request agent interface'),
-    tools: toolset.tools,
+    tools: systemTools(toolset.tools, viewerOf(res)),
     errorOf: toolset.errorOf,
     failedEvent: 'agent_interface.failed',
   });

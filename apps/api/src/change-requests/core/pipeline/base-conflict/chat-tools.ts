@@ -8,7 +8,6 @@
 
 import type { FormDescriptor, FormRef, FormValues } from '@rogo/api-schemas';
 import { z } from 'zod';
-import type { SessionToolDefinition } from '../../../../agent-execution/core/ports/session-tools.js';
 import { getLogger } from '../../../../logger.js';
 import { getOrgDirectory } from '../../../../organization/core/ports/OrgDirectory.port.js';
 import { withRunContext } from '../../../../run-context.js';
@@ -16,6 +15,7 @@ import type { ChangeRequest } from '../../../../shared/core/domain/types.js';
 import type { RunGitReads } from '../../../../shared/core/ports/run-git.js';
 import type {
   ChatTargetContext,
+  ChatTargetTool,
   ChatTargetToolContext,
   TargetRepository,
 } from '../../../../work-tracking/core/ports/ChatTargets.port.js';
@@ -72,7 +72,7 @@ export async function mergeConflictRepositoriesOf(
   ];
 }
 
-export function mergeConflictChatTools(ctx: ToolContext): SessionToolDefinition[] {
+export function mergeConflictChatTools(ctx: ToolContext): ChatTargetTool[] {
   return [
     {
       name: 'conflict',

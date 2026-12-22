@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPipelineView } from '../../../src/change-requests/core/ports/PipelineView.port.js';
 import { getWorkInFlight } from '../../../src/dispatch/core/ports/WorkInFlight.port.js';
 import { installCrFixture } from '../../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -59,8 +60,8 @@ describe('WorkInFlight baseline', () => {
     });
     const read = vi.spyOn(getPipelineView(), 'inFlight');
     const port = getWorkInFlight();
-    const ids = async (options?: Parameters<typeof port.of>[1]) =>
-      (await port.of(TEST_IDS.customerId, options)).view.items
+    const ids = async (options?: Parameters<typeof port.of>[2]) =>
+      (await port.of(TEST_IDS.customerId, EVERYONE, options)).view.items
         .map((row) => row.id)
         .toSorted((a, b) => a.localeCompare(b));
     expect(await ids()).toEqual([active.id]);

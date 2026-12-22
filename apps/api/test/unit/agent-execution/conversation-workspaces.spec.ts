@@ -30,6 +30,7 @@ import {
   withWorkspace,
   workspacesWired,
 } from '../../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const SHA_A = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const SHA_B = 'ffeeddccbbaa99887766554433221100ffeeddcc';
@@ -211,20 +212,22 @@ describe('withWorkspace', () => {
 describe('mountWorkspace', () => {
   it('mounts nothing when no workspace is wired', async () => {
     expect(workspacesWired()).toBe(false);
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: true })).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await mountWorkspace({ conversation: aView(), viewer: EVERYONE, readsDirectories: true }),
+    ).toBe(NO_WORKSPACE);
   });
 
   it('mounts nothing, and never asks, when the harness reads no extra directories', async () => {
     const fake = new FakeConversationWorkspaces();
     fake.next = MOUNTED;
     registerConversationWorkspaces(fake);
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: false })).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await mountWorkspace({ conversation: aView(), viewer: EVERYONE, readsDirectories: false }),
+    ).toBe(NO_WORKSPACE);
     expect(fake.mounts).toEqual([]);
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: true })).toBe(MOUNTED);
+    expect(
+      await mountWorkspace({ conversation: aView(), viewer: EVERYONE, readsDirectories: true }),
+    ).toBe(MOUNTED);
   });
 
   it('mounts nothing when the mount throws, and tells onError', async () => {
@@ -232,14 +235,17 @@ describe('mountWorkspace', () => {
     fake.mountError = new Error('the bare is gone');
     registerConversationWorkspaces(fake);
     const onError = vi.fn();
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: true }, onError)).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await mountWorkspace(
+        { conversation: aView(), viewer: EVERYONE, readsDirectories: true },
+        onError,
+      ),
+    ).toBe(NO_WORKSPACE);
     expect(onError).toHaveBeenCalledWith(fake.mountError);
     // No onError: still nothing, never a throw.
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: true })).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await mountWorkspace({ conversation: aView(), viewer: EVERYONE, readsDirectories: true }),
+    ).toBe(NO_WORKSPACE);
   });
 
   it('mounts nothing for a purpose without workspace, the checkouts untouched', async () => {
@@ -252,9 +258,9 @@ describe('mountWorkspace', () => {
         logger: pino({ level: 'silent' }),
       }),
     );
-    expect(await mountWorkspace({ conversation: aView(), readsDirectories: true })).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await mountWorkspace({ conversation: aView(), viewer: EVERYONE, readsDirectories: true }),
+    ).toBe(NO_WORKSPACE);
     expect(checkouts.pinned).toEqual([]);
     expect(checkouts.prepared).toEqual([]);
   });
@@ -290,7 +296,11 @@ describe('ConversationWorkspacesService', () => {
         ]),
       ),
     );
-    const mounted = await service.mount({ conversation: aView(), readsDirectories: true });
+    const mounted = await service.mount({
+      conversation: aView(),
+      viewer: EVERYONE,
+      readsDirectories: true,
+    });
     expect(mounted.readDirs).toEqual(['/src/repo-worktrees', '/src/repo-worktrees-other']);
     expect(mounted.promptLine).toContain(
       'live: the files as they are now, uncommitted work included',
@@ -319,7 +329,11 @@ describe('ConversationWorkspacesService', () => {
         ]),
       ),
     );
-    const mounted = await service.mount({ conversation: aView(), readsDirectories: true });
+    const mounted = await service.mount({
+      conversation: aView(),
+      viewer: EVERYONE,
+      readsDirectories: true,
+    });
     expect(checkouts.pinned).toEqual([
       { repositoryId: 'repo-a', branch: 'rogo/cr-18', fallback: 'develop' },
       { repositoryId: 'repo-a', branch: 'develop' },
@@ -358,9 +372,13 @@ describe('ConversationWorkspacesService', () => {
     registerConversationPurpose(aPurpose('reads_code', 'reads-code', workspace));
     checkouts.missing.add('rogo/cr-7-fix');
 
-    const mounted = await service.mount({ conversation: aView(), readsDirectories: true });
+    const mounted = await service.mount({
+      conversation: aView(),
+      viewer: EVERYONE,
+      readsDirectories: true,
+    });
 
-    expect(workspace).toHaveBeenCalledWith(aView());
+    expect(workspace).toHaveBeenCalledWith(aView(), EVERYONE);
     expect(checkouts.pinned).toEqual([
       { repositoryId: 'repo-a' },
       { repositoryId: 'repo-b', branch: 'rogo/cr-7-fix', fallback: 'develop' },
@@ -388,9 +406,9 @@ describe('ConversationWorkspacesService', () => {
 
   it('mounts nothing for a purpose that needs no code now, the checkouts untouched', async () => {
     registerConversationPurpose(aPurpose('reads_code', 'reads-code', () => Promise.resolve([])));
-    expect(await service.mount({ conversation: aView(), readsDirectories: true })).toBe(
-      NO_WORKSPACE,
-    );
+    expect(
+      await service.mount({ conversation: aView(), viewer: EVERYONE, readsDirectories: true }),
+    ).toBe(NO_WORKSPACE);
     expect(checkouts.pinned).toEqual([]);
     expect(checkouts.prepared).toEqual([]);
   });
@@ -401,6 +419,7 @@ describe('ConversationWorkspacesService', () => {
     );
     const mounted = await service.mount({
       conversation: aView({ purpose: 'unregistered' }),
+      viewer: EVERYONE,
       readsDirectories: true,
     });
     expect(mounted.readDirs).toEqual(['/data/worktrees/conversations/conv-1/name-a']);

@@ -17,6 +17,7 @@ import { siteCallerOf } from '../../../platform/features/middleware/site-caller.
 import { sitePlaceOf } from '../../../platform/features/middleware/site-decision.js';
 import { SiteError } from '../../../platform/features/middleware/site-errors.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getRequestControls } from '../../core/site/request-controls.js';
 import { getSiteWorkPolicies } from '../../core/site/site-work-policy.js';
 import { getSiteWorkProposals } from '../../core/site/site-work-proposals.js';
@@ -58,14 +59,23 @@ for (const act of SITE_CONTROLS)
       if (!params.success) throw new SiteError('NOT_FOUND');
       const body = req.body as SiteControlBody;
       const data = await siteWrite(() =>
-        getRequestControls().act(sitePlaceOf(req), writerOf(req), params.data.id, act, body),
+        getRequestControls().act(
+          sitePlaceOf(req),
+          writerOf(req),
+          params.data.id,
+          act,
+          body,
+          viewerOf(res),
+        ),
       );
       res.json({ data });
     },
   );
 
 siteControlsRouter.get(`${PLACE}/work-proposals`, async (req, res) => {
-  res.json({ data: { proposals: await getSiteWorkProposals().list(sitePlaceOf(req)) } });
+  res.json({
+    data: { proposals: await getSiteWorkProposals().list(sitePlaceOf(req), viewerOf(res)) },
+  });
 });
 
 function proposalId(req: Request): string {
@@ -81,7 +91,7 @@ siteControlsRouter.post(
     const id = proposalId(req);
     const body = req.body as SiteWorkProposalAcceptBody;
     const data = await siteWrite(() =>
-      getSiteWorkProposals().accept(sitePlaceOf(req), writerOf(req), id, body),
+      getSiteWorkProposals().accept(sitePlaceOf(req), writerOf(req), id, body, viewerOf(res)),
     );
     res.json({ data });
   },
@@ -94,7 +104,7 @@ siteControlsRouter.post(
     const id = proposalId(req);
     const body = req.body as SiteWorkProposalDeclineBody;
     const data = await siteWrite(() =>
-      getSiteWorkProposals().decline(sitePlaceOf(req), writerOf(req), id, body),
+      getSiteWorkProposals().decline(sitePlaceOf(req), writerOf(req), id, body, viewerOf(res)),
     );
     res.json({ data });
   },
@@ -107,7 +117,7 @@ siteControlsRouter.post(
     const id = proposalId(req);
     const body = req.body as SiteWorkProposalRetryBody;
     const data = await siteWrite(() =>
-      getSiteWorkProposals().retry(sitePlaceOf(req), writerOf(req), id, body),
+      getSiteWorkProposals().retry(sitePlaceOf(req), writerOf(req), id, body, viewerOf(res)),
     );
     res.json({ data });
   },

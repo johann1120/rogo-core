@@ -1,5 +1,5 @@
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RepositoryFunctionalAreas } from '../../../work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
 
 export async function productCode(
@@ -7,8 +7,9 @@ export async function productCode(
   maps: RepositoryFunctionalAreas,
   customerId: string,
   productId: string,
+  viewer: Viewer,
 ) {
-  const places = currentPlaces('work.edit');
+  const places = viewer.restrictedTo('work.edit');
   const products = await org.products(customerId, places);
   const product = products.find((row) => row.id === productId);
   if (!product) return [];

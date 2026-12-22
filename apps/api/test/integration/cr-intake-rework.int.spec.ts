@@ -24,7 +24,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { getWorkItemsInFlight } from '../../src/work-tracking/core/ports/WorkItemsInFlight.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -56,7 +56,7 @@ type Entry = Proposal['changeRequests'][number];
 const byText = (a: string, b: string): number => a.localeCompare(b);
 
 async function workItemFor(id: string) {
-  const workItem = await getWorkItemReader().get(customerId, id);
+  const workItem = await getWorkItemReader().get(customerId, id, EVERYONE);
   if (workItem === null) throw new Error('no work item');
   return workItem;
 }
@@ -210,16 +210,20 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
     const c3 = (await seedChangeRequest(h, { title: 'Credit notes for refunds' })).id;
     const c4 = (await seedChangeRequest(h, { title: 'Refund audit trail', status: 'design' })).id;
     for (const id of [c3, c4]) {
-      await links.link(epic.id, {
-        changeRequestId: id,
-        repositoryId,
-        covers: [{ id: 'DW3', text: 'No refund twice' }],
-        after: [],
-        source: MANUAL_SOURCE,
-      });
+      await links.link(
+        epic.id,
+        {
+          changeRequestId: id,
+          repositoryId,
+          covers: [{ id: 'DW3', text: 'No refund twice' }],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
     }
     const summaries = new Map(
-      (await h.changeRequestGateway.summaries([c1, c2, c3, c4])).map((s) => [s.id, s]),
+      (await h.changeRequestGateway.summaries([c1, c2, c3, c4], EVERYONE)).map((s) => [s.id, s]),
     );
     const of = (id: string) => {
       const summary = summaries.get(id);
@@ -442,7 +446,10 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
 
       // 2. The new ones, created in the order their after implies: the later one after the other.
       const links = new Map(
-        (await getWorkItemChangeRequests().ofWorkItem(epic.id)).map((l) => [l.changeRequestId, l]),
+        (await getWorkItemChangeRequests().ofWorkItem(epic.id, EVERYONE)).map((l) => [
+          l.changeRequestId,
+          l,
+        ]),
       );
       expect(links.get(early)?.after).toEqual([kept.id]);
       expect(links.get(late)?.after).toEqual([early]);
@@ -478,7 +485,7 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
       expect(links.get(kept.id)?.covers.map((line) => line.id)).toEqual(
         entryOf(await reworkProposal(ids, { restate: kept, drop: dropped }), 'C2').covers,
       );
-      const inFlight = await getWorkItemsInFlight().links([c1.id, kept.id, c4.id]);
+      const inFlight = await getWorkItemsInFlight().links([c1.id, kept.id, c4.id], EVERYONE);
       expect(inFlight.get(kept.id)).toMatchObject({ planVersion: 2, planMoved: [] });
       expect((await detail(id)).changeRequests.map((c) => [c.key, c.changeRequestId])).toEqual(
         expect.arrayContaining([
@@ -563,7 +570,7 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
         `cr-intake:${id}:C3`,
         `cr-intake:${id}:C4`,
       ]);
-      const inFlight = await getWorkItemsInFlight().links([kept.id]);
+      const inFlight = await getWorkItemsInFlight().links([kept.id], EVERYONE);
       expect(inFlight.get(kept.id)?.planVersion).toBe(2);
       expect((await detail(id)).intake.status).toBe('approved');
     });
@@ -599,7 +606,7 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
       const by = await request(h.app).get(`/api/cr-intake/by-change-request/${restatedCr.id}`);
       expect(by.status, JSON.stringify(by.body)).toBe(200);
       expect(by.body.data).toMatchObject({ id, purpose: 'rework' });
-      const links = await getWorkItemsInFlight().links([restatedCr.id]);
+      const links = await getWorkItemsInFlight().links([restatedCr.id], EVERYONE);
       expect(links.get(restatedCr.id)?.planVersion).toBe(2);
     });
 
@@ -631,14 +638,14 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
         status: 'draft',
         startedBy: null,
       });
-      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id);
+      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id, EVERYONE);
       expect(links.find((l) => l.changeRequestId === restatedCr.id)?.after).toEqual([]);
       expect(
         (await detail(id)).changeRequests.find((c) => c.changeRequestId === restatedCr.id),
       ).toMatchObject({ key: 'C2', startedAt: null });
       // It waits under the plan it was restated in: nothing moved for it.
       expect(
-        (await getWorkItemsInFlight().links([restatedCr.id])).get(restatedCr.id),
+        (await getWorkItemsInFlight().links([restatedCr.id], EVERYONE)).get(restatedCr.id),
       ).toMatchObject({ planVersion: 2, planMoved: [] });
       expect(h.store.startedWorkflows.size).toBe(1);
       expect((await getChangeRequestService().findById(c1.id))?.status).toBe('design');
@@ -692,7 +699,7 @@ describe('/api/cr-intake — reworking an Epic’s plan (stage 4, 9b)', () => {
       ]);
       const c1 = made.find((m) => m.key === 'C1')?.changeRequestId;
       const c2 = made.find((m) => m.key === 'C2')?.changeRequestId;
-      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id);
+      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id, EVERYONE);
       expect(links.find((l) => l.changeRequestId === c1)?.after).toEqual([c2]);
       expect(links.find((l) => l.changeRequestId === c2)?.after).toEqual([]);
       // Listed in the proposal's order all the same.

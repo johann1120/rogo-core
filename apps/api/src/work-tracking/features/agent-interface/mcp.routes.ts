@@ -15,6 +15,7 @@ import {
   getToolset,
   registerToolset,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { systemTools } from '../../../platform/features/mcp/catalog-tool.js';
 import {
   type OperationsSystem,
   operationsSystemOf,
@@ -23,6 +24,7 @@ import {
   statelessServer,
 } from '../../../platform/features/mcp/stateless-server.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { UnknownCustomerError } from '../../core/agent-interface/reads.js';
 import { httpErrorOf } from '../work-items/http-errors.js';
@@ -54,7 +56,7 @@ workAgentInterfaceRouter.post('/mcp', allowsSystems({ operations: true }), async
   const server = statelessServer<OperationsSystem>({
     name: 'rogo-work',
     system: operationsSystemOf(req, 'The work tracking agent interface'),
-    tools: toolset.tools,
+    tools: systemTools(toolset.tools, viewerOf(res)),
     errorOf: toolset.errorOf,
     failedEvent: 'work_agent_interface.failed',
   });

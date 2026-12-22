@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Attachments } from '../ports/Attachments.port.js';
 import type { RecordedAuthor, RecordedAuthors } from '../ports/RecordedAuthors.port.js';
 import type {
@@ -59,49 +60,61 @@ function rowOf(
 export class WorkItemRequestReads implements RequestReads {
   constructor(private readonly deps: Deps) {}
 
-  private async changes(found: readonly CompletedWorkItem[]): Promise<Changes> {
-    const links = await this.deps.store().linksOf(found.map(({ item }) => item.id));
+  private async changes(found: readonly CompletedWorkItem[], viewer: Viewer): Promise<Changes> {
+    const links = await this.deps.store().linksOf(
+      found.map(({ item }) => item.id),
+      viewer,
+    );
     const ordered = links.toSorted((a, b) => a.position - b.position);
     return (workItemId) =>
       ordered.filter((link) => link.workItemId === workItemId).map((link) => link.changeRequestId);
   }
 
-  private async rows(found: readonly CompletedWorkItem[], me: string | null) {
+  private async rows(found: readonly CompletedWorkItem[], me: string | null, viewer: Viewer) {
     const author = await this.deps.authors().resolve(
       found.map(({ item }) => recordedCreator(item.createdBy)),
       me,
     );
-    const changes = await this.changes(found);
+    const changes = await this.changes(found, viewer);
     return found.flatMap((entry) => rowOf(entry, author, changes) ?? []);
   }
 
-  async current(scope: RequestScope, completedSince: Date): Promise<RequestRow[]> {
+  async current(scope: RequestScope, completedSince: Date, viewer: Viewer): Promise<RequestRow[]> {
     if (scope.projectIds.length === 0) return [];
-    const found = await this.deps.store().listCurrent(scope.customerId, {
-      projectIds: scope.projectIds,
-      kinds: SITE_WORK_KINDS,
-      completedSince,
-    });
-    return this.rows(found, scope.me);
+    const found = await this.deps.store().listCurrent(
+      scope.customerId,
+      {
+        projectIds: scope.projectIds,
+        kinds: SITE_WORK_KINDS,
+        completedSince,
+      },
+      viewer,
+    );
+    return this.rows(found, scope.me, viewer);
   }
 
   async completedBefore(
     scope: RequestScope,
     before: RequestCursor,
     limit: number,
+    viewer: Viewer,
   ): Promise<RequestRow[]> {
     if (scope.projectIds.length === 0) return [];
-    const found = await this.deps.store().listCompletedBefore(scope.customerId, {
-      projectIds: scope.projectIds,
-      kinds: SITE_WORK_KINDS,
-      before: { completedAt: new Date(before.completedAt), id: before.id },
-      limit,
-    });
-    return this.rows(found, scope.me);
+    const found = await this.deps.store().listCompletedBefore(
+      scope.customerId,
+      {
+        projectIds: scope.projectIds,
+        kinds: SITE_WORK_KINDS,
+        before: { completedAt: new Date(before.completedAt), id: before.id },
+        limit,
+      },
+      viewer,
+    );
+    return this.rows(found, scope.me, viewer);
   }
 
-  async one(scope: RequestScope, id: string): Promise<RequestDetail | null> {
-    const found = await this.deps.store().findCompleted(scope.customerId, id);
+  async one(scope: RequestScope, id: string, viewer: Viewer): Promise<RequestDetail | null> {
+    const found = await this.deps.store().findCompleted(scope.customerId, id, viewer);
     if (!found?.item.projectIds.some((project) => scope.projectIds.includes(project))) return null;
     const [notes, files] = await Promise.all([
       this.deps.notes().ofWorkItem(scope.customerId, id),
@@ -113,7 +126,7 @@ export class WorkItemRequestReads implements RequestReads {
         [recordedCreator(found.item.createdBy), ...notes.map((note) => note.createdBy)],
         scope.me,
       );
-    const row = rowOf(found, author, await this.changes([found]));
+    const row = rowOf(found, author, await this.changes([found], viewer));
     if (row === null) return null;
     return {
       ...row,

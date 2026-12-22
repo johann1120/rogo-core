@@ -17,9 +17,9 @@ import {
   actTool as sharedActTool,
   registerActToolExecutors as sharedRegisterActToolExecutors,
 } from '../../../platform/features/agent-interface/act-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { hasFullAskAccess } from '../../../shared/core/domain/ask-access.js';
-
 import {
   type PolicyFacts,
   type PolicyToolName,
@@ -80,7 +80,7 @@ export interface ReadOrActTool {
   readonly description: string;
   // The act, its approval executor registered with the other act tools'.
   readonly act: ActTool;
-  run(caller: ToolCaller, args: never): Promise<ReadOrActResult>;
+  run(caller: ToolCaller, args: never, viewer: Viewer): Promise<ReadOrActResult>;
 }
 
 export interface ReadOrActDefinition<S extends ZodObject> {
@@ -88,7 +88,7 @@ export interface ReadOrActDefinition<S extends ZodObject> {
   readonly description: string;
   readonly input: S;
   // The read, for any caller; nothing is sent.
-  read(caller: ToolCaller, args: z.infer<S>): Promise<unknown>;
+  read(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<unknown>;
   // The act, as an act tool declares it (its name and input are this tool's).
   readonly act: Omit<ActToolDefinition<S>, 'name' | 'description' | 'input'>;
 }
@@ -102,21 +102,25 @@ export function readOrActTool<S extends ZodObject>(
     description: definition.description,
     input: definition.input,
   });
-  const run = async (caller: ToolCaller, args: z.infer<S>): Promise<ReadOrActResult> => {
+  const run = async (
+    caller: ToolCaller,
+    args: z.infer<S>,
+    viewer: Viewer,
+  ): Promise<ReadOrActResult> => {
     const mode = (args as { mode?: unknown }).mode === 'act' ? 'act' : 'read';
     const verdict = policyOf(definition.name, { cr: null, mode });
     if (verdict.decision === 'alone') {
       return {
         status: 'read',
         policy: verdict.reason,
-        result: await definition.read(caller, args),
+        result: await definition.read(caller, args, viewer),
       };
     }
     if (hasFullAskAccess(caller)) {
-      return act.catalog.perform(caller, args) as Promise<ReadOrActResult>;
+      return act.catalog.perform(caller, args, viewer) as Promise<ReadOrActResult>;
     }
-    if (caller.kind === 'system') return act.run(caller, args as never);
-    const filed = await act.catalog.request(caller, args);
+    if (caller.kind === 'system') return act.run(caller, args as never, viewer);
+    const filed = await act.catalog.request(caller, args, viewer);
     return {
       status: 'needs_approval',
       requestId: filed.requestId,
@@ -129,6 +133,6 @@ export function readOrActTool<S extends ZodObject>(
     name: definition.name,
     description: definition.description,
     act,
-    run: (caller, args) => run(caller, args),
+    run: (caller, args, viewer: Viewer) => run(caller, args, viewer),
   };
 }

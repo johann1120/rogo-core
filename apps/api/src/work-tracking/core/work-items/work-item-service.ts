@@ -1,4 +1,4 @@
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkItemCreateOperation } from './create-receipts.js';
 // Adding, changing and deleting work items: the rules, then the checks against
 // org data and the code map, then the store
@@ -41,11 +41,17 @@ export interface WorkItemView {
   epics: WorkItemRefRow[] | null;
 }
 
-export async function getWorkItem(customerId: string, id: string): Promise<WorkItemView> {
-  const workItem = await getWorkItemStore().findById(customerId, id);
+export async function getWorkItem(
+  customerId: string,
+  id: string,
+  viewer: Viewer,
+): Promise<WorkItemView> {
+  const workItem = await getWorkItemStore().findById(customerId, id, viewer);
   if (workItem === null) throw new WorkItemNotFoundError(id);
   const epics =
-    workItem.kind === 'initiative' ? await getWorkItemStore().epicsOf(customerId, id) : null;
+    workItem.kind === 'initiative'
+      ? await getWorkItemStore().epicsOf(customerId, id, viewer)
+      : null;
   return { workItem, epics };
 }
 
@@ -54,6 +60,7 @@ export async function getWorkItem(customerId: string, id: string): Promise<WorkI
 export async function createWorkItem(
   input: WorkItemInput,
   by: Actor | null,
+  viewer: Viewer,
   operation?: WorkItemCreateOperation,
   beforeSignal?: (id: string) => Promise<void>,
 ): Promise<WorkItem> {
@@ -61,7 +68,7 @@ export async function createWorkItem(
     const replay = await getWorkItemStore().replayCreate(input.customerId, operation);
     if (replay !== null) return replay;
   }
-  const problems = await createProblems(input);
+  const problems = await createProblems(input, viewer);
   if (problems.length > 0) throw new WorkItemProblemsError(problems);
   const created = await getWorkItemStore().create(input, by, attachmentPlanOf(input), operation);
   logWorkItem(
@@ -78,11 +85,14 @@ export async function createWorkItem(
 // What a create would refuse, without writing: the rules, then the checks against org data and
 // the code map. A proposal's accept asks it before it writes the accept
 // (_plans/cr-retro/bots-work-items-messaging-routines.md, 1.3).
-export async function createProblems(input: WorkItemInput): Promise<WorkItemProblem[]> {
+export async function createProblems(
+  input: WorkItemInput,
+  viewer: Viewer,
+): Promise<WorkItemProblem[]> {
   return [
     ...validateWorkItem(input, kindRules(input.kind)),
-    ...(await clientProblems(input)),
-    ...(await linkProblems(input, null)),
+    ...(await clientProblems(input, viewer)),
+    ...(await linkProblems(input, null, viewer)),
   ];
 }
 
@@ -90,9 +100,10 @@ export async function updateWorkItem(
   id: string,
   input: WorkItemInput,
   expectedUpdatedAt: Date,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<WorkItem> {
-  const current = await getWorkItemStore().findById(input.customerId, id);
+  const current = await getWorkItemStore().findById(input.customerId, id, viewer);
   if (current === null) throw new WorkItemNotFoundError(id);
   const fixed: WorkItemProblem[] = [];
   if (input.kind !== current.kind) {
@@ -104,7 +115,7 @@ export async function updateWorkItem(
   const problems = [
     ...fixed,
     ...validateWorkItem(input, kindRules(current.kind), id),
-    ...(fixed.length > 0 ? [] : await linkProblems(input, current)),
+    ...(fixed.length > 0 ? [] : await linkProblems(input, current, viewer)),
   ];
   if (problems.length > 0) throw new WorkItemProblemsError(problems);
   const updated = await getWorkItemStore().update(
@@ -125,14 +136,15 @@ export async function setWorkItemStatus(
   id: string,
   change: WorkItemStatusChange,
   expectedUpdatedAt: Date,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<WorkItem> {
-  const current = await getWorkItemStore().findById(customerId, id);
+  const current = await getWorkItemStore().findById(customerId, id, viewer);
   if (current === null) throw new WorkItemNotFoundError(id);
   const problems = [
     ...validateStatus(change, kindRules(current.kind), id),
     ...(change.duplicateOfId !== null && change.duplicateOfId !== current.duplicateOfId
-      ? await duplicateProblems(customerId, change.duplicateOfId)
+      ? await duplicateProblems(customerId, change.duplicateOfId, viewer)
       : []),
   ];
   if (problems.length > 0) throw new WorkItemProblemsError(problems);
@@ -146,17 +158,21 @@ export async function setWorkItemStatus(
 // A work item with change requests is not deleted: it is canceled instead,
 // which keeps its record (stage 2, chunk 4d). A link whose CR no longer
 // exists does not count, and goes with it.
-export async function deleteWorkItem(customerId: string, id: string): Promise<void> {
+export async function deleteWorkItem(
+  customerId: string,
+  id: string,
+  viewer: Viewer,
+): Promise<void> {
   const store = getWorkItemStore();
-  if ((await store.findById(customerId, id)) === null) throw new WorkItemNotFoundError(id);
-  const { live, dangling } = await liveChangeRequests(await store.linksOf([id]));
+  if ((await store.findById(customerId, id, viewer)) === null) throw new WorkItemNotFoundError(id);
+  const { live, dangling } = await liveChangeRequests(await store.linksOf([id], viewer), viewer);
   if (live.length > 0) throw new HasChangeRequestsError(live);
   try {
-    await store.delete(customerId, id, dangling);
+    await store.delete(customerId, id, viewer, dangling);
   } catch (error) {
     // A CR linked between the read and the delete.
     if (error instanceof WorkItemHasLinksError) {
-      throw new HasChangeRequestsError(await summariesOf(error.changeRequestIds));
+      throw new HasChangeRequestsError(await summariesOf(error.changeRequestIds, viewer));
     }
     throw error;
   }
@@ -174,8 +190,8 @@ function changedFields(current: WorkItem, input: WorkItemInput): string[] {
 
 // The client is the customer's. Checked on create only: an update may not
 // change either (`updateWorkItem` refuses it).
-async function clientProblems(input: WorkItemInput): Promise<WorkItemProblem[]> {
-  const customers = await getOrgDirectory().customers(input.clientId, currentPlaces());
+async function clientProblems(input: WorkItemInput, viewer: Viewer): Promise<WorkItemProblem[]> {
+  const customers = await getOrgDirectory().customers(input.clientId, viewer.restrictedTo());
   return customers.some((customer) => customer.id === input.customerId)
     ? []
     : [{ field: 'customerId', message: "The customer is not one of the client's." }];
@@ -186,18 +202,19 @@ async function clientProblems(input: WorkItemInput): Promise<WorkItemProblem[]> 
 async function linkProblems(
   input: WorkItemInput,
   current: WorkItem | null,
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
   const initiativeId = 'initiativeId' in input ? (input.initiativeId ?? null) : null;
   const hadInitiative = current !== null && 'initiativeId' in current ? current.initiativeId : null;
   const duplicateOfId = input.duplicateOfId ?? null;
   return [
-    ...(await projectProblems(input, current)),
-    ...(await areaProblems(input, current)),
+    ...(await projectProblems(input, current, viewer)),
+    ...(await areaProblems(input, current, viewer)),
     ...(initiativeId !== null && initiativeId !== hadInitiative
-      ? await initiativeProblems(input.customerId, initiativeId)
+      ? await initiativeProblems(input.customerId, initiativeId, viewer)
       : []),
     ...(duplicateOfId !== null && duplicateOfId !== (current?.duplicateOfId ?? null)
-      ? await duplicateProblems(input.customerId, duplicateOfId)
+      ? await duplicateProblems(input.customerId, duplicateOfId, viewer)
       : []),
   ];
 }
@@ -206,11 +223,12 @@ async function linkProblems(
 async function projectProblems(
   input: WorkItemInput,
   current: WorkItem | null,
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
   const had = new Set(current?.projectIds);
   const added = input.projectIds.filter((projectId) => !had.has(projectId));
   if (added.length === 0) return [];
-  const products = await getOrgDirectory().products(input.customerId, currentPlaces());
+  const products = await getOrgDirectory().products(input.customerId, viewer.restrictedTo());
   const customerProjects = new Set(products.flatMap((p) => p.projects.map((pr) => pr.id)));
   const foreign = added.filter((projectId) => !customerProjects.has(projectId));
   if (foreign.length === 0) return [];
@@ -233,13 +251,17 @@ async function projectProblems(
 async function areaProblems(
   input: WorkItemInput,
   current: WorkItem | null,
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
   const had = new Set((current?.functionalAreas ?? []).map((area) => areaKey(area)));
   const added = input.functionalAreas
     .map((area, index) => ({ area, index }))
     .filter(({ area }) => !had.has(areaKey(area)));
   if (added.length === 0) return [];
-  const repositories = await getOrgDirectory().repositories(input.projectIds, currentPlaces());
+  const repositories = await getOrgDirectory().repositories(
+    input.projectIds,
+    viewer.restrictedTo(),
+  );
   const catalog = await getFunctionalAreaCatalog().functionalAreas(
     repositories.map((repository) => repository.id),
   );
@@ -260,8 +282,9 @@ async function areaProblems(
 async function initiativeProblems(
   customerId: string,
   initiativeId: string,
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
-  const initiative = await getWorkItemStore().findById(customerId, initiativeId);
+  const initiative = await getWorkItemStore().findById(customerId, initiativeId, viewer);
   return initiative?.kind === 'initiative'
     ? []
     : [{ field: 'initiativeId', message: 'Pick an Initiative of this customer.' }];
@@ -270,8 +293,9 @@ async function initiativeProblems(
 async function duplicateProblems(
   customerId: string,
   duplicateOfId: string,
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
-  const survivor = await getWorkItemStore().findById(customerId, duplicateOfId);
+  const survivor = await getWorkItemStore().findById(customerId, duplicateOfId, viewer);
   return survivor === null
     ? [{ field: 'duplicateOfId', message: 'Pick a work item of this customer.' }]
     : [];

@@ -16,6 +16,7 @@ import { getProductWorkService } from '../../src/product/core/work/ProductWorkSe
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 const { clientId, customerId, productId, projectId } = TEST_IDS;
@@ -262,35 +263,38 @@ describe('site conversation acts: a conversation file', () => {
     const ada = await f.person('ada@example.com', 'requester');
     const repository = await f.repository(f.siblingProjectId);
     f.h.intake.checkouts.addRepository(repository, 'Second');
-    const grouped = await getProductWorkService().create({
-      customerId,
-      productId,
-      projectId,
-      areaIds: [],
-      opId: randomUUID(),
-      by: { kind: 'person', sub: siteSubject(f.site.id, ada.id) },
-      draft: {
-        kind: 'request',
-        status: 'todo',
+    const grouped = await getProductWorkService().create(
+      {
         customerId,
-        clientId,
-        projectIds: [projectId],
-        title: 'Export invoices',
-        description: 'Export invoices monthly',
-        functionalAreas: [],
-      },
-      keepAttachmentIds: [],
-      parts: [
-        { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
-        {
-          projectId: f.siblingProjectId,
-          title: 'Show invoices',
-          text: 'Display',
+        productId,
+        projectId,
+        areaIds: [],
+        opId: randomUUID(),
+        by: { kind: 'person', sub: siteSubject(f.site.id, ada.id) },
+        draft: {
+          kind: 'request',
+          status: 'todo',
+          customerId,
+          clientId,
+          projectIds: [projectId],
+          title: 'Export invoices',
+          description: 'Export invoices monthly',
           functionalAreas: [],
-          after: [projectId],
         },
-      ],
-    });
+        keepAttachmentIds: [],
+        parts: [
+          { projectId, title: 'Collect invoices', text: 'Collect', functionalAreas: [], after: [] },
+          {
+            projectId: f.siblingProjectId,
+            title: 'Show invoices',
+            text: 'Display',
+            functionalAreas: [],
+            after: [projectId],
+          },
+        ],
+      },
+      EVERYONE,
+    );
     const area = await f.area('Payments', { repositoryId: await f.repository(projectId) });
     const id = await current(f, ada.headers);
     const file = await sentFile(f, ada, id);

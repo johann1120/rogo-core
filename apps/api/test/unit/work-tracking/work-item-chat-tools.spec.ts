@@ -9,10 +9,6 @@ import { randomUUID } from 'node:crypto';
 
 import { type WorkItemInput, workItemInputSchema } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type {
-  SessionToolContext,
-  SessionToolDefinition,
-} from '../../../src/agent-execution/core/ports/session-tools.js';
 import {
   registerWorkSignal,
   resetWorkSignal,
@@ -33,6 +29,7 @@ import {
 import { FakeModelUses } from '../../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { FakeOrgDirectory } from '../../../src/shared/core/ports/__fakes__/FakeOrgDirectory.js';
 import { FakeWorkSignal } from '../../../src/shared/core/ports/__fakes__/FakeWorkSignal.js';
+import type { ChatTargetTool } from '../../../src/work-tracking/core/ports/ChatTargets.port.js';
 import {
   registerWorkItemReader,
   resetWorkItemReader,
@@ -55,6 +52,7 @@ import {
 } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemReaderService } from '../../../src/work-tracking/core/work-items/work-item-reader.js';
 import { createWorkItem } from '../../../src/work-tracking/core/work-items/work-item-service.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CLIENT = randomUUID();
 const CUSTOMER = randomUUID();
@@ -93,14 +91,6 @@ class RecordingCatalog implements IFunctionalAreaCatalog {
 
 type Values = Record<string, string | string[] | null>;
 
-const toolCtx: SessionToolContext = {
-  callId: 'call-1',
-  emitEvent: () => {
-    // a read emits nothing
-  },
-  awaitOwnerAnswer: () => Promise.reject(new Error('no owner here')),
-};
-
 function request(overrides: Record<string, unknown>): WorkItemInput {
   return workItemInputSchema.parse({
     clientId: CLIENT,
@@ -116,24 +106,27 @@ function request(overrides: Record<string, unknown>): WorkItemInput {
 
 // What the chat mounts for the draft as `state` has it.
 function mounts(state: Values) {
-  return workItemRepositoriesOf({
-    ref: { customerId: CUSTOMER, formId: 'new-bug' },
-    customerId: CUSTOMER,
-    state,
-    descriptor: null,
-  });
+  return workItemRepositoriesOf(
+    {
+      ref: { customerId: CUSTOMER, formId: 'new-bug' },
+      customerId: CUSTOMER,
+      state,
+      descriptor: null,
+    },
+    EVERYONE,
+  );
 }
 
 describe('the work item chat tools', () => {
   let model: FakeModelCompletion;
   let catalog: RecordingCatalog;
   let state: Values;
-  let tools: SessionToolDefinition[];
+  let tools: ChatTargetTool[];
 
   const call = (name: string, input: Record<string, unknown> = {}) => {
     const tool = tools.find((t) => t.name === name);
     if (tool === undefined) throw new Error(`no tool ${name}`);
-    return tool.handler(input, toolCtx);
+    return tool.handler(input, EVERYONE);
   };
 
   beforeEach(() => {
@@ -215,10 +208,11 @@ describe('the work item chat tools', () => {
 
   describe('similar_work', () => {
     it("asks over the stored customer's open work, from the draft as it is when called", async () => {
-      const mine = await createWorkItem(request({ title: 'SSO redirect fails' }), null);
+      const mine = await createWorkItem(request({ title: 'SSO redirect fails' }), null, EVERYONE);
       await createWorkItem(
         request({ customerId: OTHER, title: 'Ledgerly SSO broken', projectIds: [OTHER_PROJECT] }),
         null,
+        EVERYONE,
       );
       model.reply(
         JSON.stringify({
@@ -247,8 +241,12 @@ describe('the work item chat tools', () => {
     });
 
     it('leaves out the stored work item the draft is', async () => {
-      const self = await createWorkItem(request({ title: 'Login loops after SSO' }), null);
-      await createWorkItem(request({ title: 'Another one' }), null);
+      const self = await createWorkItem(
+        request({ title: 'Login loops after SSO' }),
+        null,
+        EVERYONE,
+      );
+      await createWorkItem(request({ title: 'Another one' }), null, EVERYONE);
       state = { ...state, workItemId: self.id };
       model.reply(JSON.stringify({ items: [] }));
       await call('similar_work');
@@ -258,7 +256,7 @@ describe('the work item chat tools', () => {
     });
 
     it('asks nothing while the draft says too little', async () => {
-      await createWorkItem(request({ title: 'SSO redirect fails' }), null);
+      await createWorkItem(request({ title: 'SSO redirect fails' }), null, EVERYONE);
       state = { ...state, kind: null };
       await expect(call('similar_work')).resolves.toEqual({
         suggestions: [],
@@ -272,11 +270,12 @@ describe('the work item chat tools', () => {
 
   describe('work_items_search', () => {
     it("finds the stored customer's work items only, at most the limit", async () => {
-      const one = await createWorkItem(request({ title: 'SSO redirect fails' }), null);
-      const two = await createWorkItem(request({ title: 'SSO logout' }), null);
+      const one = await createWorkItem(request({ title: 'SSO redirect fails' }), null, EVERYONE);
+      const two = await createWorkItem(request({ title: 'SSO logout' }), null, EVERYONE);
       await createWorkItem(
         request({ customerId: OTHER, title: 'SSO for Ledgerly', projectIds: [OTHER_PROJECT] }),
         null,
+        EVERYONE,
       );
       const found = (await call('work_items_search', { q: 'SSO' })) as {
         workItems: { workItem: string; title: string }[];

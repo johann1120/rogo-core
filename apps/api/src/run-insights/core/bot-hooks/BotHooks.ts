@@ -14,6 +14,7 @@ import type { Logger } from 'pino';
 
 import type { WorkflowEvent } from '../../../change-requests/core/domain/workflow.js';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { shortDigest } from '../../../shared/core/domain/content-digest.js';
 import type { SecretBox } from '../../../shared/core/domain/secrets.js';
 import {
@@ -34,6 +35,8 @@ import {
 import type { BotHookStore } from './ports/BotHookStore.port.js';
 import type { PastEvents } from './ports/PastEvents.port.js';
 import { newHookSecret } from './secrets.js';
+
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
 
 export type HookRefusal = 'NOT_FOUND' | 'SYSTEM_INACTIVE' | 'BUILT_IN' | 'BAD_URL';
 
@@ -134,7 +137,7 @@ export class BotHooks {
     data: Record<string, unknown>,
   ): Promise<Target | null> {
     if (changeRequestId !== null) {
-      const [summary] = await this.deps.crs.summaries([changeRequestId]);
+      const [summary] = await this.deps.crs.summaries([changeRequestId], ROGO);
       if (summary !== undefined) {
         const customerId = await this.deps.customerOfRepository(summary.repositoryId);
         return customerId === null

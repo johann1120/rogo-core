@@ -7,6 +7,7 @@ import { registerApprovalExecutor } from '../../../platform/core/agent-approvals
 import type { CatalogTool } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
 import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { getPlanFilingService } from '../../core/work/PlanFilingService.js';
 import { productReply } from '../product/http-errors.js';
@@ -19,8 +20,8 @@ const DESCRIPTION =
 
 type Args = ReturnType<typeof inputs.plan_file.parse>;
 
-const summaryOf = (args: Args) =>
-  productReply(() => getPlanFilingService().filingSummary(args.customerId, args.checkId));
+const summaryOf = (args: Args, viewer: Viewer) =>
+  productReply(() => getPlanFilingService().filingSummary(args.customerId, args.checkId, viewer));
 
 function words(facts: Record<string, unknown> | undefined, args: Args): string {
   const fact = new Map(Object.entries(facts ?? {}));
@@ -40,20 +41,22 @@ function words(facts: Record<string, unknown> | undefined, args: Args): string {
   return `File plan ${title}: ${count('workItems', 'work item', 'work items')}, ${count('newProductAreas', 'new product area', 'new product areas')}${added}, ${count('dependencies', 'dependency', 'dependencies')}.`;
 }
 
-const run = (caller: ToolCaller, args: Args) =>
-  productReply(() => getPlanFilingService().file(args.customerId, args.checkId, personOf(caller)));
+const run = (caller: ToolCaller, args: Args, viewer: Viewer) =>
+  productReply(() =>
+    getPlanFilingService().file(args.customerId, args.checkId, personOf(caller), viewer),
+  );
 
 export function planActs(): { tool: CatalogTool; register: () => void }[] {
   const handle = personCardAct({
     name: NAME,
     input: inputs.plan_file,
     run,
-    subjectOf: async (_caller, args) => {
-      const summary = await summaryOf(args);
+    subjectOf: async (_caller, args, viewer: Viewer) => {
+      const summary = await summaryOf(args, viewer);
       return { kind: 'project', id: summary.projectId };
     },
-    gather: async (_caller, args) => {
-      const summary = await summaryOf(args);
+    gather: async (_caller, args, viewer: Viewer) => {
+      const summary = await summaryOf(args, viewer);
       return {
         checkId: summary.checkId,
         title: summary.title,

@@ -9,11 +9,14 @@ import { z } from 'zod';
 import type { SessionToolDefinition } from '../../../agent-execution/core/ports/session-tools.js';
 import { ToolCallRefusedError } from '../../../agent-execution/core/ports/session-tools.js';
 import type { ChangeRequestSummary } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkItemSummary } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import type { OpenTargets } from '../../../work-tracking/core/ports/WorkItemsInFlight.port.js';
 import { customerScopeOf } from '../run-analysis/domain/asker.js';
 import type { ContextToolSet, ContextToolsInput } from '../run-analysis/kinds/context-tools.js';
 import { getImprovementReads, type ImprovementReads } from './reads.js';
+
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
 
 export const CONTEXT_TOOL_NAMES = [
   'open_work',
@@ -78,11 +81,15 @@ function workItemRow(item: OpenTargets | WorkItemSummary) {
 
 // A customer's open work items matching `q`.
 async function searchOpen(reads: ImprovementReads, customerId: string, q: string) {
-  const found = await reads.workItems.list(customerId, {
-    statuses: OPEN_STATUSES,
-    q,
-    limit: OPEN_WORK_LIMIT,
-  });
+  const found = await reads.workItems.list(
+    customerId,
+    {
+      statuses: OPEN_STATUSES,
+      q,
+      limit: OPEN_WORK_LIMIT,
+    },
+    ROGO,
+  );
   return found;
 }
 
@@ -107,7 +114,7 @@ function buildTools(reads: ImprovementReads, input: ContextToolsInput): SessionT
       async (args) => {
         const customerId = String(args['customerId']);
         scope.customer(customerId);
-        const open = await reads.inFlight.openTargets(customerId);
+        const open = await reads.inFlight.openTargets(customerId, ROGO);
         const targets = new Map(open.map((o) => [o.workItemId, o.targets]));
         const q = typeof args['q'] === 'string' ? args['q'] : undefined;
         const listed = q === undefined ? open : await searchOpen(reads, customerId, q);
@@ -132,8 +139,8 @@ function buildTools(reads: ImprovementReads, input: ContextToolsInput): SessionT
         for (const repositoryId of repositoryIds) await scope.repository(repositoryId);
         const text = String(args['text']);
         const [like, matching] = await Promise.all([
-          reads.crs.similar({ repositoryIds, text, limit: CRS_LIMIT }),
-          reads.crs.search({ repositoryIds, q: text, limit: CRS_LIMIT }),
+          reads.crs.similar({ repositoryIds, text, limit: CRS_LIMIT }, ROGO),
+          reads.crs.search({ repositoryIds, q: text, limit: CRS_LIMIT }, ROGO),
         ]);
         const byId = new Map<string, ChangeRequestSummary>();
         for (const cr of [...like, ...matching]) {

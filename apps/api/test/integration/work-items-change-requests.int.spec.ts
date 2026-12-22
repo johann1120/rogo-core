@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
 import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -146,20 +146,28 @@ describe('/api/work-items — change requests', () => {
     const b = await seedChangeRequest(h, { status: 'draft' });
     const port = getWorkItemChangeRequests();
     const source = { feature: 'cr-intake', id: randomUUID() };
-    await port.link(epic.id, {
-      changeRequestId: a.id,
-      repositoryId,
-      covers: [{ id: 'DW1', text: 'A' }],
-      after: [],
-      source,
-    });
-    await port.link(epic.id, {
-      changeRequestId: b.id,
-      repositoryId,
-      covers: [{ id: 'DW2', text: 'B' }],
-      after: [a.id],
-      source,
-    });
+    await port.link(
+      epic.id,
+      {
+        changeRequestId: a.id,
+        repositoryId,
+        covers: [{ id: 'DW1', text: 'A' }],
+        after: [],
+        source,
+      },
+      EVERYONE,
+    );
+    await port.link(
+      epic.id,
+      {
+        changeRequestId: b.id,
+        repositoryId,
+        covers: [{ id: 'DW2', text: 'B' }],
+        after: [a.id],
+        source,
+      },
+      EVERYONE,
+    );
     await port.recordPlan(
       epic.id,
       {
@@ -207,21 +215,29 @@ describe('/api/work-items — change requests', () => {
     const c = await seedChangeRequest(h, { status: 'draft' });
     const port = getWorkItemChangeRequests();
     for (const id of [a.id, b.id]) {
-      await port.link(epic.id, {
-        changeRequestId: id,
+      await port.link(
+        epic.id,
+        {
+          changeRequestId: id,
+          repositoryId,
+          covers: [],
+          after: [],
+          source: { feature: 'manual', id: null },
+        },
+        EVERYONE,
+      );
+    }
+    await port.link(
+      request_.id,
+      {
+        changeRequestId: c.id,
         repositoryId,
         covers: [],
         after: [],
         source: { feature: 'manual', id: null },
-      });
-    }
-    await port.link(request_.id, {
-      changeRequestId: c.id,
-      repositoryId,
-      covers: [],
-      after: [],
-      source: { feature: 'manual', id: null },
-    });
+      },
+      EVERYONE,
+    );
     const summaries = vi.spyOn(h.changeRequestGateway, 'summaries');
     const res = await request(h.app).get(`/api/work-items?customerId=${customerId}`);
     expect(res.status).toBe(200);
@@ -321,13 +337,17 @@ describe('/api/work-items — change requests', () => {
     const b = await seedChangeRequest(h);
     const source = { feature: 'cr-intake', id: randomUUID() };
     const port = getWorkItemChangeRequests();
-    await port.link(epic.id, {
-      changeRequestId: a.id,
-      repositoryId,
-      covers: [],
-      after: [],
-      source,
-    });
+    await port.link(
+      epic.id,
+      {
+        changeRequestId: a.id,
+        repositoryId,
+        covers: [],
+        after: [],
+        source,
+      },
+      EVERYONE,
+    );
     await port.recordPlan(
       epic.id,
       { goals: ['G'], waves: [{ changeRequests: [a.id], why: 'W' }] },
@@ -352,13 +372,17 @@ describe('/api/work-items — change requests', () => {
     const epic = await create({ kind: 'epic' });
     const byIntake = await seedChangeRequest(h);
     const byHand = await seedChangeRequest(h);
-    await getWorkItemChangeRequests().link(epic.id, {
-      changeRequestId: byIntake.id,
-      repositoryId,
-      covers: [],
-      after: [],
-      source: { feature: 'cr-intake', id: randomUUID() },
-    });
+    await getWorkItemChangeRequests().link(
+      epic.id,
+      {
+        changeRequestId: byIntake.id,
+        repositoryId,
+        covers: [],
+        after: [],
+        source: { feature: 'cr-intake', id: randomUUID() },
+      },
+      EVERYONE,
+    );
     await link(epic.id, {
       changeRequestId: byHand.id,
       after: [],
@@ -406,13 +430,17 @@ describe('/api/work-items — change requests', () => {
     const b = await seedChangeRequest(h, { status: 'implementation' });
     const port = getWorkItemChangeRequests();
     for (const id of [a.id, b.id]) {
-      await port.link(epic.id, {
-        changeRequestId: id,
-        repositoryId,
-        covers: [],
-        after: [],
-        source: { feature: 'manual', id: null },
-      });
+      await port.link(
+        epic.id,
+        {
+          changeRequestId: id,
+          repositoryId,
+          covers: [],
+          after: [],
+          source: { feature: 'manual', id: null },
+        },
+        EVERYONE,
+      );
     }
     expect((await view(epic.id)).body.data.readyToClose).toBe(false);
     await setCrFixtureStatus(h.store, b.id, 'cancelled');

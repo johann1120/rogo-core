@@ -3,6 +3,7 @@
 import type { PlanGrid, PlanOverride, PlanWorkItem } from '@rogo/api-schemas';
 import type { AuditEventInput } from '@rogo/audit-events';
 import { z } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { WorkItemOrders } from '../../../work-tracking/core/ports/WorkItemOrders.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
@@ -90,6 +91,7 @@ export class PlanFiler {
   private async admit(
     check: CurrentPlanCheckRecord,
     earlier: readonly PlanFilingRecord[],
+    viewer: Viewer,
   ): Promise<void> {
     if (check.errors.length > 0)
       throw new ProductError(
@@ -97,7 +99,7 @@ export class PlanFiler {
         `The check has ${String(check.errors.length)} error(s): fix the plan and check it again before filing.`,
         { errors: check.errors },
       );
-    const context = await this.deps.context.read(check.customerId, check.repositoryId);
+    const context = await this.deps.context.read(check.customerId, check.repositoryId, viewer);
     if (context.digest !== check.contextDigest)
       throw new ProductError(
         'STALE',
@@ -112,7 +114,7 @@ export class PlanFiler {
       );
     const open: string[] = [];
     for (const id of new Set(earlier.flatMap((row) => earlierWork(row)))) {
-      const item = await this.deps.workItems.get(check.customerId, id);
+      const item = await this.deps.workItems.get(check.customerId, id, viewer);
       if (item !== null && OPEN.has(item.status)) open.push(item.displayNumber);
     }
     if (open.length > 0)
@@ -122,9 +124,14 @@ export class PlanFiler {
         { open },
       );
   }
-  async file(customerId: string, checkId: string, by: string): Promise<PlanFileResult> {
+  async file(
+    customerId: string,
+    checkId: string,
+    by: string,
+    viewer: Viewer,
+  ): Promise<PlanFileResult> {
     let check = await this.checkOf(customerId, checkId);
-    await this.deps.context.requireScope(customerId, check.repositoryId);
+    await this.deps.context.requireScope(customerId, check.repositoryId, viewer);
     const unfinished = await this.deps.filings.unfinished(customerId);
     const legacy = unfinished.filter((row) => row.formatVersion === 1);
     if (legacy.length > 0)
@@ -136,11 +143,12 @@ export class PlanFiler {
     const all = await this.deps.filings.ofPlan(customerId, check.repositoryId, check.planPath);
     const mine = all.find((row) => row.digest === check.digest);
     if (mine?.formatVersion === 2 && mine.status === 'filed' && mine.filed !== null)
-      return this.resultOf(mine, mine.filed, true);
+      return this.resultOf(mine, mine.filed, true, viewer);
     if (mine === undefined)
       await this.admit(
         check,
         all.filter((row) => row.digest !== check.digest),
+        viewer,
       );
     const { filing } = await this.deps.filings.reserve({
       customerId,
@@ -151,15 +159,15 @@ export class PlanFiler {
       by,
     });
     if (filing.status === 'filed' && filing.filed !== null)
-      return this.resultOf(filing, filing.filed, true);
+      return this.resultOf(filing, filing.filed, true, viewer);
     if (filing.checkId !== check.id) check = await this.checkOf(customerId, filing.checkId);
-    const filed = await this.write(check, filing.by);
+    const filed = await this.write(check, filing.by, viewer);
     const { filing: done, completed } = await this.deps.filings.complete(
       customerId,
       filing.id,
       filed,
     );
-    if (!completed && done.filed !== null) return this.resultOf(done, done.filed, true);
+    if (!completed && done.filed !== null) return this.resultOf(done, done.filed, true, viewer);
     this.deps.audit({
       type: 'plan.filed',
       subject: {},
@@ -177,16 +185,17 @@ export class PlanFiler {
         by: filing.by,
       },
     });
-    return this.resultOf(done, filed, false);
+    return this.resultOf(done, filed, false, viewer);
   }
   private async resultOf(
     filing: CurrentPlanFilingRecord,
     filed: PlanFiled,
     again: boolean,
+    viewer: Viewer,
   ): Promise<PlanFileResult> {
     const workItems = await Promise.all(
       filed.workItems.map(async (row) => {
-        const item = await this.deps.workItems.get(filing.customerId, row.workItemId);
+        const item = await this.deps.workItems.get(filing.customerId, row.workItemId, viewer);
         return { ...row, displayNumber: item?.displayNumber ?? null };
       }),
     );
@@ -202,8 +211,12 @@ export class PlanFiler {
       next: NEXT,
     };
   }
-  private async write(check: CurrentPlanCheckRecord, by: string): Promise<PlanFiled> {
-    const context = await this.deps.context.read(check.customerId, check.repositoryId);
+  private async write(
+    check: CurrentPlanCheckRecord,
+    by: string,
+    viewer: Viewer,
+  ): Promise<PlanFiled> {
+    const context = await this.deps.context.read(check.customerId, check.repositoryId, viewer);
     if (
       context.clientId !== check.scope.clientId ||
       context.product.id !== check.scope.productId ||
@@ -213,7 +226,7 @@ export class PlanFiler {
         'PLAN_CHANGED',
         'The execution scope moved after this check. Reconcile the original filing before continuing.',
       );
-    const areas = await this.writeAreas(check, check.scope.productId, by);
+    const areas = await this.writeAreas(check, check.scope.productId, by, viewer);
     const areaOf = new Map(areas.map((row) => [row.ref, row.areaId]));
     const scope = {
       customerId: check.customerId,
@@ -242,16 +255,19 @@ export class PlanFiler {
           errors: built.problems,
         });
       const areaIds = item.productAreaRefs.map((ref) => areaOf.get(ref) ?? ref);
-      const created = await this.deps.work().createAndLink({
-        customerId: check.customerId,
-        productId: context.product.id,
-        projectId: context.project.id,
-        areaIds,
-        opId: opOf(check, item.ref),
-        draft: built.input,
-        keepAttachmentIds: [],
-        by: { kind: 'person', sub: by },
-      });
+      const created = await this.deps.work().createAndLink(
+        {
+          customerId: check.customerId,
+          productId: context.product.id,
+          projectId: context.project.id,
+          areaIds,
+          opId: opOf(check, item.ref),
+          draft: built.input,
+          keepAttachmentIds: [],
+          by: { kind: 'person', sub: by },
+        },
+        viewer,
+      );
       workItems.push({ ref: item.ref, workItemId: created.id });
     }
     const itemOf = new Map(workItems.map((row) => [row.ref, row.workItemId]));
@@ -264,7 +280,7 @@ export class PlanFiler {
       const note = edge.why === '' ? null : edge.why;
       await this.deps
         .orders()
-        .put(check.customerId, later, earlier, note, { kind: 'person', sub: by });
+        .put(check.customerId, later, earlier, note, { kind: 'person', sub: by }, viewer);
       dependencies.push({ later, earlier, note });
     }
     return { formatVersion: 2, areas, workItems, dependencies };
@@ -273,6 +289,7 @@ export class PlanFiler {
     check: CurrentPlanCheckRecord,
     productId: string,
     by: string,
+    viewer: Viewer,
   ): Promise<PlanFiled['areas']> {
     const existing = check.grid.areas.flatMap((area) =>
       area.areaId === null ? [] : [{ ref: area.ref, areaId: area.areaId, created: false }],
@@ -317,16 +334,19 @@ export class PlanFiler {
         .filter((text) => text !== '')
         .join('\n\n');
       if (body !== '')
-        await this.deps.descriptions().write({
-          customerId: check.customerId,
-          opId: opOf(check, area.ref, 'description'),
-          by,
-          subject: { kind: 'area', id: created.id },
-          body,
-          baseRevision: 0,
-          source: 'person',
-          sourceNoteIds: [],
-        });
+        await this.deps.descriptions().write(
+          {
+            customerId: check.customerId,
+            opId: opOf(check, area.ref, 'description'),
+            by,
+            subject: { kind: 'area', id: created.id },
+            body,
+            baseRevision: 0,
+            source: 'person',
+            sourceNoteIds: [],
+          },
+          viewer,
+        );
     }
     return check.grid.areas.map((area) => {
       const result = results.get(area.ref);

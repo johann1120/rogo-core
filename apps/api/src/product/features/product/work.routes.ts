@@ -2,6 +2,7 @@ import { productWorkAreaSetBodySchema, productWorkCreateBodySchema } from '@rogo
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getProductWorkService } from '../../core/work/ProductWorkService.js';
 import { productReply } from './http-errors.js';
 import { person } from './request.js';
@@ -16,7 +17,9 @@ productWorkRouter.post(
     const input = productWorkCreateBodySchema.parse(req.body);
     const { id: productId } = productParams.parse(req.params);
     res.status(201).json({
-      data: await productReply(() => getProductWorkService().create({ ...input, productId, by })),
+      data: await productReply(() =>
+        getProductWorkService().create({ ...input, productId, by }, viewerOf(res)),
+      ),
     });
   },
 );
@@ -28,7 +31,9 @@ productWorkRouter.put(
       input = productWorkAreaSetBodySchema.parse(req.body);
     const workItemId = z.uuid().parse(req.params['workItemId']);
     res.json({
-      data: await productReply(() => getProductWorkService().move({ ...input, workItemId, by })),
+      data: await productReply(() =>
+        getProductWorkService().move({ ...input, workItemId, by }, viewerOf(res)),
+      ),
     });
   },
 );
@@ -42,7 +47,12 @@ productWorkRouter.post(
       { id } = productParams.parse(req.params);
     res.json({
       data: await productReply(() =>
-        getProductWorkService().attachmentChoices(input.customerId, id, input.areaIds),
+        getProductWorkService().attachmentChoices(
+          input.customerId,
+          id,
+          input.areaIds,
+          viewerOf(res),
+        ),
       ),
     });
   },

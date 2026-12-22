@@ -13,6 +13,7 @@ import { person } from '../../src/shared/core/domain/actor.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { createWorkItem } from '../../src/work-tracking/core/work-items/work-item-service.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 const { customerId, clientId, productId, projectId } = TEST_IDS;
@@ -42,6 +43,7 @@ async function work(title: string, customer: string, project: string) {
       functionalAreas: [],
     }),
     person('auth0|operator'),
+    EVERYONE,
   );
 }
 

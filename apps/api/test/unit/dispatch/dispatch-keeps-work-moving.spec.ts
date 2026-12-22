@@ -40,6 +40,7 @@ import {
   type Rig,
 } from '../../_helpers/dispatch.js';
 import { attachImpactWorker, type ImpactWorkerFixture } from '../../_helpers/impact-worker.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 // A rig whose pass calls `next_to_run` (through its already-locked entry point, as the root wires
 // it), with the control's every signal recorded.
@@ -74,7 +75,7 @@ async function rigWith(
     ...(options.notifyStall !== undefined && { notifyStall: options.notifyStall }),
   });
   holder.service = new NextToRunService({
-    facts: (customerId) => rig.service.factsAndHeld(customerId),
+    facts: (customerId) => rig.service.factsAndHeld(customerId, EVERYONE),
     store: rig.store,
     history,
     control,

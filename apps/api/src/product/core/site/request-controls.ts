@@ -3,6 +3,7 @@ import {
   IntakeActionError,
   type IntakeActions,
 } from '../../../change-requests/core/ports/IntakeActions.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedAuthors } from '../../../work-tracking/core/ports/RecordedAuthors.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import type { IFeatureLinkStore } from '../ports/FeatureLinkStore.port.js';
@@ -46,7 +47,7 @@ export interface RequestControlsDeps {
   readonly holds: RequestHolds;
   readonly authors: () => RecordedAuthors;
   readonly receipts: IProductReceipts;
-  readonly withdraw: (input: WithdrawInput) => Promise<void>;
+  readonly withdraw: (input: WithdrawInput, viewer: Viewer) => Promise<void>;
   readonly now?: () => Date;
 }
 
@@ -112,16 +113,21 @@ function stale(error: unknown): boolean {
 export class RequestControls {
   constructor(private readonly deps: RequestControlsDeps) {}
 
-  async facts(place: RequestControlPlace, requestId: string): Promise<RequestFacts | null> {
+  async facts(
+    place: RequestControlPlace,
+    requestId: string,
+    viewer: Viewer,
+  ): Promise<RequestFacts | null> {
     const index = await new ProductRequests(this.deps.links).membership(
       place.customerId,
       place.productId,
+      viewer,
     );
     const root = index.root(requestId);
     const links = index.members(root);
     if (links.length === 0) return null;
     const members = await Promise.all(
-      links.map((link) => this.member(place.customerId, link.workItemId)),
+      links.map((link) => this.member(place.customerId, link.workItemId, viewer)),
     );
     if (members.includes(null)) return null;
     const hold = await this.deps.holds.of(place.customerId, root);
@@ -132,8 +138,12 @@ export class RequestControls {
     };
   }
 
-  async of(place: RequestControlPlace, requestId: string): Promise<SiteRequestControls | null> {
-    const facts = await this.facts(place, requestId);
+  async of(
+    place: RequestControlPlace,
+    requestId: string,
+    viewer: Viewer,
+  ): Promise<SiteRequestControls | null> {
+    const facts = await this.facts(place, requestId, viewer);
     return facts === null ? null : this.present(facts);
   }
 
@@ -153,6 +163,7 @@ export class RequestControls {
     requestId: string,
     name: SiteControlName,
     body: ControlBody,
+    viewer: Viewer,
   ): Promise<SiteControlResult> {
     const { customerId } = place;
     const opId = siteOpId(writer, body.opId);
@@ -166,11 +177,15 @@ export class RequestControls {
     const { receipts } = this.deps;
     if ((await receipts.get(customerId, opId)) !== null) {
       const answer = (await receipts.remember(receipt, null)) as { done: string[] };
-      return { act: name, done: answer.done, controls: await this.current(place, requestId) };
+      return {
+        act: name,
+        done: answer.done,
+        controls: await this.current(place, requestId, viewer),
+      };
     }
     const intent = { ...receipt, opId: `${opId}:intent` };
     const resuming = (await receipts.get(customerId, intent.opId)) !== null;
-    const facts = await this.facts(place, requestId);
+    const facts = await this.facts(place, requestId, viewer);
     if (facts === null) throw new ControlRefused('not_found');
     if (!resuming) {
       if (controlsVersion(facts) !== body.version) throw new ControlRefused('stale_version');
@@ -179,23 +194,29 @@ export class RequestControls {
         throw new ControlRefused('not_offered', offer.reason);
     }
     await receipts.remember(intent, true);
-    const performed = await this.perform({ place, facts, name, by, opId, resuming });
+    const performed = await this.perform({ place, facts, name, by, opId, resuming }, viewer);
     if (performed.refused !== null && performed.done.length === 0)
       throw new ControlRefused('not_offered', performed.refused);
     if (performed.refused === null) await receipts.remember(receipt, { done: performed.done });
-    return { act: name, done: performed.done, controls: await this.current(place, requestId) };
+    return {
+      act: name,
+      done: performed.done,
+      controls: await this.current(place, requestId, viewer),
+    };
   }
 
-  private async current(place: RequestControlPlace, requestId: string) {
-    const controls = await this.of(place, requestId);
+  private async current(place: RequestControlPlace, requestId: string, viewer: Viewer) {
+    const controls = await this.of(place, requestId, viewer);
     if (controls === null) throw new ControlRefused('not_found');
     return controls;
   }
 
-  private perform(act: Act): Promise<Performed> {
+  private perform(act: Act, viewer: Viewer): Promise<Performed> {
     switch (act.name) {
       case 'start': {
-        return this.eachMember(act, memberStart, (member, stage) => this.start(act, member, stage));
+        return this.eachMember(act, memberStart, (member, stage) =>
+          this.start(act, member, stage, viewer),
+        );
       }
       case 'release': {
         return this.eachMember(act, memberRelease, (_member, stage) =>
@@ -205,7 +226,7 @@ export class RequestControls {
         );
       }
       case 'cancel': {
-        return this.cancel(act);
+        return this.cancel(act, viewer);
       }
       case 'hold': {
         return this.hold(act);
@@ -244,7 +265,12 @@ export class RequestControls {
     return { done, refused: null };
   }
 
-  private start(act: Act, member: MemberFacts, stage: MemberStage): Promise<ChangeActOutcome> {
+  private start(
+    act: Act,
+    member: MemberFacts,
+    stage: MemberStage,
+    viewer: Viewer,
+  ): Promise<ChangeActOutcome> {
     const { customerId } = act.place;
     switch (stage.kind) {
       case 'no_intake': {
@@ -258,7 +284,7 @@ export class RequestControls {
         );
       }
       case 'drafts': {
-        return inOrder(stage.drafts, (id) => this.deps.changes.start(id, act.by));
+        return inOrder(stage.drafts, (id) => this.deps.changes.start(id, act.by, viewer));
       }
       default: {
         return Promise.resolve(DONE);
@@ -266,7 +292,7 @@ export class RequestControls {
     }
   }
 
-  private async cancel(act: Act): Promise<Performed> {
+  private async cancel(act: Act, viewer: Viewer): Promise<Performed> {
     const performed = await this.eachMember(act, memberCancel, async (member, stage) => {
       const drafts = member.changes
         .filter((change) => change.lifecycle === 'draft')
@@ -278,25 +304,28 @@ export class RequestControls {
           stage.changes.map((change) => change.id),
           (id) => this.deps.changes.cancel(id, act.by),
         );
-      return this.withdraw(act, member.workItemId);
+      return this.withdraw(act, member.workItemId, viewer);
     });
     if (performed.refused === null && act.facts.hold !== null) await this.lift(act);
     return performed;
   }
 
-  private async withdraw(act: Act, workItemId: string): Promise<ChangeActOutcome> {
+  private async withdraw(act: Act, workItemId: string, viewer: Viewer): Promise<ChangeActOutcome> {
     const { customerId, productId } = act.place;
-    const item = await this.deps.reader().get(customerId, workItemId);
+    const item = await this.deps.reader().get(customerId, workItemId, viewer);
     if (item === null || item.status === 'canceled') return DONE;
     try {
-      await this.deps.withdraw({
-        customerId,
-        productId,
-        targets: [{ id: workItemId, updatedAt: item.updatedAt }],
-        by: act.by,
-        resuming: act.resuming,
-        endedDelivery: true,
-      });
+      await this.deps.withdraw(
+        {
+          customerId,
+          productId,
+          targets: [{ id: workItemId, updatedAt: item.updatedAt }],
+          by: act.by,
+          resuming: act.resuming,
+          endedDelivery: true,
+        },
+        viewer,
+      );
       return DONE;
     } catch (error) {
       if (stale(error)) return { done: false, reason: NOT_NOW };
@@ -358,11 +387,15 @@ export class RequestControls {
       .map((member) => member.workItemId);
   }
 
-  private async member(customerId: string, workItemId: string): Promise<MemberFacts | null> {
+  private async member(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<MemberFacts | null> {
     const [item, intake, changes] = await Promise.all([
-      this.deps.reader().get(customerId, workItemId),
+      this.deps.reader().get(customerId, workItemId, viewer),
       this.deps.intake().latestFor(customerId, workItemId),
-      this.deps.changes.ofWorkItem(customerId, workItemId),
+      this.deps.changes.ofWorkItem(customerId, workItemId, viewer),
     ]);
     if (item === null) return null;
     return {

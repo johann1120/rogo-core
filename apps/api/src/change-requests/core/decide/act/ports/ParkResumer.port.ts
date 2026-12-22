@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../../../shared/core/domain/access-scope.js';
 // The Resume an answer may send on its own (_plans/jev/jev-pilots-implementation.md 7.2): the same
 // `resume` signal the control route sends, with the same checks in front of it — the change
 // request exists, has started and is not closed, and its workflow can act — and the same
@@ -14,7 +15,7 @@ export type ResumeSent =
 
 export interface IParkResumer {
   // A refusal by the checks resolves `{ sent: false }`; a failure to send rejects.
-  resume(changeRequestId: string, by: string): Promise<ResumeSent>;
+  resume(changeRequestId: string, by: string, viewer: Viewer): Promise<ResumeSent>;
 }
 
 let _impl: IParkResumer | undefined;

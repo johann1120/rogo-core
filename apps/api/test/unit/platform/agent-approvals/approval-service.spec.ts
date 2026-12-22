@@ -26,6 +26,7 @@ import {
   ApprovalExecutorRegistry,
   assertFactsUnchanged,
 } from '../../../../src/platform/core/agent-approvals/executors.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const MINUTE = 60_000;
 const SYSTEM = 'system-ops';
@@ -147,7 +148,7 @@ describe('ApprovalService', () => {
 
   it('request → approve runs the stored call once and records it', async () => {
     const { request } = await service.request(call());
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.changed).toBe(true);
     expect(decision.request).toMatchObject({
       status: 'approved',
@@ -159,7 +160,7 @@ describe('ApprovalService', () => {
     expect([...subject.redos.keys()]).toEqual([decision.request.executionId]);
 
     // Approving or rejecting it again is a no-op that returns the outcome.
-    const again = await service.approve(request.id, 'person-2');
+    const again = await service.approve(request.id, 'person-2', EVERYONE);
     expect(again).toMatchObject({ changed: false, request: { status: 'approved' } });
     const rejected = await service.reject(request.id, 'person-2');
     expect(rejected).toMatchObject({ changed: false, request: { status: 'approved' } });
@@ -168,7 +169,7 @@ describe('ApprovalService', () => {
 
   it('the view is the wire shape, with the tool in words', async () => {
     const { request } = await service.request(call());
-    const { request: approved } = await service.approve(request.id, PERSON);
+    const { request: approved } = await service.approve(request.id, PERSON, EVERYONE);
     const view = approvalRequestWireSchema.parse(service.view(approved));
     expect(view).toMatchObject({
       id: request.id,
@@ -216,7 +217,7 @@ describe('ApprovalService', () => {
       changed: true,
       request: { status: 'rejected', decidedBy: PERSON },
     });
-    const approve = await service.approve(request.id, PERSON);
+    const approve = await service.approve(request.id, PERSON, EVERYONE);
     expect(approve).toMatchObject({ changed: false, request: { status: 'rejected' } });
     expect(subject.runs).toBe(0);
   });
@@ -231,12 +232,12 @@ describe('ApprovalService', () => {
       changed: true,
       request: { status: 'withdrawn', decidedBy: SYSTEM },
     });
-    expect(await service.approve(request.id, PERSON)).toMatchObject({ changed: false });
+    expect(await service.approve(request.id, PERSON, EVERYONE)).toMatchObject({ changed: false });
     expect(subject.runs).toBe(0);
 
     // An approved request is not withdrawn.
     const next = await service.request(call({ args: { step: 'x' } }));
-    await service.approve(next.request.id, PERSON);
+    await service.approve(next.request.id, PERSON, EVERYONE);
     expect(await service.withdraw(next.request.id, SYSTEM)).toMatchObject({
       changed: false,
       request: { status: 'approved' },
@@ -344,7 +345,7 @@ describe('ApprovalService', () => {
   });
 
   it('an unknown request is not found', async () => {
-    await expect(service.approve(randomUUID(), PERSON)).rejects.toBeInstanceOf(
+    await expect(service.approve(randomUUID(), PERSON, EVERYONE)).rejects.toBeInstanceOf(
       ApprovalNotFoundError,
     );
   });
@@ -356,7 +357,7 @@ describe('ApprovalService', () => {
     expect(await service.sweep()).toEqual({ expired: 1, recovered: 0 });
     expect((await service.get(request.id))?.status).toBe('expired');
     expect((await service.get(live.request.id))?.status).toBe('pending');
-    expect(await service.approve(request.id, PERSON)).toMatchObject({
+    expect(await service.approve(request.id, PERSON, EVERYONE)).toMatchObject({
       changed: false,
       request: { status: 'expired' },
     });
@@ -366,7 +367,7 @@ describe('ApprovalService', () => {
   it('approve vs. expiry: a request past its time that the sweep has not reached expires on approve', async () => {
     const { request } = await service.request(call());
     clock += 60 * MINUTE;
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision).toMatchObject({ changed: false, request: { status: 'expired' } });
     expect(subject.runs).toBe(0);
   });
@@ -376,7 +377,7 @@ describe('ApprovalService', () => {
     clock += 60 * MINUTE - 1;
     const sweeper = makeService('api-2');
     const [approved] = await Promise.all([
-      service.approve(request.id, PERSON),
+      service.approve(request.id, PERSON, EVERYONE),
       (async () => {
         clock += 1;
         await sweeper.expireDue();
@@ -391,9 +392,9 @@ describe('ApprovalService', () => {
   it('two concurrent approves: the call runs once, both see the outcome', async () => {
     const { request } = await service.request(call());
     const decisions = await Promise.all([
-      service.approve(request.id, PERSON),
-      service.approve(request.id, 'person-2'),
-      service.approve(request.id, 'person-3'),
+      service.approve(request.id, PERSON, EVERYONE),
+      service.approve(request.id, 'person-2', EVERYONE),
+      service.approve(request.id, 'person-3', EVERYONE),
     ]);
     expect(decisions.filter((decision) => decision.changed)).toHaveLength(1);
     expect(subject.runs).toBe(1);
@@ -405,7 +406,7 @@ describe('ApprovalService', () => {
   it('approve vs. reject: one outcome', async () => {
     const { request } = await service.request(call());
     const [approved, rejected] = await Promise.all([
-      service.approve(request.id, PERSON),
+      service.approve(request.id, PERSON, EVERYONE),
       service.reject(request.id, 'person-2'),
     ]);
     expect([approved, rejected].filter((decision) => decision.changed)).toHaveLength(1);
@@ -418,7 +419,7 @@ describe('ApprovalService', () => {
     const { request } = await service.request(call());
     // The gate re-parked on the next cycle: still a valid redo target, but not the one asked for.
     subject.gate = { step: 'plan_review', cycle: 2 };
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.changed).toBe(true);
     expect(decision.request.status).toBe('failed');
     expect(decision.request.result).toMatchObject({
@@ -432,7 +433,7 @@ describe('ApprovalService', () => {
   it('a crash after the side effect and before the result is recorded is recovered once', async () => {
     const { request } = await service.request(call());
     store.crashOnFinish = true;
-    await expect(service.approve(request.id, PERSON)).rejects.toThrow('process died');
+    await expect(service.approve(request.id, PERSON, EVERYONE)).rejects.toThrow('process died');
     store.crashOnFinish = false;
     const claimed = await service.get(request.id);
     expect(claimed?.status).toBe('claimed');
@@ -476,7 +477,7 @@ describe('ApprovalService', () => {
   it('a call that throws after its effect is recorded approved, from effectOf', async () => {
     const { request } = await service.request(call());
     subject.throwAfterEffect = true;
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.request).toMatchObject({ status: 'approved', result: { code: 'done' } });
     expect(subject.redos.size).toBe(1);
   });
@@ -484,7 +485,7 @@ describe('ApprovalService', () => {
   it('a call that throws before any effect is failed, with no effect recorded', async () => {
     const { request } = await service.request(call());
     subject.throwBeforeEffect = new Error('temporal unavailable');
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.request.status).toBe('failed');
     expect(decision.request.result).toEqual({ code: 'failed', message: 'temporal unavailable' });
   });
@@ -494,7 +495,7 @@ describe('ApprovalService', () => {
     subject.throwBeforeEffect = new ApprovalExecutionError('the redo was filed but not signalled', {
       redoRequestId: 'r-1',
     });
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.request).toMatchObject({
       status: 'failed',
       result: {
@@ -509,7 +510,7 @@ describe('ApprovalService', () => {
     const { request } = await service.request(call());
     subject.throwBeforeEffect = new Error('boom');
     subject.effectCheckThrows = true;
-    const decision = await service.approve(request.id, PERSON);
+    const decision = await service.approve(request.id, PERSON, EVERYONE);
     expect(decision.request.status).toBe('claimed');
     subject.effectCheckThrows = false;
     clock += 6 * MINUTE;
@@ -557,8 +558,8 @@ describe('ApprovalService', () => {
         told.push({ id: request.id, status: request.status });
       });
       const approved = (await service.request(call())).request;
-      await service.approve(approved.id, PERSON);
-      await service.approve(approved.id, PERSON);
+      await service.approve(approved.id, PERSON, EVERYONE);
+      await service.approve(approved.id, PERSON, EVERYONE);
       const rejected = (await service.request(call({ args: { step: 'other' } }))).request;
       await service.reject(rejected.id, PERSON);
       await service.reject(rejected.id, PERSON);
@@ -587,7 +588,7 @@ describe('ApprovalService', () => {
         throw new Error('listener down');
       });
       const { request } = await service.request(call());
-      const decision = await service.approve(request.id, PERSON);
+      const decision = await service.approve(request.id, PERSON, EVERYONE);
       expect(decision.request.status).toBe('approved');
     });
 
@@ -600,7 +601,7 @@ describe('ApprovalService', () => {
 
     it('awaitDecision answers a request already decided at once, and the request as it stands at its cap', async () => {
       const decided = (await service.request(call())).request;
-      await service.approve(decided.id, PERSON);
+      await service.approve(decided.id, PERSON, EVERYONE);
       expect(await service.awaitDecision(decided.id, { maxMs: 60_000 })).toMatchObject({
         status: 'approved',
       });

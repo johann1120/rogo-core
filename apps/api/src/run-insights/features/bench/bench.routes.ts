@@ -30,7 +30,7 @@ import { type Router as ExpressRouter, type RequestHandler, Router } from 'expre
 import type { z } from 'zod';
 import {
   decisionFor,
-  readGrants,
+  getGrants,
   recordDecision,
 } from '../../../organization/core/ports/Grants.port.js';
 import { actorMiddleware, actorOf } from '../../../platform/features/middleware/actor.js';
@@ -71,7 +71,8 @@ export function benchAccess(auth: RequestHandler, token: string | undefined): Re
         next(forbidden('a bench run is started by its token or a person'));
         return;
       }
-      readGrants(actor.sub)
+      getGrants()
+        .read(actor.sub)
         .then((view) => decisionFor(view, permission, 'everything'))
         .then(
           (allowed) => {

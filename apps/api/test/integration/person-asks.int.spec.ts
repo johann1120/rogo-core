@@ -46,7 +46,7 @@ import type { PersonViaConversation } from '../../src/shared/core/domain/actor.j
 import { getEventPublisher } from '../../src/shared/core/ports/EventPublisher.port.js';
 import { getWorkflowEngine } from '../../src/shared/core/ports/WorkflowEngine.port.js';
 import { TestPersonAsks } from '../_helpers/store-asks.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const ANN = { 'x-test-user': 'ann' };
@@ -384,10 +384,14 @@ describe('answer_ask', () => {
 
   it('files a card; approved, the answers are the approver’s and the ticket resolves `answered`', async () => {
     const { askId, ticketId } = await asked();
-    const filed = await TICKET_TOOLS.answer_ask.catalog.request(ANN_VIA, args());
+    const filed = await TICKET_TOOLS.answer_ask.catalog.request(ANN_VIA, args(), EVERYONE);
     expect(filed.status).toBe('needs_approval');
     expect(ticketOf(ticketId)?.status).toBe('pending');
-    const { request: approved } = await getApprovalService().approve(filed.requestId, 'ann');
+    const { request: approved } = await getApprovalService().approve(
+      filed.requestId,
+      'ann',
+      EVERYONE,
+    );
     expect(approved.status, JSON.stringify(approved.result)).toBe('approved');
     expect(await store.get(askId)).toMatchObject({ answers: ANSWERS, answeredBy: 'ann' });
     expect(ticketOf(ticketId)).toMatchObject({ status: 'resolved', outcome: 'answered' });
@@ -397,7 +401,7 @@ describe('answer_ask', () => {
   it('a wrong answer is refused at once, listing the ask’s items; nothing filed or stored', async () => {
     const { askId } = await asked();
     await expect(
-      TICKET_TOOLS.answer_ask.catalog.request(ANN_VIA, args([ANSWERS[0]])),
+      TICKET_TOOLS.answer_ask.catalog.request(ANN_VIA, args([ANSWERS[0]]), EVERYONE),
     ).rejects.toMatchObject({
       code: 'INVALID_ANSWERS',
       message: expect.stringContaining('t1 (task): Rotate the staging key'),
@@ -411,6 +415,7 @@ describe('answer_ask', () => {
       TICKET_TOOLS.answer_ask.catalog.request(
         { kind: 'system', systemId: 'ops', name: 'Ops', customerId: null },
         args(),
+        EVERYONE,
       ),
     ).rejects.toMatchObject({ code: 'PERSON_ONLY' });
   });

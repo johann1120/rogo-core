@@ -40,6 +40,7 @@ import {
   REPO_B,
   wiId,
 } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 // payments ⊃ refunds ⊃ chargebacks, payments ⊃ payouts; ledger beside it; shared cuts across with
 // config under it; `returns` was split into refunds and payouts (`formerly`).
@@ -570,6 +571,7 @@ describe('actOn and pauseOn — what the Dispatcher does about the hold', () => 
       dispatchFacts({ trees: TREES, changeRequests: [second, first] }),
       null,
       deps(),
+      EVERYONE,
     );
     expect(outcomes.map((o) => [o.kind, o.changeRequestId, o.outcome])).toEqual([
       ['start', crId(1), 'done'],
@@ -582,11 +584,13 @@ describe('actOn and pauseOn — what the Dispatcher does about the hold', () => 
     const second = dcr(2, { declared: ['refunds'], readySince: '2026-09-29T08:00:00.000Z' });
     const facts = dispatchFacts({ trees: TREES, changeRequests: [first, second] });
     startLinked.mockImplementationOnce((id) => Promise.reject(new AlreadyStartedError(id)));
-    expect((await actOn(facts, null, deps())).map((o) => [o.changeRequestId, o.outcome])).toEqual([
-      [crId(1), 'refused'],
-    ]);
+    expect(
+      (await actOn(facts, null, deps(), EVERYONE)).map((o) => [o.changeRequestId, o.outcome]),
+    ).toEqual([[crId(1), 'refused']]);
     startLinked.mockImplementationOnce(() => Promise.reject(new Error('Temporal is down')));
-    expect((await actOn(facts, null, deps())).map((o) => [o.changeRequestId, o.outcome])).toEqual([
+    expect(
+      (await actOn(facts, null, deps(), EVERYONE)).map((o) => [o.changeRequestId, o.outcome]),
+    ).toEqual([
       [crId(1), 'failed'],
       [crId(2), 'done'],
     ]);
@@ -601,13 +605,13 @@ describe('actOn and pauseOn — what the Dispatcher does about the hold', () => 
       crId(1),
       crId(2),
     ]);
-    expect(await actOn(blocked, null, deps())).toEqual([]);
+    expect(await actOn(blocked, null, deps(), EVERYONE)).toEqual([]);
     // One lets it run beside it: the other still holds it.
     const halfway = {
       ...blocked,
       permissions: [permission(1, 3, ['refunds'], ['payments'], ['refunds'])],
     };
-    expect(await actOn(halfway, null, deps())).toEqual([]);
+    expect(await actOn(halfway, null, deps(), EVERYONE)).toEqual([]);
     const both = {
       ...blocked,
       permissions: [
@@ -615,7 +619,9 @@ describe('actOn and pauseOn — what the Dispatcher does about the hold', () => 
         permission(2, 3, ['refunds'], [], ['refunds']),
       ],
     };
-    expect((await actOn(both, null, deps())).map((o) => o.changeRequestId)).toEqual([crId(3)]);
+    expect((await actOn(both, null, deps(), EVERYONE)).map((o) => o.changeRequestId)).toEqual([
+      crId(3),
+    ]);
   });
 
   it('a completed predecessor whose merge is not seen still holds the draft after it', async () => {
@@ -627,10 +633,12 @@ describe('actOn and pauseOn — what the Dispatcher does about the hold', () => 
       unmerged: [predecessor],
     });
     expect(mayStartAlone(after, waiting)).toBe(false);
-    expect(await actOn(waiting, null, deps())).toEqual([]);
+    expect(await actOn(waiting, null, deps(), EVERYONE)).toEqual([]);
     // Its merge seen, it is no longer started work: the draft starts.
     const released = dispatchFacts({ trees: TREES, changeRequests: [after] });
-    expect((await actOn(released, null, deps())).map((o) => o.changeRequestId)).toEqual([crId(2)]);
+    expect((await actOn(released, null, deps(), EVERYONE)).map((o) => o.changeRequestId)).toEqual([
+      crId(2),
+    ]);
   });
 
   it('pauses the later-started of two that came to overlap, records it, and resumes only its own once the other is not started work', async () => {

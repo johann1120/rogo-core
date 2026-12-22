@@ -15,6 +15,7 @@ import { getPipelineView } from '../../src/change-requests/core/ports/PipelineVi
 import { createCrState } from '../../src/change-requests/core/state/index.js';
 import { getWorkflowEngine } from '../../src/shared/core/ports/WorkflowEngine.port.js';
 import { placeFixtureAttempts } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 let harness: TestHarness;
@@ -258,7 +259,7 @@ describe('projection-backed current readers', () => {
       prUrl: 'https://example.com/wrong-pr',
       updatedAt: new Date('2026-10-22T00:00:00Z'),
     });
-    const [summary] = await harness.changeRequestGateway.summaries([f.cr.id]);
+    const [summary] = await harness.changeRequestGateway.summaries([f.cr.id], EVERYONE);
     expect(summary).toMatchObject({
       status: 'blocked',
       prUrl: 'https://example.com/actual-pr',
@@ -276,10 +277,10 @@ describe('projection-backed current readers', () => {
       next.seq += 1;
       next.position = { ...next.position, activityType };
       await getCrStateProjection().project(next, 'corr');
-      const [summary] = await harness.changeRequestGateway.summaries([f.cr.id]);
+      const [summary] = await harness.changeRequestGateway.summaries([f.cr.id], EVERYONE);
       return summary?.stage;
     };
-    const [first] = await harness.changeRequestGateway.summaries([f.cr.id]);
+    const [first] = await harness.changeRequestGateway.summaries([f.cr.id], EVERYONE);
     expect(first?.stage).toBe('architect');
     expect(await stageAt('detailed_design')).toBe('design');
     expect(await stageAt('plan_review_l2')).toBe('design');
@@ -335,7 +336,7 @@ describe('projection-backed current readers', () => {
     };
     next.delivery.mergeRecordRef = { kind: 'activity_record', id: merge.id };
     await getCrStateProjection().project(next, 'corr');
-    const facts = await harness.changeRequestGateway.completedFacts([f.cr.id]);
+    const facts = await harness.changeRequestGateway.completedFacts([f.cr.id], EVERYONE);
     expect(facts.get(f.cr.id)).toMatchObject({
       mergeSha: 'a'.repeat(40),
       prUrl: 'https://example.com/actual-pr',

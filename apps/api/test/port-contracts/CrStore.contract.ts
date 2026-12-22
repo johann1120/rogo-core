@@ -55,6 +55,7 @@ import {
 import { CrStoreControlInputs } from '../../src/change-requests/core/state/cr-store-control-inputs.js';
 import { CrStoreEvidence } from '../../src/change-requests/core/state/cr-store-evidence.js';
 import { PhaseNotFoundError } from '../../src/shared/core/domain/errors.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export interface CrStoreContractHarness {
   store: ICrStore;
@@ -916,7 +917,9 @@ export function crStoreContract(
         }),
       ).rejects.toThrow('has no attempt');
       expect((await stepIns.get(created.id))?.outcome).toBe('pending');
-      expect((await stepIns.listOpenBy('ann')).map((row) => row.id)).toContain(created.id);
+      expect((await stepIns.listOpenBy('ann', EVERYONE)).map((row) => row.id)).toContain(
+        created.id,
+      );
     });
 
     it('a merge conflict names a redo of its own change request (base_conflicts → redo_requests); one open per change request', async () => {

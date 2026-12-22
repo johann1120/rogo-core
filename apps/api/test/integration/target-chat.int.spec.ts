@@ -468,19 +468,43 @@ describe('target chat routes', () => {
     const chat = await opened();
     const rule = findSessionJoinRule('target-chat');
     if (rule === undefined) throw new Error('target chat registered no join rule');
-    expect(await rule({ id: chat.id, principal: { sub: 'ada@example.com' } })).toEqual({
+    expect(
+      await rule({ id: chat.id, principal: { sub: 'ada@example.com' }, moment: 'join' }),
+    ).toEqual({
       ok: true,
     });
-    expect(await rule({ id: chat.id, principal: { sub: 'bob@example.com' } })).toMatchObject({
+    expect(
+      await rule({ id: chat.id, principal: { sub: 'bob@example.com' }, moment: 'join' }),
+    ).toMatchObject({
       ok: false,
     });
-    expect(await rule({ id: randomUUID(), principal: { sub: 'ada@example.com' } })).toMatchObject({
+    expect(
+      await rule({ id: randomUUID(), principal: { sub: 'ada@example.com' }, moment: 'join' }),
+    ).toMatchObject({
       ok: false,
     });
     await request(h.app).delete(`/api/target-chats/${chat.id}`).set(ADA);
-    expect(await rule({ id: chat.id, principal: { sub: 'ada@example.com' } })).toMatchObject({
+    expect(
+      await rule({ id: chat.id, principal: { sub: 'ada@example.com' }, moment: 'join' }),
+    ).toMatchObject({
       ok: false,
     });
+  });
+
+  it('still delivers a closed chat’s last events to its opener, and to nobody else', async () => {
+    const chat = await opened();
+    const rule = findSessionJoinRule('target-chat');
+    if (rule === undefined) throw new Error('target chat registered no join rule');
+    await request(h.app).delete(`/api/target-chats/${chat.id}`).set(ADA);
+    expect(
+      await rule({ id: chat.id, principal: { sub: 'ada@example.com' }, moment: 'delivery' }),
+    ).toEqual({ ok: true });
+    expect(
+      await rule({ id: chat.id, principal: { sub: 'bob@example.com' }, moment: 'delivery' }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await rule({ id: randomUUID(), principal: { sub: 'ada@example.com' }, moment: 'delivery' }),
+    ).toMatchObject({ ok: false });
   });
 
   it('answers 400 on a malformed body or id, and refuses what the target does not take', async () => {

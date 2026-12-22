@@ -3,8 +3,9 @@ import {
   SiteAskNotFound,
 } from '../../../agent-execution/core/assist/site-ask-reads.js';
 import { askRefOf } from '../../../agent-execution/core/assist/starts.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
-import type { GrantPlace, Place } from '../../../shared/core/domain/permission.js';
+import type { Place } from '../../../shared/core/domain/permission.js';
 import type { RequestReads } from '../../../work-tracking/core/ports/RequestReads.port.js';
 import {
   type LandedRequest,
@@ -24,10 +25,7 @@ interface Ask {
 interface CoreActivityDeps extends Pick<WorkActivityDeps, 'org' | 'moves'> {
   requests: Pick<RequestReads, 'current'>;
   placeOf: (id: string) => Promise<Place | null>;
-  grants: (sub: string) => Promise<{
-    personId?: string | undefined;
-    placesWith(permission: 'work.view'): readonly GrantPlace[];
-  }>;
+  viewer: (sub: string) => Promise<Viewer>;
   intake: (id: string) => Promise<{ customerId: string | null; workItemId: string } | null>;
   owner: (id: string) => Promise<{ customerId: string; projectIds: readonly string[] } | null>;
 }
@@ -56,11 +54,11 @@ async function subjectProduct(deps: CoreActivityDeps, conversation: Ask, custome
 }
 
 function coreRequests(requests: CoreActivityDeps['requests']): WorkActivityDeps['requests'] {
-  return async ({ customerId, projectIds }, me, ids, since) => {
+  return async ({ customerId, projectIds }, me, ids, since, viewer) => {
     const found = new Map<string, LandedRequest>();
     if (!projectIds?.length) return found;
     const wanted = new Set(ids);
-    const rows = await requests.current({ customerId, projectIds, me }, since);
+    const rows = await requests.current({ customerId, projectIds, me }, since, viewer);
     for (const row of rows) {
       if (row.projectIds.length === 0 || !row.projectIds.every((id) => projectIds.includes(id)))
         continue;
@@ -95,16 +93,17 @@ export function coreActivity(deps: CoreActivityDeps) {
     ): Promise<SiteAskActivity> => {
       if ((await subjectProduct(deps, conversation, customerId)) !== productId)
         throw new SiteAskNotFound();
-      const grants = await deps.grants(sub);
-      const products = await deps.org.products(customerId, grants.placesWith('work.view'));
+      const viewer = await deps.viewer(sub);
+      const products = await deps.org.products(customerId, viewer.placesWith('work.view'));
       const product = products.find((p) => p.id === productId && p.customerId === customerId);
       if (!product?.projects.length) throw new SiteAskNotFound();
       const projectIds = product.projects.map((p) => p.id);
       try {
         const { rows, totals, cut, since, until } = await activity.of(
           { customerId, productId, projectIds },
-          grants.personId ?? sub,
+          viewer.personId ?? sub,
           window,
+          viewer,
         );
         return { rows, totals, cut, since, until };
       } catch (error) {

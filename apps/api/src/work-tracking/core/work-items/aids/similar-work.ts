@@ -23,10 +23,10 @@ import {
   resolveIds,
 } from '../../../../governance/core/code-map-driven-governance/hierarchy.js';
 import { ask } from '../../../../models/core/ask/ask.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { displayNumber, kindRules } from '../kinds.js';
 import { getWorkItemStore } from '../ports/WorkItemStore.port.js';
 import type { WorkItemListRow } from '../types.js';
-
 import { instructionsSection, mapsOf, repositoryInstructions } from './context.js';
 
 export const SIMILAR_WORK = 'similar_work';
@@ -39,8 +39,11 @@ const answerSchema = z.object({
     .max(3),
 });
 
-async function candidatesOf(draft: AidDraft): Promise<WorkItemListRow[]> {
-  const maps = await mapsOf(draft.functionalAreas.map((a) => a.repositoryId));
+async function candidatesOf(draft: AidDraft, viewer: Viewer): Promise<WorkItemListRow[]> {
+  const maps = await mapsOf(
+    draft.functionalAreas.map((a) => a.repositoryId),
+    viewer,
+  );
   const keys = new Set<string>();
   for (const { repositoryId, functionalAreaId } of draft.functionalAreas) {
     keys.add(`${repositoryId}:${functionalAreaId}`);
@@ -61,12 +64,15 @@ async function candidatesOf(draft: AidDraft): Promise<WorkItemListRow[]> {
       }
     }
   }
-  const page = await getWorkItemStore().list({
-    customerId: draft.customerId,
-    statuses: ['todo', 'in_progress'],
-    ...(keys.size > 0 && { functionalAreas: [...keys] }),
-    limit: MAX_CANDIDATES,
-  });
+  const page = await getWorkItemStore().list(
+    {
+      customerId: draft.customerId,
+      statuses: ['todo', 'in_progress'],
+      ...(keys.size > 0 && { functionalAreas: [...keys] }),
+      limit: MAX_CANDIDATES,
+    },
+    viewer,
+  );
   return page.rows.filter((row) => !row.context && row.id !== draft.id);
 }
 
@@ -91,12 +97,16 @@ function promptOf(draft: AidDraft, candidates: WorkItemListRow[], instructions: 
 
 export async function similarWork(
   draft: AidDraft,
+  viewer: Viewer,
   signal?: AbortSignal,
 ): Promise<SimilarWorkSuggestion[]> {
   if (draft.title.trim() === '') return [];
-  const candidates = await candidatesOf(draft);
+  const candidates = await candidatesOf(draft, viewer);
   if (candidates.length === 0) return [];
-  const maps = await mapsOf(draft.functionalAreas.map((a) => a.repositoryId));
+  const maps = await mapsOf(
+    draft.functionalAreas.map((a) => a.repositoryId),
+    viewer,
+  );
   const instructions = instructionsSection(
     repositoryInstructions(maps, SIMILAR_WORK, draft.functionalAreas),
   );

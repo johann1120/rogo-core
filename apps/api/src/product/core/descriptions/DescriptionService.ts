@@ -1,4 +1,5 @@
 import { attachmentRefsIn } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Attachments } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { productChange, productChanged } from '../activity/changed.js';
 import type {
@@ -19,22 +20,32 @@ export class DescriptionService {
       attachments: Attachments;
     },
   ) {}
-  async write(input: DescriptionWrite) {
+  async write(input: DescriptionWrite, viewer: Viewer) {
     if ((await this.deps.receipts.get(input.customerId, input.opId)) !== null) {
       return productChange(input.customerId, this.deps.store.write(input));
     }
-    await this.deps.subjects.resolve(input.customerId, input.subject.kind, input.subject.id);
+    await this.deps.subjects.resolve(
+      input.customerId,
+      input.subject.kind,
+      input.subject.id,
+      viewer,
+    );
     await this.checkFiles(input.customerId, input.body);
     const result = await this.deps.store.write(input);
     await this.pin(input.customerId, input.subject);
     productChanged(input.customerId);
     return result;
   }
-  async restore(input: DescriptionRestore) {
+  async restore(input: DescriptionRestore, viewer: Viewer) {
     if ((await this.deps.receipts.get(input.customerId, input.opId)) !== null) {
       return productChange(input.customerId, this.deps.store.restore(input));
     }
-    await this.deps.subjects.resolve(input.customerId, input.subject.kind, input.subject.id);
+    await this.deps.subjects.resolve(
+      input.customerId,
+      input.subject.kind,
+      input.subject.id,
+      viewer,
+    );
     const result = await this.deps.store.restore(input);
     await this.pin(input.customerId, input.subject);
     productChanged(input.customerId);

@@ -12,8 +12,8 @@ import {
   type CompletedFacts,
   getChangeRequestGateway,
 } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { BRIEF_CLIP, type Carried, type CarriedChangeRequest } from '../domain/carried.js';
-
 import { displayNumber } from './kinds.js';
 import { type ChainFacts, inFirstWave } from './readiness.js';
 
@@ -93,6 +93,7 @@ export async function carriedFor(
   changeRequestId: string,
   repositoryId: string,
   facts: ChainFacts,
+  viewer: Viewer,
 ): Promise<Carried> {
   const entries = [
     ...ownEntries(changeRequestId, facts),
@@ -103,7 +104,7 @@ export async function carriedFor(
   const completedFacts =
     ids.length === 0
       ? new Map<string, CompletedFacts>()
-      : await getChangeRequestGateway().completedFacts(ids);
+      : await getChangeRequestGateway().completedFacts(ids, viewer);
   return entries.map((entry) => ({
     from: entry.from,
     note: entry.note,

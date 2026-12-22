@@ -20,7 +20,7 @@ import type {
   StartChangeRequestOptions,
 } from '../../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getOrgDirectory } from '../../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../domain/access-scope.js';
+import type { Viewer } from '../../domain/access-scope.js';
 import { actorId } from '../../domain/actor.js';
 import { AlreadyStartedError } from '../../domain/errors.js';
 
@@ -172,47 +172,54 @@ export class FakeChangeRequestGateway implements ChangeRequestGateway {
   // What `briefs` answers with, by CR id, as a test seeds it.
   readonly briefTexts = new Map<string, string>();
 
-  briefs(changeRequestIds: string[]): Promise<Map<string, ChangeRequestBrief>> {
-    return Promise.resolve(
-      new Map(
-        changeRequestIds.flatMap((id) => {
-          const summary = this.byId.get(id);
-          return summary === undefined
-            ? []
-            : [
-                [
-                  id,
-                  {
-                    requirements: this.briefTexts.get(id) ?? '',
-                    documentsPath: `_rogo/changes/CR-${String(summary.number)}`,
-                    planPath: `_rogo/changes/CR-${String(summary.number)}/plan-file`,
-                  },
-                ] as const,
-              ];
-        }),
-      ),
+  async briefs(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, ChangeRequestBrief>> {
+    const visible = await this.visibleIds(viewer);
+    return new Map(
+      changeRequestIds.flatMap((id) => {
+        const summary = this.byId.get(id);
+        return summary === undefined || (visible && !visible.includes(summary.repositoryId))
+          ? []
+          : [
+              [
+                id,
+                {
+                  requirements: this.briefTexts.get(id) ?? '',
+                  documentsPath: `_rogo/changes/CR-${String(summary.number)}`,
+                  planPath: `_rogo/changes/CR-${String(summary.number)}/plan-file`,
+                },
+              ] as const,
+            ];
+      }),
     );
   }
 
-  completedFacts(changeRequestIds: string[]): Promise<Map<string, CompletedFacts>> {
-    return Promise.resolve(
-      new Map(
-        changeRequestIds.flatMap((id) => {
-          const facts = this.completed.get(id);
-          return facts === undefined || this.byId.get(id)?.status !== 'completed'
-            ? []
-            : [[id, structuredClone(facts)] as const];
-        }),
-      ),
+  async completedFacts(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, CompletedFacts>> {
+    const visible = await this.visibleIds(viewer);
+    return new Map(
+      changeRequestIds.flatMap((id) => {
+        const facts = this.completed.get(id);
+        const summary = this.byId.get(id);
+        return facts === undefined ||
+          summary?.status !== 'completed' ||
+          (visible && !visible.includes(summary.repositoryId))
+          ? []
+          : [[id, structuredClone(facts)] as const];
+      }),
     );
   }
 
-  private async visibleIds() {
-    const places = currentPlaces('cr.view');
+  private async visibleIds(viewer: Viewer) {
+    const places = viewer.restrictedTo('cr.view');
     return places ? getOrgDirectory().repositoryIdsOf(undefined, undefined, places) : undefined;
   }
-  async summaries(changeRequestIds: string[]): Promise<ChangeRequestSummary[]> {
-    const visible = await this.visibleIds();
+  async summaries(changeRequestIds: string[], viewer: Viewer): Promise<ChangeRequestSummary[]> {
+    const visible = await this.visibleIds(viewer);
     return changeRequestIds.flatMap((id) => {
       const summary = this.byId.get(id);
       return summary === undefined || (visible && !visible.includes(summary.repositoryId))
@@ -221,14 +228,17 @@ export class FakeChangeRequestGateway implements ChangeRequestGateway {
     });
   }
 
-  async search(input: {
-    repositoryIds: string[];
-    q: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]> {
+  async search(
+    input: {
+      repositoryIds: string[];
+      q: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]> {
     const q = input.q.trim().toLowerCase();
     const number = /^(?:cr-)?(\d+)$/.exec(q)?.[1];
-    const visible = await this.visibleIds();
+    const visible = await this.visibleIds(viewer);
     const matches = [...this.byId.values()]
       .filter((row) => !visible || visible.includes(row.repositoryId))
       .filter((summary) => input.repositoryIds.includes(summary.repositoryId))
@@ -241,13 +251,16 @@ export class FakeChangeRequestGateway implements ChangeRequestGateway {
     return matches.slice(0, input.limit);
   }
 
-  similar(input: {
-    repositoryIds: string[];
-    text: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]> {
+  similar(
+    input: {
+      repositoryIds: string[];
+      text: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]> {
     return Promise.resolve(
-      (currentPlaces() ? [] : this.similarTo)
+      (viewer.restrictedTo() ? [] : this.similarTo)
         .filter((summary) => input.repositoryIds.includes(summary.repositoryId))
         .slice(0, input.limit),
     );

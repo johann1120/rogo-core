@@ -12,7 +12,7 @@
 
 import { getLogger } from '../../../logger.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { AskAccess } from '../../../shared/core/domain/ask-access.js';
 import type { ConversationView } from './Conversations.port.js';
 
@@ -42,10 +42,11 @@ export interface WorkspaceFolderNeed {
 export type WorkspaceNeed = WorkspaceCheckoutNeed | WorkspaceFolderNeed;
 
 export async function scopedWorkspace<T extends WorkspaceNeed>(
+  viewer: Viewer,
   customerId: string,
   needs: readonly T[],
 ): Promise<T[]> {
-  const places = currentPlaces();
+  const places = viewer.restrictedTo();
   if (!places || needs.length === 0) return [...needs];
   const repositories = await getOrgDirectory().repositoriesIn(places, customerId);
   const allowed = new Set(repositories.map((repo) => repo.id));
@@ -59,6 +60,8 @@ export function isFolderNeed(need: WorkspaceNeed): need is WorkspaceFolderNeed {
 
 export interface MountWorkspaceInput {
   readonly conversation: ConversationView;
+  // Who the session acts for: the purpose's needs are held to what this viewer may read.
+  readonly viewer: Viewer;
   // Whether the session's harness reads extra directories (`readsDirectories`, 1.7): false mounts
   // nothing — a harness that would not read the folders is not handed them.
   readonly readsDirectories: boolean;

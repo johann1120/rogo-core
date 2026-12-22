@@ -13,6 +13,7 @@
 // The kinds an Ask can start from. `ask` is plain Ask (no subject); `cr` a change request; `intake`
 // a work item's intake; `work_item` a work item. The wire's enum (`POST /api/assist`) is this list.
 import { ASK_KINDS, type AskKind } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import type { WorkspaceNeed } from '../ports/ConversationWorkspaces.port.js';
 
@@ -62,10 +63,14 @@ export interface AskStartKind {
   readonly read: Permission;
   // The customer it runs under; null: no such subject (NOT_FOUND). A kind with no subject may
   // throw `AskRefusedError` (`NO_CUSTOMER`) when the person has none to run under.
-  customerOf(start: AskStart, by: string): Promise<string | null>;
-  subjectOf(subjectId: string | undefined): Promise<AskSubject | null>;
+  customerOf(start: AskStart, by: string, viewer: Viewer): Promise<string | null>;
+  subjectOf(subjectId: string | undefined, viewer: Viewer): Promise<AskSubject | null>;
   // The code its session reads, while it is the conversation's customer's; `[]` for none.
-  codeOf(subjectId: string | undefined, customerId: string): Promise<WorkspaceNeed[]>;
+  codeOf(
+    subjectId: string | undefined,
+    customerId: string,
+    viewer: Viewer,
+  ): Promise<WorkspaceNeed[]>;
   // The repository whose session settings cap its turns (the CR's), else the customer's.
   capRepositoryOf?(subjectId: string | undefined): Promise<string | null>;
   // The ids its log lines carry (a CR's `changeRequestId`, an intake's `intakeId`).

@@ -8,6 +8,7 @@
 
 import type { ActionOffer, DispatchReport, GrantPermissionBody } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import { actorFromId } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
@@ -50,31 +51,42 @@ import {
 import { type ControlSent, getDispatcherControl } from '../../core/ports/DispatcherControl.port.js';
 import { getNextToRun } from '../../core/ports/NextToRun.port.js';
 
+const SUBJECT = Viewer.rogo('a next action reads its subject as it is');
+
 // What the subjects send through: the Dispatcher's operations, injected so the contract spec fakes
 // them (`portDispatchOperations` is the api's).
 export interface DispatchOperations {
-  report(customerId: string): Promise<DispatchReport>;
-  start(changeRequestId: string, by: string): Promise<{ done: boolean; reason: string | null }>;
+  report(customerId: string, viewer: Viewer): Promise<DispatchReport>;
+  start(
+    changeRequestId: string,
+    by: string,
+    viewer: Viewer,
+  ): Promise<{ done: boolean; reason: string | null }>;
   release(changeRequestId: string, by: string): Promise<ControlSent>;
   pause(changeRequestId: string, by: string): Promise<ControlSent>;
   paused(changeRequestId: string): Promise<boolean>;
   resume(changeRequestId: string, by: string, audit?: ActionAuditContext): Promise<ControlSent>;
   dismiss(customerId: string, key: string, by: string): Promise<void>;
-  grant(body: GrantPermissionBody, by: string): Promise<void>;
+  grant(body: GrantPermissionBody, by: string, viewer: Viewer): Promise<void>;
   // `approvedBy`: a person's own send (the page's click is the act's approval, as its route has it).
   nextToRun(
     customerId: string,
     mode: 'read' | 'act',
     by: string,
+    viewer: Viewer,
     audit?: ActionAuditContext,
     approvedBy?: string,
   ): Promise<{ chosen: string | null; awaitingApproval?: string | null; summary: string }>;
 }
 
 export const portDispatchOperations: DispatchOperations = {
-  report: (customerId) => getDispatchService().report(customerId),
-  async start(changeRequestId, by) {
-    const outcome = await getDispatchService().startOne(changeRequestId, { by: actorFromId(by) });
+  report: (customerId, viewer: Viewer) => getDispatchService().report(customerId, viewer),
+  async start(changeRequestId, by, viewer: Viewer) {
+    const outcome = await getDispatchService().startOne(
+      changeRequestId,
+      { by: actorFromId(by) },
+      viewer,
+    );
     return {
       done: outcome.outcome === 'done' || outcome.outcome === 'reused',
       reason: outcome.reason ?? null,
@@ -89,16 +101,20 @@ export const portDispatchOperations: DispatchOperations = {
   },
   resume: (changeRequestId, by, audit) => getDispatcherControl().resume(changeRequestId, by, audit),
   dismiss: (customerId, key, by) => getDispatchService().dismiss(customerId, key, by),
-  async grant(body, by) {
-    await getDispatchService().grant(body, by);
+  async grant(body, by, viewer: Viewer) {
+    await getDispatchService().grant(body, by, viewer);
   },
-  nextToRun: (customerId, mode, by, audit, approvedBy) =>
-    getNextToRun().run(customerId, {
-      mode,
-      by,
-      ...(audit === undefined ? {} : { audit }),
-      ...(approvedBy === undefined ? {} : { approvedBy }),
-    }),
+  nextToRun: (customerId, mode, by, viewer, audit, approvedBy) =>
+    getNextToRun().run(
+      customerId,
+      {
+        mode,
+        by,
+        ...(audit === undefined ? {} : { audit }),
+        ...(approvedBy === undefined ? {} : { approvedBy }),
+      },
+      viewer,
+    ),
 };
 
 // Every finding of the report with its key. A `next` item has no key of its own:
@@ -125,10 +141,14 @@ export function findingsOf(report: DispatchReport): { key: string; finding: Find
 const findingVersion = (state: FindingState): string =>
   sha256(JSON.stringify([state.key, proposalsOf(state.finding)])).slice(0, 32);
 
-async function readFinding(ops: DispatchOperations, id: string): Promise<FindingState | null> {
+async function readFinding(
+  ops: DispatchOperations,
+  id: string,
+  viewer: Viewer,
+): Promise<FindingState | null> {
   const ref = findingRefOf(id);
   if (ref === null) return null;
-  const report = await ops.report(ref.customerId);
+  const report = await ops.report(ref.customerId, viewer);
   const found = findingsOf(report).find((finding) => finding.key === ref.key);
   return found === undefined ? null : { customerId: ref.customerId, ...found };
 }
@@ -153,25 +173,25 @@ export function findingSubject(
 ): SubjectRegistration<FindingState> {
   const findingReader: SubjectReader<FindingState> = {
     async read(id) {
-      const state = await readFinding(ops, id);
+      const state = await readFinding(ops, id, SUBJECT);
       return state === null ? null : { state, version: findingVersion(state) };
     },
   };
   const done = new Map<string, ExecuteOutcome>();
   const currentVersion = async (id: string) => {
-    const state = await readFinding(ops, id);
+    const state = await readFinding(ops, id, SUBJECT);
     return state === null ? null : findingVersion(state);
   };
   const command =
-    (send: (state: FindingState, by: string, kind: FindingKind) => Promise<Sent>) =>
+    (send: (state: FindingState, by: string, kind: FindingKind, viewer: Viewer) => Promise<Sent>) =>
     (kind: FindingKind) =>
       fencedExecutor<FindingState>({
         done,
         currentVersion,
-        send: ({ snapshot, caller }) => send(snapshot.state, caller.by, kind),
+        send: ({ snapshot, caller, viewer }) => send(snapshot.state, caller.by, kind, viewer),
       });
   const opens = { execute: () => Promise.resolve({ status: 'done' as const, says: 'Open it.' }) };
-  const control = command((state, by, kind) =>
+  const control = command((state, by, kind, viewer) =>
     refusedOn(async () => {
       const crId =
         kind === 'start' || kind === 'release' || kind === 'pause'
@@ -179,7 +199,7 @@ export function findingSubject(
           : null;
       if (crId === null) return { refused: 'It names no change request.' };
       if (kind === 'start') {
-        const outcome = await ops.start(crId, by);
+        const outcome = await ops.start(crId, by, viewer);
         return outcome.done
           ? 'Started.'
           : { refused: outcome.reason ?? 'The Dispatcher would not start it now.' };
@@ -204,12 +224,12 @@ export function findingSubject(
       if (kind === 'allow_together')
         return [
           kind,
-          command((state, by) =>
+          command((state, by, _kind, viewer) =>
             refusedOn(async () => {
               const permissions = proposalOf(state, 'allow_together')?.permissions ?? [];
               if (permissions.length === 0) return { refused: 'It names no pair to allow.' };
               for (const permission of permissions)
-                await ops.grant({ customerId: state.customerId, ...permission }, by);
+                await ops.grant({ customerId: state.customerId, ...permission }, by, viewer);
               return 'Allowed to run together.';
             }),
           )(kind),
@@ -228,7 +248,7 @@ export function findingSubject(
     executors,
     // The change request it is about, when it names one (its first proposal's).
     auditSubject: async (id) => {
-      const state = await readFinding(ops, id);
+      const state = await readFinding(ops, id, SUBJECT);
       const crId = state === null ? null : changeRequestOfProposal(proposalsOf(state.finding)[0]);
       return crId === null ? {} : { changeRequestId: crId };
     },
@@ -238,7 +258,7 @@ export function findingSubject(
 // ── Next to run ─────────────────────────────────────────────────────────────
 
 async function readNextToRun(ops: DispatchOperations, customerId: string): Promise<NextToRunState> {
-  const read = await ops.nextToRun(customerId, 'read', 'system:next-actions');
+  const read = await ops.nextToRun(customerId, 'read', 'system:next-actions', SUBJECT);
   // The one that moves alone, else the one awaiting a person's approval (the page sends either).
   return {
     customerId,
@@ -272,11 +292,12 @@ export function nextToRunSubject(
         done,
         currentVersion: async (customerId) =>
           nextToRunVersion(await readNextToRun(ops, customerId)),
-        send: async ({ id, caller, audit }) => {
+        send: async ({ id, caller, audit, viewer }) => {
           const result = await ops.nextToRun(
             id,
             'act',
             caller.by,
+            viewer,
             audit,
             caller.kind === 'person' ? caller.by : undefined,
           );

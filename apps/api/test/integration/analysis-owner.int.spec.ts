@@ -16,6 +16,7 @@ import {
   resetRetrospectivesRig,
   retrospectivesRig,
 } from '../_helpers/run-retrospectives.js';
+import { SEES_ALL } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const OTHER_CUSTOMER = '00000000-0000-4000-8000-00000000bb01';
@@ -29,7 +30,7 @@ describe('an analysis no customer owns, read', () => {
   const runAnswer = (caller: SystemActor | PersonViaConversation) => {
     const tool = botTools().find((t) => t.name === 'run_answer');
     if (tool === undefined) throw new Error('run_answer');
-    return tool.run(caller, { analysisId });
+    return tool.run(caller, { analysisId }, SEES_ALL);
   };
 
   beforeEach(async () => {

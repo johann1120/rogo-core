@@ -19,6 +19,7 @@ import {
 import { resolveIds } from '../../../governance/core/code-map-driven-governance/hierarchy.js';
 import { getLogger } from '../../../logger.js';
 import { withRunContext } from '../../../run-context.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import { getAttachments } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemChangeRequests } from '../../../work-tracking/core/ports/WorkItemChangeRequests.port.js';
@@ -53,6 +54,8 @@ import {
 import { INTAKE_KIND_PARAMETER, INTAKE_PURPOSE_PARAMETER } from './server-filled.js';
 import { type OwnerShape, ownerShapeOf, shapeDecisionOf } from './shape.js';
 import type { Intake, IntakeDecision } from './types.js';
+
+const ROGO = Viewer.rogo('intake reads the work item it shapes and the change requests around it');
 
 export const CR_INTAKE_FEATURE = 'cr-intake';
 export const CR_INTAKE_ACTIVITY = 'cr_intake';
@@ -129,7 +132,7 @@ async function prepareInFrame(
   stepParameters: Record<string, unknown>,
   followUp: string | null,
 ): Promise<PreparedIntakeRun> {
-  const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId);
+  const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId, ROGO);
   if (workItem === null) throw new Error(`work item ${intake.workItemId} not found`);
   const shaped = intakeKindFor(intake.kind === 'epic' ? 'epic' : workItem.kind);
   if (shaped === null)
@@ -180,7 +183,7 @@ async function prepareInFrame(
   const store = getIntakeStore();
   const links = getWorkItemChangeRequests();
   const gateway = getChangeRequestGateway();
-  const linked = await links.ofWorkItem(workItem.id);
+  const linked = await links.ofWorkItem(workItem.id, ROGO);
   const repositoryIds = workItem.repositories.map((r) => r.id);
   const text = [workItem.title, ...workItem.sections.map((s) => s.text)].join('\n');
   const decisions = await store.decisions(intake.id);
@@ -200,13 +203,16 @@ async function prepareInFrame(
     ...(await rerunParts(intake, decisions)),
     ownerShape: shape ?? null,
     followUp,
-    existing: await gateway.summaries(linked.map((link) => link.changeRequestId)),
+    existing: await gateway.summaries(
+      linked.map((link) => link.changeRequestId),
+      ROGO,
+    ),
     workAround: await workAroundInput(intake.customerId, workItem.id),
-    similarWorkItems: await getWorkItemReader().similar(intake.customerId, workItem.id),
+    similarWorkItems: await getWorkItemReader().similar(intake.customerId, workItem.id, ROGO),
     // An aid: when the similarity index cannot answer, the analyst reads on
     // without it.
     similarChangeRequests: await gateway
-      .similar({ repositoryIds, text, limit: 5 })
+      .similar({ repositoryIds, text, limit: 5 }, ROGO)
       .catch((error: unknown) => {
         getLogger().warn({ err: error }, 'cr_intake.similar.unavailable');
         return [];
@@ -292,18 +298,23 @@ const OPEN_IN_PROJECTS_LIMIT = 15;
 // its projects), each with its change requests and where they are; the briefs of those it comes
 // after, which the analyst builds on even while in flight.
 async function workAroundInput(customerId: string, workItemId: string): Promise<WorkAroundPrompt> {
-  const around = await getWorkItemReader().workAround(customerId, workItemId, {
-    openLimit: OPEN_IN_PROJECTS_LIMIT,
-  });
+  const around = await getWorkItemReader().workAround(
+    customerId,
+    workItemId,
+    {
+      openLimit: OPEN_IN_PROJECTS_LIMIT,
+    },
+    ROGO,
+  );
   const gateway = getChangeRequestGateway();
   const all = [...around.comesAfter, ...around.comesBefore, ...around.openInProjects];
   const crIds = [...new Set(all.flatMap((item) => item.changeRequestIds))];
   const summaries = new Map(
-    (crIds.length === 0 ? [] : await gateway.summaries(crIds)).map((s) => [s.id, s]),
+    (crIds.length === 0 ? [] : await gateway.summaries(crIds, ROGO)).map((s) => [s.id, s]),
   );
   const afterCrIds = [...new Set(around.comesAfter.flatMap((item) => item.changeRequestIds))];
   const briefs: ReadonlyMap<string, ChangeRequestBrief> =
-    afterCrIds.length === 0 ? new Map() : await gateway.briefs(afterCrIds);
+    afterCrIds.length === 0 ? new Map() : await gateway.briefs(afterCrIds, ROGO);
   const toPrompt = (item: RelatedWorkItem, withBriefs: boolean): RelatedWorkPrompt => ({
     displayNumber: item.displayNumber,
     title: item.title,
@@ -405,8 +416,8 @@ async function reworkInput(
   planWrittenAt: string,
 ): Promise<ReworkPromptInput> {
   const gateway = getChangeRequestGateway();
-  const summaries = await gateway.summaries(changeRequestIds);
-  const briefs = await gateway.briefs(changeRequestIds);
+  const summaries = await gateway.summaries(changeRequestIds, ROGO);
+  const briefs = await gateway.briefs(changeRequestIds, ROGO);
   const documents = getProducedDocumentRepository();
   const changeRequests: ReworkPromptInput['changeRequests'] = [];
   for (const cr of summaries) {

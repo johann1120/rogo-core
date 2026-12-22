@@ -7,11 +7,13 @@ import { randomUUID } from 'node:crypto';
 // the CR's customer, a `rogo_*` one in Rogo's own repository's customer (R27).
 
 import type { WorkItemInput } from '@rogo/api-schemas';
-
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import type { WorkItemCreator } from '../../../work-tracking/core/ports/WorkItemCreator.port.js';
 import type { OwnedFinding } from '../run-analysis/RunAnalysisService.js';
 import type { FingerprintHistory, ProposalDraft, Retrospective } from './domain.js';
+
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
 
 export interface TechDebtFilerDeps {
   workItems: Pick<WorkItemCreator, 'create'>;
@@ -98,6 +100,7 @@ export class TechDebtFiler {
       inputOf(input, destination, clientId, projectId),
       person(input.decidedBy),
       randomUUID(),
+      ROGO,
     );
     return { workItemId: created.id, workItemRef: created.displayNumber, filed: true };
   }

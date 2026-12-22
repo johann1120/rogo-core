@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { chooseProjects } from '../../../src/product/core/site/site-project-choice.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const draft = {
   customerId: 'c',
@@ -23,7 +24,7 @@ const org = {
 };
 
 it('does not guess between eligible projects without a match', async () => {
-  expect(await chooseProjects(org, () => Promise.resolve([]), draft)).toEqual([]);
+  expect(await chooseProjects(org, () => Promise.resolve([]), draft, EVERYONE)).toEqual([]);
 });
 it('groups matching areas by project and drops out-of-scope suggestions', async () => {
   const result = await chooseProjects(
@@ -37,6 +38,7 @@ it('groups matching areas by project and drops out-of-scope suggestions', async 
         })),
       ),
     draft,
+    EVERYONE,
   );
   expect(result.map((row) => [row.projectId, row.functionalAreas.length])).toEqual([
     ['a', 2],

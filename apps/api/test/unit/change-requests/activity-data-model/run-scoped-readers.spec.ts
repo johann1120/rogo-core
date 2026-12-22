@@ -18,6 +18,7 @@ import {
 } from '../../../../src/change-requests/core/timing/timing-report.js';
 import { TestPersonAsks } from '../../../_helpers/store-asks.js';
 import { TestStepIns } from '../../../_helpers/store-records.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const CR = 'cr-1';
 const at = (iso: string): Date => new Date(`2026-11-01T${iso}Z`);
@@ -152,7 +153,7 @@ describe('step-ins (§13) — the current run’s, on the fake', () => {
     const port = await stepInsWithEarlierCarryOn();
     expect(await port.unclaimedCarriedOn(CR)).toEqual([]);
     expect(await port.claimCarriedOn(CR, 'dev', 'r-new-2')).toBeNull();
-    expect(await port.listOpenBy('person')).toEqual([]);
+    expect(await port.listOpenBy('person', EVERYONE)).toEqual([]);
     // Every run's step-ins stay listed (the page's history; holds and continuations match ids).
     expect(await port.listForChangeRequest(CR)).toHaveLength(1);
   });
@@ -181,7 +182,7 @@ describe('step-ins (§13) — the current run’s, on the fake', () => {
     });
     expect((await port.openSteerOf(CR))?.id).toBe(now.id);
     expect((await port.pendingOfSlot(CR, 'dev/cycle-1')).map((s) => s.id)).toEqual([now.id]);
-    expect((await port.listOpenBy('person')).map((s) => s.id)).toEqual([now.id]);
+    expect((await port.listOpenBy('person', EVERYONE)).map((s) => s.id)).toEqual([now.id]);
     expect(old.id).not.toBe(now.id);
   });
 });

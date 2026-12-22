@@ -37,6 +37,7 @@ import { defaultRetrospectiveTypes } from '../../src/run-insights/core/run-retro
 import { analysisKinds } from '../../src/run-insights/infrastructure/analysis-kinds.js';
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { EVERYONE } from './tool-call.js';
 
 export interface RetrospectivesRig {
   records: InMemoryRunRecordStore;
@@ -100,7 +101,7 @@ export function retrospectivesRig(over: RigOptions = {}): RetrospectivesRig {
     ...over.analysis,
   });
   const rogoRepository = () => Promise.resolve(over.rogoRepository ?? null);
-  const crs = { summaries: (ids: string[]) => getChangeRequestGateway().summaries(ids) };
+  const crs = { summaries: (ids: string[]) => getChangeRequestGateway().summaries(ids, EVERYONE) };
   const service = new RunRetrospectiveService({
     analysis,
     store,
@@ -118,7 +119,7 @@ export function retrospectivesRig(over: RigOptions = {}): RetrospectivesRig {
     store,
     filer: new TechDebtFiler({
       workItems: over.workItems ?? {
-        create: (input, actor, opId) => getWorkItemCreator().create(input, actor, opId),
+        create: (input, actor, opId) => getWorkItemCreator().create(input, actor, opId, EVERYONE),
       },
       clientOf: async (customerId) => {
         const customer = await getOrgDirectory().customer(customerId);
@@ -133,7 +134,7 @@ export function retrospectivesRig(over: RigOptions = {}): RetrospectivesRig {
     types: defaultRetrospectiveTypes(),
     crs,
     workItemOf: async (customerId, workItemId) => {
-      const item = await getWorkItemReader().get(customerId, workItemId);
+      const item = await getWorkItemReader().get(customerId, workItemId, EVERYONE);
       return item === null ? null : { id: item.id, displayNumber: item.displayNumber };
     },
     events,

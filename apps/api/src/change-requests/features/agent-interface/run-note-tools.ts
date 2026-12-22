@@ -11,6 +11,7 @@
 import { noteToRunInputSchema } from '@rogo/api-schemas';
 
 import { ApprovalStaleError } from '../../../platform/core/agent-approvals/executors.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
@@ -68,7 +69,7 @@ const noteToRun = checked(
     description:
       'Send a note to the step running now on a change request — a correction it reads at its next tool call, instead of letting it fail and redoing it. Goes to the running headless attempt (a panel’s consolidator, never a member); refused when nothing runs, a person has stepped into it, or its harness takes no note. Always asks a person first (your editor asks you before it runs); approved after that step moved on, it is STALE and nothing is sent.',
     input: noteToRunInputSchema,
-    async gather(_system, args) {
+    async gather(_system, args, viewer: Viewer) {
       const cr = await changeRequestOf(args.changeRequestId);
       const target = await getStepInService().runningAttempt(cr.id);
       return {
@@ -78,7 +79,7 @@ const noteToRun = checked(
           activityRecordId: target?.activityRecordId ?? null,
           activityType: target?.activityType ?? null,
         },
-        policyFacts: { cr: await factsOfCr(cr) },
+        policyFacts: { cr: await factsOfCr(cr, viewer) },
       };
     },
     async act(args, context) {

@@ -33,6 +33,7 @@ import type {
   SignalRow,
   SignalSubject,
 } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { getWorkItemStore } from '../work-items/ports/WorkItemStore.port.js';
 import { type WorkItemFacts, workFactsOf } from './facts.js';
 import { WORK_SIGNAL_PREFIX, type WorkSignalDraft, watchWorkItem } from './watch.js';
@@ -99,8 +100,9 @@ const workItemSubject = (id: string): SignalSubject => ({ kind: 'work_item', id 
 // The work item a change request is linked to, with its customer; undefined when none.
 async function ownerOf(
   changeRequestId: string,
+  viewer: Viewer,
 ): Promise<{ id: string; customerId: string } | undefined> {
-  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId]);
+  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId], viewer);
   return owners.get(changeRequestId);
 }
 
@@ -119,12 +121,12 @@ export class WorkSignals {
 
   // One event off `rogo:events`: a change request that ended or changed state, through its work
   // item; anything else is passed over. Never throws.
-  async onEvent(event: WorkflowEvent): Promise<number> {
+  async onEvent(event: WorkflowEvent, viewer: Viewer): Promise<number> {
     if (!CR_EVENTS.has(event.type) || event.changeRequestId === '') return 0;
     try {
-      const owner = await ownerOf(event.changeRequestId);
+      const owner = await ownerOf(event.changeRequestId, viewer);
       if (owner === undefined) return 0;
-      return await this.touched(owner.customerId, [owner.id]);
+      return await this.touched(owner.customerId, [owner.id], viewer);
     } catch (error) {
       noteSweepFailure();
       this.deps.logger.warn(
@@ -137,13 +139,14 @@ export class WorkSignals {
 
   // One message off `rogo:work-signals`: a work item written, or a change request's link; an
   // intake's or the Dispatcher's is passed over. Never throws.
-  async onWorkSignal(message: WorkSignalStreamMessage): Promise<number> {
+  async onWorkSignal(message: WorkSignalStreamMessage, viewer: Viewer): Promise<number> {
     try {
       const { subject } = message;
-      if (subject.type === 'work_item') return await this.touched(message.customerId, [subject.id]);
+      if (subject.type === 'work_item')
+        return await this.touched(message.customerId, [subject.id], viewer);
       if (subject.type !== 'change_request') return 0;
-      const owner = await ownerOf(subject.id);
-      return owner === undefined ? 0 : await this.touched(owner.customerId, [owner.id]);
+      const owner = await ownerOf(subject.id, viewer);
+      return owner === undefined ? 0 : await this.touched(owner.customerId, [owner.id], viewer);
     } catch (error) {
       noteSweepFailure();
       this.deps.logger.warn(
@@ -156,7 +159,7 @@ export class WorkSignals {
 
   // Every open work item of every customer, one process at a time; then the relay. Null when
   // another process holds the pass.
-  async sweep(): Promise<WorkSweepResult | null> {
+  async sweep(viewer: Viewer): Promise<WorkSweepResult | null> {
     const { lease, holder } = this.deps;
     let taken: boolean;
     try {
@@ -171,7 +174,7 @@ export class WorkSignals {
     try {
       for (const customerId of await this.deps.customers()) {
         try {
-          written += await this.watch(customerId);
+          written += await this.watch(customerId, viewer);
         } catch (error) {
           noteSweepFailure();
           this.deps.logger.warn({ err: error, customerId }, 'work_signals.sweep.customer_failed');
@@ -229,8 +232,12 @@ export class WorkSignals {
   }
 
   // The work items a write touched: their signals written, then published.
-  private async touched(customerId: string, ids: readonly string[]): Promise<number> {
-    const written = await this.watch(customerId, ids);
+  private async touched(
+    customerId: string,
+    ids: readonly string[],
+    viewer: Viewer,
+  ): Promise<number> {
+    const written = await this.watch(customerId, viewer, ids);
     if (written > 0) await this.relay();
     return written;
   }
@@ -238,12 +245,19 @@ export class WorkSignals {
   // The customer's open work items (with `ids`, those of them) through the watch; how many signals
   // it wrote. One read of the facts and one of the links whatever the count; a work item that
   // fails is logged and the rest go on.
-  private async watch(customerId: string, ids?: readonly string[]): Promise<number> {
-    const read = await workFactsOf(customerId, ids);
+  private async watch(
+    customerId: string,
+    viewer: Viewer,
+    ids?: readonly string[],
+  ): Promise<number> {
+    const read = await workFactsOf(customerId, viewer, ids);
     const open = read.filter((item) => isOpen(item));
     if (open.length === 0) return 0;
     const linkedAt = new Map<string, Map<string, string>>();
-    for (const link of await getWorkItemStore().linksOf(open.map((item) => item.id))) {
+    for (const link of await getWorkItemStore().linksOf(
+      open.map((item) => item.id),
+      viewer,
+    )) {
       const of = linkedAt.get(link.workItemId) ?? new Map<string, string>();
       of.set(link.changeRequestId, link.createdAt.toISOString());
       linkedAt.set(link.workItemId, of);

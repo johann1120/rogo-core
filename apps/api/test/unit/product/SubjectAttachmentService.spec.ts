@@ -10,6 +10,7 @@ import { SubjectAttachmentService } from '../../../src/product/core/subject-file
 import { SubjectService } from '../../../src/product/core/subjects/SubjectService.js';
 import { AttachmentsService } from '../../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 async function fixture() {
   const memory = new ProductMemory(),
@@ -72,10 +73,10 @@ describe('SubjectAttachmentService recovery', () => {
       toSubject: { kind: 'feature' as const, id: h.destination.id },
       fileId: h.file.id,
     };
-    await expect(h.service().move(input)).rejects.toThrow('unlink unavailable');
+    await expect(h.service().move(input, EVERYONE)).rejects.toThrow('unlink unavailable');
     expect(await h.attachments.ownersOf(h.file.id)).toHaveLength(2);
     const destinationBefore = await h.attachments.ofOwner(input.toSubject);
-    await h.service().move(input);
+    await h.service().move(input, EVERYONE);
     expect(await h.attachments.ownersOf(h.file.id)).toEqual([input.toSubject]);
     expect((await h.attachments.ofOwner(input.toSubject))[0]?.linkedAt).toEqual(
       destinationBefore[0]?.linkedAt,
@@ -87,7 +88,9 @@ describe('SubjectAttachmentService recovery', () => {
   it('moving onto the same subject keeps its existing link', async () => {
     const h = await fixture(),
       subject = { kind: 'feature' as const, id: h.source.id };
-    await h.service().move({ ...h.input(), subject, toSubject: subject, fileId: h.file.id });
+    await h
+      .service()
+      .move({ ...h.input(), subject, toSubject: subject, fileId: h.file.id }, EVERYONE);
     expect(await h.attachments.ownersOf(h.file.id)).toEqual([subject]);
   });
   it('caps failed operations and logs the give-up with its cause, preserving receipt replay state', async () => {
@@ -100,8 +103,8 @@ describe('SubjectAttachmentService recovery', () => {
       fileId: h.file.id,
     };
     for (let attempt = 0; attempt < 5; attempt++)
-      await expect(h.service().add(input)).rejects.toThrow('external dependency down');
-    await expect(h.service().add(input)).rejects.toThrow('external dependency down');
+      await expect(h.service().add(input, EVERYONE)).rejects.toThrow('external dependency down');
+    await expect(h.service().add(input, EVERYONE)).rejects.toThrow('external dependency down');
     expect(link).toHaveBeenCalledTimes(5);
     expect(h.warn).toHaveBeenLastCalledWith(
       expect.objectContaining({ err: cause, attempts: 5 }),

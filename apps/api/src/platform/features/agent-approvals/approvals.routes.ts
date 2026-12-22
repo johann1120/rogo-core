@@ -38,6 +38,7 @@ import {
 import { ApprovalStaleError } from '../../core/agent-approvals/executors.js';
 import { actorOf } from '../middleware/actor.js';
 import { validate } from '../middleware/validate.js';
+import { viewerOf } from '../middleware/viewer.js';
 
 export const agentApprovalsRouter: ExpressRouter = Router();
 
@@ -119,7 +120,7 @@ agentApprovalsRouter.post(
     const person = personOf(req);
     const { id } = req.params as { id: string };
     const service = getApprovalService();
-    const decision = await orHttp(() => service.approve(id, actorId(person)));
+    const decision = await orHttp(() => service.approve(id, actorId(person), viewerOf(res)));
     res.json({ data: decided(service, decision) });
   },
 );

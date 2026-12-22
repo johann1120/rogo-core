@@ -3,6 +3,7 @@
 import type { InFlightChangeRequestItem } from '@rogo/api-schemas';
 import type { BaseMoves } from '../../../change-requests/core/ports/BaseMoves.port.js';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ChangeRequestLinkInFlight } from '../../../work-tracking/core/ports/WorkItemsInFlight.port.js';
 import { codeMapVersionOf } from '../overlap-score/evidence.js';
 import { withSnapshotIdentity } from '../overlap-score/snapshot.js';
@@ -157,14 +158,17 @@ export class DispatchFactsReader {
       this.deps.store.judgedSince(customerId, startOfUtcDay(now))
     );
   }
-  async factsOf(customerId: string): Promise<{
+  async factsOf(
+    customerId: string,
+    viewer: Viewer,
+  ): Promise<{
     facts: DispatchFacts;
     work: CustomerWork;
     seen: { changeRequestId: string; sha: string }[];
   }> {
     const now = this.deps.now();
     const recorded = await this.deps.store.mergesSeen(customerId);
-    const work = await this.deps.work.of(customerId, {
+    const work = await this.deps.work.of(customerId, viewer, {
       unmerged: { seen: recorded.map((m) => m.changeRequestId) },
     });
     const selected = changeRequestsOf(work);
@@ -210,7 +214,8 @@ export class DispatchFactsReader {
         ),
       ),
     ];
-    const merged = mergedIds.length === 0 ? [] : await this.deps.gateway.summaries(mergedIds);
+    const merged =
+      mergedIds.length === 0 ? [] : await this.deps.gateway.summaries(mergedIds, viewer);
     const facts: DispatchFacts = {
       now,
       customerId,

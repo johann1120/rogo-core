@@ -1,5 +1,5 @@
 import type { InFlightHistoryPage, InFlightItem, InFlightLiveView } from '@rogo/api-schemas';
-import { currentPlaces, customerVisible } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { GrantPlace } from '../../../shared/core/domain/permission.js';
 // The in-flight feature's service (_plans/initiatives-and-epics/detailed-design-stage3.md,
 // 6c and chunk 5). It owns no data: every answer is composed from the ports
@@ -128,12 +128,13 @@ export class InFlightService implements WorkInFlight {
   async view(
     customerId: string,
     done: InFlightDone | null,
-    viewer: LinkViewer,
+    linkViewer: LinkViewer,
+    viewer: Viewer,
     productId: string | null = null,
   ): Promise<InFlightView> {
     const view = await this.withEditorLinks(
-      await this.cachedView(customerId, done, productId),
-      viewer,
+      await this.cachedView(customerId, done, productId, viewer),
+      linkViewer,
     );
     return this.withOffers(view);
   }
@@ -160,13 +161,14 @@ export class InFlightService implements WorkInFlight {
   // change requests whose merge it still waits for are in the view too (Phase 5).
   async of(
     customerId: string,
+    viewer: Viewer,
     options: { unmerged?: { seen: readonly string[] } } = {},
   ): Promise<CustomerWork> {
-    const view = await this.readView(customerId, null, null, options.unmerged);
+    const view = await this.readView(customerId, null, null, viewer, options.unmerged);
     const ids = view.items.flatMap((item) => (item.type === 'change_request' ? [item.id] : []));
     const [links, open, status] = await Promise.all([
-      this.deps.workItems.links(ids),
-      this.deps.workItems.openTargets(customerId),
+      this.deps.workItems.links(ids, viewer),
+      this.deps.workItems.openTargets(customerId, viewer),
       this.deps.systemStatus(),
     ]);
     const targets = await this.resolvedTargets(open);
@@ -180,13 +182,14 @@ export class InFlightService implements WorkInFlight {
   }
 
   // The nav badges': the whole customer's, whatever product is picked (countOf splits it by tab).
-  async count(customerId: string): Promise<InFlightCount> {
-    return countOf(await this.cachedView(customerId, null, null));
+  async count(customerId: string, viewer: Viewer): Promise<InFlightCount> {
+    return countOf(await this.cachedView(customerId, null, null, viewer));
   }
   async snapshot(
     customerId: string,
+    viewer: Viewer,
   ): Promise<{ items: InFlightItem[]; holding: boolean; unreadable: string[] }> {
-    const view = await this.cachedView(customerId, '30d', null);
+    const view = await this.cachedView(customerId, '30d', null, viewer);
     return {
       items: structuredClone(view.items),
       holding: view.outage?.holding === true,
@@ -194,27 +197,36 @@ export class InFlightService implements WorkInFlight {
     };
   }
 
-  async items(customerId: string, options: { done: InFlightDone }): Promise<InFlightItem[]> {
-    const view = await this.cachedView(customerId, options.done, null);
+  async items(
+    customerId: string,
+    options: { done: InFlightDone },
+    viewer: Viewer,
+  ): Promise<InFlightItem[]> {
+    const view = await this.cachedView(customerId, options.done, null, viewer);
     return structuredClone(view.items);
   }
   async history(
     customerId: string,
+    viewer: Viewer,
     options: { cursor?: string | undefined; productId?: string | undefined } = {},
   ): Promise<InFlightHistoryPage> {
     const repositoryIds = await this.deps.org.repositoryIdsOf(
       customerId,
       options.productId,
-      currentPlaces(),
+      viewer.restrictedTo(),
     );
     const page = await this.deps.pipeline.history({
       repositoryIds,
       ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
     });
-    const links = await this.deps.workItems.links(page.items.map((item) => item.id));
+    const links = await this.deps.workItems.links(
+      page.items.map((item) => item.id),
+      viewer,
+    );
     const linkedHeaders = await this.deps.workItems.headers(
       customerId,
       [...links.values()].map((link) => link.workItemId),
+      viewer,
     );
     const headers = new Map(linkedHeaders.map((header) => [header.id, header]));
     return {
@@ -243,17 +255,21 @@ export class InFlightService implements WorkInFlight {
     }
   }
 
-  async areas(input: {
-    customerId: string;
-    productId?: string | undefined;
-    repositoryId?: string | undefined;
-    done: InFlightDone | null;
-  }): Promise<InFlightAreas> {
+  async areas(
+    input: {
+      customerId: string;
+      productId?: string | undefined;
+      repositoryId?: string | undefined;
+      done: InFlightDone | null;
+    },
+    viewer: Viewer,
+  ): Promise<InFlightAreas> {
     const productId = input.productId ?? null;
     const { view, targets, repositories } = await this.touchingWork(
       input.customerId,
       input.done,
       productId,
+      viewer,
     );
     // A repository of the customer's outside the product picked (a link made
     // before the pick) falls back to the product's first, as no repository does.
@@ -261,7 +277,7 @@ export class InFlightService implements WorkInFlight {
       input.repositoryId !== undefined &&
       productId !== null &&
       !repositories.has(input.repositoryId) &&
-      (await this.customerOwns(input.customerId, input.repositoryId))
+      (await this.customerOwns(input.customerId, input.repositoryId, viewer))
         ? undefined
         : input.repositoryId;
     const known = asked === undefined ? undefined : repositories.get(asked);
@@ -326,12 +342,15 @@ export class InFlightService implements WorkInFlight {
   // The functional area question asked of a capability (stage 4, 10): per member, what open
   // work touches it — it, everything under it and everything above it (`touching`). Null for a
   // capability the customer does not have.
-  async answerCapability(input: {
-    customerId: string;
-    productId?: string | undefined;
-    capabilityId: string;
-    done: InFlightDone | null;
-  }): Promise<InFlightCapabilityAnswer | null> {
+  async answerCapability(
+    input: {
+      customerId: string;
+      productId?: string | undefined;
+      capabilityId: string;
+      done: InFlightDone | null;
+    },
+    viewer: Viewer,
+  ): Promise<InFlightCapabilityAnswer | null> {
     const capabilities = await this.deps.capabilities.of(input.customerId);
     const capability = capabilities.find((c) => c.id === input.capabilityId);
     if (capability === undefined) return null;
@@ -340,13 +359,14 @@ export class InFlightService implements WorkInFlight {
       input.customerId,
       input.done,
       productId,
+      viewer,
     );
     // A member in another product's repository is named from the customer's
     // repositories; nothing of that product's work touches it.
     const customers =
       productId === null
         ? []
-        : await this.deps.org.repositoriesOfCustomer(input.customerId, currentPlaces());
+        : await this.deps.org.repositoriesOfCustomer(input.customerId, viewer.restrictedTo());
     const named = new Map<string, { name: string }>([
       ...customers.map((repo) => [repo.id, { name: repo.name }] as const),
       ...repositories,
@@ -384,17 +404,21 @@ export class InFlightService implements WorkInFlight {
     };
   }
 
-  async answer(input: {
-    customerId: string;
-    productId?: string | undefined;
-    repositoryId: string;
-    areaId?: string | undefined;
-    done: InFlightDone | null;
-  }): Promise<InFlightAreaAnswer> {
+  async answer(
+    input: {
+      customerId: string;
+      productId?: string | undefined;
+      repositoryId: string;
+      areaId?: string | undefined;
+      done: InFlightDone | null;
+    },
+    viewer: Viewer,
+  ): Promise<InFlightAreaAnswer> {
     const { view, targets, repositories } = await this.touchingWork(
       input.customerId,
       input.done,
       input.productId ?? null,
+      viewer,
     );
     const repo = repositories.get(input.repositoryId);
     const map = repo === undefined ? null : await this.deps.areaMaps.get(input.repositoryId);
@@ -440,8 +464,9 @@ export class InFlightService implements WorkInFlight {
   async workItemAreas(
     customerId: string,
     workItemId: string,
+    viewer: Viewer,
   ): Promise<InFlightWorkItemAreas | null> {
-    const ids = await this.deps.workItems.changeRequestsOf(customerId, workItemId);
+    const ids = await this.deps.workItems.changeRequestsOf(customerId, workItemId, viewer);
     if (ids === null) return null;
     const changed = await this.deps.pipeline.changedAreas(ids);
     const byArea = new Map<string, InFlightWorkItemAreas['changed'][number]>();
@@ -467,15 +492,16 @@ export class InFlightService implements WorkInFlight {
     customerId: string,
     done: InFlightDone | null,
     productId: string | null,
+    viewer: Viewer,
   ): Promise<InFlightView> {
     const key = `${customerId}:${productId ?? '*'}:${done ?? 'open'}`;
     const now = Date.now();
-    const restricted = currentPlaces() !== undefined;
+    const restricted = viewer.restrictedTo() !== undefined;
     const hit = restricted ? undefined : this.cache.get(key);
     if (hit !== undefined && now - hit.at < VIEW_CACHE_MS) return hit.view;
     const view = Promise.all([
-      this.readView(customerId, done, productId),
-      this.deps.workItems.readyToClose(customerId),
+      this.readView(customerId, done, productId, viewer),
+      this.deps.workItems.readyToClose(customerId, viewer),
     ]).then(([live, ready]) => {
       const rows =
         productId === null
@@ -517,21 +543,22 @@ export class InFlightService implements WorkInFlight {
     customerId: string,
     done: InFlightDone | null,
     productId: string | null,
+    viewer: Viewer,
     unmerged?: { seen: readonly string[] },
   ): Promise<InFlightLiveView> {
     const now = this.deps.now();
-    const products = await this.deps.org.products(customerId, currentPlaces());
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const shown =
       productId === null ? products : products.filter((product) => product.id === productId);
     const scope: ProductScope =
       productId === null
         ? null
         : new Set(shown.flatMap((product) => product.projects.map((project) => project.id)));
-    const repositories = await this.repositoriesOf(customerId, scope);
+    const repositories = await this.repositoriesOf(customerId, scope, viewer);
     const repositoryIds = repositories.map((repo) => repo.id);
     const intakeScope: ProductScope =
       scope ??
-      ((await customerVisible(customerId))
+      ((await viewer.can('work.view', { customerId: customerId }))
         ? null
         : new Set(products.flatMap((product) => product.projects.map((project) => project.id))));
     const [changeRequests, unreadable, open, status] = await Promise.all([
@@ -545,11 +572,14 @@ export class InFlightService implements WorkInFlight {
       this.deps.systemStatus(),
     ]);
     this.noteFailing(status, now);
-    const links = await this.deps.workItems.links(changeRequests.map((cr) => cr.id));
+    const links = await this.deps.workItems.links(
+      changeRequests.map((cr) => cr.id),
+      viewer,
+    );
     const linked = [...links.values()].map((link) => link.workItemId);
     const workItemIds = new Set([...linked, ...open.map((intake) => intake.workItemId)]);
     const [read, ownerHolds] = await Promise.all([
-      this.deps.workItems.headers(customerId, [...workItemIds]),
+      this.deps.workItems.headers(customerId, [...workItemIds], viewer),
       getOwnerHolds().heldOf(customerId, [...new Set(linked)]),
     ]);
     // At product level an intake shows when its work item is in one of the
@@ -615,8 +645,12 @@ export class InFlightService implements WorkInFlight {
   }
 
   // The customer's repositories; at product level, those of its projects.
-  private async repositoriesOf(customerId: string, scope: ProductScope): Promise<ViewRepository[]> {
-    const all = await this.deps.org.repositoriesOfCustomer(customerId, currentPlaces());
+  private async repositoriesOf(
+    customerId: string,
+    scope: ProductScope,
+    viewer: Viewer,
+  ): Promise<ViewRepository[]> {
+    const all = await this.deps.org.repositoriesOfCustomer(customerId, viewer.restrictedTo());
     const repos = scope === null ? all : all.filter((repo) => scope.has(repo.projectId));
     return Promise.all(
       repos.map(async (repo) => {
@@ -638,15 +672,16 @@ export class InFlightService implements WorkInFlight {
     customerId: string,
     done: InFlightDone | null,
     productId: string | null,
+    viewer: Viewer,
   ): Promise<{
     view: InFlightView;
     targets: OpenTargets[];
     repositories: Map<string, InFlightView['repositories'][string]>;
   }> {
-    const view = await this.cachedView(customerId, done, productId);
+    const view = await this.cachedView(customerId, done, productId, viewer);
     const doneSince = done === null ? undefined : this.doneSince(done, this.deps.now());
     const open = await this.resolvedTargets(
-      await this.deps.workItems.openTargets(customerId, doneSince),
+      await this.deps.workItems.openTargets(customerId, viewer, doneSince),
     );
     const repositories = new Map(Object.entries(view.repositories));
     const targets =
@@ -687,20 +722,24 @@ export class InFlightService implements WorkInFlight {
   }
 
   // Whether the repository is one of the customer's, whatever product is picked.
-  private async customerOwns(customerId: string, repositoryId: string): Promise<boolean> {
-    const repos = await this.deps.org.repositoriesOfCustomer(customerId, currentPlaces());
+  private async customerOwns(
+    customerId: string,
+    repositoryId: string,
+    viewer: Viewer,
+  ): Promise<boolean> {
+    const repos = await this.deps.org.repositoriesOfCustomer(customerId, viewer.restrictedTo());
     return repos.some((repo) => repo.id === repositoryId);
   }
 
   // The viewer's VS Code link on each ticket they open in their own editor.
-  private async withEditorLinks(view: InFlightView, viewer: LinkViewer): Promise<InFlightView> {
+  private async withEditorLinks(view: InFlightView, linkViewer: LinkViewer): Promise<InFlightView> {
     const ticketIds = view.items.flatMap((item) =>
       item.type === 'change_request' && item.attention?.kind === 'ticket_editor'
         ? [item.attention.ticketId]
         : [],
     );
     if (ticketIds.length === 0) return view;
-    const links = await this.deps.pipeline.editorLinks(ticketIds, viewer);
+    const links = await this.deps.pipeline.editorLinks(ticketIds, linkViewer);
     return {
       ...view,
       items: view.items.map((item) => {

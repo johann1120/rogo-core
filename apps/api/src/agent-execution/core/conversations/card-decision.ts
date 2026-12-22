@@ -5,6 +5,7 @@ import {
   getApprovalService,
 } from '../../../platform/core/agent-approvals/ApprovalService.js';
 import { actToolNamed } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { getConversationAccess } from '../ports/ConversationAccess.port.js';
 import { ConversationRefusedError, type ConversationView } from '../ports/Conversations.port.js';
@@ -15,6 +16,7 @@ export async function decideConversationCard(
   by: string,
   requestId: string,
   decision: 'approve' | 'reject',
+  viewer: Viewer,
 ): Promise<ApprovalDecisionResult> {
   const service = getApprovalService();
   const request = await service.get(requestId);
@@ -40,7 +42,7 @@ export async function decideConversationCard(
   try {
     const decided =
       decision === 'approve'
-        ? await service.approve(requestId, by)
+        ? await service.approve(requestId, by, viewer)
         : await service.reject(requestId, by);
     return { request: service.view(decided.request), changed: decided.changed };
   } catch (error) {

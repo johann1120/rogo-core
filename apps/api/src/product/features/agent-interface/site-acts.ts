@@ -2,6 +2,7 @@ import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
 import type { SiteControlName } from '@rogo/site-api';
 import type { z } from 'zod';
 import { siteProductAccess } from '../../../organization/core/ports/SiteCallers.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
@@ -27,13 +28,14 @@ async function siteWriterOf(
   caller: ToolCaller,
   customerId: string,
   productId: string,
+  viewer: Viewer,
   permission: Permission = 'work.edit',
 ): Promise<{ place: SiteWorkPlace; writer: SiteWriter }> {
   const sub = personOf(caller);
   const subject = parseSiteSubject(sub);
   if (!subject) throw unavailable();
   const site = { id: subject.siteId, customerId };
-  const scope = await siteProductAccess(sub, site, productId, permission);
+  const scope = await siteProductAccess(viewer, site, productId, permission);
   if (scope.status !== 200) throw unavailable();
   return {
     place: scope.place,
@@ -100,18 +102,26 @@ function controlAct(name: SiteControlName) {
   return act(
     `site_request_${name}`,
     inputs[`site_request_${name}`],
-    async (caller, args: ControlArgs) => {
+    async (caller, args: ControlArgs, viewer) => {
       const { place, writer } = await siteWriterOf(
         caller,
         args.customerId,
         args.productId,
+        viewer,
         'work.control',
       );
       const done = await controlled(() =>
-        getRequestControls().act(place, writer, args.requestId, name, {
-          opId: args.opId,
-          version: args.version,
-        }),
+        getRequestControls().act(
+          place,
+          writer,
+          args.requestId,
+          name,
+          {
+            opId: args.opId,
+            version: args.version,
+          },
+          viewer,
+        ),
       );
       const result = { act: done.act, done: done.done };
       const inverse = INVERSE.get(name);
@@ -138,18 +148,25 @@ export function siteActs() {
     act(
       'site_proposal_accept',
       inputs.site_proposal_accept,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
           caller,
           args.customerId,
           args.productId,
+          viewer,
           'work.control',
         );
         const accepted = await controlled(() =>
-          getSiteWorkProposals().accept(place, writer, args.proposalId, {
-            opId: args.opId,
-            ...(args.projectId !== undefined && { projectId: args.projectId }),
-          }),
+          getSiteWorkProposals().accept(
+            place,
+            writer,
+            args.proposalId,
+            {
+              opId: args.opId,
+              ...(args.projectId !== undefined && { projectId: args.projectId }),
+            },
+            viewer,
+          ),
         );
         return { status: accepted.status, workItem: accepted.workItem };
       },
@@ -158,18 +175,25 @@ export function siteActs() {
     act(
       'site_proposal_decline',
       inputs.site_proposal_decline,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
           caller,
           args.customerId,
           args.productId,
+          viewer,
           'work.control',
         );
         const declined = await controlled(() =>
-          getSiteWorkProposals().decline(place, writer, args.proposalId, {
-            opId: args.opId,
-            ...(args.reason !== undefined && { reason: args.reason }),
-          }),
+          getSiteWorkProposals().decline(
+            place,
+            writer,
+            args.proposalId,
+            {
+              opId: args.opId,
+              ...(args.reason !== undefined && { reason: args.reason }),
+            },
+            viewer,
+          ),
         );
         return { status: declined.status };
       },
@@ -178,8 +202,13 @@ export function siteActs() {
     act(
       'site_file_attach',
       inputs.site_file_attach,
-      async (caller, args) => {
-        const { place, writer } = await siteWriterOf(caller, args.customerId, args.productId);
+      async (caller, args, viewer) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          viewer,
+        );
         await conversationFile(caller, args.customerId, args.conversationFileId);
         const done = await getSiteWrites().attachFile(
           place,
@@ -187,6 +216,7 @@ export function siteActs() {
           targetOf(args),
           args.conversationFileId,
           args.opId,
+          viewer,
         );
         return reversible(
           { attached: true },
@@ -199,8 +229,13 @@ export function siteActs() {
     act(
       'site_file_detach',
       inputs.site_file_detach,
-      async (caller, args) => {
-        const { place, writer } = await siteWriterOf(caller, args.customerId, args.productId);
+      async (caller, args, viewer) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          viewer,
+        );
         await conversationFile(caller, args.customerId, args.conversationFileId);
         await getSiteWrites().detachFile(
           place,
@@ -208,6 +243,7 @@ export function siteActs() {
           targetOf(args),
           args.conversationFileId,
           args.opId,
+          viewer,
         );
         return reversible({ detached: true }, 'site_file_attach', withoutOperation(args));
       },
@@ -216,12 +252,23 @@ export function siteActs() {
     act(
       'site_note_add',
       inputs.site_note_add,
-      async (caller, args) => {
-        const { place, writer } = await siteWriterOf(caller, args.customerId, args.productId);
-        const note = await getSiteWrites().addNote(place, writer, args.requestId, {
-          opId: args.opId,
-          text: args.text,
-        });
+      async (caller, args, viewer) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          viewer,
+        );
+        const note = await getSiteWrites().addNote(
+          place,
+          writer,
+          args.requestId,
+          {
+            opId: args.opId,
+            text: args.text,
+          },
+          viewer,
+        );
         return reversible({ noteId: note.id }, 'site_note_remove', {
           customerId: args.customerId,
           productId: args.productId,
@@ -235,14 +282,20 @@ export function siteActs() {
     act(
       'site_note_remove',
       inputs.site_note_remove,
-      async (caller, args) => {
-        const { place, writer } = await siteWriterOf(caller, args.customerId, args.productId);
+      async (caller, args, viewer) => {
+        const { place, writer } = await siteWriterOf(
+          caller,
+          args.customerId,
+          args.productId,
+          viewer,
+        );
         const removed = await getSiteWrites().removeNote(
           place,
           writer,
           args.requestId,
           args.requestNoteId,
           args.opId,
+          viewer,
         );
         if (removed === null) return { removed: false };
         return reversible({ removed: true }, 'site_note_add', {

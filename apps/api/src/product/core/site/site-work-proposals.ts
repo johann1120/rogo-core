@@ -6,6 +6,7 @@ import type {
   SiteWorkProposalRetryBody,
 } from '@rogo/site-api';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import type { PlaceEvents } from '../../../shared/core/ports/PlaceEvents.port.js';
 import {
@@ -73,11 +74,11 @@ function refusalOf(error: unknown): ControlRefused | null {
 export class SiteWorkProposals {
   constructor(private readonly deps: SiteWorkProposalsDeps) {}
 
-  async list(place: SiteScopePlace): Promise<SiteWorkProposal[]> {
+  async list(place: SiteScopePlace, viewer: Viewer): Promise<SiteWorkProposal[]> {
     const projects = new Set(await siteProjectsAt(this.deps.org(), place));
     const listed = await Promise.all(
       (['pending', 'accepted', 'declined'] as const).map((status) =>
-        this.deps.proposals().list(place.customerId, status),
+        this.deps.proposals().list(place.customerId, status, viewer),
       ),
     );
     const mine = listed
@@ -99,15 +100,31 @@ export class SiteWorkProposals {
     writer: SiteWriter,
     id: string,
     body: SiteWorkProposalAcceptBody,
+    viewer: Viewer,
   ): Promise<SiteWorkProposal> {
-    return this.act(place, writer, id, 'accept', body.opId, body, async (proposal) => {
-      const projects = new Set(await siteProjectsAt(this.deps.org(), place));
-      if (body.projectId !== undefined && !projects.has(body.projectId))
-        throw new ControlRefused('not_offered', WORK_PROPOSAL_REASONS.outsideProduct);
-      await this.deps.proposals().accept(writer.actor, place.customerId, proposal.id, {
-        ...(body.projectId !== undefined && { projectId: body.projectId }),
-      });
-    });
+    return this.act(
+      place,
+      writer,
+      id,
+      'accept',
+      body.opId,
+      body,
+      async (proposal) => {
+        const projects = new Set(await siteProjectsAt(this.deps.org(), place));
+        if (body.projectId !== undefined && !projects.has(body.projectId))
+          throw new ControlRefused('not_offered', WORK_PROPOSAL_REASONS.outsideProduct);
+        await this.deps.proposals().accept(
+          writer.actor,
+          place.customerId,
+          proposal.id,
+          {
+            ...(body.projectId !== undefined && { projectId: body.projectId }),
+          },
+          viewer,
+        );
+      },
+      viewer,
+    );
   }
 
   async decline(
@@ -115,10 +132,22 @@ export class SiteWorkProposals {
     writer: SiteWriter,
     id: string,
     body: SiteWorkProposalDeclineBody,
+    viewer: Viewer,
   ): Promise<SiteWorkProposal> {
-    return this.act(place, writer, id, 'decline', body.opId, body, async (proposal) => {
-      await this.deps.proposals().decline(writer.actor, place.customerId, proposal.id, body.reason);
-    });
+    return this.act(
+      place,
+      writer,
+      id,
+      'decline',
+      body.opId,
+      body,
+      async (proposal) => {
+        await this.deps
+          .proposals()
+          .decline(writer.actor, place.customerId, proposal.id, viewer, body.reason);
+      },
+      viewer,
+    );
   }
 
   async retry(
@@ -126,12 +155,22 @@ export class SiteWorkProposals {
     writer: SiteWriter,
     id: string,
     body: SiteWorkProposalRetryBody,
+    viewer: Viewer,
   ): Promise<SiteWorkProposal> {
-    return this.act(place, writer, id, 'file', body.opId, body, async (proposal) => {
-      if (!offersOf(proposal).retry.offered)
-        throw new ControlRefused('not_offered', WORK_PROPOSAL_REASONS.nothingToFile);
-      await this.deps.proposals().fileIt(writer.actor, place.customerId, proposal.id);
-    });
+    return this.act(
+      place,
+      writer,
+      id,
+      'file',
+      body.opId,
+      body,
+      async (proposal) => {
+        if (!offersOf(proposal).retry.offered)
+          throw new ControlRefused('not_offered', WORK_PROPOSAL_REASONS.nothingToFile);
+        await this.deps.proposals().fileIt(writer.actor, place.customerId, proposal.id, viewer);
+      },
+      viewer,
+    );
   }
 
   async acceptAs(
@@ -139,13 +178,14 @@ export class SiteWorkProposals {
     customerId: string,
     proposalId: string,
     projectIds: ReadonlySet<string>,
+    viewer: Viewer,
   ): Promise<boolean> {
-    const proposal = await this.deps.proposals().get(customerId, proposalId);
+    const proposal = await this.deps.proposals().get(customerId, proposalId, viewer);
     const destination = destinationOf(proposal.proposal);
     if (proposal.proposal.status !== 'pending' || destination === null) return false;
     if (!projectIds.has(destination)) return false;
     try {
-      await this.deps.proposals().accept(by, customerId, proposalId, {});
+      await this.deps.proposals().accept(by, customerId, proposalId, {}, viewer);
     } catch (error) {
       if (refusalOf(error) !== null) return false;
       throw error;
@@ -154,9 +194,9 @@ export class SiteWorkProposals {
     return true;
   }
 
-  async labelOf(place: SiteScopePlace, id: string): Promise<string | null> {
+  async labelOf(place: SiteScopePlace, id: string, viewer: Viewer): Promise<string | null> {
     try {
-      const proposal = await this.visible(place, id);
+      const proposal = await this.visible(place, id, viewer);
       return `Proposal “${proposal.draft.title}”`;
     } catch (error) {
       if (error instanceof ControlRefused) return null;
@@ -168,8 +208,9 @@ export class SiteWorkProposals {
     customerId: string,
     proposalId: string,
     type: 'work_proposal.created' | 'work_proposal.changed',
+    viewer: Viewer,
   ): Promise<void> {
-    const { proposal } = await this.deps.proposals().get(customerId, proposalId);
+    const { proposal } = await this.deps.proposals().get(customerId, proposalId, viewer);
     this.changed(customerId, proposal, type);
   }
 
@@ -181,6 +222,7 @@ export class SiteWorkProposals {
     opId: string,
     body: object,
     run: (proposal: WorkItemProposal) => Promise<void>,
+    viewer: Viewer,
   ): Promise<SiteWorkProposal> {
     const { customerId } = place;
     const receipt = {
@@ -190,7 +232,7 @@ export class SiteWorkProposals {
       context: { act: `work_proposal.${act}`, productId: place.productId, id, body },
     };
     const replay = (await this.deps.receipts.get(customerId, receipt.opId)) !== null;
-    const proposal = await this.visible(place, id);
+    const proposal = await this.visible(place, id, viewer);
     if (replay) {
       await this.deps.receipts.remember(receipt, null);
       return this.view(customerId, proposal);
@@ -200,16 +242,20 @@ export class SiteWorkProposals {
     } catch (error) {
       throw refusalOf(error) ?? error;
     }
-    const { proposal: after } = await this.deps.proposals().get(customerId, id);
+    const { proposal: after } = await this.deps.proposals().get(customerId, id, viewer);
     this.changed(customerId, after, 'work_proposal.changed');
     await this.deps.receipts.remember(receipt, true);
     return this.view(customerId, after);
   }
 
-  private async visible(place: SiteScopePlace, id: string): Promise<WorkItemProposal> {
+  private async visible(
+    place: SiteScopePlace,
+    id: string,
+    viewer: Viewer,
+  ): Promise<WorkItemProposal> {
     if ((await this.deps.proposals().customerOf(id)) !== place.customerId)
       throw new ControlRefused('not_found');
-    const { proposal } = await this.deps.proposals().get(place.customerId, id);
+    const { proposal } = await this.deps.proposals().get(place.customerId, id, viewer);
     const projects = new Set(await siteProjectsAt(this.deps.org(), place));
     const destination = destinationOf(proposal);
     if (destination === null || !projects.has(destination)) throw new ControlRefused('not_found');

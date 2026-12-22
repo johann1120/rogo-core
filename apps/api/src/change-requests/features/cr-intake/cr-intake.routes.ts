@@ -38,7 +38,7 @@ import { featureSessionKey } from '../../../agent-execution/core/domain/session-
 import { getAgentSessionLog } from '../../../agent-execution/core/ports/AgentSessionLog.port.js';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
-import { customerVisible } from '../../../shared/core/domain/access-scope.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { IntakeRefusedError } from '../../core/cr-intake/errors.js';
@@ -140,7 +140,7 @@ crIntakeRouter.get(
   async (req, res, next) => {
     try {
       const { customerId } = req.query as unknown as IntakeCustomerQuery;
-      const open = (await customerVisible(customerId))
+      const open = (await viewerOf(res).can('work.view', { customerId }))
         ? await getIntakeStore().openForCustomer(customerId)
         : [];
       res.json({

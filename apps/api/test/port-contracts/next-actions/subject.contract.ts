@@ -30,6 +30,7 @@ import {
   NextActionsRegistry,
 } from '../../../src/shared/core/next-actions/registry.js';
 import { NextActionsService } from '../../../src/shared/core/next-actions/service.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 export interface SubjectFixture<S> {
   registration: SubjectRegistration<S>;
@@ -93,6 +94,7 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
                 (same?.mode === 'command' ? same.args?.initial : undefined),
             },
             PERSON,
+            { viewer: EVERYONE },
           );
           expect(result.status, `${row.name}: ${offer.kind}`).toBe('done');
         }
@@ -105,7 +107,9 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
         const view = await service.offers({ type: fixture.registration.type, id: row.id });
         const offered = new Set(view.offers.map((o) => o.kind));
         for (const kind of fixture.registration.kinds.filter((k) => !offered.has(k))) {
-          const result = await service.act({ subject: must(view.subject), kind }, PERSON);
+          const result = await service.act({ subject: must(view.subject), kind }, PERSON, {
+            viewer: EVERYONE,
+          });
           expect(result.status === 'refused' && result.code, `${row.name}: ${kind}`).toBe(
             'not_offered',
           );
@@ -120,7 +124,11 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
         const offer = view.offers.find((o) => o.mode === 'command');
         if (offer === undefined) continue;
         fixture.advance(row.id);
-        const result = await service.act({ subject: must(view.subject), kind: offer.kind }, PERSON);
+        const result = await service.act(
+          { subject: must(view.subject), kind: offer.kind },
+          PERSON,
+          { viewer: EVERYONE },
+        );
         // A subject that moved is stale, or — one decided once, a ticket — waits on nothing now.
         expect(['stale', 'gone'], row.name).toContain(result.status === 'refused' && result.code);
         expect(result.status === 'refused' && Array.isArray(result.offers)).toBe(true);
@@ -147,6 +155,7 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
             caller: PERSON,
             reason: null,
             executionId: `exec-${kind}`,
+            viewer: EVERYONE,
           });
           expect(outcome.status === 'refused' && outcome.code, `${row.name}: ${kind}`).toBe(
             'stale',
@@ -173,6 +182,7 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
             caller: PERSON,
             reason: null,
             executionId: `exec-${kind}`,
+            viewer: EVERYONE,
           };
           const first = await must(kindOf(fresh.registration.executors, kind)).execute(input);
           const again = await must(kindOf(fresh.registration.executors, kind)).execute(input);
@@ -215,6 +225,7 @@ export function describeSubjectContract<S>(name: string, make: () => SubjectFixt
           const result = await service.act(
             { subject: must(view.subject), kind: offer.kind },
             SYSTEM,
+            { viewer: EVERYONE },
           );
           expect(result.status === 'refused' && result.code, `${row.name}: ${offer.kind}`).toBe(
             'caller',

@@ -17,6 +17,7 @@ import { LexicalSimilarityIndex } from '../../src/platform/infrastructure/data/s
 import { AlreadyStartedError } from '../../src/shared/core/domain/errors.js';
 import type { ChangeRequest } from '../../src/shared/core/domain/types.js';
 import { installCrFixture, installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { describeChangeRequestGatewayContract } from '../port-contracts/ChangeRequestGateway.contract.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -229,18 +230,24 @@ describe('CoreChangeRequestGateway', () => {
       createdBy: null,
     });
 
-    const found = await harness.changeRequestGateway.similar({
-      repositoryIds: [TEST_IDS.repositoryId],
-      text: 'card payments against invoices',
-      limit: 5,
-    });
-    expect(found.map((s) => s.id)).toEqual([created.id]);
-    expect(
-      await harness.changeRequestGateway.similar({
-        repositoryIds: [OTHER_REPOSITORY],
+    const found = await harness.changeRequestGateway.similar(
+      {
+        repositoryIds: [TEST_IDS.repositoryId],
         text: 'card payments against invoices',
         limit: 5,
-      }),
+      },
+      EVERYONE,
+    );
+    expect(found.map((s) => s.id)).toEqual([created.id]);
+    expect(
+      await harness.changeRequestGateway.similar(
+        {
+          repositoryIds: [OTHER_REPOSITORY],
+          text: 'card payments against invoices',
+          limit: 5,
+        },
+        EVERYONE,
+      ),
     ).toEqual([]);
   });
 

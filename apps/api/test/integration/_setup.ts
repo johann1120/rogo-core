@@ -1016,6 +1016,7 @@ import {
 import { closeLoopbackServers, onLoopback } from '../_helpers/loopback.js';
 import { FakeStartAdmission } from '../_helpers/start-admission.js';
 import { TestCrStore } from '../_helpers/store-runs.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 // Auth0 substitute — reads `x-test-user` instead of validating a JWT.
 // Tests can pass a user id without minting real tokens.
@@ -1252,8 +1253,8 @@ function wireTargetChat(sessions: RecordingSessionHost): {
   // As `wireApiPorts` registers it (12, A2): every purpose's rules over the registered `Grants`.
   registerConversationAccess(new ConversationAccessService({ conversations: getConversations }));
   registerConversationCallers(new InMemoryConversationCallers(getAgentSessionLog));
-  registerSessionJoinRule(TARGET_CHAT_FEATURE, async ({ id, principal }) =>
-    (await service.joinAllowed(id, principal.sub))
+  registerSessionJoinRule(TARGET_CHAT_FEATURE, async ({ id, principal, moment }) =>
+    (await service.joinAllowed(id, principal.sub, moment))
       ? { ok: true }
       : { ok: false, reason: 'the conversation is not yours, or it is closed' },
   );
@@ -1536,7 +1537,12 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerWorkSignal(workSignal);
   registerPlaceEvents(new PlaceEventHub());
   workSignal.listener = (signal) =>
-    getRequestSignals().subject(signal.customerId, signal.subject, signal.created === true);
+    getRequestSignals().subject(
+      signal.customerId,
+      signal.subject,
+      signal.created === true,
+      EVERYONE,
+    );
   registerRequestSignals(
     new RequestPlaceEvents({
       requestId: async (customerId, id) =>
@@ -1585,7 +1591,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       notes: getWorkItemNoteStore,
       attachments: getAttachments,
       authors: getRecordedAuthors,
-      putAfter: (customerId, id, afterId, by) => putRequestAfter(customerId, id, afterId, null, by),
+      putAfter: (customerId, id, afterId, by) =>
+        putRequestAfter(customerId, id, afterId, null, by, EVERYONE),
       changed: (customerId, id) => signalRequest(customerId, id),
     }),
   );
@@ -1719,7 +1726,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
         const page = await getChangeRequestService().list({ repositoryIds: [repositoryId], limit });
         return page.data.map((change) => change.id);
       },
-      changed: (ids) => getRequestSignals().changes(ids),
+      changed: (ids) => getRequestSignals().changes(ids, EVERYONE),
       warn: (message) => {
         placeEventWarnings.push(message);
       },
@@ -1790,7 +1797,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   );
   registerRequestProgress(
     new ProductProgress({
-      inFlight: (customerId) => inFlight.snapshot(customerId),
+      inFlight: (customerId) => inFlight.snapshot(customerId, EVERYONE),
       finished: getFinishedActivities,
       releases: getCustomerReleaseAnswers,
       changedAreas: (ids) => getPipelineView().changedAreas(ids),
@@ -1943,7 +1950,8 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       customerOfRepository: (repositoryId) => getOrgDirectory().customerOfRepository(repositoryId),
     }),
     plainAskStart({
-      customersOf: (by) => askableCustomers(by, getOrgDirectory(), getConversationAccess()),
+      customersOf: (by) =>
+        askableCustomers(by, getOrgDirectory(), getConversationAccess(), EVERYONE),
     }),
     crAskStart({
       customerOf: (changeRequestId) => getSubjectCustomers().of('changeRequestId', changeRequestId),
@@ -1971,7 +1979,13 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       filesOf(events).map(({ name, format, version }) => ({ name, format, version })),
     ),
     productCode: (customerId, productId) =>
-      productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId),
+      productCode(
+        getOrgDirectory(),
+        getRepositoryFunctionalAreas(),
+        customerId,
+        productId,
+        EVERYONE,
+      ),
     store: getConversationStore,
     host: () => intake.sessions,
     access: getConversationAccess,

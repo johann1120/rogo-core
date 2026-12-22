@@ -30,6 +30,7 @@ import { getChangeRequestGateway } from '../../../change-requests/core/ports/Cha
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { checkTitleOf } from '../../core/run-audit/check-sets.js';
 import type {
   AuditAttestationRow,
@@ -46,6 +47,8 @@ import {
   getRunAuditService,
 } from '../../core/run-audit/RunAuditService.js';
 
+const OWNER = Viewer.rogo('the customer a change request belongs to');
+
 export const crRunAuditRouter: ExpressRouter = Router({ mergeParams: true });
 
 const crIdOf = (req: Request): string => (req.params as { id: string }).id;
@@ -56,7 +59,7 @@ export async function auditCustomerOf(changeRequestId: string): Promise<string |
   const found = await getRunAuditService().auditOfChangeRequest(changeRequestId);
   if (found.state === 'audited') return found.audit.customerId;
   if (found.state === 'pending') return found.customerId;
-  const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+  const [summary] = await getChangeRequestGateway().summaries([changeRequestId], OWNER);
   return summary === undefined
     ? null
     : getOrgDirectory().customerOfRepository(summary.repositoryId);

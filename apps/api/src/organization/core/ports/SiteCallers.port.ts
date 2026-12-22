@@ -1,7 +1,8 @@
+import type { AccessView } from '../../../shared/core/domain/access-scope.js';
 import type { ActorSite, PersonActor } from '../../../shared/core/domain/actor.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import { resolveSitePlace } from '../grants/site-place.js';
-import { type GrantView, readGrants } from './Grants.port.js';
+import type { GrantView } from './Grants.port.js';
 import { getOrgDirectory } from './OrgDirectory.port.js';
 import type { Person } from './PeopleStore.port.js';
 import type { Site } from './SiteStore.port.js';
@@ -52,14 +53,14 @@ export function resetSiteCallers(): void {
   _impl = undefined;
 }
 
-export async function siteProductAccess(
-  sub: string,
+export function siteProductAccess(
+  view: AccessView,
   site: ActorSite,
   productId: string,
   permission: Permission,
 ) {
   return resolveSitePlace(
-    await readGrants(sub),
+    view,
     site,
     { productId, project: undefined },
     permission,

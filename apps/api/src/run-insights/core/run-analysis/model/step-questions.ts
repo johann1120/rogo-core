@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Logger } from 'pino';
-
+import { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type {
   RunQuestions,
   StepRunAnswer,
@@ -22,6 +22,8 @@ import { RUN_QUESTION_KIND } from '../kinds/run-question.js';
 import type { AnalysisStore } from '../ports/AnalysisStore.port.js';
 import { AnalysisSlotBusyError, type ModelAnalyst } from './model-analyst.js';
 
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
+
 const ASK_CAP_MS = 5 * 60_000;
 const REPOSITORY_RECORDS = 5;
 
@@ -30,7 +32,7 @@ export interface StepRunQuestionsDeps {
   catalog: RunRecordCatalog;
   analyst: () => ModelAnalyst;
   // The repository a CR belongs to, and the customer a repository belongs to; null for none.
-  repositoryOf: (changeRequestId: string) => Promise<string | null>;
+  repositoryOf: (changeRequestId: string, viewer: Viewer) => Promise<string | null>;
   customerOf: (repositoryId: string) => Promise<string | null>;
   capMs?: number;
   newId?: () => string;
@@ -41,7 +43,7 @@ export class StepRunQuestions implements RunQuestions {
   constructor(private readonly deps: StepRunQuestionsDeps) {}
 
   async ask(q: StepRunQuestion): Promise<StepRunAnswer> {
-    const repositoryId = await this.deps.repositoryOf(q.changeRequestId);
+    const repositoryId = await this.deps.repositoryOf(q.changeRequestId, ROGO);
     if (repositoryId === null) return refused(`no change request ${q.changeRequestId}`);
     const customerId = await this.deps.customerOf(repositoryId);
     if (customerId === null) return refused('the change request belongs to no customer');

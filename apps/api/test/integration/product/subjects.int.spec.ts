@@ -4,6 +4,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getAreaStore } from '../../../src/product/core/ports/AreaStore.port.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from '../_setup.js';
 
 const { customerId, productId, projectId } = TEST_IDS;
@@ -29,13 +30,15 @@ describe('Product subjects', () => {
       ['area', area.id],
       ['idea', idea.id],
     ] as const) {
-      expect((await h.product.subjects.resolve(customerId, kind, id)).kind).toBe(kind);
-      await expect(h.product.subjects.resolve(randomUUID(), kind, id)).rejects.toMatchObject({
+      expect((await h.product.subjects.resolve(customerId, kind, id, EVERYONE)).kind).toBe(kind);
+      await expect(
+        h.product.subjects.resolve(randomUUID(), kind, id, EVERYONE),
+      ).rejects.toMatchObject({
         code: 'NOT_FOUND',
       });
     }
     await expect(
-      h.product.subjects.resolve(customerId, 'feature', feature.id),
+      h.product.subjects.resolve(customerId, 'feature', feature.id, EVERYONE),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const missing = await request(h.app)
       .get(`${path('unknown', productId)}/notes`)

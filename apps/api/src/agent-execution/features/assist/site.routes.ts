@@ -26,6 +26,7 @@ import { siteCallerOf } from '../../../platform/features/middleware/site-caller.
 import { sitePlaceOf } from '../../../platform/features/middleware/site-decision.js';
 import { SiteError } from '../../../platform/features/middleware/site-errors.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import type { AttachmentFile } from '../../../work-tracking/core/ports/Attachments.port.js';
 import {
   type AttachmentRefusal,
@@ -108,19 +109,23 @@ siteConversationsRouter.post(
   async (req, res) => {
     const { subject } = req.body as SiteConversationOpenBody;
     const data = await answered(() =>
-      getSiteConversations().open(askerOf(req), sitePlaceOf(req), subject),
+      getSiteConversations().open(askerOf(req), sitePlaceOf(req), subject, viewerOf(res)),
     );
     res.status(201).json({ data });
   },
 );
 
 siteConversationsRouter.get('/products/:productId/conversation', async (req, res) => {
-  const data = await answered(() => getSiteConversations().current(askerOf(req), sitePlaceOf(req)));
+  const data = await answered(() =>
+    getSiteConversations().current(askerOf(req), sitePlaceOf(req), viewerOf(res)),
+  );
   res.json({ data });
 });
 
 siteConversationsRouter.post('/products/:productId/conversation/next', async (req, res) => {
-  const data = await answered(() => getSiteConversations().next(askerOf(req), sitePlaceOf(req)));
+  const data = await answered(() =>
+    getSiteConversations().next(askerOf(req), sitePlaceOf(req), viewerOf(res)),
+  );
   res.status(201).json({ data });
 });
 
@@ -177,7 +182,7 @@ siteConversationsRouter.post(
     const id = idOf(req);
     const body = req.body as SiteMessageBody;
     const outcome = await answered(() =>
-      getSiteConversations().message(askerOf(req), sitePlaceOf(req), id, body),
+      getSiteConversations().message(askerOf(req), sitePlaceOf(req), id, body, viewerOf(res)),
     );
     res.status(202).json({ data: { outcome } });
   },
@@ -213,7 +218,14 @@ siteConversationsRouter.get(
 siteConversationsRouter.post(`${PROPOSAL}/accept`, async (req, res) => {
   const { id, proposalId } = proposalOf(req);
   const done = await answered(() =>
-    getSiteConversations().decide(askerOf(req), sitePlaceOf(req), id, proposalId, 'approve'),
+    getSiteConversations().decide(
+      askerOf(req),
+      sitePlaceOf(req),
+      id,
+      proposalId,
+      'approve',
+      viewerOf(res),
+    ),
   );
   res.json({ data: { done } });
 });
@@ -221,14 +233,23 @@ siteConversationsRouter.post(`${PROPOSAL}/accept`, async (req, res) => {
 siteConversationsRouter.post(`${PROPOSAL}/dismiss`, async (req, res) => {
   const { id, proposalId } = proposalOf(req);
   const done = await answered(() =>
-    getSiteConversations().decide(askerOf(req), sitePlaceOf(req), id, proposalId, 'reject'),
+    getSiteConversations().decide(
+      askerOf(req),
+      sitePlaceOf(req),
+      id,
+      proposalId,
+      'reject',
+      viewerOf(res),
+    ),
   );
   res.json({ data: { done } });
 });
 
 siteConversationsRouter.post(`${PROPOSAL}/undo`, async (req, res) => {
   const { id, proposalId } = proposalOf(req);
-  await answered(() => getSiteConversations().undo(askerOf(req), sitePlaceOf(req), id, proposalId));
+  await answered(() =>
+    getSiteConversations().undo(askerOf(req), sitePlaceOf(req), id, proposalId, viewerOf(res)),
+  );
   res.json({ data: { done: true } });
 });
 

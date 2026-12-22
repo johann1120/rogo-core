@@ -13,6 +13,7 @@
 
 import type { CrFacts } from '@rogo/api-schemas';
 import { getSignalOutbox } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { getCrStore } from '../ports/CrStore.port.js';
 import { CR_SIGNAL_PREFIX, type CrSignalRow, crSignalRow } from './cr-signal-rows.js';
 import { causeKeyOf } from './facts.js';
@@ -21,7 +22,7 @@ export const CR_WAIT_POLL_MS = 3000;
 
 export interface CrWaitDeps {
   // Its facts now, as `explain_cr` computes them; null when it is not in flight.
-  readonly facts: (changeRequestId: string) => Promise<CrFacts | null>;
+  readonly facts: (changeRequestId: string, viewer: Viewer) => Promise<CrFacts | null>;
   // A cheap marker that moves whenever its facts may have; null when there is none to read.
   readonly marker: (changeRequestId: string) => Promise<number | null>;
   // Its `cr.signal.*` rows written at or after `since` (inclusive), newest first.
@@ -88,6 +89,7 @@ function cursorAfter(fresh: readonly CrSignalRow[], cursor: CrWaitCursorAt): CrW
 export async function waitForCr(
   deps: CrWaitDeps,
   request: CrWaitRequest,
+  viewer: Viewer,
   signal?: AbortSignal,
 ): Promise<CrWaitOutcome> {
   const id = request.changeRequestId;
@@ -95,7 +97,7 @@ export async function waitForCr(
   const started = deps.now();
   const deadline = started + request.timeoutMs;
   const cursor: CrWaitCursorAt = request.cursor ?? { at: new Date(started), seenIds: [] };
-  let facts = await deps.facts(id);
+  let facts = await deps.facts(id, viewer);
   const fingerprint = factsFingerprint(facts);
   let marker = await deps.marker(id);
 
@@ -106,14 +108,14 @@ export async function waitForCr(
       return {
         woke: 'signal',
         signals: fresh,
-        facts: await deps.facts(id),
+        facts: await deps.facts(id, viewer),
         cursor: cursorAfter(fresh, cursor),
       };
     }
     const now = await deps.marker(id);
     if (now !== marker) {
       marker = now;
-      facts = await deps.facts(id);
+      facts = await deps.facts(id, viewer);
       if (factsFingerprint(facts) !== fingerprint) {
         return { woke: 'changed', signals: [], facts, cursor };
       }

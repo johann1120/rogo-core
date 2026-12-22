@@ -79,6 +79,7 @@ import { getLogger } from '../../../../logger.js';
 import { DISPATCH_DECISION } from '../../../../platform/core/domain/settings/dispatcher.js';
 import { resolveSetting } from '../../../../platform/core/domain/settings/resolve.js';
 import { overrideOf } from '../../../../platform/infrastructure/data/prisma/PrismaSettingOverrides.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import {
   AlreadyStartedError,
   ChangeRequestNotFoundError,
@@ -120,7 +121,7 @@ export interface StartAdmissionDeps {
   stopAfter?: (repositoryId: string) => Promise<StopAfterSetting>;
   // Each of the customer's change requests' resources (tables, migrations, the workflow version),
   // read in process before the lock for the in-sync conflict score. Absent: none are read.
-  resources?: (customerId: string) => Promise<ReadonlyMap<string, ReadResources>>;
+  resources?: (customerId: string, viewer: Viewer) => Promise<ReadonlyMap<string, ReadResources>>;
 }
 
 type Outside = Pick<AdmissionWorld, 'maps' | 'capabilities' | 'resources'> & {
@@ -137,7 +138,7 @@ export class PrismaStartAdmission implements StartAdmission {
     private readonly deps: StartAdmissionDeps,
   ) {}
 
-  async admit(changeRequestId: string, options: AdmitOptions): Promise<Admission> {
+  async admit(changeRequestId: string, options: AdmitOptions, viewer: Viewer): Promise<Admission> {
     const { customerId, repositoryId } = await this.headOf(changeRequestId);
     // Read before the lock, as the code maps are. An exempt start gets no stop.
     let stopAfter = options.exempt
@@ -145,7 +146,8 @@ export class PrismaStartAdmission implements StartAdmission {
       : stopOf((await this.deps.stopAfter?.(repositoryId)) ?? 'none');
     let stopSetting: 'dispatcher.stopAfter' | 'dispatcher.decision' = 'dispatcher.stopAfter';
     // With a stop no hold is asked: designs run in parallel (10).
-    const outside = options.exempt || stopAfter !== null ? null : await this.outside(customerId);
+    const outside =
+      options.exempt || stopAfter !== null ? null : await this.outside(customerId, viewer);
     return await this.prisma.$transaction(
       async (tx) => {
         await lock(tx, customerId);
@@ -213,11 +215,15 @@ export class PrismaStartAdmission implements StartAdmission {
     );
   }
 
-  async admitRelease(changeRequestId: string, options: ReleaseOptions): Promise<ReleaseAdmission> {
+  async admitRelease(
+    changeRequestId: string,
+    options: ReleaseOptions,
+    viewer: Viewer,
+  ): Promise<ReleaseAdmission> {
     const { customerId } = await this.headOf(changeRequestId);
-    const outside = await this.outside(customerId, changeRequestId);
+    const outside = await this.outside(customerId, viewer, changeRequestId);
     if (this.deps.resources !== undefined)
-      outside.resources = await this.deps.resources(customerId);
+      outside.resources = await this.deps.resources(customerId, viewer);
     return await this.prisma.$transaction(
       async (tx) => {
         await lock(tx, customerId);
@@ -257,7 +263,11 @@ export class PrismaStartAdmission implements StartAdmission {
   }
 
   // The customer's repositories, their code maps and the customer's capabilities.
-  private async outside(customerId: string, changeRequestId?: string): Promise<Outside> {
+  private async outside(
+    customerId: string,
+    viewer: Viewer,
+    changeRequestId?: string,
+  ): Promise<Outside> {
     const repositories = await this.prisma.repository.findMany({
       where: { project: { product: { customerId } } },
       select: { id: true },
@@ -292,7 +302,7 @@ export class PrismaStartAdmission implements StartAdmission {
       links:
         changeRequestId === undefined || this.deps.workItems === undefined
           ? new Map()
-          : await this.deps.workItems.links([changeRequestId]),
+          : await this.deps.workItems.links([changeRequestId], viewer),
       maps,
       capabilities: await this.deps.capabilities.of(customerId),
     };

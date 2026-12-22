@@ -5,6 +5,7 @@ import type {
 } from '../../../src/product/core/site/site-requests.js';
 import { SiteStatus } from '../../../src/product/core/site/site-status.js';
 import { FakeWorkStatus } from '../../../src/work-tracking/core/ports/__fakes__/FakeWorkStatus.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = 'customer-1';
 const NOW = new Date('2026-09-30T12:00:00.000Z');
@@ -60,7 +61,7 @@ describe('SiteStatus', () => {
     group('15', 'Pick a vendor', [{ id: empty, state: 'todo' }]);
     group('16', 'Use the vendor', [{ id: waiting, state: 'todo' }]);
 
-    const blocked = await status.blocked(place, 'me');
+    const blocked = await status.blocked(place, 'me', EVERYONE);
 
     expect(blocked.requests).toEqual([
       {
@@ -97,13 +98,13 @@ describe('SiteStatus', () => {
     group('20', 'Old', [{ id: old }]);
     group('21', 'Two parts', [{ id: partOld }, { id: partNew }]);
 
-    const stale = await status.stale(place, 'me');
+    const stale = await status.stale(place, 'me', EVERYONE);
 
     expect(stale.days).toBe(7);
     expect(stale.requests).toEqual([
       { id: old, number: '20', title: 'Old', lastMovedAt: ago(10).toISOString() },
     ]);
-    expect((await status.stale(place, 'me', 11)).requests).toEqual([]);
+    expect((await status.stale(place, 'me', EVERYONE, 11)).requests).toEqual([]);
     expect(JSON.stringify(stale)).not.toMatch(OPERATOR_WORDS);
   });
 
@@ -119,7 +120,7 @@ describe('SiteStatus', () => {
     group('30', 'Ready', [{ id: ready }, { id: doneAlready, state: 'done' }]);
     group('31', 'Half', [{ id: partReady }, { id: partOpen }]);
 
-    const result = await status.readyToClose(place, 'me');
+    const result = await status.readyToClose(place, 'me', EVERYONE);
 
     expect(result.requests).toEqual([
       { id: ready, number: '30', title: 'Ready', notCovered: ['It logs out'] },
@@ -133,11 +134,13 @@ describe('SiteStatus', () => {
     work.addChangeRequest(old, { title: 'Old work', status: 'design', movedAt: ago(10) });
     group('40', 'Old', [{ id: old }], ['project-2']);
 
-    expect((await status.stale({ ...place, projectIds: ['project-1'] }, 'me')).requests).toEqual(
+    expect(
+      (await status.stale({ ...place, projectIds: ['project-1'] }, 'me', EVERYONE)).requests,
+    ).toEqual([]);
+    expect((await status.stale({ ...place, projectIds: [] }, 'me', EVERYONE)).requests).toEqual([]);
+    expect((await status.stale(place, 'me', EVERYONE)).requests).toHaveLength(1);
+    expect((await status.blocked({ ...place, projectIds: [] }, 'me', EVERYONE)).requests).toEqual(
       [],
     );
-    expect((await status.stale({ ...place, projectIds: [] }, 'me')).requests).toEqual([]);
-    expect((await status.stale(place, 'me')).requests).toHaveLength(1);
-    expect((await status.blocked({ ...place, projectIds: [] }, 'me')).requests).toEqual([]);
   });
 });

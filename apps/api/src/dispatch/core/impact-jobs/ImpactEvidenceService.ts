@@ -1,8 +1,11 @@
 import type { LandedCommit } from '@rogo/api-schemas';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { JudgeInput } from '../design-currency/judge.js';
 import type { DispatchChangeRequest } from '../facts/facts.js';
 import type { ISelectedEvidenceDocuments } from '../ports/OverlapSources.port.js';
+
+const ROGO = Viewer.rogo('the dispatcher judges every customer queue');
 
 export class ImpactEvidenceService {
   constructor(
@@ -20,8 +23,8 @@ export class ImpactEvidenceService {
     signal.throwIfAborted();
     const ids = [...new Set(landed.flatMap((commit) => commit.changeRequest?.id ?? []))];
     const [briefs, summaries] = await Promise.all([
-      this.gateway.briefs(ids),
-      this.gateway.summaries(ids),
+      this.gateway.briefs(ids, ROGO),
+      this.gateway.summaries(ids, ROGO),
     ]);
     signal.throwIfAborted();
     return {

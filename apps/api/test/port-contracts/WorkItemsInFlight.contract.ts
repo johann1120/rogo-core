@@ -24,7 +24,7 @@ import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js'
 import { registerWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemChangeRequestsService } from '../../src/work-tracking/core/work-items/work-item-change-requests.js';
 import { WorkItemsInFlightService } from '../../src/work-tracking/core/work-items/work-items-in-flight.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   type ContractOrg,
   contractOrgDirectory,
@@ -35,7 +35,7 @@ import {
 // Summaries whose `state` cannot be read: a readiness that reads it throws.
 class StatelessGateway extends FakeChangeRequestGateway {
   override async summaries(changeRequestIds: string[]): Promise<ChangeRequestSummary[]> {
-    const summaries = await super.summaries(changeRequestIds);
+    const summaries = await super.summaries(changeRequestIds, EVERYONE);
     return summaries.map((summary) =>
       Object.defineProperty({ ...summary }, 'state', {
         get(): never {
@@ -85,7 +85,7 @@ export function describeWorkItemsInFlightContract(
         after: after.map((s) => s.id),
         source: MANUAL_SOURCE,
       };
-      return links.link(workItemId, input);
+      return links.link(workItemId, input, EVERYONE);
     }
 
     beforeAll(async () => {
@@ -111,7 +111,11 @@ export function describeWorkItemsInFlightContract(
       const o = org();
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
       const request = await h.store.create(workItemInput(o, 'request'), null);
-      const headers = await port.headers(o.customerId, [request.id, randomUUID(), bug.id]);
+      const headers = await port.headers(
+        o.customerId,
+        [request.id, randomUUID(), bug.id],
+        EVERYONE,
+      );
       expect(headers).toEqual([
         {
           id: request.id,
@@ -136,14 +140,14 @@ export function describeWorkItemsInFlightContract(
           plan: null,
         },
       ]);
-      expect(await port.headers(o.customerId, [])).toEqual([]);
+      expect(await port.headers(o.customerId, [], EVERYONE)).toEqual([]);
     });
 
     it("never heads another customer's work item", async () => {
       const o = org();
       const other = org();
       const theirs = await h.store.create(workItemInput(other, 'request'), null);
-      expect(await port.headers(o.customerId, [theirs.id])).toEqual([]);
+      expect(await port.headers(o.customerId, [theirs.id], EVERYONE)).toEqual([]);
     });
 
     it('gives an Epic its plan in brief from the latest version; none without a plan', async () => {
@@ -158,7 +162,7 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, c, [a]);
       await links.recordPlan(epic.id, plan([a.id, b.id, c.id]), MANUAL_SOURCE);
       await links.recordPlan(epic.id, plan([a.id], [b.id, c.id]), MANUAL_SOURCE);
-      const [header, none] = await port.headers(o.customerId, [epic.id, bare.id]);
+      const [header, none] = await port.headers(o.customerId, [epic.id, bare.id], EVERYONE);
       expect(header?.plan).toEqual({ waves: 2, changeRequests: 3 });
       expect(header?.status).toBe('in_progress');
       expect(none?.plan).toBeNull();
@@ -174,11 +178,11 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, a);
       await link(epic.id, b, [a]);
       const alone = cr(o);
-      const found = await port.links([b.id, a.id, alone.id]);
+      const found = await port.links([b.id, a.id, alone.id], EVERYONE);
       expect([...found.keys()]).toEqual([b.id, a.id]);
       expect(found.get(b.id)).toMatchObject({ workItemId: epic.id, position: 2, after: [a.id] });
       expect(found.get(a.id)).toMatchObject({ workItemId: epic.id, position: 1, after: [] });
-      expect((await port.links([])).size).toBe(0);
+      expect((await port.links([], EVERYONE)).size).toBe(0);
     });
 
     it('is ready since it was linked when it comes after nothing', async () => {
@@ -186,7 +190,7 @@ export function describeWorkItemsInFlightContract(
       const request = await h.store.create(workItemInput(o, 'request'), null);
       const draft = cr(o);
       const made = await link(request.id, draft);
-      expect((await port.links([draft.id])).get(draft.id)?.readiness).toEqual({
+      expect((await port.links([draft.id], EVERYONE)).get(draft.id)?.readiness).toEqual({
         kind: 'ready',
         since: made.createdAt,
       });
@@ -205,7 +209,7 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, merged);
       await link(epic.id, prOpen);
       await link(epic.id, draft, [merged, prOpen]);
-      expect((await port.links([draft.id])).get(draft.id)?.readiness).toEqual({
+      expect((await port.links([draft.id], EVERYONE)).get(draft.id)?.readiness).toEqual({
         kind: 'ready',
         since: '2026-09-21T10:00:00.000Z',
       });
@@ -220,7 +224,7 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, done);
       await link(epic.id, running);
       await link(epic.id, draft, [done, running]);
-      expect((await port.links([draft.id])).get(draft.id)?.readiness).toEqual({
+      expect((await port.links([draft.id], EVERYONE)).get(draft.id)?.readiness).toEqual({
         kind: 'waits',
         on: [
           {
@@ -244,7 +248,7 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, failed);
       await link(epic.id, cancelled);
       await link(epic.id, draft, [running, failed, cancelled]);
-      expect((await port.links([draft.id])).get(draft.id)?.readiness).toEqual({
+      expect((await port.links([draft.id], EVERYONE)).get(draft.id)?.readiness).toEqual({
         kind: 'ended',
         by: [
           {
@@ -289,7 +293,7 @@ export function describeWorkItemsInFlightContract(
         note: null,
         by: null,
       });
-      const found = (await port.links([draft.id])).get(draft.id);
+      const found = (await port.links([draft.id], EVERYONE)).get(draft.id);
       // Its own order is what it comes after; its work item's is read for its readiness.
       expect(found?.after).toEqual([done.id]);
       expect(found?.readiness).toEqual({
@@ -317,13 +321,13 @@ export function describeWorkItemsInFlightContract(
         note: 'Reminders read the invoice numbers',
         by: null,
       });
-      const before = (await port.links([draft.id])).get(draft.id);
+      const before = (await port.links([draft.id], EVERYONE)).get(draft.id);
       expect(before?.readiness).toMatchObject({ kind: 'waits', on: [{ id: earlier.id }] });
       expect(before?.waitsOnWorkItems).toEqual([earlier.id]);
       expect(before?.predecessors).toEqual([]);
       const building = cr(o, { status: 'design' });
       await link(earlier.id, building);
-      const after = (await port.links([draft.id])).get(draft.id);
+      const after = (await port.links([draft.id], EVERYONE)).get(draft.id);
       expect(after?.waitsOnWorkItems).toEqual([]);
       expect(after?.predecessors).toEqual([building.id]);
     });
@@ -347,7 +351,7 @@ export function describeWorkItemsInFlightContract(
         null,
       );
       await h.store.create(workItemInput(org(), 'request'), null);
-      expect(await port.openTargets(o.customerId)).toEqual([
+      expect(await port.openTargets(o.customerId, EVERYONE)).toEqual([
         {
           workItemId: todo.id,
           displayNumber: `RQ-${String(todo.number)}`,
@@ -374,10 +378,10 @@ export function describeWorkItemsInFlightContract(
       const done = await h.store.create(workItemInput(o, 'request', { status: 'done' }), null);
       const before = new Date(done.updatedAt.getTime() - 60_000);
       const after = new Date(done.updatedAt.getTime() + 60_000);
-      expect((await port.openTargets(o.customerId, before)).map((t) => t.workItemId)).toEqual([
-        done.id,
-      ]);
-      expect(await port.openTargets(o.customerId, after)).toEqual([]);
+      expect(
+        (await port.openTargets(o.customerId, EVERYONE, before)).map((t) => t.workItemId),
+      ).toEqual([done.id]);
+      expect(await port.openTargets(o.customerId, EVERYONE, after)).toEqual([]);
     });
 
     // ── a work item's change requests ──
@@ -396,16 +400,19 @@ export function describeWorkItemsInFlightContract(
       await link(epic.id, e1);
       await link(epic.id, e2);
       await link(request.id, r1);
-      expect(await port.changeRequestsOf(o.customerId, epic.id)).toEqual([e1.id, e2.id]);
-      expect(await port.changeRequestsOf(o.customerId, request.id)).toEqual([r1.id]);
-      expect(await port.changeRequestsOf(o.customerId, initiative.id)).toEqual([e1.id, e2.id]);
+      expect(await port.changeRequestsOf(o.customerId, epic.id, EVERYONE)).toEqual([e1.id, e2.id]);
+      expect(await port.changeRequestsOf(o.customerId, request.id, EVERYONE)).toEqual([r1.id]);
+      expect(await port.changeRequestsOf(o.customerId, initiative.id, EVERYONE)).toEqual([
+        e1.id,
+        e2.id,
+      ]);
     });
 
     it("answers null for an unknown work item, and for another customer's", async () => {
       const o = org();
       const theirs = await h.store.create(workItemInput(org(), 'request'), null);
-      expect(await port.changeRequestsOf(o.customerId, randomUUID())).toBeNull();
-      expect(await port.changeRequestsOf(o.customerId, theirs.id)).toBeNull();
+      expect(await port.changeRequestsOf(o.customerId, randomUUID(), EVERYONE)).toBeNull();
+      expect(await port.changeRequestsOf(o.customerId, theirs.id, EVERYONE)).toBeNull();
     });
   });
   describeReadyToCloseContract(name, factory);
@@ -447,16 +454,22 @@ export function describeReadyToCloseContract(
           status,
           completedAt: '2026-01-01T00:00:00.000Z',
         });
-        await h.store.link(item.id, {
-          changeRequestId: summary.id,
-          repositoryId: org.repoA,
-          covers: [],
-          after: [],
-          source: MANUAL_SOURCE,
-        });
+        await h.store.link(
+          item.id,
+          {
+            changeRequestId: summary.id,
+            repositoryId: org.repoA,
+            covers: [],
+            after: [],
+            source: MANUAL_SOURCE,
+          },
+          EVERYONE,
+        );
       }
-      expect((await port.readyToClose(org.customerId)).map((item) => item.id)).toEqual([ready.id]);
-      expect(await port.readyToClose(randomUUID())).toEqual([]);
+      expect((await port.readyToClose(org.customerId, EVERYONE)).map((item) => item.id)).toEqual([
+        ready.id,
+      ]);
+      expect(await port.readyToClose(randomUUID(), EVERYONE)).toEqual([]);
     });
   });
 }

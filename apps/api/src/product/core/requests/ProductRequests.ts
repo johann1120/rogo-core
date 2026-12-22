@@ -1,4 +1,5 @@
 import type { WorkItemInput } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import type { RequestWrites } from '../../../work-tracking/core/ports/RequestWrites.port.js';
 import type { ProductWorkLink } from '../domain/types.js';
@@ -62,8 +63,8 @@ export class ProductRequests {
     }
   }
 
-  async membership(customerId: string, productId: string) {
-    const links = await this.store.ofProduct(customerId, productId);
+  async membership(customerId: string, productId: string, viewer: Viewer) {
+    const links = await this.store.ofProduct(customerId, productId, viewer);
     const groups = new Map<string, ProductWorkLink[]>();
     const ids = new Map<string, string>();
     for (const link of links) {

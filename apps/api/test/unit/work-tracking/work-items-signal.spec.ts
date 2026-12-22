@@ -40,6 +40,7 @@ import {
   setWorkItemStatus,
   updateWorkItem,
 } from '../../../src/work-tracking/core/work-items/work-item-service.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CLIENT = randomUUID();
 const CUSTOMER = randomUUID();
@@ -97,51 +98,69 @@ describe('work item signals', () => {
   const told = (id: string) => signal.of('work_item', id).map((s) => s.customerId);
 
   it('tells of a work item made, its title edited and its status moved', async () => {
-    const item = await createWorkItem(input(), person('ops@example.com'));
+    const item = await createWorkItem(input(), person('ops@example.com'), EVERYONE);
     expect(told(item.id)).toEqual([CUSTOMER]);
-    const edited = await updateWorkItem(item.id, input({ title: 'Reopen it' }), item.updatedAt);
+    const edited = await updateWorkItem(
+      item.id,
+      input({ title: 'Reopen it' }),
+      item.updatedAt,
+      EVERYONE,
+    );
     expect(told(item.id)).toHaveLength(2);
     await setWorkItemStatus(
       CUSTOMER,
       item.id,
       { status: 'in_progress', cancelReason: null, duplicateOfId: null },
       edited.updatedAt,
+      EVERYONE,
     );
     expect(told(item.id)).toEqual([CUSTOMER, CUSTOMER, CUSTOMER]);
   });
 
   it('tells of a work item made an Epic, and of one deleted', async () => {
-    const item = await createWorkItem(input(), null);
-    await convertToEpic(CUSTOMER, item.id, [], item.updatedAt);
+    const item = await createWorkItem(input(), null, EVERYONE);
+    await convertToEpic(CUSTOMER, item.id, [], item.updatedAt, EVERYONE);
     expect(told(item.id)).toHaveLength(2);
-    await deleteWorkItem(CUSTOMER, item.id);
+    await deleteWorkItem(CUSTOMER, item.id, EVERYONE);
     expect(told(item.id)).toHaveLength(3);
   });
 
   it('tells of a change request linked and unlinked by hand', async () => {
-    const item = await createWorkItem(input(), null);
+    const item = await createWorkItem(input(), null, EVERYONE);
     const cr = gateway.seed({ repositoryId: REPO, status: 'design' });
-    await linkByHand(CUSTOMER, item.id, {
-      changeRequestId: cr.id,
-      covers: [],
-      expectedUpdatedAt: item.updatedAt,
-    });
+    await linkByHand(
+      CUSTOMER,
+      item.id,
+      {
+        changeRequestId: cr.id,
+        covers: [],
+        expectedUpdatedAt: item.updatedAt,
+      },
+      EVERYONE,
+    );
     expect(told(item.id)).toHaveLength(2);
-    await unlinkByHand(CUSTOMER, item.id, cr.id);
+    await unlinkByHand(CUSTOMER, item.id, cr.id, EVERYONE);
     expect(told(item.id)).toEqual([CUSTOMER, CUSTOMER, CUSTOMER]);
   });
 
   it('tells nothing of a write that was refused', async () => {
-    const item = await createWorkItem(input(), null);
+    const item = await createWorkItem(input(), null, EVERYONE);
     const stale = new Date(item.updatedAt.getTime() - 1000);
-    await expect(updateWorkItem(item.id, input({ title: 'Late' }), stale)).rejects.toThrow();
+    await expect(
+      updateWorkItem(item.id, input({ title: 'Late' }), stale, EVERYONE),
+    ).rejects.toThrow();
     expect(told(item.id)).toHaveLength(1);
   });
 
   it('leaves the write done when the signal fails', async () => {
     signal.failWith(new Error('redis is down'));
-    const item = await createWorkItem(input(), null);
-    const edited = await updateWorkItem(item.id, input({ title: 'Reopen it' }), item.updatedAt);
+    const item = await createWorkItem(input(), null, EVERYONE);
+    const edited = await updateWorkItem(
+      item.id,
+      input({ title: 'Reopen it' }),
+      item.updatedAt,
+      EVERYONE,
+    );
     expect(edited.title).toBe('Reopen it');
     expect(signal.signals).toEqual([]);
   });

@@ -23,6 +23,7 @@ import { getRequestSignals } from '../../src/work-tracking/core/ports/RequestSig
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { createWorkItem } from '../../src/work-tracking/core/work-items/work-item-service.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -55,6 +56,7 @@ async function work(_f: SiteFixture, title: string, project: string = projectId)
       functionalAreas: [],
     }),
     person('auth0|operator'),
+    EVERYONE,
   );
   return made.id;
 }
@@ -154,17 +156,22 @@ describe('GET /site/v1/products/{id}/events?wait=0', () => {
     const thought = await idea(f, 'Dark mode');
     await area(f);
     const changeRequestId = randomUUID();
-    await getWorkItemStore().link(made, {
-      changeRequestId,
-      repositoryId,
-      covers: [],
-      after: [],
-      source: { feature: 'manual', id: null },
-    });
+    await getWorkItemStore().link(
+      made,
+      {
+        changeRequestId,
+        repositoryId,
+        covers: [],
+        after: [],
+        source: { feature: 'manual', id: null },
+      },
+      EVERYONE,
+    );
     await getRequestSignals().subject(
       customerId,
       { type: 'change_request', id: changeRequestId },
       false,
+      EVERYONE,
     );
     const read = await poll(f, ada.headers, start.cursor);
     expect(read.reread).toBe(false);

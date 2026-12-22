@@ -8,7 +8,10 @@ import path from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { CATALOG_AGENT_IDS } from '../src/agent-execution/core/assignments/global-default-policy.js';
 import { accessIssuer } from '../src/organization/core/ports/AccessTokens.port.js';
+import { Viewer } from '../src/shared/core/domain/access-scope.js';
 import { siteSubject } from '../src/shared/core/domain/site-subject.js';
+
+const SEED = Viewer.rogo('the local site listener seeds its own data');
 
 const database = new URL(process.env['DATABASE_URL'] ?? '');
 if (
@@ -201,7 +204,7 @@ const policy = new WorkPolicyConsumer({
 registerWorkSignal({
   async changed(customerId, subject, created = false) {
     getInFlightService().invalidate(customerId);
-    await getRequestSignals().subject(customerId, subject, created);
+    await getRequestSignals().subject(customerId, subject, created, SEED);
     await policy.signal({ customerId, subject, created });
   },
 });
@@ -368,19 +371,27 @@ async function seed() {
     ],
   };
   if (!realModel) await files.script({ ...command, opId: randomUUID() });
-  const multipart = await getProductWorkService().create({
-    ...command,
-    by: { kind: 'person', sub: writer.actor.sub },
-  });
+  const multipart = await getProductWorkService().create(
+    {
+      ...command,
+      by: { kind: 'person', sub: writer.actor.sub },
+    },
+    SEED,
+  );
   const create = async (title: string) => {
-    const made = await getSiteWrites().createRequest(place, writer, {
-      opId: randomUUID(),
-      kind: 'request',
-      title,
-      text: 'Please update the card preview.',
-      projectId: project.id,
-      areaIds: [area],
-    });
+    const made = await getSiteWrites().createRequest(
+      place,
+      writer,
+      {
+        opId: randomUUID(),
+        kind: 'request',
+        title,
+        text: 'Please update the card preview.',
+        projectId: project.id,
+        areaIds: [area],
+      },
+      SEED,
+    );
     return made.id;
   };
   const request = await create('Interest rate is cut off');
@@ -444,13 +455,17 @@ async function draftChange(workItemId: string, title: string) {
     { repositoryId: active.repositoryId, title, requirements: title },
     operator,
   );
-  await getWorkItemStore().link(workItemId, {
-    changeRequestId: change.id,
-    repositoryId: active.repositoryId,
-    covers: [],
-    after: [],
-    source: { feature: 'site-local', id: null },
-  });
+  await getWorkItemStore().link(
+    workItemId,
+    {
+      changeRequestId: change.id,
+      repositoryId: active.repositoryId,
+      covers: [],
+      after: [],
+      source: { feature: 'site-local', id: null },
+    },
+    SEED,
+  );
   getInFlightService().invalidate(customerId);
   return change.id;
 }
@@ -477,13 +492,17 @@ async function completeChange(
     },
     operator,
   );
-  await getWorkItemStore().link(workItemId, {
-    changeRequestId: change.id,
-    repositoryId,
-    covers: [],
-    after: [],
-    source: { feature: 'site-local', id: null },
-  });
+  await getWorkItemStore().link(
+    workItemId,
+    {
+      changeRequestId: change.id,
+      repositoryId,
+      covers: [],
+      after: [],
+      source: { feature: 'site-local', id: null },
+    },
+    SEED,
+  );
   const { clearFor } = await import('../src/change-requests/core/state/clear.js');
   const { getWorkflowDefinitionService } = await import(
     '../src/change-requests/core/ports/WorkflowDefinitionService.port.js'
@@ -558,7 +577,7 @@ async function progressCases() {
   await record(correction, 'local_verification', 30_000);
   await record(done, 'integration_review', 0);
   const store = getWorkItemStore();
-  const item = await store.findById(customerId, request);
+  const item = await store.findById(customerId, request, SEED);
   if (!item) throw new Error('Missing release fixture');
   await store.setStatus(
     customerId,
@@ -590,7 +609,7 @@ async function changeOf(workItemId: string) {
   const { getWorkItemChangeRequests } = await import(
     '../src/work-tracking/core/ports/WorkItemChangeRequests.port.js'
   );
-  const [link] = await getWorkItemChangeRequests().ofWorkItem(workItemId);
+  const [link] = await getWorkItemChangeRequests().ofWorkItem(workItemId, SEED);
   if (!link) throw new Error('The request has no change request yet');
   return link.changeRequestId;
 }
@@ -605,7 +624,7 @@ async function submitIntake(workItemId: string) {
   const store = getIntakeStore();
   const intake = await store.openFor(workItemId);
   if (!intake) throw new Error('The request has no open intake');
-  const workItem = await getWorkItemReader().get(customerId, workItemId);
+  const workItem = await getWorkItemReader().get(customerId, workItemId, SEED);
   if (!workItem) throw new Error('Missing work item');
   await store.addProposal(intake.id, {
     proposal: nullProposal('one_cr', workItem),
@@ -765,6 +784,7 @@ async function proposeWork(where: string | undefined) {
       key: `site-local:${randomUUID()}`,
       fileInProjectId,
     },
+    SEED,
   );
   await policy.consume({
     type: 'work.signal.proposal_created',
@@ -882,7 +902,7 @@ async function control(line: string) {
     case 'dispatch': {
       const { getDispatchService } = await import('../src/dispatch/core/DispatchService.js');
       getDispatchService().invalidate(customerId);
-      lastReport = await getDispatchService().report(customerId);
+      lastReport = await getDispatchService().report(customerId, SEED);
       break;
     }
     case 'complete': {
@@ -942,10 +962,16 @@ async function control(line: string) {
       break;
     }
     case 'emit': {
-      await getSiteWrites().addNote(active.place, writer, active.ids.request, {
-        opId: randomUUID(),
-        text: 'Changed',
-      });
+      await getSiteWrites().addNote(
+        active.place,
+        writer,
+        active.ids.request,
+        {
+          opId: randomUUID(),
+          text: 'Changed',
+        },
+        SEED,
+      );
       break;
     }
     case 'ids': {

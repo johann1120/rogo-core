@@ -116,7 +116,7 @@ export function buildTargetChatPurpose(
 
     // The code its target names (_plans/chats-read-code.md 2.1), read with the latest state; the
     // base checks it out, mounts it and releases it (conversations.md Constraint 9).
-    workspace: (conv) => service.workspaceOf(conv.id),
+    workspace: (conv, viewer) => service.workspaceOf(conv.id, viewer),
 
     contextSchema: targetChatContextSchema,
     defaultPriority: 'next',

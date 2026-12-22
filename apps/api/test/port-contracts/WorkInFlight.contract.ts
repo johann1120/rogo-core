@@ -13,6 +13,7 @@ import type { InFlightView } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { WorkInFlight } from '../../src/dispatch/core/ports/WorkInFlight.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export interface WorkInFlightContractHarness {
   port: WorkInFlight;
@@ -95,7 +96,7 @@ export function describeWorkInFlightContract(
       const finished = await h.changeRequest({ status: 'design' });
       await h.setStatus(finished.id, 'completed');
 
-      const work = await h.port.of(h.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
       expect(work.customerId).toBe(h.customerId);
       expect(work.view.done).toBeNull();
       expect(comparable(work.view)).toEqual(comparable(await h.shown(h.customerId)));
@@ -120,7 +121,7 @@ export function describeWorkInFlightContract(
       const loose = await h.changeRequest({});
       await h.after(next.id, fix.id, 'Read the fix');
 
-      const waiting = await h.port.of(h.customerId);
+      const waiting = await h.port.of(h.customerId, EVERYONE);
       expect(waiting.links.get(next.id)).toMatchObject({
         workItemId: epic.id,
         after: [fix.id],
@@ -134,7 +135,7 @@ export function describeWorkInFlightContract(
       expect(waiting.links.has(loose.id)).toBe(false);
 
       await h.setStatus(fix.id, 'completed');
-      const ready = await h.port.of(h.customerId);
+      const ready = await h.port.of(h.customerId, EVERYONE);
       expect(ready.links.get(next.id)?.readiness).toMatchObject({ kind: 'ready' });
     });
 
@@ -145,7 +146,7 @@ export function describeWorkInFlightContract(
       const first = await h.changeRequest({ workItemId: request.id });
       await h.workItemAfter(request.id, bug.id);
 
-      const work = await h.port.of(h.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
       expect(work.links.get(first.id)).toMatchObject({
         after: [],
         predecessors: [fix.id],
@@ -160,7 +161,7 @@ export function describeWorkInFlightContract(
       const changes = await h.changeRequest({ status: 'implementation' });
       h.changed(changes.id, ['ledger/post.ts', 'ledger/close.ts']);
 
-      const work = await h.port.of(h.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
       expect(work.targets).toEqual([
         expect.objectContaining({
           workItemId: targeted.id,
@@ -192,7 +193,7 @@ export function describeWorkInFlightContract(
     it('touches where a change request’s detailed design lands, beside what it declared', async () => {
       const designs = await h.changeRequest({ status: 'design', declared: ['refunds'] });
       h.designed(designs.id, ['refunds', 'ledger']);
-      const work = await h.port.of(h.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
       expect(work.touches.get(`${h.repositoryId}:refunds`)).toEqual([
         { kind: 'change_request', id: designs.id, how: 'declared' },
       ]);
@@ -211,7 +212,7 @@ export function describeWorkInFlightContract(
     it('carries the files a change request’s work touches once its detailed design names them', async () => {
       const designs = await h.changeRequest({ status: 'design', declared: ['refunds'] });
       const itemOf = async () => {
-        const work = await h.port.of(h.customerId);
+        const work = await h.port.of(h.customerId, EVERYONE);
         const item = work.view.items.find(
           (i) => i.type === 'change_request' && i.id === designs.id,
         );
@@ -226,7 +227,7 @@ export function describeWorkInFlightContract(
     });
 
     it('carries each repository’s code map as a tree, and the system status', async () => {
-      const work = await h.port.of(h.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
       const tree = work.trees.get(h.repositoryId);
       expect(tree?.hasCodeMap).toBe(true);
       expect(tree?.areas.map((area) => [area.id, area.parent])).toEqual(
@@ -243,8 +244,8 @@ export function describeWorkInFlightContract(
     it('never answers another customer’s work', async () => {
       const mine = await h.changeRequest({ status: 'design' });
       const theirs = await h.otherCustomer();
-      const work = await h.port.of(h.customerId);
-      const other = await h.port.of(theirs.customerId);
+      const work = await h.port.of(h.customerId, EVERYONE);
+      const other = await h.port.of(theirs.customerId, EVERYONE);
       expect(work.view.items.map((item) => item.id)).toEqual([mine.id]);
       expect(other.view.items.map((item) => item.id)).toEqual([theirs.changeRequestId]);
       expect(Object.keys(other.view.repositories)).not.toContain(h.repositoryId);

@@ -58,6 +58,7 @@ import { getGitService, pushPendingRef } from '../../src/shared/core/ports/GitSe
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -521,19 +522,23 @@ describe('dispatch_check, today', () => {
       ...row,
       metadata: { ...row.metadata, areas: [{ area: 'payments', role: 'primary' }] },
     });
-    await getWorkItemChangeRequests().link(bugId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      bugId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr.id;
   }
 
   it('nothing landed: no finding, never fetched; no branch yet, said (5.2)', async () => {
     const id = await running();
-    const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false });
+    const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false }, EVERYONE);
     expect(dispatchCheckResultSchema.parse(result)).toEqual(result);
     expect(result).toEqual({
       says: 'Nothing it was written against has moved: it is not out of date. It has no branch yet.',
@@ -561,7 +566,7 @@ describe('dispatch_check, today', () => {
     it('in step: the same head here and on the remote', async () => {
       const { id, git } = await withBranch();
       git.remoteHeads.set(`${TEST_IDS.repositoryId}:${BRANCH}`, LOCAL);
-      const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false });
+      const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false }, EVERYONE);
       expect(dispatchCheckResultSchema.parse(result)).toEqual(result);
       expect(result.branch).toEqual({
         name: BRANCH,
@@ -580,7 +585,7 @@ describe('dispatch_check, today', () => {
       const { id, git } = await withBranch();
       git.remoteHeads.set(`${TEST_IDS.repositoryId}:${BRANCH}`, REMOTE);
       git.refs.set(pushPendingRef(BRANCH), LOCAL);
-      const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false });
+      const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: false }, EVERYONE);
       expect(result.branch).toMatchObject({ local: LOCAL, remote: REMOTE, pushPending: LOCAL });
       expect(result.says).toBe(
         `Nothing it was written against has moved: it is not out of date. Its branch ${BRANCH} differs: aaaaaaa here, bbbbbbb on the remote. A step's commit aaaaaaa is not pushed yet (push pending): the next step pushes it first.`,
@@ -590,13 +595,13 @@ describe('dispatch_check, today', () => {
     it('not on the remote, and a remote that cannot be read', async () => {
       const { id, git } = await withBranch();
       git.remoteHeads.set(`${TEST_IDS.repositoryId}:${BRANCH}`, null);
-      const absent = await dispatchCheck(OPS, { changeRequestId: id, fresh: false });
+      const absent = await dispatchCheck(OPS, { changeRequestId: id, fresh: false }, EVERYONE);
       expect(absent.branch).toMatchObject({ remote: null, remoteRead: 'read' });
       expect(absent.says).toContain(
         `Its branch ${BRANCH} is at aaaaaaa here and is not on the remote.`,
       );
       git.remoteHeadFails = new Error('Could not resolve host: github.com');
-      const unread = await dispatchCheck(OPS, { changeRequestId: id, fresh: false });
+      const unread = await dispatchCheck(OPS, { changeRequestId: id, fresh: false }, EVERYONE);
       expect(unread.branch).toMatchObject({
         remote: null,
         remoteRead: 'unreadable',
@@ -615,7 +620,7 @@ describe('dispatch_check, today', () => {
       ['payments/refunds/partial.ts'],
       new Date(Date.now() + 60_000),
     );
-    const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: true });
+    const result = await dispatchCheck(OPS, { changeRequestId: id, fresh: true }, EVERYONE);
     expect(dispatchCheckResultSchema.parse(result)).toEqual(result);
     // The finding is about its base alone: what landed there since its basis. Its own branch —
     // local head, remote head, a push still pending — is beside it (5.2).
@@ -676,7 +681,7 @@ describe('dispatch_check, today', () => {
 
   it('a change request it does not know: 404', async () => {
     await expect(
-      dispatchCheck(OPS, { changeRequestId: randomUUID(), fresh: false }),
+      dispatchCheck(OPS, { changeRequestId: randomUUID(), fresh: false }, EVERYONE),
     ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
   });
 });
@@ -701,14 +706,22 @@ describe('set_areas, today', () => {
   // Asked by the System, approved by a person: the request, its outcome and what recovery reads.
   async function setThrough(changeRequestId: string) {
     const tool = DRAFT_TOOLS.set_areas;
-    const asked = await tool.run(system, {
-      changeRequestId,
-      areas: AREAS,
-      reason: REASON,
-    } as never);
+    const asked = await tool.run(
+      system,
+      {
+        changeRequestId,
+        areas: AREAS,
+        reason: REASON,
+      } as never,
+      EVERYONE,
+    );
     expect(actToolResultSchema.parse(asked)).toBeTruthy();
     if (asked.status !== 'needs_approval') throw new Error(`not filed: ${asked.status}`);
-    const { request: approved } = await getApprovalService().approve(asked.requestId, PERSON);
+    const { request: approved } = await getApprovalService().approve(
+      asked.requestId,
+      PERSON,
+      EVERYONE,
+    );
     if (approved.executionId === null) throw new Error('no execution');
     const recovered = await tool.executor.effectOf({
       request: approved,
@@ -768,11 +781,15 @@ describe('set_areas, today', () => {
     const cr = await seedChangeRequest(h, { title: 'Classified', status: 'implementation' });
     const tool = DRAFT_TOOLS.set_areas;
     const padded = [{ ...AREAS[0], unusedReason: 'kept for the reviewers' }];
-    const asked = await tool.run(system, {
-      changeRequestId: cr.id,
-      areas: padded,
-      reason: REASON,
-    } as never);
+    const asked = await tool.run(
+      system,
+      {
+        changeRequestId: cr.id,
+        areas: padded,
+        reason: REASON,
+      } as never,
+      EVERYONE,
+    );
     if (asked.status !== 'needs_approval') throw new Error(`not filed: ${asked.status}`);
     // Before the approval: the reason asked does not stand yet.
     const before = await tool.executor.effectOf({
@@ -782,7 +799,11 @@ describe('set_areas, today', () => {
       approvedBy: PERSON,
     });
     expect(before).toEqual({ status: 'not_done' });
-    const { request: approved } = await getApprovalService().approve(asked.requestId, PERSON);
+    const { request: approved } = await getApprovalService().approve(
+      asked.requestId,
+      PERSON,
+      EVERYONE,
+    );
     const output = (approved.result as { output: { says: string; output: { entries: unknown[] } } })
       .output;
     expect(output.output.entries).toEqual([

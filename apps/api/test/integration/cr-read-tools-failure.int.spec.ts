@@ -27,6 +27,7 @@ import {
 import { HttpError } from '../../src/shared/features/_shared/httpErrors.js';
 import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
 import { installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, type TestHarness } from './_setup.js';
 
 const OPS = {
@@ -134,7 +135,7 @@ describe('explain_cr names the failure (6.4)', () => {
       reason: 'Activity task timed out',
       failure: TERMINAL_FAILURE,
     });
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(explainCrResultSchema.parse(result)).toBeTruthy();
     expect(result.problem).toMatchObject({
       kind: 'failed',
@@ -166,7 +167,7 @@ describe('explain_cr names the failure (6.4)', () => {
         activityType: 'pushBranch',
       },
     });
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(result.problem).toMatchObject({
       activityType: 'pushBranch',
       failureKind: 'application',
@@ -180,7 +181,7 @@ describe('explain_cr names the failure (6.4)', () => {
       reason: 'odd',
       failure: { type: 'Error', failureKind: 'heartbeat' },
     });
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(result.problem).toMatchObject({
       activityType: null,
       failureKind: 'unknown',
@@ -194,7 +195,7 @@ describe('explain_cr names the failure (6.4)', () => {
       activityType: 'developer',
       failureKind: 'heartbeat',
     });
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(result.says).toBe(
       'CR-1 is failed: it is not in flight, and there is nothing to call next. It failed: Activity task failed. The workflow: Activity task failed.',
     );
@@ -214,7 +215,7 @@ describe('explain_cr names the failure (6.4)', () => {
       nonRetryable: true,
       activityType: 'solution_architect',
     });
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(explainCrResultSchema.parse(result)).toBeTruthy();
     expect(result.problem).toMatchObject({
       kind: 'blocked',
@@ -252,7 +253,7 @@ describe('explain_cr names the failure (6.4)', () => {
         },
       ],
     ]);
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(explainCrResultSchema.parse(result)).toBeTruthy();
     expect(result.workflow?.pendingActivity).toEqual({
       activityType: 'executeStep',
@@ -281,7 +282,7 @@ describe('explain_cr names the failure (6.4)', () => {
         },
       ],
     ]);
-    const result = await explainCr(OPS, { changeRequestId: crId });
+    const result = await explainCr(OPS, { changeRequestId: crId }, EVERYONE);
     expect(result.workflow?.pendingActivity).toEqual({
       activityType: 'solution_architect',
       attempt: 1,

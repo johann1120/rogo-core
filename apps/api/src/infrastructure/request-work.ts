@@ -13,6 +13,7 @@ import type {
   MemberChange,
   MemberChanges,
 } from '../product/core/ports/RequestWork.port.js';
+import type { Viewer } from '../shared/core/domain/access-scope.js';
 import { actorFromId } from '../shared/core/domain/actor.js';
 import {
   AlreadyStartedError,
@@ -85,11 +86,16 @@ async function previewOf(changeRequestId: string): Promise<string | null> {
 }
 
 export class ComposedRequestWork implements MemberChanges, ChangeControls {
-  async ofWorkItem(_customerId: string, workItemId: string): Promise<MemberChange[]> {
-    const links = await getWorkItemChangeRequests().ofWorkItem(workItemId);
+  async ofWorkItem(
+    _customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<MemberChange[]> {
+    const links = await getWorkItemChangeRequests().ofWorkItem(workItemId, viewer);
     if (links.length === 0) return [];
     const summaries = await getChangeRequestGateway().summaries(
       links.map((link) => link.changeRequestId),
+      viewer,
     );
     return Promise.all(
       summaries.map(async (summary) => {
@@ -110,13 +116,17 @@ export class ComposedRequestWork implements MemberChanges, ChangeControls {
     );
   }
 
-  start(changeRequestId: string, by: string): Promise<ChangeActOutcome> {
+  start(changeRequestId: string, by: string, viewer: Viewer): Promise<ChangeActOutcome> {
     return outcomeOf(
       'start',
       changeRequestId,
       async () => {
         try {
-          await getWorkItemChangeRequests().startLinked(changeRequestId, { by: actorFromId(by) });
+          await getWorkItemChangeRequests().startLinked(
+            changeRequestId,
+            { by: actorFromId(by) },
+            viewer,
+          );
         } catch (error) {
           if (!(error instanceof AlreadyStartedError)) throw error;
         }

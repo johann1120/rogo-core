@@ -2,10 +2,13 @@ import {
   getOrgDirectory,
   type VisibleOrgIds,
 } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
-export async function workVisibility(customerId?: string): Promise<VisibleOrgIds | undefined> {
-  const places = currentPlaces();
+export async function workVisibility(
+  viewer: Viewer,
+  customerId?: string,
+): Promise<VisibleOrgIds | undefined> {
+  const places = viewer.restrictedTo();
   if (places === undefined) return undefined;
   if (places.length === 0) return { customerIds: [], projects: [], repositoryIds: [] };
   return getOrgDirectory().visibleIds(places, customerId);

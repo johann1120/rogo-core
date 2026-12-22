@@ -32,7 +32,7 @@ import { pendingApprovals } from '../../src/change-requests/features/agent-inter
 import { getLogger } from '../../src/logger.js';
 import { EveryoneGrants } from '../../src/organization/core/grants/EveryoneGrants.js';
 import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
-import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
+import { getGrants, registerGrants } from '../../src/organization/core/ports/Grants.port.js';
 import { DevGrants } from '../../src/organization/infrastructure/data/dev/DevGrants.js';
 import type { ApprovalSubject } from '../../src/platform/core/agent-approvals/ApprovalRequests.port.js';
 import { approvalRequesterSub } from '../../src/platform/core/agent-approvals/ApprovalService.js';
@@ -45,6 +45,7 @@ import { RunConversations } from '../../src/run-insights/core/run-analysis/conve
 import { InMemoryConversationStore } from '../../src/run-insights/core/run-analysis/ports/__fakes__/InMemoryConversationStore.js';
 import type { RunCheckouts } from '../../src/run-insights/core/run-analysis/ports/RunCheckouts.port.js';
 import { COST } from '../../src/run-insights/core/run-retrospectives/types/cost.js';
+import { Viewer } from '../../src/shared/core/domain/access-scope.js';
 import type { RoleGrant } from '../../src/shared/core/domain/permission.js';
 import { writeFixtureRecord } from '../_helpers/run-records.js';
 import {
@@ -52,7 +53,6 @@ import {
   resetRetrospectivesRig,
   retrospectivesRig,
 } from '../_helpers/run-retrospectives.js';
-
 import {
   buildTestApp,
   resetAllPorts,
@@ -537,6 +537,7 @@ describe('the editor way in', () => {
         customerId: TEST_IDS.customerId,
       },
       { status: ['pending'], limit: 1 },
+      Viewer.person(sub, await getGrants().read(sub)),
     );
     expect(pinned.requests.map((row) => row.id)).toEqual([visible.id]);
     expect(await h.approvals.list({ limit: 200 })).toEqual(snapshot);

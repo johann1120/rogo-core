@@ -27,7 +27,7 @@ import { nullProposal } from '../../src/change-requests/core/cr-intake/null-prop
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { oldShapeEpicProposal } from '../_helpers/old-shape-epic.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const { clientId, customerId, projectId, repositoryId } = TEST_IDS;
@@ -162,7 +162,7 @@ describe('the high-level design baseline: an old-shape Epic plan, continue as an
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     const id = (started.body.data as IntakeRow).id;
     const key = `cr-intake:${id}`;
-    const workItem = await getWorkItemReader().get(customerId, item.id);
+    const workItem = await getWorkItemReader().get(customerId, item.id, EVERYONE);
     if (workItem === null) throw new Error('no work item');
     await h.intake.sessions.call(key, 'submit_proposal', nullProposal('needs_epic', workItem));
     expect((await detail(id)).intake).toMatchObject({

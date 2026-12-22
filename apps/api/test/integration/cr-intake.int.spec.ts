@@ -32,6 +32,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { HEADLESS_BASE_PROMPT, HOSTED_BASE_PROMPT } from '../_helpers/cr-intake-harness.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -60,7 +61,7 @@ interface IntakeRow {
 // The proposal the Null agent would submit for the work item: one that
 // passes the gate.
 async function proposalFor(workItemId: string): Promise<Proposal> {
-  const workItem = await getWorkItemReader().get(customerId, workItemId);
+  const workItem = await getWorkItemReader().get(customerId, workItemId, EVERYONE);
   if (workItem === null) throw new Error('no work item');
   return nullProposal('one_cr', workItem);
 }
@@ -435,7 +436,7 @@ describe('/api/cr-intake', () => {
       expect(failed.status).toBe(502);
       const continued = await post(id, 'approve', { version: 1 });
       expect(continued.status, JSON.stringify(continued.body)).toBe(200);
-      const links = await getWorkItemChangeRequests().ofWorkItem(item.id);
+      const links = await getWorkItemChangeRequests().ofWorkItem(item.id, EVERYONE);
       expect(links).toHaveLength(1);
       expect((await detail(id)).changeRequests).toMatchObject([
         { key: 'C1', startedAt: expect.any(String) },
@@ -1148,7 +1149,7 @@ describe('/api/cr-intake', () => {
         [c1?.changeRequestId],
         [c2?.changeRequestId],
       ]);
-      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id);
+      const links = await getWorkItemChangeRequests().ofWorkItem(epic.id, EVERYONE);
       expect(links.map((link) => [link.changeRequestId, link.after])).toEqual([
         [c1?.changeRequestId, []],
         [c2?.changeRequestId, [c1?.changeRequestId]],
@@ -1187,7 +1188,7 @@ describe('/api/cr-intake', () => {
       const second = secondRepository();
       const epic = await createEpic([projectId, second.projectId]);
       const { id, key } = await hosted(epic.id);
-      const workItem = await getWorkItemReader().get(customerId, epic.id);
+      const workItem = await getWorkItemReader().get(customerId, epic.id, EVERYONE);
       if (workItem === null) throw new Error('no work item');
       const proposal = nullProposal('epic_two_crs', workItem);
       const plan = proposal.epicPlan;

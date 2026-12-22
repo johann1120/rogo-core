@@ -14,6 +14,7 @@ import type {
   RequestKind,
   SubmitAssessmentInput,
 } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import type { Carried } from '../../../work-tracking/core/domain/carried.js';
 
@@ -148,7 +149,7 @@ export interface ChangeRequestGateway {
   ): Promise<{ workflowId: string; correlationId: string }>;
   // What a start carries of each of these that completed (7a), keyed by id. One
   // that is not completed, or no longer exists, is left out.
-  completedFacts(changeRequestIds: string[]): Promise<Map<string, CompletedFacts>>;
+  completedFacts(changeRequestIds: string[], viewer: Viewer): Promise<Map<string, CompletedFacts>>;
   // Rewrites a draft nobody started from a rework's intake result, then re-indexes its
   // similarity (9b). `AlreadyStartedError` when it is not such a draft: nothing was written.
   restateDraft(changeRequestId: string, input: RestateDraftInput): Promise<void>;
@@ -157,21 +158,27 @@ export interface ChangeRequestGateway {
   cancelDraft(changeRequestId: string, reason: string): Promise<void>;
   // Each one's brief (its requirements) and its documents folder, keyed by id (7c: what the
   // Dispatcher's judgement reads). One that no longer exists is left out.
-  briefs(changeRequestIds: string[]): Promise<Map<string, ChangeRequestBrief>>;
+  briefs(changeRequestIds: string[], viewer: Viewer): Promise<Map<string, ChangeRequestBrief>>;
   // In one read; a CR that no longer exists is left out.
-  summaries(changeRequestIds: string[]): Promise<ChangeRequestSummary[]>;
+  summaries(changeRequestIds: string[], viewer: Viewer): Promise<ChangeRequestSummary[]>;
   // By number (`51`, `CR-51`) or by words of the title, newest first.
-  search(input: {
-    repositoryIds: string[];
-    q: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]>;
+  search(
+    input: {
+      repositoryIds: string[];
+      q: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]>;
   // CRs like the text, through the similarity index intake reads.
-  similar(input: {
-    repositoryIds: string[];
-    text: string;
-    limit: number;
-  }): Promise<ChangeRequestSummary[]>;
+  similar(
+    input: {
+      repositoryIds: string[];
+      text: string;
+      limit: number;
+    },
+    viewer: Viewer,
+  ): Promise<ChangeRequestSummary[]>;
 }
 
 let _impl: ChangeRequestGateway | undefined;

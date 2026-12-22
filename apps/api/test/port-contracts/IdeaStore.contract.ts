@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IdeaCreate } from '../../src/product/core/ports/IdeaStore.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import type { ProductStoresFactory, ProductStoresHarness } from './product-stores.harness.js';
 
 export function describeIdeaStoreContract(name: string, factory: ProductStoresFactory): void {
@@ -48,9 +49,9 @@ export function describeIdeaStoreContract(name: string, factory: ProductStoresFa
       await expect(h.ideas.create({ ...write, title: 'Different' })).rejects.toMatchObject({
         code: 'OP_MISMATCH',
       });
-      expect(await h.ideas.list(h.customerId)).toEqual([a]);
+      expect(await h.ideas.list(h.customerId, EVERYONE)).toEqual([a]);
       expect(await h.ideas.get(h.otherCustomerId, a.id)).toBeNull();
-      expect(await h.ideas.list(h.otherCustomerId)).toEqual([]);
+      expect(await h.ideas.list(h.otherCustomerId, EVERYONE)).toEqual([]);
       a.title = 'mutated';
       expect((await h.ideas.get(h.customerId, a.id))?.title).toBe(write.title);
     });
@@ -90,7 +91,7 @@ export function describeIdeaStoreContract(name: string, factory: ProductStoresFa
       expect(await h.content({ kind: 'area', id: area.id })).toEqual(before);
       expect(await h.content(source)).toEqual({ description: null, revisions: [], notes: [] });
       expect((await h.ideas.get(h.customerId, idea.id))?.convertedToAreaId).toBe(area.id);
-      expect(await h.ideas.list(h.customerId)).toEqual([]);
+      expect(await h.ideas.list(h.customerId, EVERYONE)).toEqual([]);
       expect(await h.features.list(h.customerId)).toEqual([]);
       expect(await h.areas.ofProduct(h.customerId, idea.productId)).toHaveLength(2);
       expect(await h.ops()).toMatchObject([
@@ -149,12 +150,12 @@ export function describeIdeaStoreContract(name: string, factory: ProductStoresFa
         version: 2,
       });
       expect(
-        await h.ideas.list(h.customerId, {
+        await h.ideas.list(h.customerId, EVERYONE, {
           projectId: write.projectId,
           productId: write.productId,
         }),
       ).toEqual([changed]);
-      expect(await h.ideas.list(h.customerId, { projectId: randomUUID() })).toEqual([]);
+      expect(await h.ideas.list(h.customerId, EVERYONE, { projectId: randomUUID() })).toEqual([]);
       await h.ideas.update({ ...write, opId: randomUUID(), baseVersion: 2, title: 'Latest' });
       expect(await h.ideas.update(write)).toEqual(changed);
       await expect(h.ideas.update({ ...write, title: 'Other' })).rejects.toMatchObject({
@@ -194,8 +195,10 @@ export function describeIdeaStoreContract(name: string, factory: ProductStoresFa
       expect(await h.content({ kind: 'feature', id: feature.id })).toEqual(before);
       expect(await h.content(source)).toEqual({ description: null, revisions: [], notes: [] });
       expect((await h.ideas.get(h.customerId, idea.id))?.convertedToFeatureId).toBe(feature.id);
-      expect(await h.ideas.list(h.customerId)).toEqual([]);
-      expect(await h.ideas.list(h.customerId, { includeConverted: true })).toHaveLength(1);
+      expect(await h.ideas.list(h.customerId, EVERYONE)).toEqual([]);
+      expect(await h.ideas.list(h.customerId, EVERYONE, { includeConverted: true })).toHaveLength(
+        1,
+      );
       expect(await h.ops()).toMatchObject([
         {
           op: 'relink',

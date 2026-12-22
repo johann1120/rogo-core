@@ -79,6 +79,7 @@ import { InMemoryRunRecordStore } from '../../../src/run-insights/core/run-recor
 import { RunRecorder } from '../../../src/run-insights/core/run-record/RunRecorder.js';
 import { fakeRunsOf } from '../../../src/shared/core/ports/__fakes__/fake-cr-runs.js';
 import { worktreeKey } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { TEST_IDS } from '../../integration/_setup.js';
 import { ANN, type BaselineWorld, NOW, type SeededCr } from './world.js';
 
@@ -575,13 +576,13 @@ export async function readModels(
   const detail = body(await api(''));
   const snapshot = body(await api('/snapshot'));
   const events = body(await api(`/events?since=${encodeURIComponent('2026-10-01T00:00:00.000Z')}`));
-  const explain = await explainCr(OPS, { changeRequestId: cr.id });
+  const explain = await explainCr(OPS, { changeRequestId: cr.id }, EVERYONE);
   const timing = await crTiming(OPS, { changeRequestId: cr.id });
   const projection = h.store.crProjections.get(cr.id);
   const ended = projection?.state.lifecycle.kind === 'terminal';
   const runRecord = await runRecordOf(readers, cr.id, ended);
   const audit = await crAudit(OPS, { changeRequestId: cr.id });
-  const { facts } = await h.dispatch.factsOf(TEST_IDS.customerId);
+  const { facts } = await h.dispatch.factsOf(TEST_IDS.customerId, EVERYONE);
   const dispatched = facts.changeRequests.find((c) => c.ref.id === cr.id) ?? null;
   const unmerged = facts.unmerged.find((c) => c.ref.id === cr.id) ?? null;
   const [pipeline] = await new FakePipelineFacts(h.store).byIds([cr.id]);

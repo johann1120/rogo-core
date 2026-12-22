@@ -6,6 +6,7 @@ import { getSubjectCustomers } from '../../../src/platform/core/ports/SubjectCus
 import { productAskStarts } from '../../../src/product/core/assist-starts/subjects.js';
 import { getAreaStore } from '../../../src/product/core/ports/AreaStore.port.js';
 import { getDescriptionStore } from '../../../src/product/core/ports/DescriptionStore.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from '../_setup.js';
 
 let h: TestHarness;
@@ -114,11 +115,13 @@ it('registers each Product subject and destination without changing work/next-ac
   for (const start of productAskStarts()) {
     const id = ids.get(start.kind);
     if (id === undefined) throw new Error(`Missing fixture for ${start.kind}`);
-    expect(await start.customerOf({ kind: start.kind, subjectId: id }, 'ada')).toBe(customerId);
-    expect(await start.subjectOf(id)).toMatchObject({
+    expect(await start.customerOf({ kind: start.kind, subjectId: id }, 'ada', EVERYONE)).toBe(
+      customerId,
+    );
+    expect(await start.subjectOf(id, EVERYONE)).toMatchObject({
       title: expect.stringContaining('Ask about'),
     });
-    expect(await start.codeOf(id, randomUUID())).toEqual([]);
+    expect(await start.codeOf(id, randomUUID(), EVERYONE)).toEqual([]);
   }
 });
 it('replays a description act with its original Undo after an intervening edit', async () => {
@@ -140,14 +143,18 @@ it('replays a description act with its original Undo after an intervening edit',
     body: 'First text',
     sourceNoteIds: [],
   };
-  const result = await tool.act.perform(caller, input);
-  await tool.act.perform(caller, {
-    ...input,
-    opId: randomUUID(),
-    baseRevision: 1,
-    body: 'Later text',
-  });
-  expect(await tool.act.perform(caller, input)).toEqual(result);
+  const result = await tool.act.perform(caller, input, EVERYONE);
+  await tool.act.perform(
+    caller,
+    {
+      ...input,
+      opId: randomUUID(),
+      baseRevision: 1,
+      body: 'Later text',
+    },
+    EVERYONE,
+  );
+  expect(await tool.act.perform(caller, input, EVERYONE)).toEqual(result);
   expect(result).toMatchObject({
     undo: { tool: 'description_edit', args: { baseRevision: 1, body: '' } },
     preview: { before: '', after: 'First text' },

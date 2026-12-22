@@ -2,6 +2,7 @@ import { areaAlignmentFields } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getIdeaService } from '../../core/ideas/IdeaService.js';
 import { productReply } from './http-errors.js';
 import { customerQuery, person, versionFields, writeFields } from './request.js';
@@ -31,7 +32,7 @@ ideasRouter.get('/ideas', validate({ query: listQuery }), async (req, res) => {
   const { customerId, includeConverted } = input;
   res.json({
     data: await productReply(() =>
-      getIdeaService().list(customerId, {
+      getIdeaService().list(customerId, viewerOf(res), {
         ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
         ...(input.productId === undefined ? {} : { productId: input.productId }),
         includeConverted: includeConverted === 'true',
@@ -52,9 +53,9 @@ ideasRouter.get(
 ideasRouter.post('/ideas', validate({ body: createBody }), async (req, res) => {
   const by = person(req);
   const input = createBody.parse(req.body);
-  res
-    .status(201)
-    .json({ data: await productReply(() => getIdeaService().create({ ...input, by })) });
+  res.status(201).json({
+    data: await productReply(() => getIdeaService().create({ ...input, by }, viewerOf(res))),
+  });
 });
 ideasRouter.patch(
   '/ideas/:id',
@@ -65,15 +66,18 @@ ideasRouter.patch(
     const { id } = idParams.parse(req.params);
     res.json({
       data: await productReply(() =>
-        getIdeaService().update({
-          customerId: input.customerId,
-          opId: input.opId,
-          baseVersion: input.baseVersion,
-          id,
-          by,
-          ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-        }),
+        getIdeaService().update(
+          {
+            customerId: input.customerId,
+            opId: input.opId,
+            baseVersion: input.baseVersion,
+            id,
+            by,
+            ...(input.title === undefined ? {} : { title: input.title }),
+            ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+          },
+          viewerOf(res),
+        ),
       ),
     });
   },
@@ -85,7 +89,9 @@ ideasRouter.delete(
     const by = person(req);
     const input = commandBody.parse(req.body);
     const { id } = idParams.parse(req.params);
-    res.json({ data: await productReply(() => getIdeaService().delete({ ...input, id, by })) });
+    res.json({
+      data: await productReply(() => getIdeaService().delete({ ...input, id, by }, viewerOf(res))),
+    });
   },
 );
 ideasRouter.post(

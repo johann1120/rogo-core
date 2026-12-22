@@ -41,7 +41,7 @@ import {
   registerWorkItemStore,
 } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import type { WorkItem } from '../../src/work-tracking/core/work-items/types.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -91,7 +91,7 @@ const failedWith = (refusal: string) => ({
 
 // The customer's work item as the store holds it.
 async function item(id: string): Promise<WorkItem> {
-  const found = await getWorkItemStore().findById(customerId, id);
+  const found = await getWorkItemStore().findById(customerId, id, EVERYONE);
   if (found === null) throw new Error(`no work item ${id}`);
   return found;
 }
@@ -225,13 +225,17 @@ describe('the work tracking agent interface’s act tools', () => {
     after: string[] = [],
   ) => {
     const cr = await seedChangeRequest(h, input);
-    await getWorkItemChangeRequests().link(workItemId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers,
-      after,
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      workItemId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers,
+        after,
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr;
   };
 
@@ -608,7 +612,7 @@ describe('the work tracking agent interface’s act tools', () => {
             args: { workItemId: created.id, changeRequestId: cr.id, covers: ['DW1'] },
             workItemId: created.id,
             async ran() {
-              const links = await getWorkItemStore().linksOf([created.id]);
+              const links = await getWorkItemStore().linksOf([created.id], EVERYONE);
               expect(links).toMatchObject([
                 { changeRequestId: cr.id, covers: [{ text: 'It reopens' }] },
               ]);
@@ -626,7 +630,7 @@ describe('the work tracking agent interface’s act tools', () => {
             args: { workItemId: created.id, changeRequestId: cr.id },
             workItemId: created.id,
             async ran() {
-              expect(await getWorkItemStore().linksOf([created.id])).toEqual([]);
+              expect(await getWorkItemStore().linksOf([created.id], EVERYONE)).toEqual([]);
             },
           };
         },
@@ -654,7 +658,9 @@ describe('the work tracking agent interface’s act tools', () => {
             workItemId: created.id,
             summary: /Delete R/,
             async ran() {
-              expect(await getWorkItemStore().findById(customerId, created.id)).toBeNull();
+              expect(
+                await getWorkItemStore().findById(customerId, created.id, EVERYONE),
+              ).toBeNull();
             },
           };
         },
@@ -699,7 +705,7 @@ describe('the work tracking agent interface’s act tools', () => {
       const world = await scenario.setup();
       const { args, workItemId, summary } = world;
       const before = await item(workItemId);
-      const linksBefore = await getWorkItemStore().linksOf([workItemId]);
+      const linksBefore = await getWorkItemStore().linksOf([workItemId], EVERYONE);
       const orderBefore = await orderOf(workItemId);
 
       const body = await act(scenario.tool, args);
@@ -713,7 +719,7 @@ describe('the work tracking agent interface’s act tools', () => {
       });
       // Nothing changed before a person approved.
       expect(await item(workItemId)).toEqual(before);
-      expect(await getWorkItemStore().linksOf([workItemId])).toEqual(linksBefore);
+      expect(await getWorkItemStore().linksOf([workItemId], EVERYONE)).toEqual(linksBefore);
       expect(await orderOf(workItemId)).toEqual(orderBefore);
       expect(actions()).toEqual([]);
 
@@ -1088,7 +1094,7 @@ describe('the work tracking agent interface’s act tools', () => {
         { workItemId: created.id, status: 'done' },
         created.id,
       );
-      await getWorkItemStore().delete(customerId, created.id);
+      await getWorkItemStore().delete(customerId, created.id, EVERYONE);
       expect(await approve(requestId)).toMatchObject(failedWith('NOT_FOUND'));
       expect(fakeStore().items.has(created.id)).toBe(false);
       expect(actions()).toEqual([]);

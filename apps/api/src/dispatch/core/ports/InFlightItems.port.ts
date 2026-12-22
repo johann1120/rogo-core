@@ -1,6 +1,7 @@
 import type { InFlightDone, InFlightItem } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 export interface InFlightItems {
-  of(customerId: string, options: { done: InFlightDone }): Promise<InFlightItem[]>;
+  of(customerId: string, options: { done: InFlightDone }, viewer: Viewer): Promise<InFlightItem[]>;
 }
 let implementation: InFlightItems | undefined;
 export function registerInFlightItems(port: InFlightItems) {

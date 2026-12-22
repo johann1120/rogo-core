@@ -34,6 +34,7 @@ import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkIte
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
 import { cleanPlanFit, nativePlanFixture } from '../../_helpers/native-plan.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS } from '../../integration/_setup.js';
 
 it('checks and files multi-area work on PostgreSQL, recovering a lost reply without duplicate work or intake', async () => {
@@ -176,34 +177,37 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       filer,
     });
     h.product.planJudge.answer(cleanPlanFit());
-    const check = await service.check({
-      customerId,
-      repositoryId,
-      planPath: '_plans/postgres-native.md',
-      planText: fixture.text.replaceAll(fixture.billing, root.id),
-    });
+    const check = await service.check(
+      {
+        customerId,
+        repositoryId,
+        planPath: '_plans/postgres-native.md',
+        planText: fixture.text.replaceAll(fixture.billing, root.id),
+      },
+      EVERYONE,
+    );
     expect(check.errors).toEqual([]);
     if (check.checkId === null) throw new Error('A clean check was not kept');
     const original = work.createAndLink.bind(work);
     vi.spyOn(work, 'createAndLink').mockImplementationOnce(async (input) => {
-      await original(input);
+      await original(input, EVERYONE);
       throw new Error('Lost committed reply');
     });
-    await expect(service.file(customerId, check.checkId, by)).rejects.toThrow(
+    await expect(service.file(customerId, check.checkId, by, EVERYONE)).rejects.toThrow(
       'Lost committed reply',
     );
     expect(await db.productWorkItem.count({ where })).toBe(1);
     expect(await filings.unfinished(customerId)).toHaveLength(1);
-    const result = await service.file(customerId, check.checkId, by);
+    const result = await service.file(customerId, check.checkId, by, EVERYONE);
     expect(result.workItems).toHaveLength(3);
     expect(result.dependencies).toHaveLength(1);
-    expect((await service.file(customerId, check.checkId, by)).again).toBe(true);
+    expect((await service.file(customerId, check.checkId, by, EVERYONE)).again).toBe(true);
     expect(await db.productArea.count({ where })).toBe(2);
     expect(await db.productWorkItem.count({ where })).toBe(3);
     expect(await db.productWorkArea.count({ where })).toBe(4);
     expect(await filings.unfinished(customerId)).toHaveLength(0);
     expect(auditEvents).toEqual(['plan.filed']);
-    const tree = await read.tree(customerId, productId);
+    const tree = await read.tree(customerId, productId, EVERYONE);
     expect(tree.workCount).toBe(3);
     expect(tree.areas.find((area) => area.id === root.id)?.workCount).toBe(3);
     for (const item of result.workItems)

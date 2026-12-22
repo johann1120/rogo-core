@@ -7,7 +7,7 @@
 // the caller), and changes nothing already delivered.
 
 import { skipStepInputSchema } from '@rogo/api-schemas';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { SkipRefusedError } from '../../core/pipeline/owed-steps/owed-steps.js';
 import { skipStep } from '../skip-step.js';
@@ -25,7 +25,7 @@ const skipStepTool = actTool({
   description:
     'The way to drop one step of the accepted plan (`planPhaseId` the plan’s phase id, e.g. `P1`, and `stepId`, e.g. `S5`), whatever state it is in, with the reason shown where the step is. Rogo does the rest: the developer is no longer held to it, a running developer of that phase is told, a park on that phase’s review gate or closer runs again without it, and no review or closer holds it against the phase. Nothing is redone — a redo is not the way to drop one step. Acts at once; refused for a step that is done, a closed phase, a step skipped already or one the plan does not have.',
   input: skipStepInputSchema,
-  async gather(_system, args) {
+  async gather(_system, args, viewer: Viewer) {
     const cr = await changeRequestOf(args.changeRequestId);
     return {
       subject: subjectOf(cr),
@@ -34,7 +34,7 @@ const skipStepTool = actTool({
         planPhaseId: args.planPhaseId,
         stepId: args.stepId,
       },
-      policyFacts: { cr: await factsOfCr(cr) },
+      policyFacts: { cr: await factsOfCr(cr, viewer) },
     };
   },
   async act(args, { by, audit }): Promise<ActOutcome> {

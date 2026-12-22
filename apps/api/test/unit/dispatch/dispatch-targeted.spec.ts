@@ -14,6 +14,7 @@ import type { ResumeRefusal } from '../../../src/dispatch/core/ports/DispatcherC
 import type { ActionAuditContext } from '../../../src/shared/core/domain/action-audit.js';
 import { actorId, type SystemActor } from '../../../src/shared/core/domain/actor.js';
 import { CUSTOMER, crId, dispatchRig, REPO, type Rig, wiId } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const OPS: SystemActor = {
   kind: 'system',
@@ -76,7 +77,7 @@ describe('DispatchService — resume one change request (3.3)', () => {
     await pausedByDispatcher();
     rig.gateway.setStatus(first.id, 'cancelled');
 
-    const check = await rig.service.resumeCheck(second.id);
+    const check = await rig.service.resumeCheck(second.id, EVERYONE);
     expect(check).toMatchObject({
       changeRequestId: second.id,
       customerId: CUSTOMER,
@@ -90,7 +91,7 @@ describe('DispatchService — resume one change request (3.3)', () => {
     });
 
     const context = { ...audit('exec-1'), tool: 'resume_cr' };
-    const outcome = await rig.service.resumeOne(second.id, { by: OPS, audit: context });
+    const outcome = await rig.service.resumeOne(second.id, { by: OPS, audit: context }, EVERYONE);
     expect(outcome).toMatchObject({ kind: 'resume', outcome: 'done', reason: null });
     expect(outcome.actionId).not.toBeNull();
     expect(sent).toEqual([{ id: second.id, by: 'system:ops', audit: context }]);
@@ -105,7 +106,9 @@ describe('DispatchService — resume one change request (3.3)', () => {
 
     // A repeat of the execution: reused, nothing sent again.
     await pausedByDispatcher();
-    expect(await rig.service.resumeOne(second.id, { by: OPS, audit: context })).toMatchObject({
+    expect(
+      await rig.service.resumeOne(second.id, { by: OPS, audit: context }, EVERYONE),
+    ).toMatchObject({
       outcome: 'reused',
       actionId: outcome.actionId,
     });
@@ -114,11 +117,11 @@ describe('DispatchService — resume one change request (3.3)', () => {
 
   it('still waiting for started work it has no permission to run beside: not clear, refused', async () => {
     await pausedByDispatcher();
-    const check = await rig.service.resumeCheck(second.id);
+    const check = await rig.service.resumeCheck(second.id, EVERYONE);
     expect(check).toMatchObject({ owned: true, clear: false, waitsFor: [first.id] });
     expect(check.reasons).toContain('it still waits for CR-1');
 
-    expect(await rig.service.resumeOne(second.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.resumeOne(second.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
       actionId: null,
     });
@@ -135,9 +138,9 @@ describe('DispatchService — resume one change request (3.3)', () => {
     rig.baseMoves.merge(REPO, [['payments/charge.ts']], undefined, first.id);
     await rig.baseMoves.refresh(REPO);
 
-    const check = await rig.service.resumeCheck(second.id);
+    const check = await rig.service.resumeCheck(second.id, EVERYONE);
     expect(check).toMatchObject({ owned: true, clear: false, waitsFor: [], needsRedo: true });
-    expect(await rig.service.resumeOne(second.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.resumeOne(second.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
     });
     expect(sent).toEqual([]);
@@ -147,7 +150,7 @@ describe('DispatchService — resume one change request (3.3)', () => {
     await pausedByDispatcher();
     rig.gateway.setStatus(first.id, 'cancelled');
     live = { refused: 'the workflow is parked: a Resume would release its park' };
-    const check = await rig.service.resumeCheck(second.id);
+    const check = await rig.service.resumeCheck(second.id, EVERYONE);
     expect(check).toMatchObject({
       owned: true,
       clear: false,
@@ -159,7 +162,7 @@ describe('DispatchService — resume one change request (3.3)', () => {
       pause: () => Promise.resolve({ sent: true }),
       resume: () => Promise.resolve({ sent: false, refused: 'the workflow is parked' }),
     };
-    expect(await rig.service.resumeOne(second.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.resumeOne(second.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
       reason: 'the workflow is parked',
     });
@@ -171,9 +174,9 @@ describe('DispatchService — resume one change request (3.3)', () => {
 
   it("a person's pause (no record of the Dispatcher's) is never owned, and nothing is sent", async () => {
     rig.gateway.setStatus(first.id, 'cancelled');
-    const check = await rig.service.resumeCheck(second.id);
+    const check = await rig.service.resumeCheck(second.id, EVERYONE);
     expect(check).toMatchObject({ owned: false, clear: false, live: null });
-    expect(await rig.service.resumeOne(second.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.resumeOne(second.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
       actionId: null,
     });
@@ -185,13 +188,13 @@ describe('DispatchService — resume one change request (3.3)', () => {
     await pausedByDispatcher();
     rig.gateway.setStatus(first.id, 'cancelled');
     await rig.store.setActs(CUSTOMER, false, 'auth0|ops');
-    expect(await rig.service.resumeCheck(second.id)).toMatchObject({
+    expect(await rig.service.resumeCheck(second.id, EVERYONE)).toMatchObject({
       owned: true,
       clear: false,
       actsOn: false,
       reasons: ['the Dispatcher is switched off for the customer'],
     });
-    expect(await rig.service.resumeOne(second.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.resumeOne(second.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'done',
     });
     expect(await rig.store.dispatcherPauses(CUSTOMER)).toEqual([]);
@@ -207,7 +210,7 @@ describe('DispatchService — start one draft (3.3)', () => {
     r.deps.starter = {
       startLinked: (id, options) => {
         starts.push({ id, by: actorId(options.by) });
-        return startLinked(id, options);
+        return startLinked(id, options, EVERYONE);
       },
     };
   };
@@ -222,7 +225,7 @@ describe('DispatchService — start one draft (3.3)', () => {
   it('admitted: starts it as the caller, logs a start by the caller, which counts toward the cap', async () => {
     const draft = rig.cr(1);
     rig.cr(2, { workItemId: wiId(2), declared: ['ledger'] });
-    expect(await rig.service.startCheck(draft.id)).toEqual({
+    expect(await rig.service.startCheck(draft.id, EVERYONE)).toEqual({
       changeRequestId: draft.id,
       customerId: CUSTOMER,
       admitted: true,
@@ -232,7 +235,11 @@ describe('DispatchService — start one draft (3.3)', () => {
       reasons: [],
     });
 
-    const outcome = await rig.service.startOne(draft.id, { by: OPS, audit: audit('exec-9') });
+    const outcome = await rig.service.startOne(
+      draft.id,
+      { by: OPS, audit: audit('exec-9') },
+      EVERYONE,
+    );
     expect(outcome).toMatchObject({ kind: 'start', changeRequestId: draft.id, outcome: 'done' });
     expect(starts).toEqual([{ id: draft.id, by: 'system:ops' }]);
     expect(rig.store.actions.at(-1)).toMatchObject({
@@ -245,19 +252,19 @@ describe('DispatchService — start one draft (3.3)', () => {
     });
 
     // The cap (1 an hour) is reached by the caller's start.
-    expect(await rig.service.startCheck(crId(2))).toMatchObject({
+    expect(await rig.service.startCheck(crId(2), EVERYONE)).toMatchObject({
       admitted: false,
       held: 'hourly_cap',
     });
-    expect(await rig.service.startOne(crId(2), { by: OPS })).toMatchObject({
+    expect(await rig.service.startOne(crId(2), { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
       actionId: null,
     });
 
     // A repeat of the first execution is reused, not started again.
-    expect(await rig.service.startOne(draft.id, { by: OPS, audit: audit('exec-9') })).toMatchObject(
-      { outcome: 'reused', actionId: outcome.actionId },
-    );
+    expect(
+      await rig.service.startOne(draft.id, { by: OPS, audit: audit('exec-9') }, EVERYONE),
+    ).toMatchObject({ outcome: 'reused', actionId: outcome.actionId });
     expect(starts).toHaveLength(1);
   });
 
@@ -268,10 +275,10 @@ describe('DispatchService — start one draft (3.3)', () => {
       basis: { startedAt: '2026-09-29T08:00:00.000Z' },
     });
     const draft = rig.cr(2, { workItemId: wiId(2), declared: ['refunds'] });
-    const check = await rig.service.startCheck(draft.id);
+    const check = await rig.service.startCheck(draft.id, EVERYONE);
     expect(check).toMatchObject({ admitted: false, actsOn: true, waitsFor: [crId(1)] });
     expect(check.reasons[0]).toMatch(/CR-1/);
-    expect(await rig.service.startOne(draft.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.startOne(draft.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'refused',
       actionId: null,
     });
@@ -289,7 +296,7 @@ describe('DispatchService — start one draft (3.3)', () => {
       by: 'system:dispatcher',
     });
     const draft = rig.cr(1);
-    expect(await rig.service.startCheck(draft.id)).toMatchObject({
+    expect(await rig.service.startCheck(draft.id, EVERYONE)).toMatchObject({
       admitted: false,
       held: 'hourly_cap',
     });
@@ -299,19 +306,23 @@ describe('DispatchService — start one draft (3.3)', () => {
   it('switched off: admitted by the rules, `actsOn` false (the tool needs approval); an approved start still goes', async () => {
     await rig.store.setActs(CUSTOMER, false, 'auth0|ops');
     const draft = rig.cr(1);
-    const check = await rig.service.startCheck(draft.id);
+    const check = await rig.service.startCheck(draft.id, EVERYONE);
     expect(check).toMatchObject({ admitted: true, actsOn: false });
     expect(check.reasons).toEqual(['the Dispatcher is switched off for the customer']);
     expect(
-      await rig.service.startOne(draft.id, {
-        by: OPS,
-        audit: {
-          ...audit('exec-2'),
-          decision: 'approval',
-          approvedBy: 'auth0|jo',
-          requestId: 'r1',
+      await rig.service.startOne(
+        draft.id,
+        {
+          by: OPS,
+          audit: {
+            ...audit('exec-2'),
+            decision: 'approval',
+            approvedBy: 'auth0|jo',
+            requestId: 'r1',
+          },
         },
-      }),
+        EVERYONE,
+      ),
     ).toMatchObject({ outcome: 'done' });
     expect(rig.store.actions.at(-1)?.reason).toBe(
       'start_ready_draft (approval); requested by system:ops; approved by auth0|jo; request r1; execution exec-2',
@@ -320,7 +331,7 @@ describe('DispatchService — start one draft (3.3)', () => {
 
   it('a draft whose turn has not come is not admitted', async () => {
     const draft = rig.cr(1, { readiness: { kind: 'waits', on: [] } });
-    expect(await rig.service.startCheck(draft.id)).toMatchObject({ admitted: false });
+    expect(await rig.service.startCheck(draft.id, EVERYONE)).toMatchObject({ admitted: false });
   });
 
   it('the acting lock held elsewhere: refused, nothing tried and nothing logged', async () => {
@@ -328,7 +339,7 @@ describe('DispatchService — start one draft (3.3)', () => {
     withStarter(locked);
     await locked.store.setActs(CUSTOMER, true, 'auth0|ops');
     const draft = locked.cr(1);
-    expect(await locked.service.startOne(draft.id, { by: OPS })).toEqual({
+    expect(await locked.service.startOne(draft.id, { by: OPS }, EVERYONE)).toEqual({
       kind: 'start',
       changeRequestId: draft.id,
       outcome: 'refused',
@@ -344,7 +355,7 @@ describe('DispatchService — start one draft (3.3)', () => {
     rig.deps.starter = {
       startLinked: () => Promise.reject(new Error('boom')),
     };
-    expect(await rig.service.startOne(draft.id, { by: OPS })).toMatchObject({
+    expect(await rig.service.startOne(draft.id, { by: OPS }, EVERYONE)).toMatchObject({
       outcome: 'failed',
       reason: 'boom',
     });

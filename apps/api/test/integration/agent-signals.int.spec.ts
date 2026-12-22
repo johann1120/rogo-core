@@ -48,7 +48,7 @@ import { HttpHookSender } from '../../src/run-insights/infrastructure/events/bot
 import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import type { ChangeRequest } from '../../src/shared/core/domain/types.js';
 import { getEventPublisher } from '../../src/shared/core/ports/EventPublisher.port.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -202,7 +202,7 @@ describe('agent signals, from event to delivery', () => {
         return out;
       },
       inFlight: async (id) => {
-        const work = await getWorkInFlight().of(id);
+        const work = await getWorkInFlight().of(id, EVERYONE);
         return work.view.items.flatMap((i) => (i.type === 'change_request' ? [i] : []));
       },
       endingOf: (id) => {
@@ -320,7 +320,7 @@ describe('agent signals, from event to delivery', () => {
     registerBotHooks(
       new BotHooks({
         store,
-        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids) },
+        crs: { summaries: (ids) => getChangeRequestGateway().summaries(ids, EVERYONE) },
         customerOfRepository: (id) => getOrgDirectory().customerOfRepository(id),
         systemOf: async (id) => {
           const [system] = await h.systems.byIds([id]);
@@ -412,7 +412,7 @@ describe('agent signals, from event to delivery', () => {
 
     // The process writes the row, then dies before the publish lands.
     failPublish = 1;
-    await agentSignals().onEvent(checkpoint(cr.id));
+    await agentSignals().onEvent(checkpoint(cr.id), EVERYONE);
     expect(publishes).toEqual([]);
     expect(h.signalOutbox.rows[0]).toMatchObject({ publishedAt: null, attempts: 1 });
 
@@ -431,13 +431,13 @@ describe('agent signals, from event to delivery', () => {
     await setCrFixtureStatus(h.store, cr.id, 'failed');
 
     const signals = agentSignals();
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     expect(publishes.map((e) => [e.type, e.data['outcome']])).toEqual([
       ['cr.signal.ended', 'failed'],
     ]);
     // The event read late, and the next sweep: nothing again.
-    await signals.onEvent(event('cr.workflow.failed', cr.id));
-    await signals.sweep();
+    await signals.onEvent(event('cr.workflow.failed', cr.id), EVERYONE);
+    await signals.sweep(EVERYONE);
     expect(publishes).toHaveLength(1);
     await deliver();
     expect(bodiesFor(ops.secret)).toMatchObject([
@@ -472,16 +472,16 @@ describe('agent signals, from event to delivery', () => {
     notPickedUp();
 
     const signals = agentSignals();
-    await signals.sweep();
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
+    await signals.sweep(EVERYONE);
     expect(publishes.map((e) => e.type)).toEqual(['cr.signal.stranded']);
 
     // `recover_cr` restarted it: a new run picks the step up, then strands on it again.
     runIs('run-b');
     h.store.pendingActivities?.clear();
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     notPickedUp();
-    await signals.sweep();
+    await signals.sweep(EVERYONE);
     expect(publishes.map((e) => e.type)).toEqual(['cr.signal.stranded', 'cr.signal.stranded']);
     expect(h.signalOutbox.rows.map((r) => r.causeKey)).toEqual([
       expect.stringContaining('workflowRunId=run-a'),
@@ -531,8 +531,8 @@ describe('agent signals, from event to delivery', () => {
     h.store.interactiveTickets.set('t-mine', pendingTicket(crRow(h, mine.id)));
     h.store.interactiveTickets.set('t-theirs', pendingTicket(crRow(h, theirs.id)));
     const signals = agentSignals();
-    await signals.onEvent(checkpoint(mine.id));
-    await signals.onEvent(checkpoint(theirs.id));
+    await signals.onEvent(checkpoint(mine.id), EVERYONE);
+    await signals.onEvent(checkpoint(theirs.id), EVERYONE);
     const system = {
       kind: 'system' as const,
       systemId: opsSystemId,

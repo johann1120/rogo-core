@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { areasChange, ideaChange, ideaChanged, productChange } from '../activity/changed.js';
 import type {
   AreaSynchronizationCreate,
@@ -31,10 +32,10 @@ export class IdeaService {
     if (idea === null) throw new ProductError('NOT_FOUND', 'Idea not found');
     return idea;
   }
-  async list(customerId: string, filter: IdeaFilter = {}) {
-    return this.deps.store.list(customerId, filter);
+  async list(customerId: string, viewer: Viewer, filter: IdeaFilter = {}) {
+    return this.deps.store.list(customerId, viewer, filter);
   }
-  async create(input: IdeaCreateInput) {
+  async create(input: IdeaCreateInput, viewer: Viewer) {
     const receipt = await this.deps.receipts.get(input.customerId, input.opId);
     if (receipt !== null) {
       return ideaChange(
@@ -45,13 +46,18 @@ export class IdeaService {
         }),
       );
     }
-    const project = await this.deps.subjects.resolve(input.customerId, 'project', input.projectId);
+    const project = await this.deps.subjects.resolve(
+      input.customerId,
+      'project',
+      input.projectId,
+      viewer,
+    );
     return ideaChange(
       'request.created',
       this.deps.store.create({ ...input, productId: project.productId }),
     );
   }
-  async update(input: IdeaUpdateInput) {
+  async update(input: IdeaUpdateInput, viewer: Viewer) {
     const receipt = await this.deps.receipts.get(input.customerId, input.opId);
     if (receipt !== null) {
       const productId = productIdFromReceipt(receipt, 'idea.update');
@@ -68,7 +74,7 @@ export class IdeaService {
     const project =
       input.projectId === undefined
         ? null
-        : await this.deps.subjects.resolve(input.customerId, 'project', input.projectId);
+        : await this.deps.subjects.resolve(input.customerId, 'project', input.projectId, viewer);
     return ideaChange(
       'request.changed',
       this.deps.store.update({
@@ -77,9 +83,9 @@ export class IdeaService {
       }),
     );
   }
-  async delete(input: IdeaCommand) {
+  async delete(input: IdeaCommand, viewer: Viewer) {
     if ((await this.deps.receipts.get(input.customerId, input.opId)) === null)
-      await this.deps.subjects.resolve(input.customerId, 'idea', input.id);
+      await this.deps.subjects.resolve(input.customerId, 'idea', input.id, viewer);
     const idea = await this.deps.store.get(input.customerId, input.id);
     const deleted = await productChange(input.customerId, this.deps.store.deleteIdea(input));
     if (idea !== null) ideaChanged(idea, 'request.changed');

@@ -27,6 +27,15 @@ governs Core's. A change to `packages/site-api/src` reaches Product only through
 its copy in `src/shared/core-api`, refreshed there with
 `ROGO_CORE_CHECKOUT=../rogo-core pnpm core-api:copy`. Each checkout runs its own gate.
 
+## Nexus checkouts — on mac02
+
+The Nexus customer repos (`nexus-pipeline`, `nexus-visuals`, `nexus-branch-kiosk`,
+`nexus-bank-onboarding` and the rest) are worked on at `mac02:~/_source/ncr/nexus/_repos/`. Read
+Nexus code there and create Nexus files there — plans go in that repo's `_plans/` — over
+`ssh mac02` when the session runs on another box. The copies under `~/_source/ncr/nexus/_repos/`
+on mac01 are older and have no `nexus-visuals`; never read or write those for Nexus work. Check
+`hostname -s` before assuming which box a session is on.
+
 ## Where to read what — go to the file, don't guess
 
 Answer these from the file, not from inspecting the box or the code.

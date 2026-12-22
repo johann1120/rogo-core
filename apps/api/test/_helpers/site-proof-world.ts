@@ -13,6 +13,7 @@ import { getWorkItemNoteStore } from '../../src/work-tracking/core/work-items/po
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { TEST_IDS } from '../integration/_setup.js';
 import { OPERATOR, type SiteFixture, siteFixture } from './site.js';
+import { EVERYONE } from './tool-call.js';
 
 const { customerId, clientId, productId, projectId, repositoryId } = TEST_IDS;
 export const PROOF_AGENT = '00000000-0000-4000-8000-000000000030';
@@ -102,13 +103,17 @@ export async function proofWorld(role: Role): Promise<ProofWorld> {
   const limits = await f.area('Limits', { parentId: cards.id });
   const item = await work('Export');
   const second = await work('Import');
-  await store().link(item.id, {
-    changeRequestId,
-    repositoryId,
-    covers: [],
-    after: [],
-    source: { feature: 'manual', id: null },
-  });
+  await store().link(
+    item.id,
+    {
+      changeRequestId,
+      repositoryId,
+      covers: [],
+      after: [],
+      source: { feature: 'manual', id: null },
+    },
+    EVERYONE,
+  );
   histories.set(changeRequestId, {
     ending: 'open',
     activities: [

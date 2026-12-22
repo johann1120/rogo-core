@@ -60,6 +60,7 @@ import {
   setWorkItemStatus,
   updateWorkItem,
 } from '../../../../src/work-tracking/core/work-items/work-item-service.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const CLIENT = randomUUID();
 const CUSTOMER = randomUUID();
@@ -178,24 +179,30 @@ describe('the action-audit context through the work item services', () => {
 
   // A work item a person made, with a draft linked to it by hand, and no line written yet.
   async function linkedDraft(): Promise<{ item: WorkItem; crId: string }> {
-    const item = await createWorkItem(input(), person(PERSON));
+    const item = await createWorkItem(input(), person(PERSON), EVERYONE);
     const cr = gateway.seed({ repositoryId: REPO });
-    await linkByHand(CUSTOMER, item.id, {
-      changeRequestId: cr.id,
-      covers: [],
-      expectedUpdatedAt: item.updatedAt,
-    });
+    await linkByHand(
+      CUSTOMER,
+      item.id,
+      {
+        changeRequestId: cr.id,
+        covers: [],
+        expectedUpdatedAt: item.updatedAt,
+      },
+      EVERYONE,
+    );
     return { item, crId: cr.id };
   }
 
   describe('updateWorkItem and setWorkItemStatus', () => {
     it('writes one line for an approved edit, the System asking and the person approving', async () => {
-      const item = await createWorkItem(input(), person(PERSON));
+      const item = await createWorkItem(input(), person(PERSON), EVERYONE);
       const context = approved('edit_work_item');
       const edited = await updateWorkItem(
         item.id,
         input({ title: 'Reopen it' }),
         item.updatedAt,
+        EVERYONE,
         context,
       );
       expect(audit.events).toEqual([lineOf(context, { kind: 'work_item', id: item.id })]);
@@ -204,13 +211,14 @@ describe('the action-audit context through the work item services', () => {
     });
 
     it('writes one line for a status set alone, with no approver', async () => {
-      const item = await createWorkItem(input(), person(PERSON));
+      const item = await createWorkItem(input(), person(PERSON), EVERYONE);
       const context = alone('mark_done');
       const done = await setWorkItemStatus(
         CUSTOMER,
         item.id,
         { status: 'done', cancelReason: null, duplicateOfId: null },
         item.updatedAt,
+        EVERYONE,
         context,
       );
       expect(audit.events).toEqual([lineOf(context, { kind: 'work_item', id: item.id })]);
@@ -225,22 +233,34 @@ describe('the action-audit context through the work item services', () => {
     });
 
     it('writes nothing for a person’s edit or status change', async () => {
-      const item = await createWorkItem(input(), person(PERSON));
-      const edited = await updateWorkItem(item.id, input({ title: 'Reopen it' }), item.updatedAt);
+      const item = await createWorkItem(input(), person(PERSON), EVERYONE);
+      const edited = await updateWorkItem(
+        item.id,
+        input({ title: 'Reopen it' }),
+        item.updatedAt,
+        EVERYONE,
+      );
       await setWorkItemStatus(
         CUSTOMER,
         item.id,
         { status: 'in_progress', cancelReason: null, duplicateOfId: null },
         edited.updatedAt,
+        EVERYONE,
       );
       expect(audit.events).toEqual([]);
     });
 
     it('writes nothing for an act whose write was refused', async () => {
-      const item = await createWorkItem(input(), person(PERSON));
+      const item = await createWorkItem(input(), person(PERSON), EVERYONE);
       const stale = new Date(item.updatedAt.getTime() - 1000);
       await expect(
-        updateWorkItem(item.id, input({ title: 'Late' }), stale, approved('edit_work_item')),
+        updateWorkItem(
+          item.id,
+          input({ title: 'Late' }),
+          stale,
+          EVERYONE,
+          approved('edit_work_item'),
+        ),
       ).rejects.toThrow();
       await expect(
         setWorkItemStatus(
@@ -248,6 +268,7 @@ describe('the action-audit context through the work item services', () => {
           item.id,
           { status: 'canceled', cancelReason: null, duplicateOfId: null },
           item.updatedAt,
+          EVERYONE,
           approved('set_status'),
         ),
       ).rejects.toThrow();
@@ -257,41 +278,42 @@ describe('the action-audit context through the work item services', () => {
 
   describe('convertToEpic', () => {
     it('writes one line with a context, none without', async () => {
-      const first = await createWorkItem(input(), person(PERSON));
+      const first = await createWorkItem(input(), person(PERSON), EVERYONE);
       const context = approved('convert_to_epic');
-      const epic = await convertToEpic(CUSTOMER, first.id, [], first.updatedAt, context);
+      const epic = await convertToEpic(CUSTOMER, first.id, [], first.updatedAt, EVERYONE, context);
       expect(epic.kind).toBe('epic');
       expect(audit.events).toEqual([lineOf(context, { kind: 'work_item', id: first.id })]);
 
       audit.clear();
-      const second = await createWorkItem(input(), person(PERSON));
-      await convertToEpic(CUSTOMER, second.id, [], second.updatedAt);
+      const second = await createWorkItem(input(), person(PERSON), EVERYONE);
+      await convertToEpic(CUSTOMER, second.id, [], second.updatedAt, EVERYONE);
       expect(audit.events).toEqual([]);
     });
   });
 
   describe('linkByHand and unlinkByHand', () => {
     it('writes one line per act, naming the change request', async () => {
-      const item = await createWorkItem(input(), person(PERSON));
+      const item = await createWorkItem(input(), person(PERSON), EVERYONE);
       const cr = gateway.seed({ repositoryId: REPO });
       const link = approved('link_change_request');
       await linkByHand(
         CUSTOMER,
         item.id,
         { changeRequestId: cr.id, covers: [], expectedUpdatedAt: item.updatedAt },
+        EVERYONE,
         link,
       );
       expect(audit.events).toEqual([lineOf(link, { kind: 'work_item', id: item.id }, cr.id)]);
 
       audit.clear();
       const unlink = approved('unlink_change_request');
-      await unlinkByHand(CUSTOMER, item.id, cr.id, unlink);
+      await unlinkByHand(CUSTOMER, item.id, cr.id, EVERYONE, unlink);
       expect(audit.events).toEqual([lineOf(unlink, { kind: 'work_item', id: item.id }, cr.id)]);
     });
 
     it('writes nothing for a person’s link and unlink', async () => {
       const { item, crId } = await linkedDraft();
-      await unlinkByHand(CUSTOMER, item.id, crId);
+      await unlinkByHand(CUSTOMER, item.id, crId, EVERYONE);
       expect(audit.events).toEqual([]);
     });
   });
@@ -307,6 +329,7 @@ describe('the action-audit context through the work item services', () => {
         earlier.crId,
         'After the schema change.',
         OPS,
+        EVERYONE,
         put,
       );
       // The row is the System's, as the act's `by` says; the line carries who approved it.
@@ -317,32 +340,46 @@ describe('the action-audit context through the work item services', () => {
 
       audit.clear();
       const remove = approved('remove_order');
-      await removeChangeRequestOrder(CUSTOMER, later.crId, earlier.crId, remove);
+      await removeChangeRequestOrder(CUSTOMER, later.crId, earlier.crId, EVERYONE, remove);
       expect(audit.events).toEqual([
         lineOf(remove, { kind: 'work_item', id: later.item.id }, later.crId),
       ]);
     });
 
     it('writes one line per act on a work item’s order', async () => {
-      const later = await createWorkItem(input(), person(PERSON));
-      const earlier = await createWorkItem(input(), person(PERSON));
+      const later = await createWorkItem(input(), person(PERSON), EVERYONE);
+      const earlier = await createWorkItem(input(), person(PERSON), EVERYONE);
       const put = approved('order_after');
-      await putWorkItemOrder(CUSTOMER, later.id, earlier.id, null, OPS, put);
+      await putWorkItemOrder(CUSTOMER, later.id, earlier.id, null, OPS, EVERYONE, put);
       expect(audit.events).toEqual([lineOf(put, { kind: 'work_item', id: later.id })]);
 
       audit.clear();
       const remove = approved('remove_order');
-      await removeWorkItemOrder(CUSTOMER, later.id, earlier.id, remove);
+      await removeWorkItemOrder(CUSTOMER, later.id, earlier.id, EVERYONE, remove);
       expect(audit.events).toEqual([lineOf(remove, { kind: 'work_item', id: later.id })]);
     });
 
     it('writes nothing for a person’s order', async () => {
       const later = await linkedDraft();
       const earlier = await linkedDraft();
-      await putChangeRequestOrder(CUSTOMER, later.crId, earlier.crId, null, person(PERSON));
-      await removeChangeRequestOrder(CUSTOMER, later.crId, earlier.crId);
-      await putWorkItemOrder(CUSTOMER, later.item.id, earlier.item.id, null, person(PERSON));
-      await removeWorkItemOrder(CUSTOMER, later.item.id, earlier.item.id);
+      await putChangeRequestOrder(
+        CUSTOMER,
+        later.crId,
+        earlier.crId,
+        null,
+        person(PERSON),
+        EVERYONE,
+      );
+      await removeChangeRequestOrder(CUSTOMER, later.crId, earlier.crId, EVERYONE);
+      await putWorkItemOrder(
+        CUSTOMER,
+        later.item.id,
+        earlier.item.id,
+        null,
+        person(PERSON),
+        EVERYONE,
+      );
+      await removeWorkItemOrder(CUSTOMER, later.item.id, earlier.item.id, EVERYONE);
       expect(audit.events).toEqual([]);
     });
   });
@@ -351,7 +388,7 @@ describe('the action-audit context through the work item services', () => {
     it('writes one line for an approved start of a linked draft, on its work item', async () => {
       const { item, crId } = await linkedDraft();
       const context = approved('start_anyway');
-      await startLinked(crId, { by: OPS, anyway: true, audit: context });
+      await startLinked(crId, { by: OPS, anyway: true, audit: context }, EVERYONE);
       expect(gateway.started).toEqual([crId]);
       expect(audit.events).toEqual([lineOf(context, { kind: 'work_item', id: item.id }, crId)]);
       // The start is told nothing of the context: who started it is `by`.
@@ -361,17 +398,21 @@ describe('the action-audit context through the work item services', () => {
     it('writes one line for a start of a draft with no work item, on the change request', async () => {
       const cr = gateway.seed({ repositoryId: REPO });
       const context = approved('start_anyway');
-      await new WorkItemChangeRequestsService().startLinked(cr.id, { by: OPS, audit: context });
+      await new WorkItemChangeRequestsService().startLinked(
+        cr.id,
+        { by: OPS, audit: context },
+        EVERYONE,
+      );
       expect(audit.events).toEqual([lineOf(context, { kind: 'change_request', id: cr.id }, cr.id)]);
     });
 
     it('writes nothing for a person’s start, or for a start that was refused', async () => {
       const { crId } = await linkedDraft();
-      await startLinked(crId, { by: person(PERSON) });
+      await startLinked(crId, { by: person(PERSON) }, EVERYONE);
       expect(audit.events).toEqual([]);
       // Started already: the CR side refuses the second.
       await expect(
-        startLinked(crId, { by: OPS, anyway: true, audit: approved('start_anyway') }),
+        startLinked(crId, { by: OPS, anyway: true, audit: approved('start_anyway') }, EVERYONE),
       ).rejects.toThrow();
       expect(audit.events).toEqual([]);
     });

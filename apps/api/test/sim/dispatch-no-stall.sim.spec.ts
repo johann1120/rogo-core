@@ -61,6 +61,7 @@ import {
   type Rig,
   type RigCr,
 } from '../_helpers/dispatch.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 const SEEDS = 100;
 const PASSES = 36;
@@ -604,7 +605,7 @@ async function rigOf(
   };
   Object.assign(rig.deps, { recordHeld });
   holder.service = new NextToRunService({
-    facts: (customerId) => rig.service.factsAndHeld(customerId),
+    facts: (customerId) => rig.service.factsAndHeld(customerId, EVERYONE),
     store: rig.store,
     history: new FakeActionHistory(),
     control,

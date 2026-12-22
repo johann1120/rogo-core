@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkStatus } from '../../src/work-tracking/core/ports/WorkStatus.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -47,7 +48,7 @@ export function describeWorkStatusContract(
       const draft = await h.changeRequest(later, { title: 'Session audit' });
       await h.crAfter(draft, failed);
 
-      const { ended, waitsOnEmptyWorkItem } = await h.port.blocked(h.customerId);
+      const { ended, waitsOnEmptyWorkItem } = await h.port.blocked(h.customerId, EVERYONE);
 
       expect(waitsOnEmptyWorkItem).toEqual([]);
       expect(ended).toHaveLength(1);
@@ -70,7 +71,7 @@ export function describeWorkStatusContract(
       const free = await h.item({ title: 'Free' });
       await h.changeRequest(free, { title: 'Ready to go' });
 
-      const all = await h.port.blocked(h.customerId);
+      const all = await h.port.blocked(h.customerId, EVERYONE);
       expect(all.ended).toEqual([]);
       expect(
         all.waitsOnEmptyWorkItem.map((entry) => [
@@ -79,7 +80,7 @@ export function describeWorkStatusContract(
           entry.waitsOn.map((w) => [w.id, w.title]),
         ]),
       ).toEqual([[later, draft, [[empty, 'Pick a vendor']]]]);
-      const asked = await h.port.blocked(h.customerId, [free]);
+      const asked = await h.port.blocked(h.customerId, EVERYONE, [free]);
       expect(asked.waitsOnEmptyWorkItem).toEqual([]);
     });
 
@@ -97,7 +98,7 @@ export function describeWorkStatusContract(
       const idle = await h.item({ title: 'No change request', status: 'in_progress' });
       await h.item({ title: 'To do' });
 
-      const facts = await h.port.stale(h.customerId, days);
+      const facts = await h.port.stale(h.customerId, days, EVERYONE);
 
       expect(facts.days).toBe(days);
       expect(facts.cutoff).toBe(cutoff.toISOString());
@@ -107,7 +108,7 @@ export function describeWorkStatusContract(
       expect(facts.stale[0]?.lastMovedAt).toBe(new Date(cutoff.getTime() - 1000).toISOString());
       expect(facts.noChangeRequests.map((item) => item.id)).toEqual([idle]);
       expect(facts.moved).toEqual([{ workItemId: atCutoff, lastMovedAt: cutoff.toISOString() }]);
-      const narrowed = await h.port.stale(h.customerId, days, [atCutoff, idle]);
+      const narrowed = await h.port.stale(h.customerId, days, EVERYONE, [atCutoff, idle]);
       expect(narrowed.stale).toEqual([]);
       expect(narrowed.noChangeRequests.map((item) => item.id)).toEqual([idle]);
     });
@@ -122,12 +123,12 @@ export function describeWorkStatusContract(
       await h.changeRequest(open, { title: 'Open part', status: 'design' });
       await h.item({ title: 'No change request' });
 
-      const facts = await h.port.readyToClose(h.customerId);
+      const facts = await h.port.readyToClose(h.customerId, EVERYONE);
 
       expect(facts.ready.map((r) => [r.workItem.id, r.uncovered.map((l) => l.text)])).toEqual([
         [ready, ['It logs out']],
       ]);
-      expect((await h.port.readyToClose(h.customerId, [open])).ready).toEqual([]);
+      expect((await h.port.readyToClose(h.customerId, EVERYONE, [open])).ready).toEqual([]);
     });
   });
 }

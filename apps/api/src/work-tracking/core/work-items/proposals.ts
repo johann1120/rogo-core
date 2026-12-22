@@ -45,6 +45,7 @@ import { getActors } from '../../../organization/core/ports/Actors.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import type { NewSignal } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
 import { withRunContext } from '../../../run-context.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import { withOtherFields } from '../domain/other-fields.js';
 import { getWorkItemCreator } from '../ports/WorkItemCreator.port.js';
@@ -69,26 +70,32 @@ import { createProblems } from './work-item-service.js';
 export interface WorkItemProposalsDeps {
   store: WorkItemProposalStore;
   // Composition supplies Product's capture command; work-tracking knows only this narrow seam.
-  captureIdea?: (input: {
-    customerId: string;
-    projectId: string;
-    title: string;
-    body: string;
-    opId: string;
-    by: string;
-  }) => Promise<CapturedProposalIdea>;
+  captureIdea?: (
+    input: {
+      customerId: string;
+      projectId: string;
+      title: string;
+      body: string;
+      opId: string;
+      by: string;
+    },
+    viewer: Viewer,
+  ) => Promise<CapturedProposalIdea>;
   // Immutable capture receipts make accepted ideas visible after refresh/restart, without writing on reads.
   capturedIdea?: (customerId: string, opId: string) => Promise<CapturedProposalIdea | null>;
   // Composition supplies Product's work creation for a proposal that names `fileInProjectId`: the
   // work item is created, linked to the project's product and its intake started. Calling it
   // again with the same `opId` answers the same work item.
-  fileWork?: (input: {
-    customerId: string;
-    projectId: string;
-    draft: WorkItemInput;
-    opId: string;
-    by: string;
-  }) => Promise<{ id: string; displayNumber: string }>;
+  fileWork?: (
+    input: {
+      customerId: string;
+      projectId: string;
+      draft: WorkItemInput;
+      opId: string;
+      by: string;
+    },
+    viewer: Viewer,
+  ) => Promise<{ id: string; displayNumber: string }>;
   // Where a person opens a proposal: `<WEB_ORIGIN>/work-item-proposals/<id>`.
   linkOf: (id: string) => string;
   // A filing that did not finish, for the log.
@@ -174,7 +181,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     this.newId = deps.newId ?? (() => randomUUID());
   }
 
-  async propose(caller: ToolCaller, input: ProposeInput): Promise<LinkedProposal> {
+  async propose(caller: ToolCaller, input: ProposeInput, viewer: Viewer): Promise<LinkedProposal> {
     const customerId = this.proposalsCustomerOf(caller);
     const proposer = proposerOf(caller);
     const existing = await this.deps.store.byKey(proposer, customerId, input.key);
@@ -182,7 +189,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     const projectId =
       input.changeRequestId === undefined
         ? null
-        : await this.projectOfChangeRequest(customerId, input.changeRequestId);
+        : await this.projectOfChangeRequest(customerId, input.changeRequestId, viewer);
     if (input.changeRequestId !== undefined && projectId === null) {
       throw new ProposalRefusedError(
         'OUTSIDE_CUSTOMER',
@@ -241,28 +248,37 @@ export class WorkItemProposalsService implements WorkItemProposals {
 
   async ofChangeRequest(
     changeRequestId: string,
+    viewer: Viewer,
   ): Promise<{ customerId: string | null; proposals: ListedProposal[] } | null> {
-    const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+    const [summary] = await getChangeRequestGateway().summaries([changeRequestId], viewer);
     if (summary === undefined) return null;
     const customerId = await getOrgDirectory().customerOfRepository(summary.repositoryId);
     if (customerId === null) return { customerId, proposals: [] };
     const rows = await this.deps.store.ofChangeRequest(customerId, changeRequestId);
-    return { customerId, proposals: await this.listed(rows) };
+    return { customerId, proposals: await this.listed(rows, viewer) };
   }
 
-  async list(customerId: string, status: WorkItemProposalListStatus): Promise<ListedProposal[]> {
-    const listed = await this.listed(await this.deps.store.ofCustomer(customerId, status));
+  async list(
+    customerId: string,
+    status: WorkItemProposalListStatus,
+    viewer: Viewer,
+  ): Promise<ListedProposal[]> {
+    const listed = await this.listed(await this.deps.store.ofCustomer(customerId, status), viewer);
     return status === 'open' ? listed.filter((row) => row.idea === undefined) : listed;
   }
 
-  async get(customerId: string, id: string): Promise<ListedProposal> {
-    return this.listedOne(await this.ownedOrThrow(customerId, id));
+  async get(customerId: string, id: string, viewer: Viewer): Promise<ListedProposal> {
+    return this.listedOne(await this.ownedOrThrow(customerId, id), viewer);
   }
 
-  async ofWorkItem(customerId: string, workItemId: string): Promise<ListedProposal | null> {
+  async ofWorkItem(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<ListedProposal | null> {
     const proposal = await this.deps.store.byWorkItem(workItemId);
     if (proposal?.customerId !== customerId) return null;
-    return this.listedOne(proposal);
+    return this.listedOne(proposal, viewer);
   }
 
   async customerOf(id: string): Promise<string | null> {
@@ -275,12 +291,13 @@ export class WorkItemProposalsService implements WorkItemProposals {
     customerId: string,
     id: string,
     options: { projectId?: string },
+    viewer: Viewer,
   ): Promise<FiledProposal> {
     const proposal = await this.ownedOrThrow(customerId, id);
     this.refuseUnlessPending(proposal);
-    const projectIds = await this.acceptProjects(proposal, options.projectId);
+    const projectIds = await this.acceptProjects(proposal, options.projectId, viewer);
     const capturesIdea = this.capturesIdea(proposal);
-    const input = capturesIdea ? null : await this.workItemInputOf(proposal, projectIds);
+    const input = capturesIdea ? null : await this.workItemInputOf(proposal, projectIds, viewer);
     if (capturesIdea || proposal.fileInProjectId !== null) {
       await this.requireCustomerProject(customerId, projectIds);
     }
@@ -299,22 +316,27 @@ export class WorkItemProposalsService implements WorkItemProposals {
     // The accept's row is written; the filing's, when it landed. One relay publishes both.
     const filed =
       input === null
-        ? await this.capture(accepted, person)
-        : await this.file(accepted, input, person);
+        ? await this.capture(accepted, person, viewer)
+        : await this.file(accepted, input, person, viewer);
     await this.relayed();
     return filed;
   }
 
-  async fileIt(person: PersonActor, customerId: string, id: string): Promise<FiledProposal> {
+  async fileIt(
+    person: PersonActor,
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<FiledProposal> {
     const proposal = await this.ownedOrThrow(customerId, id);
     if (proposal.status !== 'accepted') {
       throw new ProposalRefusedError('NOT_ACCEPTED', 'Only an accepted proposal is filed.');
     }
     if (this.capturesIdea(proposal) && proposal.workItemId === null)
-      return this.capture(proposal, person);
+      return this.capture(proposal, person, viewer);
     if (proposal.workItemId !== null) {
       return {
-        proposal: await this.listedOne(proposal),
+        proposal: await this.listedOne(proposal, viewer),
         workItem: { id: proposal.workItemId, displayNumber: proposal.workItemRef ?? '' },
         filingError: null,
       };
@@ -322,8 +344,9 @@ export class WorkItemProposalsService implements WorkItemProposals {
     const input = await this.workItemInputOf(
       proposal,
       proposal.projectId === null ? [] : [proposal.projectId],
+      viewer,
     );
-    const filed = await this.file(proposal, input, person);
+    const filed = await this.file(proposal, input, person, viewer);
     if (filed.workItem !== null) await this.relayed();
     return filed;
   }
@@ -332,6 +355,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     person: PersonActor,
     customerId: string,
     id: string,
+    viewer: Viewer,
     note?: string,
   ): Promise<ListedProposal> {
     const proposal = await this.ownedOrThrow(customerId, id);
@@ -352,17 +376,17 @@ export class WorkItemProposalsService implements WorkItemProposals {
     }
     logProposal(declined, 'work_item.proposal.declined');
     await this.relayed();
-    return this.listedOne(declined);
+    return this.listedOne(declined, viewer);
   }
 
-  async reconsider(customerId: string, id: string): Promise<ListedProposal> {
+  async reconsider(customerId: string, id: string, viewer: Viewer): Promise<ListedProposal> {
     await this.ownedOrThrow(customerId, id);
     const pending = await this.deps.store.reconsider(id);
     if (pending === null) {
       throw new ProposalRefusedError('NOT_DECLINED', 'Only a declined proposal is reconsidered.');
     }
     logProposal(pending, 'work_item.proposal.reconsidered');
-    return this.listedOne(pending);
+    return this.listedOne(pending, viewer);
   }
 
   // ── the parts ──
@@ -430,8 +454,9 @@ export class WorkItemProposalsService implements WorkItemProposals {
   private async projectOfChangeRequest(
     customerId: string,
     changeRequestId: string,
+    viewer: Viewer,
   ): Promise<string | null> {
-    const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+    const [summary] = await getChangeRequestGateway().summaries([changeRequestId], viewer);
     if (summary === undefined) return null;
     const repositories = await getOrgDirectory().repositoriesOfCustomer(customerId);
     return repositories.find((r) => r.id === summary.repositoryId)?.projectId ?? null;
@@ -440,9 +465,10 @@ export class WorkItemProposalsService implements WorkItemProposals {
   private async projectsOfChangeRequest(
     customerId: string,
     changeRequestId: string | null,
+    viewer: Viewer,
   ): Promise<string[]> {
     if (changeRequestId === null) return [];
-    const projectId = await this.projectOfChangeRequest(customerId, changeRequestId);
+    const projectId = await this.projectOfChangeRequest(customerId, changeRequestId, viewer);
     return projectId === null ? [] : [projectId];
   }
 
@@ -478,6 +504,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
   private async workItemInputOf(
     proposal: WorkItemProposal,
     projectIds: string[],
+    viewer: Viewer,
   ): Promise<WorkItemInput> {
     const customer = await getOrgDirectory().customer(proposal.customerId);
     const name = await this.proposerName(proposal.proposer);
@@ -494,7 +521,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
           : reporterOf(name, proposal.proposedBy),
     });
     if (!parsed.success) throw new WorkItemProblemsError(problemsOfParse(parsed.error));
-    const problems = await createProblems(parsed.data);
+    const problems = await createProblems(parsed.data, viewer);
     if (problems.length > 0) throw new WorkItemProblemsError(problems);
     return parsed.data;
   }
@@ -504,10 +531,11 @@ export class WorkItemProposalsService implements WorkItemProposals {
   private async acceptProjects(
     proposal: WorkItemProposal,
     picked: string | undefined,
+    viewer: Viewer,
   ): Promise<string[]> {
     if (picked !== undefined) return [picked];
     if (proposal.fileInProjectId !== null) return [proposal.fileInProjectId];
-    return this.projectsOfChangeRequest(proposal.customerId, proposal.changeRequestId);
+    return this.projectsOfChangeRequest(proposal.customerId, proposal.changeRequestId, viewer);
   }
 
   // A System's accepted proposal becomes a captured idea, unless the proposal names the project
@@ -527,6 +555,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     proposal: WorkItemProposal,
     input: WorkItemInput,
     person: PersonActor,
+    viewer: Viewer,
   ): Promise<{ id: string; displayNumber: string }> {
     const projectId = input.projectIds[0];
     if (
@@ -534,15 +563,18 @@ export class WorkItemProposalsService implements WorkItemProposals {
       this.deps.fileWork === undefined ||
       projectId === undefined
     ) {
-      return getWorkItemCreator().create(input, person, randomUUID());
+      return getWorkItemCreator().create(input, person, randomUUID(), viewer);
     }
-    return this.deps.fileWork({
-      customerId: proposal.customerId,
-      projectId,
-      draft: input,
-      opId: `proposal:${proposal.id}`,
-      by: proposal.decidedBy ?? person.sub,
-    });
+    return this.deps.fileWork(
+      {
+        customerId: proposal.customerId,
+        projectId,
+        draft: input,
+        opId: `proposal:${proposal.id}`,
+        by: proposal.decidedBy ?? person.sub,
+      },
+      viewer,
+    );
   }
 
   private async requireCustomerProject(customerId: string, projectIds: string[]): Promise<void> {
@@ -558,20 +590,27 @@ export class WorkItemProposalsService implements WorkItemProposals {
     }
   }
 
-  private async capture(proposal: WorkItemProposal, person: PersonActor): Promise<FiledProposal> {
+  private async capture(
+    proposal: WorkItemProposal,
+    person: PersonActor,
+    viewer: Viewer,
+  ): Promise<FiledProposal> {
     try {
       if (this.deps.captureIdea === undefined || proposal.projectId === null)
         throw new Error('Pick a project for the captured idea.');
-      const captured = await this.deps.captureIdea({
-        customerId: proposal.customerId,
-        projectId: proposal.projectId,
-        title: proposal.draft.title,
-        body: proposalIdeaBody(proposal),
-        opId: proposal.id,
-        by: proposal.decidedBy ?? person.sub,
-      });
+      const captured = await this.deps.captureIdea(
+        {
+          customerId: proposal.customerId,
+          projectId: proposal.projectId,
+          title: proposal.draft.title,
+          body: proposalIdeaBody(proposal),
+          opId: proposal.id,
+          by: proposal.decidedBy ?? person.sub,
+        },
+        viewer,
+      );
       const idea = { id: captured.id, title: captured.title };
-      const listed = await this.listedOne(proposal);
+      const listed = await this.listedOne(proposal, viewer);
       return {
         proposal: { ...listed, proposal: { ...listed.proposal, filingError: null }, idea },
         idea,
@@ -586,7 +625,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
       );
       await this.deps.store.setFilingError(proposal.id, filingError);
       const current = await this.ownedOrThrow(proposal.customerId, proposal.id);
-      return { proposal: await this.listedOne(current), workItem: null, filingError };
+      return { proposal: await this.listedOne(current, viewer), workItem: null, filingError };
     }
   }
 
@@ -596,9 +635,10 @@ export class WorkItemProposalsService implements WorkItemProposals {
     proposal: WorkItemProposal,
     input: WorkItemInput,
     person: PersonActor,
+    viewer: Viewer,
   ): Promise<FiledProposal> {
     try {
-      const created = await this.createWorkItem(proposal, input, person);
+      const created = await this.createWorkItem(proposal, input, person, viewer);
       const workItem = { id: created.id, ref: created.displayNumber };
       const linked = await this.deps.store.linkWorkItem(
         proposal.id,
@@ -613,7 +653,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
       );
       const current = linked ?? (await this.deps.store.get(proposal.id)) ?? proposal;
       return {
-        proposal: await this.listedOne(current),
+        proposal: await this.listedOne(current, viewer),
         workItem: { id: created.id, displayNumber: created.displayNumber },
         filingError: null,
       };
@@ -624,7 +664,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
       // (failures-always-visible 1.4); File it landing clears it.
       await this.deps.store.setFilingError(proposal.id, filingError);
       const current = (await this.deps.store.get(proposal.id)) ?? proposal;
-      return { proposal: await this.listedOne(current), workItem: null, filingError };
+      return { proposal: await this.listedOne(current, viewer), workItem: null, filingError };
     }
   }
 
@@ -708,14 +748,14 @@ export class WorkItemProposalsService implements WorkItemProposals {
     return names.get(proposer.id) ?? proposer.id;
   }
 
-  private async listedOne(proposal: WorkItemProposal): Promise<ListedProposal> {
-    const [listed] = await this.listed([proposal]);
+  private async listedOne(proposal: WorkItemProposal, viewer: Viewer): Promise<ListedProposal> {
+    const [listed] = await this.listed([proposal], viewer);
     if (listed === undefined) throw new Error('listed() answers one per proposal');
     return listed;
   }
 
   // With the System's name and the change request's number, read once for the lot.
-  private async listed(proposals: WorkItemProposal[]): Promise<ListedProposal[]> {
+  private async listed(proposals: WorkItemProposal[], viewer: Viewer): Promise<ListedProposal[]> {
     if (proposals.length === 0) return [];
     const names = await getActors().names(
       proposals.flatMap((p) => (p.proposer.kind === 'system' ? [p.proposer.id] : [])),
@@ -723,7 +763,8 @@ export class WorkItemProposalsService implements WorkItemProposals {
     const crIds = [
       ...new Set(proposals.flatMap((p) => (p.changeRequestId === null ? [] : [p.changeRequestId]))),
     ];
-    const summaries = crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds);
+    const summaries =
+      crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds, viewer);
     const refs = new Map(summaries.map((s) => [s.id, s.displayNumber]));
     return Promise.all(
       proposals.map(async (stored) => {

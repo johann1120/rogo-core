@@ -12,6 +12,7 @@
 //     after an interrupted execution, before running it again.
 //   - `describe`: the call in words, for the approval page and the `needs_approval` summary.
 
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ApprovalRequest } from './ApprovalRequests.port.js';
 
 export interface ApprovalExecution {
@@ -33,7 +34,7 @@ export type ApprovalEffect =
 
 export interface ApprovalExecutor {
   describe(request: Pick<ApprovalRequest, 'tool' | 'subject' | 'args' | 'facts'>): string;
-  run(execution: ApprovalExecution): Promise<unknown>;
+  run(execution: ApprovalExecution, viewer: Viewer): Promise<unknown>;
   effectOf(execution: ApprovalExecution): Promise<ApprovalEffect>;
 }
 

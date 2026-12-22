@@ -9,6 +9,7 @@
 // areas in order.
 
 import type { WorkItemKind, WorkItemStatus, WorkItem as WorkItemWire } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 export interface WorkItemForIntake {
   id: string;
@@ -120,21 +121,23 @@ export interface WorkItemReader {
   detail(
     customerId: string,
     workItemId: string,
+    viewer: Viewer,
     options?: { includeCreationOperation: boolean },
   ): Promise<(WorkItemWire & { opId?: string | null }) | null>;
   // Null when the customer has no work item with this id.
-  get(customerId: string, workItemId: string): Promise<WorkItemForIntake | null>;
+  get(customerId: string, workItemId: string, viewer: Viewer): Promise<WorkItemForIntake | null>;
   // The customer's open work items like it, through Ask (stage 1's
   // `similar_work`); empty when Ask has no model, or none is like it.
-  similar(customerId: string, workItemId: string): Promise<SimilarWorkItem[]>;
+  similar(customerId: string, workItemId: string, viewer: Viewer): Promise<SimilarWorkItem[]>;
   // The work around it; all empty when the customer has no work item with this id.
   workAround(
     customerId: string,
     workItemId: string,
     options: { openLimit: number },
+    viewer: Viewer,
   ): Promise<WorkAroundItem>;
   // The customer's work items the filter matches, in the list's order, any author.
-  list(customerId: string, filter: WorkItemListFilter): Promise<WorkItemSummary[]>;
+  list(customerId: string, filter: WorkItemListFilter, viewer: Viewer): Promise<WorkItemSummary[]>;
 }
 
 let _impl: WorkItemReader | undefined;

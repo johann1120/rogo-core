@@ -2,6 +2,7 @@ import { productSubjectRefSchema } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { captureIdea, captureNote } from '../../core/capture/capture.js';
 import { productReply } from './http-errors.js';
 import { person, writeFields } from './request.js';
@@ -26,7 +27,9 @@ captureRouter.post('/capture', validate({ body: input }), async (req, res) => {
   const args = input.parse(req.body);
   res.status(201).json({
     data: await productReply(async () =>
-      args.as === 'idea' ? captureIdea({ ...args, by }) : captureNote({ ...args, by }),
+      args.as === 'idea'
+        ? captureIdea({ ...args, by }, viewerOf(res))
+        : captureNote({ ...args, by }, viewerOf(res)),
     ),
   });
 });

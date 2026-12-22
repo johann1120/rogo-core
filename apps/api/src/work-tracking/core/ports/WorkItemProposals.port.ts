@@ -12,7 +12,7 @@ import type {
   WorkItemProposalListStatus,
   WorkItemProposalStatus,
 } from '@rogo/api-schemas';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
 
@@ -115,7 +115,7 @@ export interface WorkItemProposals {
   // pending key returns that proposal and an accepted one returns it with its work item; a declined
   // key is refused DECLINED. The draft is checked as the form's input is, project aside:
   // `WorkItemProblemsError`, also for a `fileInProjectId` that is not one of the customer's.
-  propose(caller: ToolCaller, input: ProposeInput): Promise<LinkedProposal>;
+  propose(caller: ToolCaller, input: ProposeInput, viewer: Viewer): Promise<LinkedProposal>;
   // The caller's own proposal under a key, in any status; null when it proposed none.
   byKey(caller: ToolCaller, key: string): Promise<LinkedProposal | null>;
   // The caller's own, newest first; a person's list stays within the selected customer.
@@ -129,14 +129,23 @@ export interface WorkItemProposals {
   // customer's; null when there is no change request with the id.
   ofChangeRequest(
     changeRequestId: string,
+    viewer: Viewer,
   ): Promise<{ customerId: string | null; proposals: ListedProposal[] } | null>;
   // A customer's, for the page, newest first.
-  list(customerId: string, status: WorkItemProposalListStatus): Promise<ListedProposal[]>;
+  list(
+    customerId: string,
+    status: WorkItemProposalListStatus,
+    viewer: Viewer,
+  ): Promise<ListedProposal[]>;
   // One of a customer's; NOT_FOUND for another customer's.
-  get(customerId: string, id: string): Promise<ListedProposal>;
+  get(customerId: string, id: string, viewer: Viewer): Promise<ListedProposal>;
   // The proposal one of a customer's work items was filed from; null when a person filed it, or
   // the work item is another customer's (_plans/work-tracking-agent-interface.md, 2.4).
-  ofWorkItem(customerId: string, workItemId: string): Promise<ListedProposal | null>;
+  ofWorkItem(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<ListedProposal | null>;
   // The customer a proposal belongs to; null when there is none with the id.
   customerOf(id: string): Promise<string | null>;
   // Files the draft as the person, in the project given, else the proposal's `fileInProjectId`,
@@ -148,18 +157,25 @@ export interface WorkItemProposals {
     customerId: string,
     id: string,
     options: { projectId?: string },
+    viewer: Viewer,
   ): Promise<FiledProposal>;
   // An accepted proposal with no work item, filed when a person asks; one that has its work item
   // returns it.
-  fileIt(person: PersonActor, customerId: string, id: string): Promise<FiledProposal>;
+  fileIt(
+    person: PersonActor,
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<FiledProposal>;
   decline(
     person: PersonActor,
     customerId: string,
     id: string,
+    viewer: Viewer,
     note?: string,
   ): Promise<ListedProposal>;
   // Declined → pending.
-  reconsider(customerId: string, id: string): Promise<ListedProposal>;
+  reconsider(customerId: string, id: string, viewer: Viewer): Promise<ListedProposal>;
 }
 
 let _impl: WorkItemProposals | undefined;

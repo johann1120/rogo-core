@@ -116,6 +116,39 @@ Approvals check the stored command before claiming it. Editor and conversation t
 each invocation. Socket joins and deliveries check the recipient's current access. Ask and
 target chat restrict their context and mounts on open and reopen. See `rule.people-default-deny`.
 
+**Who is looking is a value.** Every access check and every list, search and count takes a
+`Viewer` (`shared/core/domain/access-scope.ts`) as an argument; nothing keeps the caller in a
+per-request context, so work that outlives an api call (a chat re-open after a 202, a tool call,
+a live delivery) decides the same as the call did. A viewer is one of three:
+
+| Viewer | Built by | Sees |
+|---|---|---|
+| `Viewer.person(sub, grants)` | `guardPeople` for a request (`viewerOf(res)`), `sessionViewer(sub)` for a conversation, the tool guard for each tool call | the places the person's current grants cover |
+| `Viewer.system(customerId)` | `allowsSystems()` for a system's request | its own customer; an operations System, everything |
+| `Viewer.rogo(reason)` | Rogo's own background work: the pipeline, intake, the Dispatcher, sweeps, consumers | everything, and says why |
+
+A route passes `viewerOf(res)`; a tool row receives the viewer of its call as its third argument;
+a reader filters by `viewer.restrictedTo(permission)`. A grant is read again for each request,
+conversation turn and tool call, so a revoked grant stops the next one. Background work names
+itself with a constant, `const ROGO = Viewer.rogo('<what it does>')`, and its first use in a run
+writes one `access.rogo_viewer` line with that reason.
+
+**A resource's place is never filtered.** `SubjectCustomers.placeOf` answers the same for every
+caller: it reads the owner of the resource (a change request by its row's repository, without the
+projection) and applies no grant. The decision is separate: `decisionFor(viewer, permission, place)`.
+
+**One recipient check for every live room.** `RecipientAccess`
+(`shared/infrastructure/events/realtime/room-access.ts`) decides each join and each delivery from
+the recipient's current grants — change request, in-flight and agent session rooms alike. A
+refused join is acknowledged with the refusal, and a recipient who lost access gets `room.refused`
+and leaves the room. The check is told which moment it decides: a join also asks whether the
+session still admits anyone (an open conversation, a pending ticket), a delivery asks access
+alone, so the last events of a conversation that just closed still reach its members.
+
+**No ambient access.** `rogo/no-ambient-access` (eslint) refuses `node:async_hooks` in
+`apps/api/src` outside the run ids of a log line and of a sweep (`logger.ts`,
+`SweepExecution.ts`, `_correlation.ts`).
+
 **Activation.** The compatibility default is `ROGO_GRANTS=everyone`. Use `ROGO_GRANTS=stored`
 with comma-separated Auth0 subjects in `ROGO_ALL_ACCESS_SUBJECTS` and run the seed at rollout.
 The seed creates the initial operators only before the first all-access grant. A revoked grant

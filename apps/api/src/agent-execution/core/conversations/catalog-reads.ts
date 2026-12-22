@@ -10,6 +10,7 @@
 
 import {
   type CatalogTool,
+  systemCall,
   type ToolsetId,
   toolsets,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
@@ -78,7 +79,7 @@ export async function catalogReadsFor(
       call: async (name, args) => {
         const found = byName.get(name);
         if (found === undefined) throw new CatalogReadNotOffered(name);
-        return wire(await found.tool.run(caller, args));
+        return wire(await found.tool.run(caller, args, systemCall(caller)));
       },
     };
   }
@@ -95,7 +96,7 @@ export async function catalogReadsFor(
         caller.way === 'conversation'
           ? { ...caller, customerId: caller.customerId ?? checked.customerId }
           : { ...caller, customerId: checked.customerId };
-      return wire(await found.tool.run(pinned, checked.args));
+      return wire(await found.tool.run(pinned, checked.args, { viewer: checked.viewer }));
     },
   };
 }

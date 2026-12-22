@@ -10,6 +10,7 @@ import { person } from '../../src/shared/core/domain/actor.js';
 import { createWorkItem } from '../../src/work-tracking/core/work-items/work-item-service.js';
 import type { SiteFixture } from '../_helpers/site.js';
 import { proofBase as base, type ProofWorld, proofWorld } from '../_helpers/site-proof-world.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   createSiteApi,
   readSiteEvents,
@@ -68,6 +69,7 @@ async function newWork(title: string) {
       functionalAreas: [],
     }),
     person('auth0|operator'),
+    EVERYONE,
   );
 }
 

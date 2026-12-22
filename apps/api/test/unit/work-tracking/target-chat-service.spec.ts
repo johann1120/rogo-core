@@ -940,13 +940,23 @@ describe('TargetChatService', () => {
   describe('joinAllowed', () => {
     it('lets the opener join while it is open, and nobody else', async () => {
       const { conversation } = await open();
-      await expect(service.joinAllowed(conversation.id, ADA)).resolves.toBe(true);
-      await expect(service.joinAllowed(conversation.id, BOB)).resolves.toBe(false);
-      await expect(service.joinAllowed('00000000-0000-4000-8000-0000000009aa', ADA)).resolves.toBe(
-        false,
-      );
+      await expect(service.joinAllowed(conversation.id, ADA, 'join')).resolves.toBe(true);
+      await expect(service.joinAllowed(conversation.id, BOB, 'join')).resolves.toBe(false);
+      await expect(
+        service.joinAllowed('00000000-0000-4000-8000-0000000009aa', ADA, 'join'),
+      ).resolves.toBe(false);
       await service.close(conversation.id);
-      await expect(service.joinAllowed(conversation.id, ADA)).resolves.toBe(false);
+      await expect(service.joinAllowed(conversation.id, ADA, 'join')).resolves.toBe(false);
+    });
+
+    it('still delivers a closed chat’s last events to its opener alone', async () => {
+      const { conversation } = await open();
+      await service.close(conversation.id);
+      await expect(service.joinAllowed(conversation.id, ADA, 'delivery')).resolves.toBe(true);
+      await expect(service.joinAllowed(conversation.id, BOB, 'delivery')).resolves.toBe(false);
+      await expect(
+        service.joinAllowed('00000000-0000-4000-8000-0000000009aa', ADA, 'delivery'),
+      ).resolves.toBe(false);
     });
   });
   // _plans/chats-read-code.md 2.1, 2.3: the real workspace service over a recording engine, so the

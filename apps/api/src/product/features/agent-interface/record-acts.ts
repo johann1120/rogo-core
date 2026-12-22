@@ -38,8 +38,8 @@ export function recordActs() {
     act(
       'idea_capture',
       inputs.idea_capture,
-      async (caller, args) => {
-        const result = await captureIdea(writeOf(caller, args));
+      async (caller, args, viewer) => {
+        const result = await captureIdea(writeOf(caller, args), viewer);
         return reversible(result, 'idea_delete', {
           customerId: args.customerId,
           ideaId: result.id,
@@ -52,19 +52,22 @@ export function recordActs() {
     act(
       'idea_edit',
       inputs.idea_edit,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const before = await rememberBefore(caller, args, () =>
           getIdeaService().get(args.customerId, args.ideaId),
         );
-        const result = await getIdeaService().update({
-          customerId: args.customerId,
-          opId: args.opId,
-          by: personOf(caller),
-          id: args.ideaId,
-          baseVersion: args.baseVersion,
-          ...(args.title === undefined ? {} : { title: args.title }),
-          ...(args.toProjectId === undefined ? {} : { projectId: args.toProjectId }),
-        });
+        const result = await getIdeaService().update(
+          {
+            customerId: args.customerId,
+            opId: args.opId,
+            by: personOf(caller),
+            id: args.ideaId,
+            baseVersion: args.baseVersion,
+            ...(args.title === undefined ? {} : { title: args.title }),
+            ...(args.toProjectId === undefined ? {} : { projectId: args.toProjectId }),
+          },
+          viewer,
+        );
         return reversible(result, 'idea_edit', {
           customerId: args.customerId,
           ideaId: args.ideaId,
@@ -79,7 +82,8 @@ export function recordActs() {
     act(
       'idea_delete',
       inputs.idea_delete,
-      (caller, args) => getIdeaService().delete({ ...writeOf(caller, args), id: args.ideaId }),
+      (caller, args, viewer) =>
+        getIdeaService().delete({ ...writeOf(caller, args), id: args.ideaId }, viewer),
       (args) => ({ kind: 'idea', id: args.ideaId }),
       false,
       'idea.delete',

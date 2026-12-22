@@ -5,7 +5,7 @@ import {
   type IntakeActions,
 } from '../../../change-requests/core/ports/IntakeActions.port.js';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import type {
   AttachmentOwner,
@@ -66,19 +66,24 @@ const ENDED_INTAKES: ReadonlySet<string> = new Set(['cancelled', 'closed', 'appr
 export class ProductWorkService {
   constructor(private readonly deps: ProductWorkServiceDeps) {}
 
-  async move(input: ProductAreaLinkWrite) {
-    await this.requireScope(input.customerId, input.productId, input.projectId);
+  async move(input: ProductAreaLinkWrite, viewer: Viewer) {
+    await this.requireScope(input.customerId, input.productId, viewer, input.projectId);
     if ((await this.deps.receipts.get(input.customerId, input.opId)) === null) {
-      const item = await this.deps.reader.detail(input.customerId, input.workItemId);
+      const item = await this.deps.reader.detail(input.customerId, input.workItemId, viewer);
       if (item === null) throw new ProductError('NOT_FOUND', 'Work item not found');
-      await this.requireScope(input.customerId, input.productId, input.projectId);
+      await this.requireScope(input.customerId, input.productId, viewer, input.projectId);
       if (!item.projectIds.includes(input.projectId))
         throw new ProductError('NOT_FOUND', 'Work item is outside this execution context');
     }
     return productChange(input.customerId, this.deps.links.replaceAreas(input));
   }
-  private async requireScope(customerId: string, productId: string, projectId?: string) {
-    const products = await this.deps.org.products(customerId, currentPlaces());
+  private async requireScope(
+    customerId: string,
+    productId: string,
+    viewer: Viewer,
+    projectId?: string,
+  ) {
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const product = products.find((row) => row.id === productId);
     if (
       product === undefined ||
@@ -91,8 +96,9 @@ export class ProductWorkService {
     customerId: string,
     productId: string,
     areaIds: readonly string[],
+    viewer: Viewer,
   ): Promise<LinkedAttachmentFile[]> {
-    await this.requireScope(customerId, productId);
+    await this.requireScope(customerId, productId, viewer);
     const owners: AttachmentOwner[] = [{ kind: 'product', id: productId }];
     for (const id of normalizedIds(areaIds)) {
       const area = await this.deps.areas.get(customerId, id);
@@ -127,14 +133,19 @@ export class ProductWorkService {
     if (input.keepAttachmentIds.some((id) => !available.has(id)))
       throw new ProductError('NOT_FOUND', 'An attachment is outside the selected product or areas');
   }
-  private async validateCreate(input: ProductWorkCreate) {
+  private async validateCreate(input: ProductWorkCreate, viewer: Viewer) {
     this.validateDraft(input);
-    await this.requireScope(input.customerId, input.productId, input.projectId);
+    await this.requireScope(input.customerId, input.productId, viewer, input.projectId);
     if (input.draft.projectIds.length !== 1 || input.draft.projectIds[0] !== input.projectId)
       throw new WorkItemProblemsError([
         { field: 'projectIds', message: 'Use the selected execution project.' },
       ]);
-    const files = await this.attachmentChoices(input.customerId, input.productId, input.areaIds);
+    const files = await this.attachmentChoices(
+      input.customerId,
+      input.productId,
+      input.areaIds,
+      viewer,
+    );
     const uploaded = await this.draftUploads(input);
     this.checkFiles(input, [...files, ...uploaded]);
     const selected = new Set(input.keepAttachmentIds);
@@ -161,7 +172,7 @@ export class ProductWorkService {
     }
     return files;
   }
-  private async reserve(input: ProductWorkCreate) {
+  private async reserve(input: ProductWorkCreate, viewer: Viewer) {
     const reservation = {
       customerId: input.customerId,
       opId: `${input.opId}:product-create`,
@@ -169,12 +180,12 @@ export class ProductWorkService {
       context: input,
     };
     if ((await this.deps.receipts.get(input.customerId, reservation.opId)) === null)
-      await this.validateCreate(input);
+      await this.validateCreate(input, viewer);
     // Always replay this receipt to refuse a changed command before resuming partial effects.
     await this.deps.receipts.remember(reservation, true);
   }
-  async createAndLink(command: ProductWorkCreate) {
-    await this.requireScope(command.customerId, command.productId, command.projectId);
+  async createAndLink(command: ProductWorkCreate, viewer: Viewer) {
+    await this.requireScope(command.customerId, command.productId, viewer, command.projectId);
     const input = {
       ...command,
       areaIds: normalizedIds(command.areaIds),
@@ -184,43 +195,48 @@ export class ProductWorkService {
           ? { ...command.draft, projectIds: [command.projectId] }
           : command.draft,
     };
-    return this.linkMember(input, () => this.reserve(input));
+    return this.linkMember(input, () => this.reserve(input, viewer), viewer);
   }
   private linkMember(
     input: ProductWorkCreate,
     reserve: () => Promise<void>,
+    viewer: Viewer,
     request?: ProductAreaLinkWrite['request'],
   ) {
-    return this.performCreate(input, {
-      reserve,
-      linkBeforeSignal: Boolean(request?.id),
-      link: async (workItemId) => {
-        const context = {
-          customerId: input.customerId,
-          productId: input.productId,
-          projectId: input.projectId,
-          workItemId,
-          by: input.by.sub,
-        };
-        // Keep the product association visible if classification or later file/intake steps fail.
-        await this.deps.links.replaceAreas({
-          ...context,
-          ...(request && { request: { ...request, id: request.id || workItemId } }),
-          opId: `${input.opId}:product-context`,
-          areaIds: [],
-          baseVersion: 0,
-        });
-        return this.deps.links.replaceAreas({
-          ...context,
-          opId: input.opId,
-          areaIds: input.areaIds,
-          baseVersion: 1,
-          context: { draft: input.draft, keepAttachmentIds: input.keepAttachmentIds },
-        });
+    return this.performCreate(
+      input,
+      {
+        reserve,
+        linkBeforeSignal: Boolean(request?.id),
+        link: async (workItemId) => {
+          const context = {
+            customerId: input.customerId,
+            productId: input.productId,
+            projectId: input.projectId,
+            workItemId,
+            by: input.by.sub,
+          };
+          // Keep the product association visible if classification or later file/intake steps fail.
+          await this.deps.links.replaceAreas({
+            ...context,
+            ...(request && { request: { ...request, id: request.id || workItemId } }),
+            opId: `${input.opId}:product-context`,
+            areaIds: [],
+            baseVersion: 0,
+          });
+          return this.deps.links.replaceAreas({
+            ...context,
+            opId: input.opId,
+            areaIds: input.areaIds,
+            baseVersion: 1,
+            context: { draft: input.draft, keepAttachmentIds: input.keepAttachmentIds },
+          });
+        },
       },
-    });
+      viewer,
+    );
   }
-  private async createParts(input: ProductWorkCreate, parts: RequestPart[]) {
+  private async createParts(input: ProductWorkCreate, parts: RequestPart[], viewer: Viewer) {
     ProductRequests.validate(parts);
     if (input.projectId !== parts[0]?.projectId)
       throw new ProductError('SYNC_CONFLICT', 'The first part must own the request');
@@ -245,15 +261,15 @@ export class ProductWorkService {
       context: input,
     };
     if (!(await this.deps.receipts.get(input.customerId, reservation.opId))) {
-      for (const command of commands) await this.validateCreate(command);
+      for (const command of commands) await this.validateCreate(command, viewer);
     }
     for (const command of commands)
-      await this.requireScope(command.customerId, command.productId, command.projectId);
+      await this.requireScope(command.customerId, command.productId, viewer, command.projectId);
     await this.deps.receipts.remember(reservation, input);
     const members = new Map<string, Awaited<ReturnType<ProductWorkService['createAndLink']>>>();
     let first: Awaited<ReturnType<ProductWorkService['createAndLink']>> | undefined;
     for (const command of commands) {
-      const item = await this.linkMember(command, () => Promise.resolve(), {
+      const item = await this.linkMember(command, () => Promise.resolve(), viewer, {
         id: first?.id ?? '',
         title: input.draft.title,
         text: input.draft.description,
@@ -267,24 +283,34 @@ export class ProductWorkService {
       for (const id of new Set(part.after)) {
         const earlier = members.get(id);
         if (!later || !earlier) throw new ProductError('NOT_FOUND', 'Part not found');
-        await this.deps.orders().put(input.customerId, later.id, earlier.id, null, input.by);
+        await this.deps
+          .orders()
+          .put(input.customerId, later.id, earlier.id, null, input.by, viewer);
       }
     }
     for (const item of members.values()) await this.startCreated(input, item);
     return first;
   }
-  async create(input: ProductWorkCreate & { parts?: RequestPart[] | undefined }) {
-    if (input.parts) return this.createParts(input, input.parts);
-    const item = await this.createAndLink(input);
+  async create(input: ProductWorkCreate & { parts?: RequestPart[] | undefined }, viewer: Viewer) {
+    if (input.parts) return this.createParts(input, input.parts, viewer);
+    const item = await this.createAndLink(input, viewer);
     return this.startCreated(input, item);
   }
-  async inverse(input: ProductWorkCreate & { parts?: RequestPart[] | undefined }, id: string) {
+  async inverse(
+    input: ProductWorkCreate & { parts?: RequestPart[] | undefined },
+    id: string,
+    viewer: Viewer,
+  ) {
     const { customerId, productId, by } = input;
-    const membership = await new ProductRequests(this.deps.links).membership(customerId, productId);
+    const membership = await new ProductRequests(this.deps.links).membership(
+      customerId,
+      productId,
+      viewer,
+    );
     const links = membership.members(id);
     const targets = await Promise.all(
       links.map(async (link) => {
-        const row = await this.deps.reader.detail(customerId, link.workItemId);
+        const row = await this.deps.reader.detail(customerId, link.workItemId, viewer);
         if (!row) throw new ProductError('NOT_FOUND', 'Request member missing');
         return {
           id: row.id,
@@ -309,14 +335,17 @@ export class ProductWorkService {
     await this.deps.receipts.remember(key, { targets, edges });
     return { customerId, productId, projectId: input.projectId, source: input.opId, request: id };
   }
-  async undo(input: {
-    customerId: string;
-    productId: string;
-    source: string;
-    request: string;
-    opId: string;
-    by: string;
-  }) {
+  async undo(
+    input: {
+      customerId: string;
+      productId: string;
+      source: string;
+      request: string;
+      opId: string;
+      by: string;
+    },
+    viewer: Viewer,
+  ) {
     const { customerId, productId, request: id, by } = input;
     const key = { customerId, by, opId: `${input.source}:inverse`, context: { productId, id } };
     const saved = await this.deps.receipts.get(customerId, key.opId);
@@ -330,17 +359,22 @@ export class ProductWorkService {
       return this.deps.receipts.remember(operation, true);
     const intent = { ...operation, opId: input.opId + ':intent' };
     const resuming = !!(await this.deps.receipts.get(customerId, intent.opId));
-    const membership = await new ProductRequests(this.deps.links).membership(customerId, productId);
+    const membership = await new ProductRequests(this.deps.links).membership(
+      customerId,
+      productId,
+      viewer,
+    );
     const links = membership.members(id);
     if (targets.length === 0 || targets.length !== links.length)
       throw new ProductError('STALE', 'Request membership changed');
     for (const target of targets)
       if (!links.some((row) => row.workItemId === target.id && row.version === target.version))
         throw new ProductError('STALE', 'Delivery started or the request changed');
-    await this.withdraw({ customerId, productId, targets, by, resuming }, () =>
+    await this.withdraw({ customerId, productId, targets, by, resuming }, viewer, () =>
       this.deps.receipts.remember(intent, true),
     );
-    for (const edge of edges) await this.deps.orders().remove(customerId, edge.later, edge.earlier);
+    for (const edge of edges)
+      await this.deps.orders().remove(customerId, edge.later, edge.earlier, viewer);
     return this.deps.receipts.remember(operation, true);
   }
   async withdraw(
@@ -352,12 +386,21 @@ export class ProductWorkService {
       resuming: boolean;
       endedDelivery?: boolean;
     },
+    viewer: Viewer,
     checked?: () => Promise<unknown>,
   ): Promise<void> {
     const { customerId, productId, targets, by, resuming } = input;
     for (const target of targets) {
-      await this.requireScope(customerId, productId, target.projectId);
-      if (!(await this.deps.cancellation.check(customerId, target, resuming, input.endedDelivery)))
+      await this.requireScope(customerId, productId, viewer, target.projectId);
+      if (
+        !(await this.deps.cancellation.check(
+          customerId,
+          target,
+          resuming,
+          viewer,
+          input.endedDelivery,
+        ))
+      )
         throw new ProductError('STALE', 'Delivery started or the request changed');
     }
     await checked?.();
@@ -365,22 +408,22 @@ export class ProductWorkService {
       const intake = await this.deps.intake().latestFor(customerId, target.id);
       if (intake && !ENDED_INTAKES.has(intake.status))
         await this.deps.intake().cancel(intake.id, customerId, by);
-      await this.deps.cancellation.cancel(customerId, target);
+      await this.deps.cancellation.cancel(customerId, target, viewer);
     }
   }
-  private async performCreate(input: WorkCreate, steps: CreationSteps) {
+  private async performCreate(input: WorkCreate, steps: CreationSteps, viewer: Viewer) {
     await steps.reserve();
     let workItemId: string | null = null;
     try {
       const linked = new Set<string>();
       const creator = this.deps.creator();
       const created = steps.linkBeforeSignal
-        ? await creator.create(input.draft, input.by, input.opId, async (id) => {
+        ? await creator.create(input.draft, input.by, input.opId, viewer, async (id) => {
             workItemId = id;
             await steps.link(id);
             linked.add(id);
           })
-        : await creator.create(input.draft, input.by, input.opId);
+        : await creator.create(input.draft, input.by, input.opId, viewer);
       workItemId = created.id;
       if (!linked.has(created.id)) await steps.link(created.id);
       await this.deps.attachments.link(
@@ -388,7 +431,7 @@ export class ProductWorkService {
         { kind: 'work_item', id: created.id },
         normalizedIds(input.keepAttachmentIds),
       );
-      const item = await this.deps.reader.detail(input.customerId, created.id);
+      const item = await this.deps.reader.detail(input.customerId, created.id, viewer);
       if (item === null) throw new ProductError('NOT_FOUND', 'Created work item was removed');
       return item;
     } catch (error) {

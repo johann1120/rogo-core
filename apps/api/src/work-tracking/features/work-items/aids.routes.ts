@@ -12,6 +12,7 @@ import { type AidDraft, aidDraftSchema } from '@rogo/api-schemas';
 import type { Response } from 'express';
 import { type Router as ExpressRouter, Router } from 'express';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { similarWork } from '../../core/work-items/aids/similar-work.js';
 import { suggestFunctionalAreas } from '../../core/work-items/aids/suggest-functional-areas.js';
 
@@ -27,7 +28,7 @@ function abortOnClose(res: Response): AbortSignal {
 }
 
 aidsRouter.post('/similar-work', validate({ body: aidDraftSchema }), async (req, res) => {
-  const suggestions = await similarWork(req.body as AidDraft, abortOnClose(res));
+  const suggestions = await similarWork(req.body as AidDraft, viewerOf(res), abortOnClose(res));
   res.json({ data: { suggestions } });
 });
 
@@ -35,7 +36,11 @@ aidsRouter.post(
   '/suggest-functional-areas',
   validate({ body: aidDraftSchema }),
   async (req, res) => {
-    const suggestions = await suggestFunctionalAreas(req.body as AidDraft, abortOnClose(res));
+    const suggestions = await suggestFunctionalAreas(
+      req.body as AidDraft,
+      viewerOf(res),
+      abortOnClose(res),
+    );
     res.json({ data: { suggestions } });
   },
 );

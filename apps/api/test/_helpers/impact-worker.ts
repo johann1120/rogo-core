@@ -18,6 +18,7 @@ import { FakeOverlapSourceReader } from '../../src/dispatch/core/ports/__fakes__
 import { askHasModel } from '../../src/models/core/ask/ask.js';
 import { sha256 } from '../../src/shared/core/domain/content-digest.js';
 import { CUSTOMER, type Rig } from './dispatch.js';
+import { EVERYONE } from './tool-call.js';
 
 async function flush() {
   for (let turn = 0; turn < 100; turn += 1) await Promise.resolve();
@@ -86,7 +87,7 @@ export function attachImpactWorker(
     jobs,
     evidence,
     facts: async (customerId) => {
-      const read = await rig.service.factsOf(customerId);
+      const read = await rig.service.factsOf(customerId, EVERYONE);
       return read.facts;
     },
     availability:

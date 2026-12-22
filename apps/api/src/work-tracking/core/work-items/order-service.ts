@@ -12,12 +12,12 @@ import {
   getChangeRequestGateway,
 } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import { actorId, type RecordedActor } from '../../../shared/core/domain/actor.js';
 import type { LinkedWorkItem } from '../ports/WorkItemChangeRequests.port.js';
 import type { WorkItemOrders } from '../ports/WorkItemOrders.port.js';
 import type { Readiness } from '../ports/WorkItemsInFlight.port.js';
-
 import { auditAgentAct } from './agent-act.js';
 import { chainFacts } from './chain.js';
 import { ChainRefusedError, ChangeRequestNotFoundError, WorkItemNotFoundError } from './errors.js';
@@ -42,8 +42,9 @@ async function checkedPair(
   customerId: string,
   changeRequestId: string,
   afterId: string,
+  viewer: Viewer,
 ): Promise<{ later: ChangeRequestSummary; owner: LinkedWorkItem }> {
-  const summaries = await getChangeRequestGateway().summaries([changeRequestId, afterId]);
+  const summaries = await getChangeRequestGateway().summaries([changeRequestId, afterId], viewer);
   const later = summaries.find((s) => s.id === changeRequestId);
   const earlier = summaries.find((s) => s.id === afterId);
   if (later === undefined) throw new ChangeRequestNotFoundError(changeRequestId);
@@ -60,7 +61,7 @@ async function checkedPair(
       `${later.displayNumber} has started: what it comes after is history.`,
     );
   }
-  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId]);
+  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId], viewer);
   const owner = owners.get(changeRequestId);
   if (owner === undefined) {
     throw new ChainRefusedError(
@@ -78,9 +79,10 @@ export async function putChangeRequestOrder(
   afterId: string,
   note: string | null,
   by: RecordedActor,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<StoredChangeRequestOrder> {
-  const { owner } = await checkedPair(customerId, changeRequestId, afterId);
+  const { owner } = await checkedPair(customerId, changeRequestId, afterId, viewer);
   const row = await getWorkItemStore().putChangeRequestOrder(customerId, {
     changeRequestId,
     afterId,
@@ -97,9 +99,10 @@ export async function removeChangeRequestOrder(
   customerId: string,
   changeRequestId: string,
   afterId: string,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<void> {
-  const { owner } = await checkedPair(customerId, changeRequestId, afterId);
+  const { owner } = await checkedPair(customerId, changeRequestId, afterId, viewer);
   await getWorkItemStore().removeChangeRequestOrder(customerId, changeRequestId, afterId);
   auditAgentAct(audit, { kind: 'work_item', id: owner.id, changeRequestId });
   await signalWorkItem(customerId, owner.id);
@@ -109,10 +112,11 @@ async function checkedWorkItems(
   customerId: string,
   workItemId: string,
   afterWorkItemId: string,
+  viewer: Viewer,
 ): Promise<void> {
   const store = getWorkItemStore();
   for (const id of [workItemId, afterWorkItemId]) {
-    const item = await store.findById(customerId, id);
+    const item = await store.findById(customerId, id, viewer);
     if (item === null) throw new WorkItemNotFoundError(id);
     checkTakesOrder(item.kind);
   }
@@ -124,9 +128,10 @@ export async function putWorkItemOrder(
   afterWorkItemId: string,
   note: string | null,
   by: RecordedActor,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<StoredWorkItemOrder> {
-  await checkedWorkItems(customerId, workItemId, afterWorkItemId);
+  await checkedWorkItems(customerId, workItemId, afterWorkItemId, viewer);
   const row = await getWorkItemStore().putWorkItemOrder(customerId, {
     workItemId,
     afterWorkItemId,
@@ -140,8 +145,8 @@ export async function putWorkItemOrder(
 
 // The published `WorkItemOrders` (_plans/plans-in-rogo-work-units.md, 5.3): this service's rules.
 export class WorkItemOrdersService implements WorkItemOrders {
-  remove(customerId: string, later: string, earlier: string) {
-    return removeWorkItemOrder(customerId, later, earlier).catch((error: unknown) => {
+  remove(customerId: string, later: string, earlier: string, viewer: Viewer) {
+    return removeWorkItemOrder(customerId, later, earlier, viewer).catch((error: unknown) => {
       if (!(error instanceof ChainRefusedError && error.refusal === 'NO_SUCH_ORDER')) throw error;
     });
   }
@@ -151,8 +156,9 @@ export class WorkItemOrdersService implements WorkItemOrders {
     earlier: string,
     note: string | null,
     by: RecordedActor,
+    viewer: Viewer,
   ): Promise<void> {
-    await putWorkItemOrder(customerId, later, earlier, note, by);
+    await putWorkItemOrder(customerId, later, earlier, note, by, viewer);
   }
 }
 
@@ -160,10 +166,11 @@ export async function removeWorkItemOrder(
   customerId: string,
   workItemId: string,
   afterWorkItemId: string,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<void> {
   const store = getWorkItemStore();
-  if ((await store.findById(customerId, workItemId)) === null) {
+  if ((await store.findById(customerId, workItemId, viewer)) === null) {
     throw new WorkItemNotFoundError(workItemId);
   }
   await store.removeWorkItemOrder(customerId, workItemId, afterWorkItemId);
@@ -199,11 +206,15 @@ export interface WorkItemOrderView {
 // What the work item's change requests come after and what comes after them, in and outside
 // the work item; what the work item comes after and what comes after it. An end that no longer
 // exists is left out.
-export async function orderOf(customerId: string, workItemId: string): Promise<WorkItemOrderView> {
+export async function orderOf(
+  customerId: string,
+  workItemId: string,
+  viewer: Viewer,
+): Promise<WorkItemOrderView> {
   const store = getWorkItemStore();
-  const item = await store.findById(customerId, workItemId);
+  const item = await store.findById(customerId, workItemId, viewer);
   if (item === null) throw new WorkItemNotFoundError(workItemId);
-  const links = await store.linksOf([workItemId]);
+  const links = await store.linksOf([workItemId], viewer);
   const ids = links.map((link) => link.changeRequestId);
   const after = await store.changeRequestOrder({ later: ids });
   const before = await store.changeRequestOrder({ earlier: ids });
@@ -211,36 +222,37 @@ export async function orderOf(customerId: string, workItemId: string): Promise<W
     ...new Set([...after.map((r) => r.afterId), ...before.map((r) => r.changeRequestId)]),
   ];
   const summaries = new Map(
-    (others.length === 0 ? [] : await getChangeRequestGateway().summaries(others)).map((s) => [
-      s.id,
-      s,
-    ]),
+    (others.length === 0 ? [] : await getChangeRequestGateway().summaries(others, viewer)).map(
+      (s) => [s.id, s],
+    ),
   );
-  const owners = await store.workItemsOfChangeRequests(others);
+  const owners = await store.workItemsOfChangeRequests(others, viewer);
   const entry = (row: StoredChangeRequestOrder, other: string): ChangeRequestOrderEntryView[] => {
     const changeRequest = summaries.get(other);
     return changeRequest === undefined
       ? []
       : [{ row, changeRequest, workItem: owners.get(other) ?? null }];
   };
-  const facts = await chainFacts(ids);
+  const facts = await chainFacts(ids, viewer);
 
-  const wiAfter = await store.workItemOrder({ later: [workItemId] });
-  const wiBefore = await store.workItemOrder({ earlier: [workItemId] });
+  const wiAfter = await store.workItemOrder({ later: [workItemId] }, viewer);
+  const wiBefore = await store.workItemOrder({ earlier: [workItemId] }, viewer);
   const refIds = [
     ...new Set([...wiAfter.map((r) => r.afterWorkItemId), ...wiBefore.map((r) => r.workItemId)]),
   ];
   const refs = new Map(
-    (refIds.length === 0 ? [] : await store.listSources(customerId, refIds)).map((source) => [
-      source.id,
-      {
-        id: source.id,
-        kind: source.kind,
-        number: source.number,
-        title: source.title,
-        status: source.status,
-      },
-    ]),
+    (refIds.length === 0 ? [] : await store.listSources(customerId, viewer, refIds)).map(
+      (source) => [
+        source.id,
+        {
+          id: source.id,
+          kind: source.kind,
+          number: source.number,
+          title: source.title,
+          status: source.status,
+        },
+      ],
+    ),
   );
   const wiEntry = (row: StoredWorkItemOrder, other: string): WorkItemOrderEntryView[] => {
     const ref = refs.get(other);
@@ -280,17 +292,19 @@ export interface ComesAfterRef {
 export async function comesAfterOf(
   customerId: string,
   workItemIds: readonly string[],
+  viewer: Viewer,
 ): Promise<Map<string, ComesAfterRef[]>> {
   const out = new Map<string, ComesAfterRef[]>();
   if (workItemIds.length === 0) return out;
   const store = getWorkItemStore();
-  const rows = await store.workItemOrder({ later: workItemIds });
+  const rows = await store.workItemOrder({ later: workItemIds }, viewer);
   if (rows.length === 0) return out;
   const earlierIds = [...new Set(rows.map((row) => row.afterWorkItemId))];
-  const earlier = await store.listSources(customerId, earlierIds);
+  const earlier = await store.listSources(customerId, viewer, earlierIds);
   const sources = new Map(earlier.map((source) => [source.id, source]));
   const crIds = [...new Set([...sources.values()].flatMap((source) => source.changeRequestIds))];
-  const summaries = crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds);
+  const summaries =
+    crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds, viewer);
   const cancelled = new Set(
     summaries.filter((summary) => summary.status === 'cancelled').map((summary) => summary.id),
   );

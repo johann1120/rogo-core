@@ -90,7 +90,8 @@ export function areaActs() {
     act(
       'area_delete',
       inputs.area_delete,
-      (caller, args) => getAreaService().delete({ ...writeOf(caller, args), id: args.areaId }),
+      (caller, args, viewer) =>
+        getAreaService().delete({ ...writeOf(caller, args), id: args.areaId }, viewer),
       (args) => ({ kind: 'area', id: args.areaId }),
       false,
       'area.delete',
@@ -104,16 +105,16 @@ export function areaActs() {
     act(
       'product_work_edit',
       inputs.product_work_edit,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const sub = personOf(caller);
         const subject = parseSiteSubject(sub);
         if (!subject) throw new ProductError('NOT_FOUND', 'Request unavailable');
         const { customerId, productId, workItemId } = args;
         const site = { id: subject.siteId, customerId };
-        const scope = await siteProductAccess(sub, site, productId, 'work.edit');
+        const scope = await siteProductAccess(viewer, site, productId, 'work.edit');
         if (scope.status !== 200) throw new ProductError('NOT_FOUND', 'Request unavailable');
         const before = await rememberBefore(caller, args, () =>
-          getSiteRequests().one(scope.place, subject.personId, workItemId),
+          getSiteRequests().one(scope.place, subject.personId, workItemId, viewer),
         );
         if (!before) throw new ProductError('NOT_FOUND', 'Request unavailable');
         const result = await getSiteWrites().editRequest(
@@ -121,6 +122,7 @@ export function areaActs() {
           { ...subject, actor: { kind: 'person', sub, site, personId: subject.personId } },
           workItemId,
           siteEditRequestBodySchema.parse({ ...args, opId: sha256('edit:' + args.opId) }),
+          viewer,
         );
         return reversible({ updated: true }, 'product_work_edit', {
           customerId,
@@ -137,16 +139,20 @@ export function areaActs() {
     act(
       'product_work_create',
       inputs.product_work_create,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const service = getProductWorkService();
         const command = { ...args, by: { kind: 'person' as const, sub: personOf(caller) } };
-        const result = await service.create(command);
-        return reversible(result, 'product_work_create', await service.inverse(command, result.id));
+        const result = await service.create(command, viewer);
+        return reversible(
+          result,
+          'product_work_create',
+          await service.inverse(command, result.id, viewer),
+        );
       },
       (args) => ({ kind: 'product', id: args.productId }),
       false,
       undefined,
-      (caller, raw) => {
+      (caller, raw, viewer) => {
         const input = z
           .object({
             customerId: z.uuid(),
@@ -156,17 +162,17 @@ export function areaActs() {
             opId: z.string(),
           })
           .parse(raw);
-        return getProductWorkService().undo({ ...input, by: personOf(caller) });
+        return getProductWorkService().undo({ ...input, by: personOf(caller) }, viewer);
       },
     ),
     act(
       'work_item_areas_set',
       inputs.work_item_areas_set,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const before = await rememberBefore(caller, args, () =>
           getFeatureLinkStore().getAreas(args.customerId, args.workItemId),
         );
-        const result = await getProductWorkService().move(writeOf(caller, args));
+        const result = await getProductWorkService().move(writeOf(caller, args), viewer);
         return reversible(result, 'work_item_areas_set', {
           customerId: args.customerId,
           productId: args.productId,

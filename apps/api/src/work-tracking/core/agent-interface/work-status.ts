@@ -1,4 +1,5 @@
 import type { CrStatus } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { isDraft } from '../next-actions/work-next-action.js';
 import type {
   BlockedEnded,
@@ -142,11 +143,12 @@ export function readyOf(items: readonly WorkItemFacts[]): ReadyFacts {
 }
 
 export interface FactsWorkStatusDeps {
-  facts: (customerId: string, ids?: readonly string[]) => Promise<WorkItemFacts[]>;
+  facts: (customerId: string, viewer: Viewer, ids?: readonly string[]) => Promise<WorkItemFacts[]>;
   names: (
     customerId: string,
     changeRequestIds: readonly string[],
     workItemIds: readonly string[],
+    viewer: Viewer,
   ) => Promise<Names>;
   now?: () => Date;
 }
@@ -154,22 +156,31 @@ export interface FactsWorkStatusDeps {
 export class FactsWorkStatus implements WorkStatus {
   constructor(private readonly deps: FactsWorkStatusDeps) {}
 
-  async blocked(customerId: string, workItemIds?: readonly string[]): Promise<BlockedFacts> {
-    const items = await this.deps.facts(customerId, workItemIds);
+  async blocked(
+    customerId: string,
+    viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<BlockedFacts> {
+    const items = await this.deps.facts(customerId, viewer, workItemIds);
     const wanted = namesWanted(items);
-    return blockedOf(items, await this.deps.names(customerId, wanted.crs, wanted.items));
+    return blockedOf(items, await this.deps.names(customerId, wanted.crs, wanted.items, viewer));
   }
 
   async stale(
     customerId: string,
     days: number,
+    viewer: Viewer,
     workItemIds?: readonly string[],
   ): Promise<StaleFacts> {
-    const items = await this.deps.facts(customerId, workItemIds);
+    const items = await this.deps.facts(customerId, viewer, workItemIds);
     return staleOf(items, days, this.deps.now?.() ?? new Date());
   }
 
-  async readyToClose(customerId: string, workItemIds?: readonly string[]): Promise<ReadyFacts> {
-    return readyOf(await this.deps.facts(customerId, workItemIds));
+  async readyToClose(
+    customerId: string,
+    viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<ReadyFacts> {
+    return readyOf(await this.deps.facts(customerId, viewer, workItemIds));
   }
 }

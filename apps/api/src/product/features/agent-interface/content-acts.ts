@@ -21,16 +21,19 @@ export function contentActs() {
     act(
       'description_edit',
       inputs.description_edit,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const before = await rememberBefore(caller, args, () =>
           getDescriptionStore().get(args.customerId, subject),
         );
-        const result = await getDescriptionService().write({
-          ...writeOf(caller, args),
-          subject,
-          source: 'ask',
-        });
+        const result = await getDescriptionService().write(
+          {
+            ...writeOf(caller, args),
+            subject,
+            source: 'ask',
+          },
+          viewer,
+        );
         return reversible(
           result,
           'description_edit',
@@ -50,12 +53,15 @@ export function contentActs() {
     act(
       'description_restore',
       inputs.description_restore,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const before = await rememberBefore(caller, args, () =>
           getDescriptionStore().get(args.customerId, subject),
         );
-        const result = await getDescriptionService().restore({ ...writeOf(caller, args), subject });
+        const result = await getDescriptionService().restore(
+          { ...writeOf(caller, args), subject },
+          viewer,
+        );
         return reversible(
           result,
           'description_edit',
@@ -75,9 +81,9 @@ export function contentActs() {
     act(
       'note_add',
       inputs.note_add,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
-        const result = await getNoteService().add({ ...writeOf(caller, args), subject });
+        const result = await getNoteService().add({ ...writeOf(caller, args), subject }, viewer);
         return reversible(result, 'note_delete', {
           customerId: args.customerId,
           ...argsOf(subject),
@@ -91,7 +97,7 @@ export function contentActs() {
     act(
       'note_edit',
       inputs.note_edit,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const before = await rememberBefore(caller, args, () =>
           getNoteStore().get(args.customerId, args.noteId),
@@ -99,6 +105,7 @@ export function contentActs() {
         if (before === null) throw new ProductError('NOT_FOUND', 'Note not found');
         const result = await getNoteService().edit(
           { ...writeOf(caller, args), id: args.noteId },
+          viewer,
           subject,
         );
         return reversible(
@@ -120,8 +127,8 @@ export function contentActs() {
     act(
       'note_delete',
       inputs.note_delete,
-      (caller, args) =>
-        getNoteService().delete({ ...writeOf(caller, args), id: args.noteId }, refOf(args)),
+      (caller, args, viewer) =>
+        getNoteService().delete({ ...writeOf(caller, args), id: args.noteId }, viewer, refOf(args)),
       (args) => refOf(args),
       false,
       'note.delete',
@@ -129,10 +136,11 @@ export function contentActs() {
     act(
       'note_move',
       inputs.note_move,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const result = await getNoteService().move(
           { ...writeOf(caller, args), id: args.noteId, toSubject: destinationOf(args) },
+          viewer,
           subject,
         );
         return reversible(result, 'note_move', {
@@ -150,16 +158,19 @@ export function contentActs() {
     act(
       'attachment_add',
       inputs.attachment_add,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const held = await rememberBefore(caller, args, async () => {
           const files = await getAttachments().ofOwner(subject);
           return files.some((file) => file.id === args.fileId);
         });
-        const result = await getSubjectAttachmentService().add({
-          ...writeOf(caller, args),
-          subject,
-        });
+        const result = await getSubjectAttachmentService().add(
+          {
+            ...writeOf(caller, args),
+            subject,
+          },
+          viewer,
+        );
         return reversible(result, held ? 'attachment_add' : 'attachment_remove', {
           customerId: args.customerId,
           ...argsOf(subject),
@@ -172,12 +183,15 @@ export function contentActs() {
     act(
       'attachment_remove',
       inputs.attachment_remove,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
-        const result = await getSubjectAttachmentService().remove({
-          ...writeOf(caller, args),
-          subject,
-        });
+        const result = await getSubjectAttachmentService().remove(
+          {
+            ...writeOf(caller, args),
+            subject,
+          },
+          viewer,
+        );
         return reversible(result, 'attachment_add', {
           customerId: args.customerId,
           ...argsOf(subject),
@@ -190,18 +204,21 @@ export function contentActs() {
     act(
       'attachment_move',
       inputs.attachment_move,
-      async (caller, args) => {
+      async (caller, args, viewer) => {
         const subject = refOf(args);
         const destination = destinationOf(args);
         const held = await rememberBefore(caller, args, async () => {
           const files = await getAttachments().ofOwner(destination);
           return files.some((file) => file.id === args.fileId);
         });
-        const result = await getSubjectAttachmentService().move({
-          ...writeOf(caller, args),
-          subject,
-          toSubject: destination,
-        });
+        const result = await getSubjectAttachmentService().move(
+          {
+            ...writeOf(caller, args),
+            subject,
+            toSubject: destination,
+          },
+          viewer,
+        );
         if (held)
           return reversible(result, 'attachment_add', {
             customerId: args.customerId,

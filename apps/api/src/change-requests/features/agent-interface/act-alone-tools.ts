@@ -46,6 +46,7 @@ import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.p
 import { frozenValue } from '../../../platform/core/domain/settings/frozen.js';
 import { WORKFLOW_AUTO_RETRY_CAP } from '../../../platform/core/domain/settings/workflow.js';
 import { getFrozenSettings } from '../../../platform/core/ports/FrozenSettings.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { getNextActions } from '../../../shared/core/next-actions/service.js';
@@ -71,7 +72,6 @@ import { committedDeliverables, reconcileChangeRequest } from '../../core/reconc
 import { findRedoStepIndex, redoFromStep, redoPreview } from '../control.js';
 import { ControlDispatcherControl } from '../dispatcher-control.js';
 import { unblockWire } from '../unblock-wire.js';
-
 import {
   type ActOutcome,
   type ActTool,
@@ -96,10 +96,13 @@ async function changeRequestOf(changeRequestId: string): Promise<ChangeRequest> 
 
 // The change request in its customer's open work, read fresh (the cached Dashboard view could be
 // from before the act it decides); null when it is not in flight.
-async function inFlightOf(cr: ChangeRequest): Promise<InFlightChangeRequestItem | null> {
+async function inFlightOf(
+  cr: ChangeRequest,
+  viewer: Viewer,
+): Promise<InFlightChangeRequestItem | null> {
   const customerId = await getOrgDirectory().customerOfRepository(cr.repositoryId);
   if (customerId === null) return null;
-  const { view } = await getInFlightService().of(customerId);
+  const { view } = await getInFlightService().of(customerId, viewer);
   return (
     view.items.find(
       (i): i is InFlightChangeRequestItem => i.type === 'change_request' && i.id === cr.id,
@@ -130,9 +133,9 @@ const reconcileCr = actTool({
   description:
     'Ticket reconciliation: deliver every pending ticket of the change request whose result Rogo holds (a person’s file in their own worktree imported first), signalling its workflow. Acts at once when a pending ticket has a delivered result its workflow has not been given; otherwise asks the operator for approval. From your editor it runs at once as your approved action, after the editor asks you. It does not recover a workflow — `recover_cr` does.',
   input: reconcileCrInputSchema,
-  async gather(_system, { changeRequestId }): Promise<Gathered> {
+  async gather(_system, { changeRequestId }, viewer: Viewer): Promise<Gathered> {
     const cr = await changeRequestOf(changeRequestId);
-    const item = await inFlightOf(cr);
+    const item = await inFlightOf(cr, viewer);
     const committed = await committedDeliverables(cr.id);
     return {
       subject: subjectOf(cr),
@@ -255,9 +258,9 @@ const retryStep = actTool({
   description:
     'Redo the failed step — that step only — on its failed attempt (`failedRecordId`, from the cause). Acts at once when the failure is classified infrastructure (a provider or a push that dropped), the record is the step’s latest, redoing it does not rewind a gate or the build, and the step has not been repeated automatically twice already; otherwise asks the operator for approval. From your editor it runs at once as your approved action, after the editor asks you.',
   input: retryStepInputSchema,
-  async gather(_system, { changeRequestId, failedRecordId }): Promise<Gathered> {
+  async gather(_system, { changeRequestId, failedRecordId }, viewer: Viewer): Promise<Gathered> {
     const cr = await changeRequestOf(changeRequestId);
-    const item = await inFlightOf(cr);
+    const item = await inFlightOf(cr, viewer);
     const facts = item === null ? null : factsOf(item);
     // The record to retry, its step's latest and its repeats: the current run's only
     // (activity-data-model 5.1) — an earlier run's attempt is never the step's latest.
@@ -403,11 +406,11 @@ const resumeCr = actTool({
   description:
     'Unpause a paused change request. Acts at once only when the Dispatcher owns the pause and nothing keeps it paused; a person’s pause asks the operator first. From your editor it runs as your approved action after the editor asks you. It never releases a park: on a parked change request it is refused with what the park offers — read them with next_actions and send one with act.',
   input: resumeCrInputSchema,
-  async gather(_system, { changeRequestId }): Promise<Gathered> {
+  async gather(_system, { changeRequestId }, viewer: Viewer): Promise<Gathered> {
     const cr = await changeRequestOf(changeRequestId);
-    const item = await inFlightOf(cr);
+    const item = await inFlightOf(cr, viewer);
     const facts = item === null ? null : factsOf(item);
-    const check = await getDispatchService().resumeCheck(cr.id);
+    const check = await getDispatchService().resumeCheck(cr.id, viewer);
     const projection = await getCrStateReader().read(cr.id);
     const parked = projection?.state.park != null && !projection.state.control.paused;
     const offered = parked
@@ -442,13 +445,17 @@ const resumeCr = actTool({
       { parkOffers: offered },
     );
   },
-  async act({ changeRequestId }, context) {
+  async act({ changeRequestId }, context, viewer: Viewer) {
     const { by, audit, executionId } = context;
-    const outcome = await getDispatchService().resumeOne(changeRequestId, {
-      by,
-      audit,
-      executionId,
-    });
+    const outcome = await getDispatchService().resumeOne(
+      changeRequestId,
+      {
+        by,
+        audit,
+        executionId,
+      },
+      viewer,
+    );
     // Alone, the Dispatcher's resume is the whole act. Approved, a refusal on the Dispatcher's
     // rules — not its pause, still waiting, a redo waited for, no new work — is the operator's to
     // override (policy.ts, "What an approval overrides"): the resume goes through the control
@@ -526,11 +533,11 @@ const startReadyDraft = actTool({
   description:
     'Start a draft whose turn has come, as the Dispatcher would: fresh admission and overlap checks, the hourly cap, attributed to you. Acts at once when the Dispatcher admits it and is switched on for the customer; otherwise asks the operator for approval. From your editor it runs at once as your approved action, after the editor asks you.',
   input: startReadyDraftInputSchema,
-  async gather(_system, { changeRequestId }): Promise<Gathered> {
+  async gather(_system, { changeRequestId }, viewer: Viewer): Promise<Gathered> {
     const cr = await changeRequestOf(changeRequestId);
-    const item = await inFlightOf(cr);
+    const item = await inFlightOf(cr, viewer);
     const facts = item === null ? null : factsOf(item);
-    const check = await getDispatchService().startCheck(cr.id);
+    const check = await getDispatchService().startCheck(cr.id, viewer);
     return {
       subject: subjectOf(cr),
       facts: { changeRequestId: cr.id, status: cr.status, cause: facts?.cause?.key ?? null },
@@ -540,12 +547,16 @@ const startReadyDraft = actTool({
       },
     };
   },
-  async act({ changeRequestId }, { by, audit, executionId }) {
-    const outcome = await getDispatchService().startOne(changeRequestId, {
-      by,
-      audit,
-      executionId,
-    });
+  async act({ changeRequestId }, { by, audit, executionId }, viewer: Viewer) {
+    const outcome = await getDispatchService().startOne(
+      changeRequestId,
+      {
+        by,
+        audit,
+        executionId,
+      },
+      viewer,
+    );
     return dispatched(outcome, 'Started', ' Its workflow acts next: it runs from the first step.');
   },
   describe: ({ changeRequestId }) =>

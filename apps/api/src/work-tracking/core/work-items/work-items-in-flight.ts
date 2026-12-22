@@ -17,7 +17,7 @@ import { isReadyToClose } from './work-item-change-requests.js';
 
 import type { InFlightWorkItemHeader, WorkItemStatus } from '@rogo/api-schemas';
 import { z } from 'zod';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   ChangeRequestLinkInFlight,
   OpenTargets,
@@ -77,11 +77,11 @@ function headerOf(item: WorkItemListSource, plan: StoredPlan | undefined): InFli
 }
 
 export class WorkItemsInFlightService implements WorkItemsInFlight {
-  async readyToClose(customerId: string): Promise<InFlightWorkItemHeader[]> {
-    const sources = await getWorkItemStore().listSources(customerId);
+  async readyToClose(customerId: string, viewer: Viewer): Promise<InFlightWorkItemHeader[]> {
+    const sources = await getWorkItemStore().listSources(customerId, viewer);
     const items = sources.filter((item) => OPEN.has(item.status));
     const ids = [...new Set(items.flatMap((item) => item.changeRequestIds))];
-    const summaries = await getChangeRequestGateway().summaries(ids);
+    const summaries = await getChangeRequestGateway().summaries(ids, viewer);
     const ready = items.filter((item) =>
       isReadyToClose(
         item,
@@ -91,15 +91,20 @@ export class WorkItemsInFlightService implements WorkItemsInFlight {
     return this.headers(
       customerId,
       ready.map((item) => item.id),
+      viewer,
     );
   }
 
   // In the order asked; an unknown id, or another customer's, is left out.
-  async headers(customerId: string, workItemIds: string[]): Promise<InFlightWorkItemHeader[]> {
+  async headers(
+    customerId: string,
+    workItemIds: string[],
+    viewer: Viewer,
+  ): Promise<InFlightWorkItemHeader[]> {
     const unique = [...new Set(workItemIds)];
     if (unique.length === 0) return [];
     const store = getWorkItemStore();
-    const sources = await store.listSources(customerId, unique);
+    const sources = await store.listSources(customerId, viewer, unique);
     const items = new Map(sources.map((item) => [item.id, item]));
     const planned = [...items.values()].filter(
       (item) => kindRules(item.kind).changeRequests === 'many',
@@ -112,10 +117,13 @@ export class WorkItemsInFlightService implements WorkItemsInFlight {
   }
 
   // The chain's fixed set of reads whatever the count (`chain.ts`), and the plans of their Epics.
-  async links(changeRequestIds: string[]): Promise<Map<string, ChangeRequestLinkInFlight>> {
+  async links(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, ChangeRequestLinkInFlight>> {
     const unique = [...new Set(changeRequestIds)];
     if (unique.length === 0) return new Map();
-    const facts = await chainFacts(unique);
+    const facts = await chainFacts(unique, viewer);
     const plans = await getWorkItemStore().plansOf([
       ...new Set(unique.flatMap((id) => facts.links.get(id)?.workItemId ?? [])),
     ]);
@@ -146,10 +154,10 @@ export class WorkItemsInFlightService implements WorkItemsInFlight {
   }
 
   // By number.
-  async openTargets(customerId: string, doneSince?: Date): Promise<OpenTargets[]> {
+  async openTargets(customerId: string, viewer: Viewer, doneSince?: Date): Promise<OpenTargets[]> {
     const store = getWorkItemStore();
-    const items = await store.listSources(customerId);
-    const order = await store.workItemOrder({ later: items.map((item) => item.id) });
+    const items = await store.listSources(customerId, viewer);
+    const order = await store.workItemOrder({ later: items.map((item) => item.id) }, viewer);
     return items
       .filter(
         (item) =>
@@ -171,13 +179,20 @@ export class WorkItemsInFlightService implements WorkItemsInFlight {
   }
 
   // Null for a work item the customer does not have.
-  async changeRequestsOf(customerId: string, workItemId: string): Promise<string[] | null> {
+  async changeRequestsOf(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<string[] | null> {
     const store = getWorkItemStore();
-    const [item] = await store.listSources(customerId, [workItemId]);
+    const [item] = await store.listSources(customerId, viewer, [workItemId]);
     if (item === undefined) return null;
     if (kindRules(item.kind).changeRequests !== 'none') return item.changeRequestIds;
-    const epics = await store.epicsOf(customerId, workItemId);
-    const links = await store.linksOf(epics.map((epic) => epic.id));
+    const epics = await store.epicsOf(customerId, workItemId, viewer);
+    const links = await store.linksOf(
+      epics.map((epic) => epic.id),
+      viewer,
+    );
     return links.map((link) => link.changeRequestId);
   }
 }

@@ -10,6 +10,7 @@ import { isTerminalCrStatus } from '@rogo/api-schemas';
 import { z } from 'zod';
 
 import type { GateFinding } from '../../../change-requests/core/structured-contract/index.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type AnalysisKind, citationSchema, ROGO_CODE } from '../run-analysis/kinds/kind.js';
 import type { RecordToolId } from '../run-analysis/model/record-tools.js';
 import { isRogoTarget } from './candidates.js';
@@ -20,6 +21,8 @@ import {
   IMPROVEMENT_SUGGESTIONS_KIND,
 } from './domain.js';
 import { getImprovementReads, type ImprovementReads } from './reads.js';
+
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
 
 // The context tool set this kind mounts (registered beside it, `context-tools.ts`).
 export const IMPROVEMENT_CONTEXT_TOOLS = 'improvement-context';
@@ -311,14 +314,21 @@ async function refFactOf(
   const scope = workScopeOf(candidate, rogo);
   if (scope === null) return null;
   if (exclusion.reason === 'covered_by_work_item') {
-    const items = await reads.workItems.list(scope.customerId, { q: exclusion.ref, limit: 20 });
+    const items = await reads.workItems.list(
+      scope.customerId,
+      { q: exclusion.ref, limit: 20 },
+      ROGO,
+    );
     const ref = exclusion.ref.toUpperCase();
     const item = items.find((i) => i.displayNumber.toUpperCase() === ref || i.id === exclusion.ref);
     return { kind: 'work_item', status: item?.status ?? null };
   }
   const found = UUID.test(exclusion.ref)
-    ? await reads.crs.summaries([exclusion.ref])
-    : await reads.crs.search({ repositoryIds: [scope.repositoryId], q: exclusion.ref, limit: 20 });
+    ? await reads.crs.summaries([exclusion.ref], ROGO)
+    : await reads.crs.search(
+        { repositoryIds: [scope.repositoryId], q: exclusion.ref, limit: 20 },
+        ROGO,
+      );
   const ref = exclusion.ref.toUpperCase();
   const cr = found.find(
     (c) =>

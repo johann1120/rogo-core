@@ -2,6 +2,9 @@ import type { Logger } from 'pino';
 
 import type { WorkflowEvent } from '../change-requests/core/domain/workflow.js';
 import type { WorkSignalMessage } from '../dispatch/infrastructure/events/RedisWorkSignal.js';
+import { Viewer } from '../shared/core/domain/access-scope.js';
+
+const ROGO = Viewer.rogo('ticket triage and work policy act on every product');
 
 type ProposalAnnouncement = 'work_proposal.created' | 'work_proposal.changed';
 
@@ -12,7 +15,12 @@ export interface WorkByPolicyActs {
 }
 
 export interface ProposalAnnouncer {
-  announce(customerId: string, proposalId: string, type: ProposalAnnouncement): Promise<unknown>;
+  announce(
+    customerId: string,
+    proposalId: string,
+    type: ProposalAnnouncement,
+    viewer: Viewer,
+  ): Promise<unknown>;
 }
 
 export interface WorkPolicyConsumerDeps {
@@ -62,7 +70,7 @@ export class WorkPolicyConsumer {
     const found = proposalOf(event);
     if (found === null) return;
     try {
-      await this.deps.proposals.announce(found.customerId, found.proposalId, announced);
+      await this.deps.proposals.announce(found.customerId, found.proposalId, announced, ROGO);
       if (announced === 'work_proposal.created')
         await this.deps.policy.proposalCreated(found.customerId, found.proposalId);
     } catch (error) {

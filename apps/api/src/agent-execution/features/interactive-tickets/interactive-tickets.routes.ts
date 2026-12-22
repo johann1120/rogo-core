@@ -42,7 +42,7 @@ import { getInteractiveTicketService } from '../../core/ports/InteractiveTicketS
 
 // The VS Code deep link is per-VIEWER — its URI carries their unix account —
 // so every read path that serialises a ticket has to say who is asking.
-function viewerOf(req: Request): LinkViewer {
+function linkViewerOf(req: Request): LinkViewer {
   const actor = actorOf(req);
   return actor.kind === 'person' ? { userId: actor.sub } : null;
 }
@@ -67,7 +67,9 @@ interactiveTicketsRouter.get(
     if (ticket.status !== 'pending') {
       throw new HttpError(409, 'TICKET_NOT_PENDING', `ticket ${ticketId} is '${ticket.status}'`);
     }
-    res.json({ data: serialiseTicket(ticket, await deepLinksForTicket(ticket, viewerOf(req))) });
+    res.json({
+      data: serialiseTicket(ticket, await deepLinksForTicket(ticket, linkViewerOf(req))),
+    });
   },
 );
 
@@ -103,7 +105,7 @@ interactiveTicketsRouter.get(
 export async function listOpenTicketsHandler(req: Request, res: Response): Promise<void> {
   const { id } = req.params as { id: string };
   const tickets = await getInteractiveTicketService().listPendingForCr(id);
-  const viewer = viewerOf(req);
+  const viewer = linkViewerOf(req);
   const data = await Promise.all(
     tickets.map(async (t) => serialiseTicket(t, await deepLinksForTicket(t, viewer))),
   );
@@ -124,7 +126,7 @@ export async function openVscodeWorkspaceHandler(req: Request, res: Response): P
   const ticket = await getInteractiveTicketService().findById(ticketId);
   if (ticket?.changeRequestId !== id) throw notFound('InteractiveTicket', ticketId);
 
-  const viewer = viewerOf(req);
+  const viewer = linkViewerOf(req);
   // Same null rules as the read path — if there is no link to give, there is
   // nothing to provision either, and a worktree nobody can open is litter.
   const links = await deepLinksForTicket(ticket, viewer);

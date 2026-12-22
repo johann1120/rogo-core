@@ -14,8 +14,8 @@ import type {
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { BrowserApiProvider } from '@/shared/lib/browserApi';
+import { REJOIN_DELAYS_MS } from '@/shared/lib/roomRefusal';
 
 import {
   CR,
@@ -360,5 +360,56 @@ describe('useInFlight — a product picked (customer-product-picker, Phase 5)', 
       `http://api.test/api/in-flight?customerId=${CUSTOMER}&productId=${PRODUCT}`,
     );
     expect(result.current.view).toBe(initial);
+  });
+});
+
+function refusing(_event: string, _payload: unknown, ack?: unknown): void {
+  if (typeof ack === 'function')
+    (ack as (answer: unknown) => void)({ ok: false, reason: 'denied' });
+}
+
+describe('useInFlight — a refused room', () => {
+  it('a refused join reads on the faster poll and joins again, a bounded number of times', async () => {
+    socket.emit.mockImplementation(refusing);
+    const { result } = mount();
+    fire('connect');
+    expect(result.current.live).toBe(false);
+    expect(emitted('join:in-flight')).toHaveLength(1);
+    let joins = 1;
+    for (const delay of REJOIN_DELAYS_MS) {
+      await tick(delay);
+      joins += 1;
+      expect(emitted('join:in-flight')).toHaveLength(joins);
+    }
+    await tick(20_000);
+    expect(emitted('join:in-flight')).toHaveLength(joins);
+    expect(api.urls.length).toBeGreaterThan(0);
+  });
+
+  it('a refused delivery joins again at once, and reads what it missed once it is back in', async () => {
+    socket.emit.mockImplementation(acking);
+    const { result } = mount();
+    fire('connect');
+    await tick(400);
+    const reads = api.urls.length;
+    socket.emit.mockImplementation(vi.fn());
+    fire('room.refused', {
+      room: `in-flight:${OTHER_CUSTOMER}`,
+      kind: 'in-flight',
+      reason: 'denied',
+    });
+    expect(result.current.live).toBe(true);
+    fire('room.refused', {
+      room: `in-flight:${CUSTOMER}`,
+      kind: 'in-flight',
+      reason: 'unavailable',
+    });
+    expect(result.current.live).toBe(false);
+    expect(emitted('join:in-flight')).toHaveLength(2);
+    socket.emit.mockImplementation(acking);
+    fire('connect');
+    expect(result.current.live).toBe(true);
+    await tick(400);
+    expect(api.urls).toHaveLength(reads + 1);
   });
 });

@@ -19,7 +19,6 @@ import type { SessionEventBody } from '../../src/agent-execution/core/ports/sess
 import { ASK_ACCESS } from '../../src/platform/core/domain/settings/ask.js';
 import { getSettings } from '../../src/platform/core/ports/Settings.port.js';
 import { SiteSettings } from '../../src/platform/core/site-settings/SiteSettings.js';
-import { withPlaces } from '../../src/shared/core/domain/access-scope.js';
 import { siteSubject } from '../../src/shared/core/domain/site-subject.js';
 import { byText, OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
@@ -1302,17 +1301,11 @@ describe('site conversations: proposals', () => {
       .flatMap((server) => server.tools)
       .find((tool) => tool.name === 'site_requests');
     if (list === undefined) throw new Error('site_requests not mounted');
-    let resume!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      resume = resolve;
-    });
-    let call!: Promise<unknown>;
-    await withPlaces({ placesWith: () => [] }, () => {
-      call = gate.then(() => list.handler({}, {} as never));
-      return Promise.resolve();
-    });
-    resume();
-    const reply = (await call) as { requests: { id: string }[] };
+    const reply = (await new Promise<unknown>((resolve, reject) => {
+      setImmediate(() => {
+        list.handler({}, {} as never).then(resolve, reject);
+      });
+    })) as { requests: { id: string }[] };
     expect(reply.requests.map((row) => row.id)).toEqual(pageIds);
   });
 

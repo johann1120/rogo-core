@@ -24,7 +24,7 @@ import {
   resolveIds,
 } from '../../../governance/core/code-map-driven-governance/hierarchy.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { mapsOf } from '../../core/work-items/aids/context.js';
 import { displayNumber } from '../../core/work-items/kinds.js';
 import { CREATED_BY_PEOPLE } from '../../core/work-items/list.js';
@@ -44,9 +44,12 @@ function splitAreaKey(key: string): { repositoryId: string; functionalAreaId: st
 // A filter on a functional area matches it and everything under it, and the
 // rows that still name any of those by a former id. A filter naming a former
 // id itself (a link saved before a rename) is the areas it became.
-export async function expandAreaFilter(keys: readonly string[]): Promise<string[]> {
+export async function expandAreaFilter(keys: readonly string[], viewer: Viewer): Promise<string[]> {
   const parsed = keys.map((key) => splitAreaKey(key)).filter((key) => key !== null);
-  const maps = await mapsOf(parsed.map((key) => key.repositoryId));
+  const maps = await mapsOf(
+    parsed.map((key) => key.repositoryId),
+    viewer,
+  );
   const out = new Set(keys);
   for (const { repositoryId, functionalAreaId } of parsed) {
     const map = maps.get(repositoryId);
@@ -98,8 +101,9 @@ async function namesOf(
   customerId: string,
   page: WorkItemListPage,
   systems: SystemNames,
+  viewer: Viewer,
 ): Promise<WorkItemListNames> {
-  const products = await getOrgDirectory().products(customerId, currentPlaces());
+  const products = await getOrgDirectory().products(customerId, viewer.restrictedTo());
   const projects: WorkItemListNames['projects'] = {};
   for (const product of products) {
     for (const project of product.projects) {
@@ -110,7 +114,10 @@ async function namesOf(
       };
     }
   }
-  const repositories = await getOrgDirectory().repositories(Object.keys(projects), currentPlaces());
+  const repositories = await getOrgDirectory().repositories(
+    Object.keys(projects),
+    viewer.restrictedTo(),
+  );
   const repositoryName = new Map(
     repositories.map((repository) => [repository.id, repository.name]),
   );
@@ -123,6 +130,7 @@ async function namesOf(
   }
   const maps = await mapsOf(
     [...areaKeys].map((key) => splitAreaKey(key)?.repositoryId).filter((id) => id !== undefined),
+    viewer,
   );
   const functionalAreas = new Map<string, WorkItemListNames['functionalAreas'][string]>();
   for (const key of areaKeys) {
@@ -160,12 +168,17 @@ async function systemsOf(page: WorkItemListPage): Promise<SystemNames> {
 export async function listResponseOf(
   customerId: string,
   page: WorkItemListPage,
+  viewer: Viewer,
 ): Promise<WorkItemListResponse> {
-  const summaries = await summariesOf(page.rows.flatMap((row) => row.changeRequestIds));
+  const summaries = await summariesOf(
+    page.rows.flatMap((row) => row.changeRequestIds),
+    viewer,
+  );
   const systems = await systemsOf(page);
   const comesAfter = await comesAfterOf(
     customerId,
     page.rows.map((row) => row.id),
+    viewer,
   );
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   return {
@@ -184,7 +197,7 @@ export async function listResponseOf(
     total: page.total,
     customerTotal: page.customerTotal,
     counts: page.counts,
-    names: await namesOf(customerId, page, systems),
+    names: await namesOf(customerId, page, systems, viewer),
     changeRequests: Object.fromEntries(summaries.map((summary) => [summary.id, summary])),
   };
 }

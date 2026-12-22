@@ -14,6 +14,7 @@ import {
 } from '../../src/change-requests/core/ports/AskWorkspace.port.js';
 import { getToolset } from '../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import type { PersonViaConversation } from '../../src/shared/core/domain/actor.js';
+import { EVERYONE, SEES_ALL } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -55,11 +56,15 @@ describe('Ask workspace tools', () => {
   it('runs a script through the sandbox port with a server job id and only candidate copy edits', async () => {
     const cr = await seedChangeRequest(h, { title: 'Sandbox', status: 'implementation' });
     const by = caller();
-    await tool('cr_run_check').run(by, {
-      changeRequestId: cr.id,
-      script: 'test',
-      edits: [{ path: 'src/fix.ts', content: 'candidate' }],
-    });
+    await tool('cr_run_check').run(
+      by,
+      {
+        changeRequestId: cr.id,
+        script: 'test',
+        edits: [{ path: 'src/fix.ts', content: 'candidate' }],
+      },
+      SEES_ALL,
+    );
     expect(sandbox.calls).toEqual([
       expect.objectContaining({
         changeRequestId: cr.id,
@@ -77,12 +82,16 @@ describe('Ask workspace tools', () => {
     const act = tool('cr_hotfix').act;
     if (act === undefined) throw new Error('No hotfix approval handle.');
     const by = caller();
-    const filed = await act.request(by, {
-      changeRequestId: cr.id,
-      operation: 'edit',
-      edits: [{ path: 'src/fix.ts', content: 'fixed' }],
-      reason: 'The person asked for the fix.',
-    });
+    const filed = await act.request(
+      by,
+      {
+        changeRequestId: cr.id,
+        operation: 'edit',
+        edits: [{ path: 'src/fix.ts', content: 'fixed' }],
+        reason: 'The person asked for the fix.',
+      },
+      EVERYONE,
+    );
     expect(hotfix.calls).toEqual([]);
     expect(filed.summary).toContain('Edit on hotfix/fake');
     const approved = await request(h.app)
@@ -103,13 +112,17 @@ describe('Ask workspace tools', () => {
     const cr = await seedChangeRequest(h, { title: 'Hotfix changed', status: 'design' });
     const act = tool('cr_hotfix').act;
     if (act === undefined) throw new Error('No hotfix approval handle.');
-    const filed = await act.request(caller(), {
-      changeRequestId: cr.id,
-      operation: 'commit',
-      edits: [],
-      message: 'Fix',
-      reason: 'The person asked.',
-    });
+    const filed = await act.request(
+      caller(),
+      {
+        changeRequestId: cr.id,
+        operation: 'commit',
+        edits: [],
+        message: 'Fix',
+        reason: 'The person asked.',
+      },
+      EVERYONE,
+    );
     hotfix.state = { ...hotfix.state, head: 'other-head', tree: 'other-tree' };
     await request(h.app)
       .post(`/api/agent-approvals/${filed.requestId}/approve`)

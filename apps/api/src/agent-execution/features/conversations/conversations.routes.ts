@@ -48,6 +48,8 @@ import {
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { accessStatus } from '../../core/conversations/access.js';
@@ -159,12 +161,13 @@ function actsOf(conv: ConversationView): ToolRef[] {
 async function decideCard(
   req: Request,
   decision: 'approve' | 'reject',
+  viewer: Viewer,
 ): Promise<ApprovalDecisionResult> {
   const by = personOf(req);
   const { id, requestId } = req.params as { id: string; requestId: string };
   const conv = await readable(id, by);
   try {
-    return await decideConversationCard(conv, by, requestId, decision);
+    return await decideConversationCard(conv, by, requestId, decision, viewer);
   } catch (error) {
     if (error instanceof ConversationRefusedError) {
       throw new HttpError(error.status, error.code, error.message, undefined, {
@@ -185,7 +188,7 @@ conversationsRouter.post(
   '/:id/approvals/:requestId/approve',
   validate({ params: cardParamsSchema }),
   async (req, res) => {
-    res.json({ data: await decideCard(req, 'approve') });
+    res.json({ data: await decideCard(req, 'approve', viewerOf(res)) });
   },
 );
 
@@ -193,7 +196,7 @@ conversationsRouter.post(
   '/:id/approvals/:requestId/reject',
   validate({ params: cardParamsSchema }),
   async (req, res) => {
-    res.json({ data: await decideCard(req, 'reject') });
+    res.json({ data: await decideCard(req, 'reject', viewerOf(res)) });
   },
 );
 
@@ -279,7 +282,7 @@ conversationsRouter.post(
     const { id } = idParamsSchema.parse(req.params);
     const conv = await readable(id, by);
     const source = conversationActSourceSchema.parse(req.body);
-    res.json({ data: await orHttp(() => undoConversationAct(conv, by, source)) });
+    res.json({ data: await orHttp(() => undoConversationAct(conv, by, source, viewerOf(res))) });
   },
 );
 conversationsRouter.get(
@@ -289,7 +292,9 @@ conversationsRouter.get(
     const by = personOf(req);
     const { id } = idParamsSchema.parse(req.params);
     const conv = await readable(id, by);
-    res.json({ data: await orHttp(() => conversationCaptureDestinations(conv, by)) });
+    res.json({
+      data: await orHttp(() => conversationCaptureDestinations(conv, by, viewerOf(res))),
+    });
   },
 );
 conversationsRouter.post(
@@ -300,6 +305,8 @@ conversationsRouter.post(
     const { id } = idParamsSchema.parse(req.params);
     const conv = await readable(id, by);
     const source = conversationCaptureBodySchema.parse(req.body);
-    res.json({ data: await orHttp(() => captureConversationMessage(conv, by, source)) });
+    res.json({
+      data: await orHttp(() => captureConversationMessage(conv, by, source, viewerOf(res))),
+    });
   },
 );

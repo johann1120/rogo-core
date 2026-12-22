@@ -32,6 +32,7 @@ import {
   registerWorkflowEngine,
   resetWorkflowEngine,
 } from '../../../src/shared/core/ports/WorkflowEngine.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const sendControlSignal = vi.hoisted(() => vi.fn());
 // The park's redo is not aimable here (no definition): its preview is refused, as `redoPreview`
@@ -122,7 +123,7 @@ afterEach(() => {
 describe('ActParkResumer', () => {
   it('refuses a stepped-in run: it waits for a person’s carry-on, not a Resume', async () => {
     live({ status: 'stepped_in', steppedIn: { stepInId: 'si-1' } });
-    await expect(new ActParkResumer().resume(CR, 'system:decisions')).resolves.toEqual({
+    await expect(new ActParkResumer().resume(CR, 'system:decisions', EVERYONE)).resolves.toEqual({
       sent: false,
       refused: 'the park does not offer Resume',
     });

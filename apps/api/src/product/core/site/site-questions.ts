@@ -9,6 +9,7 @@ import {
   type IntakeActions,
   type IntakeQuestionFacts,
 } from '../../../change-requests/core/ports/IntakeActions.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import type {
   ForwardedQuestion,
@@ -145,14 +146,24 @@ export class SiteQuestions {
     return new Set(open.map((entry) => entry.requestId));
   }
 
-  private async request(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<string[]> {
-    const found = await this.deps.requests().one(place, by.personId, id);
+  private async request(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    viewer: Viewer,
+  ): Promise<string[]> {
+    const found = await this.deps.requests().one(place, by.personId, id, viewer);
     if (!found) throw new SiteWriteRefused('NOT_FOUND');
-    return found.kind === 'idea' ? [] : this.deps.requests().memberIds(place, found.id);
+    return found.kind === 'idea' ? [] : this.deps.requests().memberIds(place, found.id, viewer);
   }
 
-  async open(place: SiteWorkPlace, by: SiteWriter, id: string): Promise<SiteRequestQuestions> {
-    return batchOf(await this.openOf(place.customerId, await this.request(place, by, id)));
+  async open(
+    place: SiteWorkPlace,
+    by: SiteWriter,
+    id: string,
+    viewer: Viewer,
+  ): Promise<SiteRequestQuestions> {
+    return batchOf(await this.openOf(place.customerId, await this.request(place, by, id, viewer)));
   }
 
   private async stored(customerId: string, requestId: string): Promise<Map<string, Given>> {
@@ -268,8 +279,9 @@ export class SiteQuestions {
     by: SiteWriter,
     id: string,
     body: Pick<SiteQuestionAnswersBody, 'version' | 'answers'>,
+    viewer: Viewer,
   ): Promise<SiteRequestQuestions> {
-    const requestIds = await this.request(place, by, id);
+    const requestIds = await this.request(place, by, id, viewer);
     const open = await this.openOf(place.customerId, requestIds);
     const current = batchOf(open);
     const root = requestIds[0];

@@ -18,6 +18,7 @@ import {
   type OperationsSystem,
 } from '../../src/change-requests/features/agent-interface/read-tools.js';
 import { installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -161,7 +162,7 @@ describe('explain_cr tells the attempt’s story', () => {
   it('the run, the cause chain, and sentences that name the innermost cause', async () => {
     const id = await parkedOnFailedStep();
     recordTheAttempt();
-    const result = await explainCr(OPS, { changeRequestId: id });
+    const result = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     expect(explainCrResultSchema.parse(result)).toBeTruthy();
 
     expect(result.attempt).toEqual({
@@ -212,7 +213,7 @@ describe('explain_cr tells the attempt’s story', () => {
       turnsRecorded: 0,
       toolCalls: [],
     });
-    const result = await explainCr(OPS, { changeRequestId: id });
+    const result = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     expect(result.attempt).toBeNull();
     expect(crNowOf(result)).toEqual([
       ...BASELINE_HEAD,
@@ -223,7 +224,7 @@ describe('explain_cr tells the attempt’s story', () => {
 
   it('nothing recorded: attempt and causeChain null, the says and the block the baseline’s', async () => {
     const id = await parkedOnFailedStep();
-    const result = await explainCr(OPS, { changeRequestId: id });
+    const result = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     expect(result.attempt).toBeNull();
     expect(result.problem?.causeChain).toBeNull();
     expect(result.says).toBe(
@@ -235,7 +236,7 @@ describe('explain_cr tells the attempt’s story', () => {
   it('an older api that sends neither field: the bridge parses it and prints the baseline block', async () => {
     const id = await parkedOnFailedStep();
     recordTheAttempt();
-    const full = await explainCr(OPS, { changeRequestId: id });
+    const full = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     const wire = structuredClone(full) as Partial<ExplainCrResult>;
     delete wire.attempt;
     if (wire.problem != null) delete wire.problem.causeChain;
@@ -256,7 +257,7 @@ describe('explain_cr tells the attempt’s story', () => {
       { name: 'JudgeReplyInvalid', message: 'the reply is not JSON', evidence: reply },
     ];
     recordTheAttempt(judged);
-    const result = await explainCr(OPS, { changeRequestId: id });
+    const result = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     expect(explainCrResultSchema.parse(result)).toBeTruthy();
     expect(result.problem?.evidence).toBe(reply);
     expect(result.problem?.causeChain).toEqual([
@@ -282,7 +283,7 @@ describe('explain_cr tells the attempt’s story', () => {
     const id = await parkedOnFailedStep();
     const reader = getCrAttemptReader() as FakeCrAttemptReader;
     reader.read = () => Promise.reject(new Error('db down'));
-    const result = await explainCr(OPS, { changeRequestId: id });
+    const result = await explainCr(OPS, { changeRequestId: id }, EVERYONE);
     expect(result.attempt).toBeNull();
     expect(result.problem?.causeChain).toBeNull();
   });

@@ -12,10 +12,10 @@ import type { WorkItem } from './types.js';
 
 import type { WorkItemInput, WorkItemKind } from '@rogo/api-schemas';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Actor, SystemActor } from '../../../shared/core/domain/actor.js';
 import type { LinkedWorkItem } from '../ports/WorkItemChangeRequests.port.js';
 import { SystemCreateRefusedError, type WorkItemCreator } from '../ports/WorkItemCreator.port.js';
-
 import { displayNumber } from './kinds.js';
 import { createWorkItem } from './work-item-service.js';
 
@@ -48,6 +48,7 @@ export class WorkItemCreatorService implements WorkItemCreator {
     input: WorkItemInput,
     actor: Actor,
     opId: string,
+    viewer: Viewer,
     beforeSignal?: (id: string) => Promise<void>,
   ): Promise<LinkedWorkItem> {
     const operation = { opId, payloadDigest: sha256(canonicalJson({ input, actor })) };
@@ -58,7 +59,7 @@ export class WorkItemCreatorService implements WorkItemCreator {
       refuseForSystem(input, actor);
       given = await withClientOfCustomer(input);
     }
-    const item = await createWorkItem(given, actor, operation, beforeSignal);
+    const item = await createWorkItem(given, actor, viewer, operation, beforeSignal);
     return createdLink(item);
   }
 }

@@ -40,6 +40,7 @@ import type { IOrgDirectory } from '../../organization/core/ports/OrgDirectory.p
 import type { SettingChange } from '../../platform/core/domain/settings/setting.js';
 import { newWorkMayStart } from '../../platform/core/health/outage.js';
 import { withRunContext } from '../../run-context.js';
+import { Viewer } from '../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../shared/core/domain/action-audit.js';
 import { actorId, DISPATCHER, type RecordedActor } from '../../shared/core/domain/actor.js';
 import { AlreadyStartedError } from '../../shared/core/domain/errors.js';
@@ -81,6 +82,8 @@ import type { WorkSignal } from './ports/WorkSignal.port.js';
 import { reportOf } from './report.js';
 import type { Held } from './rules/next.js';
 import { type Stall, stallOf } from './stall.js';
+
+const ROGO = Viewer.rogo('the dispatcher judges every customer queue');
 
 const HOUR_MS = 60 * 60 * 1000;
 // A burst of signals costs one read.
@@ -337,11 +340,11 @@ export class DispatchService {
 
   // ── reads ───────────────────────────────────────────────────────────────
 
-  async report(customerId: string): Promise<DispatchReport> {
+  async report(customerId: string, viewer: Viewer): Promise<DispatchReport> {
     const now = Date.now();
     const hit = this.cache.get(customerId);
     if (hit !== undefined && now - hit.at < REPORT_CACHE_MS) return hit.report;
-    const report = this.readReport(customerId);
+    const report = this.readReport(customerId, viewer);
     this.cache.set(customerId, { at: now, report });
     // silent-catch-ok: evicts the failed read; the caller receives the rejection through `report`
     report.catch(() => {
@@ -357,8 +360,8 @@ export class DispatchService {
 
   // One change request's out-of-date finding, for the inputs check above a waiting step (8,
   // R16). `fresh` fetches its repository first, within `DISPATCH_CHECK_FETCH_MS`.
-  async check(changeRequestId: string, fresh: boolean): Promise<InputsCheck> {
-    const [summary] = await this.deps.gateway.summaries([changeRequestId]);
+  async check(changeRequestId: string, fresh: boolean, viewer: Viewer): Promise<InputsCheck> {
+    const [summary] = await this.deps.gateway.summaries([changeRequestId], viewer);
     if (summary === undefined)
       throw new DispatchNotFoundError(`Change request ${changeRequestId} not found`);
     const customerId = await this.deps.org.customerOfRepository(summary.repositoryId);
@@ -367,7 +370,7 @@ export class DispatchService {
     }
     if (fresh)
       await this.deps.baseMoves.refresh(summary.repositoryId, this.deps.settings.checkFetchMs);
-    const report = await this.readReport(customerId);
+    const report = await this.readReport(customerId, viewer);
     const finding = report.outOfDate.find(
       (f): f is OutOfDate =>
         f.changeRequest.id === changeRequestId &&
@@ -384,9 +387,9 @@ export class DispatchService {
   // The permissions in force (Phase 5, 5.4): the live ones that have not lapsed — the hold's
   // own rule, `permitted` — and whose pair is still work: the earlier one started and its merge
   // not seen, the later one open. A revoked, lapsed, merged or ended pair is left out.
-  async permissionsInForce(customerId: string): Promise<StoredPermission[]> {
+  async permissionsInForce(customerId: string, viewer: Viewer): Promise<StoredPermission[]> {
     const { facts } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const started = new Map(implementingWork(facts).map((w) => [w.id, w]));
     const open = new Map(facts.changeRequests.map((cr) => [cr.ref.id, startedWorkOf(cr)]));
@@ -407,12 +410,16 @@ export class DispatchService {
   // meets it for ever — it is started work until its merge is seen, and a completed one cannot
   // be cancelled. A person releases it: recorded as its merge seen (`sha: 'released'`), so the
   // work waiting for it is released on the next read. Only for one still counted as unmerged.
-  async releaseUnmerged(customerId: string, changeRequestId: string): Promise<void> {
+  async releaseUnmerged(
+    customerId: string,
+    changeRequestId: string,
+    viewer: Viewer,
+  ): Promise<void> {
     const { facts, work } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     if (!facts.unmerged.some((cr) => cr.ref.id === changeRequestId)) {
-      const [summary] = await this.deps.gateway.summaries([changeRequestId]);
+      const [summary] = await this.deps.gateway.summaries([changeRequestId], viewer);
       if (summary === undefined || work.view.repositories[summary.repositoryId] === undefined) {
         throw new DispatchNotFoundError(
           `Change request ${changeRequestId} is not one of customer ${customerId}'s`,
@@ -448,9 +455,10 @@ export class DispatchService {
   async grant(
     body: GrantPermissionBody,
     by: string,
+    viewer: Viewer,
     audit?: ActionAuditContext,
   ): Promise<GrantOutcome> {
-    const write = await permissionWriteOf(this.deps, body, by);
+    const write = await permissionWriteOf(this.deps, body, by, viewer);
     if (audit !== undefined) {
       const live = await this.deps.store.permissionsOf(body.customerId);
       const same = live.find((p) => sameGrant(p, write));
@@ -543,7 +551,7 @@ export class DispatchService {
           // The completed work whose merge it waits for is fetched too: that is how a merge on
           // the host is seen.
           const recorded = await this.deps.store.mergesSeen(customerId);
-          const work = await this.deps.work.of(customerId, {
+          const work = await this.deps.work.of(customerId, ROGO, {
             unmerged: { seen: recorded.map((m) => m.changeRequestId) },
           });
           await this.fetchStale(work);
@@ -558,9 +566,9 @@ export class DispatchService {
   // ── targeted operations (3.3) ───────────────────────────────────────────
 
   // Read only: whether `resumeOne` would resume it now, and every reason it would not.
-  async resumeCheck(changeRequestId: string): Promise<ResumeCheck> {
-    const customerId = await this.customerOfChangeRequest(changeRequestId);
-    const { check } = await this.resumeState(customerId, changeRequestId, true);
+  async resumeCheck(changeRequestId: string, viewer: Viewer): Promise<ResumeCheck> {
+    const customerId = await this.customerOfChangeRequest(changeRequestId, viewer);
+    const { check } = await this.resumeState(customerId, changeRequestId, true, viewer);
     return check;
   }
 
@@ -570,15 +578,22 @@ export class DispatchService {
   // person's pause is refused, whoever approved it. The switch is not asked (see `ResumeCheck`).
   // Logged as a `resume` by the caller once the control is asked.
   // In the change request's frame.
-  resumeOne(changeRequestId: string, options: TargetedActOptions): Promise<TargetedOutcome> {
-    return withRunContext({ changeRequestId }, () => this.resumeOneIn(changeRequestId, options));
+  resumeOne(
+    changeRequestId: string,
+    options: TargetedActOptions,
+    viewer: Viewer,
+  ): Promise<TargetedOutcome> {
+    return withRunContext({ changeRequestId }, () =>
+      this.resumeOneIn(changeRequestId, options, viewer),
+    );
   }
 
   private async resumeOneIn(
     changeRequestId: string,
     options: TargetedActOptions,
+    viewer: Viewer,
   ): Promise<TargetedOutcome> {
-    const customerId = await this.customerOfChangeRequest(changeRequestId);
+    const customerId = await this.customerOfChangeRequest(changeRequestId, viewer);
     const executionId = options.executionId ?? options.audit?.executionId ?? null;
     const note = auditNote(options.audit, executionId);
     const reused = await this.executed(customerId, 'resume', changeRequestId, executionId);
@@ -594,7 +609,12 @@ export class DispatchService {
     if (control === undefined) return refused('the Dispatcher has no pause and resume wired');
     const outcome = await this.deps.withActingLock(customerId, async () => {
       // The live run is asked by the resume itself, below.
-      const { check, pause, cr } = await this.resumeState(customerId, changeRequestId, false);
+      const { check, pause, cr } = await this.resumeState(
+        customerId,
+        changeRequestId,
+        false,
+        viewer,
+      );
       if (pause !== undefined && cr === undefined) {
         // It ended: its pause is over without a resume.
         await this.deps.store.recordDispatcherResume(changeRequestId);
@@ -641,9 +661,9 @@ export class DispatchService {
 
   // Read only: whether `startOne` would start it now by the Dispatcher's rules, and every
   // reason it would not.
-  async startCheck(changeRequestId: string): Promise<StartCheck> {
-    const customerId = await this.customerOfChangeRequest(changeRequestId);
-    const { check } = await this.startState(customerId, changeRequestId);
+  async startCheck(changeRequestId: string, viewer: Viewer): Promise<StartCheck> {
+    const customerId = await this.customerOfChangeRequest(changeRequestId, viewer);
+    const { check } = await this.startState(customerId, changeRequestId, viewer);
     return check;
   }
 
@@ -653,15 +673,22 @@ export class DispatchService {
   // toward the cap. The switch is not asked here: with it off the tool needs a person's approval
   // first (`startCheck.actsOn`), and the approved start comes here all the same.
   // In the change request's frame.
-  startOne(changeRequestId: string, options: TargetedActOptions): Promise<TargetedOutcome> {
-    return withRunContext({ changeRequestId }, () => this.startOneIn(changeRequestId, options));
+  startOne(
+    changeRequestId: string,
+    options: TargetedActOptions,
+    viewer: Viewer,
+  ): Promise<TargetedOutcome> {
+    return withRunContext({ changeRequestId }, () =>
+      this.startOneIn(changeRequestId, options, viewer),
+    );
   }
 
   private async startOneIn(
     changeRequestId: string,
     options: TargetedActOptions,
+    viewer: Viewer,
   ): Promise<TargetedOutcome> {
-    const customerId = await this.customerOfChangeRequest(changeRequestId);
+    const customerId = await this.customerOfChangeRequest(changeRequestId, viewer);
     const executionId = options.executionId ?? options.audit?.executionId ?? null;
     const note = auditNote(options.audit, executionId);
     const reused = await this.executed(customerId, 'start', changeRequestId, executionId);
@@ -674,13 +701,13 @@ export class DispatchService {
       actionId: null,
     });
     const outcome = await this.deps.withActingLock(customerId, async () => {
-      const { check, cr } = await this.startState(customerId, changeRequestId);
+      const { check, cr } = await this.startState(customerId, changeRequestId, viewer);
       if (!check.admitted || cr === undefined) {
         return refused(check.reasons.filter((r) => r !== SWITCHED_OFF).join('; '));
       }
       let result: { outcome: 'done' | 'refused' | 'failed'; reason: string | null };
       try {
-        await this.deps.starter.startLinked(changeRequestId, { by: options.by });
+        await this.deps.starter.startLinked(changeRequestId, { by: options.by }, viewer);
         result = { outcome: 'done', reason: null };
       } catch (error) {
         const no = error instanceof AlreadyStartedError || error instanceof StartRefusedError;
@@ -706,8 +733,8 @@ export class DispatchService {
   }
 
   // The customer whose Dispatcher governs a change request.
-  private async customerOfChangeRequest(changeRequestId: string): Promise<string> {
-    const [summary] = await this.deps.gateway.summaries([changeRequestId]);
+  private async customerOfChangeRequest(changeRequestId: string, viewer: Viewer): Promise<string> {
+    const [summary] = await this.deps.gateway.summaries([changeRequestId], viewer);
     if (summary === undefined)
       throw new DispatchNotFoundError(`Change request ${changeRequestId} not found`);
     const customerId = await this.deps.org.customerOfRepository(summary.repositoryId);
@@ -744,13 +771,14 @@ export class DispatchService {
     customerId: string,
     changeRequestId: string,
     askLive: boolean,
+    viewer: Viewer,
   ): Promise<{
     check: ResumeCheck;
     pause: StoredDispatcherPause | undefined;
     cr: DispatchChangeRequest | undefined;
   }> {
     const { facts, work } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const actsOn = await this.deps.store.acts(customerId);
     const pauses = await this.deps.store.dispatcherPauses(customerId);
@@ -805,9 +833,10 @@ export class DispatchService {
   private async startState(
     customerId: string,
     changeRequestId: string,
+    viewer: Viewer,
   ): Promise<{ check: StartCheck; cr: DispatchChangeRequest | undefined }> {
     const { facts, work } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const actsOn = await this.deps.store.acts(customerId);
     // `heldOf` with the switch taken as on: what holds every start, the switch aside.
@@ -914,10 +943,10 @@ export class DispatchService {
 
   // The facts, and the merges of completed change requests seen in what landed but not yet
   // recorded (`seen`): an evaluation records them, a report only leaves those out.
-  async parallelWorkForDesign(changeRequestId: string) {
-    const customerId = await this.customerOf(changeRequestId);
+  async parallelWorkForDesign(changeRequestId: string, viewer: Viewer) {
+    const customerId = await this.customerOf(changeRequestId, viewer);
     const { facts } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const candidate = facts.changeRequests.find((cr) => cr.ref.id === changeRequestId);
     if (candidate === undefined) return [];
@@ -929,8 +958,8 @@ export class DispatchService {
     });
     const ids = overlaps.map(({ other }) => other.ref.id);
     const [summaries, briefs] = await Promise.all([
-      this.deps.gateway.summaries(ids),
-      this.deps.gateway.briefs(ids),
+      this.deps.gateway.summaries(ids, viewer),
+      this.deps.gateway.briefs(ids, viewer),
     ]);
     return overlaps.map(({ other, conflict }) => ({
       changeRequestId: other.ref.id,
@@ -945,13 +974,13 @@ export class DispatchService {
     }));
   }
 
-  factsOf(customerId: string) {
-    return new DispatchFactsReader(this.deps).factsOf(customerId);
+  factsOf(customerId: string, viewer: Viewer) {
+    return new DispatchFactsReader(this.deps).factsOf(customerId, viewer);
   }
 
-  private async readReport(customerId: string): Promise<DispatchReport> {
+  private async readReport(customerId: string, viewer: Viewer): Promise<DispatchReport> {
     const { facts, work } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const acts = await this.deps.store.acts(customerId);
     const held = await this.heldOf(customerId, acts, work);
@@ -966,7 +995,7 @@ export class DispatchService {
     return reportOf({
       facts,
       acts,
-      acted: await this.actedOf(customerId, facts),
+      acted: await this.actedOf(customerId, facts, viewer),
       workItemDisplayOf: displayOf,
       epicDisplayOf: (id) =>
         id !== null && headers.get(id)?.kind === 'epic' ? displayOf(id) : null,
@@ -990,12 +1019,16 @@ export class DispatchService {
     return starts.length >= this.deps.settings.maxStartsPerHour ? 'hourly_cap' : null;
   }
 
-  private async actedOf(customerId: string, facts: DispatchFacts): Promise<Acted[]> {
+  private async actedOf(
+    customerId: string,
+    facts: DispatchFacts,
+    viewer: Viewer,
+  ): Promise<Acted[]> {
     const since = new Date(facts.now.getTime() - this.deps.settings.actedWindowMs);
     const actions = await this.deps.store.actionsSince(customerId, since);
     const ids = [...new Set(actions.flatMap((a) => a.changeRequestId ?? []))];
     const names = new Map(
-      (ids.length === 0 ? [] : await this.deps.gateway.summaries(ids)).map((s) => [
+      (ids.length === 0 ? [] : await this.deps.gateway.summaries(ids, viewer)).map((s) => [
         s.id,
         s.displayNumber,
       ]),
@@ -1026,7 +1059,7 @@ export class DispatchService {
 
   private async evaluateIn(customerId: string): Promise<void> {
     const { facts, work, seen } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, ROGO),
     );
     // Each merge seen is recorded: what releases the work that waits for it, for this
     // evaluation's next read and for the start admission alike.
@@ -1075,7 +1108,7 @@ export class DispatchService {
 
   private async currentFacts(customerId: string): Promise<DispatchFacts> {
     const { facts } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, ROGO),
     );
     return facts;
   }
@@ -1142,14 +1175,19 @@ export class DispatchService {
         ...unblocked,
         ...ran,
         ...(stopDeps === null ? [] : await releaseOn(now, held, stopDeps)),
-        ...(await actOn(now, held, {
-          store: this.deps.store,
-          starter: this.deps.starter,
-          by: DISPATCHER,
-          byId: actorId(DISPATCHER),
-          maxStartsPerHour: this.deps.settings.maxStartsPerHour,
-          log: this.log,
-        })),
+        ...(await actOn(
+          now,
+          held,
+          {
+            store: this.deps.store,
+            starter: this.deps.starter,
+            by: DISPATCHER,
+            byId: actorId(DISPATCHER),
+            maxStartsPerHour: this.deps.settings.maxStartsPerHour,
+            log: this.log,
+          },
+          ROGO,
+        )),
       ];
     });
     const locked = pass === null;
@@ -1277,6 +1315,7 @@ export class DispatchService {
       const result = await nextToRun.runLocked(
         facts.customerId,
         { mode: 'act', by: actorId(DISPATCHER) },
+        ROGO,
         { facts, held },
       );
       seen(result);
@@ -1317,17 +1356,20 @@ export class DispatchService {
   }
 
   // The customer's facts and what holds acting now: `next_to_run`'s read (its public entry).
-  async factsAndHeld(customerId: string): Promise<{ facts: DispatchFacts; held: Held | null }> {
+  async factsAndHeld(
+    customerId: string,
+    viewer: Viewer,
+  ): Promise<{ facts: DispatchFacts; held: Held | null }> {
     const { facts, work } = await observeRuntimeOperation('dispatch.facts', () =>
-      this.factsOf(customerId),
+      this.factsOf(customerId, viewer),
     );
     const acts = await this.deps.store.acts(customerId);
     return { facts, held: await this.heldOf(customerId, acts, work) };
   }
 
   // The customer a change request belongs to.
-  customerOf(changeRequestId: string): Promise<string> {
-    return this.customerOfChangeRequest(changeRequestId);
+  customerOf(changeRequestId: string, viewer: Viewer): Promise<string> {
+    return this.customerOfChangeRequest(changeRequestId, viewer);
   }
 
   private async enqueueImpacts(facts: DispatchFacts): Promise<number> {

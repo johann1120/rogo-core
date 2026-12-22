@@ -15,7 +15,7 @@ import {
   decisionFor,
   findGrants,
   type Grants,
-  readGrants,
+  getGrants,
   recordDecision,
 } from '../../../organization/core/ports/Grants.port.js';
 import {
@@ -50,7 +50,7 @@ import {
   type ConversationView,
   getConversations,
 } from '../ports/Conversations.port.js';
-import type { SessionJoinRule } from '../ports/SessionJoinRule.port.js';
+import type { SessionJoinDecision, SessionJoinRule } from '../ports/SessionJoinRule.port.js';
 import { conversationPlace } from './subject-customers.js';
 import {
   checkToolCall,
@@ -331,7 +331,7 @@ export class ConversationAccessService implements IConversationAccess {
     conv: ConversationView | null,
   ): Promise<200 | 403 | 404> {
     try {
-      const view = await (this.deps.grants ? this.deps.grants().read(sub) : readGrants(sub));
+      const view = await (this.deps.grants ?? getGrants)().read(sub);
       let target: AccessTarget = 'everything';
       if (scope.customerId !== null || access.subjectPlace) {
         target = await conversationPlace(access, scope);
@@ -413,14 +413,21 @@ export function purposeJoinRule(
   closedReason: string,
 ): SessionJoinRule {
   const access = accessOr(getConversations);
-  return async ({ id, principal }) => {
-    if (!(await isOpen(id))) return { ok: false, reason: closedReason };
+  return async ({ id, principal, moment }) => {
+    if (moment === 'join' && !(await isOpen(id))) return { ok: false, reason: closedReason };
     const decision = await access().canJoinRoom(
       { kind: 'person', sub: principal.sub },
       featureSessionKey(keyPrefix, id),
     );
-    return decision.ok ? { ok: true } : { ok: false, reason: decision.says };
+    return joinDecisionOf(decision);
   };
+}
+
+export function joinDecisionOf(decision: AccessDecision): SessionJoinDecision {
+  if (decision.ok) return { ok: true };
+  return decision.code === 'UNAVAILABLE'
+    ? { ok: false, reason: decision.says, unavailable: true }
+    : { ok: false, reason: decision.says };
 }
 
 // A conversation's customer as its rules and its tools are held to: the view's, else the one its

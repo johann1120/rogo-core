@@ -17,17 +17,17 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { getWorkItemStore } from '../../core/work-items/ports/WorkItemStore.port.js';
-
 import { serialiseWorkItemRef } from './serialise.js';
 
 export const tenantsRouter: ExpressRouter = Router();
 export const choicesRouter: ExpressRouter = Router();
 
 // A customer's products for the switcher: each with its projects' ids.
-async function productsOf(customerId: string): Promise<TenantProduct[]> {
-  const products = await getOrgDirectory().products(customerId, currentPlaces());
+async function productsOf(customerId: string, viewer: Viewer): Promise<TenantProduct[]> {
+  const products = await getOrgDirectory().products(customerId, viewer.restrictedTo());
   return products.map((product) => ({
     id: product.id,
     name: product.name,
@@ -37,7 +37,7 @@ async function productsOf(customerId: string): Promise<TenantProduct[]> {
 
 tenantsRouter.get('/', async (_req, res) => {
   const org = getOrgDirectory();
-  const places = currentPlaces();
+  const places = viewerOf(res).restrictedTo();
   const clients = await org.clients(places);
   const withCustomers = await Promise.all(
     clients.map(async (client) => {
@@ -46,7 +46,11 @@ tenantsRouter.get('/', async (_req, res) => {
         id: client.id,
         name: client.name,
         customers: await Promise.all(
-          customers.map(async ({ id, name }) => ({ id, name, products: await productsOf(id) })),
+          customers.map(async ({ id, name }) => ({
+            id,
+            name,
+            products: await productsOf(id, viewerOf(res)),
+          })),
         ),
       };
     }),
@@ -71,12 +75,15 @@ choicesRouter.get(
   async (req, res) => {
     const { customerId } = req.query as unknown as { customerId: string };
     const org = getOrgDirectory();
-    const products = await org.products(customerId, currentPlaces());
+    const products = await org.products(customerId, viewerOf(res).restrictedTo());
     const repositories = await org.repositories(
       products.flatMap((product) => product.projects.map((project) => project.id)),
-      currentPlaces(),
+      viewerOf(res).restrictedTo(),
     );
-    const initiatives = await getWorkItemStore().list({ customerId, kinds: ['initiative'] });
+    const initiatives = await getWorkItemStore().list(
+      { customerId, kinds: ['initiative'] },
+      viewerOf(res),
+    );
     const data: ChoicesResponse = {
       products: products.map((product) => ({
         id: product.id,

@@ -53,6 +53,7 @@ import {
 } from '../../src/shared/core/ports/__fakes__/FakeCrStore.js';
 import type { InMemoryStore } from '../../src/shared/core/ports/__fakes__/store.js';
 import type { WorkItemsInFlight } from '../../src/work-tracking/core/ports/WorkItemsInFlight.port.js';
+import { EVERYONE } from './tool-call.js';
 
 // No change request completed after it: only the completed ones still waited for are read.
 const NEVER = new Date(8.64e15);
@@ -188,7 +189,7 @@ export class FakeStartAdmission implements StartAdmission {
     const arrival = state === undefined ? null : stopArrivalOf(state);
     const claimed =
       row?.releasedAt != null && sameStopArrival(arrival, stopReleaseClaimOf(row.metadata));
-    const link = (await this.deps.workItems?.links([candidate.id]))?.get(candidate.id);
+    const link = (await this.deps.workItems?.links([candidate.id], EVERYONE))?.get(candidate.id);
     const admission = decideRelease(
       {
         ...candidate,

@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Router } from 'express';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor } from '../../../shared/core/domain/actor.js';
 import { getSubjectCustomers } from '../../core/ports/SubjectCustomers.port.js';
 
@@ -11,6 +12,7 @@ import {
   type RouteLike,
   routeLayers,
 } from './people-routes.js';
+import { setViewer } from './viewer.js';
 
 // What a system may call (_plans/initiatives-and-epics/detailed-design-stage4.md, 11; decision
 // 13; `rule.systems-default-deny`). Default deny: `guardSystems` puts a refusal in front of
@@ -130,27 +132,26 @@ async function outsideCustomer(
 
 // Put first in a route's handlers: the route takes systems, for their own customer.
 export function allowsSystems(options: AllowsSystemsOptions = {}): RequestHandler {
-  const handler: RequestHandler = (req, _res, next) => {
+  const handler: RequestHandler = (req, res, next) => {
     const actor = actorOf(req);
     if (actor.kind !== 'system') {
       next();
       return;
     }
+    const allowed = () => {
+      setViewer(res, Viewer.system(actor.customerId));
+      next();
+    };
     if (options.operations === true) {
-      next(
-        actor.customerId === null
-          ? undefined
-          : refused(403, 'OPERATIONS_ONLY', `${actor.name} files for a customer, not Rogo`),
-      );
+      if (actor.customerId === null) allowed();
+      else next(refused(403, 'OPERATIONS_ONLY', `${actor.name} files for a customer, not Rogo`));
       return;
     }
     void outsideCustomer(req, actor, options).then(
       (outside) => {
-        next(
-          outside
-            ? refused(403, 'OUTSIDE_CUSTOMER', `${actor.name} files only for its own customer`)
-            : undefined,
-        );
+        if (outside)
+          next(refused(403, 'OUTSIDE_CUSTOMER', `${actor.name} files only for its own customer`));
+        else allowed();
       },
       (error: unknown) => {
         next(error);

@@ -4,6 +4,7 @@ import type {
   LandedCommit,
 } from '../../../change-requests/core/ports/BaseMoves.port.js';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { sizeOf, type WorkSize } from './size.js';
 
 export const ROGO_PERSON = 'Rogo';
@@ -61,6 +62,7 @@ export interface WorkActivityDeps {
     personId: string,
     changeRequestIds: readonly string[],
     since: Date,
+    viewer: Viewer,
   ) => Promise<Map<string, LandedRequest>>;
   now?: () => Date;
   refreshMs?: number;
@@ -80,6 +82,7 @@ export class WorkActivity {
     place: WorkActivityPlace,
     personId: string,
     window: { since: string; until?: string },
+    viewer: Viewer,
   ): Promise<WorkActivityWindow> {
     const { since, until } = this.windowOf(window);
     const repositories = await this.repositoriesOf(place);
@@ -115,7 +118,7 @@ export class WorkActivity {
     const requests =
       changeRequestIds.length === 0
         ? new Map<string, LandedRequest>()
-        : await this.deps.requests(place, personId, changeRequestIds, since);
+        : await this.deps.requests(place, personId, changeRequestIds, since, viewer);
     const rows = landed.map(({ commit }) => rowOf(commit, requests));
     const kept = rows.slice(Math.max(0, rows.length - ROWS_KEPT));
     return {

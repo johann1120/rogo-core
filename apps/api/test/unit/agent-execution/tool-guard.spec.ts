@@ -49,6 +49,7 @@ import {
 import { catalogTool } from '../../../src/platform/features/mcp/catalog-tool.js';
 import type { ToolCaller } from '../../../src/shared/core/domain/actor.js';
 import { HttpError } from '../../../src/shared/features/_shared/httpErrors.js';
+import { SEES_ALL } from '../../_helpers/tool-call.js';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -288,7 +289,7 @@ describe('the offered set', () => {
       expect(await offeredTools('super', way, [candidate])).toEqual([]);
       expect(await refusal(checkToolCall('super', way, 'rogo', row, {}))).toBe('FORBIDDEN');
       await expect(
-        row.run({ kind: 'person_via_model', sub: 'super', ...way }, {}),
+        row.run({ kind: 'person_via_model', sub: 'super', ...way }, {}, SEES_ALL),
       ).rejects.toMatchObject({ code: 'SYSTEMS_ONLY' });
     }
     for (const client of ['claude_code', 'codex'] as const) {
@@ -681,7 +682,11 @@ describe('what the model reads', () => {
   it('is the check alone when asked without running (`checkToolCall`)', async () => {
     await expect(
       checkToolCall('viewer-a', inA, 'rogo-cr', toolOf('rogo-cr', 'whats_waiting'), {}),
-    ).resolves.toEqual({ args: { customerId: A }, customerId: A });
+    ).resolves.toMatchObject({
+      args: { customerId: A },
+      customerId: A,
+      viewer: { kind: 'person', sub: 'viewer-a' },
+    });
     expect(calls).toEqual([]);
   });
 });

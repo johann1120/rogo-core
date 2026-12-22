@@ -25,6 +25,7 @@ import {
   templateKey,
   templateOf,
 } from '../../../src/dispatch/core/product-progress/templates.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = randomUUID();
 const NOW = new Date('2026-12-10T09:00:00.000Z');
@@ -100,7 +101,7 @@ describe('the product view of progress', () => {
     snapshot = { items, holding: false, unreadable: [] };
   };
   const one = async (asked: ProgressRequest) => {
-    const found = await progress.statusOf(CUSTOMER, [asked]);
+    const found = await progress.statusOf(CUSTOMER, [asked], EVERYONE);
     const status = found.get(asked.id);
     if (!status) throw new Error('no status');
     return status;
@@ -144,7 +145,7 @@ describe('the product view of progress', () => {
       sentence: expect.stringContaining(first.title),
     });
     expect(status.parts?.[1]).toMatchObject({ id: second.id, waitsFor: [first.id] });
-    expect((await progress.workflowOf(CUSTOMER, combined)).changes[1]).toMatchObject({
+    expect((await progress.workflowOf(CUSTOMER, combined, EVERYONE)).changes[1]).toMatchObject({
       partId: second.id,
       title: 'Export',
       waitsFor: [first.id],
@@ -325,7 +326,7 @@ describe('the product view of progress', () => {
       label: 'Design',
       changedAt: at(9),
     });
-    const workflow = await progress.workflowOf(CUSTOMER, asked);
+    const workflow = await progress.workflowOf(CUSTOMER, asked, EVERYONE);
     expect(workflow.changes).toHaveLength(3);
     expect(
       workflow.changes.map(
@@ -433,7 +434,11 @@ describe('the product view of progress', () => {
       ],
     });
     releases.answers.set(item.id, { state: 'not_released' });
-    const workflow = await progress.workflowOf(CUSTOMER, request({ changeRequestIds: [item.id] }));
+    const workflow = await progress.workflowOf(
+      CUSTOMER,
+      request({ changeRequestIds: [item.id] }),
+      EVERYONE,
+    );
     expect(workflow).toMatchObject({ computedAt: NOW.toISOString(), upToDate: true });
     const [only] = workflow.changes;
     expect(only?.released).toEqual({ state: 'not_released', at: null });
@@ -503,7 +508,7 @@ describe('the product view of progress', () => {
       },
     });
     const asked = request({ changeRequestIds: [id] });
-    const workflow = await progress.workflowOf(CUSTOMER, asked);
+    const workflow = await progress.workflowOf(CUSTOMER, asked, EVERYONE);
     const [change] = workflow.changes;
     expect(change).toMatchObject({
       startedAt: at(1),
@@ -523,13 +528,17 @@ describe('the product view of progress', () => {
       ending: 'completed',
       activities: [finished('final_review', 'cr_closer', { startedAt: at(1), finishedAt: at(2) })],
     });
-    const workflow = await progress.workflowOf(CUSTOMER, request({ changeRequestIds: [id] }));
+    const workflow = await progress.workflowOf(
+      CUSTOMER,
+      request({ changeRequestIds: [id] }),
+      EVERYONE,
+    );
     expect(workflow.upToDate).toBe(true);
     expect(workflow.changes[0]?.startedAt).toBeNull();
     expect(workflow.changes.at(0)?.stations.every((station) => station.state === 'done')).toBe(
       true,
     );
-    expect(await progress.workflowOf(CUSTOMER, request())).toEqual({
+    expect(await progress.workflowOf(CUSTOMER, request(), EVERYONE)).toEqual({
       changes: [],
       computedAt: NOW.toISOString(),
       upToDate: true,
@@ -537,6 +546,7 @@ describe('the product view of progress', () => {
     const unknown = await progress.workflowOf(
       CUSTOMER,
       request({ changeRequestIds: [randomUUID()] }),
+      EVERYONE,
     );
     expect(unknown.upToDate).toBe(false);
   });
@@ -628,7 +638,7 @@ describe("a request's functional areas", () => {
     const found = await progressWith([live], done, [
       { id: repoA, projectId: project },
       { id: repoB, projectId: project },
-    ]).functionalAreasOf(CUSTOMER, [asked]);
+    ]).functionalAreasOf(CUSTOMER, [asked], EVERYONE);
     expect(found.get(asked.id)).toEqual([
       { projectId: project, repositoryId: repoA, id: 'api' },
       { projectId: project, repositoryId: repoB, id: 'api' },
@@ -648,7 +658,7 @@ describe("a request's functional areas", () => {
     const none = request();
     const found = await progressWith([live, blank], new Map(), [
       { id: repoA, projectId: other },
-    ]).functionalAreasOf(CUSTOMER, [determined, undetermined, none]);
+    ]).functionalAreasOf(CUSTOMER, [determined, undetermined, none], EVERYONE);
     expect(found.get(determined.id)).toEqual([
       { projectId: other, repositoryId: repoA, id: 'billing' },
     ]);
@@ -661,7 +671,7 @@ describe("a request's functional areas", () => {
     const asked = request({ changeRequestIds: ['a'] });
     const found = await progressWith([], done, [
       { id: repoC, projectId: project },
-    ]).functionalAreasOf(CUSTOMER, [asked]);
+    ]).functionalAreasOf(CUSTOMER, [asked], EVERYONE);
     expect(found.get(asked.id)).toEqual([]);
   });
 
@@ -675,7 +685,7 @@ describe("a request's functional areas", () => {
     ]);
     const found = await progressWith([], done, [
       { id: repoA, projectId: project },
-    ]).functionalAreasOf(CUSTOMER, [grouped]);
+    ]).functionalAreasOf(CUSTOMER, [grouped], EVERYONE);
     expect(found.get(grouped.id)?.map((area) => area.id)).toEqual(['one', 'two']);
   });
 });

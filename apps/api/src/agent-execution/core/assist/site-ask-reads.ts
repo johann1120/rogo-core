@@ -1,10 +1,12 @@
 import type { SiteWorkActivity } from '@rogo/site-api';
 import type { ZodRawShape } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 export interface SiteAskSeen {
   readonly place: SiteAskPlace & { readonly named: boolean };
   readonly personId: string;
   readonly canControl: () => Promise<boolean>;
+  readonly viewer: Viewer;
 }
 
 export interface SiteAskReader {
@@ -47,19 +49,27 @@ export interface SiteAskReads {
     place: SiteAskPlace,
     personId: string,
     window: { since: string; until?: string },
+    viewer: Viewer,
   ): Promise<SiteAskActivity>;
   projectsFor(
     place: SiteAskPlace,
     draft: { kind: 'request' | 'bug'; title: string; description: string },
+    viewer: Viewer,
   ): Promise<readonly SiteAskProjectChoice[]>;
   startOf(
     place: SiteAskPlace,
     personId: string,
     subject: SiteAskSubject,
+    viewer: Viewer,
   ): Promise<SiteAskStart | null>;
-  labelOf(place: SiteAskPlace, personId: string, subject: SiteAskSubject): Promise<string | null>;
-  controlsVersion(place: SiteAskPlace, requestId: string): Promise<string | null>;
-  proposalLabel(place: SiteAskPlace, proposalId: string): Promise<string | null>;
+  labelOf(
+    place: SiteAskPlace,
+    personId: string,
+    subject: SiteAskSubject,
+    viewer: Viewer,
+  ): Promise<string | null>;
+  controlsVersion(place: SiteAskPlace, requestId: string, viewer: Viewer): Promise<string | null>;
+  proposalLabel(place: SiteAskPlace, proposalId: string, viewer: Viewer): Promise<string | null>;
 }
 
 export class SiteAskNotFound extends Error {

@@ -25,6 +25,7 @@ import { getNextActions } from '../../../shared/core/next-actions/service.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { actorOf } from '../middleware/actor.js';
 import { validate } from '../middleware/validate.js';
+import { viewerOf } from '../middleware/viewer.js';
 
 export const nextActionsRouter: ExpressRouter = Router();
 
@@ -45,9 +46,10 @@ nextActionsRouter.get('/', validate({ query: subjectRefSchema }), async (req, re
 nextActionsRouter.post('/act', validate({ body: actRequestSchema }), async (req, res) => {
   const person = personOf(req);
   const request = req.body as ActRequest;
-  const data: ActResult = await getNextActions().act(request, {
-    kind: 'person',
-    by: actorId(person),
-  });
+  const data: ActResult = await getNextActions().act(
+    request,
+    { kind: 'person', by: actorId(person) },
+    { viewer: viewerOf(res) },
+  );
   res.json({ data });
 });

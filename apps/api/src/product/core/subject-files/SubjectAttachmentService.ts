@@ -1,5 +1,6 @@
 import { ATTACHMENT_MAX_PER_OWNER, type ProductSubjectRef } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import {
   AttachmentRefusedError,
@@ -34,20 +35,21 @@ export class SubjectAttachmentService {
       logger?: Pick<Logger, 'warn'>;
     },
   ) {}
-  add(input: SubjectAttachmentWrite): Promise<AttachmentOperation> {
-    return this.write(input, 'link', null, input.subject);
+  add(input: SubjectAttachmentWrite, viewer: Viewer): Promise<AttachmentOperation> {
+    return this.write(input, 'link', null, input.subject, viewer);
   }
-  remove(input: SubjectAttachmentWrite): Promise<AttachmentOperation> {
-    return this.write(input, 'unlink', input.subject, null);
+  remove(input: SubjectAttachmentWrite, viewer: Viewer): Promise<AttachmentOperation> {
+    return this.write(input, 'unlink', input.subject, null, viewer);
   }
-  move(input: SubjectAttachmentMove): Promise<AttachmentOperation> {
-    return this.write(input, 'relink', input.subject, input.toSubject);
+  move(input: SubjectAttachmentMove, viewer: Viewer): Promise<AttachmentOperation> {
+    return this.write(input, 'relink', input.subject, input.toSubject, viewer);
   }
   private async write(
     input: SubjectAttachmentWrite,
     op: AttachmentOperation['op'],
     from: ProductSubjectRef | null,
     to: ProductSubjectRef | null,
+    viewer: Viewer,
   ): Promise<AttachmentOperation> {
     const command: AttachmentEnqueue = {
       customerId: input.customerId,
@@ -61,7 +63,7 @@ export class SubjectAttachmentService {
     const prior = await this.deps.receipts.get(input.customerId, input.opId);
     let saved: AttachmentOperation;
     if (prior === null) {
-      await this.check(input, from, to);
+      await this.check(input, from, to, viewer);
       saved = await this.deps.ops.enqueue(command);
     } else {
       if (
@@ -79,10 +81,11 @@ export class SubjectAttachmentService {
     input: SubjectAttachmentWrite,
     from: ProductSubjectRef | null,
     to: ProductSubjectRef | null,
+    viewer: Viewer,
   ): Promise<void> {
     const { subjects, attachments } = this.deps;
-    await subjects.resolve(input.customerId, input.subject.kind, input.subject.id);
-    if (to !== null) await subjects.resolve(input.customerId, to.kind, to.id);
+    await subjects.resolve(input.customerId, input.subject.kind, input.subject.id, viewer);
+    if (to !== null) await subjects.resolve(input.customerId, to.kind, to.id, viewer);
     const file = await attachments.get(input.fileId);
     if (file?.customerId !== input.customerId)
       throw new ProductError('NOT_FOUND', 'Attachment not found');

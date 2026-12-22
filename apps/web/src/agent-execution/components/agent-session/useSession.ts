@@ -84,6 +84,7 @@ export interface UseSessionArgs {
   // for a feature's session.
   readonly ticketId: string | null;
   readonly feature?: FeatureSessionSource;
+  readonly acceptedClientId?: string;
 }
 
 export interface SessionApi {
@@ -170,6 +171,7 @@ export function useSession({
   accessToken,
   crId,
   ticketId: ticketArg,
+  acceptedClientId,
   feature,
 }: UseSessionArgs): SessionApi {
   // A feature's session is known by its key; the room and the log are keyed
@@ -328,6 +330,51 @@ export function useSession({
   );
   const onItsTurn = PACED_STATUSES.has(projection.status) || toolRunning;
   const working = following && !terminal && !awaitingHuman && onItsTurn;
+  const [recoveryError, setRecoveryError] = useState<{ key: string; message: string } | null>(null);
+  const awaitingEcho =
+    acceptedClientId !== undefined &&
+    !events.some((event) => event.kind === 'owner.text' && event.clientId === acceptedClientId);
+  const last = events.at(-1);
+  const awaitingStatus = last?.kind === 'owner.text' && last.seq > 0;
+  useEffect(() => {
+    if (!following || !loadFeatureEvents || acceptedClientId === undefined) return;
+    if (!(awaitingEcho || awaitingStatus || working)) return;
+    let cancelled = false;
+    const since = projection.lastSeq;
+    const recover = async () => {
+      try {
+        const page = await loadFeatureEvents({ limit: MOUNT_TAIL, ...(since > 0 && { since }) });
+        if (cancelled) return;
+        setRecoveryError(null);
+        if (page.events.some((event) => event.seq > since)) {
+          append(page.events);
+          subscriptionRef.current?.rejoin();
+        }
+      } catch (error_) {
+        if (!cancelled)
+          setRecoveryError({
+            key: ticketId,
+            message: errorMessage(error_, 'transcript load failed'),
+          });
+      }
+      if (!cancelled) timer = setTimeout(() => void recover(), SLOW_MS);
+    };
+    let timer = setTimeout(() => void recover(), awaitingEcho || awaitingStatus ? 1500 : SLOW_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    following,
+    ticketId,
+    loadFeatureEvents,
+    acceptedClientId,
+    awaitingEcho,
+    awaitingStatus,
+    working,
+    projection.lastSeq,
+    append,
+  ]);
   let pace: SessionApi['pace'] = 'idle';
   if (working) {
     pace = silence?.for === events ? silence.level : 'working';
@@ -509,7 +556,13 @@ export function useSession({
     connected,
     reconnecting: following && !connected && !terminal,
     stopped: terminal,
-    error,
+    error:
+      error ??
+      (recoveryError !== null &&
+      recoveryError.key === ticketId &&
+      (awaitingEcho || awaitingStatus || working)
+        ? recoveryError.message
+        : null),
     pace,
     send,
     appendOptimistic,

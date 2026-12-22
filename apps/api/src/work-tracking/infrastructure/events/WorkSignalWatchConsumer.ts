@@ -16,7 +16,10 @@ import type { Logger } from 'pino';
 
 import type { WorkflowEvent } from '../../../change-requests/core/domain/workflow.js';
 import { noteSweepFailure, startSweep } from '../../../run-context.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkSignalStreamMessage, WorkSignals } from '../../core/agent-interface/signals.js';
+
+const ROGO = Viewer.rogo('an event consumer reacts for Rogo');
 
 export class WorkSignalWatchConsumer {
   constructor(
@@ -27,7 +30,7 @@ export class WorkSignalWatchConsumer {
   // One event off `rogo:events`.
   async consume(event: WorkflowEvent): Promise<void> {
     try {
-      await this.signals.onEvent(event);
+      await this.signals.onEvent(event, ROGO);
     } catch (error) {
       // work-tracking may not import the logger (depcruise): the injected one is the boot
       // logger, so the event's identity, its correlation included, goes on the line by hand.
@@ -47,7 +50,7 @@ export class WorkSignalWatchConsumer {
   // One message off `rogo:work-signals`.
   async signal(message: WorkSignalStreamMessage): Promise<void> {
     try {
-      await this.signals.onWorkSignal(message);
+      await this.signals.onWorkSignal(message, ROGO);
     } catch (error) {
       this.logger.warn(
         { err: error, customerId: message.customerId, subject: message.subject },
@@ -77,7 +80,7 @@ export function startWorkSignalSweep(
     overlap: 'skip',
     shutdown: 'drain',
     work: () =>
-      signals.sweep().catch((error: unknown) => {
+      signals.sweep(ROGO).catch((error: unknown) => {
         noteSweepFailure();
         logger.warn({ err: error }, 'work_signals.sweep.failed');
       }),

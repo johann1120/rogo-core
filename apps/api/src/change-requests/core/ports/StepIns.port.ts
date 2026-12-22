@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 // A person's step-ins (_plans/mvp-rework/04-join-any-session.md, "Data model"): one row per
 // step-in in `change_requests.step_ins`. The api writes a request (and the carry-on); the worker's
 // executor stops, too-lates, takes over and claims them. Every state change is guarded by the
@@ -119,7 +120,7 @@ export interface IStepIns {
   openSteerOf(changeRequestId: string): Promise<StepInRow | null>;
   listForChangeRequest(changeRequestId: string): Promise<StepInRow[]>;
   // A person's step-ins not yet over: pending, stopped, carried on, an open copy.
-  listOpenBy(requestedBy: string): Promise<StepInRow[]>;
+  listOpenBy(requestedBy: string, viewer: Viewer): Promise<StepInRow[]>;
   // The row moves to `to` only from one of `from`; null when it was not there (a lost race).
   transition(
     id: string,

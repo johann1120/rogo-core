@@ -15,6 +15,7 @@ import type { FakeWorkItemStore } from '../../src/work-tracking/core/work-items/
 import { getWorkItemNoteStore } from '../../src/work-tracking/core/work-items/ports/WorkItemNoteStore.port.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { byText, OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -103,7 +104,7 @@ async function work(
 }
 
 async function finish(id: string, daysAgo: number) {
-  const item = await store().findById(customerId, id);
+  const item = await store().findById(customerId, id, EVERYONE);
   if (!item) throw new Error('missing item');
   const done = await store().setStatus(
     customerId,

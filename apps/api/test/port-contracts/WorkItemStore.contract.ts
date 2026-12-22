@@ -31,6 +31,7 @@ import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js'
 import type { IWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import type { WorkItem } from '../../src/work-tracking/core/work-items/types.js';
 import { byId } from '../../src/work-tracking/core/work-items/work-item-fields.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export interface WorkItemStoreContractHarness {
   port: IWorkItemStore;
@@ -145,7 +146,7 @@ export function describeWorkItemStoreContract(
         createdBy: { kind: 'person', sub: 'ops@example.com' },
         ...own(kind),
       });
-      await expect(h.port.findById(s.customerId, created.id)).resolves.toEqual(created);
+      await expect(h.port.findById(s.customerId, created.id, EVERYONE)).resolves.toEqual(created);
 
       const changed = await h.port.update(
         s.customerId,
@@ -156,10 +157,10 @@ export function describeWorkItemStoreContract(
       expect(changed).toMatchObject({ title: 'Renamed', status: 'in_progress', number: 1 });
       expect(changed.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
       expect(changed.createdAt).toEqual(created.createdAt);
-      await expect(h.port.findById(s.customerId, created.id)).resolves.toEqual(changed);
+      await expect(h.port.findById(s.customerId, created.id, EVERYONE)).resolves.toEqual(changed);
 
-      await h.port.delete(s.customerId, created.id);
-      await expect(h.port.findById(s.customerId, created.id)).resolves.toBeNull();
+      await h.port.delete(s.customerId, created.id, EVERYONE);
+      await expect(h.port.findById(s.customerId, created.id, EVERYONE)).resolves.toBeNull();
     });
 
     it('reads several work items whole, each as findById does, and none of another customer', async () => {
@@ -170,13 +171,18 @@ export function describeWorkItemStoreContract(
       }
       const other = await h.port.create(input(scope(), 'bug'), person('ops@example.com'));
 
-      const all = await h.port.findByIds(s.customerId);
+      const all = await h.port.findByIds(s.customerId, EVERYONE);
       expect(all.toSorted(itemOrder)).toEqual(items.toSorted(itemOrder));
       const [bug, epic] = [items[3], items[1]];
       if (bug === undefined || epic === undefined) throw new Error('missing item');
-      const some = await h.port.findByIds(s.customerId, [bug.id, epic.id, other.id, randomUUID()]);
+      const some = await h.port.findByIds(s.customerId, EVERYONE, [
+        bug.id,
+        epic.id,
+        other.id,
+        randomUUID(),
+      ]);
       expect(some.toSorted(itemOrder)).toEqual([bug, epic].toSorted(itemOrder));
-      await expect(h.port.findByIds(s.customerId, [])).resolves.toEqual([]);
+      await expect(h.port.findByIds(s.customerId, EVERYONE, [])).resolves.toEqual([]);
     });
 
     it('clears an own field an update leaves out', async () => {
@@ -196,7 +202,7 @@ export function describeWorkItemStoreContract(
       const approach = '1. Add the column\n2. Read it in the brief';
       const created = await h.port.create(input(s, 'request', { guidance: approach }), null);
       expect(created.guidance).toBe(approach);
-      await expect(h.port.findById(s.customerId, created.id)).resolves.toMatchObject({
+      await expect(h.port.findById(s.customerId, created.id, EVERYONE)).resolves.toMatchObject({
         guidance: approach,
       });
       const renamed = await h.port.update(
@@ -223,7 +229,7 @@ export function describeWorkItemStoreContract(
       const a = await h.port.create(input(s, 'request'), null);
       const b = await h.port.create(input(s, 'bug'), null);
       await h.port.create(input(other, 'bug'), null);
-      await h.port.delete(s.customerId, b.id);
+      await h.port.delete(s.customerId, b.id, EVERYONE);
       const c = await h.port.create(input(s, 'tech_debt'), null);
       expect([a.number, b.number, c.number]).toEqual([1, 2, 3]);
     });
@@ -244,13 +250,13 @@ export function describeWorkItemStoreContract(
       const initiative = await h.port.create(input(s, 'initiative'), null);
       const epic = await h.port.create(input(s, 'epic', { initiativeId: initiative.id }), null);
       expect(epic).toMatchObject({ initiativeId: initiative.id });
-      expect(await h.port.epicsOf(s.customerId, initiative.id)).toEqual([
+      expect(await h.port.epicsOf(s.customerId, initiative.id, EVERYONE)).toEqual([
         { id: epic.id, kind: 'epic', number: epic.number, title: epic.title, status: 'todo' },
       ]);
       expect('initiativeId' in initiative).toBe(false);
 
-      await h.port.delete(s.customerId, initiative.id);
-      const after = await h.port.findById(s.customerId, epic.id);
+      await h.port.delete(s.customerId, initiative.id, EVERYONE);
+      const after = await h.port.findById(s.customerId, epic.id, EVERYONE);
       expect(after).toMatchObject({ initiativeId: null });
       expect(after?.updatedAt).toEqual(epic.updatedAt);
     });
@@ -266,18 +272,20 @@ export function describeWorkItemStoreContract(
         }),
         null,
       );
-      const listed = await h.port.list({ customerId: s.customerId });
+      const listed = await h.port.list({ customerId: s.customerId }, EVERYONE);
       expect(listed.rows.find((row) => row.id === copy.id)?.duplicateOfId).toBe(survivor.id);
       expect(listed.rows.find((row) => row.id === survivor.id)?.duplicateOfId).toBeNull();
 
-      const refusal = await h.port.delete(s.customerId, survivor.id).catch((e: unknown) => e);
+      const refusal = await h.port
+        .delete(s.customerId, survivor.id, EVERYONE)
+        .catch((e: unknown) => e);
       expect(refusal).toBeInstanceOf(HasDuplicatesError);
       expect((refusal as HasDuplicatesError).duplicates.map((d) => d.id)).toEqual([copy.id]);
-      await expect(h.port.findById(s.customerId, survivor.id)).resolves.not.toBeNull();
+      await expect(h.port.findById(s.customerId, survivor.id, EVERYONE)).resolves.not.toBeNull();
 
       // Once the duplicate goes, so can the survivor.
-      await h.port.delete(s.customerId, copy.id);
-      await h.port.delete(s.customerId, survivor.id);
+      await h.port.delete(s.customerId, copy.id, EVERYONE);
+      await h.port.delete(s.customerId, survivor.id, EVERYONE);
     });
 
     it('keeps functional areas in order, the first as the primary', async () => {
@@ -298,7 +306,7 @@ export function describeWorkItemStoreContract(
         item.updatedAt,
       );
       expect(updated.functionalAreas).toEqual(reordered);
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toMatchObject({
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toMatchObject({
         functionalAreas: reordered,
       });
     });
@@ -314,7 +322,7 @@ export function describeWorkItemStoreContract(
       const s = scope();
       const other = scope();
       const item = await h.port.create(input(s, 'request'), null);
-      await expect(h.port.findById(other.customerId, item.id)).resolves.toBeNull();
+      await expect(h.port.findById(other.customerId, item.id, EVERYONE)).resolves.toBeNull();
       await expect(
         h.port.update(other.customerId, item.id, input(other, 'request'), item.updatedAt),
       ).rejects.toBeInstanceOf(WorkItemNotFoundError);
@@ -326,11 +334,11 @@ export function describeWorkItemStoreContract(
           item.updatedAt,
         ),
       ).rejects.toBeInstanceOf(WorkItemNotFoundError);
-      await expect(h.port.delete(other.customerId, item.id)).rejects.toBeInstanceOf(
+      await expect(h.port.delete(other.customerId, item.id, EVERYONE)).rejects.toBeInstanceOf(
         WorkItemNotFoundError,
       );
-      expect((await h.port.list({ customerId: other.customerId })).rows).toEqual([]);
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(item);
+      expect((await h.port.list({ customerId: other.customerId }, EVERYONE)).rows).toEqual([]);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(item);
     });
 
     it('says whose a work item is, by id alone, and nothing for one that does not exist', async () => {
@@ -369,7 +377,7 @@ export function describeWorkItemStoreContract(
           item.updatedAt,
         ),
       ).rejects.toBeInstanceOf(StaleWorkItemError);
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(first);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(first);
     });
 
     it('lets only one of two writers from the same version through', async () => {
@@ -427,7 +435,7 @@ export function describeWorkItemStoreContract(
         a.updatedAt,
       );
 
-      const page = await h.port.list({ customerId: s.customerId });
+      const page = await h.port.list({ customerId: s.customerId }, EVERYONE);
       expect(page.total).toBe(4);
       expect(page.customerTotal).toBe(4);
       // Initiatives, then Requests (newest first), then Bugs.
@@ -447,12 +455,15 @@ export function describeWorkItemStoreContract(
       expect(page.counts.kind).toEqual({ request: 2, bug: 1, initiative: 1 });
       expect(page.counts.status).toEqual({ todo: 4 });
 
-      const initiatives = await h.port.list({ customerId: s.customerId, kinds: ['initiative'] });
+      const initiatives = await h.port.list(
+        { customerId: s.customerId, kinds: ['initiative'] },
+        EVERYONE,
+      );
       expect(initiatives.rows.map((row) => row.id)).toEqual([c.id]);
       expect(initiatives.total).toBe(1);
       expect(initiatives.customerTotal).toBe(4);
 
-      const capped = await h.port.list({ customerId: s.customerId, limit: 2 });
+      const capped = await h.port.list({ customerId: s.customerId, limit: 2 }, EVERYONE);
       expect(capped.rows.map((row) => row.id)).toEqual([c.id, a.id]);
       expect(capped.total).toBe(4);
     });
@@ -487,7 +498,7 @@ export function describeWorkItemStoreContract(
         null,
       );
 
-      const page = await h.port.list({ customerId: s.customerId });
+      const page = await h.port.list({ customerId: s.customerId }, EVERYONE);
       expect(page.rows.map((row) => row.id)).toEqual([
         initiative.id,
         e2.id,
@@ -534,21 +545,27 @@ export function describeWorkItemStoreContract(
       const other = await h.port.create(input(s, 'epic', { initiativeId: initiative.id }), null);
 
       // The area filter: the Initiative matches through its Epics' roll-up.
-      const byArea = await h.port.list({
-        customerId: s.customerId,
-        functionalAreas: [`${repo}:auth`],
-      });
+      const byArea = await h.port.list(
+        {
+          customerId: s.customerId,
+          functionalAreas: [`${repo}:auth`],
+        },
+        EVERYONE,
+      );
       expect(byArea.rows.map((row) => [row.id, row.context])).toEqual([
         [initiative.id, false],
         [epic.id, false],
       ]);
       expect(byArea.total).toBe(2);
 
-      const byProject = await h.port.list({ customerId: s.customerId, projectIds: [project] });
+      const byProject = await h.port.list(
+        { customerId: s.customerId, projectIds: [project] },
+        EVERYONE,
+      );
       expect(byProject.rows.map((row) => row.id)).toEqual([initiative.id, epic.id]);
 
       // `kind=epic`: the Epics, each under its Initiative as a context row.
-      const epics = await h.port.list({ customerId: s.customerId, kinds: ['epic'] });
+      const epics = await h.port.list({ customerId: s.customerId, kinds: ['epic'] }, EVERYONE);
       expect(epics.rows.map((row) => [row.id, row.context])).toEqual([
         [initiative.id, true],
         [other.id, false],
@@ -557,7 +574,7 @@ export function describeWorkItemStoreContract(
       expect(epics.total).toBe(2);
 
       // A status only the Epics have: the Initiative is context.
-      const todo = await h.port.list({ customerId: s.customerId, statuses: ['todo'] });
+      const todo = await h.port.list({ customerId: s.customerId, statuses: ['todo'] }, EVERYONE);
       expect(todo.rows[0]).toMatchObject({ id: initiative.id, context: true });
     });
 
@@ -574,7 +591,9 @@ export function describeWorkItemStoreContract(
         null,
       );
       const ids = async (query: Record<string, unknown>): Promise<string[]> =>
-        (await h.port.list({ customerId: s.customerId, ...query })).rows.map((row) => row.id);
+        (await h.port.list({ customerId: s.customerId, ...query }, EVERYONE)).rows.map(
+          (row) => row.id,
+        );
 
       expect(await ids({ statuses: ['todo', 'in_progress'] })).toEqual([logout.id, login.id]);
       expect(await ids({ statuses: ['done'] })).toEqual([done.id]);
@@ -609,7 +628,7 @@ export function describeWorkItemStoreContract(
       );
       await h.port.create(input(other, 'bug', { projectIds: [project] }), null);
 
-      const page = await h.port.list({ customerId: s.customerId, kinds: ['bug'] });
+      const page = await h.port.list({ customerId: s.customerId, kinds: ['bug'] }, EVERYONE);
       expect(page.counts).toEqual({
         kind: { bug: 1, request: 1 },
         status: { todo: 1, done: 1 },
@@ -635,7 +654,7 @@ export function describeWorkItemStoreContract(
       expect(byPerson.createdBy).toEqual({ kind: 'person', sub: 'auth0|alice' });
       expect(bySystem.createdBy).toEqual({ kind: 'system', systemId });
       expect(byNobody.createdBy).toEqual({ kind: 'person', sub: null });
-      await expect(h.port.findById(s.customerId, bySystem.id)).resolves.toEqual(bySystem);
+      await expect(h.port.findById(s.customerId, bySystem.id, EVERYONE)).resolves.toEqual(bySystem);
       // An update keeps it.
       const changed = await h.port.update(
         s.customerId,
@@ -645,17 +664,23 @@ export function describeWorkItemStoreContract(
       );
       expect(changed.createdBy).toEqual({ kind: 'system', systemId });
 
-      const all = await h.port.list({ customerId: s.customerId });
+      const all = await h.port.list({ customerId: s.customerId }, EVERYONE);
       expect(all.counts.createdBy).toEqual({ people: 2, [systemId]: 1 });
       const rows = new Map(all.rows.map((row) => [row.id, row.createdBy]));
       expect(rows.get(bySystem.id)).toEqual({ kind: 'system', systemId });
       expect(rows.get(byPerson.id)).toEqual({ kind: 'person', sub: 'auth0|alice' });
 
-      const people = await h.port.list({ customerId: s.customerId, createdBy: ['people'] });
+      const people = await h.port.list(
+        { customerId: s.customerId, createdBy: ['people'] },
+        EVERYONE,
+      );
       expect(new Set(people.rows.map((row) => row.id))).toEqual(
         new Set([byPerson.id, byNobody.id]),
       );
-      const system = await h.port.list({ customerId: s.customerId, createdBy: [systemId] });
+      const system = await h.port.list(
+        { customerId: s.customerId, createdBy: [systemId] },
+        EVERYONE,
+      );
       expect(system.rows.map((row) => row.id)).toEqual([bySystem.id]);
     });
 
@@ -671,14 +696,18 @@ export function describeWorkItemStoreContract(
     }> {
       const created = await h.port.create(input(s, 'request'), person('ops@example.com'));
       const cr = await h.changeRequest('completed');
-      await h.port.link(created.id, {
-        changeRequestId: cr.id,
-        repositoryId: cr.repositoryId,
-        covers: doneWhenLines(created),
-        after: [],
-        source: MANUAL_SOURCE,
-      });
-      const item = await h.port.findById(s.customerId, created.id);
+      await h.port.link(
+        created.id,
+        {
+          changeRequestId: cr.id,
+          repositoryId: cr.repositoryId,
+          covers: doneWhenLines(created),
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
+      const item = await h.port.findById(s.customerId, created.id, EVERYONE);
       if (item === null) throw new Error('missing item');
       const statuses = new Map<string, CrStatus>([[cr.id, 'completed']]);
       return { item, cr, statuses, expected: await factsNow(s, item.id, statuses) };
@@ -689,9 +718,9 @@ export function describeWorkItemStoreContract(
       id: string,
       statuses: ReadonlyMap<string, CrStatus>,
     ): Promise<CompletionFacts> {
-      const item = await h.port.findById(s.customerId, id);
+      const item = await h.port.findById(s.customerId, id, EVERYONE);
       if (item === null) throw new Error('missing item');
-      return completionFactsOf(item, await h.port.linksOf([id]), statuses);
+      return completionFactsOf(item, await h.port.linksOf([id], EVERYONE), statuses);
     }
 
     it('completes a work item still as its facts were read, once', async () => {
@@ -699,7 +728,7 @@ export function describeWorkItemStoreContract(
       const { item, expected } = await closable(s);
       expect(item.status).toBe('in_progress');
 
-      const result = await h.port.completeIfStill(s.customerId, item.id, expected);
+      const result = await h.port.completeIfStill(s.customerId, item.id, expected, EVERYONE);
       if (!result.completed) throw new Error(`refused: ${result.moved.join(', ')}`);
       expect(result.item).toMatchObject({
         status: 'done',
@@ -707,37 +736,41 @@ export function describeWorkItemStoreContract(
         duplicateOfId: null,
       });
       expect(result.item.updatedAt.getTime()).toBeGreaterThan(item.updatedAt.getTime());
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(result.item);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(result.item);
 
       // The same facts again: it is Done now, and nothing is written.
-      const again = await h.port.completeIfStill(s.customerId, item.id, expected);
+      const again = await h.port.completeIfStill(s.customerId, item.id, expected, EVERYONE);
       expect(again).toMatchObject({ completed: false, moved: ['version', 'status'] });
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(result.item);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(result.item);
     });
 
     it('refuses after a link was added, which leaves an In Progress version as it was', async () => {
       const s = scope();
       const { item, statuses, expected } = await closable(s);
       const second = await h.changeRequest('implementation');
-      await h.port.link(item.id, {
-        changeRequestId: second.id,
-        repositoryId: second.repositoryId,
-        covers: [],
-        after: [],
-        source: MANUAL_SOURCE,
-      });
+      await h.port.link(
+        item.id,
+        {
+          changeRequestId: second.id,
+          repositoryId: second.repositoryId,
+          covers: [],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
       statuses.set(second.id, 'implementation');
       // Why the version check alone does not catch it.
-      const linked = await h.port.findById(s.customerId, item.id);
+      const linked = await h.port.findById(s.customerId, item.id, EVERYONE);
       expect(linked?.updatedAt).toEqual(item.updatedAt);
 
-      const result = await h.port.completeIfStill(s.customerId, item.id, expected);
+      const result = await h.port.completeIfStill(s.customerId, item.id, expected, EVERYONE);
       expect(result).toEqual({
         completed: false,
         moved: ['links'],
         current: await factsNow(s, item.id, statuses),
       });
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(linked);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(linked);
     });
 
     it('refuses after a "Done when" line was edited', async () => {
@@ -754,13 +787,13 @@ export function describeWorkItemStoreContract(
         item.updatedAt,
       );
 
-      const result = await h.port.completeIfStill(s.customerId, item.id, expected);
+      const result = await h.port.completeIfStill(s.customerId, item.id, expected, EVERYONE);
       expect(result).toEqual({
         completed: false,
         moved: ['version', 'done_when'],
         current: await factsNow(s, item.id, statuses),
       });
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(edited);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(edited);
     });
 
     it("refuses after a linked change request's status moved", async () => {
@@ -769,22 +802,22 @@ export function describeWorkItemStoreContract(
       await h.setChangeRequestStatus(cr.id, 'implementation');
       statuses.set(cr.id, 'implementation');
 
-      const result = await h.port.completeIfStill(s.customerId, item.id, expected);
+      const result = await h.port.completeIfStill(s.customerId, item.id, expected, EVERYONE);
       expect(result).toEqual({
         completed: false,
         moved: ['change_requests'],
         current: await factsNow(s, item.id, statuses),
       });
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(item);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(item);
     });
 
     it('finds no work item of another customer to complete', async () => {
       const s = scope();
       const { item, expected } = await closable(s);
       await expect(
-        h.port.completeIfStill(scope().customerId, item.id, expected),
+        h.port.completeIfStill(scope().customerId, item.id, expected, EVERYONE),
       ).rejects.toBeInstanceOf(WorkItemNotFoundError);
-      await expect(h.port.findById(s.customerId, item.id)).resolves.toEqual(item);
+      await expect(h.port.findById(s.customerId, item.id, EVERYONE)).resolves.toEqual(item);
     });
   });
 }

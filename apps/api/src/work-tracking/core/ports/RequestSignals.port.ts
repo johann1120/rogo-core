@@ -1,8 +1,14 @@
 import type { InFlightSubject } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 export interface RequestSignals {
-  subject(customerId: string, subject: InFlightSubject, created: boolean): Promise<void>;
-  changes(changeRequestIds: readonly string[]): Promise<void>;
+  subject(
+    customerId: string,
+    subject: InFlightSubject,
+    created: boolean,
+    viewer: Viewer,
+  ): Promise<void>;
+  changes(changeRequestIds: readonly string[], viewer: Viewer): Promise<void>;
 }
 
 let implementation: RequestSignals | undefined;

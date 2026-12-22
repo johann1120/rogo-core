@@ -69,6 +69,7 @@ import { getAgentTraceRepository } from '../../../agent-execution/core/ports/Age
 import { readHostedSessionTranscript } from '../../../agent-execution/core/transcripts/attempt-transcript.js';
 import { getLogger } from '../../../logger.js';
 import type { ApprovalEffect } from '../../../platform/core/agent-approvals/executors.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getAttachments } from '../../../work-tracking/core/ports/Attachments.port.js';
@@ -84,7 +85,6 @@ import {
   type IntakeRunAnchor,
 } from '../../core/ports/IntakeActions.port.js';
 import { draftFromAttachment } from '../intake/draft-from-attachment.js';
-
 import { type ActOutcome, type ActTool, actTool, type Gathered } from './act-tools.js';
 
 // ── what every intake tool reads ────────────────────────────────────────────
@@ -132,8 +132,8 @@ async function gatherIntake({
 }
 
 // The work item, when it is the customer's; 404 otherwise.
-async function workItemOf(customerId: string, workItemId: string) {
-  const item = await getWorkItemReader().get(customerId, workItemId);
+async function workItemOf(customerId: string, workItemId: string, viewer: Viewer) {
+  const item = await getWorkItemReader().get(customerId, workItemId, viewer);
   if (item === null) {
     throw new HttpError(404, 'NOT_FOUND', `No work item ${workItemId} in customer ${customerId}`);
   }
@@ -183,8 +183,8 @@ const intakeCreate = actTool({
   name: 'intake_create',
   description: `Ask the operator to start change request intake on a work item: the analyst reads it and proposes the change requests (\`purpose: rework\` reworks an Epic's plan, with \`reworkReason\`). ${GATED}`,
   input: intakeCreateInputSchema,
-  async gather(_system, { customerId, workItemId, purpose }): Promise<Gathered> {
-    const item = await workItemOf(customerId, workItemId);
+  async gather(_system, { customerId, workItemId, purpose }, viewer: Viewer): Promise<Gathered> {
+    const item = await workItemOf(customerId, workItemId, viewer);
     return {
       subject: { kind: 'work_item', id: workItemId },
       facts: {
@@ -411,8 +411,12 @@ const draftFromAttachmentTool = actTool({
   name: 'draft_from_attachment',
   description: `Ask the operator to draft a request's text from a file attached for a work item (\`draft: true\` spends a model call; \`false\` answers the planned note). It stores nothing: the draft is the approved request's output. ${GATED}`,
   input: draftFromAttachmentInputSchema,
-  async gather(_system, { customerId, workItemId, attachmentId }): Promise<Gathered> {
-    await workItemOf(customerId, workItemId);
+  async gather(
+    _system,
+    { customerId, workItemId, attachmentId },
+    viewer: Viewer,
+  ): Promise<Gathered> {
+    await workItemOf(customerId, workItemId, viewer);
     const file = await getAttachments().get(attachmentId);
     if (file?.customerId !== customerId) {
       throw new HttpError(

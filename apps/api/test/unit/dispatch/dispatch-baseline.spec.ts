@@ -52,6 +52,7 @@ import {
   stored,
   wiId,
 } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 // ── fixed facts ─────────────────────────────────────────────────────────────
 
@@ -530,6 +531,7 @@ describe('actOn — one pass over two or more drafts', () => {
       facts({ changeRequests: [running, overlapsRunning, second, first] }),
       null,
       deps(),
+      EVERYONE,
     );
     expect(startLinked.mock.calls.map(([id]) => id)).toEqual([crId(2)]);
     expect(outcomes.map((o) => [o.changeRequestId, o.outcome])).toEqual([[crId(2), 'done']]);
@@ -546,7 +548,12 @@ describe('actOn — one pass over two or more drafts', () => {
       readiness: 'waits',
       predecessors: [crId(1)],
     });
-    const outcomes = await actOn(facts({ changeRequests: [before, after] }), null, deps());
+    const outcomes = await actOn(
+      facts({ changeRequests: [before, after] }),
+      null,
+      deps(),
+      EVERYONE,
+    );
     expect(outcomes.map((o) => o.changeRequestId)).toEqual([crId(1)]);
     expect(startLinked).toHaveBeenCalledTimes(1);
   });
@@ -587,7 +594,7 @@ describe('DispatchService — two or more change requests, switched off and on',
 
   const reportNow = async () => {
     rig.service.invalidate(CUSTOMER);
-    return rig.service.report(CUSTOMER);
+    return rig.service.report(CUSTOMER, EVERYONE);
   };
   const starts = () => rig.store.actions.filter((a) => a.kind === 'start');
 

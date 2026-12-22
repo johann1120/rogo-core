@@ -48,6 +48,7 @@ import type { OwnerAnswerItem } from '../../../agent-execution/core/ports/sessio
 import { getWorkSignal } from '../../../dispatch/core/ports/WorkSignal.port.js';
 import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { withRunContext } from '../../../run-context.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type Actor, actorFromId, person } from '../../../shared/core/domain/actor.js';
 import { AlreadyStartedError, CrNotStartableError } from '../../../shared/core/domain/errors.js';
 import {
@@ -96,6 +97,8 @@ import {
   isOpenIntakeStatus,
   type QuestionAnswer,
 } from './types.js';
+
+const ROGO = Viewer.rogo('intake reads the work item it shapes and the change requests around it');
 
 // The agent intake runs on, and the repository it was chosen for (null when a harness pinned it on
 // a work item with no repository).
@@ -191,7 +194,7 @@ export class IntakeService {
     } = {},
   ): Promise<Intake> {
     const store = getIntakeStore();
-    const workItem = await getWorkItemReader().get(customerId, workItemId);
+    const workItem = await getWorkItemReader().get(customerId, workItemId, ROGO);
     if (workItem === null) {
       throw new IntakeRefusedError('WORK_ITEM_NOT_FOUND', `work item ${workItemId} not found`);
     }
@@ -291,10 +294,11 @@ export class IntakeService {
   // only once that one was cancelled or failed.
   private async refuseSecondChangeRequest(workItem: WorkItemForIntake): Promise<void> {
     if (workItem.kind === 'epic') return;
-    const links = await getWorkItemChangeRequests().ofWorkItem(workItem.id);
+    const links = await getWorkItemChangeRequests().ofWorkItem(workItem.id, ROGO);
     if (links.length === 0) return;
     const summaries = await getChangeRequestGateway().summaries(
       links.map((l) => l.changeRequestId),
+      ROGO,
     );
     const live = summaries.filter((s) => !CLOSED_CR.has(s.status));
     if (live.length > 0) {
@@ -1032,11 +1036,15 @@ export class IntakeService {
         }),
         briefSha: intake.pinned[cr.repositoryId] ?? null,
       });
-      await links.restateLink(id, {
-        covers: cr.covers.map((line) => ({ id: line, text: doneWhen.get(line) ?? '' })),
-        after: cr.after.flatMap((key) => options.idOf.get(key) ?? []),
-        planVersion: options.planVersion,
-      });
+      await links.restateLink(
+        id,
+        {
+          covers: cr.covers.map((line) => ({ id: line, text: doneWhen.get(line) ?? '' })),
+          after: cr.after.flatMap((key) => options.idOf.get(key) ?? []),
+          planVersion: options.planVersion,
+        },
+        ROGO,
+      );
       await store.recordChangeRequest(intake.id, {
         key: cr.key,
         position: position + 1,
@@ -1048,7 +1056,7 @@ export class IntakeService {
       restated.push({ key: cr.key, changeRequestId: id });
     }
     for (const drop of proposal.rework?.drop ?? []) {
-      const [summary] = await gateway.summaries([drop.changeRequestId]);
+      const [summary] = await gateway.summaries([drop.changeRequestId], ROGO);
       if (summary === undefined || summary.status === 'cancelled') continue;
       await gateway.cancelDraft(
         drop.changeRequestId,
@@ -1123,16 +1131,20 @@ export class IntakeService {
         ]);
         // Its row exists: the rest of its handling in its frame (run-logging 0.3).
         await withRunContext({ changeRequestId: made.id }, async () => {
-          await links.link(workItem.id, {
-            changeRequestId: made.id,
-            repositoryId: cr.repositoryId,
-            covers: cr.covers.map((line) => ({ id: line, text: doneWhen.get(line) ?? '' })),
-            after: cr.after.flatMap((key) => {
-              const after = idOf.get(key);
-              return after === undefined ? [] : [after];
-            }),
-            source: { feature: CR_INTAKE_FEATURE, id: intake.id },
-          });
+          await links.link(
+            workItem.id,
+            {
+              changeRequestId: made.id,
+              repositoryId: cr.repositoryId,
+              covers: cr.covers.map((line) => ({ id: line, text: doneWhen.get(line) ?? '' })),
+              after: cr.after.flatMap((key) => {
+                const after = idOf.get(key);
+                return after === undefined ? [] : [after];
+              }),
+              source: { feature: CR_INTAKE_FEATURE, id: intake.id },
+            },
+            ROGO,
+          );
           await store.recordChangeRequest(intake.id, {
             key: cr.key,
             position: position + 1,
@@ -1473,7 +1485,7 @@ export class IntakeService {
     if (intake?.customerId !== customerId) return;
     if (!isOpenIntakeStatus(intake.status) || intake.status === 'approving') return;
     if (intake.status === 'asking' && intake.mode !== 'auto_session') return;
-    const workItem = await getWorkItemReader().get(customerId, workItemId);
+    const workItem = await getWorkItemReader().get(customerId, workItemId, ROGO);
     if (workItem === null || workItem.status === 'done' || workItem.status === 'canceled') return;
     if (workItemDigest(workItem) === intake.workItemDigest) return;
     if (intake.status === 'submitted') {
@@ -1510,7 +1522,7 @@ export class IntakeService {
   }
 
   private async readWorkItem(intake: Intake): Promise<WorkItemForIntake> {
-    const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId);
+    const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId, ROGO);
     if (workItem === null) {
       throw new IntakeRefusedError(
         'WORK_ITEM_NOT_FOUND',
@@ -1676,9 +1688,13 @@ async function startIfReady(
   by: string | null,
 ): Promise<'started' | 'waits'> {
   try {
-    await getWorkItemChangeRequests().startLinked(changeRequestId, {
-      by: startedBy(by),
-    });
+    await getWorkItemChangeRequests().startLinked(
+      changeRequestId,
+      {
+        by: startedBy(by),
+      },
+      ROGO,
+    );
     return 'started';
   } catch (error) {
     if (error instanceof StartRefusedError) return 'waits';

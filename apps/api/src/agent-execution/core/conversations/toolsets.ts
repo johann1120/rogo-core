@@ -19,7 +19,6 @@
 
 import { getLogger } from '../../../logger.js';
 import { resolveSitePlace } from '../../../organization/core/grants/site-place.js';
-import { readGrants } from '../../../organization/core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import {
   getToolset,
@@ -28,6 +27,7 @@ import {
   toolsets,
   toolWireNameIn,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
 import { type AskAccessPolicy, askAccessPolicy } from '../assist/access-policy.js';
 import { pictureServer, picturesGuidance } from '../assist/pictures.js';
@@ -51,7 +51,7 @@ import {
 } from '../assist/site-work-tool.js';
 import { PeopleBook } from '../domain/model-redaction.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
-import { type IConversationAccess, withSessionGrants } from '../ports/ConversationAccess.port.js';
+import { type IConversationAccess, sessionViewer } from '../ports/ConversationAccess.port.js';
 import type { ConversationCallers } from '../ports/ConversationCallers.port.js';
 import {
   type ConversationPurpose,
@@ -134,11 +134,10 @@ function siteReadTool(
           input['productId'] !== reader.productId
         )
           throw new SiteAskNotFound();
-        return await withSessionGrants(sub, true, () =>
-          read.run(
-            { seen: (productId) => siteSeen(sub, reader.customerId, productId) },
-            reader.productId ? { ...input, productId: reader.productId } : input,
-          ),
+        const viewer = await sessionViewer(sub);
+        return await read.run(
+          { seen: (productId) => siteSeen(viewer, reader.customerId, productId) },
+          reader.productId ? { ...input, productId: reader.productId } : input,
         );
       } catch (error) {
         if (error instanceof SiteAskNotFound)
@@ -153,11 +152,15 @@ function siteReadTool(
   };
 }
 
-async function siteSeen(sub: string, customerId: string, productId: string): Promise<SiteAskSeen> {
-  const subject = parseSiteSubject(sub);
+async function siteSeen(
+  viewer: Viewer,
+  customerId: string,
+  productId: string,
+): Promise<SiteAskSeen> {
+  const subject = viewer.sub === null ? null : parseSiteSubject(viewer.sub);
   if (subject === null) throw new SiteAskNotFound();
   const answer = await resolveSitePlace(
-    await readGrants(sub),
+    viewer,
     { id: subject.siteId, customerId },
     { productId, project: undefined },
     'work.view',
@@ -165,7 +168,7 @@ async function siteSeen(sub: string, customerId: string, productId: string): Pro
   );
   if (answer.status !== 200) throw new SiteAskNotFound();
   const { place } = answer;
-  return { place, personId: subject.personId, canControl: () => place.canControl() };
+  return { place, personId: subject.personId, canControl: () => place.canControl(), viewer };
 }
 
 function siteReadsServer(
@@ -203,24 +206,25 @@ function siteControlFacts(
   callerOf: () => string | null,
 ): SiteControlFacts {
   const seenWith = async <T>(
-    read: (reads: SiteAskReads, place: SiteAskPlace) => Promise<T | null>,
+    read: (reads: SiteAskReads, place: SiteAskPlace, viewer: Viewer) => Promise<T | null>,
   ): Promise<T | null> => {
     const sub = callerOf();
     const reads = findSiteAskReads();
     if (sub === null || reads === undefined) return null;
     try {
-      return await withSessionGrants(sub, true, async () => {
-        const seen = await siteSeen(sub, customerId, productId);
-        return read(reads, seen.place);
-      });
+      const viewer = await sessionViewer(sub);
+      const seen = await siteSeen(viewer, customerId, productId);
+      return await read(reads, seen.place, viewer);
     } catch (error) {
       if (error instanceof SiteAskNotFound) return null;
       throw error;
     }
   };
   return {
-    versionOf: (requestId) => seenWith((reads, place) => reads.controlsVersion(place, requestId)),
-    proposalOf: (proposalId) => seenWith((reads, place) => reads.proposalLabel(place, proposalId)),
+    versionOf: (requestId) =>
+      seenWith((reads, place, viewer) => reads.controlsVersion(place, requestId, viewer)),
+    proposalOf: (proposalId) =>
+      seenWith((reads, place, viewer) => reads.proposalLabel(place, proposalId, viewer)),
   };
 }
 
@@ -230,10 +234,9 @@ function siteLabels(customerId: string, productId: string, callerOf: () => strin
     const reads = findSiteAskReads();
     if (sub === null || reads === undefined) return null;
     try {
-      return await withSessionGrants(sub, true, async () => {
-        const seen = await siteSeen(sub, customerId, productId);
-        return reads.labelOf(seen.place, seen.personId, subject);
-      });
+      const viewer = await sessionViewer(sub);
+      const seen = await siteSeen(viewer, customerId, productId);
+      return await reads.labelOf(seen.place, seen.personId, subject, viewer);
     } catch (error) {
       if (error instanceof SiteAskNotFound) return null;
       throw error;
@@ -252,10 +255,9 @@ function siteProjects(
     if (sub === null || reads === undefined)
       throw new ToolErrorForModel('UNAVAILABLE', 'Not available right now.');
     try {
-      return await withSessionGrants(sub, true, async () => {
-        const seen = await siteSeen(sub, customerId, productId);
-        return reads.projectsFor(seen.place, draft);
-      });
+      const viewer = await sessionViewer(sub);
+      const seen = await siteSeen(viewer, customerId, productId);
+      return await reads.projectsFor(seen.place, draft, viewer);
     } catch (error) {
       if (error instanceof SiteAskNotFound) throw new ToolErrorForModel('NOT_FOUND', 'Not found.');
       throw error;
@@ -348,13 +350,13 @@ async function activityFor(
   if (askAccess !== 'site') return (await deps.coreActivity?.(conversation)) ?? null;
   const productId = siteProductOf(ref);
   if (productId === null) return null;
-  return (sub, window) =>
-    withSessionGrants(sub, true, async () => {
-      const shown = findSiteAskReads();
-      if (!shown) throw new SiteAskNotFound();
-      const seen = await siteSeen(sub, customerId, productId);
-      return shown.activity(seen.place, seen.personId, window);
-    });
+  return async (sub, window) => {
+    const viewer = await sessionViewer(sub);
+    const shown = findSiteAskReads();
+    if (!shown) throw new SiteAskNotFound();
+    const seen = await siteSeen(viewer, customerId, productId);
+    return shown.activity(seen.place, seen.personId, window, viewer);
+  };
 }
 
 async function additionalServers(

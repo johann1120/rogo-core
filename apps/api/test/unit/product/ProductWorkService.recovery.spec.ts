@@ -14,6 +14,7 @@ import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkIt
 import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -58,7 +59,7 @@ async function input() {
   };
 }
 async function once() {
-  return getWorkItemReader().list(TEST_IDS.customerId, { limit: 100 });
+  return getWorkItemReader().list(TEST_IDS.customerId, { limit: 100 }, EVERYONE);
 }
 describe('ProductWorkService preserved recovery', () => {
   it('recovers a lost create reply after commit, keeping the orphan visible and avoiding another work item', async () => {
@@ -74,11 +75,11 @@ describe('ProductWorkService preserved recovery', () => {
       }
       return result;
     });
-    await expect(getProductWorkService().create(args)).rejects.toThrow('reply lost');
+    await expect(getProductWorkService().create(args, EVERYONE)).rejects.toThrow('reply lost');
     const orphan = (await once())[0];
     expect(orphan).toBeDefined();
     expect(await h.product.links.getAreas(args.customerId, orphan?.id ?? '')).toBeNull();
-    const result = await getProductWorkService().create(args);
+    const result = await getProductWorkService().create(args, EVERYONE);
     expect(result.id).toBe(orphan?.id);
     expect(await once()).toHaveLength(1);
   });
@@ -99,9 +100,9 @@ describe('ProductWorkService preserved recovery', () => {
       vi.spyOn(getWorkItemReader(), 'detail').mockRejectedValueOnce(new Error('interrupted'));
     if (stage === 'intake')
       vi.spyOn(getIntakeActions(), 'start').mockRejectedValueOnce(new Error('interrupted'));
-    await expect(getProductWorkService().create(args)).rejects.toThrow('interrupted');
+    await expect(getProductWorkService().create(args, EVERYONE)).rejects.toThrow('interrupted');
     expect(await once()).toHaveLength(1);
-    const result = await getProductWorkService().create(args);
+    const result = await getProductWorkService().create(args, EVERYONE);
     expect(await once()).toHaveLength(1);
     expect((await h.product.links.getAreas(args.customerId, result.id))?.areaIds).toEqual(
       args.areaIds,
@@ -111,8 +112,8 @@ describe('ProductWorkService preserved recovery', () => {
   it('a new service after restart resumes from receipts, and concurrent retry creates once', async () => {
     const args = await input();
     const [a, b] = await Promise.all([
-      getProductWorkService().create(args),
-      getProductWorkService().create(args),
+      getProductWorkService().create(args, EVERYONE),
+      getProductWorkService().create(args, EVERYONE),
     ]);
     expect(a.id).toBe(b.id);
     expect(await once()).toHaveLength(1);
@@ -129,9 +130,12 @@ describe('ProductWorkService preserved recovery', () => {
       intake: getIntakeActions,
       logger: { warn: vi.fn() },
     });
-    expect((await restarted.create(args)).id).toBe(a.id);
+    expect((await restarted.create(args, EVERYONE)).id).toBe(a.id);
     await expect(
-      getProductWorkService().create({ ...args, draft: { ...args.draft, title: 'Other meaning' } }),
+      getProductWorkService().create(
+        { ...args, draft: { ...args.draft, title: 'Other meaning' } },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({ code: 'OP_MISMATCH' });
   });
 });

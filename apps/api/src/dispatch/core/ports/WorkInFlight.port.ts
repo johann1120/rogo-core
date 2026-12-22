@@ -11,7 +11,7 @@
 import type { AreaTouch, InFlightLiveView, SystemStatusReport } from '@rogo/api-schemas';
 
 import type { AreaTree } from '../../../governance/core/code-map-driven-governance/functional-area-store.js';
-
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   ChangeRequestLinkInFlight,
   OpenTargets,
@@ -42,6 +42,7 @@ export interface WorkInFlight {
   // `done`.
   of(
     customerId: string,
+    viewer: Viewer,
     options?: { unmerged?: { seen: readonly string[] } },
   ): Promise<CustomerWork>;
 }

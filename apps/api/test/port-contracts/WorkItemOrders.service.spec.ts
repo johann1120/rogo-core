@@ -16,6 +16,7 @@ import {
   registerWorkItemStore,
   resetWorkItemStore,
 } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { describeWorkItemOrdersContract } from './WorkItemOrders.contract.js';
 
 const store = new FakeWorkItemStore();
@@ -47,8 +48,8 @@ describeWorkItemOrdersContract('the work items service', () => ({
     return item.id;
   },
   edges: async (customerId) => {
-    const ids = (await store.findByIds(customerId)).map((item) => item.id);
-    const rows = await store.workItemOrder({ later: ids });
+    const ids = (await store.findByIds(customerId, EVERYONE)).map((item) => item.id);
+    const rows = await store.workItemOrder({ later: ids }, EVERYONE);
     return rows.map((row) => ({
       later: row.workItemId,
       earlier: row.afterWorkItemId,

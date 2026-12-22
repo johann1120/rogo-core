@@ -9,6 +9,7 @@ import { FakeCustomerReleaseAnswers } from '../../../src/change-requests/core/po
 import { FakeFinishedActivities } from '../../../src/change-requests/core/ports/__fakes__/FakeFinishedActivities.js';
 import type { ProgressRequest } from '../../../src/dispatch/core/ports/RequestProgress.port.js';
 import { ProductProgress } from '../../../src/dispatch/core/product-progress/ProductProgress.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = randomUUID();
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 10, minutes)).toISOString();
@@ -50,7 +51,7 @@ describe('the owner sentences of progress', () => {
   const asked: string[] = [];
 
   const one = async (wanted: ProgressRequest) => {
-    const status = (await progress.statusOf(CUSTOMER, [wanted])).get(wanted.id);
+    const status = (await progress.statusOf(CUSTOMER, [wanted], EVERYONE)).get(wanted.id);
     if (!status) throw new Error('no status');
     return status;
   };

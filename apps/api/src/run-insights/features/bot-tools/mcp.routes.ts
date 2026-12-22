@@ -17,6 +17,7 @@ import {
   getToolset,
   registerToolset,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import { systemTools } from '../../../platform/features/mcp/catalog-tool.js';
 import {
   operationsSystemOf,
   refusalOf,
@@ -25,6 +26,7 @@ import {
 } from '../../../platform/features/mcp/stateless-server.js';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { type OpsSystem, opsToolset } from './ops-tools.js';
 import { type BotSystem, botToolset } from './tools.js';
@@ -63,7 +65,7 @@ botToolsRouter.post('/', allowsSystems({ perCall: true }), async (req, res) => {
   const server = statelessServer<BotSystem>({
     name: 'rogo',
     system: systemOf(req),
-    tools: toolset.tools,
+    tools: systemTools(toolset.tools, viewerOf(res)),
     errorOf: toolset.errorOf,
     failedEvent: 'bot_tools.failed',
   });
@@ -75,7 +77,7 @@ botToolsRouter.post('/ops', allowsSystems({ operations: true }), async (req, res
   const server = statelessServer<OpsSystem>({
     name: 'rogo-ops',
     system: operationsSystemOf(req, 'The ops toolset'),
-    tools: toolset.tools,
+    tools: systemTools(toolset.tools, viewerOf(res)),
     errorOf: toolset.errorOf,
     failedEvent: 'bot_tools.failed',
   });

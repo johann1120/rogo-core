@@ -22,7 +22,7 @@ import {
   resetRetrospectivesRig,
   retrospectivesRig,
 } from '../_helpers/run-retrospectives.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ada@example.com' };
@@ -254,7 +254,7 @@ describe('deciding on findings', () => {
           fail
             ? Promise.reject(new Error('the work item store is down'))
             : import('../../src/work-tracking/core/ports/WorkItemCreator.port.js').then((m) =>
-                m.getWorkItemCreator().create(input, actor, opId),
+                m.getWorkItemCreator().create(input, actor, opId, EVERYONE),
               ),
       },
     });

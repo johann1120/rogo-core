@@ -1,10 +1,12 @@
 // Legacy semantic hashes are prepared by the source owner, only in the worker. Cursors
 // spread bounded work across customers and CRs; immutable metadata remains authoritative.
+
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { DispatchFacts } from '../facts/facts.js';
 
 export interface OverlapSourcePreparationDeps {
   customers(): Promise<string[]>;
-  facts(customerId: string): Promise<DispatchFacts>;
+  facts(customerId: string, viewer: Viewer): Promise<DispatchFacts>;
   prepare(changeRequestId: string): Promise<void>;
   invalidate(customerId: string): void;
   enqueue(facts: DispatchFacts): Promise<number>;
@@ -22,17 +24,17 @@ export class OverlapSourcePreparation {
       throw new RangeError('Overlap source preparation limit must be positive');
   }
 
-  async pass(): Promise<number> {
+  async pass(viewer: Viewer): Promise<number> {
     if (this.running) return 0;
     this.running = true;
     try {
-      return await this.prepareNext();
+      return await this.prepareNext(viewer);
     } finally {
       this.running = false;
     }
   }
 
-  private async prepareNext(): Promise<number> {
+  private async prepareNext(viewer: Viewer): Promise<number> {
     const customers = [...new Set(await this.deps.customers())].toSorted((a, b) =>
       a.localeCompare(b),
     );
@@ -41,7 +43,7 @@ export class OverlapSourcePreparation {
     const customerId = after(customers, this.lastCustomer)[0];
     if (customerId === undefined) return 0;
     this.lastCustomer = customerId;
-    const facts = await this.deps.facts(customerId);
+    const facts = await this.deps.facts(customerId, viewer);
     const missing = [
       ...new Map(
         [...facts.changeRequests, ...facts.unmerged]
@@ -65,7 +67,7 @@ export class OverlapSourcePreparation {
       }
     }
     if (selected.length > 0) this.deps.invalidate(customerId);
-    const current = selected.length === 0 ? facts : await this.deps.facts(customerId);
+    const current = selected.length === 0 ? facts : await this.deps.facts(customerId, viewer);
     await this.deps.enqueue(current);
     return selected.length;
   }

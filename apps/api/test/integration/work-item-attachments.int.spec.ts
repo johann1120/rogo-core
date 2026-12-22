@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ops@example.com' };
@@ -145,7 +145,7 @@ describe('a work item’s files', () => {
   it('intake reads the files through WorkItemReader', async () => {
     const a = await aFile();
     const item = await create(bug({ attachmentIds: [a] }));
-    const read = await getWorkItemReader().get(customerId, item.id);
+    const read = await getWorkItemReader().get(customerId, item.id, EVERYONE);
     expect(read?.attachments).toEqual([
       expect.objectContaining({ id: a, filename: 'shot.png', contentType: 'image/png' }),
     ]);

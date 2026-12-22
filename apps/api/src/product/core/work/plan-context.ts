@@ -3,7 +3,7 @@
 
 import type { PlanContext } from '@rogo/api-schemas';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import type {
   RepositoryAreasRead,
@@ -33,13 +33,13 @@ export interface PlanContextDeps {
 }
 export class PlanContextReader {
   constructor(private readonly deps: PlanContextDeps) {}
-  private async placeOf(customerId: string, repositoryId: string) {
+  private async placeOf(customerId: string, repositoryId: string, viewer: Viewer) {
     const repositories = await this.deps.org.repositoriesOfCustomer(customerId);
     const repository = repositories.find((row) => row.id === repositoryId);
     if (repository === undefined) throw new ProductError('NOT_FOUND', 'Repository not found');
     const [customer, products] = await Promise.all([
       this.deps.org.customer(customerId),
-      this.deps.org.products(customerId, currentPlaces()),
+      this.deps.org.products(customerId, viewer.restrictedTo()),
     ]);
     const product = products.find((row) =>
       row.projects.some((project) => project.id === repository.projectId),
@@ -49,14 +49,18 @@ export class PlanContextReader {
       throw new ProductError('NOT_FOUND', 'The repository has no project of the customer');
     return { customer, repository, product, project };
   }
-  async requireScope(customerId: string, repositoryId: string): Promise<void> {
-    await this.placeOf(customerId, repositoryId);
+  async requireScope(customerId: string, repositoryId: string, viewer: Viewer): Promise<void> {
+    await this.placeOf(customerId, repositoryId, viewer);
   }
-  async read(customerId: string, repositoryId: string): Promise<PlanContext> {
-    const { customer, repository, product, project } = await this.placeOf(customerId, repositoryId);
+  async read(customerId: string, repositoryId: string, viewer: Viewer): Promise<PlanContext> {
+    const { customer, repository, product, project } = await this.placeOf(
+      customerId,
+      repositoryId,
+      viewer,
+    );
     const [areas, work, map, synchronization] = await Promise.all([
       this.deps.areas.ofProduct(customerId, product.id),
-      this.deps.reads.workInProduct(customerId, product.id),
+      this.deps.reads.workInProduct(customerId, product.id, viewer),
       this.deps.functionalAreas().of(repositoryId),
       this.deps.synchronization.choices(customerId, product.id),
     ]);

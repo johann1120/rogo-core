@@ -24,11 +24,10 @@ import {
   rowOf,
   type TableEntry,
 } from '../../../platform/features/mcp/catalog-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
-
 import type { WorkActToolName } from '../../core/agent-interface/facts.js';
 import { WORK_ACT_TOOLS } from './act-tools.js';
-
 import {
   explainWorkItem,
   listWorkItems,
@@ -52,7 +51,10 @@ export interface WorkAgentTool extends CatalogTool {
 // Every read runs for any caller: the operations System over HTTP, a person through a model.
 const TOOLS: Record<
   WorkReadToolName,
-  { description: string; run: (caller: ToolCaller, args: never) => Promise<unknown> }
+  {
+    description: string;
+    run: (caller: ToolCaller, args: never, viewer: Viewer) => Promise<unknown>;
+  }
 > = {
   list_work_items: {
     description:

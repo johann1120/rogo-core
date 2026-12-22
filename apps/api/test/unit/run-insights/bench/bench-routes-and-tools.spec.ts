@@ -34,6 +34,7 @@ import {
 import { opsTools } from '../../../../src/run-insights/features/bot-tools/ops-tools.js';
 import type { ToolCaller } from '../../../../src/shared/core/domain/actor.js';
 import { closeLoopbackServers, onLoopback } from '../../../_helpers/loopback.js';
+import { SEES_ALL } from '../../../_helpers/tool-call.js';
 
 const TOKEN = 'bench-token-0123456789abcdef';
 
@@ -249,7 +250,7 @@ describe('the bench tools', () => {
   });
 
   it('start through the runner as `mcp`, with a fresh key when none is given', async () => {
-    const answer = (await tool('bench_start').run(editor, { suite: 'design' })) as {
+    const answer = (await tool('bench_start').run(editor, { suite: 'design' }, SEES_ALL)) as {
       run: { verdictRule: unknown };
     };
     expect(runs.started[0]).toMatchObject({ suite: 'design', requiredBy: 'mcp' });
@@ -260,20 +261,26 @@ describe('the bench tools', () => {
   });
 
   it('read one run or the newest, and cancel by run id', async () => {
-    expect(await tool('bench_status').run(editor, { runId: RUN.id })).toMatchObject({
+    expect(await tool('bench_status').run(editor, { runId: RUN.id }, SEES_ALL)).toMatchObject({
       run: { id: RUN.id },
     });
-    expect(await tool('bench_status').run(editor, {})).toMatchObject({ runs: [{ id: RUN.id }] });
-    expect(await tool('bench_cancel').run(editor, { runId: RUN.id })).toMatchObject({
+    expect(await tool('bench_status').run(editor, {}, SEES_ALL)).toMatchObject({
+      runs: [{ id: RUN.id }],
+    });
+    expect(await tool('bench_cancel').run(editor, { runId: RUN.id }, SEES_ALL)).toMatchObject({
       run: { status: 'cancelled', verdictRule: 'cause:cancelled' },
     });
-    await expect(tool('bench_report').run(editor, { runId: 'bench-none' })).rejects.toMatchObject({
+    await expect(
+      tool('bench_report').run(editor, { runId: 'bench-none' }, SEES_ALL),
+    ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('answer NOT_FOUND where no bench is registered (production)', async () => {
     resetBenchRuns();
-    await expect(tool('bench_status').run(editor, {})).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(tool('bench_status').run(editor, {}, SEES_ALL)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

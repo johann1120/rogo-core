@@ -50,6 +50,7 @@ import type { EventLogRow } from '../../src/shared/core/domain/event-log.js';
 import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
 import { installStoredCrFixture, placeFixtureAttempts } from '../_helpers/projected-cr-fixture.js';
 import { makeRedoable } from '../_helpers/redo.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -80,7 +81,7 @@ function wire(value: unknown): unknown {
 }
 
 async function explained(changeRequestId: string): Promise<ExplainCrResult> {
-  const result = await explainCr(OPS, { changeRequestId });
+  const result = await explainCr(OPS, { changeRequestId }, EVERYONE);
   // Held to the result schema the MCP route serves it under.
   expect(explainCrResultSchema.parse(result)).toBeTruthy();
   return result;

@@ -9,7 +9,7 @@ import { ConversationWorkspacesService } from '../../src/agent-execution/core/co
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
 import {
   getConversationAccess,
-  withSessionGrants,
+  sessionViewer,
 } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
 import { getConversations } from '../../src/agent-execution/core/ports/Conversations.port.js';
@@ -203,9 +203,7 @@ describe('Ask and target chat use current grants', () => {
       { kind: 'folder', repositoryId: otherRepository, name: 'Sibling worktrees', path: '/other' },
       { kind: 'folder', name: 'Unknown worktrees', path: '/unknown' },
     ];
-    const mounted = await withSessionGrants(subject, true, () =>
-      scopedWorkspace(customerId, needs),
-    );
+    const mounted = await scopedWorkspace(await sessionViewer(subject), customerId, needs);
     expect(mounted).toEqual([needs[0]]);
   });
 

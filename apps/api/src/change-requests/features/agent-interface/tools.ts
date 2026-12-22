@@ -42,6 +42,7 @@ import type {
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { registerActToolExecutors as registerPersonCardExecutors } from '../../../platform/features/agent-interface/act-tool.js';
 import { catalogTool, rowOf } from '../../../platform/features/mcp/catalog-tool.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { ACT_ALONE_TOOLS, UNBLOCK_TOOLS } from './act-alone-tools.js';
 import { registerActToolExecutors } from './act-tools.js';
@@ -106,7 +107,10 @@ export interface AgentTool extends CatalogTool {
 // Every read runs for any caller: the operations System over HTTP, a person through a model.
 const TOOLS: Record<
   CrReadToolName | 'next_actions',
-  { description: string; run: (caller: ToolCaller, args: never) => Promise<unknown> }
+  {
+    description: string;
+    run: (caller: ToolCaller, args: never, viewer: Viewer) => Promise<unknown>;
+  }
 > = {
   whats_waiting: {
     description:

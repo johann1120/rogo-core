@@ -46,6 +46,7 @@ import {
 import { getLogger } from '../../../logger.js';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
 import { withRunContext } from '../../../run-context.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, type RecordedActor } from '../../../shared/core/domain/actor.js';
 import {
   AlreadyStartedError,
@@ -77,6 +78,8 @@ import { withGateSettings } from './gate-settings.js';
 import { intakeRecordOf, materialise } from './intake-result-writer.js';
 import { CrProjectionUnavailableError } from './read-cr-state-view.js';
 import { writeRequirements } from './requirements-writer.js';
+
+const ROGO = Viewer.rogo('a change request run reads what its steps need');
 
 export interface StartOptions {
   // Who starts it: recorded as `started_by`.
@@ -115,11 +118,15 @@ async function start(
 
   const by = actorId(options.by);
   // Admitted, it is claimed for `by`; a claim another start took rejects ALREADY_STARTED.
-  const admission = await getStartAdmission().admit(cr.id, {
-    by,
-    acknowledged: options.acknowledged === true,
-    exempt: options.exempt === true,
-  });
+  const admission = await getStartAdmission().admit(
+    cr.id,
+    {
+      by,
+      acknowledged: options.acknowledged === true,
+      exempt: options.exempt === true,
+    },
+    ROGO,
+  );
   if (!admission.admitted) {
     getLogger().info(
       { by, code: admission.code, reason: admission.reason, waitsFor: admission.waitsFor },

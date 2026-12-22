@@ -39,6 +39,7 @@ import {
 import { type Router as ExpressRouter, Router } from 'express';
 import { actorOf } from '../../platform/features/middleware/actor.js';
 import { validate } from '../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../platform/features/middleware/viewer.js';
 import { actorId } from '../../shared/core/domain/actor.js';
 import { HttpError } from '../../shared/features/_shared/httpErrors.js';
 import {
@@ -47,9 +48,7 @@ import {
   getDispatchService,
   PermissionRefusedError,
 } from '../core/DispatchService.js';
-
 import { getNextToRun } from '../core/ports/NextToRun.port.js';
-
 import { nextToRunOffers, withFindingOffers } from './next-actions/finding-subject.js';
 import { nextToRunWire } from './next-to-run-wire.js';
 import { permissionWire } from './permissions.js';
@@ -58,7 +57,9 @@ export const dispatchRouter: ExpressRouter = Router();
 
 dispatchRouter.get('/', validate({ query: dispatchQuerySchema }), async (req, res) => {
   const { customerId } = req.query as unknown as { customerId: string };
-  res.json({ data: withFindingOffers(await getDispatchService().report(customerId)) });
+  res.json({
+    data: withFindingOffers(await getDispatchService().report(customerId, viewerOf(res))),
+  });
 });
 
 dispatchRouter.get(
@@ -68,7 +69,7 @@ dispatchRouter.get(
     const { id } = req.params as { id: string };
     const { fresh } = req.query as unknown as { fresh: boolean };
     try {
-      res.json({ data: await getDispatchService().check(id, fresh) });
+      res.json({ data: await getDispatchService().check(id, fresh, viewerOf(res)) });
     } catch (error) {
       if (error instanceof DispatchNotFoundError)
         throw new HttpError(404, 'NOT_FOUND', error.message, undefined, { cause: error });
@@ -90,13 +91,13 @@ dispatchRouter.put(
     const body = req.body as DispatchSettingsBody;
     const service = getDispatchService();
     await service.setActs(body.customerId, body.acts, actorId(actorOf(req)));
-    res.json({ data: withFindingOffers(await service.report(body.customerId)) });
+    res.json({ data: withFindingOffers(await service.report(body.customerId, viewerOf(res))) });
   },
 );
 
 dispatchRouter.get('/permissions', validate({ query: dispatchQuerySchema }), async (req, res) => {
   const { customerId } = req.query as unknown as { customerId: string };
-  const permissions = await getDispatchService().permissionsInForce(customerId);
+  const permissions = await getDispatchService().permissionsInForce(customerId, viewerOf(res));
   res.json({ data: permissions.map((p) => permissionWire(p)) });
 });
 
@@ -106,7 +107,11 @@ dispatchRouter.post(
   async (req, res) => {
     const body = req.body as ReleaseUnmergedBody;
     try {
-      await getDispatchService().releaseUnmerged(body.customerId, body.changeRequestId);
+      await getDispatchService().releaseUnmerged(
+        body.customerId,
+        body.changeRequestId,
+        viewerOf(res),
+      );
     } catch (error) {
       if (error instanceof DispatchNotFoundError)
         throw new HttpError(404, 'NOT_FOUND', error.message, undefined, { cause: error });
@@ -126,11 +131,15 @@ dispatchRouter.post('/next-to-run', validate({ body: nextToRunBodySchema }), asy
   const body = req.body as NextToRunBody;
   // A person sending the act from the page approves it themselves (as `unblock_cr`'s route).
   const by = actorId(actorOf(req));
-  const result = await getNextToRun().run(body.customerId, {
-    mode: body.mode,
-    by,
-    ...(body.mode === 'act' && { approvedBy: by }),
-  });
+  const result = await getNextToRun().run(
+    body.customerId,
+    {
+      mode: body.mode,
+      by,
+      ...(body.mode === 'act' && { approvedBy: by }),
+    },
+    viewerOf(res),
+  );
   const wire = nextToRunWire(result);
   res.json({ data: body.mode === 'read' ? { ...wire, offers: nextToRunOffers(result) } : wire });
 });
@@ -143,7 +152,11 @@ dispatchRouter.post(
     try {
       // A permission changes what the report says: the service has its next read read again,
       // and the page told.
-      const { permission } = await getDispatchService().grant(body, actorId(actorOf(req)));
+      const { permission } = await getDispatchService().grant(
+        body,
+        actorId(actorOf(req)),
+        viewerOf(res),
+      );
       res.status(201).json({ data: permissionWire(permission) });
     } catch (error) {
       if (error instanceof PermissionRefusedError) {

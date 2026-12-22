@@ -5,7 +5,6 @@ import {
   mockupProposalSchema,
 } from '@rogo/api-schemas';
 import { describe, expect, it } from 'vitest';
-import type { SessionToolContext } from '../../../src/agent-execution/core/ports/session-tools.js';
 import {
   MOCKUP_GUIDE,
   mockupAuthoring,
@@ -17,6 +16,7 @@ import {
   WIREFRAME_GUIDE,
 } from '../../../src/work-tracking/core/target-chat/targets/form.js';
 import { workItemChatTools } from '../../../src/work-tracking/core/work-items/chat-target.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-000000000001';
 const BEFORE = '<section data-mockup="before">Old screen</section>';
@@ -211,18 +211,13 @@ describe('mockup_check', () => {
     });
     const tool = tools.find((candidate) => candidate.name === 'mockup_check');
     if (tool === undefined) throw new Error('missing mockup_check');
-    const ctx: SessionToolContext = {
-      callId: 'check',
-      emitEvent: () => {
-        throw new Error('a check must not emit');
-      },
-      awaitOwnerAnswer: () => Promise.reject(new Error('a check must not ask the owner')),
-    };
-    await expect(tool.handler(mockup(), ctx)).resolves.toEqual({ ok: true });
-    await expect(tool.handler(mockup(documentOf(BEFORE)), ctx)).resolves.toMatchObject({
+    await expect(tool.handler(mockup(), EVERYONE)).resolves.toEqual({ ok: true });
+    await expect(tool.handler(mockup(documentOf(BEFORE)), EVERYONE)).resolves.toMatchObject({
       ok: false,
       refusals: [expect.stringContaining('after')],
     });
-    await expect(tool.handler({ title: '', html: '' }, ctx)).resolves.toMatchObject({ ok: false });
+    await expect(tool.handler({ title: '', html: '' }, EVERYONE)).resolves.toMatchObject({
+      ok: false,
+    });
   });
 });

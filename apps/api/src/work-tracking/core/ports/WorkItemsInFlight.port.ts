@@ -16,6 +16,7 @@ import type {
   WorkItemKind,
   WorkItemStatus,
 } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 // What a draft waits on or was ended by, named for the screens: a change request it comes after,
 // or a work item its work item comes after that has no change request yet (stage 4, 7a).
@@ -68,17 +69,28 @@ export interface OpenTargets {
 
 export interface WorkItemsInFlight {
   // Independent of any CR Done window: open work whose live CRs all ended.
-  readyToClose(customerId: string): Promise<InFlightWorkItemHeader[]>;
+  readyToClose(customerId: string, viewer: Viewer): Promise<InFlightWorkItemHeader[]>;
   // The work items the Dashboard groups by; an unknown id is left out.
-  headers(customerId: string, workItemIds: string[]): Promise<InFlightWorkItemHeader[]>;
+  headers(
+    customerId: string,
+    workItemIds: string[],
+    viewer: Viewer,
+  ): Promise<InFlightWorkItemHeader[]>;
   // Each change request's work item, what it comes after, and whether its turn
   // has come. A change request with no work item is left out.
-  links(changeRequestIds: string[]): Promise<Map<string, ChangeRequestLinkInFlight>>;
+  links(
+    changeRequestIds: string[],
+    viewer: Viewer,
+  ): Promise<Map<string, ChangeRequestLinkInFlight>>;
   // Every open work item (To Do, In Progress) of the customer and the areas it
   // targets; with `doneSince`, also those marked Done since then.
-  openTargets(customerId: string, doneSince?: Date): Promise<OpenTargets[]>;
+  openTargets(customerId: string, viewer: Viewer, doneSince?: Date): Promise<OpenTargets[]>;
   // The change requests of a work item; of an Initiative, its Epics' (R26).
-  changeRequestsOf(customerId: string, workItemId: string): Promise<string[] | null>;
+  changeRequestsOf(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<string[] | null>;
 }
 
 let _impl: WorkItemsInFlight | undefined;

@@ -10,6 +10,7 @@ import { getAreaSynchronizationService } from '../../../src/product/core/areas/A
 import { getProductReadService } from '../../../src/product/core/subjects/ProductReadService.js';
 import { getProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from '../_setup.js';
 
 let h: TestHarness;
@@ -26,31 +27,36 @@ async function area(title: string, parentId: string | null = null) {
   return h.product.areas.create({ ...write(), productId, title, parentId });
 }
 async function item(areaIds: string[], title = 'Build payments') {
-  return getProductWorkService().createAndLink({
-    ...write(),
-    productId,
-    projectId,
-    areaIds,
-    by: { kind: 'person', sub: 'ada' },
-    draft: {
-      customerId,
-      clientId,
-      projectIds: [projectId],
-      title,
-      description: 'Details',
-      kind: 'request',
-      status: 'todo',
-      functionalAreas: [],
+  return getProductWorkService().createAndLink(
+    {
+      ...write(),
+      productId,
+      projectId,
+      areaIds,
+      by: { kind: 'person', sub: 'ada' },
+      draft: {
+        customerId,
+        clientId,
+        projectIds: [projectId],
+        title,
+        description: 'Details',
+        kind: 'request',
+        status: 'todo',
+        functionalAreas: [],
+      },
+      keepAttachmentIds: [],
     },
-    keepAttachmentIds: [],
-  });
+    EVERYONE,
+  );
 }
 async function tree() {
-  return productTreeSchema.parse(await getProductReadService().tree(customerId, productId));
+  return productTreeSchema.parse(
+    await getProductReadService().tree(customerId, productId, EVERYONE),
+  );
 }
 async function subject(kind: 'product' | 'area', id: string) {
   return productSubjectPageSchema.parse(
-    await getProductReadService().subject(customerId, kind, id),
+    await getProductReadService().subject(customerId, kind, id, EVERYONE),
   );
 }
 function cr(workItemId: string, number: number, merged = true): InFlightChangeRequestItem {
@@ -108,7 +114,7 @@ describe('Native nested product-area reads', () => {
       matchedAreaIds: expect.arrayContaining([deep.id, sibling.id]),
     });
     expect((await subject('area', root.id)).productWorkItems[0]?.match).toBe('direct');
-    const destinations = await getProductReadService().destinations(customerId);
+    const destinations = await getProductReadService().destinations(customerId, EVERYONE);
     expect(destinations).toContainEqual({
       kind: 'area',
       id: deep.id,
@@ -120,14 +126,17 @@ describe('Native nested product-area reads', () => {
       a = await item([]),
       b = await item([root.id]);
     const link = await h.product.links.getAreas(customerId, b.id);
-    await getProductWorkService().move({
-      ...write(),
-      workItemId: b.id,
-      productId,
-      projectId,
-      areaIds: [],
-      baseVersion: link?.version ?? 0,
-    });
+    await getProductWorkService().move(
+      {
+        ...write(),
+        workItemId: b.id,
+        productId,
+        projectId,
+        areaIds: [],
+        baseVersion: link?.version ?? 0,
+      },
+      EVERYONE,
+    );
     const read = await tree();
     expect(read.uncategorized.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual(
       [a.id, b.id].toSorted((a, b) => a.localeCompare(b)),
@@ -182,6 +191,7 @@ describe('Native nested product-area reads', () => {
         },
         { kind: 'person', sub: 'ada' },
         randomUUID(),
+        EVERYONE,
       );
     const read = await tree();
     expect(read.workCount).toBe(160);
@@ -189,11 +199,12 @@ describe('Native nested product-area reads', () => {
     expect(read.uncategorized).toHaveLength(105);
     expect(read.areas[0]?.workCount).toBe(55);
     expect(read.areas[0]?.activity.more).toBe(47);
-    const unstarted = await getProductReadService().unstarted(customerId, productId);
+    const unstarted = await getProductReadService().unstarted(customerId, EVERYONE, productId);
     expect(unstarted.data).toHaveLength(50);
     expect(unstarted.nextCursor).not.toBeNull();
     const next = await getProductReadService().unstarted(
       customerId,
+      EVERYONE,
       productId,
       unstarted.nextCursor ?? undefined,
     );
@@ -232,6 +243,7 @@ describe('Native nested product-area reads', () => {
       },
       { kind: 'person', sub: 'ada' },
       randomUUID(),
+      EVERYONE,
     );
     const stored = h.workItems.items.get(raw.id);
     if (stored === undefined) throw new Error('Missing work fixture');
@@ -240,13 +252,19 @@ describe('Native nested product-area reads', () => {
     if (ownedRow === undefined) throw new Error('Missing associated fixture');
     h.workItems.items.set(owned.id, { ...ownedRow, projectIds: [otherProjectId] });
     expect((await tree()).workItems.map((row) => row.id)).toEqual([owned.id]);
-    const other = await getProductReadService().tree(customerId, otherProductId);
+    const other = await getProductReadService().tree(customerId, otherProductId, EVERYONE);
     expect(other.workItems).toEqual([]);
     expect(
-      (await getProductReadService().unstarted(customerId, productId)).data.map((row) => row.id),
+      (await getProductReadService().unstarted(customerId, EVERYONE, productId)).data.map(
+        (row) => row.id,
+      ),
     ).toEqual([owned.id]);
-    expect((await getProductReadService().unstarted(customerId, otherProductId)).data).toEqual([]);
-    await expect(getProductReadService().tree(randomUUID(), productId)).rejects.toMatchObject({
+    expect(
+      (await getProductReadService().unstarted(customerId, EVERYONE, otherProductId)).data,
+    ).toEqual([]);
+    await expect(
+      getProductReadService().tree(randomUUID(), productId, EVERYONE),
+    ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
     const foreign = await h.product.areas.create({
@@ -256,7 +274,7 @@ describe('Native nested product-area reads', () => {
       title: 'Foreign',
     });
     await expect(
-      getProductReadService().subject(customerId, 'area', foreign.id),
+      getProductReadService().subject(customerId, 'area', foreign.id, EVERYONE),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
   it('uses the same unique work selection for search, activity and merged-only shipped rows', async () => {

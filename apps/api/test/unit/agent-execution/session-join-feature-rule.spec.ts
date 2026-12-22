@@ -29,12 +29,20 @@ describe("the join authorizer on a feature's key", () => {
     const authorize = createTicketJoinAuthorizer();
 
     expect(
-      await authorize({ ticketId: featureSessionKey('cr-intake', 'open-1'), user: USER }),
+      await authorize({
+        ticketId: featureSessionKey('cr-intake', 'open-1'),
+        user: USER,
+        moment: 'join',
+      }),
     ).toEqual({
       ok: true,
     });
     expect(
-      await authorize({ ticketId: featureSessionKey('cr-intake', 'done-1'), user: USER }),
+      await authorize({
+        ticketId: featureSessionKey('cr-intake', 'done-1'),
+        user: USER,
+        moment: 'join',
+      }),
     ).toEqual({
       ok: false,
       reason: 'closed',
@@ -48,7 +56,9 @@ describe("the join authorizer on a feature's key", () => {
   it('refuses a key whose feature registered no rule', async () => {
     const authorize = createTicketJoinAuthorizer();
 
-    expect(await authorize({ ticketId: featureSessionKey('nobody', 'x'), user: USER })).toEqual({
+    expect(
+      await authorize({ ticketId: featureSessionKey('nobody', 'x'), user: USER, moment: 'join' }),
+    ).toEqual({
       ok: false,
       reason: 'unknown session',
     });
@@ -63,7 +73,11 @@ describe("the join authorizer on a feature's key", () => {
     const authorize = createTicketJoinAuthorizer();
 
     expect(
-      await authorize({ ticketId: featureSessionKey('cr-intake', 'open-1'), user: undefined }),
+      await authorize({
+        ticketId: featureSessionKey('cr-intake', 'open-1'),
+        user: undefined,
+        moment: 'join',
+      }),
     ).toEqual({ ok: false, reason: 'unauthorized' });
     expect(asked).toBe(false);
   });

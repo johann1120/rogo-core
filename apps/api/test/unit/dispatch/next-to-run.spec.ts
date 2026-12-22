@@ -35,6 +35,7 @@ import {
   sha,
   stored,
 } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const BY = 'system:dispatcher';
 
@@ -351,10 +352,10 @@ describe('NextToRunService — read and act on one path, the history, the lock',
   });
 
   it('read and act name the same action; the act sends it once, claimed and settled', async () => {
-    const read = await service().run(CUSTOMER, { mode: 'read', by: BY });
+    const read = await service().run(CUSTOMER, { mode: 'read', by: BY }, EVERYONE);
     expect(read.chosen).toBe(crId(17));
     expect(control.redos).toEqual([]);
-    const act = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const act = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(act.chosen).toBe(read.chosen);
     expect(act.candidates.find((c) => c.changeRequestId === crId(17))?.action).toEqual(
       read.candidates.find((c) => c.changeRequestId === crId(17))?.action,
@@ -378,8 +379,8 @@ describe('NextToRunService — read and act on one path, the history, the lock',
   });
 
   it('never redoes the same landed head twice: the second pass escalates', async () => {
-    await service().run(CUSTOMER, { mode: 'act', by: BY });
-    const again = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
+    const again = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(control.redos).toHaveLength(1);
     expect(again.acted).toBeNull();
     expect(again.candidates.find((c) => c.changeRequestId === crId(17))?.action.kind).toBe(
@@ -390,19 +391,19 @@ describe('NextToRunService — read and act on one path, the history, the lock',
   it('does not repeat an act that did not move it: the same hold came back', async () => {
     facts = dispatchFacts({ changeRequests: [dcr(20, { declared: ['payments'] })] });
     store = new FakeDispatchStore(() => NOW);
-    const first = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const first = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(first.acted).toMatchObject({ action: 'start', outcome: 'done' });
     // The facts did not move: the draft is still held, with the same hold.
-    const second = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const second = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(starts).toEqual([crId(20)]);
     expect((await history.of(crId(20))).find((e) => e.claimKey !== null)?.next).toBe('same');
     expect(second.candidates[0]?.action).toMatchObject({ kind: 'escalate' });
   });
 
   it('notes an act whose change request is no longer held as moved', async () => {
-    await service().run(CUSTOMER, { mode: 'act', by: BY });
+    await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     facts = dispatchFacts({ changeRequests: [] });
-    await service().run(CUSTOMER, { mode: 'act', by: BY });
+    await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect((await history.of(crId(17))).find((e) => e.claimKey !== null)?.next).toBe('moved');
   });
 
@@ -410,20 +411,22 @@ describe('NextToRunService — read and act on one path, the history, the lock',
     facts = dispatchFacts({ changeRequests: [dcr(20, { declared: ['payments'] })] });
     store = new FakeDispatchStore(() => NOW);
     refuseStart = true;
-    expect((await service().run(CUSTOMER, { mode: 'act', by: BY })).acted).toMatchObject({
+    expect((await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE)).acted).toMatchObject({
       outcome: 'refused',
     });
     refuseStart = false;
-    const again = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const again = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(again.acted).toMatchObject({ action: 'start', outcome: 'done' });
   });
 
   it('sends nothing while the switch is off or another evaluation holds the lock', async () => {
     held = 'switched_off';
-    expect((await service().run(CUSTOMER, { mode: 'act', by: BY })).heldBy).toBe('switched_off');
+    expect((await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE)).heldBy).toBe(
+      'switched_off',
+    );
     held = null;
     lockFree = false;
-    const busy = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const busy = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(busy.heldBy).toBe('lock_busy');
     expect(busy.chosen).toBe(crId(17));
     expect(control.redos).toEqual([]);
@@ -432,14 +435,17 @@ describe('NextToRunService — read and act on one path, the history, the lock',
   it('acts through its already-locked entry point under a pass’s lock', async () => {
     lockFree = false;
     const svc = service();
-    const result = await svc.runLocked(CUSTOMER, { mode: 'act', by: BY }, { facts, held: null });
+    const result = await svc.runLocked(CUSTOMER, { mode: 'act', by: BY }, EVERYONE, {
+      facts,
+      held: null,
+    });
     expect(result.acted).toMatchObject({ action: 'redo', outcome: 'done' });
   });
 
   it('suggests, never sends, the redo of a root whose code is committed', async () => {
     const committed = root({ station: 'build', changed: { payments: 4 } });
     facts = factsWith(committed, [judged(committed, 'affects')]);
-    const result = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const result = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(result.acted).toBeNull();
     expect(control.redos).toEqual([]);
     expect(result.summary).toContain('a person approves');
@@ -449,14 +455,18 @@ describe('NextToRunService — read and act on one path, the history, the lock',
   it('sends a committed root’s redo only with a person’s approval (2.5)', async () => {
     const committed = root({ station: 'build', changed: { payments: 4 } });
     facts = factsWith(committed, [judged(committed, 'affects')]);
-    const read = await service().run(CUSTOMER, { mode: 'read', by: BY });
+    const read = await service().run(CUSTOMER, { mode: 'read', by: BY }, EVERYONE);
     expect(read.chosen).toBeNull();
     expect(read.awaitingApproval).toBe(crId(17));
-    const approved = await service().run(CUSTOMER, {
-      mode: 'act',
-      by: 'auth0|ada',
-      approvedBy: 'auth0|ada',
-    });
+    const approved = await service().run(
+      CUSTOMER,
+      {
+        mode: 'act',
+        by: 'auth0|ada',
+        approvedBy: 'auth0|ada',
+      },
+      EVERYONE,
+    );
     expect(approved.acted).toMatchObject({ action: 'redo', outcome: 'done' });
     expect(control.redos).toEqual([
       { changeRequestId: crId(17), step: 'detailed_design', by: 'auth0|ada', note: null },
@@ -478,15 +488,15 @@ describe('NextToRunService — read and act on one path, the history, the lock',
         by: BY,
       });
     }
-    const result = await service().run(CUSTOMER, { mode: 'act', by: BY });
+    const result = await service().run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     expect(result.acted).toBeNull();
     expect(result.candidates[0]?.why).toContain('maxRedosPerChangeRequest');
   });
 
   it('two callers at once send one act: the history claim decides', async () => {
     const [a, b] = await Promise.all([
-      service().runLocked(CUSTOMER, { mode: 'act', by: BY }),
-      service().runLocked(CUSTOMER, { mode: 'act', by: 'auth0|ada' }),
+      service().runLocked(CUSTOMER, { mode: 'act', by: BY }, EVERYONE),
+      service().runLocked(CUSTOMER, { mode: 'act', by: 'auth0|ada' }, EVERYONE),
     ]);
     expect(control.redos).toHaveLength(1);
     expect([a.acted, b.acted].filter((x) => x !== null)).toHaveLength(1);
@@ -516,8 +526,8 @@ describe('NextToRunService — read and act on one path, the history, the lock',
       now: () => NOW,
       log,
     });
-    await svc.run(CUSTOMER, { mode: 'act', by: BY });
-    await svc.run(CUSTOMER, { mode: 'act', by: BY });
+    await svc.run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
+    await svc.run(CUSTOMER, { mode: 'act', by: BY }, EVERYONE);
     const notActed = lines.filter(([m]) => m === 'dispatch.not_acted');
     // CR-17 (approval needed) and CR-16 (follows it): each once, not again on the second pass.
     expect(notActed).toHaveLength(2);

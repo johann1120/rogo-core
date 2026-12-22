@@ -52,7 +52,7 @@ import {
 } from '../_helpers/cr-state-controls.js';
 import { placeFixtureAttempts } from '../_helpers/projected-cr-fixture.js';
 import { finishStepsBefore } from '../_helpers/redo.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -745,8 +745,8 @@ describe('the agent interface’s gated ticket, gate and control tools', () => {
       if (executor === undefined) throw new Error('no executor');
       const execution = { request: stored, executionId: 'exec-1', approvedBy: 'ada@example.com' };
 
-      expect(await executor.run(execution)).toMatchObject({ status: 'done' });
-      expect(await executor.run(execution)).toMatchObject({ status: 'reused' });
+      expect(await executor.run(execution, EVERYONE)).toMatchObject({ status: 'done' });
+      expect(await executor.run(execution, EVERYONE)).toMatchObject({ status: 'reused' });
       expect(verdicts()).toHaveLength(1);
       expect(await executor.effectOf(execution)).toMatchObject({ status: 'done' });
       expect(await executor.effectOf({ ...execution, executionId: 'exec-2' })).toEqual({

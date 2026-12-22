@@ -7,6 +7,7 @@
 
 import { crLogger, getLogger } from '../../logger.js';
 import { getRepositoryService } from '../../organization/core/ports/RepositoryService.port.js';
+import type { Viewer } from '../../shared/core/domain/access-scope.js';
 import { actorId, type RecordedActor } from '../../shared/core/domain/actor.js';
 import type { ChangeRequest } from '../../shared/core/domain/types/change-request.js';
 import { getWorkflowEngine } from '../../shared/core/ports/WorkflowEngine.port.js';
@@ -142,10 +143,11 @@ export async function deleteChangeRequest(id: string, by: RecordedActor): Promis
 export async function restartStrandedCr(
   id: string,
   by: RecordedActor,
+  viewer: Viewer,
 ): Promise<{ workflowId: string; correlationId: string }> {
   await resetStrandedChangeRequest(id, actorId(by));
   crLogger(id).info({ by: actorId(by) }, 'cr.restarted_from_old_version');
-  return startCr(id, { by, anyway: false });
+  return startCr(id, { by, anyway: false }, viewer);
 }
 
 // The page's Restart (`POST /:id/restart`): Redo from the first step. A change request with no
@@ -157,10 +159,11 @@ export async function restartStrandedCr(
 export async function restartCr(
   id: string,
   by: RecordedActor,
+  viewer: Viewer,
   options: { expectedRunId?: string } = {},
 ): Promise<{ workflowId: string }> {
   if ((await getCrStateReader().read(id)) === null) {
-    const { workflowId } = await restartStrandedCr(id, by);
+    const { workflowId } = await restartStrandedCr(id, by, viewer);
     return { workflowId };
   }
   const refuse = (says: string) => new RestartStrandedRefusedError(id, says, 'none');
@@ -212,13 +215,14 @@ async function currentRunOf(id: string): Promise<string | null> {
 export async function startCr(
   id: string,
   options: { by: RecordedActor; anyway: boolean },
+  viewer: Viewer,
 ): Promise<{ workflowId: string; correlationId: string }> {
   const { by, anyway } = options;
   const cr = await getChangeRequestService().findById(id);
   if (!cr) throw notFound('ChangeRequest', id);
-  const owners = await getWorkItemChangeRequests().workItemsOf([id]);
+  const owners = await getWorkItemChangeRequests().workItemsOf([id], viewer);
   const linked = owners.has(id);
   return linked
-    ? getWorkItemChangeRequests().startLinked(id, { by, anyway })
+    ? getWorkItemChangeRequests().startLinked(id, { by, anyway }, viewer)
     : startChangeRequest(id, { by, acknowledged: anyway });
 }

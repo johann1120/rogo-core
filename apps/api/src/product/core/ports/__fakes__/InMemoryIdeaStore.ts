@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { assertAreaParent } from '../../areas/hierarchy.js';
 import type { Area, Feature, Idea } from '../../domain/types.js';
 import { readableProjects } from '../../idea-scope.js';
@@ -30,8 +31,8 @@ export class InMemoryIdeaStore implements IIdeaStore {
     const row = this.memory.state.ideas.get(id);
     return Promise.resolve(row?.customerId === customerId ? structuredClone(row) : null);
   }
-  async list(customerId: string, filter: IdeaFilter = {}): Promise<Idea[]> {
-    const projectIds = await readableProjects(customerId);
+  async list(customerId: string, viewer: Viewer, filter: IdeaFilter = {}): Promise<Idea[]> {
+    const projectIds = await readableProjects(customerId, viewer);
     return structuredClone(
       [...this.memory.state.ideas.values()]
         .filter(

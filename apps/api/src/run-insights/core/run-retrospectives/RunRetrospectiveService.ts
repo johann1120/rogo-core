@@ -13,6 +13,7 @@ import type { Logger } from 'pino';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { sessionCostOf } from '../../../models/core/domain/session-cost.js';
 import { usageSummaryOf } from '../../../models/core/domain/usage-summary.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Analysis } from '../run-analysis/domain/analysis.js';
 import type { Asker } from '../run-analysis/domain/asker.js';
 import type { Finding } from '../run-analysis/domain/finding.js';
@@ -40,6 +41,8 @@ import type {
   RetrospectiveTypeRegistry,
   RunRetrospectiveType,
 } from './types/type.js';
+
+const ROGO = Viewer.rogo('run insights read the runs they analyse');
 
 export const RETROSPECTIVES_SERVICE = 'run-retrospectives';
 
@@ -833,7 +836,7 @@ export class RunRetrospectiveService {
   private async crNumbersOf(ids: readonly string[]): Promise<Map<string, number>> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();
-    const summaries = await this.deps.crs.summaries(unique);
+    const summaries = await this.deps.crs.summaries(unique, ROGO);
     return new Map(summaries.map((s) => [s.id, s.number]));
   }
 
@@ -891,7 +894,7 @@ export class RunRetrospectiveService {
   private async crOrThrow(
     changeRequestId: string,
   ): Promise<{ status: string; repositoryId: string; customerId: string | null }> {
-    const [summary] = await this.deps.crs.summaries([changeRequestId]);
+    const [summary] = await this.deps.crs.summaries([changeRequestId], ROGO);
     if (summary === undefined) {
       throw new RetrospectiveRefusedError('NOT_FOUND', `no change request ${changeRequestId}`);
     }

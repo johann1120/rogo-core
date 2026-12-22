@@ -7,7 +7,7 @@ import {
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
 import { refusalOf } from '../../../platform/features/mcp/stateless-server.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getProductReadService } from '../../core/subjects/ProductReadService.js';
@@ -23,7 +23,10 @@ import { siteActs } from './site-acts.js';
 const read = { effect: 'read' as const, card: false, callers: 'any' as const };
 function readTool<S extends ZodObject>(
   name: string,
-  entry: { description: string; run: (caller: ToolCaller, args: z.infer<S>) => Promise<unknown> },
+  entry: {
+    description: string;
+    run: (caller: ToolCaller, args: z.infer<S>, viewer: Viewer) => Promise<unknown>;
+  },
   schema: S,
 ) {
   return catalogTool(name, read, entry, schema);
@@ -34,7 +37,8 @@ function reads(): CatalogTool[] {
       'product_tree',
       {
         description: 'The nested product area tree, ideas, unique work and delivery activity.',
-        run: (_caller, args) => getProductReadService().tree(args.customerId, args.productId),
+        run: (_caller, args, viewer: Viewer) =>
+          getProductReadService().tree(args.customerId, args.productId, viewer),
       },
       inputs.product_tree,
     ),
@@ -43,8 +47,8 @@ function reads(): CatalogTool[] {
       {
         description:
           'Existing product areas with stable ids, full paths and descriptions for a work draft. Suggest only these ids with short reasons; the person confirms the selection before creating or editing work.',
-        run: (_caller, args) =>
-          getProductReadService().workAreaOptions(args.customerId, args.productId),
+        run: (_caller, args, viewer: Viewer) =>
+          getProductReadService().workAreaOptions(args.customerId, args.productId, viewer),
       },
       inputs.product_work_area_options,
     ),
@@ -52,8 +56,8 @@ function reads(): CatalogTool[] {
       'explain_area',
       {
         description: 'Read an area, its content, descendant work and delivery.',
-        run: (_caller, args) =>
-          getProductReadService().subject(args.customerId, 'area', args.areaId),
+        run: (_caller, args, viewer: Viewer) =>
+          getProductReadService().subject(args.customerId, 'area', args.areaId, viewer),
       },
       inputs.explain_area,
     ),
@@ -61,8 +65,8 @@ function reads(): CatalogTool[] {
       'explain_idea',
       {
         description: 'Read an idea and all its captured context.',
-        run: (_caller, args) =>
-          getProductReadService().subject(args.customerId, 'idea', args.ideaId),
+        run: (_caller, args, viewer: Viewer) =>
+          getProductReadService().subject(args.customerId, 'idea', args.ideaId, viewer),
       },
       inputs.explain_idea,
     ),
@@ -71,9 +75,9 @@ function reads(): CatalogTool[] {
       {
         description:
           'Read a product, project, area or idea and its description, history, notes and files.',
-        run: (_caller, args) => {
+        run: (_caller, args, viewer: Viewer) => {
           const ref = refOf(args);
-          return getProductReadService().subject(args.customerId, ref.kind, ref.id);
+          return getProductReadService().subject(args.customerId, ref.kind, ref.id, viewer);
         },
       },
       inputs.subject_read,
@@ -83,12 +87,17 @@ function reads(): CatalogTool[] {
       {
         description:
           'Find subjects by title, notes, documents or linked work reference, scoped to the customer.',
-        run: async (_caller, args) => {
-          const rows = await getProductReadService().destinations(args.customerId);
+        run: async (_caller, args, viewer: Viewer) => {
+          const rows = await getProductReadService().destinations(args.customerId, viewer);
           const found = [];
           const query = args.query.toLocaleLowerCase();
           for (const row of rows) {
-            const page = await getProductReadService().subject(args.customerId, row.kind, row.id);
+            const page = await getProductReadService().subject(
+              args.customerId,
+              row.kind,
+              row.id,
+              viewer,
+            );
             if (args.productId !== undefined && page.subject.productId !== args.productId) continue;
             const text = [
               row.label,
@@ -114,7 +123,8 @@ function reads(): CatalogTool[] {
       {
         description:
           "The repository's product and execution project, nested product area ids/paths/descriptions/open work, participating repositories, enforced mapping depth, published mappings and code-map revisions. Use this context for a version 2 plan's Product area definitions and each work item's Product areas links; repository functional areas are separate.",
-        run: (_caller, args) => getPlanFilingService().context(args.customerId, args.repositoryId),
+        run: (_caller, args, viewer: Viewer) =>
+          getPlanFilingService().context(args.customerId, args.repositoryId, viewer),
       },
       inputs.plan_context,
     ),
@@ -123,7 +133,7 @@ function reads(): CatalogTool[] {
       {
         description:
           'Check the whole text/path of a Rogo format: 2 plan: independent Product area definitions, standalone Work item sections with complete Product areas sets, and a grid with one row per phase. Rules validate scope, hierarchy, kind, criteria and dependencies; the model judges area reuse and work cohesion/deliverability. Multiple product area links never demand splitting by themselves. A clean stored check with fit.status: checked can be filed by plan_file. The fit judge is a model call; identical text and context reuse the kept check. Checks and context have versioned digests; old checks remain history.',
-        run: (_caller, args) => getPlanFilingService().check(args),
+        run: (_caller, args, viewer: Viewer) => getPlanFilingService().check(args, viewer),
       },
       inputs.plan_grid_check,
     ),
@@ -139,8 +149,8 @@ function reads(): CatalogTool[] {
     ),
   ];
 }
-async function ideaCaptureDestinations(customerId: string) {
-  const products = await getOrgDirectory().products(customerId, currentPlaces());
+async function ideaCaptureDestinations(customerId: string, viewer: Viewer) {
+  const products = await getOrgDirectory().products(customerId, viewer.restrictedTo());
   return products.flatMap((product) =>
     product.projects.map((project) => ({
       label: `Idea in ${product.name} / ${project.name}`,
@@ -150,8 +160,8 @@ async function ideaCaptureDestinations(customerId: string) {
     })),
   );
 }
-async function noteCaptureDestinations(customerId: string) {
-  const rows = await getProductReadService().destinations(customerId);
+async function noteCaptureDestinations(customerId: string, viewer: Viewer) {
+  const rows = await getProductReadService().destinations(customerId, viewer);
   return rows.map((row) => ({
     label: `Note on ${row.label}`,
     args: { customerId, ...argsOf(row) },

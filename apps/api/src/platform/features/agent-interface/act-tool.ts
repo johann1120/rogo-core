@@ -60,6 +60,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { NeedsApprovalResult } from '@rogo/api-schemas';
 import type { ZodObject, z } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext, ActionVia } from '../../../shared/core/domain/action-audit.js';
 import {
   actorFromId,
@@ -137,10 +138,10 @@ export interface ActToolDefinition<Name extends string, PolicyFacts, S extends Z
   name: Name;
   description: string;
   input: S;
-  preflight?(caller: ToolCaller, args: z.infer<S>): Promise<void>;
-  gather(caller: ToolCaller, args: z.infer<S>): Promise<Gathered<PolicyFacts>>;
+  preflight?(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<void>;
+  gather(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<Gathered<PolicyFacts>>;
   admit?(args: z.infer<S>, gathered: Gathered<PolicyFacts>): void;
-  act(args: z.infer<S>, context: ActContext<PolicyFacts>): Promise<ActOutcome>;
+  act(args: z.infer<S>, context: ActContext<PolicyFacts>, viewer: Viewer): Promise<ActOutcome>;
   effectOf?(args: z.infer<S>, execution: ApprovalExecution): Promise<ApprovalEffect>;
   describe(args: z.infer<S>, facts: Record<string, unknown>): string;
   aloneExecutionId?(args: z.infer<S>, gathered: Gathered<PolicyFacts>): string;
@@ -164,13 +165,14 @@ export interface ActTool<Name extends string, PolicyFacts, Extra> {
   readonly description: string;
   readonly input: ZodObject;
   // The tool as the MCP table runs it (args already parsed by `input`).
-  run(system: SystemActor, args: never): Promise<ActAnswer<Extra>>;
+  run(system: SystemActor, args: never, viewer: Viewer): Promise<ActAnswer<Extra>>;
   // Its approval executor; one object per tool, so registering twice is a no-op.
   readonly executor: ApprovalExecutor;
   // The decision alone, for a caller that wants to know without acting.
   decide(
     caller: ToolCaller,
     args: never,
+    viewer: Viewer,
   ): Promise<{ verdict: PolicyVerdict; gathered: Gathered<PolicyFacts> }>;
   // The tool as the toolset catalog holds it (_plans/mvp-rework/11-rogo-toolsets.md, R3, A2): the
   // policy's word and the request after the same preflight `run` makes. Conversations use the
@@ -222,8 +224,8 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
   type Args = z.infer<S> & ActArgs;
   const { name } = definition;
 
-  const decide = async (caller: ToolCaller, args: Args) => {
-    const gathered = await definition.gather(caller, args);
+  const decide = async (caller: ToolCaller, args: Args, viewer: Viewer) => {
+    const gathered = await definition.gather(caller, args, viewer);
     definition.admit?.(args, gathered);
     return { verdict: bound.policyOf(name, gathered.policyFacts), gathered };
   };
@@ -233,8 +235,9 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     system: SystemActor,
     args: Args,
     last: boolean,
+    viewer: Viewer,
   ): Promise<ActAnswer<Extra> | 'again'> => {
-    const { verdict, gathered } = await decide(system, args);
+    const { verdict, gathered } = await decide(system, args, viewer);
     const requestedBy = actorId(system);
     if (verdict.decision === 'approval') {
       const { result } = await getApprovalService().request({
@@ -257,7 +260,11 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
       requestId: null,
       executionId,
     };
-    const outcome = await definition.act(args, { by: system, audit, executionId, gathered });
+    const outcome = await definition.act(
+      args,
+      { by: system, audit, executionId, gathered },
+      viewer,
+    );
     if (outcome.again === true && !last) return 'again';
     auditAct(name, gathered.subject, audit, outcome);
     return {
@@ -271,11 +278,15 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     };
   };
 
-  const run = async (system: SystemActor, args: Args): Promise<ActAnswer<Extra>> => {
-    await definition.preflight?.(system, args);
-    const first = await attempt(system, args, false);
+  const run = async (
+    system: SystemActor,
+    args: Args,
+    viewer: Viewer,
+  ): Promise<ActAnswer<Extra>> => {
+    await definition.preflight?.(system, args, viewer);
+    const first = await attempt(system, args, false, viewer);
     if (first !== 'again') return first;
-    const second = await attempt(system, args, true);
+    const second = await attempt(system, args, true, viewer);
     if (second === 'again') throw new Error('unreachable: the last attempt decides');
     return second;
   };
@@ -286,11 +297,11 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
       personOnly: async (_caller: ToolCaller, raw: unknown) =>
         definition.personOnly?.(definition.input.parse(raw ?? {})) ?? false,
     }),
-    perform: async (by, raw) => {
+    perform: async (by, raw, viewer: Viewer) => {
       if (hasFullAskAccess(by) && !(await catalog.personOnly?.(by, raw))) {
         const args = definition.input.parse(raw ?? {}) as Args;
-        await definition.preflight?.(by, args);
-        const { gathered } = await decide(by, args);
+        await definition.preflight?.(by, args, viewer);
+        const { gathered } = await decide(by, args, viewer);
         const executionId = randomUUID();
         const via = viaOf(by);
         const audit: ActionAuditContext = {
@@ -304,7 +315,7 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
           executionId,
           ...(via !== null && { via }),
         };
-        const outcome = await definition.act(args, { by, audit, executionId, gathered });
+        const outcome = await definition.act(args, { by, audit, executionId, gathered }, viewer);
         auditAct(name, gathered.subject, audit, outcome);
         return {
           status: outcome.status,
@@ -323,8 +334,8 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
           'Only a person in their own editor performs an act.',
         );
       }
-      const filed = await catalog.request(by, raw);
-      const { request } = await getApprovalService().approve(filed.requestId, by.sub);
+      const filed = await catalog.request(by, raw, viewer);
+      const { request } = await getApprovalService().approve(filed.requestId, by.sub, viewer);
       return {
         status: request.status,
         decision: 'approval',
@@ -334,14 +345,14 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
         result: request.result,
       };
     },
-    decide: async (caller, raw) => {
-      const { verdict } = await decide(caller, definition.input.parse(raw ?? {}) as Args);
+    decide: async (caller, raw, viewer: Viewer) => {
+      const { verdict } = await decide(caller, definition.input.parse(raw ?? {}) as Args, viewer);
       return verdict;
     },
-    request: async (by, raw): Promise<CatalogActRequested> => {
+    request: async (by, raw, viewer: Viewer): Promise<CatalogActRequested> => {
       const args = definition.input.parse(raw ?? {}) as Args;
-      await definition.preflight?.(by, args);
-      const { verdict, gathered } = await decide(by, args);
+      await definition.preflight?.(by, args, viewer);
+      const { verdict, gathered } = await decide(by, args, viewer);
       const via = viaOf(by);
       const { result, request, created } = await getApprovalService().request({
         subject: gathered.subject,
@@ -365,9 +376,13 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
   };
 
   // Gathers again at approve; a refusal the interface classifies is the request's failure.
-  const regather = async (by: ToolCaller, args: Args): Promise<Gathered<PolicyFacts>> => {
+  const regather = async (
+    by: ToolCaller,
+    args: Args,
+    viewer: Viewer,
+  ): Promise<Gathered<PolicyFacts>> => {
     try {
-      return await definition.gather(by, args);
+      return await definition.gather(by, args, viewer);
     } catch (error) {
       const refused = bound.gatherRefusalOf?.(error) ?? null;
       if (refused === null) throw error;
@@ -383,7 +398,7 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
       const parsed = definition.input.safeParse(request.args);
       return parsed.success ? definition.describe(parsed.data, request.facts) : name;
     },
-    run: async (execution) => {
+    run: async (execution, viewer: Viewer) => {
       const args = argsOf(execution);
       const by = requesterOf(execution.request);
       if (by === null) {
@@ -391,7 +406,7 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
           `The request was filed by ${execution.request.requestedBy}, neither a System nor a person through a model; nothing was done.`,
         );
       }
-      const gathered = await regather(by, args);
+      const gathered = await regather(by, args, viewer);
       assertFactsUnchanged(execution.request.facts, gathered.facts);
       const audit: ActionAuditContext = {
         tool: name,
@@ -403,12 +418,16 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
         executionId: execution.executionId,
         ...(execution.request.via !== null && { via: execution.request.via }),
       };
-      const outcome = await definition.act(args, {
-        by,
-        audit,
-        executionId: execution.executionId,
-        gathered,
-      });
+      const outcome = await definition.act(
+        args,
+        {
+          by,
+          audit,
+          executionId: execution.executionId,
+          gathered,
+        },
+        viewer,
+      );
       auditAct(name, gathered.subject, audit, outcome);
       if (outcome.status === 'refused' || outcome.status === 'failed') {
         throw new ApprovalExecutionError(outcome.says, undefined, outcome.refusal);
@@ -425,9 +444,9 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     name,
     description: definition.description,
     input: definition.input,
-    run: (system, args) => run(system, args),
+    run: (system, args, viewer: Viewer) => run(system, args, viewer),
     executor,
-    decide: (caller, args) => decide(caller, args),
+    decide: (caller, args, viewer: Viewer) => decide(caller, args, viewer),
     catalog,
   };
 }

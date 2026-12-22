@@ -337,7 +337,11 @@ describe('a conversation about runs', () => {
 
     const bob: Asker = { kind: 'person', sub: 'auth0|bob', customerId: CUSTOMER };
     expect(
-      await authorize({ ticketId: conversation.sessionKey, user: { sub: 'auth0|bob' } }),
+      await authorize({
+        ticketId: conversation.sessionKey,
+        user: { sub: 'auth0|bob' },
+        moment: 'join',
+      }),
     ).toEqual({ ok: true });
     const asked = await conversations.tell(conversation.id, 'Who reviewed it?', bob);
     expect(session.sentUserMessages).toEqual(['Who reviewed it?']);
@@ -347,7 +351,11 @@ describe('a conversation about runs', () => {
 
     await conversations.close(conversation.id);
     expect(
-      await authorize({ ticketId: conversation.sessionKey, user: { sub: 'auth0|bob' } }),
+      await authorize({
+        ticketId: conversation.sessionKey,
+        user: { sub: 'auth0|bob' },
+        moment: 'join',
+      }),
     ).toEqual({ ok: false, reason: 'the conversation is closed' });
     resetSessionJoinRules();
   });
@@ -482,7 +490,11 @@ describe('a conversation through the session relay', () => {
     runner.setScript([sessionEvent.started('prov-1')]);
     const conversation = await conversations.open({ records: [recordRef(recordId)] }, person);
     expect(
-      await authorize({ ticketId: conversation.sessionKey, user: { sub: 'auth0|ada' } }),
+      await authorize({
+        ticketId: conversation.sessionKey,
+        user: { sub: 'auth0|ada' },
+        moment: 'join',
+      }),
     ).toEqual({ ok: true });
     const session = runner.lastSession;
     if (session === undefined) throw new Error('no session opened');
@@ -505,7 +517,11 @@ describe('a conversation through the session relay', () => {
 
     await conversations.close(conversation.id);
     expect(
-      await authorize({ ticketId: conversation.sessionKey, user: { sub: 'auth0|ada' } }),
+      await authorize({
+        ticketId: conversation.sessionKey,
+        user: { sub: 'auth0|ada' },
+        moment: 'join',
+      }),
     ).toEqual({
       ok: false,
       reason: 'the conversation is closed',

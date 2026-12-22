@@ -15,6 +15,7 @@ import { crAskStart } from '../../../src/change-requests/core/assist-starts/cr.j
 import { intakeAskStart } from '../../../src/change-requests/core/assist-starts/intake.js';
 import { workItemAskStart } from '../../../src/work-tracking/core/assist-starts/work-item.js';
 import { RecordingSessionHost } from '../../_helpers/cr-intake-harness.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = 'customer-a';
 const REPO = 'repo-a';
@@ -104,14 +105,14 @@ describe('Every Ask gets the customer’s code', () => {
     it(`${kind}: appends all customer repositories and live worktrees after its own needs`, async () => {
       const { service, seen } = setup();
       const own = kind === 'ask' ? [] : [{ repositoryId: REPO }];
-      expect(await service.workspaceOf(view(kind))).toEqual([...own, ...CUSTOMER_CODE]);
+      expect(await service.workspaceOf(view(kind), EVERYONE)).toEqual([...own, ...CUSTOMER_CODE]);
       expect(seen).toEqual([CUSTOMER]);
     });
   }
 
   it('CR without a live worktree retains feature, target and default branches when target differs from default', async () => {
     const { service } = setup();
-    expect(await service.workspaceOf(view('cr'))).toEqual([
+    expect(await service.workspaceOf(view('cr'), EVERYONE)).toEqual([
       {
         repositoryId: REPO,
         checkoutKey: 'feature',
@@ -125,7 +126,7 @@ describe('Every Ask gets the customer’s code', () => {
 
   it('CR with a live worktree names it and the target, then the customer’s base and all live worktrees', async () => {
     const { service } = setup('/src/repo-worktrees/cr-18');
-    expect(await service.workspaceOf(view('cr'))).toEqual([
+    expect(await service.workspaceOf(view('cr'), EVERYONE)).toEqual([
       {
         kind: 'folder',
         repositoryId: REPO,
@@ -139,7 +140,7 @@ describe('Every Ask gets the customer’s code', () => {
 
   it('a draft without a feature branch retains its target and the customer’s default branch', async () => {
     const { service } = setup(null, null);
-    expect(await service.workspaceOf(view('cr'))).toEqual([
+    expect(await service.workspaceOf(view('cr'), EVERYONE)).toEqual([
       { repositoryId: REPO, checkoutKey: 'target', branch: 'develop' },
       ...CUSTOMER_CODE,
     ]);
@@ -147,8 +148,8 @@ describe('Every Ask gets the customer’s code', () => {
 
   it('does not read customer code for a conversation with no customer or an unknown kind', async () => {
     const { service, seen } = setup();
-    expect(await service.workspaceOf(view('ask', null))).toEqual([]);
-    expect(await service.workspaceOf(view('unknown'))).toEqual([]);
+    expect(await service.workspaceOf(view('ask', null), EVERYONE)).toEqual([]);
+    expect(await service.workspaceOf(view('unknown'), EVERYONE)).toEqual([]);
     expect(seen).toEqual([]);
   });
 });

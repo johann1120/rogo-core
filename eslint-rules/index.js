@@ -9,6 +9,7 @@ import crFactsThroughTheStore from './cr-facts-through-the-store.js';
 import gitThroughExecution from './git-through-execution.js';
 import levelRecordPartsThroughReader from './level-record-parts-through-reader.js';
 import nextActionsThroughTheFeature from './next-actions-through-the-feature.js';
+import noAmbientAccess from './no-ambient-access.js';
 import noClientCallInServer from './no-client-call-in-server.js';
 import noLevelActivityLiteral from './no-level-activity-literal.js';
 import noSilentCatch from './no-silent-catch.js';
@@ -27,6 +28,7 @@ const plugin = {
     'cr-facts-through-the-store': crFactsThroughTheStore,
     'level-record-parts-through-reader': levelRecordPartsThroughReader,
     'next-actions-through-the-feature': nextActionsThroughTheFeature,
+    'no-ambient-access': noAmbientAccess,
     'no-client-call-in-server': noClientCallInServer,
     'no-level-activity-literal': noLevelActivityLiteral,
     'no-silent-catch': noSilentCatch,

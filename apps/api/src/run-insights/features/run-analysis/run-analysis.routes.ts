@@ -25,6 +25,7 @@ import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.p
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { allowsSystems } from '../../../platform/features/middleware/systems.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Actor } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { ConversationRefusedError } from '../../core/run-analysis/conversations/RunConversations.js';
@@ -33,6 +34,8 @@ import type { Asker } from '../../core/run-analysis/domain/asker.js';
 import type { Conversation } from '../../core/run-analysis/domain/conversation.js';
 import { ScopeUnresolvedError } from '../../core/run-analysis/domain/scope.js';
 import { getRunAnalysisService } from '../../core/run-analysis/RunAnalysisService.js';
+
+const OWNER = Viewer.rogo('the customer a change request belongs to');
 
 export const runAnalysisRouter: ExpressRouter = Router();
 
@@ -101,7 +104,7 @@ function wireConversation(conversation: Conversation): RunConversationWire {
 
 // The customer a CR belongs to, through its repository; null for a CR that does not exist.
 export async function customerOfCr(crId: string): Promise<string | null> {
-  const [summary] = await getChangeRequestGateway().summaries([crId]);
+  const [summary] = await getChangeRequestGateway().summaries([crId], OWNER);
   if (summary === undefined) return null;
   return getOrgDirectory().customerOfRepository(summary.repositoryId);
 }

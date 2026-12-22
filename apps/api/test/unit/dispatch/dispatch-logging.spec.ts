@@ -25,6 +25,7 @@ import {
   REPO,
   type Rig,
 } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 interface Line {
   level: 'info' | 'error' | 'warn';
@@ -68,7 +69,7 @@ describe('actOn — a throwing start (11.2)', () => {
       log,
     };
 
-    const out = await actOn(dispatchFacts({ changeRequests: [cr] }), null, deps);
+    const out = await actOn(dispatchFacts({ changeRequests: [cr] }), null, deps, EVERYONE);
 
     expect(out).toEqual([
       { kind: 'start', changeRequestId: cr.ref.id, outcome: 'failed', reason: 'database down' },
@@ -96,14 +97,19 @@ describe('actOn — a throwing start (11.2)', () => {
     const store = new FakeDispatchStore();
     const log = lines(() => store.actions.length);
     const cr = dcr(1, { declared: ['payments'] });
-    await actOn(dispatchFacts({ changeRequests: [cr] }), null, {
-      store,
-      starter: { startLinked: () => Promise.resolve({ workflowId: 'w', correlationId: 'c' }) },
-      by: DISPATCHER,
-      byId: actorId(DISPATCHER),
-      maxStartsPerHour: 10,
-      log,
-    });
+    await actOn(
+      dispatchFacts({ changeRequests: [cr] }),
+      null,
+      {
+        store,
+        starter: { startLinked: () => Promise.resolve({ workflowId: 'w', correlationId: 'c' }) },
+        by: DISPATCHER,
+        byId: actorId(DISPATCHER),
+        maxStartsPerHour: 10,
+        log,
+      },
+      EVERYONE,
+    );
     expect(log.out.map((l) => [l.level, l.message, l.fields['outcome']])).toEqual([
       ['info', 'dispatch.act', 'done'],
     ]);
@@ -166,7 +172,7 @@ describe('DispatchService — logging (11.1, 11.2)', () => {
     });
     const cr = rig.cr(1);
 
-    const outcome = await service.startOne(cr.id, { by: OPS });
+    const outcome = await service.startOne(cr.id, { by: OPS }, EVERYONE);
 
     expect(outcome).toMatchObject({ outcome: 'failed', reason: 'temporal unreachable' });
     expect(log.out.map((l) => [l.level, l.message, l.rows])).toEqual([
@@ -226,7 +232,7 @@ describe('DispatchService — logging (11.1, 11.2)', () => {
       warn: log.warn,
     });
     const cr = rig.cr(1);
-    await service.startOne(cr.id, { by: OPS });
+    await service.startOne(cr.id, { by: OPS }, EVERYONE);
     expect(log.out.map((l) => [l.level, l.message])).toEqual([['warn', 'dispatch.act.failed']]);
   });
 });

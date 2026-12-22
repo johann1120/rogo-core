@@ -31,6 +31,7 @@ import { personCardAct } from '../../../src/platform/features/agent-interface/pe
 import type { PersonViaConversation } from '../../../src/shared/core/domain/actor.js';
 import { FakeAgentSessionLog } from '../../../src/shared/core/ports/__fakes__/FakeAgentSessionLog.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const conv: ConversationView = {
   id: randomUUID(),
@@ -133,8 +134,8 @@ it('Undo replays the stored inverse as the person, uses a distinct retry-stable 
     },
   });
   const input = { refId: source.id, seq: source.seq };
-  await undoConversationAct(conv, 'ada', input);
-  await undoConversationAct(conv, 'ada', input);
+  await undoConversationAct(conv, 'ada', input, EVERYONE);
+  await undoConversationAct(conv, 'ada', input, EVERYONE);
   expect(undo).toHaveBeenCalledTimes(1);
   expect(undo.mock.calls[0]?.[0]).toMatchObject({
     kind: 'person_via_model',
@@ -159,17 +160,22 @@ it('rejects a forged source, another transcript, or a revoked tool permission be
     undo: { tool: 'note_add', args: {} },
   });
   await expect(
-    undoConversationAct(conv, 'ada', { refId: 'forged', seq: source.seq }),
+    undoConversationAct(conv, 'ada', { refId: 'forged', seq: source.seq }, EVERYONE),
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(
-    undoConversationAct({ ...conv, sessionKey: 'another' }, 'ada', {
-      refId: source.id,
-      seq: source.seq,
-    }),
+    undoConversationAct(
+      { ...conv, sessionKey: 'another' },
+      'ada',
+      {
+        refId: source.id,
+        seq: source.seq,
+      },
+      EVERYONE,
+    ),
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   canCallTool.mockResolvedValue({ ok: false, code: 'FORBIDDEN', says: 'Denied' });
   await expect(
-    undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq }),
+    undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq }, EVERYONE),
   ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   expect(undo).not.toHaveBeenCalled();
 });
@@ -185,10 +191,10 @@ it('keeps stale inverse failures retryable without writing a successful history 
   });
   undo.mockRejectedValueOnce(Object.assign(new Error('Changed'), { code: 'STALE' }));
   await expect(
-    undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq }),
+    undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq }, EVERYONE),
   ).rejects.toMatchObject({ code: 'STALE' });
   expect(await log.readSince(conv.sessionKey, source.seq)).toEqual([]);
-  await undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq });
+  await undoConversationAct(conv, 'ada', { refId: source.id, seq: source.seq }, EVERYONE);
   expect(undo.mock.calls[0]?.[1].opId).toBe(undo.mock.calls[1]?.[1].opId);
 });
 it.each([
@@ -200,14 +206,19 @@ it.each([
       ? { kind, actor: 'owner', text: 'Keep this exact message' }
       : { kind, actor: 'agent', refId: 'text', state: 'done', text: 'Keep this exact message' },
   );
-  const choices = await conversationCaptureDestinations(conv, 'ada');
+  const choices = await conversationCaptureDestinations(conv, 'ada', EVERYONE);
   expect(choices).toEqual([{ id: expect.any(String), label: 'Note on checkout' }]);
   expect(choices[0]?.id).not.toContain('feature');
-  await captureConversationMessage(conv, 'ada', {
-    refId: source.id,
-    seq: source.seq,
-    destinationId: choices[0]?.id ?? '',
-  });
+  await captureConversationMessage(
+    conv,
+    'ada',
+    {
+      refId: source.id,
+      seq: source.seq,
+      destinationId: choices[0]?.id ?? '',
+    },
+    EVERYONE,
+  );
   expect(perform.mock.calls[0]?.[1]).toMatchObject({
     body: 'Keep this exact message',
     customerId: conv.customerId,
@@ -228,22 +239,32 @@ it('capture refuses removed destinations, nontext rows and read-only people', as
     summary: 'Added',
   });
   await expect(
-    captureConversationMessage(conv, 'ada', {
-      refId: source.id,
-      seq: source.seq,
-      destinationId: 'forged',
-    }),
+    captureConversationMessage(
+      conv,
+      'ada',
+      {
+        refId: source.id,
+        seq: source.seq,
+        destinationId: 'forged',
+      },
+      EVERYONE,
+    ),
   ).rejects.toMatchObject({ code: 'NOT_CAPTUREABLE' });
   const text = await append({ kind: 'owner.text', actor: 'owner', text: 'hello' });
   await expect(
-    captureConversationMessage(conv, 'ada', {
-      refId: text.id,
-      seq: text.seq,
-      destinationId: 'removed',
-    }),
+    captureConversationMessage(
+      conv,
+      'ada',
+      {
+        refId: text.id,
+        seq: text.seq,
+        destinationId: 'removed',
+      },
+      EVERYONE,
+    ),
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   canWrite.mockResolvedValue({ ok: false, code: 'FORBIDDEN', says: 'Read only' });
-  await expect(conversationCaptureDestinations(conv, 'ada')).rejects.toMatchObject({
+  await expect(conversationCaptureDestinations(conv, 'ada', EVERYONE)).rejects.toMatchObject({
     code: 'FORBIDDEN',
   });
   expect(perform).not.toHaveBeenCalled();
@@ -266,8 +287,8 @@ it('allows a reversible alone person act, preserves approval default and rejects
     describe: () => 'Add note',
   };
   const normal = personCardAct(definition);
-  expect(await normal.catalog.decide(by, {})).toMatchObject({ decision: 'approval' });
-  await expect(normal.catalog.perform(by, { body: 'a' })).rejects.toMatchObject({
+  expect(await normal.catalog.decide(by, {}, EVERYONE)).toMatchObject({ decision: 'approval' });
+  await expect(normal.catalog.perform(by, { body: 'a' }, EVERYONE)).rejects.toMatchObject({
     code: 'EDITOR_ONLY',
   });
   expect(() =>
@@ -278,7 +299,7 @@ it('allows a reversible alone person act, preserves approval default and rejects
     reversible: true,
     policy: { decision: 'alone', reason: 'Undoable' },
   });
-  expect(await safe.catalog.perform(by, { body: 'a' })).toMatchObject({ result: 'done' });
+  expect(await safe.catalog.perform(by, { body: 'a' }, EVERYONE)).toMatchObject({ result: 'done' });
   expect(run).toHaveBeenCalledTimes(1);
 });
 
@@ -311,22 +332,22 @@ it('requires current customer-scoped offered grants before a receipt replay and 
     undo: { tool: 'note_add', args: { customerId: randomUUID() } },
   });
   await expect(
-    undoConversationAct(conv, 'ada', { refId: foreign.id, seq: foreign.seq }),
+    undoConversationAct(conv, 'ada', { refId: foreign.id, seq: foreign.seq }, EVERYONE),
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   expect(replay).not.toHaveBeenCalled();
   offeredTools.mockResolvedValueOnce([]);
-  await expect(undoConversationAct(conv, 'ada', input)).rejects.toMatchObject({
+  await expect(undoConversationAct(conv, 'ada', input, EVERYONE)).rejects.toMatchObject({
     code: 'FORBIDDEN',
   });
   expect(replay).not.toHaveBeenCalled();
   canCallTool.mockResolvedValue({ ok: false, code: 'NOT_FOUND', says: 'Deleted' });
   replay.mockResolvedValueOnce(null);
-  await expect(undoConversationAct(conv, 'ada', input)).rejects.toMatchObject({
+  await expect(undoConversationAct(conv, 'ada', input, EVERYONE)).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
   expect(undo).not.toHaveBeenCalled();
   canCallTool.mockClear();
-  await undoConversationAct(conv, 'ada', input);
+  await undoConversationAct(conv, 'ada', input, EVERYONE);
   expect(canCallTool).not.toHaveBeenCalled();
   expect(undo).not.toHaveBeenCalled();
   expect(offeredTools.mock.calls.at(-1)?.[1]).toMatchObject({ customerId: conv.customerId });

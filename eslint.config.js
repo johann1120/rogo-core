@@ -841,6 +841,7 @@ export default [
       'rogo/git-through-execution': 'error',
       'rogo/ask-through-policy': 'error',
       'rogo/sweeps-through-runner': 'error',
+      'rogo/no-ambient-access': 'error',
     },
   },
 ];

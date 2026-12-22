@@ -55,6 +55,7 @@ import type {
   OpenTargets,
 } from '../../src/work-tracking/core/ports/WorkItemsInFlight.port.js';
 import { workItemsWaitedOn } from '../../src/work-tracking/core/work-items/readiness.js';
+import { EVERYONE } from './tool-call.js';
 
 export const NOW = new Date('2026-09-29T12:00:00.000Z');
 export const CLIENT = '00000000-0000-4000-8000-00000000c000';
@@ -605,11 +606,16 @@ export async function dispatchRig(
   // As `InFlightService.of` answers it: completed ones only when the Dispatcher waits for their
   // merge — integrated by their closer, merged by none, not seen.
   const work: WorkInFlight = {
-    async of(customerId, options = {}): Promise<CustomerWork> {
+    async of(customerId, _viewer, options = {}): Promise<CustomerWork> {
       reads.count += 1;
       const mine = customerId === CUSTOMER ? crs : [];
       const summaries = new Map(
-        (await gateway.summaries(mine.map((cr) => cr.id))).map((s) => [s.id, s]),
+        (
+          await gateway.summaries(
+            mine.map((cr) => cr.id),
+            EVERYONE,
+          )
+        ).map((s) => [s.id, s]),
       );
       const waited = (cr: RigCr): boolean =>
         options.unmerged !== undefined &&

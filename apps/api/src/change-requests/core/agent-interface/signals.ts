@@ -21,6 +21,7 @@ import type { CrSignalType, InFlightChangeRequest } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 import type { SignalOutbox } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { WorkflowEvent } from '../domain/workflow.js';
 import {
   CR_SIGNAL_PREFIX,
@@ -57,7 +58,7 @@ export interface AgentSignalsDeps {
   // Every customer, as the sweep walks them.
   customers(): Promise<string[]>;
   // A customer's change requests in flight (open work: no `done`).
-  inFlight(customerId: string): Promise<InFlightChangeRequest[]>;
+  inFlight(customerId: string, viewer: Viewer): Promise<InFlightChangeRequest[]>;
   // The change request's row as its ending reads it; null when it is gone.
   endingOf(changeRequestId: string): Promise<CrEndingRow | null>;
   // Canonical terminal change requests whose lifecycle.at is at or after `since`, at most `limit`.
@@ -100,7 +101,7 @@ export class AgentSignals {
   }
 
   // One event off `rogo:events`: the signals it leads to written, then published. Never throws.
-  async onEvent(event: WorkflowEvent): Promise<number> {
+  async onEvent(event: WorkflowEvent, viewer: Viewer): Promise<number> {
     const source = sourceOf(event);
     if (source === null) return 0;
     let written = 0;
@@ -112,10 +113,13 @@ export class AgentSignals {
       }
       // The change request's own cause, and every draft of the customer whose turn this may have
       // brought (`draft_ready`) or whose predecessor this may have ended (`after_ended`).
-      written += await this.customer(customerId, (item) =>
-        source.kind === 'cause'
-          ? item.id === source.changeRequestId || isComposed(item)
-          : isComposed(item),
+      written += await this.customer(
+        customerId,
+        (item) =>
+          source.kind === 'cause'
+            ? item.id === source.changeRequestId || isComposed(item)
+            : isComposed(item),
+        viewer,
       );
     } catch (error) {
       noteSweepFailure();
@@ -129,12 +133,12 @@ export class AgentSignals {
   }
 
   // Every customer's work in flight, and what ended since the last sweep; then the relay.
-  async sweep(): Promise<SweepResult> {
+  async sweep(viewer: Viewer): Promise<SweepResult> {
     const startedAt = this.now();
     let written = 0;
     try {
       for (const customerId of await this.deps.customers()) {
-        written += await this.customer(customerId, () => true);
+        written += await this.customer(customerId, () => true, viewer);
       }
       for (const row of await this.deps.endedSince(this.lastSweepAt, ENDED_BATCH)) {
         if (!ENDED.has(row.status)) continue;
@@ -194,9 +198,10 @@ export class AgentSignals {
   private async customer(
     customerId: string,
     pick: (item: InFlightChangeRequest) => boolean,
+    viewer: Viewer,
   ): Promise<number> {
     let written = 0;
-    for (const item of await this.deps.inFlight(customerId)) {
+    for (const item of await this.deps.inFlight(customerId, viewer)) {
       if (item.attention === null || !pick(item)) continue;
       try {
         const before = await this.deps.outbox.newestOf(crSubject(item.id));

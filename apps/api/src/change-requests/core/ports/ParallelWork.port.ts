@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 // Published by change requests: design reads contextual work, never the dispatch implementation.
 export interface ParallelWork {
   changeRequestId: string;
@@ -11,7 +12,7 @@ export interface ParallelWork {
   prUrl: string | null;
 }
 export interface IParallelWork {
-  forDesign(changeRequestId: string): Promise<readonly ParallelWork[]>;
+  forDesign(changeRequestId: string, viewer: Viewer): Promise<readonly ParallelWork[]>;
 }
 let implementation: IParallelWork | undefined;
 export function registerParallelWork(value: IParallelWork): void {
@@ -25,6 +26,7 @@ export function resetParallelWork(): void {
 }
 export async function parallelWorkForDesign(
   changeRequestId: string,
+  viewer: Viewer,
 ): Promise<readonly ParallelWork[]> {
-  return implementation === undefined ? [] : implementation.forDesign(changeRequestId);
+  return implementation === undefined ? [] : implementation.forDesign(changeRequestId, viewer);
 }

@@ -21,6 +21,7 @@ import {
   formTarget,
   WIREFRAME_GUIDE,
 } from '../../../src/work-tracking/core/target-chat/targets/form.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-0000000000c1';
 
@@ -277,12 +278,15 @@ describe('the form target', () => {
       repositoriesOf: () => Promise.resolve([{ repositoryId: 'repo-1' }]),
     });
     await expect(
-      target.repositoriesOf?.({
-        ref: { customerId: CUSTOMER, formId: 'new-bug' },
-        customerId: CUSTOMER,
-        state: {},
-        descriptor: null,
-      }),
+      target.repositoriesOf?.(
+        {
+          ref: { customerId: CUSTOMER, formId: 'new-bug' },
+          customerId: CUSTOMER,
+          state: {},
+          descriptor: null,
+        },
+        EVERYONE,
+      ),
     ).resolves.toEqual([{ repositoryId: 'repo-1' }]);
   });
 });

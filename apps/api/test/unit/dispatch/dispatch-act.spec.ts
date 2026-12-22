@@ -81,6 +81,7 @@ import {
 } from '../../_helpers/dispatch.js';
 import { attachImpactWorker, type ImpactWorkerFixture } from '../../_helpers/impact-worker.js';
 import { EvidenceModelCompletion } from '../../_helpers/read-ask-evidence.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const impactWorkers: ImpactWorkerFixture[] = [];
 function withImpact(rig: Rig) {
@@ -236,7 +237,12 @@ describe('actOn', () => {
     startLinked.mockRejectedValueOnce(
       new StartRefusedError('OWNER_HOLD', 'It is on hold by the product owner.'),
     );
-    const outcomes = await actOn(dispatchFacts({ changeRequests: [draft] }), null, deps());
+    const outcomes = await actOn(
+      dispatchFacts({ changeRequests: [draft] }),
+      null,
+      deps(),
+      EVERYONE,
+    );
     expect(outcomes).toEqual([
       {
         kind: 'start',
@@ -261,10 +267,11 @@ describe('actOn', () => {
       dispatchFacts({ changeRequests: [late, early, waiting, running] }),
       null,
       deps(),
+      EVERYONE,
     );
     expect(startLinked.mock.calls).toEqual([
-      [crId(2), { by: DISPATCHER }],
-      [crId(1), { by: DISPATCHER }],
+      [crId(2), { by: DISPATCHER }, EVERYONE],
+      [crId(1), { by: DISPATCHER }, EVERYONE],
     ]);
     expect(outcomes).toEqual([
       { kind: 'start', changeRequestId: crId(2), outcome: 'done', reason: null },
@@ -289,7 +296,9 @@ describe('actOn', () => {
     'hourly_cap',
   ] as const)('starts nothing, and logs nothing, when held: %s', async (held) => {
     const cr = dcr(1);
-    expect(await actOn(dispatchFacts({ changeRequests: [cr] }), held, deps())).toEqual([]);
+    expect(await actOn(dispatchFacts({ changeRequests: [cr] }), held, deps(), EVERYONE)).toEqual(
+      [],
+    );
     expect(startLinked).not.toHaveBeenCalled();
     expect(store.actions).toEqual([]);
   });
@@ -319,6 +328,7 @@ describe('actOn', () => {
         dispatchFacts({ changeRequests: crs }),
         null,
         deps({ maxStartsPerHour: 3 }),
+        EVERYONE,
       );
       expect(outcomes.map((o) => o.changeRequestId)).toEqual([crId(1), crId(2)]);
       expect(startLinked).toHaveBeenCalledTimes(2);
@@ -341,7 +351,7 @@ describe('actOn', () => {
     const crs = [1, 2, 3, 4].map((n) =>
       dcr(n, { readySince: `2026-09-29T0${String(n)}:00:00.000Z` }),
     );
-    const outcomes = await actOn(dispatchFacts({ changeRequests: crs }), null, deps());
+    const outcomes = await actOn(dispatchFacts({ changeRequests: crs }), null, deps(), EVERYONE);
     expect(outcomes).toEqual([
       {
         kind: 'start',
@@ -377,7 +387,7 @@ describe('DispatchService — acting', () => {
 
   const reportNow = async (r: Rig = rig) => {
     r.service.invalidate(CUSTOMER);
-    return r.service.report(CUSTOMER);
+    return r.service.report(CUSTOMER, EVERYONE);
   };
 
   const land = async (path: string) => {
@@ -840,7 +850,7 @@ describe('DispatchService — the first lands, the paused one waits for its redo
     ]);
     rig.service.invalidate(CUSTOMER);
     const judgementId = rig.store.judgements[0]?.id ?? '';
-    expect((await rig.service.report(CUSTOMER)).outOfDate).toMatchObject([
+    expect((await rig.service.report(CUSTOMER, EVERYONE)).outOfDate).toMatchObject([
       {
         kind: 'landed',
         changeRequest: { id: second.id },
@@ -907,7 +917,7 @@ describe('releaseOn and the stop point’s redo through next_to_run — what wai
       customerOf: () => Promise.resolve(CUSTOMER),
       maxRedos,
       now: () => NOW,
-    }).runLocked(CUSTOMER, { mode: 'act', by: 'system:dispatcher' }, { facts, held });
+    }).runLocked(CUSTOMER, { mode: 'act', by: 'system:dispatcher' }, EVERYONE, { facts, held });
   beforeEach(() => {
     store = new FakeDispatchStore(() => NOW);
     history = new FakeActionHistory(() => NOW);

@@ -5,7 +5,7 @@
 // `core/next-actions/change-request.ts`.
 
 import { errorMessage } from '@rogo/api-schemas/primitives';
-
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorFromId } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
 import {
@@ -31,13 +31,15 @@ import { getCrStateReader } from '../../core/ports/CrStateReader.port.js';
 import { getPipelineView } from '../../core/ports/PipelineView.port.js';
 import { startCr } from '../cr-lifecycle.js';
 
+const SUBJECT = Viewer.rogo('a next action reads its subject as it is');
+
 // What the subject reads and sends through, injected so the contract spec fakes them
 // (`portChangeRequestOperations` is the api's).
 export interface ChangeRequestOperations {
   // What it waits on that this subject answers, and since when; null: nothing.
-  read(id: string): Promise<{ state: CrSubjectState; since: string | null } | null>;
+  read(id: string, viewer: Viewer): Promise<{ state: CrSubjectState; since: string | null } | null>;
   // A person's Start (`anyway`: Start anyway). Throws the start's refusal.
-  start(id: string, input: { by: string; anyway: boolean }): Promise<void>;
+  start(id: string, input: { by: string; anyway: boolean }, viewer: Viewer): Promise<void>;
 }
 
 const ANSWERED: ReadonlySet<string> = new Set<CrAttentionKind>([
@@ -50,12 +52,12 @@ const ANSWERED: ReadonlySet<string> = new Set<CrAttentionKind>([
 ]);
 
 export const portChangeRequestOperations: ChangeRequestOperations = {
-  async read(id) {
+  async read(id, viewer: Viewer) {
     const cr = await getChangeRequestService().findById(id);
     if (cr === null) return null;
     if (cr.status === 'draft') {
       // A draft with no work item comes after nothing: its turn has come.
-      const links = await getWorkItemsInFlight().links([id]);
+      const links = await getWorkItemsInFlight().links([id], viewer);
       const readiness = links.get(id)?.readiness;
       if (readiness?.kind === 'waits') return null;
       const ended = readiness?.kind === 'ended';
@@ -78,8 +80,8 @@ export const portChangeRequestOperations: ChangeRequestOperations = {
       since: pipeline?.since ?? null,
     };
   },
-  async start(id, { by, anyway }) {
-    await startCr(id, { by: actorFromId(by), anyway });
+  async start(id, { by, anyway }, viewer: Viewer) {
+    await startCr(id, { by: actorFromId(by), anyway }, viewer);
   },
 };
 
@@ -98,7 +100,7 @@ export function changeRequestSubject(
 ): SubjectRegistration<CrSubjectState> {
   const done = new Map<string, ExecuteOutcome>();
   const read = async (id: string) => {
-    const found = await ops.read(id);
+    const found = await ops.read(id, SUBJECT);
     return found === null
       ? null
       : { state: found.state, version: changeRequestVersionOf(found.state, found.since) };
@@ -111,9 +113,9 @@ export function changeRequestSubject(
     fencedExecutor<CrSubjectState>({
       done,
       currentVersion,
-      send: ({ id, caller }) =>
+      send: ({ id, caller, viewer }) =>
         refusedOn(async () => {
-          await ops.start(id, { by: caller.by, anyway });
+          await ops.start(id, { by: caller.by, anyway }, viewer);
           return anyway ? 'Started anyway.' : 'Started.';
         }),
     });

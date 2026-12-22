@@ -43,6 +43,7 @@ import {
   resetWorkItemStore,
 } from '../../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import type { WorkItem } from '../../../../src/work-tracking/core/work-items/types.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const CLIENT = randomUUID();
 const CUSTOMER = randomUUID();
@@ -105,17 +106,21 @@ describe("mark_done's guarded completion", () => {
   }
 
   async function link(item: WorkItem, changeRequestId: string, covers = doneWhenLines(item)) {
-    await store.link(item.id, {
-      changeRequestId,
-      repositoryId: REPO,
-      covers,
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await store.link(
+      item.id,
+      {
+        changeRequestId,
+        repositoryId: REPO,
+        covers,
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
   }
 
   async function current(id: string): Promise<WorkItem> {
-    const item = await store.findById(CUSTOMER, id);
+    const item = await store.findById(CUSTOMER, id, EVERYONE);
     if (item === null) throw new Error('missing item');
     return item;
   }
@@ -126,7 +131,7 @@ describe("mark_done's guarded completion", () => {
     const created = await store.create(input(), person('ops@example.com'));
     const crId = cr('completed');
     await link(created, crId);
-    const facts = await factsOf(CUSTOMER, created.id);
+    const facts = await factsOf(CUSTOMER, created.id, EVERYONE);
     expect(facts).toMatchObject({ readyToClose: true, uncovered: [] });
     return { item: await current(created.id), crId, expected: completionExpectationOf(facts) };
   }
@@ -134,7 +139,7 @@ describe("mark_done's guarded completion", () => {
   it('completes once when nothing moved, on the record and signalled', async () => {
     const { item, expected } = await closable();
 
-    const result = await completeIfStillReady(CUSTOMER, item.id, expected, ALONE);
+    const result = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE);
     if (!result.completed) throw new Error(`refused: ${result.reason}`);
     expect(result.item.status).toBe('done');
     expect((await current(item.id)).status).toBe('done');
@@ -156,7 +161,7 @@ describe("mark_done's guarded completion", () => {
     ]);
 
     // The same facts again: Done is no longer what they say.
-    const again = await completeIfStillReady(CUSTOMER, item.id, expected, ALONE);
+    const again = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE);
     expect(again).toMatchObject({
       completed: false,
       reason: 'moved',
@@ -167,7 +172,9 @@ describe("mark_done's guarded completion", () => {
 
   it('a person without the audit context writes no line', async () => {
     const { item, expected } = await closable();
-    await expect(completeIfStillReady(CUSTOMER, item.id, expected)).resolves.toMatchObject({
+    await expect(
+      completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE),
+    ).resolves.toMatchObject({
       completed: true,
     });
     expect(audit).toEqual([]);
@@ -179,7 +186,7 @@ describe("mark_done's guarded completion", () => {
     // The link left the In Progress version as it was: the version check alone would let it by.
     expect((await current(item.id)).updatedAt).toEqual(item.updatedAt);
 
-    const result = await completeIfStillReady(CUSTOMER, item.id, expected, ALONE);
+    const result = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE);
     expect(result).toMatchObject({ completed: false, reason: 'moved', moved: ['links'] });
     expect((await current(item.id)).status).toBe('in_progress');
     expect(signal.signals).toEqual([]);
@@ -199,7 +206,7 @@ describe("mark_done's guarded completion", () => {
       item.updatedAt,
     );
 
-    const result = await completeIfStillReady(CUSTOMER, item.id, expected, ALONE);
+    const result = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE);
     expect(result).toMatchObject({
       completed: false,
       reason: 'moved',
@@ -213,7 +220,7 @@ describe("mark_done's guarded completion", () => {
     const { item, crId, expected } = await closable();
     gateway.setStatus(crId, 'implementation');
 
-    const result = await completeIfStillReady(CUSTOMER, item.id, expected, ALONE);
+    const result = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE);
     expect(result).toMatchObject({ completed: false, reason: 'moved', moved: ['change_requests'] });
     expect((await current(item.id)).status).toBe('in_progress');
     expect(audit).toEqual([]);
@@ -223,16 +230,18 @@ describe("mark_done's guarded completion", () => {
     const { item, crId, expected } = await closable();
     gateway.setStatus(crId, 'implementation');
 
-    const result = await completeIfStillReady(CUSTOMER, item.id, expected);
+    const result = await completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE);
     if (result.completed || result.reason !== 'moved') throw new Error('expected a move');
-    expect(result.current).toEqual(completionExpectationOf(await factsOf(CUSTOMER, item.id)));
+    expect(result.current).toEqual(
+      completionExpectationOf(await factsOf(CUSTOMER, item.id, EVERYONE)),
+    );
   });
 
   it('of two completions from the same facts, exactly one completes', async () => {
     const { item, expected } = await closable();
     const results = await Promise.all([
-      completeIfStillReady(CUSTOMER, item.id, expected, ALONE),
-      completeIfStillReady(CUSTOMER, item.id, expected, ALONE),
+      completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE),
+      completeIfStillReady(CUSTOMER, item.id, expected, EVERYONE, ALONE),
     ]);
     expect(results.filter((r) => r.completed)).toHaveLength(1);
     expect(audit).toHaveLength(1);
@@ -243,11 +252,13 @@ describe("mark_done's guarded completion", () => {
     const created = await store.create(input(), person('ops@example.com'));
     const crId = cr('implementation');
     await link(created, crId);
-    const expected = completionExpectationOf(await factsOf(CUSTOMER, created.id));
+    const expected = completionExpectationOf(await factsOf(CUSTOMER, created.id, EVERYONE));
     // Whatever the store would say: it is not asked.
     gateway.setStatus(crId, 'completed');
 
-    await expect(completeIfStillReady(CUSTOMER, created.id, expected, ALONE)).resolves.toEqual({
+    await expect(
+      completeIfStillReady(CUSTOMER, created.id, expected, EVERYONE, ALONE),
+    ).resolves.toEqual({
       completed: false,
       reason: 'not_ready',
     });
@@ -257,8 +268,8 @@ describe("mark_done's guarded completion", () => {
 
   it('finds no work item by an unknown id', async () => {
     const { expected } = await closable();
-    await expect(completeIfStillReady(CUSTOMER, randomUUID(), expected)).rejects.toBeInstanceOf(
-      WorkItemNotFoundError,
-    );
+    await expect(
+      completeIfStillReady(CUSTOMER, randomUUID(), expected, EVERYONE),
+    ).rejects.toBeInstanceOf(WorkItemNotFoundError);
   });
 });

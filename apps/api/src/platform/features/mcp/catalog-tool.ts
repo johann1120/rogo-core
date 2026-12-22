@@ -7,17 +7,24 @@
 // other personal callers before parsing. Each System retains its existing runner and policy.
 
 import type { ZodObject } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import { hasFullAskAccess } from '../../../shared/core/domain/ask-access.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import type { CatalogAct, CatalogTool, ToolMeta } from '../../core/agent-toolsets/Toolsets.port.js';
+import type { StatelessTool } from './stateless-server.js';
 
 // A table's entry: its description and its runner, and on an act tool built on the shared act
 // mechanism, the catalog's handle. A runner exposed to a person takes `ToolCaller` and preserves
 // its System path; rows reserved for Systems keep their own System type.
 export interface TableEntry {
   readonly description: string;
-  readonly run: (caller: never, args: never, signal?: AbortSignal) => Promise<unknown>;
+  readonly run: (
+    caller: never,
+    args: never,
+    viewer: Viewer,
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
   readonly catalog?: CatalogAct;
 }
 
@@ -50,6 +57,7 @@ export function catalogTool(
   const runner = entry.run as (
     caller: ToolCaller | SystemActor,
     args: unknown,
+    viewer: Viewer,
     signal?: AbortSignal,
   ) => Promise<unknown>;
   return {
@@ -59,12 +67,26 @@ export function catalogTool(
     // A loose schema (`z.looseObject`) lets keys outside its shape through to the runner.
     ...(schema.def.catchall !== undefined && { looseInput: true }),
     ...meta,
-    run: async (caller, args, signal) => {
+    run: async (caller, args, call) => {
       if (caller.kind !== 'system' && !servesPeople(meta, caller)) throw systemsOnly(name, meta);
-      return runner(caller, schema.parse(args ?? {}), signal);
+      return runner(caller, schema.parse(args ?? {}), call.viewer, call.signal);
     },
     ...(entry.catalog !== undefined && { act: entry.catalog }),
   };
+}
+
+export function systemTools<S extends SystemActor>(
+  tools: readonly CatalogTool[],
+  viewer: Viewer,
+): StatelessTool<S>[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    inputShape: tool.inputShape,
+    ...(tool.looseInput === true && { looseInput: true }),
+    run: (system: S, args: unknown, signal?: AbortSignal) =>
+      tool.run(system, args, signal === undefined ? { viewer } : { viewer, signal }),
+  }));
 }
 
 // A table's row by a name read from another table (a tool's meta, its input schema); a name with no

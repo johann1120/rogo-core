@@ -239,6 +239,7 @@ import { getWorkStatus } from '../../src/work-tracking/core/ports/WorkStatus.por
 import { suggestFunctionalAreas } from '../../src/work-tracking/core/work-items/aids/suggest-functional-areas.js';
 import { RequestCancellationService } from '../../src/work-tracking/core/work-items/request-cancellation.js';
 import { WorkItemWaitsService } from '../../src/work-tracking/core/work-items/work-item-waits.js';
+import { EVERYONE } from './tool-call.js';
 
 export function testProduct(
   org: IOrgDirectory,
@@ -400,7 +401,7 @@ export function testProduct(
       org,
       moves: getBaseMoves,
       requests: (place, personId, changeRequestIds, since) =>
-        getSiteRequests().landedBy(place, personId, changeRequestIds, since),
+        getSiteRequests().landedBy(place, personId, changeRequestIds, since, EVERYONE),
     }),
   );
   registerSiteQuestions(
@@ -447,7 +448,7 @@ export function testProduct(
     holds: requestHolds,
     authors: getRecordedAuthorsForSite,
     receipts,
-    withdraw: (input) => getProductWorkForSite().withdraw(input),
+    withdraw: (input) => getProductWorkForSite().withdraw(input, EVERYONE),
   });
   registerRequestControls(requestControls);
   registerWorkByPolicy(
@@ -459,13 +460,13 @@ export function testProduct(
       intake: getIntakeActions,
       changes: requestWork,
       ownerOfChange: async (changeRequestId) => {
-        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId], EVERYONE);
         const owner = owners.get(changeRequestId);
         return owner === undefined ? null : { customerId: owner.customerId, workItemId: owner.id };
       },
       proposals: getWorkItemProposals,
       acceptProposal: (by, customerId, proposalId, projectIds) =>
-        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds),
+        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds, EVERYONE),
       org: () => org,
       receipts,
       log: getLogger(),
@@ -488,7 +489,7 @@ export function testProduct(
     cancellation: new RequestCancellationService({
       ended: (ids) =>
         getChangeRequestGateway()
-          .summaries([...ids])
+          .summaries([...ids], EVERYONE)
           .then(
             (rows) =>
               rows.length === ids.length &&

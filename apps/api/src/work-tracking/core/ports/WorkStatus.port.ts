@@ -1,4 +1,5 @@
 import type { EndedPredecessor, WorkItemKind, WorkItemStatus } from '@rogo/api-schemas';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ChangeRequestFacts, WorkItemFacts } from '../agent-interface/facts.js';
 import type { Names } from '../agent-interface/reads.js';
 import type { DoneWhenLine } from '../work-items/done-when.js';
@@ -61,9 +62,22 @@ export interface ReadyFacts {
 }
 
 export interface WorkStatus {
-  blocked(customerId: string, workItemIds?: readonly string[]): Promise<BlockedFacts>;
-  stale(customerId: string, days: number, workItemIds?: readonly string[]): Promise<StaleFacts>;
-  readyToClose(customerId: string, workItemIds?: readonly string[]): Promise<ReadyFacts>;
+  blocked(
+    customerId: string,
+    viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<BlockedFacts>;
+  stale(
+    customerId: string,
+    days: number,
+    viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<StaleFacts>;
+  readyToClose(
+    customerId: string,
+    viewer: Viewer,
+    workItemIds?: readonly string[],
+  ): Promise<ReadyFacts>;
 }
 
 let implementation: WorkStatus | undefined;

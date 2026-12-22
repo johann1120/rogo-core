@@ -2,6 +2,9 @@ import type { Logger } from 'pino';
 
 import type { WorkflowEvent } from '../change-requests/core/domain/workflow.js';
 import type { WorkSignalMessage } from '../dispatch/infrastructure/events/RedisWorkSignal.js';
+import { Viewer } from '../shared/core/domain/access-scope.js';
+
+const ROGO = Viewer.rogo('ticket triage and work policy act on every product');
 
 const PROPOSAL_DECIDED = 'work.signal.proposal_decided';
 const CR_MOVES: ReadonlySet<string> = new Set([
@@ -24,7 +27,10 @@ export interface TicketStatusConsumerDeps {
   readonly mirror: TicketStatusMirroring;
   readonly ordering: TicketWorkOrderingOnDecision;
   readonly enabled: () => Promise<boolean>;
-  readonly workItemOfChangeRequest: (changeRequestId: string) => Promise<string | null>;
+  readonly workItemOfChangeRequest: (
+    changeRequestId: string,
+    viewer: Viewer,
+  ) => Promise<string | null>;
   readonly logger: Pick<Logger, 'warn'>;
 }
 
@@ -85,7 +91,7 @@ export class TicketStatusConsumer {
   }
 
   private async changeRequestMoved(changeRequestId: string, customerId?: string): Promise<void> {
-    const workItemId = await this.deps.workItemOfChangeRequest(changeRequestId);
+    const workItemId = await this.deps.workItemOfChangeRequest(changeRequestId, ROGO);
     if (workItemId === null) return;
     await (customerId
       ? this.deps.mirror.workItemChanged(workItemId, customerId)

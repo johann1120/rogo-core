@@ -21,6 +21,7 @@ import { person } from '../../src/shared/core/domain/actor.js';
 import type { FakeWorkItemStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemStore.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { OPERATOR, type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -76,13 +77,17 @@ async function work(title: string) {
 async function linked(title: string) {
   const item = await work(title);
   const changeRequestId = randomUUID();
-  await store().link(item.id, {
-    changeRequestId,
-    repositoryId,
-    covers: [],
-    after: [],
-    source: { feature: 'manual', id: null },
-  });
+  await store().link(
+    item.id,
+    {
+      changeRequestId,
+      repositoryId,
+      covers: [],
+      after: [],
+      source: { feature: 'manual', id: null },
+    },
+    EVERYONE,
+  );
   return { item, changeRequestId };
 }
 
@@ -185,13 +190,17 @@ describe('GET /site/v1/products/{id}/requests/{id}/workflow', () => {
     const ada = await f.person('ada@example.com', 'viewer');
     const { item, changeRequestId } = await linked('Export');
     const second = randomUUID();
-    await store().link(item.id, {
-      changeRequestId: second,
-      repositoryId,
-      covers: [],
-      after: [],
-      source: { feature: 'manual', id: null },
-    });
+    await store().link(
+      item.id,
+      {
+        changeRequestId: second,
+        repositoryId,
+        covers: [],
+        after: [],
+        source: { feature: 'manual', id: null },
+      },
+      EVERYONE,
+    );
     const later = '2026-12-02T09:00:00.000Z';
     made.histories.set(changeRequestId, { startedAt: MOMENT, ending: 'completed', activities: [] });
     made.histories.set(second, {

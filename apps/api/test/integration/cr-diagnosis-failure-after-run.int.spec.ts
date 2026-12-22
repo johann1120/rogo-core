@@ -77,6 +77,7 @@ import { createCrWithBranch } from '../_helpers/change-requests.js';
 import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
 import { executorOver } from '../_helpers/executor-over.js';
 import { installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const OPS = {
@@ -552,7 +553,7 @@ describe('a run that ended, then could not save its session (CR-12)', () => {
     installStoredCrFixture(h.store, changeRequestId);
 
     // explain_cr tells the attempt's story (2.2, 2.3).
-    const explained = await explainCr(OPS, { changeRequestId });
+    const explained = await explainCr(OPS, { changeRequestId }, EVERYONE);
     expect(explainCrResultSchema.parse(explained)).toBeTruthy();
     expect(explained.problem?.activityRecordId).toBe(out.activityRecordId);
     expect(explained.problem?.causeChain?.at(-1)?.message).toBe(STORE_ERROR);

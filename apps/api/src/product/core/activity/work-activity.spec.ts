@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EVERYONE } from '../../../../test/_helpers/tool-call.js';
 import type {
   BaseMoves,
   BaseMovesResult,
@@ -163,7 +164,7 @@ describe('WorkActivity', () => {
     );
     fake.landEdits('repo-a', [{ write: 'src/pay.ts', lines: 120 }], ago(1 * DAY), BEN, 'Pay');
 
-    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() });
+    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() }, EVERYONE);
 
     expect(window.rows).toEqual([
       {
@@ -195,7 +196,7 @@ describe('WorkActivity', () => {
     fake.merge('repo-a', [['src/refund.ts']], ago(DAY), 'cr-1');
     fake.merge('repo-a', [['src/hidden.ts']], ago(HOUR), 'cr-2');
 
-    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() });
+    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() }, EVERYONE);
 
     expect(asked).toEqual([['cr-1', 'cr-2']]);
     expect(window.rows).toEqual([
@@ -226,7 +227,7 @@ describe('WorkActivity', () => {
       repositories: [repository('repo-a'), repository('repo-b'), repository('repo-c')],
     });
 
-    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() });
+    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() }, EVERYONE);
 
     expect(window.rows.map((row) => row.what)).toEqual([
       `change ${'a'.repeat(40)}`,
@@ -245,13 +246,23 @@ describe('WorkActivity', () => {
     fake.land('repo-a', ['src/a.ts'], ago(DAY), 'Seen');
     fake.land('repo-b', ['src/b.ts'], ago(DAY), 'Hidden');
 
-    const narrowed = await activity.of({ ...place, projectIds: ['seen'] }, 'me', {
-      since: ago(7 * DAY).toISOString(),
-    });
+    const narrowed = await activity.of(
+      { ...place, projectIds: ['seen'] },
+      'me',
+      {
+        since: ago(7 * DAY).toISOString(),
+      },
+      EVERYONE,
+    );
     expect(narrowed.rows.map((row) => row.what)).toEqual(['Seen']);
-    const none = await activity.of({ ...place, projectIds: [] }, 'me', {
-      since: ago(7 * DAY).toISOString(),
-    });
+    const none = await activity.of(
+      { ...place, projectIds: [] },
+      'me',
+      {
+        since: ago(7 * DAY).toISOString(),
+      },
+      EVERYONE,
+    );
     expect(none.rows).toEqual([]);
   });
 
@@ -263,17 +274,27 @@ describe('WorkActivity', () => {
     fake.land('repo-a', ['src/in.ts'], ago(20 * DAY), 'In');
     fake.land('repo-a', ['src/late.ts'], ago(DAY), 'Late');
 
-    const window = await activity.of(place, 'me', {
-      since: ago(60 * DAY).toISOString(),
-      until: ago(2 * DAY).toISOString(),
-    });
+    const window = await activity.of(
+      place,
+      'me',
+      {
+        since: ago(60 * DAY).toISOString(),
+        until: ago(2 * DAY).toISOString(),
+      },
+      EVERYONE,
+    );
 
     expect(window.since).toBe(ago(33 * DAY).toISOString());
     expect(window.rows.map((row) => row.what)).toEqual(['In']);
     await expect(
-      activity.of(place, 'me', { since: NOW.toISOString(), until: ago(DAY).toISOString() }),
+      activity.of(
+        place,
+        'me',
+        { since: NOW.toISOString(), until: ago(DAY).toISOString() },
+        EVERYONE,
+      ),
     ).rejects.toBeInstanceOf(WorkActivityWindowError);
-    await expect(activity.of(place, 'me', { since: 'yesterday' })).rejects.toBeInstanceOf(
+    await expect(activity.of(place, 'me', { since: 'yesterday' }, EVERYONE)).rejects.toBeInstanceOf(
       WorkActivityWindowError,
     );
   });
@@ -286,7 +307,7 @@ describe('WorkActivity', () => {
       moves: new StubMoves(new Map([['repo-a', { head: 'h', commits }]])),
     });
 
-    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() });
+    const window = await activity.of(place, 'me', { since: ago(7 * DAY).toISOString() }, EVERYONE);
 
     expect(window.rows).toHaveLength(ROWS_KEPT);
     expect(window.cut).toBe(20);

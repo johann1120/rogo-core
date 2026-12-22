@@ -16,14 +16,14 @@ import { registerAskLog } from '../../src/models/core/ask/ports/AskLog.port.js';
 import { registerModelCompletion } from '../../src/models/core/ask/ports/ModelCompletion.port.js';
 import { registerModelUses } from '../../src/models/core/ports/ModelUses.port.js';
 import { registerOrgDirectory } from '../../src/organization/core/ports/OrgDirectory.port.js';
-import { withPlaces } from '../../src/shared/core/domain/access-scope.js';
+import { Viewer } from '../../src/shared/core/domain/access-scope.js';
 import { FakeModelUses } from '../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { AttachmentsService } from '../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
 import { registerAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { registerWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemReaderService } from '../../src/work-tracking/core/work-items/work-item-reader.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   type ContractOrg,
   contractOrgDirectory,
@@ -160,7 +160,7 @@ export function describeWorkItemReaderContract(
       const item = await h.store.create(workItemInput(o, kind), null);
       const expected = EXPECTED.get(kind);
       if (expected === undefined) throw new Error(`no expectation for ${kind}`);
-      const read = await reader.get(o.customerId, item.id);
+      const read = await reader.get(o.customerId, item.id, EVERYONE);
       expect(read).toMatchObject({
         id: item.id,
         customerId: o.customerId,
@@ -183,7 +183,7 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'request', { why: '  ', requestType: null, acceptanceCriteria: null }),
         null,
       );
-      const read = await reader.get(o.customerId, request.id);
+      const read = await reader.get(o.customerId, request.id, EVERYONE);
       expect(read?.sections).toEqual([{ label: "What's needed", text: 'What the request is' }]);
       expect(read?.settled).toEqual([]);
       expect(read?.doneWhen).toEqual([]);
@@ -196,13 +196,13 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'request', { guidance: '  1. Add the column\n2. Read it  ' }),
         null,
       );
-      const read = await reader.get(o.customerId, request.id);
+      const read = await reader.get(o.customerId, request.id, EVERYONE);
       expect(read?.guidance).toBe('1. Add the column\n2. Read it');
       expect(read?.sections.map((section) => section.text).join('\n')).not.toContain(
         'Add the column',
       );
       const plain = await h.store.create(workItemInput(o, 'bug'), null);
-      expect((await reader.get(o.customerId, plain.id))?.guidance).toBeNull();
+      expect((await reader.get(o.customerId, plain.id, EVERYONE))?.guidance).toBeNull();
     });
 
     it("names an Epic's Initiative among what its form settled", async () => {
@@ -212,7 +212,7 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'epic', { initiativeId: initiative.id }),
         null,
       );
-      expect((await reader.get(o.customerId, epic.id))?.settled).toEqual([
+      expect((await reader.get(o.customerId, epic.id, EVERYONE))?.settled).toEqual([
         { name: 'Initiative', value: `I-${String(initiative.number)} A initiative` },
       ]);
     });
@@ -227,7 +227,7 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'epic', { projectIds: [o.projectA, o.projectB], functionalAreas: areas }),
         null,
       );
-      const read = await reader.get(o.customerId, epic.id);
+      const read = await reader.get(o.customerId, epic.id, EVERYONE);
       expect(read?.repositories.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
         { id: o.repoB, name: 'rogo-admin', defaultBranch: 'main' },
         { id: o.repoA, name: 'rogo-mvp', defaultBranch: 'develop' },
@@ -242,9 +242,9 @@ export function describeWorkItemReaderContract(
       const o = org();
       const other = org();
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
-      expect(await reader.get(other.customerId, bug.id)).toBeNull();
-      expect(await reader.get(o.customerId, randomUUID())).toBeNull();
-      expect(await reader.similar(other.customerId, bug.id)).toEqual([]);
+      expect(await reader.get(other.customerId, bug.id, EVERYONE)).toBeNull();
+      expect(await reader.get(o.customerId, randomUUID(), EVERYONE)).toBeNull();
+      expect(await reader.similar(other.customerId, bug.id, EVERYONE)).toEqual([]);
     });
 
     it("finds the customer's open work items like it, through Ask", async () => {
@@ -273,7 +273,7 @@ export function describeWorkItemReaderContract(
           ],
         }),
       );
-      expect(await reader.similar(o.customerId, bug.id)).toEqual([
+      expect(await reader.similar(o.customerId, bug.id, EVERYONE)).toEqual([
         {
           id: twin.id,
           displayNumber: `B-${String(twin.number)}`,
@@ -291,7 +291,7 @@ export function describeWorkItemReaderContract(
       const bug = await h.store.create(workItemInput(o, 'bug'), null);
       await h.store.create(workItemInput(o, 'bug', { title: 'Another' }), null);
       configureAsk({ defaultModel: null, timeoutMs: 2000, captureContent: false });
-      expect(await reader.similar(o.customerId, bug.id)).toEqual([]);
+      expect(await reader.similar(o.customerId, bug.id, EVERYONE)).toEqual([]);
       expect(model.requests).toEqual([]);
     });
 
@@ -303,7 +303,7 @@ export function describeWorkItemReaderContract(
         kind: 'person',
         sub: 'auth0|ada',
       });
-      const full = await reader.detail(o.customerId, item.id);
+      const full = await reader.detail(o.customerId, item.id, EVERYONE);
       expect(full).toMatchObject({
         id: item.id,
         kind,
@@ -314,7 +314,7 @@ export function describeWorkItemReaderContract(
         updatedAt: item.updatedAt.toISOString(),
         attachmentIds: [],
       });
-      expect(await reader.detail(randomUUID(), item.id)).toBeNull();
+      expect(await reader.detail(randomUUID(), item.id, EVERYONE)).toBeNull();
     });
     it('restricts source rows before filters, context, counts, search, and related reads', async () => {
       const o = org();
@@ -338,8 +338,11 @@ export function describeWorkItemReaderContract(
       );
       const productId = (await orgs.directory.placeOf('project', projectA))?.productId;
       if (!productId) throw new Error('Expected product');
-      await withPlaces({ placesWith: () => [{ kind: 'project', id: projectA }] }, async () => {
-        const page = await h.store.list({ customerId, kinds: ['epic'] });
+      {
+        const viewer = Viewer.person('person', {
+          placesWith: () => [{ kind: 'project', id: projectA }],
+        });
+        const page = await h.store.list({ customerId, kinds: ['epic'] }, viewer);
         expect(page).toMatchObject({
           rows: [{ id: epic.id, initiativeId: null, context: false }],
           total: 1,
@@ -347,34 +350,49 @@ export function describeWorkItemReaderContract(
         });
         expect(page.counts.kind).toEqual({ epic: 1 });
         expect(page.counts.project).toEqual({ [projectA]: 1 });
-        expect(await reader.list(customerId, { limit: 1, projectIds: [projectB] })).toEqual([]);
-        expect(await reader.list(customerId, { limit: 1, q: 'Hidden' })).toEqual([]);
-        expect(await reader.list(customerId, { limit: 1, q: String(hidden.number) })).toEqual([]);
-        expect(await reader.get(customerId, hidden.id)).toBeNull();
-        expect(await reader.get(customerId, epic.id)).toMatchObject({
+        expect(await reader.list(customerId, { limit: 1, projectIds: [projectB] }, viewer)).toEqual(
+          [],
+        );
+        expect(await reader.list(customerId, { limit: 1, q: 'Hidden' }, viewer)).toEqual([]);
+        expect(
+          await reader.list(customerId, { limit: 1, q: String(hidden.number) }, viewer),
+        ).toEqual([]);
+        expect(await reader.get(customerId, hidden.id, viewer)).toBeNull();
+        expect(await reader.get(customerId, epic.id, viewer)).toMatchObject({
           settled: [],
           otherRepositories: [],
         });
-        expect(await reader.detail(customerId, epic.id)).toMatchObject({ initiativeId: null });
+        expect(await reader.detail(customerId, epic.id, viewer)).toMatchObject({
+          initiativeId: null,
+        });
         expect(await h.store.ownerOf(hidden.id)).toMatchObject({ customerId });
-      });
-      await withPlaces({ placesWith: () => [{ kind: 'product', id: productId }] }, async () => {
-        expect((await h.store.list({ customerId })).customerTotal).toBe(2);
-        expect(await reader.list(customerId, { limit: 5, projectIds: [projectB] })).toMatchObject([
-          { id: hidden.id },
-        ]);
-      });
-      await withPlaces({ placesWith: () => [{ kind: 'customer', id: customerId }] }, async () => {
-        expect((await h.store.list({ customerId })).customerTotal).toBe(5);
-        expect(await reader.detail(customerId, epic.id)).toMatchObject({ initiativeId: owner.id });
-      });
-      await withPlaces({ placesWith: () => [] }, async () => {
-        expect(await h.store.list({ customerId })).toMatchObject({
+      }
+      {
+        const viewer = Viewer.person('person', {
+          placesWith: () => [{ kind: 'product', id: productId }],
+        });
+        expect((await h.store.list({ customerId }, viewer)).customerTotal).toBe(2);
+        expect(
+          await reader.list(customerId, { limit: 5, projectIds: [projectB] }, viewer),
+        ).toMatchObject([{ id: hidden.id }]);
+      }
+      {
+        const viewer = Viewer.person('person', {
+          placesWith: () => [{ kind: 'customer', id: customerId }],
+        });
+        expect((await h.store.list({ customerId }, viewer)).customerTotal).toBe(5);
+        expect(await reader.detail(customerId, epic.id, viewer)).toMatchObject({
+          initiativeId: owner.id,
+        });
+      }
+      {
+        const viewer = Viewer.person('person', { placesWith: () => [] });
+        expect(await h.store.list({ customerId }, viewer)).toMatchObject({
           rows: [],
           total: 0,
           customerTotal: 0,
         });
-      });
+      }
     });
     it('fails closed when a work item no longer resolves to its own customer', async () => {
       const o = org();
@@ -383,19 +401,17 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'request', { projectIds: [other.projectA] }),
         null,
       );
-      await withPlaces(
-        {
+      {
+        const viewer = Viewer.person('person', {
           placesWith: () => [
             { kind: 'customer', id: o.customerId },
             { kind: 'customer', id: other.customerId },
           ],
-        },
-        async () => {
-          expect(await reader.list(o.customerId, { limit: 10 })).toEqual([]);
-          expect(await reader.get(o.customerId, stale.id)).toBeNull();
-          expect(await reader.get(other.customerId, stale.id)).toBeNull();
-        },
-      );
+        });
+        expect(await reader.list(o.customerId, { limit: 10 }, viewer)).toEqual([]);
+        expect(await reader.get(o.customerId, stale.id, viewer)).toBeNull();
+        expect(await reader.get(other.customerId, stale.id, viewer)).toBeNull();
+      }
     });
 
     it('reads a creation timestamp and the operation before a proposal is linked', async () => {
@@ -405,21 +421,25 @@ export function describeWorkItemReaderContract(
         opId,
         payloadDigest: 'a'.repeat(64),
       });
-      expect(await reader.detail(o.customerId, row.id)).not.toHaveProperty('opId');
+      expect(await reader.detail(o.customerId, row.id, EVERYONE)).not.toHaveProperty('opId');
       expect(
-        await reader.detail(o.customerId, row.id, { includeCreationOperation: true }),
+        await reader.detail(o.customerId, row.id, EVERYONE, { includeCreationOperation: true }),
       ).toMatchObject({ opId });
       expect(
-        await reader.detail(org().customerId, row.id, { includeCreationOperation: true }),
+        await reader.detail(org().customerId, row.id, EVERYONE, { includeCreationOperation: true }),
       ).toBeNull();
       expect(
-        await reader.list(o.customerId, { limit: 1, createdSince: row.createdAt }),
+        await reader.list(o.customerId, { limit: 1, createdSince: row.createdAt }, EVERYONE),
       ).toMatchObject([{ id: row.id, createdAt: row.createdAt.toISOString() }]);
       expect(
-        await reader.list(o.customerId, {
-          limit: 1,
-          createdSince: new Date(row.createdAt.getTime() + 1),
-        }),
+        await reader.list(
+          o.customerId,
+          {
+            limit: 1,
+            createdSince: new Date(row.createdAt.getTime() + 1),
+          },
+          EVERYONE,
+        ),
       ).toEqual([]);
     });
 
@@ -434,11 +454,15 @@ export function describeWorkItemReaderContract(
         null,
       );
       await h.store.create(workItemInput(o, 'request', { projectIds: [o.projectC] }), null);
-      const rows = await reader.list(o.customerId, {
-        projectIds: [o.projectA],
-        notIn: [exclude.id],
-        limit: 1,
-      });
+      const rows = await reader.list(
+        o.customerId,
+        {
+          projectIds: [o.projectA],
+          notIn: [exclude.id],
+          limit: 1,
+        },
+        EVERYONE,
+      );
       expect(rows.map((row) => row.id)).toEqual([keep.id]);
       expect(rows[0]?.projects).toEqual([{ id: o.projectA, name: 'rogo-mvp' }]);
     });
@@ -446,14 +470,22 @@ export function describeWorkItemReaderContract(
       const o = org();
       const keep = await h.store.create(workItemInput(o, 'request'), null);
       const linked = await h.store.create(workItemInput(o, 'request'), null);
-      await h.store.link(linked.id, {
-        changeRequestId: randomUUID(),
-        repositoryId: o.repoA,
-        covers: [],
-        after: [],
-        source: { feature: 'manual', id: null },
-      });
-      const rows = await reader.list(o.customerId, { withoutChangeRequests: true, limit: 1 });
+      await h.store.link(
+        linked.id,
+        {
+          changeRequestId: randomUUID(),
+          repositoryId: o.repoA,
+          covers: [],
+          after: [],
+          source: { feature: 'manual', id: null },
+        },
+        EVERYONE,
+      );
+      const rows = await reader.list(
+        o.customerId,
+        { withoutChangeRequests: true, limit: 1 },
+        EVERYONE,
+      );
       expect(rows.map((row) => row.id)).toEqual([keep.id]);
     });
     it('pages with a stable cursor without repeats and omits hierarchy-only context before the cap', async () => {
@@ -463,20 +495,26 @@ export function describeWorkItemReaderContract(
         workItemInput(o, 'epic', { initiativeId: initiative.id }),
         null,
       );
-      const first = await reader.list(o.customerId, { kinds: ['epic'], limit: 1 });
+      const first = await reader.list(o.customerId, { kinds: ['epic'], limit: 1 }, EVERYONE);
       expect(first.map((row) => row.id)).toEqual([epic.id]);
       const one = await h.store.create(workItemInput(o, 'request'), null),
         two = await h.store.create(workItemInput(o, 'request'), null),
         three = await h.store.create(workItemInput(o, 'request'), null);
-      const page = await reader.list(o.customerId, { kinds: ['request'], limit: 2 });
+      const page = await reader.list(o.customerId, { kinds: ['request'], limit: 2 }, EVERYONE);
       expect(page.map((row) => row.id)).toEqual([three.id, two.id]);
-      const next = await reader.list(o.customerId, {
-        kinds: ['request'],
-        limit: 2,
-        cursor: two.id,
-      });
+      const next = await reader.list(
+        o.customerId,
+        {
+          kinds: ['request'],
+          limit: 2,
+          cursor: two.id,
+        },
+        EVERYONE,
+      );
       expect(next.map((row) => row.id)).toEqual([one.id]);
-      expect(await reader.list(o.customerId, { limit: 2, cursor: randomUUID() })).toEqual([]);
+      expect(await reader.list(o.customerId, { limit: 2, cursor: randomUUID() }, EVERYONE)).toEqual(
+        [],
+      );
     });
   });
 }

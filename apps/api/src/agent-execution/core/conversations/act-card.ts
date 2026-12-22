@@ -23,10 +23,10 @@ import type {
   CatalogTool,
   ToolsetId,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonViaConversation } from '../../../shared/core/domain/actor.js';
 import { findConversationApprovalCards } from '../ports/ConversationApprovalCards.port.js';
 import type { SessionToolContext } from '../ports/session-tools.js';
-
 import { outcomeWords } from './approval-cards.js';
 
 // The longest a card's wait holds the model's tool call.
@@ -65,12 +65,12 @@ function argsWithoutReason(args: Record<string, unknown>): Record<string, unknow
   return Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'reason'));
 }
 
-export async function actThroughCard(call: ActCardCall): Promise<unknown> {
+export async function actThroughCard(call: ActCardCall, viewer: Viewer): Promise<unknown> {
   const { tool, session } = call;
   const act = tool.act;
   if (act === undefined) throw new Error(`${tool.name} has no act handle`);
   // What the card shows is what was filed: the act may have reshaped the call (`filedArgs`).
-  const { filedArgs, ...requested } = await act.request(call.caller, call.args);
+  const { filedArgs, ...requested } = await act.request(call.caller, call.args, viewer);
   if (session === undefined) return requested;
 
   const reason = call.args['reason'];

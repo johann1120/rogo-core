@@ -90,7 +90,7 @@ const act = actTool({
         'It changed since it was offered: read next_actions again.',
       );
   },
-  async act(args, { by, audit, executionId }): Promise<ActOutcome> {
+  async act(args, { by, audit, executionId }, viewer): Promise<ActOutcome> {
     const result = await getNextActions().act(
       {
         subject: args.subject,
@@ -99,7 +99,7 @@ const act = actTool({
         reason: args.reason,
       },
       callerOf(by, audit),
-      { executionId, audit },
+      { viewer, executionId, audit },
     );
     if (result.status === 'refused')
       return {

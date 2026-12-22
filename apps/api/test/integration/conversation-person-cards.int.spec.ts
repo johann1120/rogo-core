@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getToolset } from '../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import type { PersonViaConversation } from '../../src/shared/core/domain/actor.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, type TestHarness } from './_setup.js';
 
 const ADA_SUB = 'ada@example.com';
@@ -62,15 +62,19 @@ afterEach(() => {
 describe('a person’s acts from a conversation', () => {
   it('work_item_create files a card about the change request; approved, the work item exists', async () => {
     const cr = await seedChangeRequest(h, { title: 'Assist me', status: 'design' });
-    const before = (await h.workItems.listSources(customerId)).length;
+    const before = (await h.workItems.listSources(customerId, EVERYONE)).length;
 
-    const filed = await act('rogo', 'work_item_create').request(conversation(), {
-      ...FILE,
-      changeRequestId: cr.id,
-    });
+    const filed = await act('rogo', 'work_item_create').request(
+      conversation(),
+      {
+        ...FILE,
+        changeRequestId: cr.id,
+      },
+      EVERYONE,
+    );
     expect(filed).toMatchObject({ status: 'needs_approval', created: true });
     expect(filed.summary).toBe('File tech_debt: Raise the developer’s turn cap');
-    expect((await h.workItems.listSources(customerId)).length).toBe(before);
+    expect((await h.workItems.listSources(customerId, EVERYONE)).length).toBe(before);
 
     const approved = await request(h.app)
       .post(`/api/agent-approvals/${filed.requestId}/approve`)
@@ -79,14 +83,14 @@ describe('a person’s acts from a conversation', () => {
     expect(approved.body.data).toMatchObject({
       request: { status: 'approved', subject: { kind: 'change_request', id: cr.id } },
     });
-    const items = await h.workItems.listSources(customerId);
+    const items = await h.workItems.listSources(customerId, EVERYONE);
     expect(items.length).toBe(before + 1);
     expect(items.map((item) => item.title)).toContain(FILE.title);
   });
 
   it('work_item_create from a conversation without a change request: refused, nothing filed', async () => {
     await expect(
-      act('rogo', 'work_item_create').request(conversation(), FILE),
+      act('rogo', 'work_item_create').request(conversation(), FILE, EVERYONE),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
@@ -105,14 +109,18 @@ describe('a person’s acts from a conversation', () => {
     const description = `What the ${c.kind} is.`;
     const kept = `${description}\n\n## Other fields\n\n${field}: ${value}`;
 
-    const filed = await act('rogo', 'work_item_create').request(conversation(), {
-      kind: c.kind,
-      title,
-      description,
-      changeRequestId: cr.id,
-      ...c.fields,
-      ...c.other,
-    });
+    const filed = await act('rogo', 'work_item_create').request(
+      conversation(),
+      {
+        kind: c.kind,
+        title,
+        description,
+        changeRequestId: cr.id,
+        ...c.fields,
+        ...c.other,
+      },
+      EVERYONE,
+    );
     expect(filed).toMatchObject({ status: 'needs_approval', created: true });
     expect(filed.filedArgs).toMatchObject({ description: kept });
     expect(filed.filedArgs).not.toHaveProperty(field);
@@ -136,13 +144,17 @@ describe('a person’s acts from a conversation', () => {
   it('work_item_create’s card refuses other fields that take the description over its limit', async () => {
     const cr = await seedChangeRequest(h, { title: 'Assist me', status: 'design' });
     await expect(
-      act('rogo', 'work_item_create').request(conversation(), {
-        kind: 'request',
-        title: 'Too much',
-        description: 'x'.repeat(19_990),
-        changeRequestId: cr.id,
-        reporter: 'someone@example.com',
-      }),
+      act('rogo', 'work_item_create').request(
+        conversation(),
+        {
+          kind: 'request',
+          title: 'Too much',
+          description: 'x'.repeat(19_990),
+          changeRequestId: cr.id,
+          reporter: 'someone@example.com',
+        },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
       statusCode: 422,
@@ -156,17 +168,21 @@ describe('a person’s acts from a conversation', () => {
   // NO_PROPOSALS_CUSTOMER — with or without other fields (reported, not pinned here).
   it('work_item_propose’s card keeps the draft’s other fields in the stored request', async () => {
     const cr = await seedChangeRequest(h, { title: 'Assist me', status: 'design' });
-    const filed = await act('rogo', 'work_item_propose').request(conversation(), {
-      kind: 'bug',
-      title: 'The list is empty',
-      description: 'It shows nothing.',
-      expected: 'The list loads.',
-      foundIn: 'CR-7',
-      reporter: 'someone@example.com',
-      rationale: 'Seen twice.',
-      key: 'chat/empty-list',
-      changeRequestId: cr.id,
-    });
+    const filed = await act('rogo', 'work_item_propose').request(
+      conversation(),
+      {
+        kind: 'bug',
+        title: 'The list is empty',
+        description: 'It shows nothing.',
+        expected: 'The list loads.',
+        foundIn: 'CR-7',
+        reporter: 'someone@example.com',
+        rationale: 'Seen twice.',
+        key: 'chat/empty-list',
+        changeRequestId: cr.id,
+      },
+      EVERYONE,
+    );
     expect(filed).toMatchObject({ status: 'needs_approval', created: true });
     const kept =
       'It shows nothing.\n\n## Other fields\n\nfoundIn: CR-7\nreporter: someone@example.com';
@@ -186,13 +202,21 @@ describe('a person’s acts from a conversation', () => {
   it('withdraw_request withdraws the person’s own pending request once approved', async () => {
     const cr = await seedChangeRequest(h, { title: 'Assist me', status: 'design' });
     const way = conversation();
-    const pending = await act('rogo', 'work_item_create').request(way, {
-      ...FILE,
-      changeRequestId: cr.id,
-    });
-    const withdraw = await act('rogo-cr', 'withdraw_request').request(way, {
-      requestId: pending.requestId,
-    });
+    const pending = await act('rogo', 'work_item_create').request(
+      way,
+      {
+        ...FILE,
+        changeRequestId: cr.id,
+      },
+      EVERYONE,
+    );
+    const withdraw = await act('rogo-cr', 'withdraw_request').request(
+      way,
+      {
+        requestId: pending.requestId,
+      },
+      EVERYONE,
+    );
     expect(withdraw).toMatchObject({ status: 'needs_approval' });
 
     const approved = await request(h.app)

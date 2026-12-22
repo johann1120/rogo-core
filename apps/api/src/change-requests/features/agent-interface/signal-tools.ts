@@ -17,6 +17,7 @@ import type {
 import type { z } from 'zod';
 
 import { getSignalOutbox } from '../../../platform/core/agent-signals/SignalOutbox.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
@@ -115,6 +116,7 @@ function waitSays(outcome: CrWaitOutcome, signals: readonly RecentSignal[]): str
 export async function crWait(
   _caller: ToolCaller,
   input: CrWaitInput,
+  viewer: Viewer,
   signal?: AbortSignal,
   deps: CrWaitDeps = portCrWaitDeps,
 ): Promise<CrWaitResult> {
@@ -127,6 +129,7 @@ export async function crWait(
       }),
       timeoutMs: input.timeoutSeconds * 1000,
     },
+    viewer,
     signal,
   );
   const signals = outcome.signals.map((row) => wire(row));
@@ -149,7 +152,7 @@ export const SIGNAL_TOOLS = {
   cr_wait: {
     description:
       'The way to follow one change request from an agent: waits until there is news — a new signal (needs_you, stuck, failed, stranded, ready, ended, finished), or its cause, step or state moved — or the timeout (default 50 s, at most 290 s), and returns why it woke, the new signals, its facts now and a `cursor`. Pass the `cursor` back to the next call to go on where this one stopped; no signal is repeated or lost. A wait longer than 60 s needs the MCP client’s tool timeout raised (Codex `tool_timeout_sec`).',
-    run: (caller: ToolCaller, input: CrWaitInput, signal?: AbortSignal) =>
-      crWait(caller, input, signal),
+    run: (caller: ToolCaller, input: CrWaitInput, viewer: Viewer, signal?: AbortSignal) =>
+      crWait(caller, input, viewer, signal),
   },
 } as const;

@@ -22,6 +22,7 @@ import { compileAreaIndex } from '../../../governance/core/code-map-driven-gover
 import { resolveIds } from '../../../governance/core/code-map-driven-governance/hierarchy.js';
 import { knownAreaIds as knownAreaIdsOf } from '../../../governance/core/code-map-driven-governance/labels.js';
 import { topLevelFunctionalArea } from '../../../governance/core/code-map-driven-governance/new-functional-areas.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { Listing } from '../../../shared/core/domain/citation/index.js';
 import { getWorkItemChangeRequests } from '../../../work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import type { WorkItemForIntake } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
@@ -41,7 +42,6 @@ import {
   writeStepOutput,
 } from '../structured-contract/index.js';
 import { snapshotWorktree } from '../structured-contract/worktree-snapshot.js';
-
 import { formatFindings, type GateFinding, gateFor } from './gate/index.js';
 import type { IntakeGateContext } from './gate/rules.js';
 import type { IntakeKindName } from './kinds/kind.js';
@@ -63,6 +63,8 @@ import {
   UPDATE_PROPOSAL,
 } from './tools.js';
 import type { IntakeDecision } from './types.js';
+
+const ROGO = Viewer.rogo('intake reads the work item it shapes and the change requests around it');
 
 // The gate's context for this run: everything the rules read, gathered once,
 // plus the live draft (bound after the tools are built).
@@ -162,7 +164,7 @@ async function buildGateContext(input: FeatureGateContextInput): Promise<CrIntak
   const store = getIntakeStore();
   const intake = await store.get(intakeId);
   if (intake === null) throw new Error(`intake ${intakeId} not found`);
-  const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId);
+  const workItem = await getWorkItemReader().get(intake.customerId, intake.workItemId, ROGO);
   if (workItem === null) throw new Error(`work item ${intake.workItemId} not found`);
 
   // Each repository's code map and files, read from its pinned checkout. The
@@ -284,8 +286,11 @@ async function reworkOf(epicId: string): Promise<{
   byState: NonNullable<IntakeGateContext['rework']>;
   carried: ReworkedChangeRequest[];
 }> {
-  const links = await getWorkItemChangeRequests().ofWorkItem(epicId);
-  const summaries = await getChangeRequestGateway().summaries(links.map((l) => l.changeRequestId));
+  const links = await getWorkItemChangeRequests().ofWorkItem(epicId, ROGO);
+  const summaries = await getChangeRequestGateway().summaries(
+    links.map((l) => l.changeRequestId),
+    ROGO,
+  );
   const drafts = summaries.filter((s) => s.status === 'draft' && s.startedBy === null);
   const closed = summaries.filter((s) => CR_TERMINAL_STATUSES.has(s.status));
   const running = summaries.filter((s) => !drafts.includes(s) && !closed.includes(s));

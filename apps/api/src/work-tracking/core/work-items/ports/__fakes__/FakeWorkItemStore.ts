@@ -22,8 +22,8 @@ import {
   type ChangeRequestGateway,
   getChangeRequestGateway,
 } from '../../../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import type { Viewer } from '../../../../../shared/core/domain/access-scope.js';
 import type { Actor } from '../../../../../shared/core/domain/actor.js';
-
 import {
   type DoneWhenRef,
   type LinkChangeRequestInput,
@@ -246,9 +246,9 @@ export class FakeWorkItemStore implements IWorkItemStore {
     return structuredClone(item);
   }
 
-  async findById(customerId: string, id: string): Promise<WorkItem | null> {
+  async findById(customerId: string, id: string, viewer: Viewer): Promise<WorkItem | null> {
     const item = this.items.get(id);
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     return item?.customerId === customerId && visibleWork(scope, item)
       ? this.copyVisible(item, scope)
       : null;
@@ -283,8 +283,12 @@ export class FakeWorkItemStore implements IWorkItemStore {
         };
   }
 
-  async findByIds(customerId: string, ids?: readonly string[]): Promise<WorkItem[]> {
-    const scope = await workVisibility(customerId);
+  async findByIds(
+    customerId: string,
+    viewer: Viewer,
+    ids?: readonly string[],
+  ): Promise<WorkItem[]> {
+    const scope = await workVisibility(viewer, customerId);
     return [...this.items.values()]
       .filter(
         (item) =>
@@ -368,6 +372,7 @@ export class FakeWorkItemStore implements IWorkItemStore {
     customerId: string,
     id: string,
     expected: CompletionFacts,
+    viewer: Viewer,
   ): Promise<GuardedCompletion> {
     const item = this.items.get(id);
     if (item?.customerId !== customerId) throw new WorkItemNotFoundError(id);
@@ -376,7 +381,7 @@ export class FakeWorkItemStore implements IWorkItemStore {
     const summaries =
       ids.length === 0
         ? []
-        : await (this.changeRequests ?? getChangeRequestGateway()).summaries(ids);
+        : await (this.changeRequests ?? getChangeRequestGateway()).summaries(ids, viewer);
     // Read again after the await: what the read saw is what the write is decided on.
     const now = this.items.get(id);
     if (now?.customerId !== customerId) throw new WorkItemNotFoundError(id);
@@ -398,9 +403,14 @@ export class FakeWorkItemStore implements IWorkItemStore {
     return { completed: true, item: structuredClone(done) };
   }
 
-  async delete(customerId: string, id: string, dropLinks: readonly string[] = []): Promise<void> {
+  async delete(
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+    dropLinks: readonly string[] = [],
+  ): Promise<void> {
     const item = this.items.get(id);
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     if (item?.customerId !== customerId || !visibleWork(scope, item))
       throw new WorkItemNotFoundError(id);
     const duplicates = [...this.items.values()]
@@ -436,12 +446,16 @@ export class FakeWorkItemStore implements IWorkItemStore {
     }
   }
 
-  async list(query: WorkItemListQuery): Promise<WorkItemListPage> {
-    return buildWorkItemList(await this.listSources(query.customerId), query);
+  async list(query: WorkItemListQuery, viewer: Viewer): Promise<WorkItemListPage> {
+    return buildWorkItemList(await this.listSources(query.customerId, viewer), query);
   }
 
-  async listSources(customerId: string, ids?: readonly string[]): Promise<WorkItemListSource[]> {
-    const scope = await workVisibility(customerId);
+  async listSources(
+    customerId: string,
+    viewer: Viewer,
+    ids?: readonly string[],
+  ): Promise<WorkItemListSource[]> {
+    const scope = await workVisibility(viewer, customerId);
     return [...this.items.values()]
       .filter(
         (item) =>
@@ -473,8 +487,12 @@ export class FakeWorkItemStore implements IWorkItemStore {
       );
   }
 
-  async epicsOf(customerId: string, initiativeId: string): Promise<WorkItemRefRow[]> {
-    const scope = await workVisibility(customerId);
+  async epicsOf(
+    customerId: string,
+    initiativeId: string,
+    viewer: Viewer,
+  ): Promise<WorkItemRefRow[]> {
+    const scope = await workVisibility(viewer, customerId);
     return [...this.items.values()]
       .filter(
         (item) =>
@@ -492,9 +510,10 @@ export class FakeWorkItemStore implements IWorkItemStore {
   async link(
     workItemId: string,
     input: LinkChangeRequestInput,
+    viewer: Viewer,
     options: LinkOptions = {},
   ): Promise<StoredLink> {
-    const scope = await workVisibility();
+    const scope = await workVisibility(viewer);
     const item = this.items.get(workItemId);
     if (item === undefined || !visibleWork(scope, item)) throw noWorkItem();
     if (
@@ -550,8 +569,8 @@ export class FakeWorkItemStore implements IWorkItemStore {
     return structuredClone(link);
   }
 
-  async linksOf(workItemIds: readonly string[]): Promise<StoredLink[]> {
-    const scope = await workVisibility();
+  async linksOf(workItemIds: readonly string[], viewer: Viewer): Promise<StoredLink[]> {
+    const scope = await workVisibility(viewer);
     return workItemIds
       .filter((id) => this.canRead(id, scope))
       .toSorted(byId)
@@ -560,8 +579,8 @@ export class FakeWorkItemStore implements IWorkItemStore {
       .map((link) => structuredClone(link));
   }
 
-  async canReadChain(changeRequestId: string): Promise<boolean> {
-    const scope = await workVisibility();
+  async canReadChain(changeRequestId: string, viewer: Viewer): Promise<boolean> {
+    const scope = await workVisibility(viewer);
     const link = this.links.get(changeRequestId);
     if (!scope || !link) return true;
     return (
@@ -575,8 +594,9 @@ export class FakeWorkItemStore implements IWorkItemStore {
 
   async workItemsOfChangeRequests(
     changeRequestIds: readonly string[],
+    viewer: Viewer,
   ): Promise<Map<string, LinkedWorkItem>> {
-    const scope = await workVisibility();
+    const scope = await workVisibility(viewer);
     const out = new Map<string, LinkedWorkItem>();
     for (const id of changeRequestIds) {
       const link = this.links.get(id);
@@ -763,8 +783,8 @@ export class FakeWorkItemStore implements IWorkItemStore {
     if (link !== undefined) this.links.set(changeRequestId, { ...link, planVersion: version });
   }
 
-  async workItemOrder(query: OrderQuery): Promise<StoredWorkItemOrder[]> {
-    const scope = await workVisibility();
+  async workItemOrder(query: OrderQuery, viewer: Viewer): Promise<StoredWorkItemOrder[]> {
+    const scope = await workVisibility(viewer);
     return this.workItemOrderRows
       .filter(
         (row) =>
@@ -845,8 +865,9 @@ export class FakeWorkItemStore implements IWorkItemStore {
   async listCurrent(
     customerId: string,
     window: WorkWindow & { completedSince: Date },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]> {
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     return this.windowed(customerId, window, scope)
       .filter(
         ({ completedAt }) =>
@@ -858,8 +879,9 @@ export class FakeWorkItemStore implements IWorkItemStore {
   async listCompletedBefore(
     customerId: string,
     window: WorkWindow & { before: CompletionCursor; limit: number },
+    viewer: Viewer,
   ): Promise<CompletedWorkItem[]> {
-    const scope = await workVisibility(customerId);
+    const scope = await workVisibility(viewer, customerId);
     const { before } = window;
     return this.windowed(customerId, window, scope)
       .filter(({ item, completedAt }) => {
@@ -876,8 +898,12 @@ export class FakeWorkItemStore implements IWorkItemStore {
       .slice(0, window.limit);
   }
 
-  async findCompleted(customerId: string, id: string): Promise<CompletedWorkItem | null> {
-    const item = await this.findById(customerId, id);
+  async findCompleted(
+    customerId: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<CompletedWorkItem | null> {
+    const item = await this.findById(customerId, id, viewer);
     return item && { item, completedAt: this.completions.get(id) ?? null };
   }
 

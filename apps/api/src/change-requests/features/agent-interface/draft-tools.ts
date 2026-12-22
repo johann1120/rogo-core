@@ -29,6 +29,7 @@ import {
   startCrInputSchema,
 } from '@rogo/api-schemas';
 import type { z } from 'zod';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { AlreadyStartedError, CrNotStartableError } from '../../../shared/core/domain/errors.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { HttpError, notFound } from '../../../shared/features/_shared/httpErrors.js';
@@ -40,7 +41,6 @@ import { updateCrAreas } from '../cr-areas.routes.js';
 import { deleteChangeRequest, startCr, updateDraftDetails } from '../cr-lifecycle.js';
 import { toHttpError } from '../errors.js';
 import { previewLeaseOf, releasePreviewLeaseOf } from '../preview-leases/preview-leases.routes.js';
-
 import { type ActOutcome, type ActTool, actTool, type Gathered } from './act-tools.js';
 
 // ── shared ──────────────────────────────────────────────────────────────────
@@ -348,9 +348,9 @@ const startCrTool = actTool({
     if ((cr.startedBy ?? null) !== null) throw new AlreadyStartedError(cr.id);
     return { subject: subjectOf(cr.id), facts: rowFacts(cr), policyFacts: NO_POLICY_FACTS };
   },
-  async act({ changeRequestId, anyway }, { by }): Promise<ActOutcome> {
+  async act({ changeRequestId, anyway }, { by }, viewer: Viewer): Promise<ActOutcome> {
     try {
-      const started = await startCr(changeRequestId, { by, anyway });
+      const started = await startCr(changeRequestId, { by, anyway }, viewer);
       return {
         status: 'done',
         says: anyway ? 'It was started anyway.' : 'It was started.',

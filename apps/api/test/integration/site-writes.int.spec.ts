@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FakeWorkItemStore } from '../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemStore.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { type SiteFixture, siteFixture } from '../_helpers/site.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
@@ -372,7 +373,10 @@ describe('areas and order for a Product owner', () => {
         .send({ opId: op(), afterId });
     expect((await put(owner.headers, second.id, first.id)).status).toBe(204);
     expect((await put(owner.headers, second.id, first.id)).status).toBe(204);
-    const orders = await getWorkItemStore().workItemOrder({ later: [second.id, first.id] });
+    const orders = await getWorkItemStore().workItemOrder(
+      { later: [second.id, first.id] },
+      EVERYONE,
+    );
     expect(orders.map((row) => [row.workItemId, row.afterWorkItemId])).toEqual([
       [second.id, first.id],
     ]);
@@ -446,13 +450,17 @@ describe('PATCH site requests', () => {
     const before = f.h.product.memory.state.productWork.get(original.id)?.version;
     const write = store.editRequest.bind(store);
     store.editRequest = async (tx, input) => {
-      await store.link(original.id, {
-        changeRequestId: op(),
-        repositoryId: TEST_IDS.repositoryId,
-        covers: [],
-        after: [],
-        source: { feature: 'manual', id: null },
-      });
+      await store.link(
+        original.id,
+        {
+          changeRequestId: op(),
+          repositoryId: TEST_IDS.repositoryId,
+          covers: [],
+          after: [],
+          source: { feature: 'manual', id: null },
+        },
+        EVERYONE,
+      );
       await write(tx, input);
     };
     expect(refusal(await edit()).code).toBe('INVALID');

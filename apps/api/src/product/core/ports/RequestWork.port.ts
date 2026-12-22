@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 export type ChangeLifecycle =
   | 'draft'
   | 'running'
@@ -17,7 +18,7 @@ export interface MemberChange {
 }
 
 export interface MemberChanges {
-  ofWorkItem(customerId: string, workItemId: string): Promise<MemberChange[]>;
+  ofWorkItem(customerId: string, workItemId: string, viewer: Viewer): Promise<MemberChange[]>;
 }
 
 export type ChangeActOutcome =
@@ -25,7 +26,7 @@ export type ChangeActOutcome =
   | { readonly done: false; readonly reason: string };
 
 export interface ChangeControls {
-  start(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
+  start(changeRequestId: string, by: string, viewer: Viewer): Promise<ChangeActOutcome>;
   pause(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
   resume(changeRequestId: string, by: string): Promise<ChangeActOutcome>;
   cancel(changeRequestId: string, by: string): Promise<ChangeActOutcome>;

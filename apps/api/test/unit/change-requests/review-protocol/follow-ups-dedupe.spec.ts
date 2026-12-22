@@ -34,6 +34,7 @@ import {
 import { InMemorySignalOutbox } from '../../../../src/platform/core/agent-signals/__fakes__/InMemorySignalOutbox.js';
 import { FakeWorkItemProposalStore } from '../../../../src/work-tracking/core/work-items/ports/__fakes__/FakeWorkItemProposalStore.js';
 import { WorkItemProposalsService } from '../../../../src/work-tracking/core/work-items/proposals.js';
+import { EVERYONE } from '../../../_helpers/tool-call.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-0000000000c1';
 const CR = 'cr-1';
@@ -193,7 +194,7 @@ describe('the model-written title and summary keep one proposal per ref', () => 
         propose: (system, input) => {
           proposed += 1;
           if (proposed > 1) return Promise.reject(new Error('crashed'));
-          return real.propose(system, input);
+          return real.propose(system, input, EVERYONE);
         },
       },
     }).file(THREE);
@@ -237,7 +238,7 @@ describe('the model-written title and summary keep one proposal per ref', () => 
     await followUps({
       proposals: {
         propose: async (system, input) => {
-          await real.propose(system, input);
+          await real.propose(system, input, EVERYONE);
           throw new Error('the answer was lost');
         },
       },

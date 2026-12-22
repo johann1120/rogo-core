@@ -8,6 +8,7 @@
 import type { ZodType } from 'zod';
 
 import type { SessionToolDefinition } from '../../../agent-execution/core/ports/session-tools.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 // What a target's describe, proposal schema and tools read.
 export interface ChatTargetContext<Ref, State, Descriptor> {
@@ -35,6 +36,10 @@ export interface ChatTargetToolContext<Ref, State, Descriptor> {
   state(): State;
   descriptor(): Descriptor | null;
 }
+
+export type ChatTargetTool = Omit<SessionToolDefinition, 'handler'> & {
+  handler: (input: Record<string, unknown>, viewer: Viewer) => Promise<unknown>;
+};
 
 export interface TargetSubject {
   arg: string;
@@ -64,11 +69,12 @@ export interface ChatTarget<Ref = unknown, State = unknown, Descriptor = unknown
   // The values a proposal's fields had when it was made, for "changed since".
   seen(state: State, fields: readonly string[]): Record<string, unknown>;
   // Read-only tools beside `propose`.
-  tools(ctx: ChatTargetToolContext<Ref, State, Descriptor>): SessionToolDefinition[];
+  tools(ctx: ChatTargetToolContext<Ref, State, Descriptor>): ChatTargetTool[];
   // The repositories the model may search and read, each the conversation's customer's; absent or
   // empty, the chat mounts no code (_plans/chats-read-code.md 2.1).
   repositoriesOf?(
     ctx: ChatTargetContext<Ref, State, Descriptor>,
+    viewer: Viewer,
   ): Promise<readonly TargetRepository[]>;
 }
 

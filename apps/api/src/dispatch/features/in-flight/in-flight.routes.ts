@@ -36,6 +36,7 @@ import {
 import { type Router as ExpressRouter, type Request, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import type { LinkViewer } from '../../../shared/core/domain/link-viewer.js';
 import { HttpError, notFound } from '../../../shared/features/_shared/httpErrors.js';
 import { getInFlightService, InFlightNotFoundError } from '../../core/in-flight/InFlightService.js';
@@ -43,7 +44,7 @@ import { getInFlightService, InFlightNotFoundError } from '../../core/in-flight/
 export const inFlightRouter: ExpressRouter = Router();
 
 // The VS Code link on a ticket is per viewer.
-function viewerOf(req: Request): LinkViewer {
+function linkViewerOf(req: Request): LinkViewer {
   const actor = actorOf(req);
   return actor.kind === 'person' ? { userId: actor.sub } : null;
 }
@@ -73,7 +74,8 @@ inFlightRouter.get('/', validate({ query: inFlightQuerySchema }), async (req, re
     data: await getInFlightService().view(
       customerId,
       done ?? null,
-      viewerOf(req),
+      linkViewerOf(req),
+      viewerOf(res),
       productId ?? null,
     ),
   });
@@ -84,19 +86,22 @@ inFlightRouter.get(
   validate({ query: inFlightHistoryQuerySchema }),
   async (req, res) => {
     const { customerId, ...options } = inFlightHistoryQuerySchema.parse(req.query);
-    res.json({ data: await getInFlightService().history(customerId, options) });
+    res.json({ data: await getInFlightService().history(customerId, viewerOf(res), options) });
   },
 );
 
 inFlightRouter.get('/count', validate({ query: inFlightCountQuerySchema }), async (req, res) => {
   const { customerId } = req.query as unknown as { customerId: string };
-  res.json({ data: await getInFlightService().count(customerId) });
+  res.json({ data: await getInFlightService().count(customerId, viewerOf(res)) });
 });
 
 inFlightRouter.get('/areas', validate({ query: inFlightAreasQuerySchema }), async (req, res) => {
   const { customerId, productId, repositoryId, done } = req.query as unknown as InFlightAreasQuery;
   const data = await orNotFound(() =>
-    getInFlightService().areas({ customerId, productId, repositoryId, done: done ?? null }),
+    getInFlightService().areas(
+      { customerId, productId, repositoryId, done: done ?? null },
+      viewerOf(res),
+    ),
   );
   res.json({ data });
 });
@@ -108,13 +113,16 @@ inFlightRouter.get(
     const { customerId, productId, repositoryId, areaId, done } =
       req.query as unknown as InFlightAreaAnswerQuery;
     const data = await orNotFound(() =>
-      getInFlightService().answer({
-        customerId,
-        productId,
-        repositoryId,
-        areaId,
-        done: done ?? null,
-      }),
+      getInFlightService().answer(
+        {
+          customerId,
+          productId,
+          repositoryId,
+          areaId,
+          done: done ?? null,
+        },
+        viewerOf(res),
+      ),
     );
     res.json({ data });
   },
@@ -128,12 +136,15 @@ inFlightRouter.get(
   async (req, res) => {
     const { customerId, productId, capabilityId, done } =
       req.query as unknown as InFlightCapabilityAnswerQuery;
-    const answer = await getInFlightService().answerCapability({
-      customerId,
-      productId,
-      capabilityId,
-      done: done ?? null,
-    });
+    const answer = await getInFlightService().answerCapability(
+      {
+        customerId,
+        productId,
+        capabilityId,
+        done: done ?? null,
+      },
+      viewerOf(res),
+    );
     if (answer === null) throw notFound('Capability', capabilityId);
     res.json({ data: answer });
   },
@@ -145,7 +156,7 @@ inFlightRouter.get(
   async (req, res) => {
     const { id } = req.params as unknown as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    const data = await getInFlightService().workItemAreas(customerId, id);
+    const data = await getInFlightService().workItemAreas(customerId, id, viewerOf(res));
     if (data === null) throw notFound('Work item', id);
     res.json({ data });
   },

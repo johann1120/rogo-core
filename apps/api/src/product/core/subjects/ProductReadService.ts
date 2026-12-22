@@ -8,7 +8,7 @@ import type {
 import type { Logger } from 'pino';
 import type { InFlightItems } from '../../../dispatch/core/ports/InFlightItems.port.js';
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type {
   Attachments,
   LinkedAttachmentFile,
@@ -46,9 +46,12 @@ export class ProductReadService {
   ) {
     this.native = new ProductAreaReads(deps);
   }
-  private async flight(customerId: string, done: InFlightDone) {
+  private async flight(customerId: string, done: InFlightDone, viewer: Viewer) {
     try {
-      return { items: await this.deps.inFlight().of(customerId, { done }), unavailable: false };
+      return {
+        items: await this.deps.inFlight().of(customerId, { done }, viewer),
+        unavailable: false,
+      };
     } catch (error) {
       this.deps.logger.warn({ err: error, customerId }, 'product.activity.unavailable');
       return { items: [] as InFlightItem[], unavailable: true };
@@ -61,12 +64,12 @@ export class ProductReadService {
     const { data } = await this.siteAreaTree(place);
     return data;
   }
-  workInProduct(customerId: string, productId: string) {
-    return this.native.workInProduct(customerId, productId);
+  workInProduct(customerId: string, productId: string, viewer: Viewer) {
+    return this.native.workInProduct(customerId, productId, viewer);
   }
-  async workAreaOptions(customerId: string, productId: string) {
-    await this.deps.subjects.resolve(customerId, 'product', productId);
-    const paths = await this.native.paths(customerId, productId);
+  async workAreaOptions(customerId: string, productId: string, viewer: Viewer) {
+    await this.deps.subjects.resolve(customerId, 'product', productId, viewer);
+    const paths = await this.native.paths(customerId, productId, viewer);
     const areas = await this.deps.areas.ofProduct(customerId, productId);
     return {
       areas: await Promise.all(
@@ -86,14 +89,14 @@ export class ProductReadService {
       ),
     };
   }
-  async destinations(customerId: string) {
+  async destinations(customerId: string, viewer: Viewer) {
     const [products, ideas] = await Promise.all([
-      this.deps.org.products(customerId, currentPlaces()),
-      this.deps.ideas.list(customerId),
+      this.deps.org.products(customerId, viewer.restrictedTo()),
+      this.deps.ideas.list(customerId, viewer),
     ]);
     const areaDestinations = await Promise.all(
       products.map(async (product) => {
-        const paths = await this.native.paths(customerId, product.id);
+        const paths = await this.native.paths(customerId, product.id, viewer);
         return [...paths].map(([id, path]) => ({
           kind: 'area' as const,
           id,
@@ -123,17 +126,18 @@ export class ProductReadService {
   async tree(
     customerId: string,
     productId: string,
+    viewer: Viewer,
     seen: Record<string, string> = {},
   ): Promise<ProductTree> {
-    const products = await this.deps.org.products(customerId, currentPlaces());
+    const products = await this.deps.org.products(customerId, viewer.restrictedTo());
     const product = products.find((row) => row.id === productId);
     if (product === undefined) throw new ProductError('NOT_FOUND', 'Product not found');
     const [ideas, flight, repositories] = await Promise.all([
-      this.deps.ideas.list(customerId, { productId }),
-      this.flight(customerId, '7d'),
+      this.deps.ideas.list(customerId, viewer, { productId }),
+      this.flight(customerId, '7d', viewer),
       this.deps.org.repositories(product.projects.map((project) => project.id)),
     ]);
-    const native = await this.native.read(customerId, productId, flight.items, seen);
+    const native = await this.native.read(customerId, productId, flight.items, viewer, seen);
     const projects = product.projects.map((project) => ({
       id: project.id,
       name: project.name,
@@ -157,19 +161,24 @@ export class ProductReadService {
       areaOperations: native.areaOperations,
     };
   }
-  async subject(customerId: string, kind: string, id: string): Promise<ProductSubjectPage> {
+  async subject(
+    customerId: string,
+    kind: string,
+    id: string,
+    viewer: Viewer,
+  ): Promise<ProductSubjectPage> {
     const activeKind = kind === 'feature' ? 'area' : kind;
-    const subject = await this.deps.subjects.resolve(customerId, activeKind, id);
+    const subject = await this.deps.subjects.resolve(customerId, activeKind, id, viewer);
     const [description, revisions, notes, attachments, flight] = await Promise.all([
       this.deps.descriptions.get(customerId, subject),
       this.deps.descriptions.revisions(customerId, subject),
       this.deps.notes.list(customerId, subject),
       this.files(customerId, subject),
-      this.flight(customerId, '30d'),
+      this.flight(customerId, '30d', viewer),
     ]);
     const idea = activeKind === 'idea' ? await this.deps.ideas.get(customerId, id) : null;
     const native = ['product', 'project', 'area'].includes(activeKind)
-      ? await this.native.read(customerId, subject.productId, flight.items)
+      ? await this.native.read(customerId, subject.productId, flight.items, viewer)
       : null;
     let scoped = native;
     if (native !== null && activeKind === 'project') {
@@ -211,23 +220,30 @@ export class ProductReadService {
   }
   async unstarted(
     customerId: string,
+    viewer: Viewer,
     productId?: string,
     cursor?: string,
   ): Promise<{ data: ProductWorkSummary[]; nextCursor: string | null }> {
     const productWork =
-      productId === undefined ? null : await this.native.workInProduct(customerId, productId);
+      productId === undefined
+        ? null
+        : await this.native.workInProduct(customerId, productId, viewer);
     const allowed = productWork === null ? null : new Set(productWork.map((row) => row.item.id));
     if (allowed?.size === 0) return { data: [], nextCursor: null };
     const rows: ProductWorkSummary[] = [];
     const visited = new Set<string>();
     let after = cursor;
     while (rows.length <= 50) {
-      const page = await this.deps.workItems.list(customerId, {
-        withoutChangeRequests: true,
-        statuses: ['todo', 'in_progress'],
-        limit: 100,
-        ...(after === undefined ? {} : { cursor: after }),
-      });
+      const page = await this.deps.workItems.list(
+        customerId,
+        {
+          withoutChangeRequests: true,
+          statuses: ['todo', 'in_progress'],
+          limit: 100,
+          ...(after === undefined ? {} : { cursor: after }),
+        },
+        viewer,
+      );
       rows.push(...page.filter((row) => allowed === null || allowed.has(row.id)));
       if (page.length < 100) break;
       after = page.at(-1)?.id;

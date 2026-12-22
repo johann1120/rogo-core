@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getToolset } from '../../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import { PRODUCT_AREA_SYNC_DEPTH } from '../../../src/platform/core/domain/settings/product-subjects.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from '../_setup.js';
 
 const { customerId, productId, projectId, clientId, repositoryId } = TEST_IDS;
@@ -106,16 +107,22 @@ it('retains the original area-set Undo across replay and refuses a subsequent co
     customerId,
   };
   const input = { ...write(), productId, projectId, workItemId, areaIds: [b.id], baseVersion: 2 };
-  const result = await tool.act.perform(caller, input);
+  const result = await tool.act.perform(caller, input, EVERYONE);
   expect(result).toMatchObject({
     undo: { tool: 'work_item_areas_set', args: { areaIds: [a.id], baseVersion: 3 } },
   });
-  await tool.act.perform(caller, { ...input, opId: randomUUID(), areaIds: [], baseVersion: 3 });
-  expect(await tool.act.perform(caller, input)).toEqual(result);
+  await tool.act.perform(
+    caller,
+    { ...input, opId: randomUUID(), areaIds: [], baseVersion: 3 },
+    EVERYONE,
+  );
+  expect(await tool.act.perform(caller, input, EVERYONE)).toEqual(result);
   const inverse = z
     .object({ undo: z.object({ args: z.record(z.string(), z.unknown()) }) })
     .parse(result).undo.args;
-  await expect(tool.act.perform(caller, { ...inverse, opId: randomUUID() })).rejects.toMatchObject({
+  await expect(
+    tool.act.perform(caller, { ...inverse, opId: randomUUID() }, EVERYONE),
+  ).rejects.toMatchObject({
     code: 'STALE',
   });
 });

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import type { WorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 
 export interface WorkItemOrdersHarness {
   readonly port: WorkItemOrders;
@@ -26,8 +27,8 @@ export function describeWorkItemOrdersContract(
       const h = factory();
       const customer = randomUUID();
       const [a, b] = [await h.workItem(customer), await h.workItem(customer)];
-      await h.port.put(customer, b, a, 'needs the table', BY);
-      await h.port.put(customer, b, a, 'needs the table and its batch', BY);
+      await h.port.put(customer, b, a, 'needs the table', BY, EVERYONE);
+      await h.port.put(customer, b, a, 'needs the table and its batch', BY, EVERYONE);
       expect(await h.edges(customer)).toEqual([
         { later: b, earlier: a, note: 'needs the table and its batch' },
       ]);
@@ -38,9 +39,9 @@ export function describeWorkItemOrdersContract(
       const customer = randomUUID();
       const a = await h.workItem(customer),
         b = await h.workItem(customer);
-      await h.port.put(customer, b, a, null, BY);
-      await h.port.remove(customer, b, a);
-      await h.port.remove(customer, b, a);
+      await h.port.put(customer, b, a, null, BY, EVERYONE);
+      await h.port.remove(customer, b, a, EVERYONE);
+      await h.port.remove(customer, b, a, EVERYONE);
       expect(await h.edges(customer)).toEqual([]);
     });
     it('refuses an edge that closes a cycle, writing nothing', async () => {
@@ -51,9 +52,9 @@ export function describeWorkItemOrdersContract(
         await h.workItem(customer),
         await h.workItem(customer),
       ];
-      await h.port.put(customer, b, a, null, BY);
-      await h.port.put(customer, c, b, null, BY);
-      await expect(h.port.put(customer, a, c, null, BY)).rejects.toMatchObject({
+      await h.port.put(customer, b, a, null, BY, EVERYONE);
+      await h.port.put(customer, c, b, null, BY, EVERYONE);
+      await expect(h.port.put(customer, a, c, null, BY, EVERYONE)).rejects.toMatchObject({
         refusal: 'ORDER_CYCLE',
       });
       expect(await h.edges(customer)).toHaveLength(2);

@@ -15,12 +15,12 @@ import {
   getChangeRequestGateway,
 } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { LinkedWorkItem } from '../ports/WorkItemChangeRequests.port.js';
 import { WorkItemNotFoundError } from '../work-items/errors.js';
 import { parseWorkItemNumber } from '../work-items/kinds.js';
 import { getWorkItemStore } from '../work-items/ports/WorkItemStore.port.js';
 import type { WorkItemListSource } from '../work-items/types.js';
-
 import { type WorkItemFacts, workFactsOf } from './facts.js';
 
 // A customer Rogo does not know; the tools answer it NOT_FOUND.
@@ -60,17 +60,25 @@ export interface WorkListRead {
 // The list as `GET /api/work-items` reads it, then the facts of the rows it answered: their change
 // requests, counted by status as the list's view counts them (from the CR workflow's summaries),
 // and what each needs next.
-export async function listRead(customerId: string, query: WorkListQuery): Promise<WorkListRead> {
-  const page = await getWorkItemStore().list({
-    customerId,
-    ...(query.kinds !== undefined && { kinds: query.kinds }),
-    ...(query.statuses !== undefined && { statuses: query.statuses }),
-    ...(query.text !== undefined && { q: query.text }),
-    limit: query.limit,
-  });
+export async function listRead(
+  customerId: string,
+  query: WorkListQuery,
+  viewer: Viewer,
+): Promise<WorkListRead> {
+  const page = await getWorkItemStore().list(
+    {
+      customerId,
+      ...(query.kinds !== undefined && { kinds: query.kinds }),
+      ...(query.statuses !== undefined && { statuses: query.statuses }),
+      ...(query.text !== undefined && { q: query.text }),
+      limit: query.limit,
+    },
+    viewer,
+  );
   const rows = page.rows.filter((row) => !row.context);
   const read = await workFactsOf(
     customerId,
+    viewer,
     rows.map((row) => row.id),
   );
   const facts = new Map(read.map((f) => [f.id, f]));
@@ -88,11 +96,15 @@ export async function listRead(customerId: string, query: WorkListQuery): Promis
 // A work item's id from the number a person reads (`E-3`, `#3`, `3`), as
 // `GET /api/work-items/by-number/:number` finds it: the list's search, the row with that number.
 // `WorkItemNotFoundError` when the customer has none.
-export async function idOfNumber(customerId: string, number: number | string): Promise<string> {
+export async function idOfNumber(
+  customerId: string,
+  number: number | string,
+  viewer: Viewer,
+): Promise<string> {
   const parsed = typeof number === 'number' ? number : parseWorkItemNumber(number);
   const label = String(number);
   if (parsed === null) throw new WorkItemNotFoundError(label);
-  const page = await getWorkItemStore().list({ customerId, q: String(parsed) });
+  const page = await getWorkItemStore().list({ customerId, q: String(parsed) }, viewer);
   const row = page.rows.find((r) => !r.context && r.number === parsed);
   if (row === undefined) throw new WorkItemNotFoundError(label);
   return row.id;
@@ -102,17 +114,22 @@ export async function idOfNumber(customerId: string, number: number | string): P
 export async function idOf(
   customerId: string,
   named: { id?: string | undefined; number?: number | string | undefined },
+  viewer: Viewer,
 ): Promise<string> {
   if (named.id !== undefined) return named.id;
-  if (named.number !== undefined) return idOfNumber(customerId, named.number);
+  if (named.number !== undefined) return idOfNumber(customerId, named.number, viewer);
   throw new WorkItemNotFoundError('(none named)');
 }
 
 // The draft the work item form's "Already in the list?" aid asks about, from the stored work
 // item: its text, projects and areas, and the customer's client.
-export async function aidDraftOf(customerId: string, workItemId: string): Promise<AidDraft> {
+export async function aidDraftOf(
+  customerId: string,
+  workItemId: string,
+  viewer: Viewer,
+): Promise<AidDraft> {
   const clientId = await clientOfCustomer(customerId);
-  const item = await getWorkItemStore().findById(customerId, workItemId);
+  const item = await getWorkItemStore().findById(customerId, workItemId, viewer);
   if (item === null) throw new WorkItemNotFoundError(workItemId);
   return {
     clientId,
@@ -130,8 +147,9 @@ export async function aidDraftOf(customerId: string, workItemId: string): Promis
 export async function initiativeIdOf(
   customerId: string,
   workItemId: string,
+  viewer: Viewer,
 ): Promise<string | null> {
-  const item = await getWorkItemStore().findById(customerId, workItemId);
+  const item = await getWorkItemStore().findById(customerId, workItemId, viewer);
   if (item === null) throw new WorkItemNotFoundError(workItemId);
   return item.kind === 'epic' ? item.initiativeId : null;
 }
@@ -153,16 +171,18 @@ export async function namesOf(
   customerId: string,
   changeRequestIds: readonly string[],
   workItemIds: readonly string[],
+  viewer: Viewer,
 ): Promise<Names> {
   const crIds = [...new Set(changeRequestIds)];
   const itemIds = [...new Set(workItemIds)];
   const store = getWorkItemStore();
-  const summaries = crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds);
+  const summaries =
+    crIds.length === 0 ? [] : await getChangeRequestGateway().summaries(crIds, viewer);
   const owners =
     crIds.length === 0
       ? new Map<string, LinkedWorkItem>()
-      : await store.workItemsOfChangeRequests(crIds);
-  const items = itemIds.length === 0 ? [] : await store.listSources(customerId, itemIds);
+      : await store.workItemsOfChangeRequests(crIds, viewer);
+  const items = itemIds.length === 0 ? [] : await store.listSources(customerId, viewer, itemIds);
   return {
     changeRequests: new Map(summaries.map((summary) => [summary.id, summary])),
     workItemOfChangeRequest: owners,

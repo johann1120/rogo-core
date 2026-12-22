@@ -6,6 +6,7 @@ import { getTicketWork } from '../../src/product/core/ports/TicketWork.port.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, TEST_IDS } from '../integration/_setup.js';
 import { describeTicketWorkContract } from './TicketWork.contract.js';
 
@@ -28,12 +29,12 @@ describeTicketWorkContract('ComposedTicketWork on work-tracking and change reque
     customerId,
     projectId,
     accept: async (proposalId) => {
-      const filed = await getWorkItemProposals().accept(ada, customerId, proposalId, {});
+      const filed = await getWorkItemProposals().accept(ada, customerId, proposalId, {}, EVERYONE);
       if (filed.workItem === null) throw new Error(filed.filingError ?? 'not filed');
       return { workItemId: filed.workItem.id };
     },
     decline: async (proposalId) => {
-      await getWorkItemProposals().decline(ada, customerId, proposalId);
+      await getWorkItemProposals().decline(ada, customerId, proposalId, EVERYONE);
     },
     changeRequestOn: async (workItemId, changeRequest) => {
       const cr = await seedChangeRequest(h, {
@@ -49,13 +50,17 @@ describeTicketWorkContract('ComposedTicketWork on work-tracking and change reque
         activityType: changeRequest.stage === 'code' ? 'developer' : next.position.activityType,
       };
       await getCrStateProjection().project(next, 'corr');
-      await getWorkItemChangeRequests().link(workItemId, {
-        changeRequestId: cr.id,
-        repositoryId: cr.repositoryId,
-        covers: [],
-        after: [],
-        source: { feature: 'spec', id: null },
-      });
+      await getWorkItemChangeRequests().link(
+        workItemId,
+        {
+          changeRequestId: cr.id,
+          repositoryId: cr.repositoryId,
+          covers: [],
+          after: [],
+          source: { feature: 'spec', id: null },
+        },
+        EVERYONE,
+      );
     },
   };
 });

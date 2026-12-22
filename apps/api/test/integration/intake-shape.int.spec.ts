@@ -33,6 +33,7 @@ import {
 import { featureOwner } from '../../src/change-requests/core/domain/run-owner.js';
 import { getFeatureHeadlessRuns } from '../../src/change-requests/core/ports/FeatureHeadlessRuns.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const { clientId, customerId, projectId } = TEST_IDS;
@@ -238,7 +239,7 @@ describe('the person decides the shape', () => {
       expect(ownerShapeOf(await h.intake.store.decisions(id))).toBe('one');
 
       // The gate as the submit judges it: the context read before the run, then `prepareGate`.
-      const workItem = await getWorkItemReader().get(customerId, intake.workItemId);
+      const workItem = await getWorkItemReader().get(customerId, intake.workItemId, EVERYONE);
       if (workItem === null) throw new Error('no work item');
       const before = {
         intakeId: id,

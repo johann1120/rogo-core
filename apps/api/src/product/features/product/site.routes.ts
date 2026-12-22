@@ -21,6 +21,7 @@ import {
   siteStreamCheck,
 } from '../../../platform/features/middleware/site-stream.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import { getRequestControls } from '../../core/site/request-controls.js';
 import { getSiteEvents } from '../../core/site/site-events.js';
@@ -50,7 +51,7 @@ siteProductRouter.get(
     const { done, limit } = req.query as SiteRequestsQuery;
     const me = siteCallerOf(req).person.id;
     if (done === undefined) {
-      res.json({ data: await getSiteRequests().list(sitePlaceOf(req), me) });
+      res.json({ data: await getSiteRequests().list(sitePlaceOf(req), me, viewerOf(res)) });
       return;
     }
     try {
@@ -61,6 +62,7 @@ siteProductRouter.get(
           me,
           cursor,
           limit ?? SITE_DONE_PAGE,
+          viewerOf(res),
         ),
       });
     } catch (error) {
@@ -92,7 +94,9 @@ siteProductRouter.get(
   async (req, res) => {
     const { text } = req.query as SiteSimilarQuery;
     const me = siteCallerOf(req).person.id;
-    const similar = await limited(() => getSiteSimilar().similar(sitePlaceOf(req), me, text));
+    const similar = await limited(() =>
+      getSiteSimilar().similar(sitePlaceOf(req), me, text, viewerOf(res)),
+    );
     res.json({ data: { similar } });
   },
 );
@@ -103,7 +107,9 @@ siteProductRouter.post(
   async (req, res) => {
     const { ids } = req.body as SiteRelatedBody;
     const me = siteCallerOf(req).person.id;
-    const related = await limited(() => getSiteSimilar().related(sitePlaceOf(req), me, ids));
+    const related = await limited(() =>
+      getSiteSimilar().related(sitePlaceOf(req), me, ids, viewerOf(res)),
+    );
     res.json({ data: { related } });
   },
 );
@@ -113,10 +119,10 @@ siteProductRouter.get(`${PLACE}/requests/:id`, async (req, res) => {
   if (!params.success) throw notFound();
   const me = siteCallerOf(req).person.id;
   const place = sitePlaceOf(req);
-  const data = await getSiteRequests().one(place, me, params.data.id);
+  const data = await getSiteRequests().one(place, me, params.data.id, viewerOf(res));
   if (!data) throw notFound();
   const controls = (await place.canControl())
-    ? await getRequestControls().of(place, params.data.id)
+    ? await getRequestControls().of(place, params.data.id, viewerOf(res))
     : null;
   res.json({ data: controls === null ? data : { ...data, controls } });
 });
@@ -125,7 +131,12 @@ siteProductRouter.get(`${PLACE}/requests/:id/workflow`, async (req, res) => {
   const params = idParams.safeParse(req.params);
   if (!params.success) throw notFound();
   const me = siteCallerOf(req).person.id;
-  const data = await getSiteRequests().workflow(sitePlaceOf(req), me, params.data.id);
+  const data = await getSiteRequests().workflow(
+    sitePlaceOf(req),
+    me,
+    params.data.id,
+    viewerOf(res),
+  );
   if (!data) throw notFound();
   res.json({ data });
 });
@@ -171,7 +182,7 @@ siteProductRouter.get(`${PLACE}/files/:id`, async (req, res) => {
   const params = idParams.safeParse(req.params);
   if (!params.success) throw notFound();
   const me = siteCallerOf(req).person.id;
-  const found = await getSiteRequests().file(sitePlaceOf(req), me, params.data.id);
+  const found = await getSiteRequests().file(sitePlaceOf(req), me, params.data.id, viewerOf(res));
   if (!found) throw notFound();
   const { file, content } = found;
   const disposition = isAttachmentImage(file.contentType) ? 'inline' : 'attachment';

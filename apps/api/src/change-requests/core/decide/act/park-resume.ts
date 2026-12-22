@@ -34,6 +34,7 @@ import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 import { getSubscriptionStore } from '../../../../models/core/ports/SubscriptionStore.port.js';
 import { withRunContext } from '../../../../run-context.js';
+import { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { BASE_CONFLICT_REASON } from '../../domain/base-conflict.js';
 import { getRedoRequests } from '../../ports/RedoRequests.port.js';
 import { type DecideResult, decideTimeoutMs } from '../decide.js';
@@ -42,7 +43,6 @@ import { NEXT_ACTION, RESUME_ALONE_PASSES } from '../park-triage/questions.js';
 import type { TriagedPark } from '../park-triage/state.js';
 import { getParkFacts } from '../ports/ParkFacts.port.js';
 import { actThresholdFor, decidePurpose } from '../purposes.js';
-
 import { bounded } from './bounded.js';
 import { parkStaleness } from './park-staleness.js';
 import {
@@ -51,6 +51,8 @@ import {
   getDecisionActions,
 } from './ports/DecisionActions.port.js';
 import { getParkResumer } from './ports/ParkResumer.port.js';
+
+const ROGO = Viewer.rogo('a change request run reads what its steps need');
 
 // Who an automatic Resume is sent as: a System, so it labels nothing as a person's action (4.3).
 export const DECISIONS_ACTOR = 'system:decisions';
@@ -259,7 +261,7 @@ async function consider(
 
   // 7. The control route's Resume, as `system:decisions`.
   try {
-    const sent = await getParkResumer().resume(changeRequestId, DECISIONS_ACTOR);
+    const sent = await getParkResumer().resume(changeRequestId, DECISIONS_ACTOR, ROGO);
     if (!sent.sent) {
       await settle('stale', sent.refused);
       return done({ resumed: false, why: 'stale', detail: sent.refused });

@@ -194,7 +194,9 @@ export function useConversation({
         : conversationSessionSource(api, { id, sessionKey }),
     [api, id, sessionKey],
   );
+  const [accepted, setAccepted] = useState<{ id: string; clientId: string } | null>(null);
   const session = useSession({
+    ...(accepted !== null && accepted.id === id && { acceptedClientId: accepted.clientId }),
     apiUrl: api.apiUrl,
     accessToken: api.accessToken,
     crId: '',
@@ -210,6 +212,7 @@ export function useConversation({
     setHeldId(id);
     if (heldId !== null) {
       setOutgoing([]);
+      setAccepted(null);
       setError(null);
     }
   }
@@ -296,6 +299,7 @@ export function useConversation({
             ...(m.priority !== undefined && { priority: m.priority }),
             ...(m.context !== undefined && { context: m.context }),
           });
+          if (idRef.current === to) setAccepted({ id: to, clientId: m.localId });
           return true;
         });
       const entry: Outgoing = {

@@ -71,23 +71,27 @@ describe('createTicketJoinAuthorizer (Phase 5a)', () => {
     seedTicket();
     const authorize = createTicketJoinAuthorizer();
 
-    await expect(authorize({ ticketId: TICKET, user: USER })).resolves.toEqual({ ok: true });
+    await expect(authorize({ ticketId: TICKET, user: USER, moment: 'join' })).resolves.toEqual({
+      ok: true,
+    });
   });
 
   it('denies when the socket has no principal (rule 1)', async () => {
     seedTicket();
     const authorize = createTicketJoinAuthorizer();
 
-    await expect(authorize({ ticketId: TICKET, user: undefined })).resolves.toEqual({
-      ok: false,
-      reason: 'unauthorized',
-    });
+    await expect(authorize({ ticketId: TICKET, user: undefined, moment: 'join' })).resolves.toEqual(
+      {
+        ok: false,
+        reason: 'unauthorized',
+      },
+    );
   });
 
   it('denies when the ticket is unknown (findById → null)', async () => {
     const authorize = createTicketJoinAuthorizer();
 
-    await expect(authorize({ ticketId: 'nope', user: USER })).resolves.toEqual({
+    await expect(authorize({ ticketId: 'nope', user: USER, moment: 'join' })).resolves.toEqual({
       ok: false,
       reason: 'ticket is not a pending hosted-session ticket',
     });
@@ -97,17 +101,36 @@ describe('createTicketJoinAuthorizer (Phase 5a)', () => {
     seedTicket({ status: 'resolved' });
     const authorize = createTicketJoinAuthorizer();
 
-    await expect(authorize({ ticketId: TICKET, user: USER })).resolves.toEqual({
+    await expect(authorize({ ticketId: TICKET, user: USER, moment: 'join' })).resolves.toEqual({
       ok: false,
       reason: 'ticket is not a pending hosted-session ticket',
     });
+  });
+
+  it('delivers a resolved ticket’s last events to a member, and nothing of an unknown or unhosted ticket', async () => {
+    seedTicket({ status: 'resolved' });
+    const authorize = createTicketJoinAuthorizer();
+
+    await expect(authorize({ ticketId: TICKET, user: USER, moment: 'delivery' })).resolves.toEqual({
+      ok: true,
+    });
+    await expect(
+      authorize({ ticketId: 'nope', user: USER, moment: 'delivery' }),
+    ).resolves.toMatchObject({ ok: false });
+    await expect(
+      authorize({ ticketId: TICKET, user: undefined, moment: 'delivery' }),
+    ).resolves.toMatchObject({ ok: false });
+    seedTicket({ kind: 'human', status: 'resolved' });
+    await expect(
+      authorize({ ticketId: TICKET, user: USER, moment: 'delivery' }),
+    ).resolves.toMatchObject({ ok: false });
   });
 
   it('denies when the ticket exists but is not interactive', async () => {
     seedTicket({ kind: 'human' });
     const authorize = createTicketJoinAuthorizer();
 
-    await expect(authorize({ ticketId: TICKET, user: USER })).resolves.toEqual({
+    await expect(authorize({ ticketId: TICKET, user: USER, moment: 'join' })).resolves.toEqual({
       ok: false,
       reason: 'ticket is not a pending hosted-session ticket',
     });

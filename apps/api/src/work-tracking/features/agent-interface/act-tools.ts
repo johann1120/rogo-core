@@ -83,6 +83,7 @@ import {
   type Gathered,
   type GatherRefusal,
 } from '../../../platform/features/agent-interface/act-tool.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type Actor, person, type ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
@@ -122,8 +123,9 @@ import {
   updateWorkItem,
 } from '../../core/work-items/work-item-service.js';
 import { httpErrorOf, problemsError } from '../work-items/http-errors.js';
-
 import { workPolicyOf } from './policy.js';
+
+const EFFECT = Viewer.rogo('whether an approved act already took effect');
 
 // ── the binding ────────────────────────────────────────────────────────────
 
@@ -262,10 +264,10 @@ const markDone = workActTool({
   description:
     'Mark a work item Done. Your editor asks first, then marks it Done as your approved action even when it is not ready to close. A conversation waits for its card’s approval. A System acts at once only when the item is ready to close, every change request of it completed (none failed or cancelled), every “Done when” line is covered and nothing moved since its facts were read; otherwise it files an approval request and says why.',
   input: markDoneInputSchema,
-  async gather(_system, { customerId, workItemId }) {
-    return gatheredOf('mark_done', await factsOf(customerId, workItemId), null);
+  async gather(_system, { customerId, workItemId }, viewer: Viewer) {
+    return gatheredOf('mark_done', await factsOf(customerId, workItemId, viewer), null);
   },
-  async act({ customerId, workItemId }, context) {
+  async act({ customerId, workItemId }, context, viewer: Viewer) {
     if (context.audit.decision === 'approval') {
       return refusing(async () => {
         const item = await setWorkItemStatus(
@@ -273,6 +275,7 @@ const markDone = workActTool({
           workItemId,
           { status: 'done', cancelReason: null, duplicateOfId: null },
           versionOf(context),
+          viewer,
           context.audit,
         );
         return {
@@ -288,6 +291,7 @@ const markDone = workActTool({
       customerId,
       workItemId,
       completionExpectationOf(facts),
+      viewer,
       context.audit,
     );
     if (result.completed) {
@@ -331,16 +335,17 @@ const setStatus = workActTool({
   description:
     'Set a work item’s status: To Do, In Progress, Done, or Canceled with a reason its kind takes (`wont_do`, `duplicate` naming `duplicateOfId`, a Bug’s `cannot_reproduce`). Always asks a person first (your editor asks you before it runs); the summary says what it does to what comes after it.',
   input: setStatusInputSchema,
-  async gather(_system, { customerId, workItemId, status }) {
-    return gatheredOf('set_status', await factsOf(customerId, workItemId), { status });
+  async gather(_system, { customerId, workItemId, status }, viewer: Viewer) {
+    return gatheredOf('set_status', await factsOf(customerId, workItemId, viewer), { status });
   },
-  act: ({ customerId, workItemId, status, cancelReason, duplicateOfId }, context) =>
+  act: ({ customerId, workItemId, status, cancelReason, duplicateOfId }, context, viewer: Viewer) =>
     refusing(async () => {
       const item = await setWorkItemStatus(
         customerId,
         workItemId,
         { status, cancelReason: cancelReason ?? null, duplicateOfId: duplicateOfId ?? null },
         versionOf(context),
+        viewer,
         context.audit,
       );
       return {
@@ -417,16 +422,17 @@ const editWorkItem = workActTool({
   description:
     'Change a work item’s words: its title, description, “Done when” (`acceptanceCriteria`, one line each), its proposed approach (`guidance`, a Request’s, a Bug’s or Tech debt’s: the steps design follows unless the code says otherwise) and its kind’s own text (an Initiative’s `successMeasure`; an Epic’s `outOfScope`; a Request’s `why`; a Bug’s `expected`, `steps`, `environment`, `evidence`, `proposedFix`; Tech debt’s `cost`, `proposedFix`, `foundIn`). Only the fields named change; its status, kind, projects and files stay. Always asks a person first (your editor asks you before it runs).',
   input: editWorkItemInputSchema,
-  async gather(_system, { customerId, workItemId }) {
-    return gatheredOf('edit_work_item', await factsOf(customerId, workItemId), null);
+  async gather(_system, { customerId, workItemId }, viewer: Viewer) {
+    return gatheredOf('edit_work_item', await factsOf(customerId, workItemId, viewer), null);
   },
-  act: (args, context) =>
+  act: (args, context, viewer: Viewer) =>
     refusing(async () => {
-      const { workItem: item } = await getWorkItem(args.customerId, args.workItemId);
+      const { workItem: item } = await getWorkItem(args.customerId, args.workItemId, viewer);
       const updated = await updateWorkItem(
         item.id,
         editedInput(item, args),
         versionOf(context),
+        viewer,
         context.audit,
       );
       return {
@@ -444,8 +450,12 @@ const editWorkItem = workActTool({
 
 // The work item of a change request, the customer's — as the start route finds it: another
 // customer's, or none, is not found.
-async function ownerOf(customerId: string, changeRequestId: string): Promise<string> {
-  const owners = await workItemsOfChangeRequests([changeRequestId]);
+async function ownerOf(
+  customerId: string,
+  changeRequestId: string,
+  viewer: Viewer,
+): Promise<string> {
+  const owners = await workItemsOfChangeRequests([changeRequestId], viewer);
   const owner = owners.get(changeRequestId);
   if (owner?.customerId !== customerId) throw new WorkItemNotFoundError(changeRequestId);
   return owner.id;
@@ -471,8 +481,12 @@ const startAnyway = workActTool({
   description:
     'Start a linked draft anyway, as the pane’s Start anyway: past a predecessor that failed or was cancelled (its readiness `ended`), and past an overlap warning. A draft that is ready or waits is refused NOT_ENDED: a ready one starts on its turn (the Dispatcher), or with the change request interface’s `start_ready_draft`. Always asks a person first (your editor asks you before it runs).',
   input: startAnywayInputSchema,
-  async gather(_system, { customerId, changeRequestId }) {
-    const facts = await factsOf(customerId, await ownerOf(customerId, changeRequestId));
+  async gather(_system, { customerId, changeRequestId }, viewer: Viewer) {
+    const facts = await factsOf(
+      customerId,
+      await ownerOf(customerId, changeRequestId, viewer),
+      viewer,
+    );
     return gatheredOf('start_anyway', facts, { changeRequestId });
   },
   admit: ({ changeRequestId }, { policyFacts }) => {
@@ -481,13 +495,17 @@ const startAnyway = workActTool({
     if (cr === undefined || cr.started || cr.readiness.kind === 'ended') return;
     throw notEnded(cr);
   },
-  act: ({ changeRequestId }, context) =>
+  act: ({ changeRequestId }, context, viewer: Viewer) =>
     refusing(async () => {
-      const started = await getWorkItemChangeRequests().startLinked(changeRequestId, {
-        by: context.by,
-        anyway: true,
-        audit: context.audit,
-      });
+      const started = await getWorkItemChangeRequests().startLinked(
+        changeRequestId,
+        {
+          by: context.by,
+          anyway: true,
+          audit: context.audit,
+        },
+        viewer,
+      );
       const cr = context.gathered.policyFacts.changeRequests.find((c) => c.id === changeRequestId);
       return {
         status: 'done',
@@ -498,7 +516,7 @@ const startAnyway = workActTool({
     }),
   // An interrupted start: it took effect when the draft is claimed.
   async effectOf({ changeRequestId }) {
-    const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+    const [summary] = await getChangeRequestGateway().summaries([changeRequestId], EFFECT);
     if (summary !== undefined && (summary.status !== 'draft' || summary.startedBy !== null)) {
       return { status: 'done', output: { changeRequestId, status: summary.status } };
     }
@@ -513,9 +531,9 @@ const startAnyway = workActTool({
 const edgeOf = (edge: OrderEdgeInput): OrderEdge => ({ ...edge });
 
 // The work item an edge is about: the later work item, or the later change request's.
-async function edgeSubjectOf(customerId: string, edge: OrderEdge): Promise<string> {
+async function edgeSubjectOf(customerId: string, edge: OrderEdge, viewer: Viewer): Promise<string> {
   if (edge.kind === 'work_item') return edge.workItemId;
-  const owners = await workItemsOfChangeRequests([edge.changeRequestId]);
+  const owners = await workItemsOfChangeRequests([edge.changeRequestId], viewer);
   const owner = owners.get(edge.changeRequestId);
   if (owner === undefined) {
     throw new ChainRefusedError(
@@ -543,12 +561,16 @@ const orderAfter = workActTool({
   description:
     'Put a comes-after edge: a change request after a change request of the same customer (the later one a draft with a work item), or a work item after a work item, with an optional note to the later one. A cycle is refused. Always asks a person first (your editor asks you before it runs).',
   input: orderAfterInputSchema,
-  async gather(_system, { customerId, edge }) {
+  async gather(_system, { customerId, edge }, viewer: Viewer) {
     const target = edgeOf(edge);
-    const facts = await factsOf(customerId, await edgeSubjectOf(customerId, target));
+    const facts = await factsOf(
+      customerId,
+      await edgeSubjectOf(customerId, target, viewer),
+      viewer,
+    );
     return gatheredOf('order_after', facts, { edge: target });
   },
-  act: ({ customerId, edge, note }, context) =>
+  act: ({ customerId, edge, note }, context, viewer: Viewer) =>
     refusing(async () => {
       const row =
         edge.kind === 'change_request'
@@ -558,6 +580,7 @@ const orderAfter = workActTool({
               edge.afterId,
               note ?? null,
               context.by,
+              viewer,
               context.audit,
             )
           : await putWorkItemOrder(
@@ -566,6 +589,7 @@ const orderAfter = workActTool({
               edge.afterWorkItemId,
               note ?? null,
               context.by,
+              viewer,
               context.audit,
             );
       return {
@@ -584,16 +608,32 @@ const removeOrder = workActTool({
   description:
     'Remove a comes-after edge between two change requests (the later one a draft) or two work items. Always asks a person first (your editor asks you before it runs).',
   input: removeOrderInputSchema,
-  async gather(_system, { customerId, edge }) {
+  async gather(_system, { customerId, edge }, viewer: Viewer) {
     const target = edgeOf(edge);
-    const facts = await factsOf(customerId, await edgeSubjectOf(customerId, target));
+    const facts = await factsOf(
+      customerId,
+      await edgeSubjectOf(customerId, target, viewer),
+      viewer,
+    );
     return gatheredOf('remove_order', facts, { edge: target });
   },
-  act: ({ customerId, edge }, context) =>
+  act: ({ customerId, edge }, context, viewer: Viewer) =>
     refusing(async () => {
       await (edge.kind === 'change_request'
-        ? removeChangeRequestOrder(customerId, edge.changeRequestId, edge.afterId, context.audit)
-        : removeWorkItemOrder(customerId, edge.workItemId, edge.afterWorkItemId, context.audit));
+        ? removeChangeRequestOrder(
+            customerId,
+            edge.changeRequestId,
+            edge.afterId,
+            viewer,
+            context.audit,
+          )
+        : removeWorkItemOrder(
+            customerId,
+            edge.workItemId,
+            edge.afterWorkItemId,
+            viewer,
+            context.audit,
+          ));
       return {
         status: 'done',
         says: `Removed: ${edgeWords(edgeOf(edge))}.`,
@@ -611,16 +651,17 @@ const linkChangeRequest = workActTool({
   description:
     'Link a change request to a work item by hand, naming the “Done when” lines it delivers (`covers`: `DW1`…) and, on an Epic, what it comes after (`after`; left out, the default). Refused when the change request is outside the work item’s repositories, belongs to another work item, or a Request, Bug or Tech debt already has a live one. Always asks a person first (your editor asks you before it runs).',
   input: linkChangeRequestInputSchema,
-  async gather(_system, { customerId, workItemId, changeRequestId }) {
-    const facts = await factsOf(customerId, workItemId);
+  async gather(_system, { customerId, workItemId, changeRequestId }, viewer: Viewer) {
+    const facts = await factsOf(customerId, workItemId, viewer);
     return gatheredOf('link_change_request', facts, { changeRequestId });
   },
-  act: ({ customerId, workItemId, changeRequestId, covers, after }, context) =>
+  act: ({ customerId, workItemId, changeRequestId, covers, after }, context, viewer: Viewer) =>
     refusing(async () => {
       const view = await linkByHand(
         customerId,
         workItemId,
         { changeRequestId, covers, after, expectedUpdatedAt: versionOf(context) },
+        viewer,
         context.audit,
       );
       return {
@@ -642,13 +683,19 @@ const unlinkChangeRequest = workActTool({
   description:
     'Unlink a change request linked to a work item by hand. Refused when it is not linked, an intake linked it, or other change requests come after it. Always asks a person first (your editor asks you before it runs).',
   input: unlinkChangeRequestInputSchema,
-  async gather(_system, { customerId, workItemId, changeRequestId }) {
-    const facts = await factsOf(customerId, workItemId);
+  async gather(_system, { customerId, workItemId, changeRequestId }, viewer: Viewer) {
+    const facts = await factsOf(customerId, workItemId, viewer);
     return gatheredOf('unlink_change_request', facts, { changeRequestId });
   },
-  act: ({ customerId, workItemId, changeRequestId }, context) =>
+  act: ({ customerId, workItemId, changeRequestId }, context, viewer: Viewer) =>
     refusing(async () => {
-      const view = await unlinkByHand(customerId, workItemId, changeRequestId, context.audit);
+      const view = await unlinkByHand(
+        customerId,
+        workItemId,
+        changeRequestId,
+        viewer,
+        context.audit,
+      );
       return {
         status: 'done',
         says: `Change request ${changeRequestId} is unlinked from ${context.gathered.policyFacts.displayNumber}.`,
@@ -670,16 +717,17 @@ const convertToEpicTool = workActTool({
   description:
     'Make a Request, a Bug or Tech debt an Epic (its own text moves into the description), adding projects of the customer. Refused when it has a live change request or is closed. Always asks a person first (your editor asks you before it runs).',
   input: convertToEpicInputSchema,
-  async gather(_system, { customerId, workItemId }) {
-    return gatheredOf('convert_to_epic', await factsOf(customerId, workItemId), null);
+  async gather(_system, { customerId, workItemId }, viewer: Viewer) {
+    return gatheredOf('convert_to_epic', await factsOf(customerId, workItemId, viewer), null);
   },
-  act: ({ customerId, workItemId, addProjectIds }, context) =>
+  act: ({ customerId, workItemId, addProjectIds }, context, viewer: Viewer) =>
     refusing(async () => {
       const epic = await convertToEpic(
         customerId,
         workItemId,
         addProjectIds,
         versionOf(context),
+        viewer,
         context.audit,
       );
       return {
@@ -701,12 +749,12 @@ const workItemDelete = workActTool({
   description:
     'Delete a work item, as its page’s “Delete…”: it and its links go. Refused while it has a live change request (HAS_CHANGE_REQUESTS): cancel it instead with `set_status`. Always asks a person first (your editor asks you before it runs).',
   input: workItemDeleteInputSchema,
-  async gather(_system, { customerId, workItemId }) {
-    return gatheredOf('work_item_delete', await factsOf(customerId, workItemId), null);
+  async gather(_system, { customerId, workItemId }, viewer: Viewer) {
+    return gatheredOf('work_item_delete', await factsOf(customerId, workItemId, viewer), null);
   },
-  act: ({ customerId, workItemId }, context) =>
+  act: ({ customerId, workItemId }, context, viewer: Viewer) =>
     refusing(async () => {
-      await deleteWorkItem(customerId, workItemId);
+      await deleteWorkItem(customerId, workItemId, viewer);
       return {
         status: 'done',
         says: `${context.gathered.policyFacts.displayNumber} is deleted.`,
@@ -716,7 +764,7 @@ const workItemDelete = workActTool({
   // An interrupted delete: it took effect when the work item is gone.
   async effectOf({ customerId, workItemId }) {
     try {
-      await getWorkItem(customerId, workItemId);
+      await getWorkItem(customerId, workItemId, EFFECT);
       return { status: 'not_done' };
     } catch (error) {
       if (error instanceof WorkItemNotFoundError) return { status: 'done', output: { workItemId } };
@@ -772,13 +820,17 @@ const workItemDuplicate = workActTool({
   description:
     'Make a new work item from an existing one — “re-create it” in one act: its kind, text, “Done when” lines, projects, functional areas and attached files, To Do, with the fields `edits` names changed (the same fields `edit_work_item` takes). The original is left as it is (cancel it with `set_status`, or delete it with `work_item_delete`). Always asks a person first (your editor asks you before it runs).',
   input: workItemDuplicateInputSchema,
-  async gather(_system, { customerId, workItemId }) {
-    return gatheredOf('work_item_duplicate', await factsOf(customerId, workItemId), null);
+  async gather(_system, { customerId, workItemId }, viewer: Viewer) {
+    return gatheredOf('work_item_duplicate', await factsOf(customerId, workItemId, viewer), null);
   },
-  act: (args, context) =>
+  act: (args, context, viewer: Viewer) =>
     refusing(async () => {
-      const { workItem: item } = await getWorkItem(args.customerId, args.workItemId);
-      const created = await createWorkItem(await duplicateInput(item, args), creatorOf(context.by));
+      const { workItem: item } = await getWorkItem(args.customerId, args.workItemId, viewer);
+      const created = await createWorkItem(
+        await duplicateInput(item, args),
+        creatorOf(context.by),
+        viewer,
+      );
       return {
         status: 'done',
         says: `${displayNumber(created.kind, created.number)} is made from ${context.gathered.policyFacts.displayNumber}.`,
@@ -829,6 +881,7 @@ export async function assertWorkFactsUnchanged<T extends WorkActToolName>(
   request: Pick<ApprovalRequest, 'subject' | 'facts'>,
   tool: T,
   target: WorkActTargets[T],
+  viewer: Viewer,
 ): Promise<WorkItemFacts> {
   if (request.subject.kind !== 'work_item') {
     throw new TypeError(`A ${tool} request is about a work item, not a ${request.subject.kind}.`);
@@ -837,7 +890,7 @@ export async function assertWorkFactsUnchanged<T extends WorkActToolName>(
   if (typeof customerId !== 'string') {
     throw new TypeError(`The ${tool} request recorded no customer.`);
   }
-  const now = await factsOf(customerId, request.subject.id);
+  const now = await factsOf(customerId, request.subject.id, viewer);
   assertFactsUnchanged(request.facts, fingerprintOf(tool, now, target));
   return now;
 }

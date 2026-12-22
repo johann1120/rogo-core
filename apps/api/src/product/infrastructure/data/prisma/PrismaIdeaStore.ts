@@ -1,4 +1,5 @@
 import type { ProductIdea } from '@prisma/client';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import { assertAreaParent } from '../../../core/areas/hierarchy.js';
 import type { Area, Feature, Idea } from '../../../core/domain/types.js';
 import { readableProjects } from '../../../core/idea-scope.js';
@@ -38,8 +39,8 @@ export class PrismaIdeaStore implements IIdeaStore {
       return row === null ? null : ideaOf(row);
     });
   }
-  async list(customerId: string, filter: IdeaFilter = {}): Promise<Idea[]> {
-    const projectIds = await readableProjects(customerId);
+  async list(customerId: string, viewer: Viewer, filter: IdeaFilter = {}): Promise<Idea[]> {
+    const projectIds = await readableProjects(customerId, viewer);
     return this.db.$transaction(async (tx) => {
       const rows = await tx.productIdea.findMany({
         where: {

@@ -19,6 +19,7 @@ import { worktreeKey } from '../../src/shared/core/ports/__fakes__/store.js';
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -62,13 +63,17 @@ describe('/api/work-items — the chain (stage 4, 7a)', () => {
     input: Parameters<typeof seedChangeRequest>[1] = {},
   ): Promise<Seeded> => {
     const cr = await seedChangeRequest(h, input);
-    await getWorkItemChangeRequests().link(workItemId, {
-      changeRequestId: cr.id,
-      repositoryId: cr.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      workItemId,
+      {
+        changeRequestId: cr.id,
+        repositoryId: cr.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return cr;
   };
 
@@ -376,7 +381,12 @@ describe('/api/work-items — the chain (stage 4, 7a)', () => {
       expect((await putItemAfter(later.id, earlier.id)).status).toBe(200);
       expect((await putItemAfter(after.id, later.id)).status).toBe(200);
 
-      const around = await getWorkItemReader().workAround(customerId, later.id, { openLimit: 10 });
+      const around = await getWorkItemReader().workAround(
+        customerId,
+        later.id,
+        { openLimit: 10 },
+        EVERYONE,
+      );
       expect(around.comesAfter).toMatchObject([
         {
           id: earlier.id,
@@ -392,7 +402,7 @@ describe('/api/work-items — the chain (stage 4, 7a)', () => {
       expect(open).not.toContain(earlier.id);
       expect(open).not.toContain(after.id);
       expect(
-        (await getWorkItemReader().workAround(customerId, later.id, { openLimit: 0 }))
+        (await getWorkItemReader().workAround(customerId, later.id, { openLimit: 0 }, EVERYONE))
           .openInProjects,
       ).toEqual([]);
     });

@@ -12,9 +12,8 @@ import type { InFlightCount } from '@rogo/api-schemas';
 import { useEffect, useState } from 'react';
 import {
   fetchInFlightCount,
-  holdInFlightRoom,
+  followInFlightRoom,
   IN_FLIGHT_CHANGED,
-  releaseInFlightRoom,
 } from '@/dispatch/lib/inFlightClient';
 import { useTenant } from '@/organization/components/tenant/TenantProvider';
 import { useBrowserApi } from '@/shared/lib/browserApi';
@@ -66,12 +65,11 @@ export function DeliveryNavBadge({ tab = 'delivery' }: { readonly tab?: NavBadge
         Math.max(0, Math.min(DEBOUNCE_MS, first + MAX_WAIT_MS - now)),
       );
     };
+    const room = followInFlightRoom(socket, customerId, { joined: soon });
     const onConnect = (): void => {
-      socket.emit('join:in-flight', { customerId });
-      soon();
+      room.enter();
     };
 
-    holdInFlightRoom(socket, customerId);
     socket.on('connect', onConnect);
     socket.on(IN_FLIGHT_CHANGED, soon);
     if (!socket.connected) socket.connect();
@@ -82,7 +80,7 @@ export function DeliveryNavBadge({ tab = 'delivery' }: { readonly tab?: NavBadge
       if (timer !== null) clearTimeout(timer);
       socket.off('connect', onConnect);
       socket.off(IN_FLIGHT_CHANGED, soon);
-      releaseInFlightRoom(socket, customerId);
+      room.release();
     };
   }, [api, customerId, tab]);
 

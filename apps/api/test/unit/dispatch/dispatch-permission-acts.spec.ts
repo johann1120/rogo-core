@@ -14,6 +14,7 @@ import {
 } from '../../../src/dispatch/core/DispatchService.js';
 import type { ActionAuditContext } from '../../../src/shared/core/domain/action-audit.js';
 import { CUSTOMER, crId, dispatchRig, type Rig } from '../../_helpers/dispatch.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const audit = (executionId: string): ActionAuditContext => ({
   tool: 'allow_together',
@@ -49,8 +50,8 @@ describe('DispatchService — grant, revoke, dismiss (4.7)', () => {
   const live = async () => rig.store.permissionsOf(CUSTOMER);
 
   it('grants as a person did: a second identical grant writes again, nothing is logged', async () => {
-    const first = await service.grant(body, 'auth0|ops');
-    const second = await service.grant(body, 'auth0|ops');
+    const first = await service.grant(body, 'auth0|ops', EVERYONE);
+    const second = await service.grant(body, 'auth0|ops', EVERYONE);
     expect(first.outcome).toBe('done');
     expect(second.outcome).toBe('done');
     expect(second.permission.id).not.toBe(first.permission.id);
@@ -60,9 +61,9 @@ describe('DispatchService — grant, revoke, dismiss (4.7)', () => {
   });
 
   it('with an audit context, a grant identical to the one in force is reused and writes nothing', async () => {
-    const first = await service.grant(body, 'system:ops', audit('exec-1'));
+    const first = await service.grant(body, 'system:ops', EVERYONE, audit('exec-1'));
     const signals = rig.signal.signals.length;
-    const again = await service.grant(body, 'system:ops', audit('exec-1'));
+    const again = await service.grant(body, 'system:ops', EVERYONE, audit('exec-1'));
     expect(again).toEqual({ permission: first.permission, outcome: 'reused' });
     expect((await live()).map((p) => p.id)).toEqual([first.permission.id]);
     expect(rig.signal.signals.length).toBe(signals);
@@ -91,13 +92,18 @@ describe('DispatchService — grant, revoke, dismiss (4.7)', () => {
   it('refuses through PermissionRefusedError', async () => {
     rig.cr(3, { status: 'draft', declared: ['payments'] });
     await expect(
-      service.grant({ ...body, earlierChangeRequestId: crId(3) }, 'system:ops', audit('exec-2')),
+      service.grant(
+        { ...body, earlierChangeRequestId: crId(3) },
+        'system:ops',
+        EVERYONE,
+        audit('exec-2'),
+      ),
     ).rejects.toBeInstanceOf(PermissionRefusedError);
     expect(notes).toEqual([]);
   });
 
   it('revokes once, then answers absent with nothing signalled', async () => {
-    const { permission } = await service.grant(body, 'auth0|ops');
+    const { permission } = await service.grant(body, 'auth0|ops', EVERYONE);
     expect(await service.revoke(CUSTOMER, permission.id, 'system:ops', audit('exec-3'))).toBe(
       'revoked',
     );

@@ -9,6 +9,7 @@ import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSe
 import { getConversationAccess } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
 import type { ConversationView } from '../../src/agent-execution/core/ports/Conversations.port.js';
 import type { AskAccess } from '../../src/shared/core/domain/ask-access.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -59,7 +60,7 @@ describe('Ask access', () => {
       .find((server) => server.serverName === 'rogo')
       ?.tools.find((row) => row.name === 'work_item_create');
     if (tool === undefined) throw new Error('work_item_create not mounted');
-    const before = (await h.workItems.listSources(TEST_IDS.customerId)).length;
+    const before = (await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).length;
     const output = await tool.handler(
       {
         kind: 'tech_debt',
@@ -73,10 +74,12 @@ describe('Ask access', () => {
     if (access === 'confined') {
       expect(output).toMatchObject({ status: 'needs_approval' });
       expect(h.approvals.all()).toHaveLength(1);
-      expect((await h.workItems.listSources(TEST_IDS.customerId)).length).toBe(before);
+      expect((await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).length).toBe(before);
     } else {
       expect(h.approvals.all()).toEqual([]);
-      expect((await h.workItems.listSources(TEST_IDS.customerId)).length).toBe(before + 1);
+      expect((await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).length).toBe(
+        before + 1,
+      );
       expect(h.audit.events).toContainEqual(
         expect.objectContaining({
           type: 'agent.action_taken',

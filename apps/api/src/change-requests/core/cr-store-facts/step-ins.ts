@@ -13,7 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CrViewStepIn } from '@rogo/api-schemas';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { CrChange } from '../domain/cr-store/changes.js';
 import { currentRunScopeFromHistory } from '../domain/run-history-scope.js';
 import { getChangeRequestGateway } from '../ports/ChangeRequestGateway.port.js';
@@ -211,10 +211,12 @@ export class CrStoreStepIns implements IStepIns {
     return stepInsOf(changeRequestId, read?.view.stepIns);
   }
 
-  async listOpenBy(requestedBy: string): Promise<StepInRow[]> {
+  async listOpenBy(requestedBy: string, viewer: Viewer): Promise<StepInRow[]> {
     // Over every change request this person stepped into: theirs, then each one's current run.
     const owned = await this.store().index.holding('stepIns', { requestedBy });
-    const read = currentPlaces() ? await getChangeRequestGateway().summaries(owned) : undefined;
+    const read = viewer.restrictedTo()
+      ? await getChangeRequestGateway().summaries(owned, viewer)
+      : undefined;
     const crIds = read?.map((row) => row.id) ?? owned;
     const rows = await Promise.all(
       crIds.map(async (crId) => {

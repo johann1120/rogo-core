@@ -31,7 +31,7 @@ import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 
 import { getChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { getOwnerHolds } from '../../../dispatch/core/ports/OwnerHolds.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { StartRefusedError } from '../ports/WorkItemChangeRequests.port.js';
@@ -57,13 +57,13 @@ export interface StartLinkedOptions {
   audit?: ActionAuditContext;
 }
 
-export async function requireReadableChain(changeRequestId: string): Promise<void> {
-  if (currentPlaces() && !(await getWorkItemStore().canReadChain(changeRequestId)))
+export async function requireReadableChain(changeRequestId: string, viewer: Viewer): Promise<void> {
+  if (viewer.restrictedTo() && !(await getWorkItemStore().canReadChain(changeRequestId, viewer)))
     throw new StartRefusedError('NOT_READY', 'The full chain is unavailable.');
 }
 
-async function refuseHeld(changeRequestId: string): Promise<void> {
-  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId]);
+async function refuseHeld(changeRequestId: string, viewer: Viewer): Promise<void> {
+  const owners = await getWorkItemStore().workItemsOfChangeRequests([changeRequestId], viewer);
   const owner = owners.get(changeRequestId);
   if (owner === undefined) return;
   const holds = await getOwnerHolds().heldOf(owner.customerId, [owner.id]);
@@ -74,11 +74,12 @@ async function refuseHeld(changeRequestId: string): Promise<void> {
 export async function startLinked(
   changeRequestId: string,
   options: StartLinkedOptions,
+  viewer: Viewer,
 ): Promise<{ workflowId: string; correlationId: string }> {
-  await requireReadableChain(changeRequestId);
-  const facts = await chainFacts([changeRequestId]);
+  await requireReadableChain(changeRequestId, viewer);
+  const facts = await chainFacts([changeRequestId], viewer);
   if (
-    currentPlaces() &&
+    viewer.restrictedTo() &&
     facts.comesAfter.get(changeRequestId)?.some((row) => !facts.summaries.has(row.afterId))
   )
     throw new StartRefusedError('NOT_READY', 'The full chain is unavailable.');
@@ -95,9 +96,9 @@ export async function startLinked(
     return started;
   }
 
-  await refuseHeld(changeRequestId);
+  await refuseHeld(changeRequestId, viewer);
   const readiness = readinessOf(changeRequestId, link.createdAt, facts);
-  const [summary] = await gateway.summaries([changeRequestId]);
+  const [summary] = await gateway.summaries([changeRequestId], viewer);
   if (summary === undefined) throw new ChangeRequestNotFoundError(changeRequestId);
   const degreeMode =
     (await getSettings().get(DISPATCH_DECISION, {
@@ -116,7 +117,7 @@ export async function startLinked(
       readiness,
     );
   }
-  const carried = await carriedFor(changeRequestId, summary.repositoryId, facts);
+  const carried = await carriedFor(changeRequestId, summary.repositoryId, facts, viewer);
   const started = await gateway.start(changeRequestId, { by: options.by, carried, ...admission });
   auditAgentAct(options.audit, { kind: 'work_item', id: link.workItemId, changeRequestId });
   logWorkItem(
@@ -134,7 +135,7 @@ export async function startLinked(
   const store = getWorkItemStore();
   const latest = await store.latestPlan(link.workItemId);
   if (latest !== null) await store.recordPlanVersion(changeRequestId, latest.version);
-  const owners = await store.workItemsOfChangeRequests([changeRequestId]);
+  const owners = await store.workItemsOfChangeRequests([changeRequestId], viewer);
   const owner = owners.get(changeRequestId);
   if (owner !== undefined) await signalWorkItem(owner.customerId, owner.id);
   return started;

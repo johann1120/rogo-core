@@ -46,6 +46,7 @@ import {
 } from '../../../src/work-tracking/core/assist-starts/work-item.js';
 import { RecordingSessionHost } from '../../_helpers/cr-intake-harness.js';
 import { withSessionTestGrants } from '../../_helpers/session-grants.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const ACME = '00000000-0000-4000-8000-0000000000c1';
 const GLOBEX = '00000000-0000-4000-8000-0000000000c2';
@@ -157,7 +158,7 @@ describe('Ask — the intake and plain starts', () => {
         workItemOf: (id) => Promise.resolve(id === WORK_ITEM ? workItem : null),
         customerOfRepository: (id) => Promise.resolve(repositoryCustomers.get(id) ?? null),
       }),
-      plainAskStart({ customersOf: (by) => askableCustomers(by, org, access) }),
+      plainAskStart({ customersOf: (by) => askableCustomers(by, org, access, EVERYONE) }),
     ]);
     service = new AskService({
       store: () => store,
@@ -196,7 +197,7 @@ describe('Ask — the intake and plain starts', () => {
       const { params } = host.lastOpen(view.sessionKey);
       expect(params.systemPromptAppend?.startsWith(PLAIN_ASK_SUBJECT.promptLines)).toBe(true);
       // No code.
-      expect(await service.workspaceOf(view)).toEqual([]);
+      expect(await service.workspaceOf(view, EVERYONE)).toEqual([]);
     });
 
     it('with several and none picked, refuses PICK_CUSTOMER with the ones to pick from', async () => {
@@ -266,9 +267,9 @@ describe('Ask — the intake and plain starts', () => {
 
     it('reads its repositories, only those that are the conversation’s customer’s', async () => {
       const view = await service.open({ kind: 'intake', subjectId: INTAKE }, ADA);
-      expect(await service.workspaceOf(view)).toEqual([{ repositoryId: REPO_A }]);
+      expect(await service.workspaceOf(view, EVERYONE)).toEqual([{ repositoryId: REPO_A }]);
       repositoryCustomers.set(REPO_A, GLOBEX);
-      expect(await service.workspaceOf(view)).toEqual([]);
+      expect(await service.workspaceOf(view, EVERYONE)).toEqual([]);
     });
 
     it('an intake that is not there is NOT_FOUND; one whose customer they may not open on, FORBIDDEN', async () => {
@@ -331,9 +332,9 @@ describe('Ask — the intake and plain starts', () => {
 
     it('reads its repositories, only those that are the conversation’s customer’s', async () => {
       const view = await service.open({ kind: 'work_item', subjectId: WORK_ITEM }, ADA);
-      expect(await service.workspaceOf(view)).toEqual([{ repositoryId: REPO_A }]);
+      expect(await service.workspaceOf(view, EVERYONE)).toEqual([{ repositoryId: REPO_A }]);
       repositoryCustomers.set(REPO_A, GLOBEX);
-      expect(await service.workspaceOf(view)).toEqual([]);
+      expect(await service.workspaceOf(view, EVERYONE)).toEqual([]);
     });
 
     it('a work item that is not there is NOT_FOUND; one whose customer they may not open on, FORBIDDEN', async () => {

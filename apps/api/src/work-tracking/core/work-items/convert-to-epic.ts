@@ -16,7 +16,7 @@
 
 import { GUIDANCE_LABEL, type WorkItemProblem } from '@rogo/api-schemas';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import { auditAgentAct } from './agent-act.js';
 import { doneWhenLines, textOf } from './done-when.js';
@@ -65,9 +65,10 @@ function refusalOf(item: WorkItem): string | null {
 async function projectProblems(
   customerId: string,
   added: readonly string[],
+  viewer: Viewer,
 ): Promise<WorkItemProblem[]> {
   if (added.length === 0) return [];
-  const products = await getOrgDirectory().products(customerId, currentPlaces());
+  const products = await getOrgDirectory().products(customerId, viewer.restrictedTo());
   const customerProjects = new Set(products.flatMap((p) => p.projects.map((pr) => pr.id)));
   return added.some((projectId) => !customerProjects.has(projectId))
     ? [{ field: 'projectIds', message: 'Add only projects of the customer.' }]
@@ -79,18 +80,19 @@ export async function convertToEpic(
   id: string,
   addProjectIds: readonly string[],
   expectedUpdatedAt: Date,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<WorkItem> {
   const store = getWorkItemStore();
-  const current = await store.findById(customerId, id);
+  const current = await store.findById(customerId, id, viewer);
   if (current === null) throw new WorkItemNotFoundError(id);
   const refusal = refusalOf(current);
   if (refusal !== null) throw new CannotConvertError(refusal);
   const added = addProjectIds.filter((projectId) => !current.projectIds.includes(projectId));
-  const problems = await projectProblems(customerId, added);
+  const problems = await projectProblems(customerId, added, viewer);
   if (problems.length > 0) throw new WorkItemProblemsError(problems);
 
-  const { live, dangling } = await liveChangeRequests(await store.linksOf([id]));
+  const { live, dangling } = await liveChangeRequests(await store.linksOf([id], viewer), viewer);
   if (live.length > 0) throw new HasChangeRequestsError(live);
   let epic: WorkItem;
   try {
@@ -104,7 +106,7 @@ export async function convertToEpic(
   } catch (error) {
     // A CR linked between the read and the write.
     if (error instanceof WorkItemHasLinksError) {
-      throw new HasChangeRequestsError(await summariesOf(error.changeRequestIds));
+      throw new HasChangeRequestsError(await summariesOf(error.changeRequestIds, viewer));
     }
     throw error;
   }

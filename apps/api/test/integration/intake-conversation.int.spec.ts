@@ -26,7 +26,7 @@ import { findSessionJoinRule } from '../../src/agent-execution/core/ports/Sessio
 import { nullProposal } from '../../src/change-requests/core/cr-intake/null-proposals.js';
 import { getIntakeActions } from '../../src/change-requests/core/ports/IntakeActions.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const { clientId, customerId, projectId } = TEST_IDS;
@@ -460,7 +460,7 @@ describe('change request intake on the base conversation', () => {
 
     it('approve writes owner.confirm, starts no turn, and closes the conversation', async () => {
       const { id, key, workItemId } = await hosted();
-      const workItem = await getWorkItemReader().get(customerId, workItemId);
+      const workItem = await getWorkItemReader().get(customerId, workItemId, EVERYONE);
       if (workItem === null) throw new Error('no work item');
       await h.intake.sessions.call(key, 'submit_proposal', nullProposal('one_cr', workItem));
       const submitted = await h.intake.store.get(id);

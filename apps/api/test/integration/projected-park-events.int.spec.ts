@@ -22,6 +22,7 @@ import type { EventLogRow } from '../../src/shared/core/domain/event-log.js';
 import { FakeModelUses } from '../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { fakeEntry } from '../../src/shared/core/ports/__fakes__/FakeProviderRegistry.js';
 import { setProjectedControlFixture } from '../_helpers/cr-state-controls.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -167,12 +168,12 @@ describe('projected park event consumers', () => {
       factsExtra: portFactsExtraSources,
       logger,
     });
-    expect(await signals.onEvent(f.event)).toBe(1);
-    expect(await signals.onEvent(f.event)).toBe(0);
+    expect(await signals.onEvent(f.event, EVERYONE)).toBe(1);
+    expect(await signals.onEvent(f.event, EVERYONE)).toBe(0);
     expect(h.signalOutbox.rows).toHaveLength(1);
     expect(published).toEqual(['cr.signal.needs_you']);
     setProjectedControlFixture(h.store, f.crId, { status: 'design', stepIndex: 2, park: null });
-    expect(await signals.onEvent(f.event)).toBe(0);
+    expect(await signals.onEvent(f.event, EVERYONE)).toBe(0);
     expect(published).toHaveLength(1);
   });
 });

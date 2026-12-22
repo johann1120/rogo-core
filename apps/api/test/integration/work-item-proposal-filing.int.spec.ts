@@ -16,6 +16,7 @@ import {
   type WorkItemProposalsDeps,
   WorkItemProposalsService,
 } from '../../src/work-tracking/core/work-items/proposals.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 let h: TestHarness;
@@ -53,13 +54,17 @@ function wire(): void {
 
 async function propose(fileInProjectId?: string): Promise<string> {
   const key = `monday:${randomUUID()}:${randomUUID()}`;
-  const { proposal } = await getWorkItemProposals().propose(system, {
-    kind: 'bug',
-    draft: DRAFT,
-    rationale: 'A ticket reported it.',
-    key,
-    ...(fileInProjectId === undefined ? {} : { fileInProjectId }),
-  });
+  const { proposal } = await getWorkItemProposals().propose(
+    system,
+    {
+      kind: 'bug',
+      draft: DRAFT,
+      rationale: 'A ticket reported it.',
+      key,
+      ...(fileInProjectId === undefined ? {} : { fileInProjectId }),
+    },
+    EVERYONE,
+  );
   return proposal.id;
 }
 
@@ -86,13 +91,13 @@ function decided(id: string) {
 }
 
 async function workItems(): Promise<number> {
-  return (await h.workItems.listSources(customerId)).length;
+  return (await h.workItems.listSources(customerId, EVERYONE)).length;
 }
 
 beforeEach(() => {
   h = buildTestApp();
   store = new FakeWorkItemProposalStore();
-  capture = vi.fn((input) => captureIdea({ ...input, fileIds: [] }));
+  capture = vi.fn((input) => captureIdea({ ...input, fileIds: [] }, EVERYONE));
   fileWork = vi.fn(fileProposedWork);
   wire();
 });
@@ -170,22 +175,30 @@ describe('a proposal that names the project it is filed in', () => {
       expect.objectContaining({ decision: 'declined', workItemId: null }),
     ]);
     await expect(
-      getWorkItemProposals().propose(system, {
-        kind: 'bug',
-        draft: DRAFT,
-        rationale: 'Again.',
-        key,
-        fileInProjectId: projectId,
-      }),
+      getWorkItemProposals().propose(
+        system,
+        {
+          kind: 'bug',
+          draft: DRAFT,
+          rationale: 'Again.',
+          key,
+          fileInProjectId: projectId,
+        },
+        EVERYONE,
+      ),
     ).rejects.toMatchObject({ refusal: 'DECLINED' });
     await expect(
-      getWorkItemProposals().propose(system, {
-        kind: 'bug',
-        draft: DRAFT,
-        rationale: 'Again.',
-        key,
-        fileInProjectId: projectId,
-      }),
+      getWorkItemProposals().propose(
+        system,
+        {
+          kind: 'bug',
+          draft: DRAFT,
+          rationale: 'Again.',
+          key,
+          fileInProjectId: projectId,
+        },
+        EVERYONE,
+      ),
     ).rejects.toBeInstanceOf(ProposalRefusedError);
   });
 
@@ -218,7 +231,7 @@ describe('a proposal that names the project it is filed in', () => {
     const id = await propose(projectId);
     const before = await workItems();
     fileWork.mockImplementationOnce(async (input) => {
-      await fileProposedWork(input);
+      await fileProposedWork(input, EVERYONE);
       throw new Error('Reply lost');
     });
     const accepted = await accept(id);

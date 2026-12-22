@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { FakeRequestCancellation } from '../../src/work-tracking/core/ports/__fakes__/FakeRequestCancellation.js';
 import { getWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { RequestCancellationService } from '../../src/work-tracking/core/work-items/request-cancellation.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS } from '../integration/_setup.js';
 
 afterEach(resetAllPorts);
@@ -25,14 +26,18 @@ describe.each(['fake', 'service'])('request cancellation %s', (mode) => {
       null,
     );
     if (linked)
-      await store.link(row.id, {
-        changeRequestId: randomUUID(),
-        repositoryId,
-        covers: [],
-        after: [],
-        source: { feature: 'manual', id: null },
-      });
-    const current = await store.findById(customerId, row.id);
+      await store.link(
+        row.id,
+        {
+          changeRequestId: randomUUID(),
+          repositoryId,
+          covers: [],
+          after: [],
+          source: { feature: 'manual', id: null },
+        },
+        EVERYONE,
+      );
+    const current = await store.findById(customerId, row.id, EVERYONE);
     if (current === null) throw new Error('missing work item');
     const target = { id: row.id, updatedAt: current.updatedAt.toISOString() };
     const fake = new FakeRequestCancellation();
@@ -48,26 +53,31 @@ describe.each(['fake', 'service'])('request cancellation %s', (mode) => {
   }
   it('checks ownership, freshness, and resumption', async () => {
     const { target, port } = await fixture(false);
-    expect(await port.check(randomUUID(), target, false)).toBe(false);
+    expect(await port.check(randomUUID(), target, false, EVERYONE)).toBe(false);
     expect(
-      await port.check(customerId, { ...target, updatedAt: new Date(0).toISOString() }, false),
+      await port.check(
+        customerId,
+        { ...target, updatedAt: new Date(0).toISOString() },
+        false,
+        EVERYONE,
+      ),
     ).toBe(false);
-    expect(await port.check(customerId, target, false)).toBe(true);
-    await port.cancel(customerId, target);
-    expect(await port.check(customerId, target, false)).toBe(false);
-    expect(await port.check(customerId, target, true)).toBe(true);
-    await port.cancel(customerId, target);
+    expect(await port.check(customerId, target, false, EVERYONE)).toBe(true);
+    await port.cancel(customerId, target, EVERYONE);
+    expect(await port.check(customerId, target, false, EVERYONE)).toBe(false);
+    expect(await port.check(customerId, target, true, EVERYONE)).toBe(true);
+    await port.cancel(customerId, target, EVERYONE);
   });
   it('refuses delivery work', async () => {
     const { target, port } = await fixture(true);
-    expect(await port.check(customerId, target, true)).toBe(false);
-    expect(await port.check(customerId, target, false, true)).toBe(false);
+    expect(await port.check(customerId, target, true, EVERYONE)).toBe(false);
+    expect(await port.check(customerId, target, false, EVERYONE, true)).toBe(false);
   });
   it('withdraws a request whose delivery ended only when asked to', async () => {
     const { target, port } = await fixture(true, true);
-    expect(await port.check(customerId, target, false)).toBe(false);
-    expect(await port.check(customerId, target, false, true)).toBe(true);
-    await port.cancel(customerId, target);
-    expect(await port.check(customerId, target, true, true)).toBe(true);
+    expect(await port.check(customerId, target, false, EVERYONE)).toBe(false);
+    expect(await port.check(customerId, target, false, EVERYONE, true)).toBe(true);
+    await port.cancel(customerId, target, EVERYONE);
+    expect(await port.check(customerId, target, true, EVERYONE, true)).toBe(true);
   });
 });

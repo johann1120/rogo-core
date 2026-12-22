@@ -40,8 +40,8 @@ import {
   type IConversationAccess,
   sessionScope,
   sessionSubjectPlace,
+  sessionViewer,
   visibleSessionFile,
-  withSessionGrants,
 } from '../../../agent-execution/core/ports/ConversationAccess.port.js';
 import type { ConversationScope } from '../../../agent-execution/core/ports/ConversationPurposes.port.js';
 import {
@@ -68,13 +68,14 @@ import type {
   SessionHost,
   SessionParkReason,
 } from '../../../agent-execution/core/ports/SessionHost.port.js';
+import type { SessionToolDefinition } from '../../../agent-execution/core/ports/session-tools.js';
 import { featureOwner } from '../../../change-requests/core/domain/run-owner.js';
 import {
   READ_ONLY_DISALLOWED_TOOLS,
   toolWireName,
 } from '../../../change-requests/core/structured-contract/index.js';
 import type { ClaudeApiKeyUse } from '../../../platform/core/domain/settings/harnesses.js';
-import { currentPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import type { Place } from '../../../shared/core/domain/permission.js';
 import type { Agent } from '../../../shared/core/domain/types.js';
@@ -202,26 +203,25 @@ export class TargetChatService {
     }
     const customerId = await target.customerOf(parsed);
     if (customerId === null) throw new TargetChatRefusedError('NOT_FOUND', 'No such target.');
-    return withSessionGrants(openedBy, false, async (grants) => {
-      const key = await sessionScope(grants, customerId);
-      const ref = await this.checkedRef(target, openedBy, customerId, parsed, state, key);
-      const agentId = await this.hostedAgent(activityType, customerId);
-      const id = this.newId();
-      const conversation = await this.deps.store.create({
-        id,
-        type: target.type,
-        ref,
-        customerId,
-        openedBy,
-        activityType,
-        agentId,
-        descriptor,
-        descriptorVersion: versionOf(descriptor),
-        sessionKey: featureSessionKey(TARGET_CHAT_FEATURE, id),
-      });
-      this.latest.set(id, { state, descriptor });
-      return { conversation, proposals: [] };
+    const viewer = await sessionViewer(openedBy);
+    const key = await sessionScope(viewer, customerId);
+    const ref = await this.checkedRef(target, openedBy, customerId, parsed, state, key);
+    const agentId = await this.hostedAgent(activityType, customerId);
+    const id = this.newId();
+    const conversation = await this.deps.store.create({
+      id,
+      type: target.type,
+      ref,
+      customerId,
+      openedBy,
+      activityType,
+      agentId,
+      descriptor,
+      descriptorVersion: versionOf(descriptor),
+      sessionKey: featureSessionKey(TARGET_CHAT_FEATURE, id),
     });
+    this.latest.set(id, { state, descriptor });
+    return { conversation, proposals: [] };
   }
 
   async placeOf(scope: ConversationScope): Promise<Place | null> {
@@ -303,24 +303,17 @@ export class TargetChatService {
     }
     const target = targetOf(conversation.type);
     const state = parse(target.stateSchema, context.state, 'state');
-    await withSessionGrants(conversation.openedBy, false, async (grants) => {
-      if (target.subjects) {
-        const parsed = parse(target.refSchema, conversation.ref, 'ref');
-        await this.checkedRef(
-          target,
-          conversation.openedBy,
-          conversation.customerId,
-          parsed,
-          state,
-        );
+    const viewer = await sessionViewer(conversation.openedBy);
+    if (target.subjects) {
+      const parsed = parse(target.refSchema, conversation.ref, 'ref');
+      await this.checkedRef(target, conversation.openedBy, conversation.customerId, parsed, state);
+    }
+    if (viewer.isRestricted()) {
+      for (const file of attachmentIds) {
+        if (!(await visibleSessionFile(viewer, conversation.customerId, file)))
+          throw new TargetChatRefusedError('NOT_FOUND', 'Not found.');
       }
-      if (currentPlaces()) {
-        for (const file of attachmentIds) {
-          if (!(await visibleSessionFile(grants, conversation.customerId, file)))
-            throw new TargetChatRefusedError('NOT_FOUND', 'Not found.');
-        }
-      }
-    });
+    }
     let { descriptor } = conversation;
     if (context.descriptor !== undefined) {
       descriptor = parseDescriptor(target, context.descriptor);
@@ -350,10 +343,10 @@ export class TargetChatService {
     if (conversation === null) {
       throw new TargetChatRefusedError('NOT_FOUND', `No conversation ${id}.`);
     }
-    await this.asOpener(conversation, async () => {
+    await this.asOpener(conversation, async (viewer) => {
       const target = targetOf(conversation.type);
       const agent = await this.agentFor(conversation);
-      await this.openSession(conversation, target, agent, firstMessage);
+      await this.openSession(conversation, target, agent, firstMessage, viewer);
     });
   }
 
@@ -414,14 +407,15 @@ export class TargetChatService {
   // conversation (`repositoriesOf`: a work item's projects, a merge conflict's CR repository, each
   // the conversation's customer's), read with the target as the latest message carried it — the ctx
   // `openSession` builds. None for a conversation gone or a target that names no code.
-  async workspaceOf(id: string): Promise<readonly TargetRepository[]> {
+  async workspaceOf(id: string, viewer: Viewer): Promise<readonly TargetRepository[]> {
     const conversation = await this.deps.store.get(id);
     if (conversation === null) return [];
     const target = targetOf(conversation.type);
     if (target.repositoriesOf === undefined) return [];
     return scopedWorkspace(
+      viewer,
       conversation.customerId,
-      await target.repositoriesOf(this.contextOf(conversation)),
+      await target.repositoriesOf(this.contextOf(conversation), viewer),
     );
   }
 
@@ -494,9 +488,10 @@ export class TargetChatService {
 
   // Who may join its session room: while it is open, whom the purpose's join rule admits
   // (`ConversationAccess.canJoinRoom`: its opener, until C1).
-  async joinAllowed(id: string, sub: string): Promise<boolean> {
+  async joinAllowed(id: string, sub: string, moment: 'join' | 'delivery'): Promise<boolean> {
     const conversation = await this.deps.store.get(id);
-    if (conversation?.state !== 'open') return false;
+    if (conversation === null) return false;
+    if (moment === 'join' && conversation.state !== 'open') return false;
     const decision = await this.access().canJoinRoom(person(sub), conversation.sessionKey);
     return decision.ok;
   }
@@ -528,14 +523,16 @@ export class TargetChatService {
 
   // ── the session ──
 
-  private asOpener<T>(conversation: StoredConversation, run: () => Promise<T>): Promise<T> {
-    return withSessionGrants(conversation.openedBy, true, async () => {
-      refuseUnless(
-        await this.access().canWrite(person(conversation.openedBy), this.viewOf(conversation)),
-        'Not found.',
-      );
-      return run();
-    });
+  private async asOpener<T>(
+    conversation: StoredConversation,
+    run: (viewer: Viewer) => Promise<T>,
+  ): Promise<T> {
+    const viewer = await sessionViewer(conversation.openedBy);
+    refuseUnless(
+      await this.access().canWrite(person(conversation.openedBy), this.viewOf(conversation)),
+      'Not found.',
+    );
+    return run(viewer);
   }
 
   private async openSession(
@@ -543,6 +540,7 @@ export class TargetChatService {
     target: AnyChatTarget,
     agent: Agent,
     initialPrompt: string,
+    viewer: Viewer,
   ): Promise<void> {
     const config = agentConfigForAssignment(agent);
     if (config.model === null || config.authMode === null) {
@@ -555,26 +553,33 @@ export class TargetChatService {
     const latest = (): Latest => this.latestOf(conversation);
     const ctx = this.contextOf(conversation);
     const described = await target.describe(ctx);
-    const tools = [
-      buildProposeTool({
-        conversationId: conversation.id,
-        target,
-        context: () => ({ ...ctx, ...latest() }),
-        descriptorVersion: () => versionOf(latest().descriptor),
-        store: this.deps.store,
-        newId: this.newId,
-      }),
-      ...target.tools({
-        ref: conversation.ref,
-        customerId: conversation.customerId,
-        state: () => latest().state,
-        descriptor: () => latest().descriptor,
-      }),
-    ].map((tool) => ({
-      ...tool,
-      handler: (...args: Parameters<typeof tool.handler>) =>
-        this.asOpener(conversation, () => tool.handler(...args)),
-    }));
+    const propose = buildProposeTool({
+      conversationId: conversation.id,
+      target,
+      context: () => ({ ...ctx, ...latest() }),
+      descriptorVersion: () => versionOf(latest().descriptor),
+      store: this.deps.store,
+      newId: this.newId,
+    });
+    const tools: SessionToolDefinition[] = [
+      {
+        ...propose,
+        handler: (...args: Parameters<typeof propose.handler>) =>
+          this.asOpener(conversation, () => propose.handler(...args)),
+      },
+      ...target
+        .tools({
+          ref: conversation.ref,
+          customerId: conversation.customerId,
+          state: () => latest().state,
+          descriptor: () => latest().descriptor,
+        })
+        .map((tool) => ({
+          ...tool,
+          handler: (input: Record<string, unknown>) =>
+            this.asOpener(conversation, (seen) => tool.handler(input, seen)),
+        })),
+    ];
     // 11 R5: the Rogo toolsets its purpose offers the person, through 12's guard.
     const mounted = toolsetsWired()
       ? await mountFor(
@@ -593,6 +598,7 @@ export class TargetChatService {
       ? await mountWorkspace(
           {
             conversation: this.viewOf(conversation),
+            viewer,
             readsDirectories: readsDirectories(config.harness),
           },
           (error) => {
@@ -619,7 +625,7 @@ export class TargetChatService {
               authMode: config.authMode,
               ...apiKeyUseParam(target.type),
               permissionMode: 'default',
-              ...(currentPlaces() && { confineReads: true }),
+              ...(viewer.isRestricted() && { confineReads: true }),
               correlationId: conversation.sessionKey,
               systemPromptAppend: systemPromptOf(
                 described,

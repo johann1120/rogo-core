@@ -21,11 +21,7 @@ import {
 import { countOf } from '@rogo/api-schemas/primitives';
 import type { z } from 'zod';
 
-import {
-  decisionFor,
-  type GrantView,
-  readGrants,
-} from '../../../organization/core/ports/Grants.port.js';
+import { decisionFor } from '../../../organization/core/ports/Grants.port.js';
 import type {
   ApprovalReference,
   ApprovalRequestFilter,
@@ -37,6 +33,7 @@ import {
 } from '../../../platform/core/agent-approvals/ApprovalService.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
 import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import {
   actorId,
   type PersonViaModelActor,
@@ -56,7 +53,7 @@ const PERSONAL_PAGE_SIZE = 50;
 async function visibleToPerson(
   caller: PersonViaModelActor,
   request: ApprovalReference,
-  view: GrantView,
+  view: Viewer,
 ): Promise<boolean> {
   const place = await getSubjectCustomers().placeOf(
     request.subject.kind === 'change_request' ? 'changeRequestId' : 'workItemId',
@@ -82,7 +79,7 @@ function sayRequests(
 async function personalRequest(
   caller: PersonViaModelActor,
   ref: ApprovalReference,
-  grants: GrantView,
+  grants: Viewer,
   input: z.infer<typeof pendingApprovalsInputSchema>,
 ): Promise<ApprovalRequestWire | null> {
   if (!(await visibleToPerson(caller, ref, grants))) return null;
@@ -95,10 +92,10 @@ async function personalRequest(
 async function personalApprovals(
   caller: PersonViaModelActor,
   input: z.infer<typeof pendingApprovalsInputSchema>,
+  grants: Viewer,
 ): Promise<ApprovalRequestWire[]> {
   const service = getApprovalService();
   const requests: ApprovalRequestWire[] = [];
-  const grants = await readGrants(caller.sub);
   let before: ApprovalRequestFilter['before'];
   for (;;) {
     const page = await service.references({
@@ -123,10 +120,11 @@ async function personalApprovals(
 export async function pendingApprovals(
   caller: ToolCaller,
   input: z.infer<typeof pendingApprovalsInputSchema>,
+  viewer: Viewer,
 ): Promise<PendingApprovalsResult> {
   const service = getApprovalService();
   if (caller.kind !== 'system') {
-    const requests = await personalApprovals(caller, input);
+    const requests = await personalApprovals(caller, input, viewer);
     return { says: sayRequests(requests, input.status), requests };
   }
   const listed = await service.list({
@@ -144,13 +142,12 @@ function sayWithdrawn(request: ApprovalRequestWire, changed: boolean): string {
   return `Request ${request.id} was no longer pending (it is ${request.status}); nothing was changed.`;
 }
 
-async function withdrawalSubject(caller: ToolCaller, requestId: string) {
+async function withdrawalSubject(caller: ToolCaller, requestId: string, viewer: Viewer) {
   const existing = await getApprovalService().get(requestId);
   if (
     existing &&
     (caller.kind === 'system' ||
-      (existing.requestedBySub === caller.sub &&
-        (await visibleToPerson(caller, existing, await readGrants(caller.sub)))))
+      (existing.requestedBySub === caller.sub && (await visibleToPerson(caller, existing, viewer))))
   )
     return existing.subject;
   throw new HttpError(404, 'NOT_FOUND', 'No approval request you can withdraw.', undefined, {
@@ -161,10 +158,11 @@ async function withdrawalSubject(caller: ToolCaller, requestId: string) {
 export async function withdrawRequest(
   caller: ToolCaller,
   input: z.infer<typeof withdrawRequestInputSchema>,
+  viewer: Viewer,
 ): Promise<WithdrawRequestResult> {
   const service = getApprovalService();
   try {
-    if (caller.kind !== 'system') await withdrawalSubject(caller, input.requestId);
+    if (caller.kind !== 'system') await withdrawalSubject(caller, input.requestId, viewer);
     const { request, changed } = await service.withdraw(input.requestId, requesterOf(caller));
     const wire = service.view(request);
     return { says: sayWithdrawn(wire, changed), request: wire, changed };
@@ -191,7 +189,7 @@ export const WITHDRAW_CARD = personCardAct({
   name: 'withdraw_request',
   input: withdrawRequestInputSchema,
   run: withdrawRequest,
-  subjectOf: (caller, { requestId }) => withdrawalSubject(caller, requestId),
+  subjectOf: (caller, { requestId }, viewer) => withdrawalSubject(caller, requestId, viewer),
   describe: ({ requestId }) => `Withdraw approval request ${requestId}`,
 });
 

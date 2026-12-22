@@ -7,6 +7,7 @@
 import type { IntakeAnswerItem, QuestionLevelName } from '@rogo/api-schemas';
 
 import { featureSessionKey } from '../../../agent-execution/core/domain/session-key.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { getWorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import {
   IntakeActionError,
@@ -17,7 +18,6 @@ import {
   type IntakeQuestionFacts,
   type IntakeRunAnchor,
 } from '../ports/IntakeActions.port.js';
-
 import { ApproveIncompleteError, IntakeRefusedError } from './errors.js';
 import { lastSubmittedAt, writesSince } from './follow-up.js';
 import { getIntakeService } from './IntakeService.js';
@@ -31,6 +31,8 @@ import { CR_INTAKE_FEATURE, intakeOwner } from './run.js';
 import { intakeRunOf } from './run-state.js';
 import { ownerShapeOf } from './shape.js';
 import type { Intake, IntakeQuestion, ProposalVersion, QuestionAnswer } from './types.js';
+
+const ROGO = Viewer.rogo('intake reads the work item it shapes and the change requests around it');
 
 // Intake's refusal as the port publishes it; anything else unchanged.
 function published(error: unknown): unknown {
@@ -389,7 +391,7 @@ export class ServiceIntakeActions implements IntakeActions {
 
   list(customerId: string, workItemId: string): Promise<IntakeFacts[]> {
     return refusing(async () => {
-      if ((await getWorkItemReader().get(customerId, workItemId)) === null) {
+      if ((await getWorkItemReader().get(customerId, workItemId, ROGO)) === null) {
         throw new IntakeRefusedError('WORK_ITEM_NOT_FOUND', `work item ${workItemId} not found`);
       }
       const intakes = await getIntakeStore().forWorkItem(workItemId);

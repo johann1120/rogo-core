@@ -1,6 +1,7 @@
 // Worker polling is a hint/claim coordinator. Durable job epochs, never this sweep lease,
 // decide whether a result may publish. Missed work signals recover on the next poll.
 import { noteSweepFailure, startSweep } from '../../../run-context.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ISweepLeases } from '../../../shared/core/ports/SweepLeases.port.js';
 
 export interface ScoringLoopOptions {
@@ -19,8 +20,9 @@ export interface ScoringLoop {
 }
 
 export function startScoringLoop(
-  service: { pass(): Promise<number>; drain(timeoutMs?: number): Promise<void> },
+  service: { pass(viewer: Viewer): Promise<number>; drain(timeoutMs?: number): Promise<void> },
   options: ScoringLoopOptions,
+  viewer: Viewer,
 ): ScoringLoop {
   if (!Number.isSafeInteger(options.intervalMs) || options.intervalMs < 1)
     throw new RangeError('Overlap polling interval must be positive');
@@ -39,7 +41,7 @@ export function startScoringLoop(
         );
         if (!acquired) return;
         try {
-          await service.pass();
+          await service.pass(viewer);
         } finally {
           await options.leases.release(options.leaseKey, options.holder);
         }

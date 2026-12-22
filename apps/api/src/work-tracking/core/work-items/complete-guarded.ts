@@ -9,8 +9,8 @@
 // `isReadyToClose` reads it), so no expectation, however it was built, closes an open one.
 // The person's status route is unchanged: it goes through `setWorkItemStatus`.
 
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
-
 import { auditAgentAct } from './agent-act.js';
 import { type CompletionDrift, type CompletionFacts, closableOn } from './completion.js';
 import { getWorkItemStore } from './ports/WorkItemStore.port.js';
@@ -31,10 +31,11 @@ export async function completeIfStillReady(
   customerId: string,
   id: string,
   expected: CompletionFacts,
+  viewer: Viewer,
   audit?: ActionAuditContext,
 ): Promise<GuardedCompletionResult> {
   if (!closableOn(expected)) return { completed: false, reason: 'not_ready' };
-  const result = await getWorkItemStore().completeIfStill(customerId, id, expected);
+  const result = await getWorkItemStore().completeIfStill(customerId, id, expected, viewer);
   if (!result.completed) {
     return { completed: false, reason: 'moved', moved: result.moved, current: result.current };
   }

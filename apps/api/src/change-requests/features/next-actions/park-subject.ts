@@ -6,6 +6,7 @@
 // Every executor is fenced on the park's version (`fencedExecutor`): read again right before
 // sending, `stale` when it moved; a repeat of an execution already done answers `done` again.
 
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { actorFromId, actorFromId as recordedActorOf } from '../../../shared/core/domain/actor.js';
 import { fencedExecutor } from '../../../shared/core/next-actions/fenced.js';
@@ -133,7 +134,7 @@ async function liveRefusal(changeRequestId: string): Promise<string | null> {
 }
 
 export class ActParkResumer implements IParkResumer {
-  async resume(changeRequestId: string, by: string): Promise<ResumeSent> {
+  async resume(changeRequestId: string, by: string, viewer: Viewer): Promise<ResumeSent> {
     const refused = await liveRefusal(changeRequestId);
     if (refused !== null) return { sent: false, refused };
     const service = getNextActions();
@@ -145,6 +146,7 @@ export class ActParkResumer implements IParkResumer {
     const result = await service.act(
       { subject: view.subject, kind: 'resume' },
       { kind: actor.kind === 'system' ? 'system' : 'person', by },
+      { viewer },
     );
     return result.status === 'done' ? { sent: true } : { sent: false, refused: result.reason };
   }

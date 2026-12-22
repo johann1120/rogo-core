@@ -1,3 +1,4 @@
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { FeatureLink, ProductWorkLink, ProductWrite } from '../domain/types.js';
 export interface FeatureLinkWrite extends ProductWrite {
   context?: unknown;
@@ -28,7 +29,7 @@ export type EditMembers = (tx: unknown, links: ProductWorkLink[]) => Promise<voi
 export interface IFeatureLinkStore {
   editRequest(input: RequestChange, edit: EditMembers): Promise<string[]>;
   getAreas(customerId: string, workItemId: string): Promise<ProductWorkLink | null>;
-  ofProduct(customerId: string, productId: string): Promise<ProductWorkLink[]>;
+  ofProduct(customerId: string, productId: string, viewer: Viewer): Promise<ProductWorkLink[]>;
   replaceAreas(input: ProductAreaLinkWrite): Promise<ProductWorkLink>;
   dropMissingAreas(customerId: string, workItemId: string): Promise<void>;
 

@@ -34,7 +34,7 @@ import { person } from '../../src/shared/core/domain/actor.js';
 import { getAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { assignAskAgent } from '../_helpers/ask-agent.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -141,7 +141,7 @@ async function interruptedClaim(requestId: string): Promise<void> {
 }
 
 function approve(requestId: string) {
-  return getApprovalService().approve(requestId, APPROVER);
+  return getApprovalService().approve(requestId, APPROVER, EVERYONE);
 }
 
 // Approved: done, then a second approve changes nothing.
@@ -235,7 +235,7 @@ async function finding(): Promise<{ crId: string; key: string }> {
   h.baseMoves.land(repositoryId, ['ledger/post.ts'], new Date(Date.now() + 60_000), 'Post twice');
   await h.baseMoves.refresh(repositoryId);
   h.dispatch.invalidate(customerId);
-  const report = await h.dispatch.report(customerId);
+  const report = await h.dispatch.report(customerId, EVERYONE);
   const found = report.outOfDate.find((f) => 'changeRequest' in f && f.changeRequest.id === crId);
   if (found === undefined) throw new Error('no finding');
   return { crId, key: found.key };
@@ -243,7 +243,7 @@ async function finding(): Promise<{ crId: string; key: string }> {
 
 async function dismissed(): Promise<number> {
   h.dispatch.invalidate(customerId);
-  return (await h.dispatch.report(customerId)).dismissed;
+  return (await h.dispatch.report(customerId, EVERYONE)).dismissed;
 }
 
 // ── intake helpers ──────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import { areaAlignBodySchema, areaCreateBodySchema } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import { getAreaService } from '../../core/areas/AreaService.js';
 import { getAreaSynchronizationService } from '../../core/areas/AreaSynchronizationService.js';
 import { getSubjectService } from '../../core/subjects/SubjectService.js';
@@ -32,7 +33,7 @@ areasRouter.delete('/areas/:id', validate({ params, body: remove }), async (req,
   const input = remove.parse(req.body);
   const { id } = params.parse(req.params);
   res.json({
-    data: await productReply(() => getAreaService().delete({ ...input, id, by })),
+    data: await productReply(() => getAreaService().delete({ ...input, id, by }, viewerOf(res))),
   });
 });
 
@@ -43,7 +44,9 @@ areasRouter.get(
     person(req);
     const { id } = params.parse(req.params),
       { customerId } = customerQuery.parse(req.query);
-    res.json({ data: await productReply(() => getAreaService().list(customerId, id)) });
+    res.json({
+      data: await productReply(() => getAreaService().list(customerId, id, viewerOf(res))),
+    });
   },
 );
 areasRouter.post(
@@ -94,7 +97,7 @@ areasRouter.get(
       { customerId } = customerQuery.parse(req.query);
     res.json({
       data: await productReply(async () => {
-        await getSubjectService().resolve(customerId, 'product', id);
+        await getSubjectService().resolve(customerId, 'product', id, viewerOf(res));
         return getAreaSynchronizationService().status(customerId, id);
       }),
     });

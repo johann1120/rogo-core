@@ -14,14 +14,15 @@ import {
 } from '../../../../governance/core/code-map-driven-governance/functional-area-store.js';
 
 import { getOrgDirectory } from '../../../../organization/core/ports/OrgDirectory.port.js';
-import { currentPlaces } from '../../../../shared/core/domain/access-scope.js';
+import type { Viewer } from '../../../../shared/core/domain/access-scope.js';
 export async function mapsOf(
   repositoryIds: Iterable<string>,
+  viewer: Viewer,
 ): Promise<Map<string, RepositoryAreaMap>> {
   const maps = new Map<string, RepositoryAreaMap>();
   const ids = new Set(repositoryIds);
   if (ids.size === 0) return maps;
-  const places = currentPlaces();
+  const places = viewer.restrictedTo();
   const allowed =
     places === undefined
       ? undefined

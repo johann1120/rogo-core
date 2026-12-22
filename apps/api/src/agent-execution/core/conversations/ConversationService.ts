@@ -22,7 +22,7 @@ import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { SessionBusyError, SessionCapReachedError } from '../domain/session-errors.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
 import type { ParkReason } from '../ports/AgentSessionService.port.js';
-import { type IConversationAccess, withSessionGrants } from '../ports/ConversationAccess.port.js';
+import type { IConversationAccess } from '../ports/ConversationAccess.port.js';
 import {
   type ConversationApprovalCards,
   findConversationApprovalCards,
@@ -600,13 +600,9 @@ export class ConversationService implements Conversations {
       if (by !== undefined) this.callers()?.consumed(key, by);
       await purpose.reopen?.(conv, text, by);
     };
-    if (by === undefined || !findGrants()) return open();
-    const writer = personOfBy(by);
-    if (!writer) return open();
-    await withSessionGrants(writer.sub, true, async () => {
-      await this.checkWrite(purpose, conv, by);
-      await open();
-    });
+    const writer = by === undefined || !findGrants() ? null : personOfBy(by);
+    if (by !== undefined && writer) await this.checkWrite(purpose, conv, by);
+    await open();
   }
 
   private async reopenFailed(key: string, error: unknown): Promise<void> {

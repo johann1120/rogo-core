@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startScoringLoop } from '../../../src/dispatch/core/background/scoring-loop.js';
 import { FakeSweepLeases } from '../../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const flush = async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
@@ -25,6 +26,7 @@ describe('worker overlap polling lifecycle', () => {
         holder: 'worker',
         warn: vi.fn(),
       },
+      EVERYONE,
     );
     await flush();
     expect(pass).toHaveBeenCalledTimes(1);
@@ -61,6 +63,7 @@ describe('worker overlap polling lifecycle', () => {
           return unsubscribe;
         },
       },
+      EVERYONE,
     );
     await flush();
     hint?.();
@@ -90,6 +93,7 @@ describe('worker overlap polling lifecycle', () => {
         holder: 'worker',
         warn: vi.fn(),
       },
+      EVERYONE,
     );
     await flush();
     expect(pass).not.toHaveBeenCalled();
@@ -117,6 +121,7 @@ describe('worker overlap polling lifecycle', () => {
         holder: 'worker',
         warn,
       },
+      EVERYONE,
     );
     await flush();
     expect(warn).toHaveBeenCalledWith('dispatch.score.poll_failed', { err: expect.any(Error) });

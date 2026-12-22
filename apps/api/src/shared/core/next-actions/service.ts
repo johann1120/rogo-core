@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { ActRequest, ActResult, NextActionsView, SubjectRef } from '@rogo/api-schemas';
-
+import type { Viewer } from '../domain/access-scope.js';
 import type { ActionAuditContext } from '../domain/action-audit.js';
 import { firstRefusal, offeredGuard, personOnlyGuard, versionGuard } from './guards.js';
 import { buildOffers, offeredKinds } from './offers.js';
@@ -33,6 +33,7 @@ const NO_ENTRY: CatalogEntry<unknown> = {
 };
 
 export interface ActOptions {
+  viewer: Viewer;
   // The durable execution an act runs under (the act tool's); a new one when absent.
   executionId?: string;
   audit?: ActionAuditContext;
@@ -87,7 +88,7 @@ export class NextActionsService {
   async act(
     request: ActRequest,
     caller: NextActionCaller,
-    options: ActOptions = {},
+    options: ActOptions,
   ): Promise<ActResult> {
     const { subject, kind } = request;
     const registration = this.registry.get(subject.type) as SubjectRegistration<unknown> | null;
@@ -132,6 +133,7 @@ export class NextActionsService {
       snapshot,
       args: args.value,
       caller,
+      viewer: options.viewer,
       reason: request.reason ?? null,
       executionId: options.executionId ?? randomUUID(),
       ...(options.audit ? { audit: options.audit } : {}),

@@ -16,6 +16,7 @@ import type {
   StartHoldReason,
   StartWaitsFor,
 } from '../../../dispatch/core/ports/StartAdmission.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
@@ -148,14 +149,18 @@ export class StartRefusedError extends DomainError {
 }
 
 export interface WorkItemChangeRequests {
-  carried(changeRequestId: string, repositoryId: string): Promise<Carried>;
+  carried(changeRequestId: string, repositoryId: string, viewer: Viewer): Promise<Carried>;
   // Records the link and moves a To Do work item to In Progress, in one
   // transaction, at the next free position of the work item. Linking a CR
   // already linked to the same work item from the same source returns that
   // link unchanged.
-  link(workItemId: string, input: LinkChangeRequestInput): Promise<WorkItemChangeRequestLink>;
+  link(
+    workItemId: string,
+    input: LinkChangeRequestInput,
+    viewer: Viewer,
+  ): Promise<WorkItemChangeRequestLink>;
   // Its links in order, each with what it comes after.
-  ofWorkItem(workItemId: string): Promise<WorkItemChangeRequestLink[]>;
+  ofWorkItem(workItemId: string, viewer: Viewer): Promise<WorkItemChangeRequestLink[]>;
   // Writes the Epic's plan as a new version. The plan names the created CRs'
   // ids in place of the proposal's keys; its waves name only CRs linked to it.
   recordPlan(epicId: string, plan: StoredEpicPlan, source: LinkSource): Promise<EpicPlanRecord>;
@@ -163,14 +168,18 @@ export interface WorkItemChangeRequests {
   planOf(epicId: string): Promise<EpicPlanRecord | null>;
   // Removes a link made by hand; a plan that names the CR gets a version
   // without it.
-  unlink(workItemId: string, changeRequestId: string): Promise<void>;
+  unlink(workItemId: string, changeRequestId: string, viewer: Viewer): Promise<void>;
   // The work item of each CR that has one, keyed by CR id, in one read.
-  workItemsOf(changeRequestIds: readonly string[]): Promise<Map<string, LinkedWorkItem>>;
+  workItemsOf(
+    changeRequestIds: readonly string[],
+    viewer: Viewer,
+  ): Promise<Map<string, LinkedWorkItem>>;
   // A draft a rework restated (stage 4, 9b): its link covers what the new plan says, comes after
   // what the plan says (the plan's own rows replaced), and is at the plan's new version.
   restateLink(
     changeRequestId: string,
     restated: { covers: DoneWhenRef[]; after: string[]; planVersion: number },
+    viewer: Viewer,
   ): Promise<void>;
   // Starts a draft through the chain (stage 4, 7a): refused `StartRefusedError` while it waits,
   // or when something it comes after ended unless `anyway`; otherwise the CR workflow starts it
@@ -182,6 +191,7 @@ export interface WorkItemChangeRequests {
   startLinked(
     changeRequestId: string,
     options: { by: RecordedActor; anyway?: boolean; exempt?: boolean; audit?: ActionAuditContext },
+    viewer: Viewer,
   ): Promise<{ workflowId: string; correlationId: string }>;
 }
 

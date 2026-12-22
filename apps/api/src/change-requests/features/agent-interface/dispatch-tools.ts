@@ -45,9 +45,9 @@ import { getNextToRun, type NextToRunResult } from '../../../dispatch/core/ports
 import { nextToRunWire } from '../../../dispatch/features/next-to-run-wire.js';
 import { permissionWire } from '../../../dispatch/features/permissions.js';
 import type { ApprovalSubject } from '../../../platform/core/agent-approvals/ApprovalRequests.port.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
-
 import {
   type ActOutcome,
   type ActTool,
@@ -69,8 +69,9 @@ async function permissionInForce(
     earlierChangeRequestId: string;
     laterChangeRequestId: string;
   }) => boolean,
+  viewer: Viewer,
 ) {
-  const inForce = await getDispatchService().permissionsInForce(customerId);
+  const inForce = await getDispatchService().permissionsInForce(customerId, viewer);
   const found = inForce.find((p) => matches(p));
   if (found === undefined) return null;
   return {
@@ -101,9 +102,9 @@ const allowTogether = actTool({
   description:
     'Ask the operator to let two overlapping change requests of a customer run together (the Dispatcher’s permission): the later one runs beside the earlier, started one. `declared`, the later one’s functional areas as you saw them, refuses a grant on a scope that has changed. Always needs a person’s approval; answered `needs_approval` with the link.',
   input: allowTogetherInputSchema,
-  async gather(_system, args): Promise<Gathered> {
+  async gather(_system, args, viewer: Viewer): Promise<Gathered> {
     const { customerId, earlierChangeRequestId, laterChangeRequestId } = args;
-    const { view } = await getInFlightService().of(customerId);
+    const { view } = await getInFlightService().of(customerId, viewer);
     const declaredOf = (id: string): string[] | null => {
       const item = view.items.find(
         (i): i is InFlightChangeRequestItem => i.type === 'change_request' && i.id === id,
@@ -123,12 +124,13 @@ const allowTogether = actTool({
           (p) =>
             p.earlierChangeRequestId === earlierChangeRequestId &&
             p.laterChangeRequestId === laterChangeRequestId,
+          viewer,
         ),
       },
       policyFacts: { cr: null },
     };
   },
-  async act(args, { by, audit }): Promise<ActOutcome> {
+  async act(args, { by, audit }, viewer: Viewer): Promise<ActOutcome> {
     const { customerId, earlierChangeRequestId, laterChangeRequestId, declared } = args;
     try {
       const { permission, outcome } = await getDispatchService().grant(
@@ -139,6 +141,7 @@ const allowTogether = actTool({
           ...(declared !== undefined && { declared }),
         },
         actorId(by),
+        viewer,
         audit,
       );
       return {
@@ -166,8 +169,8 @@ const revokePermission = actTool({
   description:
     'Ask the operator to revoke a permission in force (`list_permissions`) for two change requests to run together: the later one waits for the earlier again. Always needs a person’s approval; answered `needs_approval` with the link.',
   input: revokePermissionInputSchema,
-  async gather(_system, { customerId, permissionId }): Promise<Gathered> {
-    const permission = await permissionInForce(customerId, (p) => p.id === permissionId);
+  async gather(_system, { customerId, permissionId }, viewer: Viewer): Promise<Gathered> {
+    const permission = await permissionInForce(customerId, (p) => p.id === permissionId, viewer);
     if (permission === null) {
       throw new HttpError(
         404,
@@ -218,8 +221,8 @@ const dismiss = actTool({
   description:
     'Ask the operator to dismiss a finding of the customer’s Dispatcher report (`dispatch_report`, by its `key`) — "not now", until its facts change. Always needs a person’s approval; answered `needs_approval` with the link.',
   input: dismissInputSchema,
-  async gather(_system, { customerId, findingKey }): Promise<Gathered> {
-    const report = await getDispatchService().report(customerId);
+  async gather(_system, { customerId, findingKey }, viewer: Viewer): Promise<Gathered> {
+    const report = await getDispatchService().report(customerId, viewer);
     const finding: Finding | undefined =
       report.outOfDate.find((f) => f.key === findingKey) ??
       report.overlaps.find((f) => f.key === findingKey);
@@ -287,14 +290,18 @@ const nextToRun: ReadOrActTool = readOrActTool({
   description:
     'Which held change request of a customer moves next, and how: every change request the Dispatcher holds, roots first, each with its state, what holds it, the act that would move it (start, release, resume, a design redo, or escalate with what a person must do), whether that act needs a person’s approval, and its history of earlier tries; and the one it would choose (`mode: "read"`, the default, free, sends nothing). `mode: "act"` sends the chosen one’s act: always a person’s approval, answered `needs_approval` with the link; refused when nothing can be sent now.',
   input: nextToRunInputSchema,
-  async read(caller, { customerId }) {
+  async read(caller, { customerId }, viewer: Viewer) {
     return nextToRunWire(
-      await getNextToRun().run(customerId, { mode: 'read', by: actorId(caller) }),
+      await getNextToRun().run(customerId, { mode: 'read', by: actorId(caller) }, viewer),
     );
   },
   act: {
-    async gather(caller, { customerId }): Promise<Gathered> {
-      const read = await getNextToRun().run(customerId, { mode: 'read', by: actorId(caller) });
+    async gather(caller, { customerId }, viewer: Viewer): Promise<Gathered> {
+      const read = await getNextToRun().run(
+        customerId,
+        { mode: 'read', by: actorId(caller) },
+        viewer,
+      );
       // What an approved act sends: the root that moves alone, else the one awaiting approval.
       const target = read.chosen ?? read.awaitingApproval;
       const chosen = read.candidates.find((c) => c.changeRequestId === target);
@@ -314,14 +321,18 @@ const nextToRun: ReadOrActTool = readOrActTool({
         policyFacts: { cr: null, mode: 'act' },
       };
     },
-    async act({ customerId }, { by, audit }): Promise<ActOutcome> {
+    async act({ customerId }, { by, audit }, viewer: Viewer): Promise<ActOutcome> {
       return nextToRunOutcome(
-        await getNextToRun().run(customerId, {
-          mode: 'act',
-          by: actorId(by),
-          audit,
-          approvedBy: audit.approvedBy ?? null,
-        }),
+        await getNextToRun().run(
+          customerId,
+          {
+            mode: 'act',
+            by: actorId(by),
+            audit,
+            approvedBy: audit.approvedBy ?? null,
+          },
+          viewer,
+        ),
       );
     },
     describe: ({ customerId }, facts) => {

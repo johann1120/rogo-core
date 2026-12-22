@@ -27,7 +27,7 @@
 //     before the ack is still dropped.
 
 import type { Socket, Server as SocketIOServer } from 'socket.io';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SessionEvent } from '../../../src/agent-execution/core/ports/AgentSessionRunner.port.js';
 import type {
@@ -39,6 +39,17 @@ import {
   roomForTicket,
 } from '../../../src/agent-execution/infrastructure/agents/sessions/AgentSessionBridge.js';
 import type { AgentSessionJoinAuthorizer } from '../../../src/agent-execution/infrastructure/agents/sessions/AgentSessionJoinAuthorizer.js';
+import { FakeGrants } from '../../../src/organization/core/ports/__fakes__/FakeGrants.js';
+import {
+  decisionFor,
+  getGrants,
+  registerGrants,
+  resetGrants,
+} from '../../../src/organization/core/ports/Grants.port.js';
+import {
+  RecipientAccess,
+  ROOM_REFUSED,
+} from '../../../src/shared/infrastructure/events/realtime/room-access.js';
 import {
   AGENT_SESSION_CLIENT,
   AGENT_SESSION_JOIN,
@@ -166,7 +177,10 @@ function build(
   inbound: Inbound[];
 } {
   const server = new FakeServer();
-  const transport = new SocketIOAgentSessionTransport(server.asServer(), authorize);
+  const transport = new SocketIOAgentSessionTransport(
+    server.asServer(),
+    new RecipientAccess({ prefix: roomForTicket(''), check: authorize }),
+  );
   transport.install();
   const received: AgentSessionClientMessage[] = [];
   const inbound: Inbound[] = [];
@@ -179,6 +193,10 @@ function build(
 }
 
 describe('SocketIOAgentSessionTransport (Phase 3 + 5a)', () => {
+  afterEach(() => {
+    resetGrants();
+  });
+
   it('joins the room when the authorizer approves a socket with a principal', async () => {
     const { server } = build();
     const socket = new FakeSocket(USER);
@@ -349,7 +367,63 @@ describe('SocketIOAgentSessionTransport (Phase 3 + 5a)', () => {
     expect(received).toEqual([]);
   });
 
+  it('checks the recipient after the sending request ends and honours revocation', async () => {
+    const grants = new FakeGrants().grant(USER.sub, 'viewer', 'customer-1');
+    registerGrants(grants);
+    const { server, transport } = build(async ({ user }) => {
+      const view = await getGrants().read(user?.sub ?? '');
+      return (await decisionFor(view, 'cr.view', { customerId: 'customer-1' })) === 200
+        ? { ok: true }
+        : { ok: false, reason: 'hidden' };
+    });
+    const socket = new FakeSocket(USER);
+    server.connect(socket);
+    await socket.fire(AGENT_SESSION_JOIN, { ticketId: TICKET });
+    server.sockets.sockets.set('one', socket.asSocket());
+    server.sockets.adapter.rooms.set(ROOM, new Set(['one']));
+    const event = stamped(sessionEvent.text('thinking')) as unknown as SessionEvent;
+    setImmediate(() => {
+      transport.emit(ROOM, event);
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(socket.emitted).toEqual([{ event: AGENT_SESSION_EVENT, payload: event }]);
+    expect(socket.rooms.has(ROOM)).toBe(true);
+    grants.revokeAll(USER.sub);
+    transport.emit(ROOM, event);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(socket.emitted).toEqual([
+      { event: AGENT_SESSION_EVENT, payload: event },
+      { event: ROOM_REFUSED, payload: { room: ROOM, kind: 'agent-session', reason: 'denied' } },
+    ]);
+    expect(socket.rooms.has(ROOM)).toBe(false);
+  });
+
+  it('delivers the last event of a session that no longer admits joins to its member', async () => {
+    registerGrants(new FakeGrants());
+    let open = true;
+    const { server, transport } = build(({ moment }) =>
+      Promise.resolve(moment === 'join' && !open ? { ok: false, reason: 'closed' } : { ok: true }),
+    );
+    const socket = new FakeSocket(USER);
+    server.connect(socket);
+    await socket.fire(AGENT_SESSION_JOIN, { ticketId: TICKET });
+    server.sockets.sockets.set('one', socket.asSocket());
+    server.sockets.adapter.rooms.set(ROOM, new Set(['one']));
+    open = false;
+    const event = stamped(sessionEvent.text('ended')) as unknown as SessionEvent;
+    transport.emit(ROOM, event);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(socket.emitted).toEqual([{ event: AGENT_SESSION_EVENT, payload: event }]);
+    expect(socket.rooms.has(ROOM)).toBe(true);
+
+    const late = new FakeSocket(USER);
+    server.connect(late);
+    await late.fire(AGENT_SESSION_JOIN, { ticketId: TICKET });
+    expect(late.rooms.has(ROOM)).toBe(false);
+  });
+
   it('delivers in order and stops when a joined person loses access', async () => {
+    registerGrants(new FakeGrants());
     let allowed = true;
     const { server, transport } = build(() =>
       Promise.resolve(allowed ? { ok: true } : { ok: false, reason: 'hidden' }),
@@ -367,7 +441,10 @@ describe('SocketIOAgentSessionTransport (Phase 3 + 5a)', () => {
     allowed = false;
     transport.emit(ROOM, event);
     await new Promise((resolve) => setImmediate(resolve));
-    expect(socket.emitted).toHaveLength(1);
+    expect(socket.emitted).toEqual([
+      { event: AGENT_SESSION_EVENT, payload: event },
+      { event: ROOM_REFUSED, payload: { room: ROOM, kind: 'agent-session', reason: 'denied' } },
+    ]);
     expect(socket.rooms.has(ROOM)).toBe(false);
   });
 

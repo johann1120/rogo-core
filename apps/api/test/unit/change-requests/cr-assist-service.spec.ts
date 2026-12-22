@@ -49,6 +49,7 @@ import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers
 import { crAskService, crStart } from '../../_helpers/ask-cr.js';
 import { RecordingSessionHost } from '../../_helpers/cr-intake-harness.js';
 import { withSessionTestGrants } from '../../_helpers/session-grants.js';
+import { EVERYONE } from '../../_helpers/tool-call.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-0000000000c1';
 const OTHER_CUSTOMER = '00000000-0000-4000-8000-0000000000c2';
@@ -152,7 +153,7 @@ describe('AskService, the cr start — its workspace', () => {
 
   describe('workspaceOf', () => {
     it('keeps the committed feature and target branches beside each other without a live worktree', async () => {
-      await expect(service.workspaceOf(aView())).resolves.toEqual([
+      await expect(service.workspaceOf(aView(), EVERYONE)).resolves.toEqual([
         {
           repositoryId: REPO,
           checkoutKey: 'feature',
@@ -165,19 +166,19 @@ describe('AskService, the cr start — its workspace', () => {
 
     it('is the target branch alone for a draft not yet cut', async () => {
       code = { repositoryId: REPO, featureBranchName: null, targetBranch: 'develop' };
-      await expect(service.workspaceOf(aView())).resolves.toEqual([
+      await expect(service.workspaceOf(aView(), EVERYONE)).resolves.toEqual([
         { repositoryId: REPO, checkoutKey: 'target', branch: 'develop' },
       ]);
     });
 
     it('is nothing for a CR gone, a repository now another customer’s, or no customer', async () => {
       code = null;
-      await expect(service.workspaceOf(aView())).resolves.toEqual([]);
+      await expect(service.workspaceOf(aView(), EVERYONE)).resolves.toEqual([]);
       code = { repositoryId: REPO, featureBranchName: 'rogo/cr-7', targetBranch: 'develop' };
       owner = OTHER_CUSTOMER;
-      await expect(service.workspaceOf(aView())).resolves.toEqual([]);
+      await expect(service.workspaceOf(aView(), EVERYONE)).resolves.toEqual([]);
       owner = CUSTOMER;
-      await expect(service.workspaceOf(aView({ customerId: null }))).resolves.toEqual([]);
+      await expect(service.workspaceOf(aView({ customerId: null }), EVERYONE)).resolves.toEqual([]);
     });
   });
 

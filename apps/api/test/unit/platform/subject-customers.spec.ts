@@ -6,9 +6,29 @@ import {
 } from '../../../src/agent-execution/core/ports/ConversationStore.port.js';
 import { InMemoryFeatureStore } from '../../../src/product/core/ports/__fakes__/InMemoryFeatureStore.js';
 import {
+  type IAreaStore,
+  registerAreaStore,
+  resetAreaStore,
+} from '../../../src/product/core/ports/AreaStore.port.js';
+import {
+  type IDescriptionStore,
+  registerDescriptionStore,
+  resetDescriptionStore,
+} from '../../../src/product/core/ports/DescriptionStore.port.js';
+import {
   registerFeatureStore,
   resetFeatureStore,
 } from '../../../src/product/core/ports/FeatureStore.port.js';
+import {
+  type IIdeaStore,
+  registerIdeaStore,
+  resetIdeaStore,
+} from '../../../src/product/core/ports/IdeaStore.port.js';
+import {
+  type INoteStore,
+  registerNoteStore,
+  resetNoteStore,
+} from '../../../src/product/core/ports/NoteStore.port.js';
 import { productSubjectResolvers } from '../../../src/product/core/subject-customers.js';
 import { FakeOrgDirectory } from '../../../src/shared/core/ports/__fakes__/FakeOrgDirectory.js';
 import { attachmentSubjectResolvers } from '../../../src/work-tracking/core/attachments/subject-customers.js';
@@ -44,6 +64,16 @@ import {
   registerChangeRequestGateway,
   resetChangeRequestGateway,
 } from '../../../src/change-requests/core/ports/ChangeRequestGateway.port.js';
+import {
+  type IChangeRequestService,
+  registerChangeRequestService,
+  resetChangeRequestService,
+} from '../../../src/change-requests/core/ports/ChangeRequestService.port.js';
+import {
+  type IStepIns,
+  registerStepIns,
+  resetStepIns,
+} from '../../../src/change-requests/core/ports/StepIns.port.js';
 import { changeRequestSubjectResolvers } from '../../../src/change-requests/core/subject-customers.js';
 import {
   registerOrgDirectory,
@@ -56,6 +86,7 @@ import {
   registerSubjectResolvers,
   resetSubjectCustomers,
   SUBJECT_ARG_NAMES,
+  type SubjectArgName,
 } from '../../../src/platform/core/ports/SubjectCustomers.port.js';
 import {
   type RunAnalysisService,
@@ -80,6 +111,11 @@ import {
   registerNextActions,
   resetNextActions,
 } from '../../../src/shared/core/next-actions/index.js';
+import {
+  registerWorkItemProposals,
+  resetWorkItemProposals,
+  type WorkItemProposals,
+} from '../../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import {
   type IWorkItemStore,
   registerWorkItemStore,
@@ -108,17 +144,16 @@ beforeEach(() => {
   for (const resolvers of Object.values(DOMAINS)) registerSubjectResolvers(resolvers);
   registerSubjectFact('intake.kind', intakeKindOf);
 
-  const repositoryOf = new Map([
-    ['cr-a', 'repo-a'],
-    ['cr-b', 'repo-b'],
-  ]);
+  registerChangeRequestService({
+    findById: byId({
+      'cr-a': { id: 'cr-a', repositoryId: 'repo-a' },
+      'cr-b': { id: 'cr-b', repositoryId: 'repo-b' },
+    }),
+  } as unknown as IChangeRequestService);
   registerChangeRequestGateway({
-    summaries: (ids: string[]) =>
-      Promise.resolve(
-        ids.flatMap((id) => {
-          const repositoryId = repositoryOf.get(id);
-          return repositoryId === undefined ? [] : [{ id, repositoryId }];
-        }),
+    summaries: () =>
+      Promise.reject(
+        new Error('Invalid projected design authority: accepted revise has no evidence'),
       ),
   } as unknown as ChangeRequestGateway);
   const keys = ['a', 'b'];
@@ -189,6 +224,14 @@ afterEach(() => {
   resetAttachments();
   resetSubjectCustomers();
   resetChangeRequestGateway();
+  resetChangeRequestService();
+  resetStepIns();
+  resetWorkItemProposals();
+  resetIdeaStore();
+  resetAreaStore();
+  resetNoteStore();
+  resetDescriptionStore();
+  resetNextActions();
   resetOrgDirectory();
   resetInteractiveTicketService();
   resetWorkItemStore();
@@ -331,6 +374,98 @@ describe('the domains’ resolvers', () => {
     await expect(subjects.of('retrospectiveId', 'retro-b')).resolves.toBe('cust-b');
     await expect(subjects.of('analysisId', 'analysis-a')).resolves.toBe('cust-a');
     await expect(subjects.of('analysisId', 'analysis-gone')).resolves.toBeNull();
+  });
+});
+
+describe('a subject’s place is the same for every caller', () => {
+  const PRODUCT_OWNER = { customerId: 'cust-a', productId: 'product-a', projectId: 'proj-a' };
+  const CONTENT_OWNER = { customerId: 'cust-a', subject: { kind: 'project', id: 'proj-a' } };
+  const KNOWN = new Map<SubjectArgName, string>(
+    Object.entries({
+      changeRequestId: 'cr-a',
+      earlierChangeRequestId: 'cr-a',
+      laterChangeRequestId: 'cr-a',
+      afterId: 'cr-a',
+      after: 'cr-a',
+      workItemId: 'wi-a',
+      afterWorkItemId: 'wi-a',
+      duplicateOfId: 'wi-a',
+      id: 'wi-a',
+      intakeId: 'intake-a',
+      findingId: 'finding-a',
+      retrospectiveId: 'retro-b',
+      analysisId: 'analysis-a',
+      repositoryId: 'repo-a',
+      ticketId: 'ticket-a',
+      stepInId: 'step-in-a',
+      workProposalId: 'proposal-a',
+      subject: 'job:j-owned',
+      conversationId: 'chat',
+      attachmentId: 'file',
+      fileId: 'file',
+      attachmentIds: 'file',
+      fileIds: 'file',
+      noteId: 'note-a',
+      sourceNoteIds: 'note-a',
+      descriptionRevisionId: 'revision-a',
+      productId: 'product-a',
+      projectId: 'proj-a',
+      featureId: 'feature-a',
+      areaId: 'area-a',
+      toAreaId: 'area-a',
+      ideaId: 'idea-a',
+      toProductId: 'product-a',
+      toProjectId: 'proj-a',
+      toFeatureId: 'feature-a',
+      toIdeaId: 'idea-a',
+    } satisfies Record<SubjectArgName, string>) as [SubjectArgName, string][],
+  );
+
+  beforeEach(() => {
+    registerStepIns({
+      get: byId({ 'step-in-a': { id: 'step-in-a', changeRequestId: 'cr-a' } }),
+    } as unknown as IStepIns);
+    registerWorkItemProposals({
+      customerOf: byId({ 'proposal-a': 'cust-a' }),
+    } as unknown as WorkItemProposals);
+    registerIdeaStore({ ownerOf: byId({ 'idea-a': PRODUCT_OWNER }) } as unknown as IIdeaStore);
+    registerAreaStore({ ownerOf: byId({ 'area-a': PRODUCT_OWNER }) } as unknown as IAreaStore);
+    registerFeatureStore({
+      ownerOf: byId({ 'feature-a': PRODUCT_OWNER }),
+    } as unknown as InMemoryFeatureStore);
+    registerNoteStore({ ownerOf: byId({ 'note-a': CONTENT_OWNER }) } as unknown as INoteStore);
+    registerDescriptionStore({
+      revisionOwner: byId({ 'revision-a': CONTENT_OWNER }),
+    } as unknown as IDescriptionStore);
+    const fixture = jobFixture();
+    registerNextActions(
+      new NextActionsService(
+        new NextActionsRegistry([
+          defineSubject({
+            ...fixture.registration,
+            auditSubject: (id) => (id === 'j-owned' ? { changeRequestId: 'cr-a' } : {}),
+          }),
+        ]),
+        silentAudit,
+      ),
+    );
+  });
+
+  it.each(
+    SUBJECT_ARG_NAMES,
+  )('%s: placed with no caller, and null when it is gone', async (name) => {
+    const subjects = getSubjectCustomers();
+    expect(await subjects.placeOf(name, KNOWN.get(name) ?? '')).toMatchObject({
+      customerId: expect.stringMatching(/^cust-[ab]$/),
+    });
+    expect(await subjects.placeOf(name, name === 'subject' ? 'job:gone' : 'gone')).toBeNull();
+  });
+
+  it('a change request is placed by its row: a projection that throws does not break it', async () => {
+    await expect(getSubjectCustomers().placeOf('changeRequestId', 'cr-b')).resolves.toMatchObject({
+      customerId: 'cust-b',
+      projectId: 'proj-b',
+    });
   });
 });
 

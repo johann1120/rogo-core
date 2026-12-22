@@ -30,6 +30,7 @@
 import { errorMessage, truncate } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 import { withRunContext } from '../../../run-context.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { actorId, DISPATCHER } from '../../../shared/core/domain/actor.js';
 import { considerParkResume } from '../decide/act/park-resume.js';
 import { parkStaleness } from '../decide/act/park-staleness.js';
@@ -55,13 +56,14 @@ import {
   type UnblockOutcome,
   type UnblockResult,
 } from '../ports/Unblock.port.js';
-
 import { type Choice, choose } from './choose.js';
 import { type Classification, classify, isNotMine } from './classify.js';
 import { boundFor, DEFAULT_UNBLOCK_CONFIG, type UnblockConfig } from './config.js';
 import { detailOf, sameBlock, unnotedAct } from './history.js';
 import { PARK_TRIAGE, type ParkAnswer, readParkAnswer } from './park-answer.js';
 import { NO_ACT, PARK_ACTS, rowOf } from './table.js';
+
+const ROGO = Viewer.rogo('a change request run reads what its steps need');
 
 // The store's reason column holds 600 characters.
 const REASON_MAX = 600;
@@ -548,10 +550,10 @@ export class UnblockService implements IUnblock {
     const failure = facts.failure;
     switch (action) {
       case 'resume_interrupted': {
-        return this.resumed(await this.deps.resumer.resume(id, actorId(DISPATCHER)));
+        return this.resumed(await this.deps.resumer.resume(id, actorId(DISPATCHER), ROGO));
       }
       case 'resume_session': {
-        return this.resumed(await this.deps.resumer.resume(id, by));
+        return this.resumed(await this.deps.resumer.resume(id, by, ROGO));
       }
       case 'park_resume': {
         const answer = decided.answer;

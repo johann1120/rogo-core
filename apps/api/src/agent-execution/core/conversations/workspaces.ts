@@ -107,7 +107,7 @@ export class ConversationWorkspacesService implements ConversationWorkspaces {
     const { conversation } = input;
     const purpose = this.purposeOf(conversation);
     if (purpose?.workspace === undefined) return NO_WORKSPACE;
-    const all = await purpose.workspace(conversation);
+    const all = await purpose.workspace(conversation, input.viewer);
     const foldersAsked = [
       ...new Map(all.filter(isFolderNeed).map((need) => [need.path, need])).values(),
     ];

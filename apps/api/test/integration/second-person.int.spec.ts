@@ -110,7 +110,9 @@ describe('a second person, on today’s rules (12 A0)', () => {
     const id = (started.body.data as { id: string }).id;
     const key = `cr-intake:${id}`;
 
-    expect(await join({ ticketId: key, user: { sub: BOB_SUB } })).toEqual({ ok: true });
+    expect(await join({ ticketId: key, user: { sub: BOB_SUB }, moment: 'join' })).toEqual({
+      ok: true,
+    });
     const read = await request(h.app).get(`/api/conversations/${id}`).set(BOB);
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const sent = await request(h.app)
@@ -126,7 +128,7 @@ describe('a second person, on today’s rules (12 A0)', () => {
       .set(ADA)
       .send({ customerId });
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBeLessThan(300);
-    expect(await join({ ticketId: key, user: { sub: BOB_SUB } })).toEqual({
+    expect(await join({ ticketId: key, user: { sub: BOB_SUB }, moment: 'join' })).toEqual({
       ok: false,
       reason: 'the intake is not open',
     });
@@ -134,7 +136,9 @@ describe('a second person, on today’s rules (12 A0)', () => {
 
   it('the CR step: a second person joins a pending auto_session ticket’s room and writes', async () => {
     seedTicket(h);
-    expect(await join({ ticketId: TICKET_ID, user: { sub: BOB_SUB } })).toEqual({ ok: true });
+    expect(await join({ ticketId: TICKET_ID, user: { sub: BOB_SUB }, moment: 'join' })).toEqual({
+      ok: true,
+    });
     const read = await request(h.app).get(`/api/conversations/${TICKET_ID}`).set(BOB);
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     expect(read.body.data).toMatchObject({ purpose: 'cr_step', state: 'open' });
@@ -145,7 +149,7 @@ describe('a second person, on today’s rules (12 A0)', () => {
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);
 
     seedTicket(h, { kind: 'user_session' });
-    expect(await join({ ticketId: TICKET_ID, user: { sub: BOB_SUB } })).toEqual({
+    expect(await join({ ticketId: TICKET_ID, user: { sub: BOB_SUB }, moment: 'join' })).toEqual({
       ok: false,
       reason: 'ticket is not a pending hosted-session ticket',
     });
@@ -172,8 +176,12 @@ describe('a second person, on today’s rules (12 A0)', () => {
     const chat = opened.body.data as { id: string; sessionKey: string };
     await settle();
 
-    expect(await join({ ticketId: chat.sessionKey, user: { sub: ADA_SUB } })).toEqual({ ok: true });
-    expect(await join({ ticketId: chat.sessionKey, user: { sub: BOB_SUB } })).toEqual({
+    expect(
+      await join({ ticketId: chat.sessionKey, user: { sub: ADA_SUB }, moment: 'join' }),
+    ).toEqual({ ok: true });
+    expect(
+      await join({ ticketId: chat.sessionKey, user: { sub: BOB_SUB }, moment: 'join' }),
+    ).toEqual({
       ok: false,
       reason: 'the conversation is not yours, or it is closed',
     });

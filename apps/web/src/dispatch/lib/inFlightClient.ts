@@ -21,6 +21,12 @@ import type {
 import type { Socket } from 'socket.io-client';
 import { type PostOptions, startRequest } from '../../change-requests/lib/startRequest';
 import { type BrowserApi, browserFetch } from '../../shared/lib/browserApi';
+import {
+  joinRefused,
+  onRoomRefused,
+  type RoomJoinAck,
+  roomRejoin,
+} from '../../shared/lib/roomRefusal';
 
 interface Envelope<T> {
   data: T;
@@ -152,25 +158,64 @@ export const IN_FLIGHT_CHANGED = 'in-flight.changed';
 
 const holders = new Map<string, number>();
 
-/**
- * Join `in-flight:<customerId>` for one holder. Emitted again on every reconnect by the holder.
- * `onJoined` runs once the api says the socket is in the room: what changed between the
- * page's read and the join reached nobody, so a holder reads again then.
- */
-export function holdInFlightRoom(socket: Socket, customerId: string, onJoined?: () => void): void {
-  holders.set(customerId, (holders.get(customerId) ?? 0) + 1);
-  if (!socket.connected) return;
-  if (onJoined === undefined) socket.emit('join:in-flight', { customerId });
-  else socket.emit('join:in-flight', { customerId }, onJoined);
+export interface InFlightRoomHold {
+  enter(): void;
+  release(): void;
 }
 
-/** Let the room go for one holder; the last one out leaves it. */
-export function releaseInFlightRoom(socket: Socket, customerId: string): void {
-  const left = (holders.get(customerId) ?? 1) - 1;
-  if (left > 0) {
-    holders.set(customerId, left);
-    return;
-  }
-  holders.delete(customerId);
-  socket.emit('leave:in-flight', { customerId });
+export interface InFlightRoomListener {
+  joined?: () => void;
+  refused?: () => void;
+}
+
+/**
+ * Hold `in-flight:<customerId>` for one holder; the last one out leaves it. The holder calls
+ * `enter` on every reconnect. `joined` runs once the api says the socket is in the room: what
+ * changed before then reached nobody, so a holder reads again. A join the api refuses, and a
+ * delivery it refuses later, run `refused` and join again a bounded number of times.
+ */
+export function followInFlightRoom(
+  socket: Socket,
+  customerId: string,
+  on: InFlightRoomListener = {},
+): InFlightRoomHold {
+  let released = false;
+  const join = (): void => {
+    if (!released) socket.emit('join:in-flight', { customerId }, acked);
+  };
+  const rejoin = roomRejoin(join);
+  const acked = (ack?: RoomJoinAck): void => {
+    if (released) return;
+    if (joinRefused(ack)) {
+      on.refused?.();
+      rejoin.refused();
+      return;
+    }
+    rejoin.joined();
+    on.joined?.();
+  };
+  const stopRefused = onRoomRefused(socket, `in-flight:${customerId}`, () => {
+    if (released) return;
+    on.refused?.();
+    rejoin.joined();
+    join();
+  });
+  holders.set(customerId, (holders.get(customerId) ?? 0) + 1);
+  if (socket.connected) join();
+  return {
+    enter: join,
+    release: () => {
+      if (released) return;
+      released = true;
+      rejoin.stop();
+      stopRefused();
+      const left = (holders.get(customerId) ?? 1) - 1;
+      if (left > 0) {
+        holders.set(customerId, left);
+        return;
+      }
+      holders.delete(customerId);
+      socket.emit('leave:in-flight', { customerId });
+    },
+  };
 }

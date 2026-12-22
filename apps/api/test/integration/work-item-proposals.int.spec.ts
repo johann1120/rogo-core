@@ -28,7 +28,7 @@ import { registerWorkItemCreator } from '../../src/work-tracking/core/ports/Work
 import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import { WorkItemCreatorService } from '../../src/work-tracking/core/work-items/work-item-creator.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ada@example.com' };
@@ -562,7 +562,9 @@ describe('proposed work items', () => {
       const summariser: WorkItemReviewFollowUpsDeps['summariser'] = () =>
         Promise.resolve(() => Promise.resolve({ ok: true, value: { title, summary: SUMMARY } }));
       return new WorkItemReviewFollowUps({
-        proposals: { propose: (system, input) => getWorkItemProposals().propose(system, input) },
+        proposals: {
+          propose: (system, input) => getWorkItemProposals().propose(system, input, EVERYONE),
+        },
         customerOf: () => Promise.resolve(customerId),
         summariser,
         info: () => {

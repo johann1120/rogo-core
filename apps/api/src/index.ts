@@ -61,6 +61,7 @@ import { stopProcessSweeps } from './run-context.js';
 import { startAnalysisCheckoutSweep } from './run-insights/core/run-analysis/model/checkout-sweep.js';
 import { getRunAnalysisService } from './run-insights/core/run-analysis/RunAnalysisService.js';
 import { buildExpressApp, buildSiteApp } from './server.js';
+import { Viewer } from './shared/core/domain/access-scope.js';
 import type { RealtimeHandle } from './shared/infrastructure/events/realtime/setupRealtime.js';
 import { setupRealtime } from './shared/infrastructure/events/realtime/setupRealtime.js';
 import type { ConsumerLifecycle } from './shared/infrastructure/events/startConsumers.js';
@@ -68,6 +69,8 @@ import { startConsumers } from './shared/infrastructure/events/startConsumers.js
 import { shutdownTracing } from './tracing.js';
 import { startAttachmentSweep } from './work-tracking/core/attachments/sweep.js';
 import { getAttachments } from './work-tracking/core/ports/Attachments.port.js';
+
+const SIGNALS = Viewer.rogo('a request signal reports the work it follows');
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -158,7 +161,7 @@ async function main(): Promise<void> {
       getDispatchService().invalidate(customerId);
     },
     onInFlightSubject: (customerId, subject, created) => {
-      void getRequestSignals().subject(customerId, subject, created);
+      void getRequestSignals().subject(customerId, subject, created, SIGNALS);
     },
     onDispatchWork: (customerId) => {
       dispatch.wake(customerId);

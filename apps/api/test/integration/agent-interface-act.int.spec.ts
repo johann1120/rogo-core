@@ -40,7 +40,7 @@ import {
   projectedInputsOf,
   setProjectedControlFixture,
 } from '../_helpers/cr-state-controls.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -827,7 +827,7 @@ describe('the agent interface’s act-alone tools', () => {
       environment();
       const requestId = await gatedParkResume(crId);
       const { executor, execution } = await claimedResume(h, requestId, 'act');
-      await executor.run(execution);
+      await executor.run(execution, EVERYONE);
       expect(resumesOf(h)).toHaveLength(1);
       const later = environment();
       continueAsNew();
@@ -847,7 +847,7 @@ describe('the agent interface’s act-alone tools', () => {
       const { executor, execution } = await claimedResume(h, requestId, 'act');
       const inputs = getCrControlInputs();
       vi.spyOn(inputs, 'record').mockRejectedValueOnce(new Error('receipt write interrupted'));
-      await expect(executor.run(execution)).rejects.toThrow('receipt write interrupted');
+      await expect(executor.run(execution, EVERYONE)).rejects.toThrow('receipt write interrupted');
       const first = resumesOf(h)[0];
       continueAsNew();
       expect(await getApprovalService().recover(0)).toBe(1);
@@ -863,7 +863,7 @@ describe('the agent interface’s act-alone tools', () => {
       environment();
       const requestId = await gatedParkResume(crId);
       const { executor, execution } = await claimedResume(h, requestId, 'act');
-      await executor.run({ ...execution, executionId: randomUUID() });
+      await executor.run({ ...execution, executionId: randomUUID() }, EVERYONE);
       expect(await executor.effectOf(execution)).toEqual({ status: 'not_done' });
       const later = environment();
       const park = structuredClone(later.park);

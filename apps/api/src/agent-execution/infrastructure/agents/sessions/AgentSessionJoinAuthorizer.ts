@@ -10,10 +10,14 @@
 // registered (its open test, then `canJoinRoom`), a ticket's here. Under `EveryoneGrants` that is
 // today's posture — any authenticated person — until the authorization grants land.
 
+import { joinDecisionOf } from '../../../core/conversations/access.js';
 import { featureOfSessionKey } from '../../../core/domain/session-key.js';
 import { findConversationAccess } from '../../../core/ports/ConversationAccess.port.js';
 import { getInteractiveTicketService } from '../../../core/ports/InteractiveTicketService.port.js';
-import { findSessionJoinRule } from '../../../core/ports/SessionJoinRule.port.js';
+import {
+  findSessionJoinRule,
+  type SessionJoinDecision,
+} from '../../../core/ports/SessionJoinRule.port.js';
 
 // The authenticated principal a socket carries (a subset of SocketUser — only
 // what authorization needs). Undefined when the auth middleware is
@@ -25,13 +29,14 @@ export interface AgentSessionPrincipal {
 // The decision the transport awaits before joining a socket to a ticket room.
 // On deny it carries a human-readable reason the transport surfaces to the
 // socket as a terminal `error` event (the Phase 4 reducer renders it).
-export type AgentSessionJoinDecision = { ok: true } | { ok: false; reason: string };
+export type AgentSessionJoinDecision = SessionJoinDecision;
 
 // The injected authorizer the transport calls in its join handler. Async so the
 // default implementation can load the ticket via the port.
 export type AgentSessionJoinAuthorizer = (input: {
   ticketId: string;
   user: AgentSessionPrincipal | undefined;
+  moment: 'join' | 'delivery';
 }) => Promise<AgentSessionJoinDecision>;
 
 // The default authorizer: resolves the InteractiveTicketService port and applies
@@ -40,6 +45,7 @@ export type AgentSessionJoinAuthorizer = (input: {
 async function authorizeTicketJoin(input: {
   ticketId: string;
   user: AgentSessionPrincipal | undefined;
+  moment: 'join' | 'delivery';
 }): Promise<AgentSessionJoinDecision> {
   // (1) Require an authenticated principal. Under AUTH_BYPASS the socket
   // middleware always attaches a stub, so this only bites if the middleware is
@@ -57,13 +63,14 @@ async function authorizeTicketJoin(input: {
     return await rule({
       id: input.ticketId.slice(feature.length + 1),
       principal: input.user,
+      moment: input.moment,
     });
   }
 
   // (2) Require a pending interactive ticket — mirrors the orchestrator's
   // startForTicket guard and the resolve route.
   const ticket = await getInteractiveTicketService().findById(input.ticketId);
-  if (ticket?.status !== 'pending' || ticket.kind !== 'auto_session') {
+  if (ticket?.kind !== 'auto_session' || (input.moment === 'join' && ticket.status !== 'pending')) {
     return { ok: false, reason: 'ticket is not a pending hosted-session ticket' };
   }
 
@@ -74,9 +81,7 @@ async function authorizeTicketJoin(input: {
     { kind: 'person', sub: input.user.sub },
     input.ticketId,
   );
-  if (decision !== undefined && !decision.ok) return { ok: false, reason: decision.says };
-
-  return { ok: true };
+  return decision === undefined ? { ok: true } : joinDecisionOf(decision);
 }
 
 // The factory the wiring injects into the transport. Returns the default

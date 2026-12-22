@@ -1,4 +1,5 @@
 import type { SiteStation, SiteStatus, SiteWorkflow } from '@rogo/site-api';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 
 export interface ProgressPart {
   id: string;
@@ -27,12 +28,14 @@ export interface RequestProgress {
   statusOf(
     customerId: string,
     requests: readonly ProgressRequest[],
+    viewer: Viewer,
   ): Promise<Map<string, SiteStatus>>;
-  workflowOf(customerId: string, request: ProgressRequest): Promise<SiteWorkflow>;
+  workflowOf(customerId: string, request: ProgressRequest, viewer: Viewer): Promise<SiteWorkflow>;
   stations(): SiteStation[];
   functionalAreasOf(
     customerId: string,
     requests: readonly ProgressRequest[],
+    viewer: Viewer,
   ): Promise<Map<string, RequestFunctionalArea[]>>;
 }
 

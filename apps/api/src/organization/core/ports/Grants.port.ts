@@ -1,6 +1,5 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { emitAudit } from '../../../platform/core/ports/AuditEmitter.port.js';
-import { type AccessView, withPlaces } from '../../../shared/core/domain/access-scope.js';
+import type { AccessView } from '../../../shared/core/domain/access-scope.js';
 import {
   covers,
   type GrantPlace,
@@ -54,24 +53,6 @@ export function recordDecision<S extends 200 | 403 | 404 | 503>(
 }
 
 export { type AccessTarget, decisionFor } from '../../../shared/core/domain/access-scope.js';
-
-const current = new AsyncLocalStorage<{ sub: string; view: GrantView; active: boolean }>();
-export function withGrantView<T>(sub: string, view: GrantView, run: () => Promise<T>): Promise<T> {
-  const frame = { sub, view, active: true };
-  return current.run(frame, async () => {
-    try {
-      return await withPlaces(view, run);
-    } finally {
-      frame.active = false;
-    }
-  });
-}
-
-export function readGrants(sub: string): Promise<GrantView> {
-  const frame = current.getStore();
-  if (frame?.active && frame.sub === sub) return Promise.resolve(frame.view);
-  return getGrants().read(sub);
-}
 
 let _impl: Grants | undefined;
 

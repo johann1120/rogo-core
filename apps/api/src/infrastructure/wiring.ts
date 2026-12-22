@@ -86,6 +86,7 @@ import {
 import {
   getConversationAccess,
   registerConversationAccess,
+  sessionViewer,
 } from '../agent-execution/core/ports/ConversationAccess.port.js';
 import { registerConversationApprovalCards } from '../agent-execution/core/ports/ConversationApprovalCards.port.js';
 import {
@@ -836,7 +837,7 @@ import { registerSitePeople, SitePeople } from '../organization/core/identity/si
 import { getActors, registerActors } from '../organization/core/ports/Actors.port.js';
 import { registerClientService } from '../organization/core/ports/ClientService.port.js';
 import { registerCustomerService } from '../organization/core/ports/CustomerService.port.js';
-import { type Grants, getGrants, registerGrants } from '../organization/core/ports/Grants.port.js';
+import { type Grants, registerGrants } from '../organization/core/ports/Grants.port.js';
 import { registerOperatorTools } from '../organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
@@ -1257,6 +1258,7 @@ import { MondayTicketBoards } from '../product/infrastructure/monday/MondayTicke
 import { startAreaSynchronization } from '../product/infrastructure/sweeps/startAreaSynchronization.js';
 import { startTicketTriage } from '../product/infrastructure/sweeps/startTicketTriage.js';
 import { startWorkByPolicy } from '../product/infrastructure/sweeps/startWorkByPolicy.js';
+import { currentRunIds } from '../run-context.js';
 import { registerBenchRuns } from '../run-insights/core/bench/runs/bench-runs.js';
 import { BotHooks, registerBotHooks } from '../run-insights/core/bot-hooks/BotHooks.js';
 import {
@@ -1369,7 +1371,7 @@ import { LokiRunLogSource } from '../run-insights/infrastructure/observability/r
 import { TemporalAnalysisLauncher } from '../run-insights/infrastructure/temporal/run-analysis/TemporalAnalysisLauncher.js';
 import { TemporalHistorySource } from '../run-insights/infrastructure/temporal/run-record/TemporalHistorySource.js';
 import { absentOn } from '../shared/core/domain/absent-on.js';
-import { currentPlaces } from '../shared/core/domain/access-scope.js';
+import { onRogoViewer, Viewer } from '../shared/core/domain/access-scope.js';
 import { readRepoGitSettings } from '../shared/core/domain/repo-git-settings.js';
 import { SecretBox } from '../shared/core/domain/secrets.js';
 import { composeClonePath } from '../shared/core/domain/slug.js';
@@ -1590,6 +1592,8 @@ import { TicketStatusConsumer } from './ticket-status-consumer.js';
 import { TicketTriageFailuresCheck } from './ticket-triage-failures-check.js';
 import { ComposedTicketWork } from './ticket-work.js';
 import { WorkPolicyConsumer } from './work-policy-consumer.js';
+
+const SCORING = Viewer.rogo('overlap and impact scoring read every customer queue');
 
 // What `wireSharedPorts()` hands back: the raw handles the process must close
 // on shutdown. Both processes (api, worker) get one.
@@ -2094,6 +2098,15 @@ export async function wireSharedPorts(
   suggest: typeof suggestFunctionalAreas = suggestFunctionalAreas,
 ): Promise<SharedHandles> {
   const log = getLogger();
+  onRogoViewer({
+    run: () => {
+      const ids = currentRunIds();
+      return ids.changeRequestId ?? ids.intakeId ?? '';
+    },
+    report: (reason) => {
+      log.info({ reason }, 'access.rogo_viewer');
+    },
+  });
 
   // Structured-activity contracts. Registered here rather than at import time
   // so a process that never wires infrastructure (a pure unit test) starts
@@ -2434,7 +2447,8 @@ export async function wireSharedPorts(
       notes: getWorkItemNoteStore,
       attachments: getAttachments,
       authors: getRecordedAuthors,
-      putAfter: (customerId, id, afterId, by) => putRequestAfter(customerId, id, afterId, null, by),
+      putAfter: (customerId, id, afterId, by, viewer: Viewer) =>
+        putRequestAfter(customerId, id, afterId, null, by, viewer),
       changed: (customerId, id) => signalRequest(customerId, id),
     }),
   );
@@ -2447,7 +2461,7 @@ export async function wireSharedPorts(
   registerWorkItemProposals(
     new WorkItemProposalsService({
       store: new PrismaWorkItemProposalStore(prisma),
-      captureIdea: (input) => captureProductIdea({ ...input, fileIds: [] }),
+      captureIdea: (input, viewer: Viewer) => captureProductIdea({ ...input, fileIds: [] }, viewer),
       fileWork: fileProposedWork,
       capturedIdea: async (customerId, opId) => {
         const [created, described] = await Promise.all([
@@ -2829,9 +2843,11 @@ export async function wireSharedPorts(
   // pending Tech debt proposal linked to its change request, in the change request's customer.
   registerReviewFollowUps(
     new WorkItemReviewFollowUps({
-      proposals: { propose: (system, input) => getWorkItemProposals().propose(system, input) },
-      customerOf: async (changeRequestId) => {
-        const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+      proposals: {
+        propose: (system, input, viewer) => getWorkItemProposals().propose(system, input, viewer),
+      },
+      customerOf: async (changeRequestId, viewer: Viewer) => {
+        const [summary] = await getChangeRequestGateway().summaries([changeRequestId], viewer);
         return summary === undefined
           ? null
           : await getOrgDirectory().customerOfRepository(summary.repositoryId);
@@ -3049,7 +3065,7 @@ export async function wireSharedPorts(
         const page = await getChangeRequestService().list({ repositoryIds: [repositoryId], limit });
         return page.data.map((change) => change.id);
       },
-      changed: (ids) => getRequestSignals().changes(ids),
+      changed: (ids, viewer: Viewer) => getRequestSignals().changes(ids, viewer),
       warn: (message, fields) => {
         getLogger().warn(fields, message);
       },
@@ -3409,7 +3425,7 @@ export async function wireScoringWorkers(shared: SharedHandles) {
     impactJobs: new PrismaImpactJobs(prisma),
   });
   const impact = wireImpactScoring(prisma, boot, async (customerId) => {
-    const read = await reader.factsOf(customerId);
+    const read = await reader.factsOf(customerId, SCORING);
     return read.facts;
   });
   const holder = `overlap-poll:${String(process.pid)}:${randomUUID()}`;
@@ -3423,8 +3439,8 @@ export async function wireScoringWorkers(shared: SharedHandles) {
       }
       return customers;
     },
-    facts: async (customerId) => {
-      const read = await reader.factsOf(customerId);
+    facts: async (customerId, viewer: Viewer) => {
+      const read = await reader.factsOf(customerId, viewer);
       return read.facts;
     },
     prepare: (id) => sources.prepare(id),
@@ -3441,8 +3457,8 @@ export async function wireScoringWorkers(shared: SharedHandles) {
     {
       // Overlap scores are worked out in sync by the decision (`decide.ts`); this loop only
       // prepares the sources the change-impact jobs read.
-      pass: async () => {
-        await preparation.pass();
+      pass: async (viewer: Viewer) => {
+        await preparation.pass(viewer);
         return 0;
       },
       drain: () => Promise.resolve(),
@@ -3458,18 +3474,23 @@ export async function wireScoringWorkers(shared: SharedHandles) {
         getLogger().warn(fields, message);
       },
     },
+    SCORING,
   );
-  const impactLoop = startScoringLoop(impact.service, {
-    name: 'change_impact_scoring',
-    leaseKey: 'dispatch.change_impact.poll',
-    failureLine: 'dispatch.impact.poll_failed',
-    intervalMs: boot.get(DISPATCH_IMPACT_POLL_MS),
-    leases: new PrismaSweepLeases(prisma),
-    holder,
-    warn: (message, fields) => {
-      getLogger().warn(fields, message);
+  const impactLoop = startScoringLoop(
+    impact.service,
+    {
+      name: 'change_impact_scoring',
+      leaseKey: 'dispatch.change_impact.poll',
+      failureLine: 'dispatch.impact.poll_failed',
+      intervalMs: boot.get(DISPATCH_IMPACT_POLL_MS),
+      leases: new PrismaSweepLeases(prisma),
+      holder,
+      warn: (message, fields) => {
+        getLogger().warn(fields, message);
+      },
     },
-  });
+    SCORING,
+  );
   const client = attachRedisLogging(shared.redisClient.duplicate(), 'overlap_scoring_signals');
   const group = 'overlap-scoring';
   try {
@@ -3575,7 +3596,7 @@ function wireDispatchReadModels(prisma: PrismaClient, boot: BootValues, forApi: 
   registerInFlightItems(new ServiceInFlightItems(inFlight));
   registerRequestProgress(
     new ProductProgress({
-      inFlight: (customerId) => inFlight.snapshot(customerId),
+      inFlight: (customerId, viewer: Viewer) => inFlight.snapshot(customerId, viewer),
       finished: getFinishedActivities,
       releases: getCustomerReleaseAnswers,
       changedAreas: (ids) => getPipelineView().changedAreas(ids),
@@ -3771,7 +3792,7 @@ export function wireApiPorts({
         org: getOrgDirectory(),
         moves: getBaseMoves,
         requests: getRequestReads(),
-        grants: (sub) => getGrants().read(sub),
+        viewer: sessionViewer,
         placeOf: (id) => getSubjectCustomers().placeOf('conversationId', id),
         intake: (id) => getIntakeStoreForPlaceEvents().get(id),
         owner: (id) => getWorkItemStore().ownerOf(id),
@@ -3956,8 +3977,8 @@ export function wireApiPorts({
   const conflictResources = new GitConflictResources(getGitService());
   registerStartAdmission(
     new PrismaStartAdmission(prisma, {
-      resources: async (customerId) => {
-        const { facts } = await getDispatchService().factsOf(customerId);
+      resources: async (customerId, viewer: Viewer) => {
+        const { facts } = await getDispatchService().factsOf(customerId, viewer);
         return new Map(
           [...facts.changeRequests, ...facts.unmerged].map((cr) => [
             cr.ref.id,
@@ -3984,14 +4005,15 @@ export function wireApiPorts({
     }),
   );
   registerParallelWork({
-    forDesign: (changeRequestId) => getDispatchService().parallelWorkForDesign(changeRequestId),
+    forDesign: (changeRequestId, viewer: Viewer) =>
+      getDispatchService().parallelWorkForDesign(changeRequestId, viewer),
   });
   const mergeOrders = new MergeOrderService({
     store: getCrStore(),
     notify: (notice) => writeMergeOrderSignal(getSignalOutbox(), notice),
   });
   const impactScoring = wireImpactScoring(prisma, boot, async (customerId) => {
-    const read = await getDispatchService().factsOf(customerId);
+    const read = await getDispatchService().factsOf(customerId, SCORING);
     return read.facts;
   });
   registerDispatchService(
@@ -4274,8 +4296,8 @@ export function wireApiPorts({
             getWorkByPolicy().proposalCreated(customerId, proposalId),
         },
         proposals: {
-          announce: (customerId, proposalId, type) =>
-            getSiteWorkProposals().announce(customerId, proposalId, type),
+          announce: (customerId, proposalId, type, viewer: Viewer) =>
+            getSiteWorkProposals().announce(customerId, proposalId, type, viewer),
         },
         logger: getLogger(),
       }),
@@ -4484,8 +4506,8 @@ function wireAgentSignals(prisma: PrismaClient, boot: BootValues): AgentSignalli
       }
       return out;
     },
-    inFlight: async (customerId) => {
-      const work = await getWorkInFlight().of(customerId);
+    inFlight: async (customerId, viewer: Viewer) => {
+      const work = await getWorkInFlight().of(customerId, viewer);
       return work.view.items.flatMap((item) => (item.type === 'change_request' ? [item] : []));
     },
     endingOf: (changeRequestId) => endings.of(changeRequestId),
@@ -4520,8 +4542,8 @@ function wireAssist(prisma: PrismaClient): void {
   const resolveRoot = repoRootResolver(prisma);
   // Every Ask reads the customer's code (askCodeOf): each repository at its default branch, and
   // the folder that holds all its change requests' live worktrees, when it is there.
-  const customerCode = async (customerId: string): Promise<WorkspaceNeed[]> => {
-    const repos = await getOrgDirectory().repositoriesOfCustomer(customerId, currentPlaces());
+  const customerCode = async (customerId: string, viewer: Viewer): Promise<WorkspaceNeed[]> => {
+    const repos = await getOrgDirectory().repositoriesOfCustomer(customerId, viewer.restrictedTo());
     const needs: WorkspaceNeed[] = [];
     for (const repo of repos) {
       needs.push({ repositoryId: repo.id, branch: repo.defaultBranch });
@@ -4551,7 +4573,8 @@ function wireAssist(prisma: PrismaClient): void {
       customerOfRepository: (repositoryId) => getOrgDirectory().customerOfRepository(repositoryId),
     }),
     plainAskStart({
-      customersOf: (by) => askableCustomers(by, getOrgDirectory(), getConversationAccess()),
+      customersOf: (by, viewer: Viewer) =>
+        askableCustomers(by, getOrgDirectory(), getConversationAccess(), viewer),
     }),
     crAskStart({
       customerOf: (changeRequestId) => getSubjectCustomers().of('changeRequestId', changeRequestId),
@@ -4590,8 +4613,8 @@ function wireAssist(prisma: PrismaClient): void {
     ),
     fullAccessDirectories: [env.SOURCE_ROOT, env.DATA_DIR],
     customerCode,
-    productCode: (customerId, productId) =>
-      productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId),
+    productCode: (customerId, productId, viewer: Viewer) =>
+      productCode(getOrgDirectory(), getRepositoryFunctionalAreas(), customerId, productId, viewer),
     store: getConversationStore,
     host: getSessionHost,
     access: getConversationAccess,
@@ -4889,8 +4912,8 @@ function wireTargetChat(
     }),
   );
   hostedSessions.onParked(TARGET_CHAT_FEATURE, (key, why) => service.parked(key, why));
-  registerSessionJoinRule(TARGET_CHAT_FEATURE, async ({ id, principal }) =>
-    (await service.joinAllowed(id, principal.sub))
+  registerSessionJoinRule(TARGET_CHAT_FEATURE, async ({ id, principal, moment }) =>
+    (await service.joinAllowed(id, principal.sub, moment))
       ? { ok: true }
       : { ok: false, reason: 'the conversation is not yours, or it is closed' },
   );
@@ -4990,8 +5013,8 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
     mirror,
     ordering: new TicketWorkOrdering({ links, store, connections, work }),
     enabled: () => getSettings().get(PRODUCT_TICKETS_ENABLED),
-    workItemOfChangeRequest: async (changeRequestId) => {
-      const linked = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+    workItemOfChangeRequest: async (changeRequestId, viewer: Viewer) => {
+      const linked = await getWorkItemChangeRequests().workItemsOf([changeRequestId], viewer);
       return linked.get(changeRequestId)?.id ?? null;
     },
     logger: getLogger(),
@@ -5042,7 +5065,7 @@ function wireBotHooks(prisma: PrismaClient, systems: ISystemStore, boot: BootVal
   const secrets = new SecretBox(env.BOT_HOOKS_SECRET_KEY ?? `bot-hooks:${env.HEALTH_TOKEN}`);
   const hooks = new BotHooks({
     store,
-    crs: { summaries: (ids: string[]) => getChangeRequestGateway().summaries(ids) },
+    crs: { summaries: (ids, viewer) => getChangeRequestGateway().summaries(ids, viewer) },
     customerOfRepository: (id) => getOrgDirectory().customerOfRepository(id),
     systemOf: async (systemId) => {
       const [system] = await systems.byIds([systemId]);
@@ -5117,7 +5140,9 @@ function wireRunRetrospectives(
     new PrismaSweepCursors(prisma),
   );
   const types = defaultRetrospectiveTypes();
-  const crs = { summaries: (ids: string[]) => getChangeRequestGateway().summaries(ids) };
+  const crs = {
+    summaries: (ids: string[], viewer: Viewer) => getChangeRequestGateway().summaries(ids, viewer),
+  };
   const rogoRepository = rogoRepositoryOf(prisma);
   const service = new RunRetrospectiveService({
     analysis,
@@ -5136,7 +5161,8 @@ function wireRunRetrospectives(
       store,
       filer: new TechDebtFiler({
         workItems: {
-          create: (input, actor, opId) => getWorkItemCreator().create(input, actor, opId),
+          create: (input, actor, opId, viewer) =>
+            getWorkItemCreator().create(input, actor, opId, viewer),
         },
         clientOf: async (customerId) => {
           const customer = await getOrgDirectory().customer(customerId);
@@ -5152,8 +5178,8 @@ function wireRunRetrospectives(
       crs,
       // A person's accept through a bot links the work item the bot filed
       // (_plans/cr-retro/improvement-bot.md, 3.3).
-      workItemOf: async (customerId, workItemId) => {
-        const item = await getWorkItemReader().get(customerId, workItemId);
+      workItemOf: async (customerId, workItemId, viewer: Viewer) => {
+        const item = await getWorkItemReader().get(customerId, workItemId, viewer);
         return item === null ? null : { id: item.id, displayNumber: item.displayNumber };
       },
       events: { publish: (event) => getEventPublisher().publish(event) },
@@ -5220,12 +5246,16 @@ function wireModelAnalyst(
   registerImprovementReads({
     suggestions: new PrismaImprovementSuggestionStore(prisma, new PrismaSweepLeases(prisma)),
     answerOf: (analysisId) => analyses.get(analysisId),
-    workItems: { list: (customerId, filter) => getWorkItemReader().list(customerId, filter) },
-    inFlight: { openTargets: (customerId) => getWorkItemsInFlight().openTargets(customerId) },
+    workItems: {
+      list: (customerId, filter, viewer) => getWorkItemReader().list(customerId, filter, viewer),
+    },
+    inFlight: {
+      openTargets: (customerId, viewer) => getWorkItemsInFlight().openTargets(customerId, viewer),
+    },
     crs: {
-      search: (input) => getChangeRequestGateway().search(input),
-      similar: (input) => getChangeRequestGateway().similar(input),
-      summaries: (ids) => getChangeRequestGateway().summaries(ids),
+      search: (input, viewer) => getChangeRequestGateway().search(input, viewer),
+      similar: (input, viewer) => getChangeRequestGateway().similar(input, viewer),
+      summaries: (ids, viewer) => getChangeRequestGateway().summaries(ids, viewer),
     },
     log: checkouts,
     customerOfRepository: (repositoryId) => getOrgDirectory().customerOfRepository(repositoryId),
@@ -5266,8 +5296,8 @@ function wireModelAnalyst(
         analyses,
         catalog: reads.catalog,
         analyst: getModelAnalyst,
-        repositoryOf: async (changeRequestId) => {
-          const [summary] = await getChangeRequestGateway().summaries([changeRequestId]);
+        repositoryOf: async (changeRequestId, viewer: Viewer) => {
+          const [summary] = await getChangeRequestGateway().summaries([changeRequestId], viewer);
           return summary?.repositoryId ?? null;
         },
         customerOf: (repositoryId) => getOrgDirectory().customerOfRepository(repositoryId),
@@ -5598,13 +5628,14 @@ function nextToRunService(
   if (_nextToRun !== undefined) return _nextToRun;
   if (withActingLock === undefined) throw new Error('next_to_run is not wired yet');
   _nextToRun = new NextToRunService({
-    facts: (customerId) => getDispatchService().factsAndHeld(customerId),
+    facts: (customerId, viewer: Viewer) => getDispatchService().factsAndHeld(customerId, viewer),
     store: getDispatchStore(),
     history: getActionHistory(),
     control: getDispatcherControl(),
     starter: getWorkItemChangeRequests(),
     withActingLock,
-    customerOf: (changeRequestId) => getDispatchService().customerOf(changeRequestId),
+    customerOf: (changeRequestId, viewer: Viewer) =>
+      getDispatchService().customerOf(changeRequestId, viewer),
     maxRedos: async (crId) =>
       frozenValue(await getFrozenSettings().read(crId), DISPATCH_MAX_REDOS_PER_CHANGE_REQUEST),
     limits: async () => ({
@@ -5872,7 +5903,7 @@ function wireProduct(
     holds: requestHolds,
     authors: getRecordedAuthors,
     receipts,
-    withdraw: (input) => getProductWorkForSite().withdraw(input),
+    withdraw: (input, viewer: Viewer) => getProductWorkForSite().withdraw(input, viewer),
   });
   registerRequestControls(requestControls);
   registerWorkByPolicy(
@@ -5883,14 +5914,14 @@ function wireProduct(
       links,
       intake: getIntakeActions,
       changes: requestWork,
-      ownerOfChange: async (changeRequestId) => {
-        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId]);
+      ownerOfChange: async (changeRequestId, viewer: Viewer) => {
+        const owners = await getWorkItemChangeRequests().workItemsOf([changeRequestId], viewer);
         const owner = owners.get(changeRequestId);
         return owner === undefined ? null : { customerId: owner.customerId, workItemId: owner.id };
       },
       proposals: getWorkItemProposals,
-      acceptProposal: (by, customerId, proposalId, projectIds) =>
-        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds),
+      acceptProposal: (by, customerId, proposalId, projectIds, viewer: Viewer) =>
+        getSiteWorkProposals().acceptAs(by, customerId, proposalId, projectIds, viewer),
       org: getOrgDirectory,
       receipts,
       log: getLogger(),
@@ -5913,8 +5944,8 @@ function wireProduct(
     new WorkActivity({
       org: getOrgDirectory(),
       moves: getBaseMoves,
-      requests: (place, personId, changeRequestIds, since) =>
-        getSiteRequests().landedBy(place, personId, changeRequestIds, since),
+      requests: (place, personId, changeRequestIds, since, viewer) =>
+        getSiteRequests().landedBy(place, personId, changeRequestIds, since, viewer),
     }),
   );
   registerSiteQuestions(
@@ -5969,9 +6000,9 @@ function wireProduct(
 
   const productWork = new ProductWorkService({
     cancellation: new RequestCancellationService({
-      ended: (ids) =>
+      ended: (ids, viewer: Viewer) =>
         getChangeRequestGateway()
-          .summaries([...ids])
+          .summaries([...ids], viewer)
           .then(
             (rows) =>
               rows.length === ids.length &&

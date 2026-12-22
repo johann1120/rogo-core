@@ -43,7 +43,7 @@ import {
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { MANUAL_SOURCE } from '../../src/work-tracking/core/work-items/links.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
-
+import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
   resetAllPorts,
@@ -109,13 +109,17 @@ describe('PUT /api/dispatch/settings — the switch and its effects (settings-re
       });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const draft = await cr(['ledger']);
-    await getWorkItemChangeRequests().link(res.body.data.id as string, {
-      changeRequestId: draft.id,
-      repositoryId: draft.repositoryId,
-      covers: [],
-      after: [],
-      source: MANUAL_SOURCE,
-    });
+    await getWorkItemChangeRequests().link(
+      res.body.data.id as string,
+      {
+        changeRequestId: draft.id,
+        repositoryId: draft.repositoryId,
+        covers: [],
+        after: [],
+        source: MANUAL_SOURCE,
+      },
+      EVERYONE,
+    );
     return draft;
   };
 

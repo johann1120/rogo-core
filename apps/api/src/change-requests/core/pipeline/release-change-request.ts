@@ -28,6 +28,7 @@ import {
 } from '../../../dispatch/core/ports/StartAdmission.port.js';
 import { agentField } from '../../../platform/core/audit/action.js';
 import { emitAudit } from '../../../platform/core/ports/AuditEmitter.port.js';
+import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import {
   ChangeRequestNotFoundError,
@@ -40,6 +41,8 @@ import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrChangeNotifier } from '../ports/CrChangeNotifier.port.js';
 import { getCrStateReader } from '../ports/CrStateReader.port.js';
 import { requireCrInput } from '../state/control-inputs.js';
+
+const ROGO = Viewer.rogo('a change request run reads what its steps need');
 
 export class ReleaseRefusedError extends DomainError {
   constructor(
@@ -96,6 +99,7 @@ export async function releaseChangeRequest(
   const admission = await getStartAdmission().admitRelease(
     changeRequestId,
     admissionOptions(options, arrival),
+    ROGO,
   );
   if (!admission.admitted) {
     throw new ReleaseRefusedError(
@@ -111,7 +115,7 @@ export async function releaseChangeRequest(
   // Refresh after admission, before the release input can advance the run. A failed write has
   // sent no input, so the resource claim can be returned and retried safely.
   try {
-    const carried = await getWorkItemChangeRequests().carried(cr.id, cr.repositoryId);
+    const carried = await getWorkItemChangeRequests().carried(cr.id, cr.repositoryId, ROGO);
     await crs.recordCarried(cr.id, carried);
     if (cr.worktreePath !== null) await writeRequirements(cr, carried, true);
   } catch (error) {

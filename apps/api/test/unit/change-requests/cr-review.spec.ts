@@ -8,8 +8,8 @@
 // without "rejected". The two gate rules below are what replaces that: a
 // rejection has to name what to fix, and an approval cannot carry a blocker.
 
-import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { crReviewContract } from '../../../src/change-requests/core/activities/cr-reviewer/contract.js';
 import type { CrReviewGateContext } from '../../../src/change-requests/core/activities/cr-reviewer/gate.js';
@@ -26,7 +26,27 @@ import {
   CR_REVIEW_SERVER,
   SUBMIT_REVIEW,
 } from '../../../src/change-requests/core/activities/cr-reviewer/tools.js';
-import { READ_ONLY_DISALLOWED_TOOLS } from '../../../src/change-requests/core/structured-contract/index.js';
+import { completionBindingOf } from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
+import { WORK_COMPLETION } from '../../../src/change-requests/core/doer-reviewer/completion-sources.js';
+import { deliveryContract } from '../../../src/change-requests/core/doer-reviewer/contract.js';
+import {
+  readDelivery,
+  readDoerDelivery,
+  readReviewerVerdict,
+  writeDoerDelivery,
+} from '../../../src/change-requests/core/doer-reviewer/delivery.js';
+import { scopeCompletion } from '../../../src/change-requests/core/doer-reviewer/scope-completion.js';
+import { DELIVERY_TREE_EXCLUSION } from '../../../src/change-requests/core/domain/delivery-only-paths.js';
+import type { UpstreamReads } from '../../../src/change-requests/core/domain/prior-output.js';
+import {
+  registerPhaseService,
+  resetPhaseService,
+} from '../../../src/change-requests/core/ports/PhaseService.port.js';
+import type { GateContextInput } from '../../../src/change-requests/core/structured-contract/contract.js';
+import {
+  outputOf,
+  READ_ONLY_DISALLOWED_TOOLS,
+} from '../../../src/change-requests/core/structured-contract/index.js';
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
 
@@ -327,6 +347,151 @@ describe('R3 — no approval over functional area findings', () => {
     expect(reasons[0]?.reason).toMatch(/settle_functional_area/);
     expect(reasons[0]?.reason).toMatch(/_rogo\/functional-area-list\.yaml does not settle it/);
     expect(reasons[1]?.reason).not.toMatch(/settle_functional_area/);
+  });
+});
+
+describe('a rejection after a redo reaches the developer', () => {
+  const TREE = 'tree-the-receipt-names';
+  const FILE = 'src/Kiosk.tsx';
+  const OBLIGATION = 'arch.structure#1';
+  const developerDelivery = deliveryContract({
+    contractId: 'developer@1',
+    side: 'doer',
+    payloadSchema: z.unknown(),
+  });
+  const delivered = { deliveredTree: TREE, treeExclusion: DELIVERY_TREE_EXCLUSION };
+  const work = {
+    summary: 'Kiosk screen',
+    payload: {
+      summary: ['Kiosk screen'],
+      fileChanges: [],
+      steps: [{ step: 'S1', status: 'done' }],
+    },
+  };
+  const identity = { recordId: 'dev-1', levelId: 'developer', phaseId: 'phase-1' };
+
+  function deliveryWithScopeReceipt(generation: number): Record<string, unknown> {
+    const digest = readDoerDelivery(
+      writeDoerDelivery(developerDelivery, work, { identity, delivered }),
+    ).delivered.payloadDigest;
+    const receipt = scopeCompletion({
+      transition: 'finish_attempt',
+      targetAttempt: 'dev-1',
+      binding: completionBindingOf({
+        generation,
+        conditionSetRevision: WORK_COMPLETION.revision,
+        deliveries: [{ level: 'developer', recordId: 'dev-1' }],
+        deliveryDigests: [{ recordId: 'dev-1', digest: digest ?? 'unreadable' }],
+        planRevision: 'plan-1',
+        tree: TREE,
+        treeExclusion: DELIVERY_TREE_EXCLUSION,
+      }),
+      level: 'developer',
+      recordId: 'dev-1',
+      planRevision: 'plan-1',
+      plannedPaths: [FILE],
+      phasePaths: [FILE],
+      functionalAreas: { kind: 'checked', check: { phase: [], beforePr: [], lintWarnings: [] } },
+      areaRevision: 'area-list-1',
+      areaEntries: [],
+      aggregate: false,
+    });
+    return writeDoerDelivery(developerDelivery, work, {
+      identity,
+      delivered,
+      completion: {
+        assessments: [receipt],
+        current: receipt.inputDigest,
+        sourceAssessments: [{ source: 'scope', inputDigest: receipt.inputDigest }],
+      },
+    });
+  }
+
+  function finalReviewOf(run: { generation: number; receipt: number }): GateContextInput {
+    const delivery = { recordId: 'dev-1', output: deliveryWithScopeReceipt(run.receipt) };
+    const upstream: UpstreamReads = {
+      levelDoers: new Set(['developer']),
+      deliveries: new Map(),
+      deliveriesById: new Map([[delivery.recordId, delivery]]),
+      aggregate: {
+        level: 'developer',
+        producer: 'developer',
+        phases: [{ ...delivery, phaseId: 'phase-1' }],
+        fix: null,
+      },
+    };
+    return {
+      worktreePath: '/nonexistent',
+      crDocsDir: '/nonexistent/_rogo/change-requests/CR-3-x',
+      changeRequestId: 'cr-3',
+      activityRecordId: 'review-1',
+      persister: new FakeArtifactPersister(createInMemoryStore()),
+      phaseId: null,
+      planPhaseId: null,
+      stepParameters: {},
+      priorOutputs: {},
+      generation: run.generation,
+      completionPolicy: { revision: WORK_COMPLETION.revision, sources: ['scope'] },
+      completionInput: { level: 'developer', aggregate: true },
+      upstream,
+      treeUnderReview: { tree: TREE, exclusion: DELIVERY_TREE_EXCLUSION },
+    };
+  }
+
+  const rejection = payload({
+    decision: 'rejected',
+    comments: ['The kiosk screen never clears its timer.'],
+    issues: [
+      {
+        severity: 'blocker',
+        description: ['The idle timer is never cleared on unmount.'],
+        files: [`${FILE}:42`],
+        obligationId: OBLIGATION,
+        activityType: 'solution_architect',
+        toHold: 'The effect returns a cleanup that clears the timer.',
+      },
+    ],
+    upstreamConformance: [
+      {
+        documentId: 'arch.structure',
+        obligationId: OBLIGATION,
+        activityType: 'solution_architect',
+        assessment: 'disputed',
+        reason: 'The timer outlives the screen.',
+      },
+    ],
+  });
+
+  afterEach(() => {
+    resetPhaseService();
+  });
+
+  it('a receipt of generation 1 under a run of generation 2 leaves the failed list the reviewer’s issue alone', async () => {
+    registerPhaseService({
+      findByCrId: () => Promise.resolve([{ id: 'phase-1', phaseNumber: 1 }]),
+    } as never);
+    const gate = await crReviewContract.buildGateContext(
+      finalReviewOf({ generation: 2, receipt: 1 }),
+    );
+    expect(crReviewContract.gate(rejection, gate)).toBeNull();
+    const saved = outputOf(crReviewContract, rejection, gate);
+    expect(readReviewerVerdict(saved).failedList).toEqual([
+      {
+        source: 'reviewer',
+        reviewer: 'cr_reviewer',
+        producer: 'solution_architect',
+        obligationId: OBLIGATION,
+        ledgerDigest: null,
+        deliveryRecordId: null,
+        reason: 'The timer outlives the screen.',
+        toHold: 'The effect returns a cleanup that clears the timer.',
+        anchor: `${FILE}:42`,
+        findingId: 'i1',
+        file: `${FILE}:42`,
+      },
+    ]);
+    expect(readDelivery(saved).completion).toBeUndefined();
+    expect(crReviewContract.gate(payload(), gate)).toBeNull();
   });
 });
 

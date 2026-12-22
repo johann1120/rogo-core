@@ -13,7 +13,6 @@
 // `structuredVerdict`, the same key a human reviewer's route writes.
 
 import {
-  type CompletionPart,
   type CrReviewCaps,
   crReviewSchemas,
   type FunctionalAreaCheck,
@@ -40,8 +39,6 @@ import {
   SUBMIT_REVIEW_GATE_CAPS_COMMENTS,
   SUBMIT_REVIEW_GATE_CAPS_DESCRIPTION,
 } from '../../../../platform/core/domain/settings/review-and-ship.js';
-import { completionReviewReasons } from '../../doer-reviewer/completion-review-reasons.js';
-import { settledCompletion } from '../../doer-reviewer/completion-settlements.js';
 import { deliveryContract } from '../../doer-reviewer/contract.js';
 import { writeReviewerVerdict } from '../../doer-reviewer/delivery.js';
 import {
@@ -52,7 +49,6 @@ import {
 import { crScopedKey } from '../../domain/prior-output.js';
 import { filesNamedIn } from '../../review-protocol/failed-list.js';
 import { joinBriefSections, renderReviewRoster } from '../../review-protocol/roster.js';
-import { scopeCompletionForReview } from '../../scope/scope-receipt.js';
 import type {
   ContractScenario,
   GateContextInput,
@@ -68,7 +64,6 @@ import {
 } from '../../structured-contract/index.js';
 import { buildPathExistsOrNull } from '../../structured-contract/worktree-snapshot.js';
 import { developerLevel } from '../developer/level.js';
-import { aggregateCompletionForReview } from './completion.js';
 import type { CrReviewGateContext } from './gate.js';
 import { crReviewGateFindings, crReviewGateReason, functionalAreaReasons } from './gate.js';
 import { crReviewAsks } from './history.js';
@@ -158,7 +153,6 @@ export const crReviewContract: StructuredContract<SubmitReviewInput, CrReviewGat
     ]),
   gate: crReviewGateReason,
   gateFindings: crReviewGateFindings,
-  preparedCompletion: (ctx) => completionPartOf(ctx),
   render: renderDocs,
   // Every issue, ranked by its own severity — the `severity.md` scale.
   reviewAsks: crReviewAsks,
@@ -277,33 +271,7 @@ function renderAdoptedAssumptionsBrief(priorOutputs: PriorOutputs): string | nul
 }
 
 async function buildGateContext(input: GateContextInput): Promise<CrReviewGateContext> {
-  const [scope, aggregate] = await Promise.all([
-    scopeCompletionForReview(input, true),
-    aggregateCompletionForReview(input),
-  ]);
-  const acceptances = input.acceptedCompletions ?? [];
-  const planCompletion =
-    aggregate.plan === null ? null : settledCompletion(aggregate.plan, acceptances);
-  const requirementCompletion =
-    aggregate.requirement === null ? null : settledCompletion(aggregate.requirement, acceptances);
-  const scopeCompletion = scope === null ? null : settledCompletion(scope, acceptances);
-  const verificationCompletion =
-    aggregate.verification === null ? null : settledCompletion(aggregate.verification, acceptances);
-  const recordedCompletion =
-    aggregate.recorded === null ? null : settledCompletion(aggregate.recorded, acceptances);
   return {
-    scopeCompletion,
-    verificationCompletion,
-    recordedCompletion,
-    planCompletion,
-    requirementCompletion,
-    completionReasons: completionReviewReasons([
-      planCompletion,
-      requirementCompletion,
-      scopeCompletion,
-      verificationCompletion,
-      recordedCompletion,
-    ]),
     attestation: attestationContextFor(
       input.priorOutputs,
       input.documentProfile,
@@ -317,18 +285,15 @@ async function buildGateContext(input: GateContextInput): Promise<CrReviewGateCo
     // the last phase commit's (final-review-sends-fixes-to-developer 2.4) — so a round never
     // judges a check the fix has already superseded. Its findings are the gate's own send-back
     // reasons (1.3).
-    ...(scopeCompletion === null
-      ? functionalAreaFieldsOf(
-          functionalAreaCheckOf(input.priorOutputs[crScopedKey(developerLevel.doer)]) ??
-            functionalAreaCheckOf(input.priorOutputs['phase_committer']),
-        )
-      : {}),
+    ...functionalAreaFieldsOf(
+      functionalAreaCheckOf(input.priorOutputs[crScopedKey(developerLevel.doer)]) ??
+        functionalAreaCheckOf(input.priorOutputs['phase_committer']),
+    ),
   };
 }
 
 function toOutput(payload: SubmitReviewInput, ctx: CrReviewGateContext): StructuredOutput {
   const summary = renderCrReviewSummary(payload);
-  const completion = completionPartOf(ctx);
   return writeReviewerVerdict(
     CR_REVIEW_DELIVERY,
     {
@@ -345,7 +310,6 @@ function toOutput(payload: SubmitReviewInput, ctx: CrReviewGateContext): Structu
     },
     {
       identity: {},
-      ...(completion === undefined ? {} : { completion }),
       attestations: {
         // The reviewer's attestation of upstream rows (Phase 7), each locator stamped with what
         // the rule checked of it (in-session-doer-validation 6.2).
@@ -359,30 +323,6 @@ function toOutput(payload: SubmitReviewInput, ctx: CrReviewGateContext): Structu
       },
     },
   );
-}
-
-function completionPartOf(ctx: CrReviewGateContext): CompletionPart | undefined {
-  const sources = [
-    ['plan', ctx.planCompletion],
-    ['requirement', ctx.requirementCompletion],
-    ['scope', ctx.scopeCompletion],
-    ['verification', ctx.verificationCompletion],
-    ['obligation', ctx.recordedCompletion],
-  ] as const;
-  const selected = sources.flatMap(([source, assessment]) =>
-    assessment == null ? [] : [{ source, assessment }],
-  );
-  const assessments = selected.map((entry) => entry.assessment);
-  const current = assessments.find((entry) => !entry.eligible) ?? assessments[0];
-  if (current === undefined) return undefined;
-  return {
-    assessments,
-    current: current.inputDigest,
-    sourceAssessments: selected.map(({ source, assessment }) => ({
-      source,
-      inputDigest: assessment.inputDigest,
-    })),
-  };
 }
 
 // A person clicking Approve / Reject on the merge-gate ticket. The route

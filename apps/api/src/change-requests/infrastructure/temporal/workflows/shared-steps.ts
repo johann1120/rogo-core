@@ -142,6 +142,7 @@ export interface ActivityContextLike {
   // `v9Patch`, which answers true and records nothing), and the read of the two checkpoints' text
   // (an activity). Absent — a gate driven outside a workflow, a test — the rule never asks.
   convergence?: GateConvergenceDeps;
+  resumedPark?: GateResumedParkDeps;
   durablePanel?: {
     read(activityType: string, cycle: number): readonly CarriedMember[];
     write(activityType: string, cycle: number, seats: readonly CarriedMember[]): void;
@@ -175,6 +176,10 @@ export const GATE_CONVERGENCE_PATCH = 'gate-convergence-ask';
 // and only where the rule would ask, so a history recorded before it (one that asked, or one that
 // revised before the ask existed) replays as it ran. Never delete either marker.
 export const GATE_RUNS_TO_MAX_PATCH = 'gate-convergence-runs-to-max';
+export const GATE_RESUME_REASKS_PATCH = 'gate-resume-reruns-rejected';
+export interface GateResumedParkDeps {
+  reasksChecks(): boolean;
+}
 export { COMPLETION_REASON_ROUTING_PATCH } from '../../../core/domain/completion-action-routing.js';
 
 export interface GateDispatchIntent {
@@ -2394,7 +2399,7 @@ export async function runGateCycle(
       },
     );
   }
-  let cursor: GateCursor = resumed ?? {
+  let cursor: GateCursor = (await withoutChecksAfterPark(state, step.config, owner, resumed)) ?? {
     phaseId: state.currentPhaseId,
     stepIndex: step.stepIndex,
     stepId: step.id,
@@ -2422,6 +2427,26 @@ export async function runGateCycle(
 }
 
 type GateAccounting = NonNullable<ActivityContextLike['durableGate']>;
+
+async function withoutChecksAfterPark(
+  state: GateCycleContext,
+  cfg: GateCycleStepConfig,
+  owner: GateAccounting,
+  resumed: GateCursor | null,
+): Promise<GateCursor | null> {
+  if (resumed?.at !== 'validators' || state.resumedPark === undefined) return resumed;
+  const checks = [...resumed.decided.keys()].filter(
+    (type) => validatorRoleOf(cfg, type) !== 'reviewer',
+  );
+  if (checks.length === 0 || !state.resumedPark.reasksChecks()) return resumed;
+  const cursor: GateCursor = {
+    ...resumed,
+    decided: new Map([...resumed.decided].filter(([type]) => !checks.includes(type))),
+  };
+  await owner.write(cursor, 'open', undefined, checks);
+  return cursor;
+}
+
 interface GateStage {
   cursor: GateCursor;
   result: StepExecutionResult | null;

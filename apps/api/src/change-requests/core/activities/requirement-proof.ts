@@ -316,8 +316,7 @@ export interface RequirementTrace {
 /**
  * Every requirement's proof as the developer's deliveries saved it (`readSavedRequirementProof`),
  * per phase and the fix — what the final review traces each requirement to, read and never run
- * again. The deciding source is the aggregate's own: the change-request-scope fix, else the last
- * phase (`aggregateRequirementCompletion`).
+ * again. The deciding source is the change-request-scope fix, else the last phase.
  */
 export function requirementTraceOf(
   aggregate: {

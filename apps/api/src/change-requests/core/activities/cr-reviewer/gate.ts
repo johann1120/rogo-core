@@ -12,11 +12,7 @@
 // appends by the contract's `attestsObligations` — no rule below reads it. The adopted
 // assumptions ride along for the renderer only.
 
-import type {
-  CompletionAssessment,
-  CompletionReviewReason,
-  FunctionalAreaCheck,
-} from '@rogo/api-schemas';
+import type { FunctionalAreaCheck } from '@rogo/api-schemas';
 import type { AttestationGateContext } from '../../../../governance/core/obligation-ledger/attestation-rule.js';
 import type {
   SendBackReason,
@@ -37,12 +33,6 @@ import { developerLevel } from '../developer/level.js';
 import type { SubmitReviewInput } from './schema.js';
 
 export interface CrReviewGateContext {
-  readonly recordedCompletion?: CompletionAssessment | null;
-  readonly verificationCompletion?: CompletionAssessment | null;
-  readonly planCompletion?: CompletionAssessment | null | undefined;
-  readonly requirementCompletion?: CompletionAssessment | null | undefined;
-  readonly completionReasons?: CompletionReviewReason[];
-  readonly scopeCompletion?: CompletionAssessment | null | undefined;
   attestation: AttestationGateContext;
   // Who is submitting (`GateContextInput.submittedBy`); read by the ledger rule only.
   submittedBy?: SubmittedBy;
@@ -66,7 +56,6 @@ export interface CrReviewGateContext {
 }
 
 export type CrReviewFinding =
-  | { rule: 'completion_not_eligible'; assessment: CompletionAssessment }
   | { rule: 'rejected_without_issue' }
   | { rule: 'rejected_without_files' }
   | { rule: 'issue_file_outside_repo'; files: string[] }
@@ -101,7 +90,6 @@ type Rule = (payload: SubmitReviewInput, ctx: CrReviewGateContext) => CrReviewFi
 // after the person clicked.
 const rejectionRule: Rule = (payload, ctx) => {
   if (payload.decision !== 'rejected') return null;
-  if ((ctx.completionReasons?.length ?? 0) > 0) return null;
   if (payload.issues.length === 0) return { rule: 'rejected_without_issue' };
   if (ctx.submittedBy === 'person') return null;
   if (payload.issues.some((issue) => issue.files.length > 0)) return null;
@@ -145,26 +133,7 @@ const functionalAreaRule: Rule = (payload, ctx) => {
       };
 };
 
-const completionRule: Rule = (payload, ctx) => {
-  const assessment = [
-    ctx.planCompletion,
-    ctx.requirementCompletion,
-    ctx.scopeCompletion,
-    ctx.verificationCompletion,
-    ctx.recordedCompletion,
-  ].find((entry) => entry?.eligible === false);
-  return payload.decision === 'approved' && assessment != null
-    ? { rule: 'completion_not_eligible', assessment }
-    : null;
-};
-
-const GATE_RULES: Rule[] = [
-  rejectionRule,
-  issueFilesRule,
-  blockerRule,
-  functionalAreaRule,
-  completionRule,
-];
+const GATE_RULES: Rule[] = [rejectionRule, issueFilesRule, blockerRule, functionalAreaRule];
 
 // The obligation id a functional area finding goes by as a send-back reason: `functional-area:<rule>`.
 export const FUNCTIONAL_AREA_OBLIGATION_PREFIX = 'functional-area:';
@@ -199,15 +168,6 @@ export function functionalAreaFindingsOf(
 
 export function renderCrReviewFinding(finding: CrReviewFinding): string {
   switch (finding.rule) {
-    case 'completion_not_eligible': {
-      const actions = finding.assessment.unresolved
-        .map(
-          (action) =>
-            `${action.conditionId}: ${action.evidence?.reason ?? action.reasonId} (${action.owner.capability})`,
-        )
-        .join('; ');
-      return `This change has unresolved mandatory completion conditions: ${actions}. Retain the source facts and use their owning bounded correction before approval.`;
-    }
     case 'rejected_without_issue': {
       return `A rejection at the merge gate needs at least one entry in 'issues' — this one has none, so nobody can tell what to fix. List each blocker at its honest severity, then re-submit. If nothing is actually wrong, the decision is 'approved'.`;
     }

@@ -1,5 +1,5 @@
 // A reviewer consumes prepared source facts. Changed dependencies make the saved receipt unknown.
-import type { CompletionAssessment, CompletionAssessmentInput } from '@rogo/api-schemas';
+import type { CompletionAssessment } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 
 import { getGitService } from '../../../shared/core/ports/GitService.port.js';
@@ -17,9 +17,8 @@ import { completionSourceReceipt } from '../doer-reviewer/completion-source-rece
 import { readDoerDelivery } from '../doer-reviewer/delivery.js';
 import { scopeCompletion } from '../doer-reviewer/scope-completion.js';
 import { currentFunctionalAreaList } from '../domain/functional-area-list.js';
-import { exactPhaseOutputs, type UpstreamDelivery } from '../domain/prior-output.js';
+import type { UpstreamDelivery } from '../domain/prior-output.js';
 import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
-import { getPhaseService } from '../ports/PhaseService.port.js';
 import type { GateContextInput } from '../structured-contract/contract.js';
 import { changeBaseOf } from './change-tree-facts.js';
 import { scopeAuthorityRevision } from './scope-authority.js';
@@ -39,18 +38,15 @@ export type ScopeReviewInput = Pick<
 
 export async function scopeCompletionForReview(
   input: ScopeReviewInput,
-  aggregate = false,
 ): Promise<CompletionAssessment | null> {
   if (input.completionPolicy?.sources.includes('scope') !== true) return null;
-  const transition = aggregate ? 'approve_aggregate' : 'approve_delivery';
-  let source: UpstreamDelivery | undefined;
+  const source = input.upstream?.deliveries.get(developerLevel.doer);
   try {
-    source = await sourceOf(input, aggregate);
     if (source === undefined) throw new Error('The accepted scope delivery is unavailable');
     const receipt = completionSourceReceipt(source.output, 'scope');
     if (receipt === null) throw new Error('The accepted delivery has no saved scope receipt');
     const assessment = reassessCompletion(receipt, {
-      transition,
+      transition: 'approve_delivery',
       targetAttempt: input.activityRecordId,
     });
     if (assessment === null)
@@ -63,24 +59,8 @@ export async function scopeCompletionForReview(
           'The scope authority or delivered inputs changed after this receipt',
         );
   } catch (error) {
-    return missingReceipt(input, source, transition, errorMessage(error));
+    return missingReceipt(input, source, errorMessage(error));
   }
-}
-
-async function sourceOf(
-  input: ScopeReviewInput,
-  aggregate: boolean,
-): Promise<UpstreamDelivery | undefined> {
-  if (!aggregate) return input.upstream?.deliveries.get(developerLevel.doer);
-  const sources = input.upstream?.aggregate;
-  if (sources === undefined) return undefined;
-  if (sources.fix !== null) return sources.fix;
-  const phases = await getPhaseService().findByCrId(input.changeRequestId);
-  const outputs = exactPhaseOutputs(
-    sources,
-    phases.map((phase) => ({ phaseId: phase.id, phaseNumber: phase.phaseNumber })),
-  );
-  return outputs.toSorted((a, b) => b.phaseNumber - a.phaseNumber)[0];
 }
 
 async function scopeReceiptCurrent(
@@ -132,13 +112,12 @@ function unavailable(receipt: CompletionAssessment, reason: string): CompletionA
 function missingReceipt(
   input: ScopeReviewInput,
   source: UpstreamDelivery | undefined,
-  transition: CompletionAssessmentInput['transition'],
   reason: string,
 ): CompletionAssessment {
   const delivery = source === undefined ? null : readDoerDelivery(source.output);
   const recordId = source?.recordId ?? input.activityRecordId;
   return scopeCompletion({
-    transition,
+    transition: 'approve_delivery',
     targetAttempt: input.activityRecordId,
     level: developerLevel.id,
     recordId,
@@ -154,7 +133,7 @@ function missingReceipt(
     planRevision: null,
     areaRevision: 'unavailable',
     areaEntries: [],
-    aggregate: transition === 'approve_aggregate',
+    aggregate: false,
     functionalAreas: { kind: 'failed', reason },
   });
 }

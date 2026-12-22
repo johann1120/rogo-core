@@ -68,13 +68,17 @@ import type {
   StructuredContract,
   StructuredOutput,
 } from '../../structured-contract/index.js';
-import { DEVELOPER_TOOLS, toolWireName } from '../../structured-contract/index.js';
+import { DEVELOPER_TOOLS, outputOf, toolWireName } from '../../structured-contract/index.js';
 import { reviseVariantOf } from '../../structured-contract/revise-merge.js';
 import { pathExistsIn, snapshotWorktree } from '../../structured-contract/worktree-snapshot.js';
 import { acceptedPlanOf, type PlanPhases } from '../accepted-plan.js';
 import { specPath } from '../requirement-spec-links.js';
 import { type RequirementSpecFacts, requirementSpecFactsFor } from '../requirement-specs-facts.js';
-import { RepoChecksPassCheck, scopeCompletionCheck } from './completion-checks.js';
+import {
+  finalFixProofCheck,
+  RepoChecksPassCheck,
+  scopeCompletionCheck,
+} from './completion-checks.js';
 import { type CrAreaFacts, readCrAreaFacts } from './cr-area-facts.js';
 import { withDeferredSpecFacts } from './deferred-specs.js';
 import { FINAL_FIX_TOLD, isFinalFix, renderFinalFixBrief, toldFinalFix } from './final-fix.js';
@@ -334,7 +338,10 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   // The repo's own checks pass before the session closes — the failure a
   // `local_verification` rejection would otherwise send to a whole new run.
   ioCompletionChecks: [new RepoChecksPassCheck()],
-  completionChecks: [scopeCompletionCheck],
+  completionChecks: [
+    scopeCompletionCheck,
+    finalFixProofCheck((payload, gate) => outputOf(developerContract, payload, gate)),
+  ],
 };
 
 // The developer takes no frozen setting; a revise (obligation-list-review-and-scoped-revision 3.2)

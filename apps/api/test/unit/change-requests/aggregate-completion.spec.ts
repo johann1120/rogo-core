@@ -3,15 +3,10 @@ import { DEVELOPER_DELIVERY } from '@rogo/api-schemas';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { AgentContext } from '../../../src/agent-execution/core/domain/agent.js';
-import { aggregateCompletionForReview } from '../../../src/change-requests/core/activities/cr-reviewer/completion.js';
-import { crReviewContract } from '../../../src/change-requests/core/activities/cr-reviewer/contract.js';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
-import { phaseDeliveryCompletion } from '../../../src/change-requests/core/activities/phase-completion.js';
 import { nullReleasePlanPayload } from '../../../src/change-requests/core/activities/release-plan/null-payload.js';
-import { authorizationForAssessment } from '../../../src/change-requests/core/doer-reviewer/completion-authorizations.js';
 import { deliveryContract } from '../../../src/change-requests/core/doer-reviewer/contract.js';
 import {
-  readDelivery,
   readReviewerVerdict,
   writeDoerDelivery,
 } from '../../../src/change-requests/core/doer-reviewer/delivery.js';
@@ -49,9 +44,7 @@ import type {
   VerifyOptions,
 } from '../../../src/change-requests/core/ports/VerificationRunner.port.js';
 import { aggregateStalenessOf } from '../../../src/change-requests/core/review-protocol/aggregate-review.js';
-import { requirementSpecsCheck } from '../../../src/change-requests/core/structured-contract/checks/requirement-specs.js';
 import type { GateContextInput } from '../../../src/change-requests/core/structured-contract/contract.js';
-import { outputOf } from '../../../src/change-requests/core/structured-contract/obligations.js';
 import { verifyHandler } from '../../../src/change-requests/infrastructure/agents/system/verify.js';
 import {
   registerRepositoryService,
@@ -242,241 +235,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('aggregate completion over exact accepted sources', () => {
-  it('assesses phase statuses once and uses the resulting fix’s proof without inventing a phase', async () => {
-    const rerun = vi.spyOn(requirementSpecsCheck, 'run');
-    const fix = report('fix-1', null, {
-      steps: [{ step: 'OLD', status: 'blocked', note: 'Not a fix phase' }],
-      deferred: [FIX],
-    });
-    const result = await aggregateCompletionForReview(input(reads(undefined, fix)));
-    expect(result.plan).toMatchObject({ eligible: true, transition: 'approve_aggregate' });
-    expect(result.plan?.conditions?.map((condition) => condition.id)).toEqual([
-      'plan.step:S1@dev-1',
-      'plan.step:S1@dev-2',
-    ]);
-    expect(result.requirement).toMatchObject({
-      eligible: true,
-      evidence: [{ sourceRecordId: 'fix-1', state: 'not_applicable' }],
-    });
-    expect(rerun).not.toHaveBeenCalled();
-    expect(noLegacyRead).not.toHaveBeenCalled();
-  });
-
-  it('retains the accepted blocked phase even when a newer unaccepted report says done', async () => {
-    const accepted = report('dev-1', 'phase-1', {
-      steps: [{ step: 'S1', status: 'blocked', note: 'Accepted scope needs correction' }],
-    });
-    const upstream = reads([accepted, report('dev-2', 'phase-2')]);
-    const newer = report('unaccepted-dev', 'phase-1');
-    const actual = {
-      ...upstream,
-      deliveriesById: new Map([...(upstream.deliveriesById ?? []), [newer.recordId, newer]]),
-    };
-    const result = await aggregateCompletionForReview(input(actual));
-    expect(result.plan).toMatchObject({
-      eligible: false,
-      unresolved: [{ conditionId: 'plan.step:S1@dev-1', evidence: { state: 'failed' } }],
-    });
-  });
-
-  it('requires the exact owed step set and every active phase', async () => {
-    const incomplete = await aggregateCompletionForReview(
-      input(reads([report('dev-1', 'phase-1'), report('dev-2', 'phase-2', { steps: [] })])),
-    );
-    expect(incomplete.plan).toMatchObject({
-      eligible: false,
-      unresolved: [{ reasonId: 'plan.evidence_unavailable' }],
-    });
-    const omitted = await aggregateCompletionForReview(input(reads([report('dev-1', 'phase-1')])));
-    expect(
-      omitted.plan?.unresolved.some(
-        (action) => action.conditionId === 'plan.aggregate_coverage@review-1',
-      ),
-    ).toBe(true);
-    const proofOnly = await aggregateCompletionForReview(
-      input(reads([report('dev-1', 'phase-1')]), {
-        revision: POLICY.revision,
-        sources: ['requirement'],
-      }),
-    );
-    expect(proofOnly.requirement?.eligible).toBe(false);
-  });
-
-  it('keeps each phase’s recorded planner revision when a later plan was accepted', async () => {
-    const result = await aggregateCompletionForReview(
-      input(
-        reads(
-          [report('dev-1', 'phase-1'), report('dev-2', 'phase-2', { plannerId: 'plan-2' })],
-          null,
-          [plan(), plan('plan-2')],
-        ),
-      ),
-    );
-    expect(result.plan?.eligible).toBe(true);
-    expect(result.plan?.conditions?.map((condition) => condition.source.revision)).toEqual([
-      'plan-1',
-      'plan-2',
-    ]);
-    expect(noLegacyRead).not.toHaveBeenCalled();
-  });
-
-  it('does not reroute a historically accepted blocked phase, or turn its old grant into new authority', async () => {
-    const accepted = report('dev-1', 'phase-1', {
-      steps: [{ step: 'S1', status: 'blocked', note: 'Hardware unavailable' }],
-    });
-    const upstream = reads([accepted, report('dev-2', 'phase-2')]);
-    const original = phaseDeliveryCompletion({
-      transition: 'close_phase',
-      targetAttempt: 'closer-1',
-      upstream,
-      delivery: accepted,
-      phase: { phaseId: 'phase-1', phaseNumber: 1 },
-      generation: 0,
-      policyRevision: POLICY.revision,
-      level: 'developer',
-      contractId: 'developer@1',
-    });
-    const authorization = authorizationForAssessment({
-      id: 'acceptance-1',
-      actor: 'ada',
-      reason: 'Accept unavailable hardware',
-      kind: 'closer_acceptance',
-      generation: 0,
-      recordId: 'closer-1',
-      assessment: original,
-    });
-    if (authorization === null) throw new Error('fixture acceptance missing');
-    const gate = await crReviewContract.buildGateContext({
-      ...input(upstream),
-      acceptedCompletions: [{ assessment: original, authorization }],
-    });
-    expect(gate.planCompletion).toMatchObject({
-      eligible: true,
-      authorizations: [],
-      settlements: [
-        {
-          authorization: { transition: 'close_phase', targetAttempt: 'closer-1' },
-          originalEvidence: { state: 'failed' },
-        },
-      ],
-    });
-    expect(
-      gate.planCompletion?.evidence?.find((fact) => fact.conditionId === 'plan.step:S1@dev-1')
-        ?.state,
-    ).toBe('not_applicable');
-    expect(gate.completionReasons).toEqual([]);
-    const changed = report('dev-1', 'phase-1', {
-      steps: [{ step: 'S1', status: 'blocked', note: 'Different blocked requirement' }],
-    });
-    const stale = await crReviewContract.buildGateContext({
-      ...input(reads([changed, report('dev-2', 'phase-2')])),
-      acceptedCompletions: [{ assessment: original, authorization }],
-    });
-    expect(stale.planCompletion?.eligible).toBe(false);
-  });
-
-  it('distinguishes a legitimate no-phase plan from absent accepted phase work', async () => {
-    registerPhaseService({ findByCrId: () => Promise.resolve([]) } as never);
-    const empty = await aggregateCompletionForReview(
-      input(reads([], null, [plan('empty-plan', true)])),
-    );
-    expect(empty.plan).toMatchObject({ eligible: true, evidence: [{ state: 'not_applicable' }] });
-    expect(empty.requirement?.eligible).toBe(true);
-    const absent = await aggregateCompletionForReview(input(reads([])));
-    expect(absent.plan?.eligible).toBe(false);
-  });
-});
-
-describe('aggregate proof and actual review contract', () => {
-  it('blocks a missing named spec in the final fix and retains the failed fact without rerunning the producer', async () => {
-    const missing = proof(
-      [
-        {
-          rule: 'requirement_spec_missing',
-          source: 'planner',
-          missing: [{ requirementId: 'R1', path: PLAN[0] }],
-        },
-      ],
-      [{ kind: 'part', id: 'R1', outcome: 'flagged', codes: ['requirement_spec_missing'] }],
-    );
-    const rerun = vi.spyOn(requirementSpecsCheck, 'run');
-    const gateInput = input(reads(undefined, report('fix-1', null, { checks: [missing] })));
-    const gate = await crReviewContract.buildGateContext(gateInput);
-    expect(gate.requirementCompletion).toMatchObject({
-      eligible: false,
-      unresolved: [{ owner: { capability: 'scoped_revise' }, permittedWork: [PLAN[0]] }],
-    });
-    const approve = {
-      decision: 'approved' as const,
-      comments: ['Ready'],
-      issues: [],
-      upstreamConformance: [],
-    };
-    expect(crReviewContract.gate(approve, gate)).toContain(
-      'unresolved mandatory completion conditions',
-    );
-    const reject = {
-      ...approve,
-      decision: 'rejected' as const,
-      comments: ['The prepared proof condition needs correction'],
-    };
-    expect(crReviewContract.gate(reject, gate)).toBeNull();
-    const saved = outputOf(crReviewContract, reject, gate);
-    expect(readReviewerVerdict(saved).failedList).toMatchObject([
-      {
-        source: 'verifier',
-        files: [PLAN[0]],
-        completion: { action: { conditionId: 'requirement.spec:R1@fix-1' } },
-      },
-    ]);
-    expect(
-      readDelivery(saved).completion?.sourceAssessments?.map((pointer) => pointer.source),
-    ).toEqual(['plan', 'requirement']);
-    expect(rerun).not.toHaveBeenCalled();
-  });
-
-  it('keeps absent manifest execution/unnamed proof advisory, and unreadable saved findings mandatory', async () => {
-    const advisory = proof(
-      [],
-      [
-        { kind: 'part', id: 'R1', outcome: 'not_checked', codes: ['not_on_a_manifest'] },
-        { kind: 'part', id: 'R2', outcome: 'flagged', codes: ['requirement_spec_unnamed'] },
-      ],
-    );
-    const result = await aggregateCompletionForReview(
-      input(reads(undefined, report('fix-1', null, { checks: [advisory] }))),
-    );
-    expect(result.requirement).toMatchObject({ eligible: true });
-    expect(result.requirement?.advisory).toHaveLength(2);
-    const unread = await aggregateCompletionForReview(
-      input(
-        reads(undefined, report('fix-1', null, { checks: [proof([{ missing: 'not a list' }])] })),
-      ),
-    );
-    expect(unread.requirement).toMatchObject({
-      eligible: false,
-      unresolved: [{ evidence: { state: 'unavailable' } }],
-    });
-  });
-
-  it('does not apply a saved current-tree proof to a different resulting tree', async () => {
-    const checked = proof([], [{ kind: 'part', id: 'R1', outcome: 'clear' }]);
-    const gateInput = input(reads(undefined, report('fix-1', null, { checks: [checked] })));
-    const result = await aggregateCompletionForReview({
-      ...gateInput,
-      treeUnderReview: {
-        tree: 'changed-after-delivery',
-        exclusion: DELIVERY_TREE_EXCLUSION,
-      },
-    });
-    expect(result.requirement).toMatchObject({
-      eligible: false,
-      unresolved: [{ evidence: { state: 'unavailable' } }],
-    });
-    expect(result.plan?.eligible).toBe(true);
-  });
-
+describe('the managed validator at change-request scope', () => {
   it('hands the actual managed validator every exact phase/fix manifest at CR scope', async () => {
     const calls: VerifyOptions[] = [];
     registerRepositoryService({

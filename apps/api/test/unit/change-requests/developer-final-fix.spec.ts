@@ -7,16 +7,24 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import type { CrFunctionalAreaEntry, SubmitFileChangesInput } from '@rogo/api-schemas';
+import type {
+  CrCheckWaiver,
+  CrFunctionalAreaEntry,
+  CrSubmissionBinding,
+  SubmitFileChangesInput,
+} from '@rogo/api-schemas';
 import {
   advertisedFileChangesSchema,
+  DEVELOPER_DELIVERY,
   readDoerDelivery,
   reviseFileChangesSchema,
   submitFileChangesGateSchema,
   submitFileChangesSchema,
 } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
+import { finalFixProofCheck } from '../../../src/change-requests/core/activities/developer/completion-checks.js';
 import {
   FINAL_FIX_TOLD,
   isFinalFix,
@@ -29,6 +37,13 @@ import {
 } from '../../../src/change-requests/core/activities/developer/gate.js';
 import { developerContract } from '../../../src/change-requests/core/activities/developer/index.js';
 import { applyDeveloperEdits } from '../../../src/change-requests/core/activities/developer/parts.js';
+import { nullReleasePlanPayload } from '../../../src/change-requests/core/activities/release-plan/null-payload.js';
+import { releasePlanPhasesOf } from '../../../src/change-requests/core/activities/release-plan/renderers.js';
+import type { RequirementSpecFacts } from '../../../src/change-requests/core/activities/requirement-specs-facts.js';
+import { WORK_COMPLETION } from '../../../src/change-requests/core/doer-reviewer/completion-sources.js';
+import { deliveryContract } from '../../../src/change-requests/core/doer-reviewer/contract.js';
+import { writeDoerDelivery } from '../../../src/change-requests/core/doer-reviewer/delivery.js';
+import { NO_SUBMITS } from '../../../src/change-requests/core/domain/submit-evidence.js';
 import {
   type IChangeRequestService,
   registerChangeRequestService,
@@ -39,7 +54,12 @@ import {
   resetFunctionalAreaListStore,
 } from '../../../src/change-requests/core/ports/FunctionalAreaListStore.port.js';
 import type { ReviseBase } from '../../../src/change-requests/core/review-protocol/revise-base.js';
-import type { GateContextInput } from '../../../src/change-requests/core/structured-contract/index.js';
+import type {
+  CompletionCheck,
+  CompletionContext,
+  CompletionFinding,
+  GateContextInput,
+} from '../../../src/change-requests/core/structured-contract/index.js';
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
 import {
@@ -489,5 +509,246 @@ describe('a final fix and an entry no code lands in', () => {
     rmSync(`${worktree}/_rogo`, { recursive: true, force: true });
     rmSync(`${worktree}/src`, { recursive: true, force: true });
     expect(await judged(docsOnly, await gateCtx([APP, SCREENS]))).toBeNull();
+  });
+});
+
+type SubmitCheck = CompletionCheck<SubmitFileChangesInput, DeveloperGateContext>;
+
+function findingAtSubmit(
+  gateContext: DeveloperGateContext,
+  checks: readonly SubmitCheck[] = developerContract.completionChecks ?? [],
+  submitted: SubmitFileChangesInput = report(),
+): CompletionFinding | null {
+  const completion: CompletionContext<SubmitFileChangesInput, DeveloperGateContext> = {
+    trigger: 'end_turn',
+    activityType: 'developer',
+    submitTool: 'submit_file_changes',
+    submitted,
+    rejections: [],
+    submits: NO_SUBMITS,
+    finalText: '',
+    gateContext,
+    followUpsSent: [],
+    run: {
+      activityRecordId: 'rec-fix',
+      changeRequestId: 'cr-1',
+      phaseId: null,
+      generation: 2,
+      completionPolicy: WORK_COMPLETION,
+      upstream: [{ level: 'planner', recordId: 'plan-1' }],
+      deliveryDigests: [{ recordId: 'plan-1', digest: 'plan-digest' }],
+      stepParameters: {},
+      priorOutputs: {},
+    },
+  };
+  for (const check of checks) {
+    const finding = check.check(completion);
+    if (finding !== null) return finding;
+  }
+  return null;
+}
+
+describe('a final fix holds its named specs and recorded checks at its submit', () => {
+  const SPEC = 'test/kiosk.spec.ts';
+
+  function specFacts(over: Partial<RequirementSpecFacts> = {}): RequirementSpecFacts {
+    const plan = nullReleasePlanPayload('minimal');
+    const first = plan.phases[0];
+    if (first?.steps[0] === undefined) throw new Error('fixture phase missing');
+    first.files = [
+      { path: 'src/a.ts', status: 'existing' },
+      { path: SPEC, status: 'new' },
+    ];
+    first.steps[0].files = ['src/a.ts', SPEC];
+    return {
+      delivery: { source: 'planner', links: [{ requirementId: 'R1', specs: [SPEC] }] },
+      lastPhase: true,
+      manifest: new Set([SPEC]),
+      plan: { phases: releasePlanPhasesOf(plan) },
+      unread: [],
+      ...over,
+    };
+  }
+
+  function fixCtx(
+    tree: readonly string[],
+    over: Partial<DeveloperGateContext> = {},
+  ): DeveloperGateContext {
+    return ctx({
+      finalFix: true,
+      requirementSpecs: specFacts(),
+      deliveredPathExists: (rel) => tree.includes(rel),
+      ...over,
+    });
+  }
+
+  it('refuses a fix that removes a spec a requirement names', () => {
+    const finding = findingAtSubmit(fixCtx(['src/a.ts']));
+    expect(finding?.message).toContain(SPEC);
+    expect(finding?.handoff).toBeUndefined();
+    expect(finding?.assessment).toMatchObject({
+      eligible: false,
+      unresolved: [
+        {
+          conditionId: 'requirement.spec:R1@rec-fix',
+          owner: { capability: 'scoped_revise' },
+          permittedWork: [SPEC],
+          evidence: { state: 'failed' },
+        },
+      ],
+    });
+  });
+
+  it('passes a fix that keeps the named spec', () => {
+    expect(findingAtSubmit(fixCtx(['src/a.ts', SPEC]))).toBeNull();
+  });
+
+  it('does not refuse a removed spec a person waived for this submit', () => {
+    const binding: CrSubmissionBinding = {
+      recordId: 'rec-fix',
+      attemptNumber: 1,
+      contractId: 'developer@1',
+      candidateDigest: 'candidate',
+      factsDigest: 'facts',
+    };
+    const waiver: CrCheckWaiver = {
+      id: 'waiver-1',
+      checkId: 'code.requirement-specs',
+      evidenceId: 'evidence-1',
+      by: 'ada',
+      reason: 'The spec moved to the kiosk repository.',
+      grantedAt: '2026-12-22T16:00:00.000Z',
+      consumedAt: null,
+    };
+    const waived = {
+      ...fixCtx(['src/a.ts']),
+      submissionWaivers: [waiver],
+      submissionWaiverBinding: binding,
+    } as DeveloperGateContext;
+    expect(findingAtSubmit(waived)).toBeNull();
+  });
+
+  it('does not refuse a manifest that could not be read', () => {
+    expect(
+      findingAtSubmit(
+        fixCtx(['src/a.ts', SPEC], { requirementSpecs: specFacts({ manifest: null }) }),
+      ),
+    ).toBeNull();
+  });
+
+  it('ends the attempt blocked on a missing named spec the accepted plan does not hold', () => {
+    const elsewhere = 'test/elsewhere.spec.ts';
+    const finding = findingAtSubmit(
+      fixCtx(['src/a.ts', SPEC], {
+        requirementSpecs: specFacts({
+          delivery: { source: 'planner', links: [{ requirementId: 'R1', specs: [elsewhere] }] },
+          manifest: new Set([elsewhere]),
+        }),
+      }),
+    );
+    expect(finding?.message).toContain(elsewhere);
+    expect(finding?.handoff).toMatchObject({
+      kind: 'handoff_incomplete',
+      assessment: {
+        eligible: false,
+        unresolved: [{ owner: { capability: 'person_correction' }, permittedWork: [] }],
+      },
+    });
+  });
+
+  it('holds no fix that asks for a design change, and no run that is not a final fix', () => {
+    expect(
+      findingAtSubmit(fixCtx(['src/a.ts']), undefined, {
+        ...report(),
+        needsDesignChange: 'The timer belongs to the design.',
+      }),
+    ).toBeNull();
+    expect(findingAtSubmit(fixCtx(['src/a.ts'], { finalFix: false }))).toBeNull();
+  });
+
+  describe('on the delivery as it is saved', () => {
+    const saved = deliveryContract({
+      contractId: 'developer@1',
+      side: 'doer',
+      payloadSchema: z.unknown(),
+      extension: DEVELOPER_DELIVERY,
+    });
+    interface Item {
+      kind: 'part';
+      id: string;
+      outcome: 'clear' | 'flagged' | 'not_checked';
+      codes?: string[];
+    }
+    function savedFix(findings: unknown[], items: Item[]): CompletionFinding | null {
+      const output = writeDoerDelivery(
+        saved,
+        {
+          summary: 'Fix',
+          payload: report(),
+          extensions: { deferredSpecs: [] },
+        },
+        {
+          identity: { recordId: 'rec-fix', levelId: 'developer', phaseId: null },
+          upstream: [{ level: 'planner', recordId: 'plan-1' }],
+          checks: [
+            {
+              checkId: 'code.requirement-specs',
+              describe: 'Named requirement specs',
+              mode: 'advisory' as const,
+              codes: [],
+              findings,
+              items,
+            },
+          ],
+        },
+      );
+      return findingAtSubmit(fixCtx(['src/a.ts', SPEC]), [finalFixProofCheck(() => output)]);
+    }
+
+    it('a missing named spec inside the accepted plan is the developer’s to restore', () => {
+      const finding = savedFix(
+        [
+          {
+            rule: 'requirement_spec_missing',
+            source: 'planner',
+            missing: [{ requirementId: 'R1', path: SPEC }],
+          },
+        ],
+        [{ kind: 'part', id: 'R1', outcome: 'flagged', codes: ['requirement_spec_missing'] }],
+      );
+      expect(finding?.handoff).toBeUndefined();
+      expect(finding?.assessment).toMatchObject({
+        eligible: false,
+        unresolved: [
+          {
+            conditionId: 'requirement.spec:R1@rec-fix',
+            owner: { capability: 'scoped_revise' },
+            permittedWork: [SPEC],
+          },
+        ],
+      });
+    });
+
+    it('a spec on no manifest and a requirement naming none stay advisory', () => {
+      expect(
+        savedFix(
+          [],
+          [
+            { kind: 'part', id: 'R1', outcome: 'not_checked', codes: ['not_on_a_manifest'] },
+            { kind: 'part', id: 'R2', outcome: 'flagged', codes: ['requirement_spec_unnamed'] },
+          ],
+        ),
+      ).toBeNull();
+    });
+
+    it('findings that cannot be read end the attempt blocked', () => {
+      const finding = savedFix([{ missing: 'not a list' }], []);
+      expect(finding?.handoff).toMatchObject({
+        assessment: {
+          eligible: false,
+          unresolved: [{ evidence: { state: 'unavailable' } }],
+        },
+      });
+    });
   });
 });

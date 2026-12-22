@@ -13,23 +13,31 @@
 // broke is not the model's to fix: the workspace reports it as unavailable and
 // no follow-up is sent (review-gate-robustness 5a).
 
-import type { CompletionAssessment } from '@rogo/api-schemas';
+import type {
+  CompletionAssessment,
+  CompletionBinding,
+  SubmitFileChangesInput,
+} from '@rogo/api-schemas';
 import { isRecord, tail } from '@rogo/api-schemas/primitives';
 import { getLogger } from '../../../../logger.js';
 import { payloadDigest } from '../../../../shared/core/domain/content-digest.js';
 import { failureEvidence } from '../../../../shared/core/domain/failure-evidence.js';
-import { reassessCompletion } from '../../doer-reviewer/completion-assessment.js';
+import { assessCompletion, reassessCompletion } from '../../doer-reviewer/completion-assessment.js';
 import {
   completionBindingOf,
   verificationCompletion,
 } from '../../doer-reviewer/completion-facts.js';
 import { completionHandoffReason } from '../../doer-reviewer/completion-routing.js';
+import { readDoerDelivery } from '../../doer-reviewer/delivery.js';
+import { recordedChecksCompletion } from '../../doer-reviewer/recorded-check-completion.js';
 import { CHECK_FINGERPRINT_EXCLUSION } from '../../domain/check-fingerprint.js';
 import {
   interpretVerification,
   type VerificationInterpretation,
 } from '../../domain/verification-policy.js';
+import { LEVEL_REGISTRY } from '../../levels/registry.js';
 import type { VerificationCheck, VerificationResult } from '../../ports/VerificationRunner.port.js';
+import { REQUIREMENT_SPECS_CHECK_ID } from '../../structured-contract/checks/requirement-specs.js';
 import {
   type CompletionLimitsContext,
   completionLimits,
@@ -46,6 +54,9 @@ import {
   type ValidationRecordStore,
   withRepoCheck,
 } from '../../structured-contract/index.js';
+import { acceptedPhaseWork } from '../accepted-plan.js';
+import { readSavedRequirementProof, requirementCompletion } from '../requirement-proof.js';
+import type { DeveloperGateContext } from './gate.js';
 import { developerLevel } from './level.js';
 
 // What the follow-up repeats of the failing output — the bound every other
@@ -68,10 +79,7 @@ export const scopeCompletionCheck: CompletionCheck<
     });
     if (assessment === null || assessment.eligible) return null;
     const handoff = { kind: 'handoff_incomplete' as const, assessment };
-    const repairable = assessment.unresolved.every((action) =>
-      ['repair_here', 'scoped_revise'].includes(action.owner.capability),
-    );
-    if (repairable)
+    if (repairableHere(assessment))
       return {
         checkId: this.id,
         assessment,
@@ -85,6 +93,130 @@ export const scopeCompletionCheck: CompletionCheck<
     };
   },
 };
+
+function repairableHere(assessment: CompletionAssessment): boolean {
+  return assessment.unresolved.every((action) =>
+    ['repair_here', 'scoped_revise'].includes(action.owner.capability),
+  );
+}
+
+function runDeliveries(
+  ctx: CompletionContext,
+): Pick<CompletionBinding, 'deliveries' | 'deliveryDigests'> {
+  const recordId = ctx.run.activityRecordId;
+  return {
+    deliveries: [
+      ...(ctx.run.upstream ?? []),
+      ...(recordId === undefined ? [] : [{ level: developerLevel.id, recordId }]),
+    ],
+    deliveryDigests: [
+      ...(ctx.run.deliveryDigests ?? []),
+      ...(recordId === undefined ? [] : [{ recordId, digest: payloadDigest(ctx.submitted) }]),
+    ],
+  };
+}
+
+export function finalFixProofCheck(
+  deliveryOf: (payload: SubmitFileChangesInput, gate: DeveloperGateContext) => unknown,
+): CompletionCheck<SubmitFileChangesInput, DeveloperGateContext> {
+  const id = 'developer.final-fix-proof';
+  return {
+    id,
+    check(ctx) {
+      const policy = ctx.run.completionPolicy;
+      const recordId = ctx.run.activityRecordId;
+      const payload = ctx.submitted;
+      if (
+        ctx.gateContext.finalFix !== true ||
+        payload === undefined ||
+        payload.needsDesignChange !== undefined ||
+        policy === undefined ||
+        recordId === undefined
+      )
+        return null;
+      const output = deliveryOf(payload, ctx.gateContext);
+      const delivery = readDoerDelivery(output);
+      const waivers = new Set(
+        delivery.checks.flatMap((check) =>
+          check.waiver === undefined || check.waiverBinding === undefined ? [] : [check.waiver.id],
+        ),
+      );
+      const binding = completionBindingOf({
+        conditionSetRevision: policy.revision,
+        generation: ctx.run.generation ?? null,
+        ...runDeliveries(ctx),
+      });
+      const subject = {
+        binding,
+        transition: 'approve_delivery' as const,
+        targetAttempt: recordId,
+        level: developerLevel.id,
+        recordId,
+        permittedWork: [
+          ...new Set(
+            (ctx.gateContext.requirementSpecs?.plan?.phases ?? []).flatMap((phase) =>
+              acceptedPhaseWork(phase),
+            ),
+          ),
+        ],
+      };
+      const proof = readSavedRequirementProof(output, developerLevel.id, waivers);
+      const parts = [
+        ...(policy.sources.includes('requirement')
+          ? [
+              requirementCompletion({
+                ...subject,
+                requireBinding: true,
+                result:
+                  proof.outcome === 'saved'
+                    ? proof.result
+                    : {
+                        checkId: REQUIREMENT_SPECS_CHECK_ID,
+                        findings: [],
+                        items: [],
+                        notChecked: proof.reason,
+                      },
+              }),
+            ]
+          : []),
+        ...(policy.sources.includes('obligation')
+          ? [
+              recordedChecksCompletion({
+                ...subject,
+                checks: LEVEL_REGISTRY.checksOf(developerLevel.id).filter(
+                  (check) => (check.completion?.source ?? 'obligation') === 'obligation',
+                ),
+                recorded: delivery.checks,
+                waiverApplicability: waivers,
+              }),
+            ]
+          : []),
+      ];
+      const assessment = assessCompletion({
+        transition: subject.transition,
+        targetAttempt: recordId,
+        binding,
+        conditions: parts.flatMap((part) => part.conditions ?? []),
+        evidence: parts.flatMap((part) => part.evidence ?? []),
+        authorizations: [],
+      });
+      if (assessment.eligible) return null;
+      const handoff = { kind: 'handoff_incomplete' as const, assessment };
+      if (repairableHere(assessment))
+        return {
+          checkId: id,
+          assessment,
+          message: `This fix leaves what a requirement names unproved: ${completionHandoffReason(handoff)}. Put it right only within the permitted files, then call \`${ctx.submitTool}\` again.`,
+        };
+      return {
+        checkId: id,
+        assessment,
+        handoff,
+        message: `The accepted fix retains an unresolved completion condition: ${completionHandoffReason(handoff)}. Use its owning correction.`,
+      };
+    },
+  };
+}
 
 // Each run's own instance records every run of the checks in the run's validation record — its
 // seconds, and whether a run kept on the same tree answered instead (developer-loop-speed-and-
@@ -140,18 +272,7 @@ export class RepoChecksPassCheck implements RunBoundCompletionCheck {
       binding: completionBindingOf({
         conditionSetRevision: ctx.run.completionPolicy?.revision ?? null,
         generation: ctx.run.generation ?? null,
-        deliveries: [
-          ...(ctx.run.upstream ?? []),
-          ...(ctx.run.activityRecordId === undefined
-            ? []
-            : [{ level: developerLevel.id, recordId: ctx.run.activityRecordId }]),
-        ],
-        deliveryDigests: [
-          ...(ctx.run.deliveryDigests ?? []),
-          ...(ctx.run.activityRecordId === undefined
-            ? []
-            : [{ recordId: ctx.run.activityRecordId, digest: payloadDigest(ctx.submitted) }]),
-        ],
+        ...runDeliveries(ctx),
         verificationProfile: 'completion',
         verificationFingerprint: result.inputFingerprint ?? result.reused?.key ?? null,
         tree: result.inputFingerprintParts?.tree ?? null,

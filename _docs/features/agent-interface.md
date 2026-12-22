@@ -296,7 +296,7 @@ store), written and read only by the one owner of "the steps this phase owes" (`
 each from the source it read before: the developer's submit check (`buildGateContext`, read again in
 `prepareGate`, so a skip made during the run counts at the submit), its `phase_steps` read and the
 phase plan document (which show the step skipped, with its reason), the closer's `finalSteps`, and the
-plan-step completion of the phase review, the closer and the final review. A report of a skipped step
+plan-step completion of the phase review and the closer (the final review reads no saved proof). A report of a skipped step
 — even one made before the skip, the step `blocked` — is not held against the phase.
 
 A skip counts only while its step in the current accepted plan still has the declaration it was made

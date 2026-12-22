@@ -17,28 +17,25 @@ export function finalFixDesignCompletion(
   >,
   output: Record<string, unknown>,
   reason: string,
-  aggregateBinding?: CompletionBinding,
 ): CompletionHandoff | null {
   if (context.completionPolicy === undefined) return null;
   const read = readDoerDelivery(output);
   const level = context.completionInput?.level ?? read.identity.levelId ?? 'unavailable';
   const recordId = context.activityRecordId;
   const id = `plan.final_fix_design_change@${recordId}`;
-  const binding =
-    aggregateBinding ??
-    completionBindingOf({
-      generation: context.generation ?? null,
-      conditionSetRevision: context.completionPolicy.revision,
-      deliveries: [...read.upstream, { level, recordId }],
-      deliveryDigests: [
-        ...completionDeliveryDigests(context.upstreamRead),
-        ...(read.delivered.payloadDigest === null
-          ? []
-          : [{ recordId, digest: read.delivered.payloadDigest }]),
-      ],
-      tree: read.delivered.deliveredTree,
-      treeExclusion: read.delivered.treeExclusion,
-    });
+  const binding = completionBindingOf({
+    generation: context.generation ?? null,
+    conditionSetRevision: context.completionPolicy.revision,
+    deliveries: [...read.upstream, { level, recordId }],
+    deliveryDigests: [
+      ...completionDeliveryDigests(context.upstreamRead),
+      ...(read.delivered.payloadDigest === null
+        ? []
+        : [{ recordId, digest: read.delivered.payloadDigest }]),
+    ],
+    tree: read.delivered.deliveredTree,
+    treeExclusion: read.delivered.treeExclusion,
+  });
   return {
     kind: 'handoff_incomplete',
     assessment: assessCompletion({

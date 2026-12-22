@@ -108,6 +108,17 @@ A change request's park is subject type `park`, id the change request's id.
 CR-21's park then offers: **Revise again** (primary, keeps the branch), **Override**, **Redo**
 (drops 45 commits).
 
+**What Resume does on a parked gate.** The gate re-enters the round it parked in and asks its
+checks again: every validator that is not a reviewer (`local_verification` and the other checks),
+whether it approved or rejected before the park. A check that now passes lets the round go on to
+its reviewers; one that fails again parks again, and the next Resume asks it again.
+`local_verification` reuses a passed run on an unchanged tree, so a tree changed during the park
+is checked before it is reviewed. A reviewer's decision stands: one that rejected, on its own
+finding or on a completion reason, stays decided, and the way past it is a Redo. The forgetting
+happens when the gate is re-entered after a park (`runGateCycle`, `shared-steps.ts`, behind the
+workflow marker `gate-resume-reruns-rejected`), never on a continue-as-new, so a park saved before
+the marker needs one Resume like any other and a history resumed before it replays as it ran.
+
 ## Adding one
 
 - A **subject**: a reader, a pure policy, its consequences and its executors, registered once.

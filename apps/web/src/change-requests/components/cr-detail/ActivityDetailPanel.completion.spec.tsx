@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CompletionAssessment } from '@rogo/api-schemas';
+import { type CompletionAssessment, submitReviewSchema } from '@rogo/api-schemas';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrProvider } from '@/change-requests/components/CrContext';
@@ -203,5 +203,29 @@ describe('saved completion in the actual activity card', () => {
     const panel = screen.getByRole('region', { name: 'Completion' });
     expect(within(panel).getByRole('heading', { name: 'Completion' })).toBeTruthy();
     expect(panel.textContent).toContain('Completion blocked for phase closure.');
+  });
+  it('shows a final review that carries no completion part by its verdict alone', () => {
+    show(
+      {
+        shape: 'structured',
+        contractId: 'cr_review@1',
+        identity: { side: 'reviewer' },
+        decision: 'rejected',
+        payload: submitReviewSchema.parse({
+          decision: 'rejected',
+          comments: ['The timer is never cleared.'],
+          issues: [{ severity: 'blocker', description: ['The timer outlives the request.'] }],
+        }),
+      },
+      [],
+      'cr_reviewer',
+    );
+    expect(screen.getByTestId('summary-outcome').textContent).toContain('Sent back');
+    expect(screen.queryByRole('region', { name: 'Completion' })).toBeNull();
+    fireEvent.click(screen.getByTestId('step-tab-detail'));
+    const verdict = screen.getByTestId('cr-review-panel');
+    expect(within(verdict).getByTestId('verdict').textContent).toContain('Merge blocked');
+    expect(verdict.textContent).toContain('The timer outlives the request.');
+    expect(screen.queryByRole('region', { name: 'Completion' })).toBeNull();
   });
 });

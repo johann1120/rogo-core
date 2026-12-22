@@ -45,6 +45,7 @@ import { advanceRounds, runPlacement } from './run-rounds.js';
 import {
   type ExecuteFn,
   GATE_CONVERGENCE_PATCH,
+  GATE_RESUME_REASKS_PATCH,
   GATE_RUNS_TO_MAX_PATCH,
   type HumanStepResolver,
   type PanelDeps,
@@ -574,9 +575,15 @@ async function prepareCorrection(deps: RunDeps): Promise<void> {
   }
 }
 
+const STEP_WAITS: ReadonlySet<string> = new Set(['verdict_wait', 'ask_wait', 'preview_wait']);
+
 async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | null): Promise<void> {
   const { runtime } = deps;
   if (phaseId === null && (await skippedAtTriageDepth(runtime, row))) return;
+  const afterPark =
+    ['blocked', 'failed'].includes(
+      entryOf(runtime.state.steps, crStepKey(row.id, phaseId))?.status ?? 'pending',
+    ) && !STEP_WAITS.has(runtime.state.park?.kind ?? '');
   enterStep(runtime, row, phaseId);
   await (phaseId === null ? stopPoint(deps, row) : startPhase(deps, phaseId));
   // The last phase's completion is a boundary too: refresh before the first CR-level step
@@ -600,12 +607,7 @@ async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | nu
     return;
   }
   const park = runtime.state.park;
-  if (
-    park !== null &&
-    !['verdict_wait', 'ask_wait', 'preview_wait'].includes(park.kind) &&
-    (await waitPark(deps))
-  )
-    return;
+  if (park !== null && !STEP_WAITS.has(park.kind) && (await waitPark(deps))) return;
   await paused(deps);
   if (runtime.key !== crStepKey(row.id, phaseId)) return;
   if (phaseId === null && isPlannerRow(row) && deps.base.started) {
@@ -621,7 +623,7 @@ async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | nu
   // inside a gate: a reviewer judges the tree its doer delivered on.
   await takeTargetBefore(deps, row, phaseId);
   await runtime.hydrate();
-  const result = await executeStep(deps, row);
+  const result = await executeStep(deps, row, afterPark);
   logStepFinished(runtime, row, result);
   if (result.status === 'success' && runtime.state.park !== null)
     runtime.change((state) => {
@@ -634,11 +636,14 @@ async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | nu
 async function executeStep(
   deps: RunDeps,
   row: Exclude<WorkflowStepRow, { kind: 'child_workflow' }>,
+  afterPark: boolean,
 ): Promise<StepExecutionResult> {
   const { runtime, execute, system } = deps;
   try {
     const context = activityState(runtime, row);
     if (row.kind === 'gate_cycle') {
+      if (afterPark)
+        context.resumedPark = { reasksChecks: () => wf.patched(GATE_RESUME_REASKS_PATCH) };
       context.rejectedDesignRound = (cycle, rejected) =>
         retainDesignCorrection(runtime, system, row, cycle, rejected);
       // The convergence rule's own marker (verified-review-cycle 8.3), asked by the gate only

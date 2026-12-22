@@ -103,6 +103,20 @@ override accepts the work with no further revise. Captured with
 `ROGO_DESIGN_CORRECTION_CAPTURE_DIR=<dir> pnpm --filter @rogo/api exec vitest run --project sim
 test/sim/gate-convergence.sim.spec.ts`, then `pnpm histories:capture --from-dir <dir>`.
 
+`gate-resume-completion-park-repark.json` (`test/sim/gate-resume-reruns-rejected.sim.spec.ts`,
+the "parks again" story) was recorded before the `gate-resume-reruns-rejected` marker existed and
+carries none: a gate whose `local_verification` rejects on missing evidence parks, Resume
+re-enters the round, the kept rejection is read back without the check being asked, and the gate
+parks again — two `executeActivityFn` calls in all. It is the proof that a change request parked
+and resumed before the marker replays as it ran. It cannot be recaptured: the same story now asks
+the check again.
+
+`gate-resume-reasks-checks.json` is that story on the code that has the marker: Resume re-enters
+the round, the marker is recorded, the check's kept rejection is forgotten and the check is asked
+again — three `executeActivityFn` calls. Refresh it with
+`ROGO_GATE_RESUME_CAPTURE_DIR=<dir> pnpm --filter @rogo/api exec vitest run --project sim
+test/sim/gate-resume-reruns-rejected.sim.spec.ts`, then `pnpm histories:capture --from-dir <dir>`.
+
 ## Refreshing it
 
 A breaking interpreter change requires a new workflow version and fresh real-server histories.

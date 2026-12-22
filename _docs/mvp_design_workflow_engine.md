@@ -1788,6 +1788,20 @@ type: its `prior_output` directives are the sides of the final gate (`of: 'upstr
 its frozen row as code review's are; its prompt views and the fixer of a functional area finding are
 the developer's level declaration's (`activities/cr-reviewer/`).
 
+**The final review reads no saved proof.** It reads the code, the documents and the newest
+functional area check (the change-request-scope fix's, else the last phase commit's). Its gate
+context holds no completion assessment and its verdict carries no `completion` part, so its submit
+gate is its own rules alone (`activities/cr-reviewer/gate.ts`): a rejection names an issue and
+goes to the developer, whatever run or generation an earlier proof was saved under. What a
+requirement names and the recorded checks are held where the tree last changes — the final fix's
+own submit. `finalFixProofCheck` (`activities/developer/completion-checks.ts`), a completion check
+of the developer's contract beside `scopeCompletionCheck`, reads the delivery as it will be saved
+(`outputOf`) and assesses its requirement proof and recorded checks at `approve_delivery`: a named
+spec the fix removed inside the accepted plan's work refuses the submit and names the permitted
+files; one the plan does not hold, or proof that cannot be read, ends the attempt blocked for a
+person. A waived spec, an unread manifest, a fix that asks for a design change and a phase's
+developer are not held by it.
+
 **The verification source is a doer ability** (plan step 5.1), not a name: `VerifyingDoer`
 (`review-protocol/adapter.ts`) — `verificationOf(payload, told)` gives the requirement → spec links
 a delivery names, `verificationNames` how a refusal names their source, and `verificationFallback`
@@ -2016,7 +2030,7 @@ the assessor performs no I/O or routing.
 |---|---|
 | Requirements | Requirement proof and declared architect/design checks; execution, inspection or analysis as declared. A due missing named spec retains mandatory C11; unread manifest coverage remains advisory. |
 | Obligations | Registered checks and obligation/claim owners; `recordedChecksCompletion` adapts saved outcomes using the same admission as the submit gate. |
-| Plan | Exact accepted planner delivery and common phase-step/final-fix adapters. Blocked owed steps remain unresolved at review, closure and aggregate. |
+| Plan | Exact accepted planner delivery and common phase-step/final-fix adapters. Blocked owed steps remain unresolved at the phase's review and closure; the final review reads none. |
 | Verification | Shared verification policy, existing runner, fingerprint, lease and baseline owners. Quick reuse and managed execution remain different profiles. |
 | Scope | Accepted phase work, exact final-fix failed-list bounds and purpose-specific path provenance. Diagnostics grant no files. |
 | Authorization | Existing waiver, gate override and closer-acceptance owners. An authorization binds actor, reason, transition, candidate and inputs; failed facts remain failed. |
@@ -2042,8 +2056,10 @@ execution ownership, selected digest, producer content, generation, policy, actu
 required command coverage and fingerprint without rerunning a command. Missing, foreign,
 unfinished, changed or derived proof is unavailable; an older quick pass cannot replace it.
 
-System validators, requirement manifests, reviewers and closers consume the accepted references
-handed to their dispatch, including accepted phases and the exact aggregate fix. Existing named
+System validators, requirement manifests, phase reviewers and closers consume the accepted
+references handed to their dispatch; the managed validator at change-request scope is handed every
+accepted phase and the exact aggregate fix. The final review consumes none (§6.6.6): the final
+fix's submit holds its named specs and recorded checks. Existing named
 legacy functions handle definitions predating those companions. A modern missing reference is
 refused, rather than supplied by the newest successful attempt. Existing workflow patch markers
 and old histories stay supported; no rich assessment is copied into workflow state.

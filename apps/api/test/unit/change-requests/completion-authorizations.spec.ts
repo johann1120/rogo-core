@@ -10,12 +10,14 @@ import { assessCompletion } from '../../../src/change-requests/core/doer-reviewe
 import {
   authorizationForAssessment,
   authorizationsForRecords,
+  CompletionAuthorizationStaleError,
   completionAuthorizationsIn,
 } from '../../../src/change-requests/core/doer-reviewer/completion-authorizations.js';
 import {
   completionBindingOf,
   planStepCompletion,
 } from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
+import { settledCompletion } from '../../../src/change-requests/core/doer-reviewer/completion-settlements.js';
 import { deliveryContract } from '../../../src/change-requests/core/doer-reviewer/contract.js';
 import {
   readDelivery,
@@ -23,13 +25,19 @@ import {
   recordCompletion,
   writeDoerDelivery,
 } from '../../../src/change-requests/core/doer-reviewer/delivery.js';
-import { CHECK_FINGERPRINT_EXCLUSION } from '../../../src/change-requests/core/domain/check-fingerprint.js';
+import {
+  CHECK_FINGERPRINT_EXCLUSION,
+  fingerprintDigests,
+} from '../../../src/change-requests/core/domain/check-fingerprint.js';
 import type {
   IVerificationRunner,
   RunnerFingerprintInputs,
 } from '../../../src/change-requests/core/ports/VerificationRunner.port.js';
 import { captureCheckFingerprint } from '../../../src/change-requests/core/verification/check-fingerprint.js';
-import { assertCompletionBindingCurrent } from '../../../src/change-requests/core/verification/completion-binding.js';
+import {
+  assertCompletionBindingCurrent,
+  revalidateCompletionAssessment,
+} from '../../../src/change-requests/core/verification/completion-binding.js';
 
 const declaration = deliveryContract({
   contractId: 'acceptance_fixture@1',
@@ -285,11 +293,45 @@ describe('current verification input binding', () => {
     };
     await expect(assertCompletionBindingCurrent(bound, target, ports)).resolves.toBeUndefined();
     environment = { ...original, env: 'env-2' };
-    await expect(assertCompletionBindingCurrent(bound, target, ports)).rejects.toThrow(
-      'inputs changed',
+    await expect(assertCompletionBindingCurrent(bound, target, ports)).rejects.toMatchObject({
+      drift: { kind: 'unknown', fields: [] },
+    });
+    if (before.parts === undefined) throw new Error('missing fingerprint parts');
+    const detailed = { ...bound, verificationDigests: fingerprintDigests(before.parts) };
+    const input = inputOf(blocked(detailed));
+    const assessment = assessCompletion({
+      ...input,
+      conditions: input.conditions.map((condition) => ({
+        ...condition,
+        source: { ...condition.source, kind: 'verification' },
+      })),
+    });
+    const authorization = authorizationForAssessment({ ...grantFields, assessment });
+    if (authorization === null) throw new Error('missing acceptance');
+    const stale = await revalidateCompletionAssessment(assessment, () =>
+      assertCompletionBindingCurrent(detailed, target, ports),
     );
-    environment = original;
+    expect(stale.unresolved).toMatchObject([
+      {
+        owner: { capability: 'environment_recovery' },
+        evidence: {
+          state: 'unavailable',
+          verificationDrift: { kind: 'environment', fields: ['env'], before: before.key },
+        },
+      },
+    ]);
+    expect(JSON.stringify(stale)).not.toContain('env-2');
+    expect(settledCompletion(stale, [{ assessment, authorization }]).eligible).toBe(false);
+    const superseded = await revalidateCompletionAssessment(stale, () => {
+      throw new CompletionAuthorizationStaleError('The generation changed');
+    });
+    expect(superseded.evidence?.[0]?.verificationDrift).toBeUndefined();
+    expect(superseded.evidence?.[0]?.reason).toBe('The generation changed');
     tree = 'tree-2';
+    await expect(assertCompletionBindingCurrent(detailed, target, ports)).rejects.toMatchObject({
+      drift: { kind: 'content', fields: ['tree', 'env'] },
+    });
+    environment = original;
     await expect(assertCompletionBindingCurrent(bound, target, ports)).rejects.toThrow(
       'inputs changed',
     );

@@ -27,7 +27,7 @@ export const crReviewProtocol: ReviewerProtocolAdapter<SubmitReviewInput, CrRevi
       anchor: null,
       text: issue.description.join(' '),
       blocking: issue.severity === 'blocker',
-      ...findingProtocolOf(issue),
+      ...findingProtocolOf({ ...issue, files: undefined }),
     }));
   },
   questionsOf: questionsIn,

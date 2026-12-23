@@ -15,9 +15,11 @@
 // real (`prepareDesignCorrection`, `loadDesignCorrectionBatch`) on the fakes plan-design-
 // correction.sim uses.
 
-import type { CrProgressState } from '@rogo/api-schemas';
+import type { ClosedRow, CrProgressState } from '@rogo/api-schemas';
+import { ApplicationFailure } from '@temporalio/common';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { LEVELS } from '../../src/change-requests/core/levels/levels.js';
 import { buildDefaultDefinition } from '../../src/change-requests/core/pipeline/CodeWorkflowDefinitionService.js';
 import { loadDesignCorrectionBatch } from '../../src/change-requests/core/pipeline/design-correction/load.js';
 import {
@@ -25,6 +27,7 @@ import {
   prepareDesignCorrection,
 } from '../../src/change-requests/core/pipeline/design-correction/prepare.js';
 import { freezeGateValidatorRoles } from '../../src/change-requests/core/pipeline/freeze-gate-validator-roles.js';
+import { withGateSettings } from '../../src/change-requests/core/pipeline/gate-settings.js';
 import { PhaseSynthesizer } from '../../src/change-requests/core/pipeline/PhaseSynthesizer.js';
 import {
   registerCrChangeNotifier,
@@ -39,14 +42,27 @@ import {
   resetRunHistory,
 } from '../../src/change-requests/core/ports/RunHistory.port.js';
 import type { FailedEntry } from '../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../src/change-requests/core/review-protocol/finding-projection.js';
 import type { ExecuteActivityFnInput } from '../../src/change-requests/infrastructure/temporal/activities/index.js';
-import { RECHECK_SCOPE } from '../../src/platform/core/domain/settings/review-and-ship.js';
+import {
+  RECHECK_SCOPE,
+  REVIEW_L1_MAX_CYCLES,
+} from '../../src/platform/core/domain/settings/review-and-ship.js';
 import { FakeSettings } from '../../src/shared/core/ports/__fakes__/FakeSettings.js';
 import { snapshotOf } from '../_helpers/snapshot-of.js';
 import { storeRuns } from '../_helpers/store-runs.js';
 import { handedDeliveryOf } from './_evidence.js';
-import { bundleCr, type CrRun, crInput, delivered, runCr, typesOf } from './_human.js';
-import { readV9Evidence } from './_v9.js';
+import {
+  bundleCr,
+  type CrRun,
+  crInput,
+  delivered,
+  type Handle,
+  runCr,
+  typesOf,
+  untilState,
+} from './_human.js';
+import { readV9Evidence, signalV9 } from './_v9.js';
 
 const CR_DEFINITION = freezeGateValidatorRoles(buildDefaultDefinition('cr'));
 const PHASE_DEFINITION = freezeGateValidatorRoles(buildDefaultDefinition('phase'));
@@ -277,7 +293,155 @@ function expectDisputeOrder(run: Awaited<ReturnType<typeof disputeRun>>): void {
   expect(final?.lifecycle).toMatchObject({ kind: 'terminal', outcome: 'completed' });
 }
 
-describe('a review that disputes one obligation, through every gate (sim)', () => {
+function originOf(call: ExecuteActivityFnInput | undefined, finding: string) {
+  if (!call?.recordId) throw ApplicationFailure.nonRetryable('Missing reviewer record');
+  return findingOrigin(call.recordId, finding);
+}
+
+function reviewPair(call: ExecuteActivityFnInput, run: CrRun, producer: string, missing: boolean) {
+  const reviews = callsOf(run, call.activityType, call.phaseId);
+  if (reviews.length === 4) return delivered(call);
+  const previous = reviews.at(-2);
+  const delivery = handedDeliveryOf(call, producer);
+  const failedList: FailedEntry[] = (previous ? ['B'] : ['A', 'B']).map((findingId) => ({
+    source: 'reviewer',
+    reviewer: call.activityType,
+    producer,
+    obligationId: DESIGN_MUST,
+    ledgerDigest: delivery?.ledgerDigest ?? null,
+    deliveryRecordId: delivery?.recordId ?? null,
+    reason: 'Entry point not guarded',
+    toHold: `guard caller ${findingId}`,
+    anchor: 'overview',
+    findingId,
+    origin: {
+      ...originOf(call, findingId),
+      ...(previous && { predecessor: originOf(previous, findingId).id }),
+    },
+  }));
+  const closedRows: ClosedRow[] = [];
+  if (previous && reviews.length === 2)
+    closedRows.push({
+      id: originOf(previous, 'A').id,
+      status: 'closed',
+      evidence: missing ? [] : ['overview:A'],
+    });
+  if (previous)
+    closedRows.push({
+      id: originOf(previous, 'B').id,
+      status: missing ? 'closed' : 'not_closed',
+      note: 'caller B lacks a local guard',
+      evidence: [],
+    });
+  const approve = missing && previous !== undefined;
+  return delivered(call, {
+    shape: 'system_result',
+    decision: approve ? 'approved' : 'rejected',
+    failedList: approve ? [] : failedList,
+    payload: { verdict: approve ? 'approve' : 'revise', closedRows },
+    structuredVerdict: { closedRows },
+  });
+}
+
+function pairExecutor(missing: boolean) {
+  return (call: ExecuteActivityFnInput, run: CrRun) => {
+    const level = LEVELS.find((item) => item.reviewers[1].includes(call.activityType));
+    if (level) return reviewPair(call, run, level.doer, missing);
+    if (!call.failedList?.length) return execute(call);
+    const disputeB = call.failedList.length === 1;
+    if (disputeB && callsOf(run, call.activityType, call.phaseId).length === 3)
+      throw ApplicationFailure.create({
+        message: 'Worker stopped before dispute',
+        type: 'WorkerShutdown',
+        nonRetryable: true,
+      });
+    const responses = call.failedList.map((entry) => {
+      if (entry.source !== 'reviewer' || !entry.origin)
+        throw ApplicationFailure.nonRetryable('Expected a bound reviewer finding');
+      return {
+        id: entry.origin.id,
+        status: disputeB ? 'disputed' : 'fixed',
+        proof: disputeB
+          ? 'B guarded by upstream dispatcher'
+          : `guard in overview:${entry.origin.findingId}`,
+        parts: disputeB ? [] : ['overview'],
+      };
+    });
+    return delivered(call, {
+      shape: 'system_result',
+      decision: 'approved',
+      payload: { responses },
+    });
+  };
+}
+
+async function drivePair(handle: Handle, run: CrRun) {
+  for (const level of LEVELS) {
+    const reviewer = level.reviewers[1][0];
+    if (!reviewer) throw new Error(`Missing L1 reviewer for ${level.id}`);
+    const interrupted = await untilState(
+      handle,
+      (state) => state.park?.cause.code === 'worker_shutdown',
+    );
+    const phase = interrupted.position.phaseId ?? undefined;
+    const reviews = callsOf(run, reviewer, phase);
+    expect(reviews).toHaveLength(2);
+    const work = callsOf(run, level.doer, phase);
+    expect(work[1]?.failedList).toMatchObject(
+      ['A', 'B'].map((id) => ({ origin: originOf(reviews[0], id), toHold: `guard caller ${id}` })),
+    );
+    expect(work[2]?.failedList).toMatchObject([
+      { origin: { ...originOf(reviews[1], 'B'), predecessor: originOf(reviews[0], 'B').id } },
+    ]);
+    expect(await signalV9(handle, 'resume')).toMatchObject({ accepted: true });
+    const contested = await untilState(handle, (state) => state.park?.finding !== undefined);
+    const resumed = callsOf(run, level.doer, phase).at(-1);
+    expect(resumed?.failedList).toEqual(work[2]?.failedList);
+    const findingId = originOf(callsOf(run, reviewer, phase)[2], 'B').id;
+    expect(contested.park?.finding).toMatchObject({
+      findingId,
+      deliveryRecordId: resumed?.recordId,
+      response: 'B guarded by upstream dispatcher',
+      reviewerReason: 'caller B lacks a local guard',
+    });
+    expect(
+      await signalV9(handle, 'decide_finding', {
+        decision: 'accept_dispute',
+        reason: 'Dispatcher guards B before entry',
+      }),
+    ).toMatchObject({ accepted: true });
+  }
+}
+
+async function runPair(bundle: WorkflowBundleWithSourceMap, missing: boolean) {
+  const name = missing ? 'missing-proof' : 'two-findings';
+  const settings = new FakeSettings();
+  const repository = { level: 'repository', id: `${name}-repo` } as const;
+  await settings.override(REVIEW_L1_MAX_CYCLES, 5, repository);
+  const frozen = await settings.snapshot(repository);
+  return runCr(bundle, {
+    input: crInput(
+      name,
+      withGateSettings(CR_DEFINITION, frozen),
+      withGateSettings(PHASE_DEFINITION, frozen),
+      { settings: frozen },
+    ),
+    execute: pairExecutor(missing),
+    activities: {
+      synthesizePhasesFn: () =>
+        new PhaseSynthesizer().synthesize(name, { phases: [{ name: 'first' }] }),
+      convergenceCheckpointsFn: () => Promise.resolve({ text: 'retained work' }),
+    },
+    drive: missing
+      ? async (handle) => {
+          await untilState(handle, (state) => state.park !== null);
+        }
+      : drivePair,
+    awaitResult: !missing,
+  });
+}
+
+describe('disputes under one obligation through every gate (sim)', () => {
   let bundle: WorkflowBundleWithSourceMap;
   beforeAll(async () => {
     bundle = await bundleCr();
@@ -299,5 +463,34 @@ describe('a review that disputes one obligation, through every gate (sim)', () =
 
   it('under review-and-ship.recheckScope=failed, the default: the CR completes', async () => {
     expectDisputeOrder(await disputeRun(bundle, 'dispute-failed'));
+  });
+
+  it('retains only the open sibling across interruption and scoped decision at every level', async () => {
+    const run = await runPair(bundle, false);
+    expect(run.error).toBeNull();
+    expect(run.result?.finalStatus).toBe('completed');
+    const gates = Object.values(run.states.at(-1)?.gates ?? {}).filter(
+      (gate) => gate.findingProtocol === 2,
+    );
+    expect(gates).toHaveLength(LEVELS.length);
+    for (const gate of gates)
+      expect(gate).toMatchObject({ outcome: 'passed', reviewRounds: 4, checkFailures: 0 });
+    const developerPhase = run.calls.find((call) => call.activityType === DEVELOPER)?.phaseId;
+    expect(cyclesOf(run, 'local_verification', developerPhase)).toEqual([1, 2, 3, 4]);
+    for (const level of LEVELS) {
+      const phase = run.calls.find((call) => call.activityType === level.doer)?.phaseId;
+      for (const reviewer of level.reviewers[1])
+        expect(cyclesOf(run, reviewer, phase)).toEqual([1, 2, 3, 4]);
+      expect(callsOf(run, level.doer, phase)).toHaveLength(4);
+    }
+    expect(run.states.at(-1)?.phases.map((phase) => phase.status)).toEqual(['completed']);
+  });
+
+  it('does not advance on a reviewer approval with no closure evidence', async () => {
+    const run = await runPair(bundle, true);
+    expect(run.states.at(-1)?.park?.kind).toBe('no_verdict');
+    expect(cyclesOf(run, DESIGN_REVIEW)).toEqual([1, 2]);
+    expect(callsOf(run, DESIGN)).toHaveLength(2);
+    expect(callsOf(run, DETAIL)).toHaveLength(0);
   });
 });

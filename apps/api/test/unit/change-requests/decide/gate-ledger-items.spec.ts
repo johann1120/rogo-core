@@ -22,6 +22,7 @@ import type {
   TrailEntry,
   TrailRound,
 } from '../../../../src/change-requests/core/gate-history/trail.js';
+import { projectedReview } from '../../../_helpers/finding-history.js';
 import { codeReview, designReview, planReview, resultJson } from '../../../_helpers/gate-trail.js';
 
 beforeAll(() => {
@@ -131,6 +132,21 @@ describe('reading a delivery', () => {
 });
 
 describe('splitting a rejection', () => {
+  it('filters only refuted origins, retaining the unrelated sibling and the next open work', () => {
+    const reviewer = 'design_review_l2';
+    const review = (id: string, previous?: string) => ({
+      ...json(reviewer, DESIGN_REVISE),
+      record: projectedReview(reviewer, 'solution_architect', id, previous),
+    });
+    const first = review('r1');
+    expect(raisedBy(first, 1, new Set(['a'])).map((item) => item.key)).toEqual(['finding:r1:b']);
+    expect(raisedBy(first, 1, new Set(['finding:r1:b'])).map((item) => item.key)).toEqual([
+      'finding:r1:a',
+    ]);
+    expect(
+      ledgerItems([round(1, [first]), round(2, [review('r2', 'r1')])]).map((item) => item.key),
+    ).toEqual(['finding:r2:again', 'finding:r2:new']);
+  });
   it('a design review: each must-fix and question, its condition as evidence; a suggestion is none', () => {
     const items = raisedBy(json('design_review_l2', DESIGN_REVISE), 1);
     expect(items.map((i) => [i.at, i.weight, i.text, i.evidence])).toEqual([

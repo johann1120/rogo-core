@@ -158,9 +158,6 @@ export interface StepOutputQuery {
   key: string;
   run: number;
   acceptedRecordId: string;
-  // The rounds the accepted attempt may sit in, as the run's progress names them: the step's own
-  // round path at its latest round, and — for a gate's producer — the gate's at its latest round
-  // (an in-gate revise's parent round is the gate's). Empty for a progress from before run history:
-  // the round is then not checked.
+  generation?: number;
   places?: { stepKey: string; round: number }[];
 }

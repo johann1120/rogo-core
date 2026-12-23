@@ -704,8 +704,19 @@ export async function explainCr(
     facts?.says ??
     `${displayNumber} is ${cr.status}: it is not in flight, and there is nothing to call next.`;
 
+  const findingHistory = snapshot.gateCheckpoints.flatMap((gate) => gate.findingHistory ?? []);
+  const reconciliation = snapshot.gateCheckpoints.flatMap((gate) => gate.reconciliation ?? []);
   return {
+    ...(findingHistory.length > 0 && { findingHistory }),
+    ...(reconciliation.length > 0 && { reconciliation }),
     says: [
+      ...(reconciliation.length > 0
+        ? [
+            'Reconcile missing remedies against these original reviews: ' +
+              reconciliation.join(', ') +
+              '.',
+          ]
+        : []),
       explanation(head, { problem, attempt, workflow, parkSuggestion, prUrl }),
       ...freshnessSentences(fresh),
     ].join(' '),

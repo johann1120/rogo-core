@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import type { OfferFormProps, OfferForms } from '@/shared/components/ui/offered-actions';
 
 import type { ParkedGateView } from '../../lib/snapshotTypes';
+import { FindingDecisionForm } from './FindingDecisionForm';
 import { GrantRoundsOfferForm } from './GrantGateBudgetForm';
 import { OverrideOfferForm } from './OverrideReviewForm';
 import { WaiveCheckForm } from './WaiveCheckForm';
@@ -42,6 +43,13 @@ export function parkOfferForms(
 ): OfferForms {
   const { state } = context;
   return {
+    decide_finding: (props) => (
+      <FindingDecisionForm
+        key={props.offer.subject.version}
+        {...props}
+        finding={state?.park?.finding}
+      />
+    ),
     waive_check: (props) => <WaiveCheckForm {...props} />,
     override_reason: (props) => (
       <OverrideOfferForm

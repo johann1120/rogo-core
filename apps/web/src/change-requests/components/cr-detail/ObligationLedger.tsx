@@ -77,7 +77,7 @@ import { cn } from '@/shared/lib/utils';
 import { phaseNumberOf } from '../../lib/recordPhase';
 import type { ActivityRecordRow, CrSnapshot } from '../../lib/snapshotTypes';
 import { CarriedFromPill, shortRecordId } from './CarriedFromPill';
-import { FailedDetail, FailedEntryBody, FailedSource, keyedEntries } from './FailedEntry';
+import { FailedEntryBody, FailedSource, FindingDetail, keyedEntries } from './FailedEntry';
 import {
   type FailedEntry,
   type ReviewerFailedEntry,
@@ -1135,11 +1135,11 @@ function FailedCell({
     <ul className="space-y-1">
       {failures.map((entry) => (
         <li
-          key={`${entry.reviewer}-${entry.findingId ?? entry.reason}`}
+          key={entry.origin?.id ?? `${entry.reviewer}-${entry.findingId ?? entry.reason}`}
           className="inline-flex flex-wrap items-center gap-1"
         >
           <Pill className={attestationChip('failed')} data-testid="obligation-failed-pill">
-            failed
+            {entry.history?.status.replaceAll('_', ' ') ?? 'failed'}
           </Pill>
           <span className="whitespace-nowrap text-muted-foreground">{labelOf(entry.reviewer)}</span>
         </li>
@@ -1162,9 +1162,12 @@ function FailedDetails({
     <DetailSection label="Failed list" open={open} testId="obligation-failed-detail">
       <ul className="space-y-1">
         {failures.map((entry) => (
-          <li key={`${entry.reviewer}-${entry.findingId ?? entry.reason}`} className="space-y-0.5">
+          <li
+            key={entry.origin?.id ?? `${entry.reviewer}-${entry.findingId ?? entry.reason}`}
+            className="space-y-0.5"
+          >
             <div className="text-muted-foreground">{labelOf(entry.reviewer)}</div>
-            <FailedDetail reason={entry.reason} toHold={entry.toHold} anchor={entry.anchor} agent />
+            <FindingDetail entry={entry} />
           </li>
         ))}
       </ul>
@@ -1432,7 +1435,7 @@ function ReviewLedger(
     ),
   ];
   // The review's own disputes on this producer's list, as it stamped them (2.2).
-  const failed = (stampedFailedListOf(record) ?? []).filter(
+  const failed = (stampedFailedListOf(record, snapshot) ?? []).filter(
     (entry) => entry.source === 'reviewer' && onListOf(entry.producer, doer.activityType),
   );
   return (

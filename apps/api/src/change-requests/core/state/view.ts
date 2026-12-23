@@ -124,7 +124,8 @@ export function projectionStatus(
     totalPhases: state.phases.length,
     isPaused: state.control.paused,
     resumeRequested: state.inputs.some(
-      (input) => input.kind === 'resume' || input.kind === 'grant_rounds',
+      (input) =>
+        input.kind === 'resume' || input.kind === 'grant_rounds' || input.kind === 'decide_finding',
     ),
     errorMessage: reason,
     failure,

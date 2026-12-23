@@ -119,3 +119,63 @@ export function failedSnapshot(revised = true): CrSnapshot {
     ],
   });
 }
+
+export function siblingSnapshot(revised: boolean): CrSnapshot {
+  const snapshot = failedSnapshot(revised);
+  const entries = ['a', 'b'].map((findingId) => ({
+    ...l3Entry,
+    findingId,
+    origin: {
+      id: `finding:${l3One.id}:${findingId}`,
+      protocol: 2 as const,
+      recordId: l3One.id,
+      findingId,
+    },
+    problem: 'Problem ' + findingId,
+    toHold: 'Condition ' + findingId,
+  }));
+  return {
+    ...snapshot,
+    crActivityRecords: snapshot.crActivityRecords.map((record) => {
+      if (record.id === l3One.id)
+        return { ...record, outputData: { ...record.outputData, failedList: entries } };
+      if (record.id === designTwoHanded.id)
+        return { ...record, inputData: { ...record.inputData, failedList: entries } };
+      return record;
+    }),
+    gateCheckpoints: [
+      {
+        runId: null,
+        phaseId: null,
+        gateStepId: 'gate',
+        producer: PRODUCER,
+        checkpoints: [],
+        findingHistory: entries.map((entry) => ({
+          ...entry.origin,
+          producer: PRODUCER,
+          reviewer: L3,
+          problem: entry.problem,
+          toHold: entry.toHold,
+          obligationId: OBLIGATION,
+          ...(entry.findingId === 'a'
+            ? {
+                status: 'closed' as const,
+                owner: null,
+                response: {
+                  id: entry.origin.id,
+                  status: 'fixed' as const,
+                  parts: ['overview'],
+                  proof: 'guarded at entry',
+                },
+                decision: {
+                  id: entry.origin.id,
+                  status: 'closed' as const,
+                  evidence: ['handler:3'],
+                },
+              }
+            : { status: 'disputed' as const, owner: 'person' as const }),
+        })),
+      },
+    ],
+  };
+}

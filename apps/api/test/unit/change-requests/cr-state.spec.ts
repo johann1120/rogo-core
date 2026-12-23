@@ -196,6 +196,17 @@ function input(
     position: { stepKey: currentStepKey(state), cycle: state.position.cycle, seq: state.seq },
   };
   switch (kind) {
+    case 'decide_finding': {
+      return {
+        ...base,
+        kind,
+        by: 'ada',
+        findingId: 'finding:review:A',
+        deliveryRecordId: 'delivery',
+        decision: 'accept_dispute',
+        reason: 'The host is covered.',
+      };
+    }
     case 'grant_rounds': {
       return { ...base, kind, budget: 'review', rounds: 1 };
     }
@@ -242,6 +253,59 @@ function enqueue(state: CrProgressState, next: CrStateInput): CrProgressState {
 }
 
 const PARK_ROUNDS = CR_PARK_KINDS.flatMap((kind) => [1, 2, 3].map((cycle) => ({ kind, cycle })));
+
+it('fences a single finding answer through acceptance, restore and release without approving or spending a round', () => {
+  const state = parked('gate_blocked');
+  const gate = required(state.gates[REVIEW]);
+  gate.findingProtocol = 2;
+  required(state.steps[DESIGN]).deliveryRecordRef = ref('delivery');
+  const park = required(state.park);
+  park.allowedInputs = ['decide_finding', 'override', 'redo'];
+  park.finding = {
+    findingId: 'finding:review:A',
+    deliveryRecordId: 'delivery',
+    obligationId: 'rule#1',
+    problem: 'Missing host coverage',
+    toHold: 'Exercise a host-only key',
+    status: 'disputed',
+    response: 'Already covered',
+    reviewerReason: 'Only the item is covered',
+  };
+  const answer = input(state, 'decide_finding');
+  if (answer.kind !== 'decide_finding') throw new Error('expected a finding decision');
+  for (const stale of [
+    { generation: 99 },
+    { parkId: 'retired' },
+    { findingId: 'finding:review:B' },
+    { deliveryRecordId: 'retired' },
+    { source: ref('other') },
+  ])
+    expect(acceptInput(state, { ...answer, ...stale }).receipt.accepted).toBe(false);
+  park.finding.status = 'blocked';
+  expect(acceptInput(state, answer).receipt.accepted).toBe(false);
+  expect(acceptInput(state, { ...answer, decision: 'require_fix' }).receipt.accepted).toBe(true);
+  park.finding.status = 'disputed';
+  const accepted = crProgressStateSchema.parse(enqueue(state, answer));
+  expect(acceptInput(accepted, input(accepted, 'override', 'conflict')).receipt.accepted).toBe(
+    false,
+  );
+  expect(acceptInput(accepted, answer).state.inputs).toHaveLength(1);
+  const clear = { kind: 'decide_finding' as const, inputId: answer.id };
+  const released = clearFor(accepted, clear).state;
+  expect(released.park).toBeNull();
+  expect(released.gates[REVIEW]).toEqual({
+    ...gate,
+    findingDecision: {
+      findingId: answer.findingId,
+      deliveryRecordId: 'delivery',
+      decision: answer.decision,
+      reason: answer.reason,
+    },
+  });
+  expect(() => clearFor(released, clear)).toThrow('not accepted');
+  required(accepted.steps[DESIGN]).deliveryRecordRef = ref('changed');
+  expect(() => clearFor(accepted, clear)).toThrow('no longer answers');
+});
 
 describe('CR state — every park preserves the same gate', () => {
   it.each(PARK_ROUNDS)('$kind in execution cycle $cycle', ({ kind, cycle }) => {

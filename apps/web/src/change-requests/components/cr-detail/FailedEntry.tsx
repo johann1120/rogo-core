@@ -29,7 +29,9 @@ function entryKey(entry: FailedEntry): string {
       return `plan|${entry.phaseId}|${entry.stepId}|${entry.deliveryRecordId}`;
     }
     case 'reviewer': {
-      return `reviewer|${entry.reviewer}|${entry.producer}|${entry.obligationId}`;
+      return (
+        entry.origin?.id ?? `reviewer|${entry.reviewer}|${entry.producer}|${entry.obligationId}`
+      );
     }
     case 'verifier': {
       return `verifier|${entry.reviewer}|${entry.recordId ?? ''}`;
@@ -226,7 +228,54 @@ function ReviewerFailure({
           </span>
         )}
       </div>
-      <FailedDetail reason={entry.reason} toHold={entry.toHold} anchor={entry.anchor} agent />
+      <FindingDetail entry={entry} />
     </div>
+  );
+}
+
+export function FindingDetail({ entry }: { readonly entry: ReviewerFailedEntry }) {
+  const row = entry.history;
+  return (
+    <>
+      <FailedDetail
+        reason={entry.problem ?? entry.reason}
+        toHold={entry.toHold}
+        anchor={entry.anchor}
+        agent
+      />
+      {entry.files?.length ? <div>Files: {entry.files.join(', ')}</div> : null}
+      {entry.reconcile && (
+        <div>Incomplete evidence. Reconcile this finding against the original review.</div>
+      )}
+      {row && (
+        <div className="space-y-0.5 break-words" data-testid="finding-history">
+          <div>
+            <code>{row.id}</code> · {row.status.replaceAll('_', ' ')}
+            {row.owner !== null && <> · Waiting for {row.owner}</>}
+          </div>
+          {row.relevance && (
+            <div>
+              Impact: {row.relevance.impact} · {row.relevance.evidence.join(', ')}
+            </div>
+          )}
+          {row.response && (
+            <div>
+              Doer ({row.response.status}): {row.response.proof} {row.response.parts.join(', ')}
+            </div>
+          )}
+          {row.decision && (
+            <div>
+              Reviewer: {row.decision.status.replaceAll('_', ' ')} · {row.decision.note}{' '}
+              {row.decision.evidence.join(', ')}
+            </div>
+          )}
+          {row.operator && (
+            <div>
+              Operator: {row.operator.decision.replaceAll('_', ' ')} · {row.operator.reason}
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }

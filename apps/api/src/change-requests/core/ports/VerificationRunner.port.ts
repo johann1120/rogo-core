@@ -12,6 +12,13 @@ import type { RequiredVerificationScript } from '../domain/verification-settings
 import type { BrowserReadiness } from './BrowserProvisioner.port.js';
 import type { VerificationRunOwner } from './VerificationRunLease.port.js';
 
+export interface VerificationDrift {
+  kind: 'environment' | 'policy' | 'content' | 'unknown';
+  fields: string[];
+  before: string;
+  after: string | null;
+}
+
 export interface VerificationEnvironmentEvidence {
   kind: 'missing_executable' | 'workspace_export';
   baseCommit: string;
@@ -173,6 +180,7 @@ export interface WorktreeWrite {
 }
 
 export interface VerificationResult {
+  verificationDrift?: VerificationDrift;
   // The existing check fingerprint at execution/receipt input, when it could be taken.
   // Provenance only: does not widen the reuse key or make failed results reusable.
   inputFingerprint?: string;

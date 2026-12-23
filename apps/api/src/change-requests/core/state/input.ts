@@ -1,4 +1,9 @@
-import type { CrProgressState, CrStateInput, CrStateRejected } from '@rogo/api-schemas';
+import type {
+  CrFindingDecision,
+  CrProgressState,
+  CrStateInput,
+  CrStateRejected,
+} from '@rogo/api-schemas';
 import { CR_STATE_REJECTED_LIMIT } from '@rogo/api-schemas/cr-state-values';
 
 import type { CrInputReceipt } from '../ports/CrControlInputs.port.js';
@@ -67,13 +72,49 @@ export function refusalFor(
   )
     return 'kind_not_allowed';
   if (state.park === null && !NON_RELEASE_CONTROLS.has(input.kind)) return 'kind_not_allowed';
+  if (
+    state.park?.finding !== undefined &&
+    !NON_RELEASE_CONTROLS.has(input.kind) &&
+    state.inputs.some(
+      (entry) =>
+        entry.parkId === input.parkId &&
+        (entry.kind === 'decide_finding' || entry.kind === 'override'),
+    )
+  )
+    return 'source_conflict';
   return sourceRefusalFor(state, input);
+}
+
+export function answersFinding(state: CrProgressState, answer: CrFindingDecision): boolean {
+  const park = state.park;
+  if (park?.kind !== 'gate_blocked' || !park.allowedInputs.includes('decide_finding')) return false;
+  const finding = park.finding;
+  const gate = new Map(Object.entries(state.gates)).get(park.stepKey);
+  if (
+    gate?.findingProtocol !== 2 ||
+    gate.outcome !== 'open' ||
+    gate.findingDecision !== undefined ||
+    finding?.findingId !== answer.findingId ||
+    finding.deliveryRecordId !== answer.deliveryRecordId ||
+    (answer.decision === 'accept_dispute' && finding.status !== 'disputed')
+  )
+    return false;
+  const frame = park.stepKey.slice(0, park.stepKey.indexOf('/') + 1);
+  return Object.entries(state.steps).some(
+    ([key, step]) =>
+      key.startsWith(frame) && step.deliveryRecordRef?.id === answer.deliveryRecordId,
+  );
 }
 
 function sourceRefusalFor(
   state: CrProgressState,
   input: CrStateInput,
 ): CrStateRejected['reason'] | null {
+  if (
+    input.kind === 'decide_finding' &&
+    (input.source.kind !== 'control' || !answersFinding(state, input))
+  )
+    return 'wrong_source';
   if (
     input.kind === 'grant_rounds' &&
     (state.park?.kind !== 'exhausted' || input.budget !== (state.park.exhaustedBudget ?? 'review'))

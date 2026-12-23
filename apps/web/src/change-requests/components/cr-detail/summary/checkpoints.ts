@@ -91,6 +91,7 @@ export function diffSummary(diff: SnapshotCheckpointDiff): string {
 // What a closure's source and status say, as a reader reads it.
 const STATUS_WORDS = new Map<SnapshotFindingClosure['status'], string>([
   ['closed', 'closed'],
+  ['accepted_dispute', 'dispute accepted'],
   ['not_closed', 'not closed'],
   ['unchecked', 'not re-checked'],
   ['pending', 'awaiting review'],

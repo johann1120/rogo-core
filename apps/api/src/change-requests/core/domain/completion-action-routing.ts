@@ -1,8 +1,113 @@
 // Pure routing of prepared remedies. Existing parks and controls own every recovery action.
-import type { CompletionRoute, FailedEntryRecord } from '@rogo/api-schemas';
+import {
+  type CompletionRoute,
+  completionEvidenceSchema,
+  type FailedEntryRecord,
+  readCompletionSourceReceipt,
+} from '@rogo/api-schemas';
+import { isRecord } from '@rogo/api-schemas/primitives';
+import type { VerificationDrift } from './check-fingerprint.js';
 import type { StepParkOutcome } from './step-park-outcome.js';
 
 export const COMPLETION_REASON_ROUTING_PATCH = 'completion-reason-routing';
+
+export interface VerificationRefresh {
+  tree: string;
+  declared: string;
+  deliveryRecordId: string | null;
+  deliveryDigests?: { recordId: string; digest: string }[];
+  checkRecordId: string;
+  drift: VerificationDrift;
+}
+
+export function supersededVerification(
+  entry: FailedEntryRecord,
+  refresh: VerificationRefresh | undefined,
+): boolean {
+  if (entry.source !== 'verifier' || refresh === undefined) return false;
+  const action = entry.completion?.action;
+  return (
+    action?.owner.capability === 'environment_recovery' &&
+    action.owner.recordId === refresh.checkRecordId &&
+    action.verificationDrift?.before === refresh.drift.before
+  );
+}
+
+export function verificationRefreshOf(
+  check: { activityRecordId: string | null; outputData: Record<string, unknown> | null },
+  rejected: readonly FailedEntryRecord[],
+  producer: string | null | undefined,
+): VerificationRefresh | null {
+  const { activityRecordId, outputData } = check;
+  if (activityRecordId === null || outputData === null) return null;
+  const direct = completionEvidenceSchema.shape.verificationDrift.safeParse(
+    outputData['verificationDrift'],
+  );
+  if (!direct.success) return null;
+  const actions = rejected.flatMap((entry) =>
+    entry.source === 'verifier' && entry.completion !== undefined ? [entry.completion.action] : [],
+  );
+  const drift = direct.data ?? actions.find((a) => a.verificationDrift)?.verificationDrift;
+  if (
+    drift === undefined ||
+    (drift.kind !== 'environment' && drift.kind !== 'policy') ||
+    !drift.after ||
+    !drift.before ||
+    drift.before === drift.after ||
+    drift.before !== outputData['inputFingerprint'] ||
+    drift.fields.length === 0 ||
+    actions.some(
+      (action) =>
+        action.owner.capability === 'environment_recovery' &&
+        (action.owner.recordId !== activityRecordId ||
+          action.verificationDrift?.before !== drift.before ||
+          action.verificationDrift.after !== drift.after ||
+          action.verificationDrift.kind !== drift.kind),
+    )
+  )
+    return null;
+  const parts = outputData['inputFingerprintParts'];
+  if (
+    !isRecord(parts) ||
+    typeof parts['tree'] !== 'string' ||
+    !parts['tree'] ||
+    typeof parts['declared'] !== 'string'
+  )
+    return null;
+  const receipt = readCompletionSourceReceipt(outputData, 'verification');
+  if (receipt.outcome === 'unreadable' || receipt.outcome === 'external') return null;
+  let deliveryRecordId = producer ?? null;
+  if (receipt.outcome === 'saved') {
+    const { binding, targetAttempt, conditions } = receipt.assessment;
+    if (
+      targetAttempt !== activityRecordId ||
+      binding.verificationFingerprint !== drift.before ||
+      binding.tree !== parts['tree']
+    )
+      return null;
+    const level = conditions?.find((condition) => condition.source.kind === 'verification')?.owner
+      .level;
+    const owners = binding.deliveries.filter((ref) => ref.level === level);
+    const bound = owners.length === 1 ? owners[0]?.recordId : undefined;
+    if (bound !== undefined && producer != null && producer !== bound) return null;
+    deliveryRecordId = bound ?? deliveryRecordId;
+  }
+  return {
+    tree: parts['tree'],
+    declared: parts['declared'],
+    deliveryRecordId,
+    ...(receipt.outcome === 'saved' &&
+      receipt.assessment.binding.deliveryDigests !== undefined && {
+        deliveryDigests: receipt.assessment.binding.deliveryDigests,
+      }),
+    checkRecordId: activityRecordId,
+    drift,
+  };
+}
+
+export function usesVerificationReceipt(output: Record<string, unknown> | null): boolean {
+  return readCompletionSourceReceipt(output, 'verification').outcome !== 'absent';
+}
 
 const ROUTES: Record<CompletionRoute, StepParkOutcome> = {
   repair_here: { kind: 'failure', reason: 'unknown' },

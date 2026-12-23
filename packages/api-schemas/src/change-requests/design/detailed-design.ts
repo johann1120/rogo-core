@@ -27,6 +27,7 @@ import {
   doerProtocolReplyShape,
   reviseEnvelopeShape,
   reviseFixesField,
+  storedFindingRevisionShape,
 } from '../review-protocol.js';
 import {
   capacityLineSchema,
@@ -300,6 +301,7 @@ const detailedDesignBaseShapeFor = <TRows extends AnswerRowsSchema>(rows: TRows)
   ...doerProtocolReplyShape,
   // A revise's `fixes`, kept on the merged payload. Never asked for in a whole submit.
   fixes: reviseFixesField,
+  ...storedFindingRevisionShape,
 });
 
 // The depth is the triage's, echoed as the architect echoes it: at `full` the triage's demanded

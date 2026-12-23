@@ -27,6 +27,7 @@ import { foundSomething } from '../../doer-reviewer/recorded-checks.js';
 import { deliverySizeOf } from '../../domain/delivery-size.js';
 import { currentFunctionalAreaList } from '../../domain/functional-area-list.js';
 import { checkOf } from '../../levels/checks.js';
+import { failedEntryIds } from '../../review-protocol/failed-list.js';
 import type {
   ContractRunFacts,
   GateContextInput,
@@ -141,6 +142,26 @@ export const detailedDesignContract: StructuredContract<
   scenarios: ['full', 'minimal'],
   // Built from the high-level design in the gate context: the canned detail names exactly the
   // components the canned (or real) high-level design has.
+  nullRevise: (_scenario, ctx) => {
+    const revise = ctx.revise;
+    if (ctx.reviewProtocol?.findingProtocol !== 2 || revise === undefined) return null;
+    const base = revise.basePayload as SubmitDetailedDesignInput;
+    const summary = [...base.summary];
+    const first = summary.at(0);
+    if (first === undefined) return null;
+    summary.splice(0, 1, `Revised: ${first}`);
+    return {
+      base: { recordId: revise.baseRecordId, digest: revise.baseDigest },
+      edits: [{ op: 'replace', part: 'summary', value: summary }],
+      fixes: [
+        {
+          part: 'summary',
+          entries: failedEntryIds(revise.failedList),
+          reason: 'The detail now states the revised scope.',
+        },
+      ],
+    };
+  },
   nullPayload: (scenario, ctx) => ({
     ...nullDetailedDesignPayload(scenario, ctx),
     documentConformance: cannedObligationAnswers(ledgerContextOf(ctx)),

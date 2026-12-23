@@ -22,7 +22,7 @@
 
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
-
+import { findingHistoryOf } from '../../../src/change-requests/core/review-protocol/finding-history.js';
 import type {
   AttemptView,
   RecordView,
@@ -38,6 +38,7 @@ import {
 import { findingsOriginOf } from '../../../src/run-insights/core/run-audit/checks/findings-origin.js';
 import { fixesBadOf } from '../../../src/run-insights/core/run-audit/checks/fixes-bad.js';
 import { gatesRounds } from '../../../src/run-insights/core/run-audit/checks/gates-rounds.js';
+import { reviewCycleOf } from '../../../src/run-insights/core/run-audit/checks/review-cycle.js';
 import { verdictsFlipped } from '../../../src/run-insights/core/run-audit/checks/verdicts-flipped.js';
 import { InMemoryRunAuditStore } from '../../../src/run-insights/core/run-audit/ports/__fakes__/InMemoryRunAuditStore.js';
 import {
@@ -46,6 +47,7 @@ import {
 } from '../../../src/run-insights/core/run-audit/ports/ReviewProtocolReads.port.js';
 import { RunAuditService } from '../../../src/run-insights/core/run-audit/RunAuditService.js';
 import { InMemoryRunRecordStore } from '../../../src/run-insights/core/run-record/ports/__fakes__/InMemoryRunRecordStore.js';
+import { projectedReview } from '../../_helpers/finding-history.js';
 import { writeFixtureRecord } from '../../_helpers/run-records.js';
 import { attemptOf, viewOf } from '../../fixtures/run-records/views.js';
 
@@ -70,6 +72,7 @@ function partsOf(output: Readonly<Row>): Map<string, unknown> | null {
 }
 
 const FAKE_READS: ReviewProtocolReads = {
+  findingHistoryOf,
   changedParts(previous, next) {
     const before = partsOf(previous);
     const after = partsOf(next);
@@ -359,8 +362,41 @@ describe('gates.rounds@1', () => {
 
 // ── findings.origin@1 ────────────────────────────────────────────────────
 
+function projectedRounds(rows: AttemptView[]) {
+  return reviewCycleOf(viewOf({ attempts: rows }), FAKE_READS).at(0)?.rounds;
+}
+
 describe('findings.origin@1', () => {
   const check = findingsOriginOf(FAKE_READS);
+  it('keeps exact decisions and never treats another blocker on the same obligation as a repeat', () => {
+    const attempts = designGate()
+      .filter((attempt) => attempt.activityType !== L3)
+      .slice(0, 4)
+      .map((attempt) => {
+        if (attempt.activityType !== L2) return attempt;
+        return {
+          ...attempt,
+          outputData: projectedReview(
+            L2,
+            DD,
+            attempt.activityRecordId,
+            attempt.activityRecordId === 'l2-c1' ? undefined : 'l2-c1',
+          ).outputData,
+        };
+      });
+
+    expect(
+      projectedRounds(attempts.slice(0, 2))
+        ?.at(0)
+        ?.findings.map((f) => f.history?.owner),
+    ).toEqual(['doer', 'doer']);
+    const rounds = projectedRounds(attempts);
+    expect(rounds?.at(0)?.findings.map((f) => [f.history?.id, f.history?.status])).toEqual([
+      ['finding:l2-c1:a', 'closed'],
+      ['finding:l2-c1:b', 'not_closed'],
+    ]);
+    expect(rounds?.at(1)?.findings.map((f) => f.origin)).toEqual(['repeat', 'missed']);
+  });
 
   it('classifies round 2 repeat, fix-introduced and missed; round 1 initial; a 0-finding round 0', () => {
     const result = check.run(cycleView());

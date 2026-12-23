@@ -1,3 +1,4 @@
+import { findingContract } from './finding-contract.js';
 // The registered contracts as the review protocol's history reads them
 // (design-review-convergence 8.1): a stored output names its contract by id, and the fold reads
 // that output's payload through the contract's own stored schema and adapter. A contract that is
@@ -17,8 +18,10 @@ export function protocolContractLookup(
   if (contract === undefined || adapter === undefined) return null;
   const schema = contract.storedSchema ?? contract.schema;
   return {
-    readPayload: (payload) => {
-      const parsed = schema.safeParse(payload);
+    readPayload: (payload, revision) => {
+      const selected =
+        revision === 2 && adapter.side === 'reviewer' ? findingContract(contract).schema : schema;
+      const parsed = selected.safeParse(payload);
       return parsed.success ? parsed.data : null;
     },
     reviewProtocol: adapter,

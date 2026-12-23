@@ -37,8 +37,8 @@ const shownList = {
   ),
 };
 export const advertisedDetailedDesignSchema = z.discriminatedUnion('depth', [
-  storedFull.omit({ fixes: true }).extend(shownList),
-  storedMinimal.omit({ fixes: true }).extend(shownList),
+  storedFull.omit({ fixes: true, responses: true, responseBase: true }).extend(shownList),
+  storedMinimal.omit({ fixes: true, responses: true, responseBase: true }).extend(shownList),
 ]);
 
 export function buildDetailedDesignTools(

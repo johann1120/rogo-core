@@ -15,6 +15,7 @@ import {
 } from '../../../../src/change-requests/core/review-protocol/convergence.js';
 import type { FailedEntry } from '../../../../src/change-requests/core/review-protocol/failed-list.js';
 import { failedEntryId } from '../../../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../../../src/change-requests/core/review-protocol/finding-projection.js';
 
 type ReviewerEntry = Extract<FailedEntry, { source: 'reviewer' }>;
 
@@ -145,6 +146,54 @@ describe('concernIdOfEntry — the stable concern id', () => {
 });
 
 describe('roundProgressOf / convergenceDecisionOf — fixed vs new, and repeats', () => {
+  it('tracks a successor as the same unresolved repair, not a closed sibling or a new blocker', () => {
+    const first = findingOrigin('review-1', 'local');
+    const next = { ...findingOrigin('review-2', 'local'), predecessor: first.id };
+    const handed = [finding('dd#1', 'P1', 'Hold A', { origin: first, findingId: 'local' })];
+    const raised = [finding('dd#1', 'P1', 'Reworded A', { origin: next, findingId: 'local' })];
+    const progress = roundProgressOf({
+      round: 2,
+      handed,
+      raised,
+      fixes: fixing(handed, [0]),
+      verdicts: [verdict([{ id: first.id, status: 'not_closed' }])],
+    });
+    expect(progress.fixed).toEqual([]);
+    expect(progress.new).toEqual([]);
+    expect(progress.open.map((row) => row.id)).toEqual([next.id]);
+    expect(progress.repeated.map((row) => row.id)).toEqual([first.id]);
+  });
+
+  it('closes only the exact origin with proof; an omitted or unproved sibling remains open', () => {
+    const origins = ['one', 'two', 'three'].map((id) => findingOrigin('review', id));
+    const handed = origins.map((origin) =>
+      finding('dd#1', 'P1', 'Same remedy', { origin, findingId: origin.findingId }),
+    );
+    const firstId = origins.at(0)?.id;
+    const progress = roundProgressOf({
+      round: 2,
+      handed,
+      raised: [],
+      fixes: null,
+      verdicts: [
+        {
+          validator: REVIEWER,
+          outputData: {
+            payload: {
+              closedRows: [
+                { id: firstId, status: 'closed', evidence: ['P1'] },
+                { id: origins.at(1)?.id, status: 'closed', evidence: [] },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    expect(progress.fixed.map((row) => row.id)).toEqual([firstId]);
+    expect(progress.open.map((row) => row.id)).toEqual(origins.slice(1).map((origin) => origin.id));
+    expect(progress.repeated).toEqual([]);
+  });
+
   const a = finding('dd#1', 'P1', 'A holds');
   const b = finding('dd#2', 'P2', 'B holds');
   const c = finding('dd#3', 'P3', 'C holds');

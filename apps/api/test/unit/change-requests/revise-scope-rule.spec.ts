@@ -17,6 +17,7 @@ import { solutionDesignProtocol } from '../../../src/change-requests/core/activi
 import type { DoerProtocolAdapter } from '../../../src/change-requests/core/review-protocol/adapter.js';
 import type { FailedEntry } from '../../../src/change-requests/core/review-protocol/failed-list.js';
 import { failedEntryId } from '../../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../../src/change-requests/core/review-protocol/finding-projection.js';
 import type { ReviseBase } from '../../../src/change-requests/core/review-protocol/revise-base.js';
 import { reviseOf } from '../../../src/change-requests/core/review-protocol/revise-base.js';
 import type { ReviseScopeContract } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
@@ -26,6 +27,7 @@ import {
   REVISE_EDIT_WITHOUT_FIXES,
   REVISE_OUT_OF_BOUNDS,
   reviseScopeFindings,
+  reviseScopeOf,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import type { StructuredOutput } from '../../../src/change-requests/core/structured-contract/index.js';
 import {
@@ -198,6 +200,32 @@ const fixA = fixed('src/a.ts');
 // ── the rule ─────────────────────────────────────────────────────────────────
 
 describe('revise scope rule', () => {
+  it('keeps both files in scope for one origin and rejects forged or duplicated fixes', () => {
+    if (disputeA.source !== 'reviewer') throw new Error('missing dispute');
+    const origin = findingOrigin('review-1', 'f1');
+    const entry = { ...disputeA, origin, files: ['src/a.ts', 'src/b.ts:4'] };
+    const ctx = ctxOf(devBase, [entry]);
+    const edit = {
+      ...devBase,
+      fileChanges: [change('src/a.ts'), change('src/b.ts', 'fixed')],
+      fixes: [fixed('src/b.ts', [origin.id])],
+    };
+    expect(reviseScopeFindings(developer, edit, ctx)).toEqual([]);
+    expect(reviseScopeOf(developer, edit, ctx)?.outside).toEqual([]);
+    for (const invalid of [
+      [origin.id, origin.id],
+      [origin.id, 'foreign'],
+    ]) {
+      const next = { ...edit, fixes: [...edit.fixes, fixed('src/a.ts', invalid)] };
+      expect(reviseScopeFindings(developer, next, ctx)).toContainEqual(
+        expect.objectContaining({ code: 'invalid_finding_reference' }),
+      );
+    }
+    const mixed = ctxOf(devBase, [{ ...entry, origin: { ...origin, recordId: 'another' } }]);
+    expect(reviseScopeFindings(developer, edit, mixed)).toContainEqual(
+      expect.objectContaining({ code: 'invalid_finding_reference' }),
+    );
+  });
   it('passes an edit inside the failed entry’s bound, and stamps an empty outOfBounds', () => {
     const ctx = ctxOf(devBase, [disputeA]);
     const next = {

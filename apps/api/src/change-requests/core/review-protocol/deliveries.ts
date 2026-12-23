@@ -21,7 +21,12 @@
 // `inputData.panel.memberRecordIds` names. A member counts only through a consolidator that
 // delivered.
 
-import type { Claim, FindingConfidence, ReviewCommentKind } from '@rogo/api-schemas';
+import type {
+  Claim,
+  FindingConfidence,
+  FindingRelevance,
+  ReviewCommentKind,
+} from '@rogo/api-schemas';
 import { SUPERSEDES_RECORD_PARAMETER } from '@rogo/api-schemas';
 
 import { parseMemberStepId, parseStepKey } from '../deliverables/layout.js';
@@ -40,6 +45,10 @@ export interface ReviewerRef {
 
 // One finding of a review, as its contract adapts it.
 export interface ProtocolFinding {
+  relevance?: FindingRelevance;
+  reopens?: string;
+  predecessor?: string;
+  files?: readonly string[];
   // Its id in its own payload (`c1`, `f2`, `i3`).
   id: string;
   obligationId?: string;
@@ -113,7 +122,7 @@ export type ProtocolEntry =
 
 // What the reader needs of a contract: how to read its stored payload, and its adapter.
 export interface ProtocolContract<TReader extends DeliveryReader = DeliveryReader> {
-  readPayload(payload: unknown): unknown;
+  readPayload(payload: unknown, revision?: 2): unknown;
   reviewProtocol: TReader;
 }
 
@@ -353,7 +362,7 @@ function deliveryOf<TReader extends DeliveryReader>(
   }
   const contract = lookup(contractId);
   if (contract === null) return null;
-  const read = contract.readPayload(payload);
+  const read = contract.readPayload(payload, stored.run.findingProtocol);
   if (read === null) return null;
   const entry = protocolEntryOf(contract.reviewProtocol, read, {
     activityType: record.activityType,

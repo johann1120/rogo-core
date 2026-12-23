@@ -45,6 +45,28 @@ const REDO = {
 };
 
 export const PARK_ROWS: Record<string, Omit<ParkState, 'changeRequestId' | 'generation'>> = {
+  disputed: {
+    park: park(
+      'gate_blocked',
+      ['decide_finding', 'override', 'redo'],
+      { kind: 'person', code: 'finding_decision' },
+      {
+        finding: {
+          findingId: 'finding:review:A',
+          deliveryRecordId: 'delivery',
+          obligationId: 'rule#1',
+          problem: 'Missing host coverage',
+          toHold: 'Exercise a host-only key',
+          status: 'disputed',
+          response: 'Already covered by the fixture',
+          reviewerReason: 'That fixture tests an item',
+        },
+      },
+    ),
+    gate: GATE,
+    redo: REDO,
+    stepInId: null,
+  },
   'error · work': {
     park: park('error', ['resume', 'redo']),
     gate: null,
@@ -140,6 +162,8 @@ export function parkFixture(): SubjectFixture<ParkState> & { sent: string[] } {
     resumeEffect: () => Promise.resolve('not_done' as const),
     override: (id) => did(id, 'override'),
     grantRounds: (id) => did(id, 'grant_rounds'),
+    decideFinding: (id) => did(id, 'decide_finding'),
+    findingEffect: () => Promise.resolve('not_done'),
     carryOn: (stepInId) => {
       const owner = [...parks.values()].find((s) => s.stepInId === stepInId);
       return did(owner?.changeRequestId ?? stepInId, 'carry_on');
@@ -162,7 +186,15 @@ export function parkFixture(): SubjectFixture<ParkState> & { sent: string[] } {
       if (state !== undefined) parks.set(id, { ...state, generation: state.generation + 1 });
     },
     effects: (id, kind) => effects.get(`${id}:${kind}`) ?? 0,
-    argsOf: (kind) =>
-      kind === 'override' ? { reason: 'The review is wrong on this.' } : undefined,
+    argsOf: (kind) => {
+      if (kind === 'decide_finding')
+        return {
+          origin: 'finding:review:A',
+          deliveryRecordId: 'delivery',
+          decision: 'require_fix',
+          reason: 'Only the item was covered.',
+        };
+      return kind === 'override' ? { reason: 'The review is wrong on this.' } : undefined;
+    },
   };
 }

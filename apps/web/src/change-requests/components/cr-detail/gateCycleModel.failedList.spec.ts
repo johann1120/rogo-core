@@ -13,6 +13,7 @@ import {
   personEntry,
   ROUND_ONE,
   securityEntry,
+  siblingSnapshot,
   stamped,
   upstreamEntry,
   verifierEntry,
@@ -293,4 +294,14 @@ describe('the obligation titles of a cycle’s failed list', () => {
     );
     expect(titles.get(OBLIGATION)).toBe('No compose service');
   });
+});
+
+it.each([false, true])('joins by origin, not text or obligation (%s)', (revised) => {
+  const shown = failedListAt(siblingSnapshot(revised), 1)?.entries.flatMap((entry) =>
+    entry.source === 'reviewer' && entry.history ? [entry.history] : [],
+  );
+  expect(shown).toMatchObject([
+    { findingId: 'a', status: 'closed' },
+    { findingId: 'b', owner: 'person' },
+  ]);
 });

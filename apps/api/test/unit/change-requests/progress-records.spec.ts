@@ -16,7 +16,9 @@ import { buildDefaultDefinition } from '../../../src/change-requests/core/pipeli
 import { CrStoreRecordPlacement } from '../../../src/change-requests/core/run-history/cr-store-runs.js';
 import { createCrState } from '../../../src/change-requests/core/state/create.js';
 import type { GateRecords } from '../../../src/change-requests/core/state/progress-records.js';
+import { makeCrEvidenceFns } from '../../../src/change-requests/infrastructure/temporal/activities/cr-evidence.js';
 import { makeCrProgressFns } from '../../../src/change-requests/infrastructure/temporal/activities/cr-progress.js';
+import { FakeActivityRecordRepository } from '../../../src/shared/core/ports/__fakes__/FakeActivityRecordRepository.js';
 import { FakeChangeRequestService } from '../../../src/shared/core/ports/__fakes__/FakeChangeRequestService.js';
 import { FakeCrStateProjection } from '../../../src/shared/core/ports/__fakes__/FakeCrStateProjection.js';
 import { FakeCrStore } from '../../../src/shared/core/ports/__fakes__/FakeCrStore.js';
@@ -25,6 +27,7 @@ import {
   ensureFakeCrDocument,
 } from '../../../src/shared/core/ports/__fakes__/fake-cr-runs.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { TestCrEvidence } from '../../_helpers/store-facts.js';
 
 const CR = '00000000-0000-4000-8000-0000000c8401';
 const DEFINITION = { cr: buildDefaultDefinition('cr'), phase: buildDefaultDefinition('phase') };
@@ -120,7 +123,12 @@ function world() {
   async function gates(): Promise<Record<string, GateRecords>> {
     return (await progress.readCrProgressFn({ changeRequestId: CR, correlationId: 'corr' })).gates;
   }
-  return { store, placement, reader, attempt, write, snapshot, gates };
+  const evidence = makeCrEvidenceFns({
+    crStore,
+    activityRecords: new FakeActivityRecordRepository(store),
+    crEvidence: new TestCrEvidence(store),
+  });
+  return { store, placement, reader, attempt, write, snapshot, gates, evidence };
 }
 
 // A CR step's level of a round path.
@@ -225,6 +233,51 @@ function gate(cycle: number, over: Partial<CrProgressGate> = {}): CrProgressGate
 }
 
 describe('the record ids read from the attempts’ placement (one-cr-store 8.4)', () => {
+  it('binds the accepted revise to its own round after the cursor advances and refuses stale reads', async () => {
+    const w = world();
+    await w.placement.openRun({ changeRequestId: CR, cause: { kind: 'start' }, startedBy: null });
+    await w.attempt('design_review_l1', 1, [crLevel('default-cr-3', 1, 1)], 'success');
+    const id = await w.attempt('solution_architect', 1, [crLevel('default-cr-3', 2, 2)], 'success');
+    await w.attempt('design_review_l1', 1, [crLevel('default-cr-3', 3, 3)], 'success');
+    const state = progressAt(
+      { [ARCHITECT]: 1, [DESIGN_GATE]: 3 },
+      { 'default-cr-2': 1, 'default-cr-3': 3 },
+    );
+    const producer = state.steps[ARCHITECT];
+    if (producer === undefined) throw new Error('missing architect');
+    producer.status = 'success';
+    producer.deliveryRecordRef = { kind: 'activity_record', id };
+    state.gates[DESIGN_GATE] = gate(3);
+    w.write(state);
+    const binding = (await w.gates())[DESIGN_GATE]?.acceptedRevise;
+    expect(binding).toEqual({ producerKey: ARCHITECT, recordId: id, round: 2 });
+    const read = (generation = state.generation, round = 2) =>
+      w.evidence.loadStepOutputsFn({
+        changeRequestId: CR,
+        correlationId: 'corr',
+        steps: [
+          {
+            key: ARCHITECT,
+            run: 1,
+            generation,
+            acceptedRecordId: id,
+            places: [{ stepKey: 'default-cr-3', round }],
+          },
+        ],
+      });
+    await expect(read()).resolves.toMatchObject([{ activityRecordId: id }]);
+    await expect(read(state.generation + 1)).rejects.toThrow('other_generation');
+    await expect(read(state.generation, 3)).rejects.toThrow('other_round');
+    producer.deliveryRecordRef = { kind: 'activity_record', id: 'replacement' };
+    w.write(state);
+    await expect(read()).rejects.toThrow('superseded');
+    expect((await w.gates())[DESIGN_GATE]?.acceptedRevise).toBeUndefined();
+    producer.deliveryRecordRef = { kind: 'activity_record', id };
+    w.write(state);
+    w.store.activityRecords.delete(id);
+    await expect(read()).rejects.toThrow('missing');
+  });
+
   it('a gate names every attempt of its entry across its send-backs; its producer, its accepted revises', async () => {
     const w = world();
     await w.placement.openRun({ changeRequestId: CR, cause: { kind: 'start' }, startedBy: null });
@@ -609,6 +662,9 @@ describe('the record ids read from the attempts’ placement (one-cr-store 8.4)'
     };
     w.write(state);
     expect((await w.snapshot()).park?.recordIds).toEqual([crashed, review1, revise, review2]);
+    state.park = { ...state.park, kind: 'error', beforeDispatch: true, allowedInputs: ['resume'] };
+    w.write(state);
+    expect((await w.snapshot()).park?.recordIds).toEqual([]);
   });
 
   it('a design correction’s kept gate names its records from its entry cycle on, though its round is a send-back', async () => {

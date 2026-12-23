@@ -60,6 +60,7 @@ import {
 import type { EventLogRow } from '../../../../src/shared/core/domain/event-log.js';
 import { FakeModelUses } from '../../../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { fakeEntry } from '../../../../src/shared/core/ports/__fakes__/FakeProviderRegistry.js';
+import { projectedReview } from '../../../_helpers/finding-history.js';
 import { gateDefinitionFixture } from '../../../_helpers/gate-definition-fixture.js';
 import {
   codeReview,
@@ -281,6 +282,98 @@ function renamedRound9(entry: TrailFile): TrailFile {
 }
 
 describe('the outcome label, per delivery mode', () => {
+  it('labels exact origins on a mixed rejection without splitting or pooling identical text', async () => {
+    const reviewer = 'design_review_l2';
+    const position = must(gatePositionOf(`${DESIGN_GATE}--${reviewer}/cycle-2`, reviewer));
+    const folders = foldersOf([
+      ...DESIGN_ROUND_1,
+      ...round2('headless', designReview('revise', [C1])),
+    ]);
+    for (const folder of folders) {
+      if (folder.stepId !== `${DESIGN_GATE}--${reviewer}`) continue;
+      const record = projectedReview(
+        reviewer,
+        'solution_architect',
+        folder.cycle === 1 ? 'r1' : 'r2',
+        folder.cycle === 1 ? undefined : 'r1',
+      );
+      folder.files = folder.files.map((file) => ({ ...file, record }));
+    }
+    const plan = must(ledgerPlan(position, folders));
+    expect(plan.items.filter((item) => item.originId).map((item) => item.key)).toEqual([
+      'finding:r1:a',
+      'finding:r1:b',
+    ]);
+    await startLedger({
+      at: { changeRequestId: CR, phaseId: null },
+      position,
+      plan,
+      reads: NO_READS,
+      scope: {},
+    }).results;
+    trails.folders.set(CR, folders);
+    expect(
+      await outcomes().observe(event('cr.gate.max_cycles', { producer: 'solution_architect' })),
+    ).toMatchObject({ round: 2, labelled: 2 });
+    const decisions = [...log.rows.values()].map((row) => [
+      row.subject.key,
+      [...log.labels.values()].find((label) => label.decisionId === row.id)?.value,
+    ]);
+    expect(decisions).toContainEqual([expect.stringMatching(/finding:r1:a$/), true]);
+    expect(decisions).toContainEqual([expect.stringMatching(/finding:r1:b$/), false]);
+  });
+  it('does not relabel a previous refusal when the next verdict is silent on it', async () => {
+    const reviewer = 'design_review_l2';
+    const position = must(gatePositionOf(`${DESIGN_GATE}--${reviewer}/cycle-3`, reviewer));
+    const folders = foldersOf([
+      ...DESIGN_ROUND_1,
+      ...round2('headless', designReview('revise', [C1])),
+      file(
+        `${DESIGN_GATE}--solution_architect`,
+        3,
+        'result.json',
+        resultJson(design(['New revision.'], 'Sender')),
+        140,
+      ),
+      file(
+        `${DESIGN_GATE}--${reviewer}`,
+        3,
+        'result.json',
+        resultJson(designReview('approve')),
+        150,
+      ),
+    ]);
+    for (const folder of folders) {
+      if (folder.stepId !== `${DESIGN_GATE}--${reviewer}` || folder.cycle > 2) continue;
+      const record = projectedReview(
+        reviewer,
+        'solution_architect',
+        folder.cycle === 1 ? 'r1' : 'r2',
+        folder.cycle === 1 ? undefined : 'r1',
+      );
+      if (folder.cycle === 2) record.outputData.failedList = [];
+      folder.files = folder.files.map((file) => ({ ...file, record }));
+    }
+    const plan = must(ledgerPlan(position, folders));
+    expect(plan.items.some((item) => item.originId === 'finding:r1:b')).toBe(true);
+    await startLedger({
+      at: { changeRequestId: CR, phaseId: null },
+      position,
+      plan,
+      reads: NO_READS,
+      scope: {},
+    }).results;
+    trails.folders.set(CR, folders);
+    expect(
+      await outcomes().observe(
+        event('cr.activity.started', { activityType: 'detailed_design', phaseId: null }),
+      ),
+    ).toMatchObject({ round: 3, verdict: 'approved' });
+    const pending = must(
+      [...log.rows.values()].find((row) => row.subject.key.endsWith('finding:r1:b')),
+    );
+    expect([...log.labels.values()].some((label) => label.decisionId === pending.id)).toBe(false);
+  });
   it('labels a later frozen gate round through its recorded IDs, including granted rounds', async () => {
     const recorded = must(recordedDefinition);
     const opening = must(recorded.cr.steps.find((step) => step.id === 'default-cr-2'));

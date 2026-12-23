@@ -13,6 +13,7 @@ import type {
   FailedEntry,
   RoundVerdict,
 } from '../../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../../src/change-requests/core/review-protocol/finding-projection.js';
 
 function entry(
   producer: string,
@@ -89,6 +90,32 @@ function typedDesignReason(recordId = 'detailed_design-accepted'): FailedEntry {
 }
 
 describe('frozen plan-to-design correction routing', () => {
+  it('retains same-obligation sibling origins in correction evidence and rejects a foreign or repeated origin', () => {
+    const siblings = ['one', 'two'].map((findingId) =>
+      entry('detailed_design', {
+        findingId,
+        origin: findingOrigin('review-one', findingId),
+        target: 'summary',
+        files: ['src/a.ts', 'src/b.ts'],
+        problem: 'missing check',
+      }),
+    );
+    const batch = planDesignCorrection(fixture(siblings));
+    if (batch === null) throw new Error('missing correction');
+    expect(decodeDesignCorrectionBatch(batch).originalFailedList).toEqual(siblings);
+    expect(batch.targets[0]?.entryIndexes).toEqual([0, 1]);
+    expect(() =>
+      decodeDesignCorrectionBatch({
+        ...batch,
+        entries: batch.entries.map((item) => ({ ...item, sourceReviewRecordId: 'other' })),
+      }),
+    ).toThrow();
+    expect(() => planDesignCorrection(fixture([...siblings, ...siblings]))).toThrow();
+    expect(() =>
+      planDesignCorrection({ ...fixture(siblings), rejected: [verdict(siblings, 'other')] }),
+    ).toThrow();
+  });
+
   it.each([
     'solution_architect',
     'detailed_design',

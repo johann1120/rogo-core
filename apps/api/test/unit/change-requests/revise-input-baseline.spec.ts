@@ -1,3 +1,4 @@
+import { contractForRun } from '../../../src/change-requests/core/structured-contract/index.js';
 import { runGateWithAccounting as runGateCycle } from '../../_helpers/gate-accounting.js';
 
 // The revise-input baseline (_plans/obligation-list-review-and-scoped-revision.md, step 0.2).
@@ -985,6 +986,7 @@ async function designVerdict(
   input: ExecuteActivityFnInput,
   raw: Json,
   submittedBy: 'agent' | 'person',
+  findingReviewId?: string,
 ): Promise<Json> {
   const ctx = await designReviewContract.buildGateContext(
     gateInput(
@@ -995,7 +997,28 @@ async function designVerdict(
       submittedBy,
     ),
   );
-  return outputOf(designReviewContract, designReviewVerdictSchema.parse(raw), ctx);
+  return outputOf(
+    designReviewContract,
+    findingReviewId === undefined
+      ? designReviewVerdictSchema.parse(raw)
+      : ((
+          await contractForRun(
+            designReviewContract.id,
+            changeRequestId,
+            () => Promise.resolve(null),
+            { findingProtocol: 2 },
+          )
+        ).schema.parse(raw) as ReturnType<typeof designReviewVerdictSchema.parse>),
+    ctx,
+    undefined,
+    findingReviewId === undefined
+      ? undefined
+      : {
+          findingReviewId,
+          activityType: input.activityType,
+          deliveryRecordIds: { solution_architect: 'solution_architect-before' },
+        },
+  );
 }
 
 // The announce of a person's review: the executor came back `waiting` on its slot.
@@ -1031,6 +1054,97 @@ const APPROVES: PersonVerdict = () =>
 // ── (i) an agent reviewer disputes an obligation and sends the design back ────
 
 describe('(i) an agent reviewer disputes an obligation and sends back', () => {
+  it('hands off two distinct acceptance tests on one obligation through the real adapter and prompt', async () => {
+    const changeRequestId = await designCr();
+    const common = {
+      doc: 'design/design.md',
+      sectionId: 'design/design.md#rollback',
+      kind: 'must_fix',
+      obligationId: 'check.design-review#1',
+      target: 'rollback',
+      files: ['design/design.md', 'design/rollback.md'],
+      relevance: {
+        basis: 'obligation',
+        source: 'check.design-review#1',
+        path: 'rollback',
+        failure: 'order and check omitted',
+        impact: 'unsafe rollback',
+        evidence: ['design/design.md#rollback'],
+      },
+    };
+    let reviews = 0;
+    const out = await drive({
+      changeRequestId,
+      phaseId: null,
+      gate: gateOf('cr', 'solution_architect'),
+      stepResults: [
+        [1, succeeded(TRIAGE)],
+        [2, succeeded(design(1))],
+      ],
+      producer: 'solution_architect',
+      revisions: [design(2)],
+      validators: {
+        design_review_l2: async (input) => {
+          const outputData =
+            ++reviews === 1
+              ? await designVerdict(
+                  changeRequestId,
+                  input,
+                  {
+                    verdict: 'revise',
+                    revisionId: 1,
+                    upstreamConformance: ROUND_1_ATTESTATIONS,
+                    comments: [
+                      {
+                        ...common,
+                        id: 'a',
+                        comment: ['Order is absent.'],
+                        toHold: 'State drain before flip.',
+                      },
+                      {
+                        ...common,
+                        id: 'b',
+                        comment: ['Verification is absent.'],
+                        toHold: 'Verify before switching.',
+                      },
+                      {
+                        ...common,
+                        id: 'c',
+                        kind: 'suggestion',
+                        outOfScope: true,
+                        comment: ['Record a follow-up.'],
+                      },
+                    ],
+                  },
+                  'agent',
+                  'design_review_l2-1',
+                )
+              : APPROVED;
+          return {
+            status: 'success',
+            outputData: outputData as AgentResult['outputData'],
+            artifacts: [],
+          };
+        },
+      },
+      reviewer: 'design_review_l2',
+      reviewerContract: designReviewContract as unknown as StructuredContract<never, never>,
+      reviewerIs: 'agent',
+    });
+    const calls = out['calls'] as ExecuteActivityFnInput[];
+    const repair = calls.find((call) => call.activityType === 'solution_architect');
+    expect(repair?.failedList).toMatchObject([
+      {
+        files: ['design/design.md', 'design/rollback.md'],
+        origin: { id: 'finding:design_review_l2-1:a' },
+        toHold: 'State drain before flip.',
+      },
+      { origin: { id: 'finding:design_review_l2-1:b' }, toHold: 'Verify before switching.' },
+    ]);
+    const prompt = JSON.stringify(out['revise']);
+    expect(prompt).toContain('State drain before flip.');
+    expect(prompt).toContain('Verify before switching.');
+  });
   it('design gate at L2: design_review_l2 disputes check.design-review#1 in cycle 1, approves in cycle 2', async () => {
     const changeRequestId = await designCr();
     let reviews = 0;

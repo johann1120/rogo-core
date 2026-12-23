@@ -7,12 +7,14 @@ import type {
 } from '@rogo/api-schemas';
 import { CrStateInvariantError } from './assert.js';
 import { overrideCorrectionReview } from './design-correction-progress.js';
+import { answersFinding } from './input.js';
 import { type CrPipeline, pipelineOf } from './pipeline.js';
 import { mutateCrState } from './transition.js';
 
 export type CrClearOperation =
   | { kind: 'resume'; inputId: string }
   | { kind: 'grant_rounds'; inputId: string }
+  | { kind: 'decide_finding'; inputId: string }
   | { kind: 'override'; inputId: string }
   | { kind: 'pause'; inputId: string; at: string }
   | { kind: 'unpause'; inputId: string }
@@ -121,6 +123,12 @@ export function clearFor(
     fail('clearing control kind differs from its accepted input');
   const next = mutateCrState(state, (candidate) => {
     const gate = new Map(Object.entries(candidate.gates)).get(park.stepKey);
+    if (input.kind === 'decide_finding') {
+      if (gate === undefined || !answersFinding(candidate, input))
+        fail('decision no longer answers this finding');
+      const { findingId, deliveryRecordId, decision, reason } = input;
+      gate.findingDecision = { findingId, deliveryRecordId, decision, reason };
+    }
     if (input.kind === 'grant_rounds') {
       grantGate(candidate, gate, park, input);
     }

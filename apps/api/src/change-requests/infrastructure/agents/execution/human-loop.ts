@@ -201,7 +201,10 @@ async function provisionWebSession(ctx: AgentContext, promptSeed: string | null)
             ctx.changeRequestId,
             (changeRequestId) => getFrozenSettings().read(changeRequestId),
             // A revise's brief asks for the revise envelope (obligation-list-review 3.2).
-            { revise: (ctx.failedList?.length ?? 0) > 0 },
+            {
+              ...(ctx.stepParameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
+              revise: (ctx.failedList?.length ?? 0) > 0,
+            },
           );
     await getCrDocumentRetention().write({
       changeRequestId: ctx.changeRequestId,

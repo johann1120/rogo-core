@@ -19,6 +19,7 @@ import {
   doerProtocolShape,
   reviseEnvelopeShape,
   reviseFixesField,
+  storedFindingRevisionShape,
 } from '../review-protocol.js';
 import { PLAN_STEP_DOES_CEILING, planStepVerifiedBySchema } from './plan-file.js';
 
@@ -326,6 +327,7 @@ export function releasePlanSchemas(caps: ReleasePlanCaps) {
     // A revise's `fixes` (obligation-list-review-and-scoped-revision 3.2), kept on the merged
     // plan. Never asked for in a whole submit: the advertised and file shapes leave it out.
     fixes: reviseFixesField,
+    ...storedFindingRevisionShape,
   });
 
   // A plan as STORED: what a plan accepted before 08 carried stays readable — zod strips an

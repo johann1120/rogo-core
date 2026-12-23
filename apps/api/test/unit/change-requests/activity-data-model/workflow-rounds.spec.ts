@@ -26,7 +26,7 @@ import {
   StateRuntime,
 } from '../../../../src/change-requests/infrastructure/temporal/workflows/state-runtime.js';
 import { runGateWithAccounting as runGateCycle } from '../../../_helpers/gate-accounting.js';
-import { memoryProgress } from '../../../_helpers/memory-progress.js';
+import { continuedRuntime, memoryProgress } from '../../../_helpers/memory-progress.js';
 
 const GATE: Extract<WorkflowStepRow, { kind: 'gate_cycle' }> = {
   id: 'gate',
@@ -379,6 +379,77 @@ describe('the seed of a start (activity-data-model 2.3)', () => {
 });
 
 describe('a new run reads each accepted attempt by its placement (one-cr-store 8.4)', () => {
+  it('restores just the accepted producer round when exhaustion has opened the following round', async () => {
+    const input = workflowInput({ run: 2 });
+    input.definition = {
+      ...input.definition,
+      steps: [
+        GATE,
+        {
+          id: 'producer',
+          stepIndex: 1,
+          nextStepIndex: null,
+          kind: 'activity',
+          activityType: 'producer',
+          config: {},
+        },
+      ],
+    };
+    const runtime = new StateRuntime(input, activities());
+    enterGate(runtime);
+    await runGate(
+      runtime,
+      Array.from({ length: 5 }, () => 'rejected'),
+    );
+    const id = runtime.state.steps['cr/producer']?.deliveryRecordRef?.id;
+    if (id === undefined) throw new Error('no accepted revision');
+    expect(runtime.state.rounds?.['gate']).toBe(6);
+    const asked: unknown[] = [];
+    const records = runtime.gateRecordsOf('cr/gate');
+    const restored = await continuedRuntime(
+      input,
+      {
+        ...runtime.activities,
+        loadStepOutputsFn: ({ steps }) => {
+          asked.push(...steps);
+          return Promise.resolve([
+            { key: 'cr/producer', activityRecordId: id, outputData: { assuranceLevel: 3 } },
+          ]);
+        },
+      },
+      runtime.state,
+      {
+        'cr/gate': {
+          ...records,
+          reviseRecordIds: [...records.reviseRecordIds, 'not-accepted'],
+          acceptedRevise: { producerKey: 'cr/producer', recordId: id, round: 5 },
+        },
+      },
+    );
+    await restored.hydrate();
+    expect(asked).toEqual([
+      {
+        key: 'cr/producer',
+        run: 2,
+        generation: 0,
+        acceptedRecordId: id,
+        places: [{ stepKey: 'gate', round: 5 }],
+      },
+    ]);
+    expect(restored.gateRecordsOf('cr/gate').reviseRecordIds.at(-1)).toBe(id);
+    expect(restored.outputs.get('cr/producer')).toEqual({ assuranceLevel: 3 });
+    const gate = activityState(restored, GATE).durableGate;
+    const ref = restored.state.gates['cr/gate']?.failedListRef;
+    if (gate === undefined || !ref) throw new Error('no gate cursor');
+    await expect(gate.read()).resolves.toMatchObject({
+      cycle: 6,
+      at: 'revise',
+      memory: { producerDeliveryRecordId: id },
+    });
+    restored.evidence.set(ref.id, { memory: { producerDeliveryRecordId: 'superseded' } });
+    await expect(gate.read()).rejects.toThrow('superseded revision evidence');
+  });
+
   it('asks for the step’s run, its own latest round and its gate’s latest round', async () => {
     const PRODUCER: WorkflowStepRow = {
       id: 'producer',

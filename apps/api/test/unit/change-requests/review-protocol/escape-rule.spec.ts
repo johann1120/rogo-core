@@ -29,6 +29,7 @@ import {
   escapeGateFindings,
   escapeRuleFindings,
 } from '../../../../src/change-requests/core/review-protocol/escape-rule.js';
+import { findingOrigin } from '../../../../src/change-requests/core/review-protocol/finding-projection.js';
 import { getStructuredContract } from '../../../../src/change-requests/core/structured-contract/index.js';
 import { protocolContractLookup } from '../../../../src/change-requests/core/structured-contract/protocol-lookup.js';
 import {
@@ -197,6 +198,42 @@ describe('the escape basis (verified-review-cycle 5.7)', () => {
 describe('the escape rule (verified-review-cycle 5.7)', () => {
   const after = edited(base(), 'Harness impact');
 
+  it('uses an exact open predecessor, not the same part or a previously disputed obligation', () => {
+    const id = findingOrigin('review-1', 'local').id;
+    const target = 'narrative side-effects';
+    const obligationId = 'check.side-effects#3';
+    const judge = (extra: Record<string, unknown>) =>
+      escapeRuleFindings({
+        submittedBy: 'agent',
+        findingProtocol: 2,
+        reviewed: reviewedOf(after),
+        basis: basisOf(after),
+        owed: [{ id, producer: PRODUCER, obligationId, target }],
+        findings: [finding({ target, obligationId, ...extra })],
+      }).map((item) => item.rule);
+    expect(judge({})).toEqual(['blocking_finding_escaped']);
+    expect(judge({ predecessor: findingOrigin('other-review', 'local').id })).toEqual([
+      'blocking_finding_escaped',
+    ]);
+    expect(judge({ predecessor: id })).toEqual([]);
+    expect(judge({ predecessor: id, obligationId: SIDE_EFFECTS })).toEqual([
+      'blocking_finding_escaped',
+    ]);
+    expect(
+      judge({
+        relevance: {
+          basis: 'obligation',
+          source: obligationId,
+          path: 'crash after write',
+          failure: 'write is lost',
+          impact: 'incorrect recovery',
+          evidence: ['claim:k1'],
+          missedOriginal: 'The initial review considered only successful writes.',
+        },
+      }),
+    ).toEqual([]);
+  });
+
   it('refuses a new blocking finding on an unchanged part as blocking', () => {
     const findings = escapeRuleFindings({
       submittedBy: 'agent',
@@ -343,6 +380,34 @@ describe('through the detailed-design review contract (5.7: refused, then record
       reviewed: reviewedOf(after),
       escapeBasis: basisOf(after),
     },
+  });
+
+  it('preserves the exact review origin of a nonblocking escape through correction capture', () => {
+    const protocol = {
+      ...ctx().reviewProtocol,
+      findingProtocol: 2 as const,
+      findingReviewId: 'rv-2',
+    };
+    const kept = review({ escaped: true });
+    const entries = escapedEntriesOf(
+      adapter(),
+      kept,
+      { reviewProtocol: protocol },
+      {
+        reviewer: REVIEWER,
+        attested: { [PRODUCER]: 'digest' },
+      },
+    );
+    expect(entries[0]?.origin).toEqual(findingOrigin('rv-2', 'c9'));
+    const output = {
+      identity: { side: 'reviewer', recordId: 'rv-2' },
+      run: { findingProtocol: 2 },
+      escapes: entries,
+    };
+    expect(escapedEntriesIn(output)).toEqual(entries);
+    expect(() =>
+      escapedEntriesIn({ ...output, identity: { side: 'reviewer', recordId: 'wrong' } }),
+    ).toThrow('originating review');
   });
 
   it('refuses the must_fix on the unchanged part, and records it once kept as an escape', () => {

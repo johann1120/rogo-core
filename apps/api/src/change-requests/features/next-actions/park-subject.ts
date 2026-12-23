@@ -6,6 +6,7 @@
 // Every executor is fenced on the park's version (`fencedExecutor`): read again right before
 // sending, `stale` when it moved; a repeat of an execution already done answers `done` again.
 
+import { crFindingDecisionSchema } from '@rogo/api-schemas';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { actorFromId, actorFromId as recordedActorOf } from '../../../shared/core/domain/actor.js';
@@ -54,6 +55,30 @@ export function parkSubject(
     });
 
   const executors: Record<ParkKind, ActionExecutor<ParkState>> = {
+    decide_finding: {
+      ...executor(({ id, args, snapshot, executionId }, context) => {
+        const { park, generation } = snapshot.state;
+        const { origin, ...rest } = args;
+        const answer = crFindingDecisionSchema.parse({ ...rest, findingId: origin });
+        if (
+          context.by.kind !== 'person' ||
+          park.finding?.findingId !== answer.findingId ||
+          park.finding.deliveryRecordId !== answer.deliveryRecordId ||
+          (park.finding.status === 'blocked' && answer.decision === 'accept_dispute')
+        )
+          return Promise.resolve({
+            status: 'refused',
+            reason: 'This answer does not match the current finding.',
+          });
+        return control.decideFinding(
+          id,
+          answer,
+          { generation, parkId: park.id, executionId },
+          context,
+        );
+      }),
+      effectOf: ({ id, executionId }) => control.findingEffect(id, executionId),
+    },
     resume: {
       ...executor(({ id, executionId }, context) => control.resume(id, executionId, context)),
       effectOf: ({ id, executionId }) => control.resumeEffect(id, executionId),

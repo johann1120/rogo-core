@@ -11,6 +11,7 @@ import type { AgentContext } from '../../src/agent-execution/core/domain/agent.j
 import {
   activityLeadBlocks,
   activityPromptBlocks,
+  activityTypeDefinition,
 } from '../../src/change-requests/core/activities/activity-types.js';
 import { developerContract } from '../../src/change-requests/core/activities/developer/index.js';
 import { reviseVariantOf } from '../../src/change-requests/core/structured-contract/revise-merge.js';
@@ -105,6 +106,51 @@ describe('PromptResolver', () => {
       rm(promptRoot, { recursive: true, force: true }),
       rm(worktreeRoot, { recursive: true, force: true }),
     ]);
+  });
+
+  it.each([
+    'solution_architect',
+    'detailed_design',
+    'release_planner',
+    'developer',
+    ...['design_review', 'detailed_design_review', 'plan_review', 'code_review'].flatMap((family) =>
+      [1, 2, 3].map((level) => `${family}_l${String(level)}`),
+    ),
+    'cr_reviewer',
+  ])('renders pinned instructions only for the participating level: %s', async (activityType) => {
+    const realRoot = fileURLToPath(new URL('../../../../_docs/prompts/', import.meta.url));
+    const resolver = new PromptResolver(realRoot);
+    const context = {
+      ...STUB_CONTEXT(worktreeRoot),
+      activityType,
+      structuredContract: activityTypeDefinition(activityType)?.structuredContract ?? null,
+    };
+    const original = await resolver.resolve(activityType, context);
+    const pinned = await resolver.resolve(activityType, {
+      ...context,
+      stepParameters: { findingProtocol: 2 },
+    });
+    if (activityType === 'cr_reviewer') {
+      expect(pinned).toBe(original);
+    } else if (activityType.includes('_review_')) {
+      expect(pinned).toContain('## Blocking findings and their evidence');
+      for (const field of [
+        'missedOriginal',
+        'phaseBase',
+        'sinceReview',
+        'predecessor',
+        'reopens',
+        'accepted_dispute',
+      ])
+        expect(pinned).toContain(field);
+      expect(pinned).not.toContain('When the message lists no obligations, a defect');
+      expect(original).not.toContain('missedOriginal');
+    } else {
+      expect(pinned).toContain('Do not invent edits');
+      expect(pinned).not.toContain('Fix the failed entries on top of it');
+      expect(pinned.match(/## When you revise/gu)).toHaveLength(1);
+      expect(original).toContain('Fix the failed entries on top of it');
+    }
   });
 
   it('delivers the environment task rule from the real developer prompt and its declared block', async () => {

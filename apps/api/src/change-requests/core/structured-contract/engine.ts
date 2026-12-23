@@ -1,3 +1,4 @@
+import { settledEvidence } from '../review-protocol/finding-relevance.js';
 // The ONE activity engine (architecture-review Phase 12).
 //
 // Before this file, "same contract, both hosts" was a promise kept by hand in
@@ -203,7 +204,7 @@ import type {
 } from './contract.js';
 import { toolWireName } from './contract.js';
 import { runObligationsOf } from './ledger-capable.js';
-import { outputOf, withUpstreamClaims } from './obligations.js';
+import { findingHandoffRefusal, outputOf, withUpstreamClaims } from './obligations.js';
 import {
   CONSOLIDATOR_RUN_TOOLS,
   type Consolidation,
@@ -1189,7 +1190,12 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     let output = deliveredOutput(hoisted, {
       written: [],
       degraded,
-      revised: revisedFailures?.some((entry) => entry.source === 'plan') ? revisedFailures : [],
+      revised:
+        prepared.protocol?.gate.findingProtocol === 2 ||
+        revisedFailures?.some((entry) => entry.source === 'plan')
+          ? (revisedFailures ?? [])
+          : [],
+      ...(prepared.protocol?.gate.findingProtocol === 2 && { findingProtocol: 2 as const }),
       identity: identityOfRun(context),
       upstream: context.upstreamRead?.recorded ?? [],
       reviewed: reviewedPartOf(
@@ -1474,6 +1480,16 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     }
     const parsed = { data: evaluated.payload };
     const judgedContext = evaluated.context;
+    const outputRun = {
+      activityType: context.activityType,
+      ...reviewOriginOf(prepared.protocol),
+      deliveryRecordIds: producerDeliveriesOf(
+        prepared.protocol,
+        isFeatureRun(context) ? undefined : context.upstreamRead,
+      ),
+    };
+    const handoffError = findingHandoffRefusal(contract, parsed.data, judgedContext, outputRun);
+    if (handoffError !== null) return { accepted: false, outcome: invalid('gate', handoffError) };
     const completed = await host.completeAcceptedSubmission?.(
       { spec, context, ...prepared },
       { payload: parsed.data, gateContext: judgedContext },
@@ -1489,13 +1505,13 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     // summary of the answers it delivers.
     // A reviewer's failed list (obligation-list-review-and-scoped-revision 2.1) names the run's
     // own activity type and the producer delivery its gate's history holds.
-    const ledgerOutput = outputOf(contract, parsed.data, judgedContext, validation?.record, {
-      activityType: context.activityType,
-      deliveryRecordIds: producerDeliveriesOf(
-        prepared.protocol,
-        isFeatureRun(context) ? undefined : context.upstreamRead,
-      ),
-    });
+    const ledgerOutput = outputOf(
+      contract,
+      parsed.data,
+      judgedContext,
+      validation?.record,
+      outputRun,
+    );
     // Under a narrowed re-check (4.3), each confirm row stamped with what the next round compares.
     const toOutput = isFeatureRun(context)
       ? ledgerOutput
@@ -1879,6 +1895,11 @@ function warnReviseWithoutBase(context: CrRunContext): void {
 // The protocol's view of a run, for a contract that declares it: where the run sits in its gate
 // and the deliveries before it, from the history read for a gate that cycles (`gateHistoryOf`); a
 // history that could not be read leaves it none (the finding rules still hold).
+function reviewOriginOf(protocol: ProtocolRunState | null | undefined) {
+  const id = protocol?.gate.findingReviewId;
+  return id === undefined ? {} : { findingReviewId: id };
+}
+
 function protocolStateOf<TPayload, TGateCtx>(
   contract: StructuredContract<TPayload, TGateCtx>,
   context: CrRunContext,
@@ -1902,6 +1923,13 @@ function protocolStateOf<TPayload, TGateCtx>(
     // aggregate (5.5), the change-request-scope fix it was handed, once there is one.
     ...(adapter.side === 'reviewer' && told !== undefined && { reviewedRecordId: told }),
   });
+  if (context.stepParameters['findingProtocol'] === 2) {
+    state.gate.findingProtocol = 2;
+    if (adapter.side === 'reviewer') {
+      state.gate.findingReviewId = context.activityRecordId;
+      state.gate.settledFindings = settledEvidence(state.deliveries, context.activityType);
+    }
+  }
   // First-round ownership (5.5): an aggregate handed its upstream with no CR-scope fix judges the
   // phase deliveries alone — no one delivery, whatever the gate holds by now.
   if (context.upstreamRead?.reads.aggregate?.fix !== null) return state;
@@ -3485,6 +3513,7 @@ function deliveredOutput(
     written: string[];
     degraded: boolean;
     revised: readonly FailedEntryRecord[];
+    findingProtocol?: 2;
     identity?: Omit<DeliveryIdentityRecord, 'side'>;
     upstream?: readonly UpstreamRef[];
     // A reviewer's `reviewed` part (4.3); absent: nulls (a run outside a gate, a feature's).
@@ -3498,7 +3527,10 @@ function deliveredOutput(
     ...(run.identity !== undefined && { identity: run.identity }),
     ...runReferencesAmendment(hoisted, run),
     delivered: { documents: run.written },
-    run: { degraded: run.degraded },
+    run: {
+      degraded: run.degraded,
+      ...(run.findingProtocol === 2 && { findingProtocol: run.findingProtocol }),
+    },
     ...(doer && run.revised.length > 0 && { revise: { failedList: run.revised } }),
   });
 }

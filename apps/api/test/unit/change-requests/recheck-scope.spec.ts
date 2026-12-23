@@ -23,6 +23,7 @@ import type { ActivityRecordRow } from '../../../src/change-requests/core/domain
 import { unwrapPriorOutput } from '../../../src/change-requests/core/domain/prior-output.js';
 import type { GateDelivery } from '../../../src/change-requests/core/review-protocol/deliveries.js';
 import type { FailedEntry } from '../../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../../src/change-requests/core/review-protocol/finding-projection.js';
 import {
   carryCandidatesOf,
   gateRunOf,
@@ -260,6 +261,7 @@ const REVIEWER_ENTRY: FailedEntry = {
 };
 
 interface RoundTwo {
+  findingProtocol?: 2;
   type?: string;
   cycle?: number;
   frozen?: Record<string, unknown> | null;
@@ -276,7 +278,11 @@ function roundTwoContext(world: ReviseWorld, over: RoundTwo) {
     activityType: type,
     stepKey: reviewStep(type, cycle),
     priorOutputs: over.priorOutputs ?? reviewerPriorOutputs(world),
-    stepParameters: { cycle, assuranceLevel: 2 },
+    stepParameters: {
+      cycle,
+      assuranceLevel: 2,
+      ...(over.findingProtocol === 2 && { findingProtocol: 2 }),
+    },
     ...(over.submittedBy !== undefined && { submittedBy: over.submittedBy }),
   });
 }
@@ -511,6 +517,28 @@ describe('failed (4.3): what owes the whole list again', () => {
       },
     ]);
     expect(await carriedInRoundTwo(world)).toEqual([]);
+  });
+
+  it('rechecks open findings and moved dependencies after a check-only round; full scope carries none', async () => {
+    revise(world, [
+      { ...REVIEWER_ENTRY, origin: findingOrigin(REVIEW, 'c1') },
+      {
+        source: 'verifier',
+        reviewer: 'local_verification',
+        recordId: 'v1',
+        output: 'fail',
+        files: ['src/b.ts'],
+      },
+    ]);
+    expect(await carriedInRoundTwo(world, { findingProtocol: 2 })).toEqual([B, C]);
+    writeFileSync(`${world.worktree}/src/b.ts`, 'export const b = 2;\n');
+    expect(await carriedInRoundTwo(world, { findingProtocol: 2 })).toEqual([C]);
+    expect(await carriedInRoundTwo(world, { findingProtocol: 2, frozen: ALL_SCOPE })).toEqual([]);
+  });
+
+  it('an outstanding origin prevents an earlier confirm from hiding the affected obligation', async () => {
+    revise(world, [{ ...REVIEWER_ENTRY, obligationId: B, origin: findingOrigin(REVIEW, 'c1') }]);
+    expect(await carriedInRoundTwo(world)).toEqual([C]);
   });
 
   it('a cited file changed: the obligation citing it is owed again, the others carry', async () => {

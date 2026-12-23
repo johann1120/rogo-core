@@ -196,7 +196,20 @@ const crGateDecisionSchema = z.strictObject({
   sourceRef: crEvidenceRefSchema.optional(),
 });
 
+const findingBinding = {
+  findingId: z.string().min(1).max(400),
+  deliveryRecordId: id,
+};
+export const crFindingDecisionSchema = z.strictObject({
+  ...findingBinding,
+  decision: z.enum(['require_fix', 'accept_dispute']),
+  reason: z.string().trim().min(1).max(2000),
+});
+export type CrFindingDecision = z.infer<typeof crFindingDecisionSchema>;
+
 const gateHead = {
+  findingDecision: crFindingDecisionSchema.optional(),
+  findingProtocol: z.literal(2).optional(),
   cycle: z.number().int().positive(),
   at: z.enum(['validators', 'revise', 'exhausted', 'done']),
   reviewRounds: count,
@@ -246,6 +259,18 @@ export const crStateInputKindSchema = z.enum(CR_STATE_INPUT_KINDS);
 export type CrStateInputKind = z.infer<typeof crStateInputKindSchema>;
 
 const parkHead = {
+  finding: z
+    .strictObject({
+      ...findingBinding,
+      obligationId: id,
+      problem: z.string().min(1),
+      toHold: z.string().min(1),
+      response: z.string().min(1),
+      reviewerReason: z.string().min(1),
+      status: z.enum(['blocked', 'disputed']),
+    })
+    .optional(),
+  beforeDispatch: z.literal(true).optional(),
   id,
   kind: crParkKindSchema,
   cause: z.strictObject({
@@ -290,6 +315,12 @@ const inputBase = {
   position: z.strictObject({ stepKey: crStepKeySchema.nullable(), cycle: count, seq: count }),
 };
 export const crStateInputSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    ...inputBase,
+    ...crFindingDecisionSchema.shape,
+    kind: z.literal('decide_finding'),
+    by: id,
+  }),
   z.strictObject({ ...inputBase, kind: z.literal('resume') }),
   z.strictObject({
     ...inputBase,

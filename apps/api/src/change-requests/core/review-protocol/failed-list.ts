@@ -23,7 +23,6 @@
 // record it reads what the keys read, so a recorded history replays as it did.
 
 import {
-  type CompletionReviewReason,
   type FailedEntryRecord,
   failedEntrySchema,
   readDeliveryPayloads,
@@ -31,6 +30,15 @@ import {
 } from '@rogo/api-schemas';
 import { isRecord, normalizeRepoPath } from '@rogo/api-schemas/primitives';
 import { completionFailedEntries } from '../doer-reviewer/completion-review-reasons.js';
+
+export type { ReviewerFailedInput } from './finding-projection.js';
+
+import {
+  type FailedListFinding,
+  type FailedListProducer,
+  projectReviewerFindings,
+  type ReviewerFailedInput,
+} from './finding-projection.js';
 
 // One entry, told apart by `source` — the one failed-entry schema's type (`failedEntrySchema`,
 // `@rogo/api-schemas`, which the delivery reader and the web parse a stored list by):
@@ -67,6 +75,7 @@ export function failedEntryId(entry: FailedEntry, index: number): string {
   if (entry.source === 'plan')
     return `plan:${encodeURIComponent(entry.phaseId)}:${encodeURIComponent(entry.stepId)}`;
   if (entry.source !== 'reviewer') return `${entry.source}:${entry.reviewer}:${String(index + 1)}`;
+  if (entry.origin?.protocol === 2) return entry.origin.id;
   const id = `reviewer:${entry.producer}:${entry.obligationId}`;
   return entry.file === undefined ? id : `${id}@${entry.file}`;
 }
@@ -97,56 +106,6 @@ export const SENT_BACK_WITHOUT_COMMENTS = 'sent back without comments';
 
 // ── reviewer ─────────────────────────────────────────────────────────────────
 
-// One attestation row, as `upstreamConformance` carries it.
-export interface FailedListAttestation {
-  activityType: string;
-  obligationId?: string | undefined;
-  assessment: 'confirmed' | 'disputed';
-  reason?: string | undefined;
-}
-
-// One finding, as the contract's `attestsObligations.findingsOf` reads it (the review protocol
-// adapter's findings, where it has one).
-export interface FailedListFinding {
-  id: string;
-  blocking: boolean;
-  obligationId?: string | undefined;
-  activityType?: string | undefined;
-  toHold?: string | undefined;
-  anchor?: string | null | undefined;
-  // The repository files it is about (`path` or `path:line`): one entry per file.
-  files?: readonly string[] | undefined;
-  // The one part of the reviewed delivery it targets, resolved (verified-review-cycle 5.2).
-  target?: string | undefined;
-}
-
-// One producer's list the reviewer attested: its key, the digest it attested, its obligation ids.
-export interface FailedListProducer {
-  producer: string;
-  digest: string | null;
-  obligationIds: readonly string[];
-}
-
-export interface ReviewerFailedInput {
-  completionReasons?: readonly CompletionReviewReason[];
-  reviewer: string;
-  attestations: readonly FailedListAttestation[];
-  findings: readonly FailedListFinding[];
-  producers: readonly FailedListProducer[];
-  // The producer delivery each producer key's list was read from, where the gate knows it.
-  deliveryRecordIds?: Readonly<Record<string, string>>;
-  // The gate's own reasons to send the work back (the ledger's `SendBackReason`), on a send-back.
-  sendBackReasons?: readonly FailedListSendBackReason[];
-}
-
-// A gate-recorded reason to send the work back, as the ledger's context carries it.
-export interface FailedListSendBackReason {
-  obligationId: string;
-  producer: string;
-  reason: string;
-  files: readonly string[];
-}
-
 /**
  * A reviewer's failed entries: one per obligation it disputed, per producer, in its rows' order.
  * Each is joined to the blocking finding naming it the way the ledger rule joins them
@@ -154,6 +113,12 @@ export interface FailedListSendBackReason {
  * one attested list carries it.
  */
 export function reviewerFailedEntries(input: ReviewerFailedInput): FailedEntry[] {
+  if (input.findingReviewId !== undefined) {
+    return [
+      ...projectReviewerFindings(input, input.findingReviewId),
+      ...completionFailedEntries(input.reviewer, input.completionReasons ?? []),
+    ];
+  }
   const lists = listsByObligation(input.producers);
   const seen = new Set<string>();
   const out: FailedEntry[] = [];
@@ -510,6 +475,18 @@ function isReviewerEntry(entry: unknown): entry is Extract<FailedEntry, { source
 /** The doer's `failed_list` prompt section: what failed, each entry's reason and what holds it. */
 export function renderFailedList(entries: readonly FailedEntry[]): string {
   const lines = entries.map((entry, index) => renderEntry(entry, index + 1));
+  if (entries.some((entry) => entry.source === 'reviewer' && entry.origin?.protocol === 2)) {
+    return [
+      '## Failed list (answer every finding)',
+      '',
+      'Work on top of the previous delivery. Answer every reviewer finding with a fix, counterevidence or a specific blocker. Complete other failed entries within their declared scope.',
+      ...(entries.some((entry) => entry.source === 'plan')
+        ? ['Report every planned step’s final status.']
+        : []),
+      '',
+      ...lines,
+    ].join('\n');
+  }
   return [
     '## Failed list (fix every entry)',
     '',
@@ -521,6 +498,14 @@ export function renderFailedList(entries: readonly FailedEntry[]): string {
     '',
     ...lines,
   ].join('\n');
+}
+
+function findingDetail(entry: Extract<FailedEntry, { source: 'reviewer' }>): string[] {
+  if (entry.origin?.protocol !== 2) return [];
+  return [
+    ...(entry.problem === undefined ? [] : [`   Problem: ${entry.problem}`]),
+    ...(entry.files?.length ? [`   Files: ${entry.files.join(', ')}`] : []),
+  ];
 }
 
 function renderEntry(entry: FailedEntry, n: number): string {
@@ -537,6 +522,7 @@ function renderEntry(entry: FailedEntry, n: number): string {
       // the edit that fixes it names the id, on that part, to that test.
       return [
         `${String(n)}. \`${failedEntryId(entry, n - 1)}\` — \`${entry.obligationId}\` (${entry.producer}), disputed by ${entry.reviewer}: ${entry.reason}`,
+        ...findingDetail(entry),
         entry.target === undefined
           ? '   Target: none named — the finding was bound to no one part'
           : `   Target: \`${entry.target}\``,

@@ -170,6 +170,26 @@ describe('a failed check’s second run on the same tree', () => {
     ]);
   });
 
+  it('does not infer stability when recapture fails', async () => {
+    const { runner, done } = gather(resultOf(red()), () => resultOf(green()), {
+      fingerprint: () => Promise.resolve(null),
+    });
+    expect((await done).verificationDrift?.kind).toBe('unknown');
+    expect(runner.calls).toHaveLength(0);
+  });
+
+  it('discards a diagnostic pass if verification inputs moved during the repeat', async () => {
+    const keys = ['tree-1', 'tree-2'];
+    const { runner, done } = gather(resultOf(red()), () => resultOf(green()), {
+      fingerprint: () => Promise.resolve({ key: keys.shift() ?? 'unexpected', quickCommands: [] }),
+    });
+    const result = await done;
+    expect(runner.calls).toHaveLength(1);
+    expect(result.checks[0]).toMatchObject({ ok: false, failingTests: [TEST] });
+    expect(result.checks[0]?.flaky).toBeUndefined();
+    expect(interpretVerification(result).outcome).toBe('unavailable');
+  });
+
   it('a second run that timed out is missing evidence', async () => {
     const { done } = gather(resultOf(red()), () => resultOf(red({ timedOut: true })));
     const finding = interpretVerification(await done).findings[0];
@@ -184,14 +204,13 @@ describe('a failed check’s second run on the same tree', () => {
     const result = await done;
     expect(runner.calls).toHaveLength(0);
     expect(result.checks[0]?.evidence).toEqual({
-      missing: 'the tree changed after the first run, so the command was not run again',
+      missing: 'Verification inputs differ, but the changed fields are unknown',
     });
-    expect(interpretVerification(result).reason).toContain('the tree changed after the first run');
+    expect(interpretVerification(result).reason).toContain('changed fields are unknown');
   });
 
   it.each([
     ['no fingerprint was taken before', { before: null }],
-    ['none can be taken now', { fingerprint: () => Promise.resolve(null) }],
   ])('a fingerprint that is not known (%s) still lets the second run run', async (_name, over) => {
     const { runner, done } = gather(resultOf(red()), () => resultOf(green()), over);
     expect((await done).checks[0]?.flaky).toBeDefined();

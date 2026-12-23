@@ -1,9 +1,11 @@
 import type { CrEvidenceRef, CrProgressGate, CrProgressState, CrStepKey } from '@rogo/api-schemas';
+import { readDoerDelivery, readReviewerVerdict } from '@rogo/api-schemas';
 import { frozenValue } from '../../../../platform/core/domain/settings/frozen.js';
 import { VERIFICATION_MAX_FAILURES } from '../../../../platform/core/domain/settings/review-limits.js';
 import { resolveAssurance } from '../../../core/domain/assurance-level.js';
 import { projectStepOutput } from '../../../core/domain/step-output-projection.js';
 import type { WorkflowStepRow } from '../../../core/domain/workflow.js';
+import { applyFindingAnswer } from '../../../core/review-protocol/finding-routing.js';
 import { recordCorrectionDelivery } from '../../../core/state/design-correction-progress.js';
 import {
   configureGateBudget,
@@ -43,19 +45,31 @@ export function gateState(
       const gate = entryOf(runtime.state.gates, key);
       if (gate === undefined) return null;
       const bundle = await runtime.load(gate.failedListRef);
+      const records = runtime.gateRecordsOf(key);
       const memory = {
         ...freshMemory(),
         ...(bundle['memory'] as Partial<GateMemory>),
         // Its attempts are the run's (8.4: read by placement at the run's first read), never saved.
-        recordIds: runtime.gateRecordsOf(key).recordIds,
+        recordIds: records.recordIds,
         escalationPublished: gate.escalationPublished,
         mustFixOutstanding: gate.mustFixOutstanding,
       };
+      if (
+        records.acceptedRevise !== undefined &&
+        memory.producerDeliveryRecordId !== records.acceptedRevise.recordId
+      )
+        throw new Error(`missing or superseded revision evidence for ${key}`);
+      if (memory.findingProtocol !== gate.findingProtocol && gate.failedListRef !== null)
+        throw new Error('gate finding protocol differs from its evidence');
+      if (gate.findingProtocol === 2) memory.findingProtocol = 2;
       const raw = bundle['decided'];
       const decided = new Map<string, RawExecuteResult>(
         Array.isArray(raw) ? (raw as [string, RawExecuteResult][]) : [],
       );
-      const at = cursorAt(gate);
+      const at =
+        gate.findingDecision === undefined
+          ? cursorAt(gate)
+          : applyFindingAnswer(memory, gate.findingDecision);
       return {
         phaseId: runtime.state.position.phaseId,
         stepIndex: row.stepIndex,
@@ -74,6 +88,9 @@ export function gateState(
     ): Promise<void> {
       return runtime.exclusive(key, async () => {
         const previous = entryOf(runtime.state.gates, key);
+        if (previous?.findingProtocol !== candidate.memory.findingProtocol)
+          throw new Error('mixed finding protocol write');
+        checkFindingProtocol(candidate);
         const cursor = await mergeDecisions(runtime, previous, candidate, forgetDecisions);
         const memory = cursor.memory;
         if (previous === undefined) runtime.resetGateRecords(key);
@@ -116,7 +133,7 @@ export function gateState(
       const gate = entryOf(runtime.state.gates, key);
       return gate === undefined ? null : gateBudgetView(gate);
     },
-    async configureBudget(reviewBase, checkBase) {
+    async configureBudget(reviewBase, checkBase, findingProtocol) {
       const checks =
         checkBase ??
         row.config.maxCheckFailures ??
@@ -130,7 +147,10 @@ export function gateState(
             configuredReviewBase: row.config.maxCycles,
             checkBase: checks,
           }),
-        () => freshGate(runtime.state.position.cycle, reviewBase, checks),
+        () => ({
+          ...freshGate(runtime.state.position.cycle, reviewBase, checks),
+          ...(findingProtocol === 2 && { findingProtocol }),
+        }),
       );
     },
     async reserveReview(cycle) {
@@ -196,6 +216,25 @@ async function updateBudget(
       });
     return Promise.resolve(next);
   });
+}
+
+function checkFindingProtocol(cursor: GateCursor): void {
+  const pin = cursor.memory.findingProtocol;
+  for (const decision of cursor.decided.values()) {
+    if (decision.status !== 'success' || decision.byPerson === true) continue;
+    const verdict = readReviewerVerdict(decision.outputData);
+    if (
+      verdict.read.layout === 'delivery' &&
+      verdict.identity.side === 'reviewer' &&
+      verdict.run.findingProtocol !== pin
+    )
+      throw new Error('review does not match gate finding protocol');
+  }
+  const last = cursor.memory.reviseOutputs.at(-1);
+  if (!last) return;
+  const delivery = readDoerDelivery(last);
+  if (delivery.read.layout === 'delivery' && delivery.run.findingProtocol !== pin)
+    throw new Error('revision does not match gate finding protocol');
 }
 
 function cursorAt(gate: CrProgressGate): GateCursor['at'] {
@@ -310,6 +349,7 @@ function applyGate(
   const baseRoundAllowance =
     latest === undefined ? row.config.maxCycles : latest.baseRoundAllowance;
   assignEntry(state.gates, key, {
+    ...(latest?.findingProtocol === 2 && { findingProtocol: latest.findingProtocol }),
     cycle,
     at,
     reviewRounds: latest?.reviewRounds ?? 0,

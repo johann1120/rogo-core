@@ -19,7 +19,7 @@
 // schema, file schema and submit tool take the envelope. The answers a revise carried from its
 // base unchanged are `revise-carry.ts`. PURE.
 
-import { reviseEnvelopeShape } from '@rogo/api-schemas';
+import { findingRevisionShape, reviseEnvelopeShape } from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
 import type { ZodObject, ZodRawShape } from 'zod';
 import { z } from 'zod';
@@ -47,6 +47,8 @@ const PER_DELIVERY_FIELDS: ReadonlySet<string> = new Set([
   'weakestPoints',
   'answers',
   'fixes',
+  'responses',
+  'responseBase',
 ]);
 
 const envelopeSchema = z.object({
@@ -54,6 +56,8 @@ const envelopeSchema = z.object({
   edits: reviseEnvelopeShape.edits,
   fixes: reviseEnvelopeShape.fixes,
 });
+
+const responseEnvelope = envelopeSchema.extend(findingRevisionShape);
 
 export type ReviseMerge =
   | { kind: 'whole'; payload: unknown }
@@ -96,7 +100,8 @@ export function mergeRevise<TPayload, TGateCtx>(
         `\`${contract.submitTool}\` with the whole payload, without \`base\`, \`edits\` or \`fixes\`.`,
     };
   }
-  const parsed = envelopeSchema.safeParse(raw);
+  const versioned = adapter.contextOf(ctx)?.findingProtocol === 2;
+  const parsed = (versioned ? responseEnvelope : envelopeSchema).safeParse(raw);
   if (!parsed.success) return { kind: 'invalid', issues: parsed.error.issues };
   const { base, edits, fixes } = parsed.data;
   if (base.recordId !== revise.baseRecordId || base.digest !== revise.baseDigest) {
@@ -120,7 +125,10 @@ export function mergeRevise<TPayload, TGateCtx>(
   }
   return {
     kind: 'merged',
-    payload: withProtocolFields(withoutPerDelivery(applied.payload), raw, fixes),
+    payload: {
+      ...withProtocolFields(withoutPerDelivery(applied.payload), raw, fixes),
+      ...(versioned && { responseBase: base }),
+    },
     base: revise,
   };
 }
@@ -212,8 +220,9 @@ function indexBy(list: readonly unknown[], key: 'documentId' | 'n', value: unkno
 export function reviseVariantOf<TPayload, TGateCtx>(
   contract: StructuredContract<TPayload, TGateCtx>,
   envelope: ZodObject<ZodRawShape>,
+  note = REVISE_TOOL_NOTE,
 ): StructuredContract<TPayload, TGateCtx> {
-  const whole = {
+  const whole = contract.revise ?? {
     wholeAdvertisedSchema: contract.advertisedSchema ?? contract.schema,
     wholeFileSchema: contract.fileSchema ?? contract.schema,
   };
@@ -232,7 +241,7 @@ export function reviseVariantOf<TPayload, TGateCtx>(
             tool.name === contract.submitTool
               ? {
                   ...tool,
-                  description: `${REVISE_TOOL_NOTE}\n\n${tool.description}`,
+                  description: `${note}\n\n${tool.description}`,
                   inputSchema: advertisedSubmitShape(envelope.shape),
                 }
               : tool,

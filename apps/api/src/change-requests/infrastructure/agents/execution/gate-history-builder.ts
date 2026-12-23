@@ -27,7 +27,7 @@
 // today's section; with the switch off nothing is read back or waited for, and
 // the section is today's byte for byte.
 
-import type { CrEvidenceRef, CrStateGate } from '@rogo/api-schemas';
+import { type CrEvidenceRef, type CrStateGate, readDeliveryRunPart } from '@rogo/api-schemas';
 import { normalizeRepoPath } from '@rogo/api-schemas/primitives';
 import { getLogger } from '../../../../logger.js';
 import { getGitService } from '../../../../shared/core/ports/GitService.port.js';
@@ -458,6 +458,13 @@ function roundVerification(
   return entries.length === 0 ? null : { cycle: position.cycle, entries };
 }
 
+function findingRecord(record: ActivityRecordRow) {
+  const { id, activityType, inputData, outputData } = record;
+  if (record.deliveryError != null || readDeliveryRunPart(outputData).findingProtocol !== 2)
+    return {};
+  return { record: { id, activityType, inputData, outputData } };
+}
+
 // The step folders this gate run can have written: the step that opened the
 // gate, and every folder under the gate's own step id — the rounds before the
 // one in flight, and with `withRoundInFlight` that round too (its verifiers
@@ -490,6 +497,7 @@ export async function readGateTrail(
       const key = parsed.stepKey;
       const folder = folders.get(key) ?? { stepId: parsed.stepId, cycle: parsed.cycle, files: [] };
       const file: StepFolderFile = {
+        ...findingRecord(record),
         name: parsed.file,
         content: doc.content,
         committedAt:

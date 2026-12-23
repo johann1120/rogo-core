@@ -6,6 +6,7 @@ import type {
   CompletionEvidence,
   CompletionSettlement,
 } from '@rogo/api-schemas';
+import { payloadDigest } from '../../../shared/core/domain/content-digest.js';
 import {
   assessCompletion,
   completionBindingReady,
@@ -83,6 +84,16 @@ function settles(
   accepted: ModernAcceptedCompletion,
 ): boolean {
   const { assessment: original, authorization } = accepted;
+  if (condition.source.kind === 'verification') {
+    const fact = evidenceOf(current, condition.id);
+    if (
+      fact === null ||
+      fact.verificationDrift !== undefined ||
+      !sameCompletionBinding(original.binding, current.binding) ||
+      payloadDigest(fact) !== payloadDigest(evidenceOf(original, condition.id))
+    )
+      return false;
+  }
   if (
     original.conditions === undefined ||
     original.evidence === undefined ||

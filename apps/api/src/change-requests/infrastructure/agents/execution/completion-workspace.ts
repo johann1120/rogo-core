@@ -68,7 +68,6 @@ import {
 } from '../../../core/structured-contract/worktree-read.js';
 import {
   type FingerprintTarget,
-  keepPassedRun,
   keptRunFor,
   takeCheckFingerprint,
 } from '../../../core/verification/check-fingerprint.js';
@@ -298,8 +297,8 @@ export function completionWorkspaceFor(
     });
     // A run its bound or the step stopped is no pass to keep.
     if (signal?.aborted === true) throw signal.reason;
-    await keepPassedRun({ target, options, before, result, startedAt });
     const evidenced = await gatherFailureEvidence({
+      startedAt,
       result,
       runner: getVerificationRunner(),
       worktreePath: context.worktreePath,
@@ -309,7 +308,10 @@ export function completionWorkspaceFor(
         ...(signal !== undefined && { signal }),
       },
       before,
-      fingerprint: () => takeCheckFingerprint(target, options),
+      fingerprint: async () => {
+        const current = await quickChecks();
+        return takeCheckFingerprint(current.target, current.options);
+      },
       changedFiles: () => changedFilesOfChangeRequest(context.changeRequestId),
       want: {},
     });

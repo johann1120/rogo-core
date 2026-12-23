@@ -50,6 +50,8 @@ const NOT_PARTS: ReadonlyMap<string, string> = new Map(
     decisions: OWN_FIELD,
     assumptions: OWN_FIELD,
     fixes: OWN_FIELD,
+    responses: OWN_FIELD,
+    responseBase: 'Rogo binds this to the checked revision base',
     documentConformance:
       "send the answer rows you change as the envelope's own `documentConformance` — the others carry over",
   }),

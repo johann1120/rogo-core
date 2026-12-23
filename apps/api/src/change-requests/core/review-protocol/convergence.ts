@@ -29,13 +29,14 @@
 // (`readDeliveryPayloads`, `@rogo/api-schemas`, which the bundle already loads; a verdict's
 // through `verdictPayloadsOf`), never by key (plan-review-on-the-shared-doer-reviewer-base 6.2).
 
-import { readDeliveryPayloads } from '@rogo/api-schemas';
+import { type ClosedRow, readDeliveryPayloads } from '@rogo/api-schemas';
 import { isRecord, truncate } from '@rogo/api-schemas/primitives';
 
 import { closedRowIdNames, closedRowsIn } from './closed-row-read.js';
 import { concernIdOfEntry, concernKeyOfEntry } from './concern-key.js';
 import type { FailedEntry } from './failed-list.js';
 import { failedEntryId, verdictPayloadsOf } from './failed-list.js';
+import { outstandingFindings } from './finding-decisions.js';
 
 type ReviewerEntry = Extract<FailedEntry, { source: 'reviewer' }>;
 
@@ -48,6 +49,7 @@ export interface ConvergenceFix {
 
 // One concern, as the rule counts it and the question names it.
 export interface RoundConcern {
+  origin?: ReviewerEntry['origin'];
   // The stable concern id (8.1).
   id: string;
   // Its failed entry id, as the doer's `fixes` rows name it.
@@ -106,32 +108,59 @@ export type ConvergenceDecision =
 /** A round's progress against the failed list its revise was handed (8.1). */
 export function roundProgressOf(input: RoundProgressInput): RoundProgress {
   const handed = concernsOf(input.handed);
-  const raised = concernsOf(input.raised);
+  const answers = input.verdicts.map((verdict) => {
+    const payloads = verdictPayloadsOf(verdict.outputData);
+    return { reviewer: verdict.validator, rows: closedRowsIn(payloads.stored ?? payloads.copy) };
+  });
+  const outstanding = outstandingFindings(input.handed, input.raised, answers);
+  const raised = concernsOf([
+    ...input.raised.filter((entry) => entry.source !== 'reviewer' || entry.origin === undefined),
+    ...outstanding,
+  ]);
   const raisedIds = new Set(raised.map((concern) => concern.id));
+  const predecessors = new Set(raised.map((concern) => concern.origin?.predecessor));
   const handedIds = new Set(handed.map((concern) => concern.id));
   const claimed = claimedEntryIds(input.fixes);
   const fixed: RoundConcern[] = [];
   const stillOpen: RoundConcern[] = [];
   const repeated: RoundConcern[] = [];
   for (const concern of handed) {
-    const raisedAgain = raisedIds.has(concern.id);
-    const row = closedRowStatus(concern, input.verdicts);
+    const raisedAgain = raisedIds.has(concern.id) || predecessors.has(concern.id);
+    const row = concern.origin === undefined ? closedRowStatus(concern, input.verdicts) : null;
     if (!raisedAgain && row !== 'not_closed') {
       fixed.push(concern);
       continue;
     }
     stillOpen.push(concern);
-    if (raisedAgain && (claimed.all || claimed.ids.has(concern.entryId))) repeated.push(concern);
+    if (raisedAgain && repeatedFix(concern, claimed, answers, predecessors)) repeated.push(concern);
   }
   return {
     round: input.round,
     fixed,
     stillOpen,
     repeated,
-    new: raised.filter((concern) => !handedIds.has(concern.id)),
+    new: raised.filter((concern) => !handedIds.has(concern.origin?.predecessor ?? concern.id)),
     open: raised,
     handed: handed.length,
   };
+}
+
+function repeatedFix(
+  concern: RoundConcern,
+  claimed: ReturnType<typeof claimedEntryIds>,
+  answers: readonly { reviewer: string; rows: readonly ClosedRow[] }[],
+  predecessors: ReadonlySet<string | undefined>,
+): boolean {
+  if (concern.origin === undefined) return claimed.all || claimed.ids.has(concern.entryId);
+  return (
+    claimed.ids.has(concern.entryId) &&
+    (predecessors.has(concern.id) ||
+      answers.some(
+        (answer) =>
+          answer.reviewer === concern.reviewer &&
+          answer.rows.some((row) => row.id === concern.id && row.status === 'not_closed'),
+      ))
+  );
 }
 
 /** What the gate does with a rejected round's progress (8.2). */
@@ -272,12 +301,13 @@ function concernOf(
 ): RoundConcern {
   return {
     ...keys,
+    ...(entry.origin !== undefined && { origin: entry.origin }),
     reviewer: entry.reviewer,
     producer: entry.producer,
     obligationId: entry.obligationId,
     target: entry.target ?? entry.file ?? null,
     toHold: entry.toHold,
-    reason: entry.reason,
+    reason: entry.problem ?? entry.reason,
   };
 }
 
@@ -298,7 +328,7 @@ function claimedEntryIds(fixes: readonly ConvergenceFix[] | null): {
 function closedRowStatus(
   concern: RoundConcern,
   verdicts: readonly RoundVerdictOutput[],
-): 'closed' | 'not_closed' | null {
+): ClosedRow['status'] | null {
   for (const verdict of verdicts) {
     if (verdict.validator !== concern.reviewer) continue;
     // The stored payload's rows, then the verdict copy's (`verdictPayloadsOf`: a legacy record's

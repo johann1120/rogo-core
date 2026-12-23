@@ -1,4 +1,9 @@
 import type { StepParkOutcome } from '../../../core/domain/step-park-outcome.js';
+import { responsesIn } from '../../../core/review-protocol/finding-responses.js';
+import {
+  contestedFindings,
+  findingToDecide,
+} from '../../../core/review-protocol/finding-routing.js';
 // Dispatch helpers shared between the CR + Phase interpreters. Both
 // workflows import `runActivity`, `runGateCycle`, `inferVerdict`. No port
 // lookups, no Prisma, no clock calls — everything that touches the outside
@@ -27,6 +32,10 @@ import {
   COMPLETION_REASON_ROUTING_PATCH,
   type CompletionGateHandoff,
   completionGateHandoffOf,
+  supersededVerification,
+  usesVerificationReceipt,
+  type VerificationRefresh,
+  verificationRefreshOf,
 } from '../../../core/domain/completion-action-routing.js';
 import {
   assessFalseSuccess,
@@ -55,6 +64,7 @@ import type {
   WorkflowStepRow,
 } from '../../../core/domain/workflow.js';
 import { l1MaxCyclesOf } from '../../../core/pipeline/gate-settings.js';
+import { closedRowsIn } from '../../../core/review-protocol/closed-row-read.js';
 import {
   convergenceDecisionOf,
   fixesOfDelivery,
@@ -69,6 +79,7 @@ import {
   failedListOfRound,
   verdictPayloadsOf,
 } from '../../../core/review-protocol/failed-list.js';
+import { outstandingFindings } from '../../../core/review-protocol/finding-decisions.js';
 import {
   type GateBudget,
   GateBudgetExhausted,
@@ -121,6 +132,7 @@ export interface ActivityContextLike {
   panelCarry?: Map<number, readonly CarriedMember[]>;
   // v9's only gate/panel memory owner. Payload caches are immutable evidence loaded by
   // the runtime; cursor mutations are committed before scheduling another command.
+  findingProtocol?: () => boolean;
   durableGate?: {
     read(): Promise<GateCursor | null>;
     write(
@@ -130,7 +142,11 @@ export interface ActivityContextLike {
       forgetDecisions?: readonly string[],
     ): Promise<void>;
     budget(): GateBudgetView | null;
-    configureBudget(reviewBase: number, checkBase?: number): Promise<GateBudgetView>;
+    configureBudget(
+      reviewBase: number,
+      checkBase?: number,
+      findingProtocol?: 2,
+    ): Promise<GateBudgetView>;
     reserveReview(physicalCycle: number): Promise<GateBudgetView>;
     reviewScheduled(physicalCycle: number): void;
     retireUnusedReviewReservation(physicalCycle: number): Promise<void>;
@@ -646,6 +662,14 @@ function baseCheckFailureOf(error: unknown): StepExecutionResult['baseCheckFailu
   }
 }
 
+export function parkAttribution(result: StepExecutionResult) {
+  return {
+    activityType: result.failure?.activityType,
+    recordIds:
+      result.failedRecordIds ?? (result.failure === undefined ? result.activityRecordIds : []),
+  };
+}
+
 function failedRecordsField(
   result: Pick<
     RawExecuteResult,
@@ -687,6 +711,7 @@ const NO_VERDICT_PATCH = 'gate-no-verdict';
 // #10). A history recorded before it ran a gate's verifiers and reviewers in
 // one `Promise.all` — see `runValidators`.
 const VERIFY_FIRST_PATCH = 'verify-before-review';
+export const VERIFICATION_REFRESH_PATCH = 'verification-drift-refresh-v1';
 
 export function inferVerdict(result: {
   status: StepExecutionResult['status'];
@@ -731,6 +756,7 @@ function noVerdictReason(
 }
 
 interface GateCycleContext extends ActivityContextLike {
+  findingAnswers?: GateMemory['findingAnswers'];
   cyclesUsedByStep?: Map<number, number>;
   // The gate step's id — every producer/validator call in the gate keys its
   // per-step output folder by this, so re-runs land in the same place.
@@ -797,6 +823,9 @@ async function callOne(
     changeRequestId: state.changeRequestId,
     ...(independence !== undefined && { independence }),
     ...(parameters !== undefined && { parameters }),
+    ...(state.findingAnswers !== undefined && {
+      parameters: { ...parameters, findingAnswers: state.findingAnswers },
+    }),
     ...(seat === undefined
       ? {
           ...(state.currentStepId !== undefined && { stepId: state.currentStepId }),
@@ -1572,6 +1601,7 @@ async function runValidators(
     // The round's decisions already in when an interrupted round is re-entered (`gate-cursor.ts`):
     // a validator named here is not run again, and its record is already in `recordIds`.
     decided: ReadonlyMap<string, RawExecuteResult>;
+    refresh?: GateMemory['verificationRefresh'];
   },
 ): Promise<ValidatorRound> {
   // Which author each reviewer sits apart from. How far is the change request's
@@ -1664,7 +1694,14 @@ async function runValidators(
         state,
         execute,
         human,
-        { activityType: vt, independence: demandFor(vt), parameters },
+        {
+          activityType: vt,
+          independence: demandFor(vt),
+          parameters:
+            role === 'local_check' && round.refresh !== undefined
+              ? { ...parameters, forceFreshVerification: true, verificationRefresh: round.refresh }
+              : parameters,
+        },
         site,
         resolutions.get(vt),
         memberPanels,
@@ -1678,6 +1715,15 @@ async function runValidators(
     }
   };
   const ran = await verifyThenReview(cfg, effective.validators, call, patched);
+  if (round.refresh !== undefined) {
+    for (const vt of ran.skipped) {
+      const saved = round.decided.get(vt);
+      if (saved !== undefined && inferVerdict(saved) === 'rejected') {
+        ran.validators = [...ran.validators, vt];
+        ran.decisions.push(saved);
+      }
+    }
+  }
   const kept = new Set(round.decided.values());
   for (const d of ran.decisions) {
     if (d.activityRecordId !== null && !kept.has(d)) recordIds.push(d.activityRecordId);
@@ -1815,6 +1861,92 @@ async function flagFalseSuccess(
   });
 }
 
+function verificationChange(
+  run: GateRun,
+  round: ValidatorRound,
+): { refresh: VerificationRefresh; rejected: FailedEntry[] } | null {
+  const { step, memory, patched } = run;
+  const { validators, decisions } = round;
+  const cfg = step.config;
+  const check = decisions.find(
+    (_, i) => validatorRoleOf(cfg, validators.at(i) ?? '') === 'local_check',
+  );
+  if (
+    check === undefined ||
+    (check.outputData?.['verificationDrift'] === undefined &&
+      !decisions.some((d) => inferVerdict(d) === 'rejected'))
+  )
+    return null;
+  const rejected = failedListOfRound(
+    rejectedVerdicts(
+      decisions,
+      decisions.map((d) => inferVerdict(d)),
+      validators,
+    ),
+  ).filter((entry) => !supersededVerification(entry, memory.verificationRefresh));
+  const refresh = verificationRefreshOf(check, rejected, memory.producerDeliveryRecordId);
+  if (refresh === null || !patched(VERIFICATION_REFRESH_PATCH)) return null;
+  if (
+    decisions.some(
+      (d) =>
+        (d !== check && d.status !== 'success') ||
+        d.byPerson === true ||
+        d.interrupted !== undefined ||
+        d.baseCheckFailure !== undefined,
+    )
+  )
+    return null;
+  return { refresh, rejected };
+}
+
+async function refreshVerification(
+  run: GateRun,
+  effective: EffectiveGateConfig,
+  cycle: number,
+  round: ValidatorRound,
+  { refresh, rejected }: { refresh: VerificationRefresh; rejected: FailedEntry[] },
+): Promise<CycleResult> {
+  const { state, step, memory } = run;
+  const { validators, decisions } = round;
+  const cfg = step.config;
+  const prior = memory.verificationRefresh;
+  if (prior !== undefined) {
+    return {
+      kind: 'blocked',
+      parkOutcome: { kind: 'failure', reason: 'environment' },
+      errorMessage: `Verification inputs changed twice: ${prior.drift.fields.join(', ')}; then ${refresh.drift.fields.join(', ')}`,
+      outputData: { verificationDrift: refresh.drift, previousVerificationDrift: prior.drift },
+      failedRecordIds: decisions.flatMap((d) =>
+        d.activityRecordId === null ? [] : [d.activityRecordId],
+      ),
+    };
+  }
+  const owner = state.durableGate;
+  const live = await owner?.read();
+  if (owner === undefined || live?.at !== 'validators' || live.cycle !== cycle)
+    return round.blocked === undefined
+      ? {
+          kind: 'blocked',
+          parkOutcome: { kind: 'failure', reason: 'environment' },
+          errorMessage: 'Cannot refresh verification without the current gate checkpoint',
+          failedRecordIds: [refresh.checkRecordId],
+        }
+      : blockedCycle(round.blocked);
+  const forget = validators.filter((type) => {
+    const role = validatorRoleOf(cfg, type);
+    if (role !== 'reviewer') return role === 'local_check';
+    const entries = rejected.filter((entry) => entry.source !== 'plan' && entry.reviewer === type);
+    const previous = live.decided.get(type);
+    if (previous !== undefined && inferVerdict(previous) === 'approved')
+      return usesVerificationReceipt(previous.outputData);
+    return entries.length > 0 && entries.every((entry) => supersededVerification(entry, refresh));
+  });
+  const kept = new Map([...live.decided].filter(([name]) => !forget.includes(name)));
+  memory.verificationRefresh = refresh;
+  await owner.write({ ...live, memory, decided: kept }, 'open', undefined, forget);
+  return runSingleCycle(run, effective, cycle, kept);
+}
+
 async function runSingleCycle(
   run: GateRun,
   effective: EffectiveGateConfig,
@@ -1839,9 +1971,11 @@ async function runSingleCycle(
     recordIds,
     human,
     patched,
-    { stepId: step.id, cycle, panels, decided },
+    { stepId: step.id, cycle, panels, decided, refresh: memory.verificationRefresh },
   );
   const { validators, decisions, skipped, blocked } = round;
+  const change = verificationChange(run, round);
+  if (change !== null) return refreshVerification(run, effective, cycle, round, change);
   if (blocked) return blockedCycle(blocked);
   // A target-base check prevented this call from reviewing or revising anything.
   // A sibling's real rejection cannot turn that prerequisite failure into an author retry.
@@ -1894,7 +2028,7 @@ async function runSingleCycle(
   // policy: under `majority` the verifiers alone could otherwise outvote a
   // review that never happened.
   if (!rejectedCheck && skipped.length === 0 && isApproved(verdicts, cfg.approvalPolicy)) {
-    return { kind: 'approved' };
+    return approvalWithDecisions(memory, validators, decisions);
   }
 
   // A no-verdict with no real rejection beside it parks the gate: no cycle is
@@ -1925,45 +2059,19 @@ async function runSingleCycle(
   // Beside the accumulated comments, the round's failed list: every rejection of THIS round as
   // entries — a reviewer's disputes as it stamped them, a failed verification, a person's
   // comments. Read from the outputs already in hand; pure, so replay sees the same list.
-  const { failedList, completionReasons } = failedListForHistory(
+  const { failedList: incoming, completionReasons } = failedListForHistory(
     rejectedVerdicts(decisions, verdicts, validators),
     patched,
+    memory.verificationRefresh,
   );
-  const otherCheckRejected = validators.some(
-    (validator, index) =>
-      validatorRoleOf(cfg, validator) === 'other_check' && verdicts.at(index) === 'rejected',
-  );
-  if (otherCheckRejected) {
-    memory.failedList = failedList;
-    const cursor = await state.durableGate?.read();
-    if (cursor !== undefined && cursor !== null) {
-      const decided = new Map(
-        [...cursor.decided].filter(
-          ([type, decision]) =>
-            validatorRoleOf(cfg, type) !== 'other_check' || inferVerdict(decision) !== 'rejected',
-        ),
-      );
-      await state.durableGate?.write(
-        { ...cursor, decided },
-        'open',
-        undefined,
-        validators.filter(
-          (type, index) =>
-            validatorRoleOf(cfg, type) === 'other_check' && verdicts.at(index) === 'rejected',
-        ),
-      );
-    }
-    return {
-      kind: 'blocked',
-      errorMessage: 'gate check rejected; resume retries the check against this delivery',
-      parkOutcome: { kind: 'review_verdict', reason: 'check_rejected' },
-      failedRecordIds: decisions.flatMap(
-        (decision) =>
-          failedRecordsField(decision).failedRecordIds ??
-          (decision.activityRecordId === null ? [] : [decision.activityRecordId]),
-      ),
-    };
-  }
+  const failedList = withOutstandingFindings(memory, incoming, validators, decisions);
+  if (
+    validators.some(
+      (type, index) =>
+        validatorRoleOf(cfg, type) === 'other_check' && verdicts.at(index) === 'rejected',
+    )
+  )
+    return rejectedOtherCheck(run, validators, decisions, verdicts, failedList);
   await publishEventFn({
     type: 'cr.gate.cycle.iterated',
     correlationId: state.correlationId,
@@ -1986,11 +2094,101 @@ async function runSingleCycle(
   );
 }
 
+async function rejectedOtherCheck(
+  run: GateRun,
+  validators: readonly string[],
+  decisions: readonly RawExecuteResult[],
+  verdicts: readonly GateVerdict[],
+  failedList: FailedEntry[],
+): Promise<CycleResult> {
+  const { memory, state } = run;
+  const cfg = run.step.config;
+  memory.failedList = failedList;
+  const cursor = await state.durableGate?.read();
+  if (cursor !== undefined && cursor !== null) {
+    const decided = new Map(
+      [...cursor.decided].filter(
+        ([type, decision]) =>
+          validatorRoleOf(cfg, type) !== 'other_check' || inferVerdict(decision) !== 'rejected',
+      ),
+    );
+    await state.durableGate?.write(
+      { ...cursor, decided, memory: memory.findingProtocol === 2 ? memory : cursor.memory },
+      'open',
+      undefined,
+      validators.filter(
+        (type, index) =>
+          validatorRoleOf(cfg, type) === 'other_check' && verdicts.at(index) === 'rejected',
+      ),
+    );
+  }
+  return {
+    kind: 'blocked',
+    errorMessage: 'gate check rejected; resume retries the check against this delivery',
+    parkOutcome: { kind: 'review_verdict', reason: 'check_rejected' },
+    failedRecordIds: decisions.flatMap(
+      (decision) =>
+        failedRecordsField(decision).failedRecordIds ??
+        (decision.activityRecordId === null ? [] : [decision.activityRecordId]),
+    ),
+  };
+}
+
+function approvalWithDecisions(
+  memory: GateMemory,
+  validators: readonly string[],
+  decisions: readonly RawExecuteResult[],
+): CycleResult {
+  const unresolved = withOutstandingFindings(memory, [], validators, decisions);
+  if (unresolved.length === 0) {
+    if (memory.findingProtocol === 2) memory.failedList = [];
+    return { kind: 'approved' };
+  }
+  return {
+    kind: 'blocked',
+    errorMessage: 'The reviewer must decide every outstanding finding before approval.',
+    parkOutcome: { kind: 'failure', reason: 'no_verdict' },
+    failedRecordIds: [],
+  };
+}
+
+function withOutstandingFindings(
+  memory: GateMemory,
+  incoming: FailedEntry[],
+  validators: readonly string[],
+  decisions: readonly RawExecuteResult[],
+): FailedEntry[] {
+  if (memory.findingProtocol !== 2) return incoming;
+  const answers = decisions.flatMap((decision, index) => {
+    if (decision.status !== 'success') return [];
+    const payload = verdictPayloadsOf(decision.outputData);
+    return [
+      { reviewer: validators.at(index) ?? '', rows: closedRowsIn(payload.stored ?? payload.copy) },
+    ];
+  });
+  const outstanding = outstandingFindings(memory.failedList, incoming, answers);
+  if (memory.producerDeliveryRecordId && answers.some((answer) => answer.rows.length > 0)) {
+    memory.pendingFindings = contestedFindings(
+      outstanding,
+      responsesIn(memory.reviseOutputs.at(-1)),
+      answers,
+      memory.producerDeliveryRecordId,
+    );
+  }
+  return [
+    ...outstanding,
+    ...incoming.filter((entry) => entry.source !== 'reviewer' || entry.origin === undefined),
+  ];
+}
+
 function failedListForHistory(
   rejected: readonly RoundVerdict[],
   patched: PatchCheck,
+  refresh: GateMemory['verificationRefresh'],
 ): { failedList: FailedEntry[]; completionReasons: boolean } {
-  const preparedFailures = failedListOfRound(rejected);
+  const preparedFailures = failedListOfRound(rejected).filter(
+    (entry) => !supersededVerification(entry, refresh),
+  );
   const completionReasons =
     preparedFailures.some(
       (entry) => entry.source === 'verifier' && entry.completion !== undefined,
@@ -2024,7 +2222,9 @@ async function finishRejectedRound(
   // remedy cannot fabricate that review/ledger evidence or send unsupported work to this doer.
   if (routeCompletion)
     return completionBlockedCycle(memory, failedList, decisions, completionHandoff);
-  const mustFix = decisions.some((d, i) => verdicts.at(i) === 'rejected' && hasMustFix(d));
+  const mustFix =
+    failedList.some((entry) => entry.source === 'reviewer' && entry.origin !== undefined) ||
+    decisions.some((d, i) => verdicts.at(i) === 'rejected' && hasMustFix(d));
   const progress = roundProgressFor(memory, cycle, {
     decisions,
     verdicts,
@@ -2373,6 +2573,8 @@ export async function runGateCycle(
   state.currentStepId = step.id;
   const resumed = await owner.read();
   const memory = resumed?.memory ?? freshGateMemory();
+  if (resumed === null && step.config.levelId !== undefined && state.findingProtocol?.() === true)
+    memory.findingProtocol = 2;
   const run: GateRun = {
     state,
     step,
@@ -2384,6 +2586,7 @@ export async function runGateCycle(
     memory,
     progress: null,
   };
+  state.findingAnswers = memory.findingAnswers;
   const parkedBudget = owner.budget();
   if (parkedBudget?.exhaustedBudget != null) {
     return finishExhaustedGate(
@@ -2413,7 +2616,11 @@ export async function runGateCycle(
   for (;;) {
     state.currentCycle = cursor.cycle;
     const effective = resolveEffectiveGateConfig(step.config, state, memory.reviseOutputs);
-    await owner.configureBudget(effective.maxCycles, step.config.maxCheckFailures);
+    await owner.configureBudget(
+      effective.maxCycles,
+      step.config.maxCheckFailures,
+      memory.findingProtocol,
+    );
     await owner.write(cursor);
     memory.escalationPublished = await announceEscalation(
       state,
@@ -2461,6 +2668,18 @@ async function runGateStage(
   owner: GateAccounting,
 ): Promise<GateStage> {
   if (cursor.at === 'revise') {
+    const finding = findingToDecide(run.memory);
+    if (finding !== undefined)
+      return {
+        cursor,
+        result: {
+          status: 'blocked',
+          activityRecordIds: run.memory.recordIds,
+          outputData: null,
+          finding,
+          errorMessage: finding.reviewerReason,
+        },
+      };
     const result = await gateRevise(run, effective, cursor.cycle);
     await owner.write(cursor);
     return { cursor: { ...cursor, at: 'validators', decided: NO_DECISIONS }, result };
@@ -2496,7 +2715,11 @@ async function runGateStage(
     };
   }
   // The cursor already names the revise: a Resume of the question sends it.
-  return { cursor: next, result: at === 'revise' ? await askIfNotConverging(run) : null };
+  return {
+    cursor: next,
+    result:
+      at === 'revise' && run.memory.findingProtocol !== 2 ? await askIfNotConverging(run) : null,
+  };
 }
 
 // The convergence rule (verified-review-cycle 8.2): after a real fix attempt with reviewer concerns
@@ -2773,6 +2996,11 @@ async function gateRevise(
     },
   );
   if (retry.ok) {
+    if (
+      retry.deliveryRecordId !== null &&
+      retry.deliveryRecordId !== memory.verificationRefresh?.deliveryRecordId
+    )
+      delete memory.verificationRefresh;
     // Only the latest revision stays whole (`projectReviseOutputs`): every gate write saves memory.
     memory.reviseOutputs = projectReviseOutputs([...memory.reviseOutputs, retry.outputData]);
     memory.producerDeliveryRecordId = retry.deliveryRecordId;

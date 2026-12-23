@@ -40,7 +40,13 @@ export function completionFailedEntries(
       recordId: targetAttempt,
       output: `${action.conditionId}: ${evidence?.reason ?? action.reasonId} (${action.owner.capability})${sourceText}`,
       files: [...action.permittedWork],
-      completion: { assessmentDigest, action: remedy },
+      completion: {
+        assessmentDigest,
+        action: {
+          ...remedy,
+          ...(evidence?.verificationDrift && { verificationDrift: evidence.verificationDrift }),
+        },
+      },
     };
   });
 }

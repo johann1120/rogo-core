@@ -1,3 +1,4 @@
+import { relevanceProblem } from '../review-protocol/finding-relevance.js';
 // A reviewer's findings' claims at its submit gate (verified-review-cycle 11.3).
 //
 // A code reviewer's finding states what the code does as a claim (`findingClaimsOf`, through its
@@ -81,10 +82,29 @@ export function findingClaimGateFindings<TPayload, TGateCtx>(
   ctx: TGateCtx,
 ): GateFinding[] {
   const adapter = contract.reviewProtocol;
-  if (adapter?.side !== 'reviewer' || adapter.findingClaimsOf === undefined) return [];
+  if (adapter?.side !== 'reviewer') return [];
   // A person's verdict is theirs: the protocol context says who submits.
-  if (adapter.contextOf(ctx)?.submittedBy === 'person') return [];
-  return findingClaimFindings(adapter.findingClaimsOf(payload), findingClaimVerdictsOf(ctx));
+  const context = adapter.contextOf(ctx);
+  if (context?.submittedBy === 'person') return [];
+  const facts =
+    adapter.findingClaimsOf === undefined
+      ? []
+      : findingClaimFindings(adapter.findingClaimsOf(payload), findingClaimVerdictsOf(ctx));
+  if (context?.findingProtocol !== 2 || !adapter.findingTargets) return facts;
+  return [
+    ...facts,
+    ...adapter.findingsOf(payload).flatMap((finding) => {
+      const problem = relevanceProblem(finding, context);
+      return problem === null
+        ? []
+        : [
+            {
+              code: 'finding_relevance_missing',
+              reason: `Finding ${finding.id}: ${problem}. Otherwise report it as a nonblocking follow-up.`,
+            },
+          ];
+    }),
+  ];
 }
 
 /** The rule on a set of findings' claims and the standing verdicts on them (file header). */

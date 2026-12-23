@@ -21,7 +21,14 @@ import { getCrControlInputs } from '../../core/ports/CrControlInputs.port.js';
 import { type CrStateProjection, getCrStateReader } from '../../core/ports/CrStateReader.port.js';
 import { deliverStoredCrInput } from '../../core/state/control-inputs.js';
 import { getStepInService, StepInRefusedError } from '../../core/step-in/StepInService.js';
-import { grantGateBudget, redoFromStep, redoPreview, sendControlSignal } from '../control.js';
+import {
+  decideFinding,
+  findingSource,
+  grantGateBudget,
+  redoFromStep,
+  redoPreview,
+  sendControlSignal,
+} from '../control.js';
 import { overrideReview, ParkedGateMovedError } from '../override-review.js';
 
 // The durable source a park's resume is delivered under: one per execution.
@@ -117,6 +124,17 @@ async function refusedOn(send: () => Promise<string>): Promise<ParkControlOutcom
 }
 
 export const routeParkControl: ParkControl = {
+  decideFinding: (id, answer, expected, { by, audit }) =>
+    refusedOn(async () => {
+      await decideFinding(id, answer, expected, actorId(by), audit);
+      return 'Decision recorded. All other findings and checks still apply.';
+    }),
+  async findingEffect(id, executionId) {
+    const row = await getCrControlInputs().findBySource(id, findingSource(executionId));
+    if (row?.changeRequestId !== id || row.input.kind !== 'decide_finding') return 'not_done';
+    const receipt = row.receipt ?? (await deliverStoredCrInput(row));
+    return receipt.accepted && receipt.inputId === row.input.id ? 'done' : 'not_done';
+  },
   async currentVersion(id) {
     const projection = await getCrStateReader().read(id);
     return projection?.state.park == null ? null : versionOf(projection);

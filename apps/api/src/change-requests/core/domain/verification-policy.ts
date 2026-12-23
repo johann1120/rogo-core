@@ -14,6 +14,7 @@ import type {
   VerificationResult,
   VerifyOptions,
 } from '../ports/VerificationRunner.port.js';
+import { describeDrift } from './check-fingerprint.js';
 
 export type {
   VerificationEvidence,
@@ -636,6 +637,21 @@ export function wantsBase(check: VerificationCheck): boolean {
 }
 
 export function interpretVerification(result: VerificationResult): VerificationInterpretation {
+  if (result.verificationDrift) {
+    const reason = describeDrift(result.verificationDrift);
+    const checks = result.checks.length === 0 ? [null] : result.checks;
+    return {
+      outcome: 'unavailable',
+      reason,
+      findings: checks.map((check) => ({
+        kind: 'not_run',
+        reasonId: 'verification.evidence_unavailable',
+        reason,
+        action: 'environment_recovery',
+        check,
+      })),
+    };
+  }
   const findings = result.checks.flatMap((check) => {
     const finding = findingOf(check);
     return finding === null ? [] : [finding];

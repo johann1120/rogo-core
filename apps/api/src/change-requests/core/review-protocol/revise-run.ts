@@ -224,6 +224,7 @@ export function failedBoundsOf<TPayload>(
         return [
           ...(entry.target === undefined ? [] : [entry.target]),
           ...at(entry.anchor),
+          ...(entry.origin?.protocol === 2 ? (entry.files ?? []).flatMap((file) => at(file)) : []),
           ...at(answerLocatorOf(baseAnswers, entry.obligationId)),
         ];
       }
@@ -309,11 +310,18 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
   const base = revise.basePayload as TPayload;
   const ids = failedEntryIds(revise.failedList);
   const inBounds = partsInBounds(adapter, revise, input.answersOf);
+  const answersFindings = revise.failedList.some(
+    (entry) => entry.source === 'reviewer' && entry.origin?.protocol === 2,
+  );
   const lines = [
-    '## Your previous work (fix on top of it)',
+    answersFindings
+      ? '## Your previous work (base for your responses)'
+      : '## Your previous work (fix on top of it)',
     '',
     `This run revises your previous delivery — record \`${revise.baseRecordId}\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". ` +
-      'It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.',
+      (answersFindings
+        ? 'Answer every finding on top of that delivery. Preserve what is not in scope.'
+        : 'It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.'),
   ];
   if (input.documents.length > 0) {
     lines.push(
@@ -322,7 +330,13 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
       ...input.documents.map((doc) => `- ${code(doc)}`),
     );
   }
-  lines.push('', `Failed entry ids, in the list's order: ${codes(ids)}.`);
+  if (!answersFindings) lines.push('', `Failed entry ids, in the list's order: ${codes(ids)}.`);
+  if (answersFindings) {
+    lines.push(
+      '',
+      'Answer every open reviewer finding exactly once in `responses` using its exact id. Use `fixed` with changed `parts`, matching `fixes` links and proof; `disputed` with counterevidence in `proof`; or `blocked` with the specific missing decision, dependency or access in `proof`. Only the reviewer can close findings. For a no-edit answer send the same base with `edits: []` and `fixes: []`. Do not invent a change.',
+    );
+  }
   if (revise.failedList.some((entry) => entry.source === 'plan'))
     lines.push(
       '',
@@ -330,7 +344,7 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
     );
   const parts = adapter.partsOf?.(base) ?? [];
   const claims = claimVerdictLines(adapter, revise);
-  if (adapter.apply === undefined || parts.length === 0) {
+  if (adapter.apply === undefined || (parts.length === 0 && !answersFindings)) {
     lines.push(
       '',
       `Submit with \`${input.submitTool}\` as before — the whole payload — changing only what the failed entries need.`,

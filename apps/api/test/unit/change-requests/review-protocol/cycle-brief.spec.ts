@@ -16,6 +16,7 @@ import {
   CYCLE_BRIEF_LIMITS,
   renderCycleBrief,
 } from '../../../../src/change-requests/core/review-protocol/cycle-brief.js';
+import { findingOrigin } from '../../../../src/change-requests/core/review-protocol/finding-projection.js';
 import { protocolRunState } from '../../../../src/change-requests/core/review-protocol/history.js';
 import { protocolContractLookup } from '../../../../src/change-requests/core/structured-contract/protocol-lookup.js';
 import { userMessageSections } from '../../../../src/change-requests/infrastructure/agents/execution/output-parsers.js';
@@ -436,4 +437,59 @@ describe('the prompt carries the brief in place of the flat review comments', ()
   it('a contract without the protocol gets no brief from its history either', () => {
     expect(protocolContractLookup('design_triage@1')).toBeNull();
   });
+});
+
+it('shows a pinned revise as one actionable list with context, not competing historical comments', () => {
+  const state = protocolRunState({
+    changeRequestId: CR,
+    stepKey: DOER_KEY,
+    activityType: ARCHITECT_TYPE,
+    activityRecordId: 'record-run',
+    side: 'doer',
+    submittedBy: 'agent',
+    records: Gate.roundOne().records,
+    lookup: protocolContractLookup,
+  });
+  const brief = renderCycleBrief({
+    side: 'doer',
+    run: state.gate.run,
+    round: 2,
+    deliveries: state.deliveries,
+    findingProtocol: 2,
+  });
+  const sections = userMessageSections(
+    promptContext({
+      stepParameters: { findingProtocol: 2 },
+      cycleBrief: must(brief ?? undefined),
+      failedList: [
+        {
+          source: 'reviewer',
+          reviewer: L2,
+          producer: ARCHITECT_TYPE,
+          obligationId: 'one#1',
+          ledgerDigest: null,
+          deliveryRecordId: 'd1',
+          reason: 'The retry writes the row twice.',
+          toHold: 'Insert the row once.',
+          anchor: 'design#goals',
+          findingId: 'c1',
+          origin: findingOrigin('rv1', 'c1'),
+        },
+        {
+          source: 'person',
+          reviewer: 'human',
+          recordId: null,
+          anchor: null,
+          toHold: null,
+          comment: 'Please also cover the refund path.',
+        },
+      ],
+    }),
+  );
+  const text = sections.map((section) => section.text).join('\n');
+  expect(text).toContain('Earlier rounds (context only)');
+  expect(text).not.toContain('Review Comments (address every one)');
+  expect(text.match(/The retry writes the row twice\./gu)).toHaveLength(1);
+  expect(text.match(/Please also cover the refund path\./gu)).toHaveLength(1);
+  expect(text).not.toContain('### The list');
 });

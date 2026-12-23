@@ -14,6 +14,7 @@
 import { getLogger } from '../../../logger.js';
 import { readDelivery } from '../doer-reviewer/delivery.js';
 import { partMatches } from '../review-protocol/adapter.js';
+import { findingHistoryOf } from '../review-protocol/finding-history.js';
 import { protocolContractLookup } from './protocol-lookup.js';
 
 type StoredOutput = Readonly<Record<string, unknown>>;
@@ -42,6 +43,7 @@ function guarded<T>(what: string, read: () => T | null): T | null {
 }
 
 export const reviewProtocolReads = {
+  findingHistoryOf,
   changedParts(previous: StoredOutput, next: StoredOutput): string[] | null {
     return guarded('changedParts', () => {
       const before = deliveryOf(previous);

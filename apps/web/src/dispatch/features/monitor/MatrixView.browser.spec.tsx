@@ -53,6 +53,9 @@ describe('Matrix layout', () => {
   it.each([1280, 900])('lines each station label up over its rail cell at %ipx', async (width) => {
     await page.viewport(width, 760);
     show();
+    const title = document.querySelector('[data-slot="matrix-row"] button span:last-child');
+    expect(title?.clientWidth).toBeGreaterThanOrEqual(360);
+    expect(title?.scrollWidth).toBeGreaterThan(title?.clientWidth ?? 0);
     const labels = [
       ...document.querySelectorAll<HTMLElement>('[data-slot="matrix-stations"] [data-station]'),
     ].map((label) => label.getBoundingClientRect());

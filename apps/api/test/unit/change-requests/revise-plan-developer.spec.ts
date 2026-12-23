@@ -15,7 +15,6 @@ import {
 } from '@rogo/api-schemas';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-
 import { developerContract } from '../../../src/change-requests/core/activities/developer/contract.js';
 import type { DeveloperGateContext } from '../../../src/change-requests/core/activities/developer/gate.js';
 import { nullDeveloperRevise } from '../../../src/change-requests/core/activities/developer/null-revise.js';
@@ -58,6 +57,7 @@ import { mergeRevise } from '../../../src/change-requests/core/structured-contra
 import { payloadDigest } from '../../../src/shared/core/domain/content-digest.js';
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { expectRevision } from './_finding-revisions.js';
 
 registerActivityContracts();
 
@@ -552,4 +552,11 @@ describe('the revise variant (`contractForRun` with the run facts)', () => {
     expect(variant.schema).toBe(capped.schema);
     expect(variant.revise).toBeDefined();
   });
+});
+
+it.each([
+  20, 21, 100,
+])('the plan and developer can each answer %i findings with one edit', async (count) => {
+  await expectRevision(RELEASE_PLAN_CONTRACT_ID, PLAN, PLAN_FAILED.at(0), count);
+  await expectRevision(DEVELOPER_CONTRACT_ID, REPORT, CODE_FAILED.at(0), count);
 });

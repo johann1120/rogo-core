@@ -1,3 +1,4 @@
+import { isRecord } from '@rogo/api-schemas/primitives';
 // The review protocol's engine ports (design-review-convergence 8.1, 8.5), spread into
 // `createEngine({...})` by every place that builds a change request's engine — the headless run,
 // the hosted session, the finalizer — the way `runQuestionsPort()` is: the activity records the
@@ -151,6 +152,7 @@ export async function runFactsOf(
     activityRecordId,
   );
   const { designCorrection, reviewedDeliveries } = references;
+  const parameters = record.inputData?.['parameters'];
   const panel = record.inputData?.['panel'];
   const member =
     panel !== null &&
@@ -159,6 +161,8 @@ export async function runFactsOf(
     (panel as Record<string, unknown>)['role'] === 'member';
   return {
     ...completionExecutionFieldsOf(references),
+    ...(isRecord(parameters) &&
+      parameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
     revise:
       !(designCorrection !== undefined && member) &&
       failedListOfRecord(records, activityRecordId).length > 0,

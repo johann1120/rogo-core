@@ -85,7 +85,10 @@ import {
   deliveredPartsOf,
   partDigest,
 } from './checkpoint.js';
+import { closedRowsIn } from './closed-row-read.js';
 import type { GateDelivery } from './deliveries.js';
+import type { FailedEntry } from './failed-list.js';
+import { outstandingFindings } from './finding-decisions.js';
 import { partsNamedBy, targetsBind } from './finding-target.js';
 import { failedListIn } from './revise-run.js';
 
@@ -234,6 +237,7 @@ export function recheckStampedRows(
 // ── at the next round ───────────────────────────────────────────────────────
 
 export interface CarryInput {
+  findingProtocol?: 2;
   // This run: its reviewer type and its step key (`<gate>--<type>/cycle-<n>`). No step key: the
   // ticks of that reviewer type as the gate run stands — what a later gate reads of an upstream
   // gate (`settled-upstream.ts`), which this run does not restart.
@@ -261,19 +265,29 @@ export interface CarryCandidate extends RecheckStamp {
 /** The confirms this run may carry, before what they rest on is compared with now. */
 export function carryCandidatesOf(input: CarryInput): CarryCandidate[] {
   const run = gateRunOf(input);
-  const cutoff = run.findLastIndex(
-    (delivery) =>
-      delivery.entry.side === 'doer' &&
-      failedListIn(delivery.record.inputData).some((entry) => entry.source === 'verifier'),
-  );
+  const cutoff =
+    input.findingProtocol === 2
+      ? -1
+      : run.findLastIndex(
+          (delivery) =>
+            delivery.entry.side === 'doer' &&
+            failedListIn(delivery.record.inputData).some((entry) => entry.source === 'verifier'),
+        );
   const latest = new Map<string, CarryCandidate | null>();
+  let outstanding: FailedEntry[] = [];
   for (const delivery of run.slice(cutoff + 1)) {
-    if (delivery.entry.side !== 'reviewer') continue;
+    if (delivery.entry.side !== 'reviewer') {
+      outstanding = outstandingFindings(outstanding, failedListIn(delivery.record.inputData), []);
+      continue;
+    }
     if (delivery.record.activityType !== input.activityType) continue;
     // Its stamped rows and the digests it attested, through the reader: a record in the delivery
     // layout keeps them under `attestations` (plan-review-on-the-shared-doer-reviewer-base 2.6),
     // one from before at the top level.
     const verdict = readReviewerVerdict(delivery.record.outputData ?? {});
+    outstanding = outstandingFindings(outstanding, verdict.failedList ?? [], [
+      { reviewer: input.activityType, rows: closedRowsIn(verdict.read.payloads.verdictFirst) },
+    ]);
     const made: TickMade = {
       recordId: delivery.record.id,
       round: cycleOf(delivery.record.inputData) ?? 0,
@@ -289,6 +303,9 @@ export function carryCandidatesOf(input: CarryInput): CarryCandidate[] {
       );
     }
   }
+  for (const finding of outstanding)
+    if (finding.source === 'reviewer' && finding.reviewer === input.activityType)
+      latest.delete(keyOf(finding.producer, finding.obligationId));
   return [...latest.values()].filter((entry): entry is CarryCandidate => entry !== null);
 }
 

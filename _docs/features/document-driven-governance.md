@@ -669,9 +669,26 @@ and the reviewers still attest.
   of a removed setting is reported by the settings readiness check (`no setting declares this
   key`) until it is reset.
 
+### Blocking relevance and individual findings
+
+The obligation is the compliance unit. The finding is the repair unit. In a versioned gate
+every blocker identifies the disputed producer and obligation, the supported path, concrete
+failure, impact, evidence and acceptance condition. A true claim is not necessarily relevant:
+cite an unmet requirement, a violated applicable obligation, or a demonstrated regression
+against the phase base. For a repair regression also compare with the previously reviewed
+delivery. Explain a missed original defect separately. A changed file or a possible exception
+alone does not establish impact. Unrelated existing concerns go to follow-up. Mandatory
+safety obligations still apply even on rare paths. Independent verification is unchanged.
+
+Separate findings can share a target and one finding can span files. Each reaches the doer
+under the original review record and local ID. A reviewer decides each fix or dispute;
+a continuing problem links to that origin. Check failures cannot clear findings. Unchanged,
+unaffected confirmations can carry under failed-only recheck; full recheck still covers all
+owed work. See [gate history and response rules](../mvp_design_workflow_engine.md#66-levels--the-doerreviewer-framework).
+
 ### A revise — answers carried, judgements kept
 
-After a rejected round the doer's next run is a revise: a new session that fixes the round's
+After a rejected round the doer's next run is a revise: a new session that answers the round's
 failed list on top of its previous accepted delivery, submitting edits that the server merges onto
 that base (`_plans/obligation-list-review-and-scoped-revision.md`, Phase 3; the envelope, the
 merge and the scope rule are [mvp_design_workflow_engine.md

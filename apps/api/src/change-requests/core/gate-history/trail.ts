@@ -28,6 +28,7 @@ export type TrailRole = 'producer' | 'reviewer' | 'refuter';
 
 // One retained file of a delivered step folder.
 export interface StepFolderFile {
+  record?: { id: string; activityType: string; inputData?: unknown; outputData: unknown };
   name: string;
   content: string;
   // Unix seconds of the durable delivery completion; null when unavailable.
@@ -52,6 +53,7 @@ export type TrailResult =
   | { kind: 'refused'; content: string };
 
 export interface TrailEntry {
+  record?: StepFolderFile['record'];
   role: TrailRole;
   activityType: string;
   result: TrailResult;
@@ -181,12 +183,19 @@ function entryOf(
     at: number | null;
     sha: string | null;
     rank: number;
+    record?: StepFolderFile['record'];
   }[] = [];
   for (const file of files) {
     const result = resultOf(file);
     if (result === null) continue;
     const rank = result.kind === 'json' || result.kind === 'md' ? 0 : 1;
-    candidates.push({ result, at: file.committedAt, sha: file.commitSha ?? null, rank });
+    candidates.push({
+      record: file.record,
+      result,
+      at: file.committedAt,
+      sha: file.commitSha ?? null,
+      rank,
+    });
   }
   const best = candidates.toSorted((a, b) => atOf(b) - atOf(a) || a.rank - b.rank)[0];
   if (best === undefined) return null;
@@ -194,6 +203,7 @@ function entryOf(
     role,
     activityType,
     result: best.result,
+    ...(best.record && { record: best.record }),
     deliveredAt: best.at,
     deliveredSha: best.sha,
   };

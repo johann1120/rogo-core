@@ -9,7 +9,12 @@
 // not `verdict` / `ask_answer`, which are the ticket's and the ask's subjects — and drops Override
 // and Resume while the park is its own merge conflict (the merge tool is the way out).
 
-import type { ActionConsequence, CrStatePark, StopPointExplanation } from '@rogo/api-schemas';
+import {
+  type ActionConsequence,
+  type CrStatePark,
+  crFindingDecisionSchema,
+  type StopPointExplanation,
+} from '@rogo/api-schemas';
 import { z } from 'zod';
 
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
@@ -23,6 +28,7 @@ export const PARK_KINDS = [
   'resume',
   'override',
   'grant_rounds',
+  'decide_finding',
   'carry_on',
   'redo',
   'stop_release',
@@ -80,6 +86,8 @@ export function parksOnItsConflict(park: CrStatePark): boolean {
 export function parkPolicy(state: ParkState): ParkKind[] {
   const { park } = state;
   return park.allowedInputs.filter(isKind).filter((kind) => {
+    if (kind === 'decide_finding')
+      return park.kind === 'gate_blocked' && park.finding !== undefined;
     if (parksOnItsConflict(park) && (kind === 'override' || kind === 'resume')) return false;
     // A closer's acceptance needs its readable record (`assertCloserSnapshot`).
     if (kind === 'override' && park.kind === 'closer' && state.gate?.closer !== true) return false;
@@ -110,6 +118,28 @@ function resumeMeaning(state: ParkState): string {
 }
 
 export const PARK_CATALOG: ActionCatalog<ParkState> = {
+  decide_finding: command<ParkState>({
+    label: () => 'Decide this finding',
+    personOnly: true,
+    meaning: ({ park }) => {
+      const issue = park.finding;
+      return issue === undefined
+        ? 'Resolve only this finding.'
+        : `${issue.obligationId}: ${issue.problem} Required: ${issue.toHold} Doer (${issue.status}): ${issue.response} Reviewer: ${issue.reviewerReason}`;
+    },
+    args: {
+      form: 'decide_finding',
+      schema: crFindingDecisionSchema
+        .omit({ findingId: true })
+        .extend({ origin: crFindingDecisionSchema.shape.findingId }),
+      initial: ({ park }) => ({
+        origin: park.finding?.findingId,
+        deliveryRecordId: park.finding?.deliveryRecordId,
+        decision: 'require_fix',
+        reason: '',
+      }),
+    },
+  }),
   resume: command<ParkState>({
     label: resumeLabel,
     meaning: resumeMeaning,

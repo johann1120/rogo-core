@@ -1,3 +1,4 @@
+import type { CrProgressGate, CrProgressPark } from '@rogo/api-schemas';
 // Where an interrupted review gate stopped (_plans/mvp-rework/01-session-resume.md, Decision 7,
 // "Gates"). A gate whose reviewer or revising producer was interrupted (a worker shutdown, a lost
 // heartbeat) parks; Resume used to re-run the gate from cycle 1, which re-asks every reviewer and
@@ -11,6 +12,7 @@
 // override clears it, so no later run of the gate can read a stale one.
 
 import type { CrEvidenceRef } from '@rogo/api-schemas';
+import type { VerificationRefresh } from '../../../core/domain/completion-action-routing.js';
 import type {
   StepExecutionResult,
   StepFailure,
@@ -57,6 +59,10 @@ export interface PanelMembersRun {
 
 // The gate's memory across its rounds — the locals the next round reads.
 export interface GateMemory {
+  findingProtocol?: 2;
+  pendingFindings?: NonNullable<CrProgressPark['finding']>[];
+  findingAnswers?: NonNullable<CrProgressGate['findingDecision']>[];
+  verificationRefresh?: VerificationRefresh;
   accumulated: string[];
   recordIds: string[];
   // What the last round that failed failed on — the producer's revise turn is handed it.

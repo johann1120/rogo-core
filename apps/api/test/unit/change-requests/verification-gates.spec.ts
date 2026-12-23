@@ -1,8 +1,9 @@
+import { readCompletionSourceReceipt } from '@rogo/api-schemas';
 import { afterEach, describe, expect, it } from 'vitest';
-
 import type { AgentContext } from '../../../src/agent-execution/core/domain/agent.js';
 import { completionBindingOf } from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
 import { CHECK_FINGERPRINT_EXCLUSION } from '../../../src/change-requests/core/domain/check-fingerprint.js';
+import { verificationRefreshOf } from '../../../src/change-requests/core/domain/completion-action-routing.js';
 import {
   resolveVerificationCommands,
   resolveVerificationPolicy,
@@ -179,6 +180,111 @@ describe('quick phase gates and normal final gate', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1]?.gate).toBeUndefined();
     expect(calls[1]?.requiredScripts).toHaveLength(1);
+  });
+
+  it('rejects unstable passes and refreshes only the same delivery without using the cache', async () => {
+    let workspace = 'first';
+    let calls = 0;
+    const store = new InMemoryKeptChecksStore();
+    registerKeptChecksStore(store);
+    registerRepositoryService({ findById: () => Promise.resolve({ settings }) } as never);
+    registerGitService({ snapshotWorkingTree: () => Promise.resolve('tree') } as never);
+    const runner: IVerificationRunner = {
+      verify: () => {
+        calls++;
+        if (workspace === 'first') workspace = 'second';
+        return Promise.resolve({
+          packageManager: 'pnpm',
+          checks: [
+            {
+              name: 'quick',
+              command: 'pnpm run check:quick',
+              ok: true,
+              exitCode: 0,
+              outputTail: '',
+            },
+          ],
+        });
+      },
+      fingerprintInputs: () =>
+        Promise.resolve({
+          packageManager: 'pnpm',
+          quickCommands: ['pnpm run check:quick'],
+          install: false,
+          env: 'env',
+          declared: '',
+          worktree: workspace,
+        }),
+    };
+    registerVerificationRunner(runner);
+    const unstable = await verifyHandler(
+      {
+        ...context,
+        activityType: 'local_verification',
+        completionInput: { level: 'developer', aggregate: false },
+      },
+      runner,
+    );
+    const receipt = readCompletionSourceReceipt(unstable.outputData, 'verification');
+    expect(receipt).toMatchObject({
+      outcome: 'saved',
+      assessment: {
+        eligible: false,
+        evidence: [
+          {
+            state: 'unavailable',
+            verificationDrift: { kind: 'environment', fields: ['worktree'] },
+          },
+        ],
+      },
+    });
+    const refresh = verificationRefreshOf(
+      {
+        activityRecordId: context.activityRecordId,
+        outputData: unstable.outputData ? { ...unstable.outputData } : null,
+      },
+      [],
+      null,
+    );
+    expect(refresh).toMatchObject({ tree: 'tree', declared: '', drift: { kind: 'environment' } });
+    expect(unstable.status).toBe('blocked');
+    expect(unstable.outputData).toMatchObject({
+      verificationDrift: { kind: 'environment', fields: ['worktree'] },
+    });
+    expect(store.kept.size).toBe(0);
+    expect((await verifyHandler(context, runner)).status).toBe('success');
+    expect(store.kept.size).toBe(1);
+    expect((await verifyHandler(context, runner)).outputData).toHaveProperty('reused');
+    expect(calls).toBe(2);
+    const fresh = (tree: string, deliveryRecordId: string | null = null) =>
+      verifyHandler(
+        {
+          ...context,
+          stepParameters: {
+            forceFreshVerification: true,
+            verificationRefresh: { ...refresh, tree, declared: '', deliveryRecordId },
+          },
+        },
+        runner,
+      );
+    expect((await fresh('other')).status).toBe('blocked');
+    expect((await fresh('tree', 'unrelated')).status).toBe('blocked');
+    expect(calls).toBe(2);
+    expect((await fresh('tree')).status).toBe('success');
+    expect(calls).toBe(3);
+    workspace = 'third';
+    const relocated = await verifyHandler(context, runner);
+    expect(relocated.status).toBe('success');
+    expect(relocated.outputData).not.toHaveProperty('verificationDrift');
+    expect(relocated.outputData).not.toHaveProperty('reused');
+    expect(calls).toBe(4);
+    workspace = 'first';
+    const developer = await completionWorkspaceFor(context).verification(60_000);
+    expect(developer.verificationDrift).toMatchObject({
+      kind: 'environment',
+      fields: ['worktree'],
+    });
+    expect(calls).toBe(5);
   });
 
   it('revalidates each receipt against its selected gate without running commands', async () => {

@@ -17,6 +17,7 @@ import {
 import {
   closedRowsIn,
   owedClosedRowsOf,
+  owedRowFor,
 } from '../../../../src/change-requests/core/review-protocol/closed-rows.js';
 import { concernKey } from '../../../../src/change-requests/core/review-protocol/concern-key.js';
 import { renderCycleBrief } from '../../../../src/change-requests/core/review-protocol/cycle-brief.js';
@@ -25,6 +26,7 @@ import type {
   ReviewerRef,
 } from '../../../../src/change-requests/core/review-protocol/deliveries.js';
 import type { FailedEntry } from '../../../../src/change-requests/core/review-protocol/failed-list.js';
+import { findingOrigin } from '../../../../src/change-requests/core/review-protocol/finding-projection.js';
 import { protocolRunState } from '../../../../src/change-requests/core/review-protocol/history.js';
 import {
   protocolGateFindings,
@@ -252,6 +254,36 @@ describe('the checkpoint brief (5.5)', () => {
     expect(owedClosedRowsOf(deliveries, RUN, 1)).toBeNull();
     const brief = renderCycleBrief({ side: 'reviewer', run: RUN, round: 1, deliveries });
     expect(brief?.checkpointBrief).toBeUndefined();
+  });
+
+  it('keeps sibling origins through a check-only delivery and binds them to the original review', () => {
+    const siblings = ['c:1', 'c:2'].map((findingId) => ({
+      ...entry(REVIEWER, 'check.side-effects#1', 'narrative side-effects'),
+      findingId,
+      origin: findingOrigin('rv-1', findingId),
+    }));
+    const deliveries = [
+      ...gate().slice(0, 2),
+      revise('dd-2', detail({}), siblings),
+      revise('dd-3', detail({}), []),
+    ];
+    const brief = renderCheckpointBrief({ deliveries, run: RUN, round: 4, findingProtocol: 2 });
+    expect(brief?.text).toContain('does not replace a full recheck');
+    for (const item of siblings) expect(brief?.text).toContain(item.origin.id);
+    const rows = owedClosedRowsOf(deliveries, RUN, 4) ?? [];
+    expect(rows.map((row) => row.id)).toEqual(siblings.map((item) => item.origin.id));
+    expect(owedRowFor(decodeURIComponent(must(rows.at(0)).id), rows)).toBeUndefined();
+    const next = owedClosedRowsOf(
+      [...deliveries, review('rv-2', REVIEWER, []), revise('dd-4', detail({}), siblings.slice(1))],
+      RUN,
+      5,
+    );
+    expect(next).toEqual([
+      expect.objectContaining({
+        id: must(siblings.at(1)).origin.id,
+        raisedBy: { recordId: 'rv-1', round: 1 },
+      }),
+    ]);
   });
 
   it('a delivery handed no failed list (a redo) lapses the rows before it', () => {

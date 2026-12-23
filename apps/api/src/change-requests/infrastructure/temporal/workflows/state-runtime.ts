@@ -23,6 +23,7 @@ import type { StepExecutionResult, WorkflowStepRow } from '../../../core/domain/
 import type { CrInputReceipt as StateInputReceipt } from '../../../core/ports/CrControlInputs.port.js';
 import { recordCorrectionDelivery } from '../../../core/state/design-correction-progress.js';
 import { assertCrState, clearFor, mutateCrState } from '../../../core/state/index.js';
+import type { GateRecords } from '../../../core/state/progress-records.js';
 import { createCheckpoint, workflowClone } from './checkpoint.js';
 import { advanceRounds, implementationStepId, roundPathOfStepKey, seedRun } from './run-rounds.js';
 import { boundedText, workflowLog } from './workflow-log.js';
@@ -39,10 +40,7 @@ export interface CrProgressSlice {
 // A gate's attempts as the workflow holds them within a run (8.4): every attempt of its current
 // entry and its producer's accepted revises. Never progress: a new run reads them from the attempts'
 // placement (`readCrProgressFn`), and the run keeps them in memory from there.
-export interface GateRecords {
-  recordIds: string[];
-  reviseRecordIds: string[];
-}
+export type { GateRecords } from '../../../core/state/progress-records.js';
 
 // A new run's first read: its progress, and each gate's records read by placement.
 export interface CrProgressStart extends CrProgressSlice {
@@ -88,6 +86,7 @@ export interface EvidenceActivities {
     correlationId: string;
   }): Promise<{ key: string; activityRecordId: string; outputData: StepOutputProjection | null }[]>;
   loadCrInputFn(input: {
+    findingInput?: Extract<CrStateInput, { kind: 'decide_finding' }>;
     changeRequestId: string;
     inputId: string;
     source: CrEvidenceRef;
@@ -311,11 +310,22 @@ export class StateRuntime {
     this.version = slice.version;
     this.stored = slice.progress?.state ?? null;
     this.projectedAt = slice.progress?.updatedAt ?? null;
-    for (const [key, records] of Object.entries(slice.gates))
-      this.gateRecords.set(key, {
-        recordIds: [...records.recordIds],
-        reviseRecordIds: [...records.reviseRecordIds],
+    for (const [key, records] of Object.entries(slice.gates)) {
+      const revision = records.acceptedRevise;
+      if (revision === undefined || !this.exactRevision()) {
+        this.setGateRecords(key, {
+          recordIds: records.recordIds,
+          reviseRecordIds: records.reviseRecordIds,
+        });
+        continue;
+      }
+      const index = records.reviseRecordIds.indexOf(revision.recordId);
+      if (index === -1) throw new Error(`missing accepted revision for ${key}`);
+      this.setGateRecords(key, {
+        ...records,
+        reviseRecordIds: records.reviseRecordIds.slice(0, index + 1),
       });
+    }
     if (this.input.continues === true) {
       if (this.stored === null) throw new Error('a continued run found no stored progress');
       this.state = continuedState(this.input, this.stored);
@@ -422,6 +432,7 @@ export class StateRuntime {
     const held =
       entryOf(this.state.gates, key) === undefined ? undefined : this.gateRecords.get(key);
     return {
+      ...held,
       recordIds: [...(held?.recordIds ?? [])],
       reviseRecordIds: [...(held?.reviseRecordIds ?? [])],
     };
@@ -429,6 +440,7 @@ export class StateRuntime {
 
   setGateRecords(key: string, records: GateRecords): void {
     this.gateRecords.set(key, {
+      ...records,
       recordIds: [...records.recordIds],
       reviseRecordIds: [...records.reviseRecordIds],
     });
@@ -508,15 +520,21 @@ export class StateRuntime {
     return workflowClone(payload);
   }
 
-  // The rounds a step's accepted attempt may sit in (8.4): its own round path at its latest round,
-  // and every gate of its frame that it produces for, at the gate's latest round — an in-gate
-  // revise is placed in the gate's round. None for a progress from before run history.
-  private placesOf(key: CrStepKey): { stepKey: string; round: number }[] {
+  private exactRevision(): boolean {
+    return !wf.inWorkflowContext() || wf.patched('accepted-revise-placement-v1');
+  }
+
+  private placesOf(
+    key: CrStepKey,
+    accepted: string,
+  ): Pick<StepOutputQuery, 'places' | 'generation'> {
     const rounds = this.state.rounds;
-    if (rounds === undefined) return [];
+    if (rounds === undefined) return { places: [] };
     const step = entryOf(this.state.steps, key);
     const prefix = key.slice(0, key.indexOf('/') + 1);
-    const rows = [...this.input.definition.steps, ...this.input.phaseDefinition.steps];
+    const rows = key.startsWith('cr/')
+      ? this.input.definition.steps
+      : this.input.phaseDefinition.steps;
     const keys = [
       key,
       ...Object.keys(this.state.steps).filter((candidate) => {
@@ -525,11 +543,27 @@ export class StateRuntime {
         return row?.kind === 'gate_cycle' && row.config.producerActivityType === step?.activityType;
       }),
     ];
-    return keys.flatMap((candidate) => {
+    const places = keys.flatMap((candidate) => {
       const path = roundPathOfStepKey(this.state, candidate, this.implStepId);
       const round = path === null ? undefined : entryOf(rounds, path);
       return path === null || round === undefined ? [] : [{ stepKey: path, round }];
     });
+    const gates = keys
+      .slice(1)
+      .filter((candidate) => entryOf(this.state.gates, candidate) !== undefined);
+    if (gates.length === 0 || !this.exactRevision()) return { places };
+    for (const gateKey of gates) {
+      const revision = this.gateRecordsOf(gateKey).acceptedRevise;
+      if (revision?.producerKey !== key || revision.recordId !== accepted) continue;
+      const path = roundPathOfStepKey(this.state, gateKey, this.implStepId);
+      if (path === null || (entryOf(rounds, path) ?? 0) < revision.round)
+        throw new Error(`accepted revision has no matching gate round: ${key}`);
+      return {
+        places: [{ stepKey: path, round: revision.round }],
+        generation: this.state.generation,
+      };
+    }
+    return { places, generation: this.state.generation };
   }
 
   // Every finished step's output a new run reads (8.4): a step with a saved result from its
@@ -550,7 +584,7 @@ export class StateRuntime {
       }
       const accepted = step.deliveryRecordRef?.id;
       if (accepted !== undefined)
-        queries.push({ key, run, acceptedRecordId: accepted, places: this.placesOf(key) });
+        queries.push({ key, run, acceptedRecordId: accepted, ...this.placesOf(key, accepted) });
     }
     if (queries.length === 0) return;
     await this.checkpoint();
@@ -785,8 +819,13 @@ export class StateRuntime {
   async releasePark(input: CrStateInput): Promise<void> {
     const payload = input.kind === 'resume' ? await this.inputPayload(input) : null;
     const park = this.state.park;
-    let kind: 'resume' | 'grant_rounds' | 'override' = 'resume';
-    if (input.kind === 'grant_rounds' || input.kind === 'override') kind = input.kind;
+    let kind: 'resume' | 'grant_rounds' | 'override' | 'decide_finding' = 'resume';
+    if (
+      input.kind === 'grant_rounds' ||
+      input.kind === 'override' ||
+      input.kind === 'decide_finding'
+    )
+      kind = input.kind;
     this.noteCheckpoint('park.released');
     workflowLog('info', 'cr.park.released', {
       changeRequestId: this.state.crId,
@@ -883,6 +922,7 @@ export class StateRuntime {
   async inputDelivery(input: CrStateInput): ReturnType<EvidenceActivities['loadCrInputFn']> {
     await this.checkpoint();
     return this.activities.loadCrInputFn({
+      ...(input.kind === 'decide_finding' && { findingInput: input }),
       changeRequestId: this.state.crId,
       inputId: input.id,
       source: input.source,

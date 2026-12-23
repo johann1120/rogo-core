@@ -115,6 +115,8 @@ export async function approval(view: AccessView, id: unknown, read: boolean) {
   const targets = new Targets();
   targets.add(kinds.get(row.subject.kind), row.subject.id);
   targets.collect(row.args);
+  if (row.tool === 'act' && row.args['kind'] === 'decide_finding')
+    return targets.check(view, read ? 'work.view' : 'cr.approve');
   const permission =
     typeof rule === 'string'
       ? rule
@@ -139,6 +141,11 @@ export async function action(view: AccessView, input: Record<string, unknown>, r
     (await getSubjectCustomers().fact('intake.kind', id)) !== 'epic'
   )
     permission = 'cr.process';
-  if (type === 'ticket' || input['kind'] === 'override_review') permission = 'cr.approve';
+  if (
+    type === 'ticket' ||
+    input['kind'] === 'override_review' ||
+    input['kind'] === 'decide_finding'
+  )
+    permission = 'cr.approve';
   return targets.check(view, read ? 'work.view' : permission);
 }

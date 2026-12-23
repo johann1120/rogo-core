@@ -275,6 +275,17 @@ own pending request (§6.6). A person's editor asks first; it is not a read.
 | `start_ready_draft` | Starts a draft whose turn has come, as the Dispatcher would: fresh admission and overlap checks, the hourly cap, attributed to the caller | `DispatchService.startOne` (the policy reads `startCheck`) | the Dispatcher admits it and `dispatcher.acts` is on for the customer |
 | `skip_step` | Drops one step of the accepted plan (`planPhaseId`, `stepId`, with the `reason` shown where the step is), whatever state it is in: the phase no longer owes it, a running developer of that phase is told, a park on that phase's review gate or closer runs again without it. Nothing is redone. Refused for a step done, a phase closed, a step skipped already or one the plan does not have | `skipStep` (`features/skip-step.ts`) → `recordSkip` (`core/pipeline/owed-steps/`), `noteToRun`, the park's resume | always: a skip is recorded and audited, redoes nothing and changes nothing delivered |
 
+For a disputed finding or a dependency, read `next_actions` with subject
+`{ type: "park", id: changeRequestId }`. The `decide_finding` offer describes the obligation,
+acceptance condition, doer's response and reviewer's position. Send its versioned subject through
+`act` (the page uses `POST /api/next-actions/act`), kind `decide_finding`, and args
+`{ origin, deliveryRecordId, decision, reason }`. Copy the two IDs from the offer. Use
+`require_fix` with the missing condition or the answer that unblocks the work, or
+`accept_dispute` with counterevidence for a disputed finding. A person with `cr.approve`
+must authorize it. The stored input and `cr.control_requested` bind that answer to the
+generation, park, origin and delivery. A stale answer is refused; a repeated execution applies
+once. This never overrides the gate, closes siblings, waives checks or grants more rounds.
+
 The failure class is written by the activity executor at each failure point into
 `activity_records.failure_class` (`{kind, source, detail}`, `core/domain/failure-class.ts`).
 Provider errors in a failover or unavailable class, transient git pushes and similar failures are

@@ -21,12 +21,82 @@
 
 import { commandKey } from '../../../shared/core/domain/command-key.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
-import type { VerificationCheck, VerificationResult } from '../ports/VerificationRunner.port.js';
+import type {
+  VerificationCheck,
+  VerificationDrift,
+  VerificationResult,
+} from '../ports/VerificationRunner.port.js';
 import { verificationPathExclusions } from './worktree-path-policy.js';
 
 export type { VerificationFingerprintParts as CheckFingerprintParts } from '../ports/VerificationRunner.port.js';
 
 import type { VerificationFingerprintParts as CheckFingerprintParts } from '../ports/VerificationRunner.port.js';
+
+export type { VerificationDrift } from '../ports/VerificationRunner.port.js';
+
+const categories = {
+  tree: 'content',
+  declared: 'content',
+  worktree: 'environment',
+  env: 'environment',
+  node: 'environment',
+  platform: 'environment',
+  quickCommands: 'policy',
+  packageManager: 'policy',
+  install: 'policy',
+  settings: 'policy',
+} as const satisfies Record<keyof CheckFingerprintParts, VerificationDrift['kind']>;
+
+export function fingerprintDigests(parts: CheckFingerprintParts): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(parts).map(([field, value]) => [field, sha256(canonical(value))]),
+  );
+}
+
+interface ComparisonInput {
+  key: string;
+  digests?: Record<string, string>;
+}
+
+export function compareVerificationInputs(
+  before: ComparisonInput,
+  after: ComparisonInput | null,
+): VerificationDrift | undefined {
+  if (before.key && before.key === after?.key) return undefined;
+  const unknown: VerificationDrift = {
+    kind: 'unknown',
+    fields: [],
+    before: before.key,
+    after: after?.key ?? null,
+  };
+  const left = new Map(Object.entries(before.digests ?? {}));
+  const right = new Map(Object.entries(after?.digests ?? {}));
+  const entries = Object.entries(categories);
+  if (left.size !== entries.length || right.size !== entries.length) return unknown;
+  const fields: string[] = [];
+  const kinds = new Set<VerificationDrift['kind']>();
+  for (const [field, kind] of entries) {
+    const oldValue = left.get(field);
+    const newValue = right.get(field);
+    if (!oldValue || !newValue) return unknown;
+    if (oldValue !== newValue) {
+      fields.push(field);
+      kinds.add(kind);
+    }
+  }
+  if (fields.length === 0) return unknown;
+  if (kinds.has('content')) return { ...unknown, fields, kind: 'content' };
+  const kind = kinds.has('policy') ? 'policy' : 'environment';
+  return { ...unknown, fields, kind };
+}
+
+export function describeDrift(drift: VerificationDrift): string {
+  if (drift.kind === 'unknown')
+    return drift.after === null
+      ? 'The current verification inputs could not be read'
+      : 'Verification inputs differ, but the changed fields are unknown';
+  return `Verification inputs changed: ${drift.fields.join(', ')}`;
+}
 
 export const CHECK_FINGERPRINT_EXCLUSION = 'delivery-artifacts@2';
 
@@ -104,7 +174,8 @@ export function keptChecksOf(input: {
   seconds: number;
 }): KeptChecks | null {
   const { result } = input;
-  if (result.skipped !== undefined || result.packageManager === null) return null;
+  if (result.verificationDrift || result.skipped !== undefined || result.packageManager === null)
+    return null;
   const install = result.checks.find((check) => check.name === 'install');
   if (install !== undefined && !passedRun(install)) return null;
   const checks: KeptCheck[] = [];

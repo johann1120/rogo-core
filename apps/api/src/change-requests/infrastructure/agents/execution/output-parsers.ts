@@ -4,6 +4,7 @@
 // activityType string (P7-D3). Kept free of I/O so they unit-test trivially.
 
 import {
+  crFindingDecisionSchema,
   functionalAreaCheckSchema,
   renderSavedCompletion,
   scopeVerdictSchema,
@@ -393,6 +394,22 @@ function failedListSections(context: AgentContext): PromptSection[] {
 
 // Zero or one section (obligation-list-review-and-scoped-revision 3.1): a doer's previous work on
 // a revise — what it fixes on top of, and how it submits the edits.
+function findingAnswerSections(context: AgentContext): PromptSection[] {
+  const answers = crFindingDecisionSchema
+    .array()
+    .safeParse(context.stepParameters['findingAnswers']).data;
+  if (!answers?.length) return [];
+  return [
+    {
+      name: 'finding_answers',
+      text: [
+        '## Decisions on individual findings (not gate approval)',
+        ...answers.map((answer) => JSON.stringify(answer)),
+      ].join('\n'),
+    },
+  ];
+}
+
 function reviseBriefSections(context: AgentContext): PromptSection[] {
   return context.reviseBrief === undefined
     ? []
@@ -642,6 +659,7 @@ export function userMessageSections(context: AgentContext): PromptSection[] {
   sections.push(
     ...submitIdsSections(context),
     ...redoInstructionsSections(context),
+    ...findingAnswerSections(context),
     ...cycleBriefSections(context),
     ...settledUpstreamSections(context),
     // What the last round failed on, before the comments it came with — and on a revise, the
@@ -687,6 +705,11 @@ function settledUpstreamSections(context: AgentContext): PromptSection[] {
 const COMMENT_CYCLE = /^\[cycle (\d{1,6})\]/;
 
 function currentReviewComments(context: AgentContext): string[] {
+  if (
+    context.stepParameters['findingProtocol'] === 2 &&
+    (context.failedList?.length || context.cycleBrief?.checkpoint !== undefined)
+  )
+    return [];
   const from = context.reviewCommentsFromCycle;
   const current =
     from === undefined || from === null

@@ -2,11 +2,14 @@ import type { CrStateInput } from '@rogo/api-schemas';
 import { describe, expect, it, vi } from 'vitest';
 import type { CrWorkflowInput } from '../../../src/change-requests/core/domain/inputs.js';
 import type { WorkflowStepRow } from '../../../src/change-requests/core/domain/workflow.js';
+import { findingOrigin } from '../../../src/change-requests/core/review-protocol/finding-projection.js';
 import { acceptInput, clearFor } from '../../../src/change-requests/core/state/index.js';
+import { startStep, stepEntry } from '../../../src/change-requests/core/state/status.js';
 import type {
   GateCursor,
   RawExecuteResult,
 } from '../../../src/change-requests/infrastructure/temporal/workflows/gate-cursor.js';
+import { parkAttribution } from '../../../src/change-requests/infrastructure/temporal/workflows/shared-steps.js';
 import {
   activityState,
   gateState,
@@ -19,7 +22,7 @@ import {
 import { runGateWithAccounting as runGateCycle } from '../../_helpers/gate-accounting.js';
 import { continuedRuntime, memoryProgress } from '../../_helpers/memory-progress.js';
 
-function fixture(maxCycles = 3) {
+function fixture(maxCycles = 3, versioned = false) {
   const gate: Extract<WorkflowStepRow, { kind: 'gate_cycle' }> = {
     id: 'gate',
     stepIndex: 2,
@@ -28,7 +31,8 @@ function fixture(maxCycles = 3) {
     activityType: null,
     config: {
       producerActivityType: 'producer',
-      validatorActivityTypes: ['reviewer'],
+      validatorActivityTypes: versioned ? ['local_verification', 'reviewer'] : ['reviewer'],
+      ...(versioned && { levelId: 'developer', maxCheckFailures: 1 }),
       maxCycles,
       approvalPolicy: 'all',
       onBlock: 'notify_human',
@@ -102,14 +106,18 @@ function fixture(maxCycles = 3) {
   };
   const run = (runtime: StateRuntime, exec: Parameters<typeof runGateCycle>[2]) =>
     runGateCycle(
-      activityState(runtime, gate),
+      { ...activityState(runtime, gate), findingProtocol: () => true },
       gate,
       exec,
       () => Promise.resolve(),
       human,
       () => true,
     );
-  const release = (kind: 'resume' | 'grant_rounds') => {
+  const release = (
+    kind: 'resume' | 'grant_rounds',
+    rounds = 1,
+    budget: 'review' | 'checks' = 'review',
+  ) => {
     runtime.change((state) => {
       state.park = {
         id: 'park',
@@ -121,7 +129,7 @@ function fixture(maxCycles = 3) {
         since: '2026-10-23T12:00:00.000Z',
         sourceRef: null,
         allowedInputs: kind === 'resume' ? ['resume'] : ['grant_rounds'],
-        ...(kind === 'grant_rounds' && { exhaustedBudget: 'review' }),
+        ...(kind === 'grant_rounds' && { exhaustedBudget: budget }),
       };
     });
     const base = {
@@ -132,14 +140,25 @@ function fixture(maxCycles = 3) {
       position: { stepKey: 'cr/gate', cycle: runtime.state.position.cycle, seq: runtime.state.seq },
     };
     const input: CrStateInput =
-      kind === 'resume' ? { ...base, kind } : { ...base, kind, budget: 'review', rounds: 1 };
+      kind === 'resume' ? { ...base, kind } : { ...base, kind, budget, rounds };
+    if (
+      runtime.state.steps['cr/gate']?.status === 'blocked' ||
+      runtime.state.steps['cr/gate']?.status === 'failed'
+    ) {
+      expect(stepEntry(runtime.state, 'cr/gate').restore).toBe(true);
+      expect(() => {
+        runtime.change((state) => {
+          startStep(state, 'cr/gate');
+        });
+      }).toThrow();
+    }
     runtime.state = clearFor(acceptInput(runtime.state, input).state, {
       kind,
       inputId: input.id,
     }).state;
     return continuedRuntime(runtime.input, activities, structuredClone(runtime.state));
   };
-  return { runtime, run, release };
+  return { runtime, run, release, gate };
 }
 function scripted(decision: string, failProducer = false) {
   return vi.fn<Parameters<typeof runGateCycle>[2]>().mockImplementation((call) => {
@@ -161,6 +180,95 @@ function scripted(decision: string, failProducer = false) {
 }
 
 describe('compact gate rehydration', () => {
+  it('finishes a legacy cursor with prior fixes without upgrading its declared level', async () => {
+    const f = fixture(2);
+    const exec = scripted('rejected');
+    expect((await f.run(f.runtime, exec)).status).toBe('blocked');
+    const owner = gateState(f.runtime, f.gate, 'cr/gate');
+    const cursor = await owner.read();
+    if (!cursor?.memory.revisedAgainst) throw new Error('missing prior revise');
+    cursor.memory.revisedAgainst.fixes = [
+      { part: 'a', entries: ['reviewer:producer:old'], reason: 'legacy fix' },
+    ];
+    await owner.write(cursor, 'exhausted');
+    f.gate.config.levelId = 'developer';
+    const restored = await f.release('grant_rounds');
+    expect(
+      (await gateState(restored, f.gate, 'cr/gate').read())?.memory.revisedAgainst?.fixes,
+    ).toEqual(cursor.memory.revisedAgainst.fixes);
+    expect((await f.run(restored, scripted('approved'))).status).toBe('success');
+    expect(restored.state.gates['cr/gate']?.findingProtocol).toBeUndefined();
+  });
+
+  it('pins finding protocol at entry, keeps siblings through check failure and closes only the answered one', async () => {
+    const f = fixture(5, true);
+    const entries = ['A', 'B'].map((findingId) => ({
+      source: 'reviewer' as const,
+      reviewer: 'reviewer',
+      producer: 'producer',
+      obligationId: 'same',
+      deliveryRecordId: 'opening',
+      ledgerDigest: 'ledger',
+      findingId,
+      reason: 'defect',
+      anchor: 'a:1',
+      toHold: findingId,
+      origin: findingOrigin('review-1', findingId),
+    }));
+    const hands: string[][] = [];
+    let checks = 0;
+    let reviews = 0;
+    const execute: Parameters<typeof runGateCycle>[2] = (call) => {
+      const reviewer = call.activityType === 'reviewer';
+      const check = call.activityType === 'local_verification';
+      if (check) checks++;
+      if (reviewer) reviews++;
+      if (!check && !reviewer)
+        hands.push(
+          (call.failedList ?? []).flatMap((entry) =>
+            entry.source === 'reviewer' ? [entry.findingId ?? ''] : [],
+          ),
+        );
+      const rejected = check ? checks === 2 : reviewer && reviews < 3;
+      const closedRows = entries
+        .filter((entry) => reviews === (entry.findingId === 'A' ? 2 : 3))
+        .map((entry) => ({ id: entry.origin.id, status: 'closed', evidence: ['a:2'] }));
+      return Promise.resolve({
+        activityRecordId: reviewer
+          ? `review-${String(reviews)}`
+          : call.activityType + String(call.cycle),
+        result: {
+          status: 'success',
+          artifacts: [],
+          outputData: {
+            shape: 'system_result',
+            summary: 'case',
+            decision: rejected ? 'rejected' : 'approved',
+            ...(reviewer && {
+              failedList: reviews === 1 ? entries : [],
+              structuredVerdict: { closedRows },
+            }),
+          },
+        },
+      });
+    };
+    expect((await f.run(f.runtime, execute)).status).toBe('blocked');
+    const restored = await f.release('grant_rounds', 1, 'checks');
+    const owner = gateState(restored, f.gate, 'cr/gate');
+    const cursor = await owner.read();
+    if (!cursor) throw new Error('missing cursor');
+    expect(cursor.memory.findingProtocol).toBe(2);
+    const mixed = structuredClone(cursor);
+    delete mixed.memory.findingProtocol;
+    await expect(owner.write(mixed)).rejects.toThrow('mixed finding protocol');
+    expect((await f.run(restored, execute)).status).toBe('success');
+    expect(hands).toEqual([['A', 'B'], ['A', 'B'], ['B']]);
+    expect(restored.state.gates['cr/gate']).toMatchObject({
+      findingProtocol: 2,
+      reviewRounds: 3,
+      checkFailures: 1,
+    });
+  });
   it("reads a step's saved result on a restarted run, by its step", async () => {
     const f = fixture();
     const ids = Array.from({ length: 20 }, (_, index) => `planner-${String(index)}`);
@@ -267,9 +375,48 @@ describe('compact gate rehydration', () => {
     expect((await store.read())?.decided.size).toBe(0);
   });
 
+  it.each([
+    'blocked',
+    'failed',
+  ] as const)('restores %s through running before a fresh dispatch', async (status) => {
+    const f = fixture(5);
+    const result = await f.run(f.runtime, scripted('rejected'));
+    expect(result.status).toBe('blocked');
+    const key = 'cr/gate';
+    f.runtime.change((state) => {
+      const step = state.steps['cr/gate'];
+      if (step === undefined) throw new Error('missing gate');
+      step.status = status;
+    });
+    const restored = await f.release('grant_rounds', 2);
+    expect(stepEntry(restored.state, key)).toEqual({
+      afterPark: true,
+      wait: false,
+      restore: false,
+    });
+    restored.change((state) => {
+      startStep(state, key);
+    });
+    expect(restored.state.steps['cr/gate']?.status).toBe('running');
+    expect(restored.state.gates['cr/gate']).toMatchObject({
+      roundAllowance: 7,
+      reviewRounds: 5,
+      at: 'revise',
+    });
+    const dispatch = scripted('approved');
+    await f.run(restored, dispatch);
+    expect(dispatch.mock.calls.map(([call]) => call.activityType)).toEqual([
+      'producer',
+      'reviewer',
+    ]);
+    expect(restored.state.gates['cr/gate']).toMatchObject({ roundAllowance: 7, reviewRounds: 6 });
+  });
+
   it('resumes a failed revise in cycle two without repeating the first review', async () => {
     const f = fixture();
-    expect((await f.run(f.runtime, scripted('rejected', true))).status).toBe('failed');
+    const failure = await f.run(f.runtime, scripted('rejected', true));
+    expect(failure.status).toBe('failed');
+    expect(parkAttribution(failure)).toEqual({ activityType: 'producer', recordIds: [] });
     expect(f.runtime.state.position.cycle).toBe(2);
     const resumed = await f.release('resume');
     const exec = scripted('approved');

@@ -26,7 +26,12 @@ import { errorMessage } from '@rogo/api-schemas/primitives';
 
 import { ToolCallRefusedError } from '../../../agent-execution/core/ports/session-tools.js';
 import { getLogger } from '../../../logger.js';
-import { type KeptChecks, reusedResultOf } from '../domain/check-fingerprint.js';
+import {
+  compareVerificationInputs,
+  describeDrift,
+  type KeptChecks,
+  reusedResultOf,
+} from '../domain/check-fingerprint.js';
 import { interpretVerification } from '../domain/verification-policy.js';
 import type {
   IVerificationRunner,
@@ -35,7 +40,7 @@ import type {
 } from '../ports/VerificationRunner.port.js';
 import type { BaseChecksAnswer, CheckEnvironment } from './check-environment.js';
 import { type CheckResults, checkResultsOf } from './check-failures.js';
-import type { TakenFingerprint } from './check-fingerprint.js';
+import { comparisonInput, type TakenFingerprint } from './check-fingerprint.js';
 import {
   type CheckRequest,
   type CheckRequestSources,
@@ -412,12 +417,15 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
       signal.throwIfAborted();
       const after = await deps.fingerprint(resolved.options);
       const fingerprint = { start: before?.key ?? null, end: after?.key ?? null };
-      if (before !== null && after !== null && before.key !== after.key)
+      const drift =
+        before &&
+        compareVerificationInputs(comparisonInput(before), after && comparisonInput(after));
+      if (drift)
         return {
           state: 'tree_changed',
-          result,
+          result: { ...result, verificationDrift: drift },
           fingerprint,
-          reason: 'the tree changed while the check ran: its result is reported, never reused',
+          reason: `${describeDrift(drift)}; result reported, never reused`,
         };
       const state = stateOf(result);
       const kept =

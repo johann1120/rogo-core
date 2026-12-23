@@ -554,6 +554,67 @@ describe("CrControlBar — the park's offers", () => {
     expect(screen.getByTestId('override-review-form').textContent).toContain('could not be read');
   });
 
+  it('shows both positions and sends one scoped decision, never a gate override', async () => {
+    const origin = 'finding:review:A';
+    const deliveryRecordId = 'delivery';
+    const projection = structuredClone(PARKED);
+    if (!projection.state.park) throw new Error('missing park');
+    projection.state.park.finding = {
+      findingId: origin,
+      deliveryRecordId,
+      obligationId: 'rule#1',
+      problem: 'Missing host coverage',
+      toHold: 'Exercise a host-only key',
+      status: 'disputed',
+      response: 'Already covered',
+      reviewerReason: 'Only the item is covered',
+    };
+    const fetchMock = offering([
+      {
+        ...REVISE,
+        kind: 'decide_finding',
+        label: 'Decide this finding',
+        args: { form: 'decide_finding', initial: { origin, deliveryRecordId } },
+      },
+      OVERRIDE,
+    ]);
+    render(
+      <CrControlBar
+        {...common}
+        status="blocked"
+        projection={projection}
+        parkedGateLabel="Design review"
+        onRedone={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Decide this finding' }));
+    expect(screen.getByText(/Doer .*Already covered/)).toBeTruthy();
+    expect(screen.getByText(/Reviewer: Only the item is covered/)).toBeTruthy();
+    const record = screen.getByRole('button', { name: 'Record decision' });
+    expect(record).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('Decision for this finding only'), {
+      target: { value: 'require_fix' },
+    });
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: '  Missing host case.  ' },
+    });
+    fireEvent.click(record);
+    await waitFor(() => {
+      expect(actsSent(fetchMock)).toEqual([
+        {
+          subject: SUBJECT,
+          kind: 'decide_finding',
+          args: {
+            origin,
+            deliveryRecordId,
+            decision: 'require_fix',
+            reason: 'Missing host case.',
+          },
+        },
+      ]);
+    });
+  });
+
   it('grants rounds through its form, with the gate’s budget', async () => {
     const fetchMock = offering([GRANT, OVERRIDE, REDO]);
     render(

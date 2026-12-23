@@ -54,6 +54,7 @@ export function concernKey(
  */
 export function concernKeyOfEntry(entry: FailedEntry, normalisedToHold?: string): string | null {
   if (entry.source !== 'reviewer') return null;
+  if (entry.origin !== undefined) return entry.origin.id;
   return concernKey(
     { producer: entry.producer, obligationId: entry.obligationId },
     entry.target ?? entry.file ?? null,
@@ -69,6 +70,7 @@ export function concernKeyOfEntry(entry: FailedEntry, normalisedToHold?: string)
  */
 export function concernIdOfEntry(entry: FailedEntry): string | null {
   if (entry.source !== 'reviewer') return null;
+  if (entry.origin !== undefined) return entry.origin.id;
   const toHold = normaliseToHold(entry.toHold);
   return concernKeyOfEntry(entry, toHold === '' ? undefined : toHold);
 }

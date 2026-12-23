@@ -19,6 +19,7 @@ import {
   type RoundVerdict,
 } from './failed-list.js';
 
+import { validFindingOrigin } from './finding-projection.js';
 import { DesignCorrectionRefusedError } from './refusal.js';
 
 export type { CorrectionDelivery } from '../domain/design-correction.js';
@@ -148,6 +149,24 @@ function refuse(reason: string): never {
   throw new DesignCorrectionRefusedError(reason);
 }
 
+export function correctionOriginsMatch(
+  failures: readonly FailedEntry[],
+  entries: readonly CorrectionEntry[],
+): boolean {
+  const seen = new Set<string>();
+  return failures.every((entry, index) => {
+    if (entry.source !== 'reviewer' || entry.origin === undefined) return true;
+    if (
+      !validFindingOrigin(entry) ||
+      entry.origin.recordId !== entries.at(index)?.sourceReviewRecordId ||
+      seen.has(entry.origin.id)
+    )
+      return false;
+    seen.add(entry.origin.id);
+    return true;
+  });
+}
+
 /**
  * Null means the gate's ordinary producer revision (or a gate that routes no correction); a design
  * finding without an exact target is refused. Version 2: the doer side is `producer`, naming its
@@ -186,6 +205,8 @@ export function planDesignCorrection(input: DesignCorrectionInput): DesignCorrec
     entry.source === 'reviewer' && upstream.has(entry.producer) ? [{ entry, index }] : [],
   );
   if (designEntries.length === 0) return null;
+  if (!correctionOriginsMatch(originalFailedList, entries))
+    refuse('correction finding has a duplicate or foreign review origin');
   const completion =
     input.completionReasons === true ? completionGateHandoffOf(originalFailedList) : null;
   if (completion !== null && !completion.mayUseDesignCorrection) return null;
@@ -309,15 +330,18 @@ function escapesToRoute(
 ): EscapedDesignEntry[] {
   const seen = new Set(
     rejected.flatMap((entry) =>
-      entry.source === 'reviewer' ? [`${entry.producer}\u0000${entry.obligationId}`] : [],
+      entry.source === 'reviewer'
+        ? [entry.origin?.id ?? `${entry.producer}\u0000${entry.obligationId}`]
+        : [],
     ),
   );
   return (input.escapes ?? []).flatMap((escaped) => {
     const { entry } = escaped;
     if (!upstream.has(entry.producer)) return [];
-    const key = `${entry.producer}\u0000${entry.obligationId}\u0000${entry.target ?? ''}`;
+    const key =
+      entry.origin?.id ?? `${entry.producer}\u0000${entry.obligationId}\u0000${entry.target ?? ''}`;
     const named = `${entry.producer}\u0000${entry.obligationId}`;
-    if (seen.has(key) || seen.has(named)) return [];
+    if (seen.has(key) || (entry.origin === undefined && seen.has(named))) return [];
     seen.add(key);
     const opening = resolveOpening(input.definition, entry.producer, before);
     const base = exactDelivery(input.deliveries, entry.producer, `cr/${opening.id}`);

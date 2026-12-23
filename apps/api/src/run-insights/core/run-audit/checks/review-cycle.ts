@@ -22,7 +22,7 @@
 // so round `n` is the gate's n-th review round, and "the revise before it" is every change from
 // the delivery the round before judged to the one this round judges.
 
-import { furtherLocatorsOf } from '@rogo/api-schemas';
+import { type FindingHistoryRow, furtherLocatorsOf, readDeliveryRunPart } from '@rogo/api-schemas';
 
 import type { AttemptView, RecordView } from '../../run-analysis/checks/record-view.js';
 import type { ReviewProtocolReads } from '../ports/ReviewProtocolReads.port.js';
@@ -200,6 +200,7 @@ export const FINDING_ORIGINS = ['repeat', 'fix_introduced', 'missed', 'unknown']
 export type FindingOrigin = (typeof FINDING_ORIGINS)[number];
 
 export interface RoundFinding {
+  history?: FindingHistoryRow;
   review: ActivityRun;
   finding: ReviewFinding;
   // Null in round 1: its findings are the gate's first, from no revise.
@@ -273,13 +274,60 @@ function originOf(
   return hit.length > 0 ? 'fix_introduced' : 'missed';
 }
 
+function projectedFindings(view: RecordView, reads: ReviewProtocolReads) {
+  const accepted = foldedRuns(view)
+    .filter((run) => allowed(run.last))
+    .toSorted(byDecision);
+  const rows = reads.findingHistoryOf(
+    accepted.map((run) => ({
+      id: run.activityRecordId,
+      activityType: run.activityType,
+      inputData: run.last.inputData,
+      outputData: run.last.outputData,
+    })),
+  );
+  const byRecord = new Map<string, FindingHistoryRow[]>();
+  for (const row of rows) byRecord.set(row.recordId, [...(byRecord.get(row.recordId) ?? []), row]);
+  return byRecord;
+}
+
+function explicitOrigin(row: FindingHistoryRow): FindingOrigin {
+  if (row.predecessor !== undefined) return 'repeat';
+  if (row.relevance?.missedOriginal !== undefined) return 'missed';
+  if (row.relevance?.sinceReview !== undefined) return 'fix_introduced';
+  return 'unknown';
+}
+
+function findingsIn(
+  round: ReviewRound,
+  history: ReadonlyMap<string, FindingHistoryRow[]>,
+): Omit<RoundFinding, 'origin'>[] {
+  return round.reviews.flatMap((review): Omit<RoundFinding, 'origin'>[] => {
+    if (readDeliveryRunPart(review.last.outputData).findingProtocol !== 2)
+      return blockingFindingsOf({ ...round, reviews: [review] });
+    return (history.get(review.activityRecordId) ?? []).map((row) => ({
+      review,
+      history: row,
+      finding: {
+        id: row.findingId,
+        weight: 'blocking',
+        blocking: true,
+        obligationId: row.obligationId,
+        text: row.problem,
+        file: row.files?.at(0) ?? null,
+      },
+    }));
+  });
+}
+
 /** The run's gates with every round's blocking findings, each round-≥2 one classified. */
 export function reviewCycleOf(view: RecordView, reads: ReviewProtocolReads): CycleGate[] {
+  const history = projectedFindings(view, reads);
   return reviewGatesOf(view).map((gate) => ({
     ...gate,
     rounds: gate.rounds.map((round, index): CycleRound => {
       const previous = index === 0 ? undefined : gate.rounds.at(index - 1);
-      const found = blockingFindingsOf(round);
+      const found = findingsIn(round, history);
       if (previous === undefined) {
         return { ...round, changed: [], findings: found.map((f) => ({ ...f, origin: null })) };
       }
@@ -290,7 +338,9 @@ export function reviewCycleOf(view: RecordView, reads: ReviewProtocolReads): Cyc
         changed,
         findings: found.map((f) => ({
           ...f,
-          origin: originOf(f, round, changed, disputedBefore, reads),
+          origin: f.history
+            ? explicitOrigin(f.history)
+            : originOf(f, round, changed, disputedBefore, reads),
         })),
       };
     }),

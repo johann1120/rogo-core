@@ -130,6 +130,12 @@ export function CheckpointDiffView({
           {shortRecordId(checkpoint.recordId)}
         </span>
       </span>
+      {checkpoint.reconciliation?.length ? (
+        <p>
+          Some blocking findings have no recorded remedy. Check the original review before
+          continuing: {checkpoint.reconciliation.join(', ')}.
+        </p>
+      ) : null}
       {diff === null ? (
         <span className="text-xs text-muted-foreground">
           The first delivery: every part is reviewed.

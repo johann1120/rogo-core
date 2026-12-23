@@ -17,21 +17,28 @@ import type { StructuredOutput } from '../../../src/change-requests/core/domain/
 import type { WorkflowStepRow } from '../../../src/change-requests/core/domain/workflow.js';
 import {
   type FailedEntry,
+  failedEntryIds,
   failedListOfRound,
   filesNamedIn,
   personFailedEntries,
+  type ReviewerFailedInput,
   renderFailedList,
   reviewerFailedEntries,
   SENT_BACK_WITHOUT_COMMENTS,
 } from '../../../src/change-requests/core/review-protocol/failed-list.js';
 import {
+  findingOrigin,
+  validFindingOrigin,
+} from '../../../src/change-requests/core/review-protocol/finding-projection.js';
+import { failedBoundsOf } from '../../../src/change-requests/core/review-protocol/revise-run.js';
+import {
   type AttestsObligations,
+  findingHandoffRefusal,
   outputOf,
 } from '../../../src/change-requests/core/structured-contract/obligations.js';
 import { userMessageSections } from '../../../src/change-requests/infrastructure/agents/execution/output-parsers.js';
 import { formatFailures } from '../../../src/change-requests/infrastructure/agents/system/verify.js';
 import type { HumanStepResolver } from '../../../src/change-requests/infrastructure/temporal/workflows/shared-steps.js';
-
 import type { ObligationGateContext } from '../../../src/governance/core/obligation-ledger/obligation-ledger-rule.js';
 
 // ── a reviewer's disputes ───────────────────────────────────────────────────
@@ -42,7 +49,167 @@ const DESIGN_LIST = {
   obligationIds: ['std.api#1', 'std.api#2', 'std.api#3'],
 };
 
+function findingInput(): ReviewerFailedInput {
+  const shared = {
+    blocking: true,
+    obligationId: 'std.api#2',
+    target: 'src/a.ts',
+    anchor: 'src/a.ts:4',
+    files: ['src/a.ts'],
+  };
+  return {
+    findingReviewId: 'review:1',
+    reviewer: 'code_review_l1',
+    producers: [DESIGN_LIST],
+    deliveryRecordIds: { solution_architect: 'delivery-1' },
+    attestations: [
+      {
+        activityType: 'solution_architect',
+        obligationId: 'std.api#2',
+        assessment: 'disputed',
+        reason: 'Two defects',
+      },
+    ],
+    findings: [
+      { ...shared, id: 'a', text: 'Alias ignored', toHold: 'Check aliases' },
+      {
+        ...shared,
+        id: 'b',
+        text: 'Host not tested',
+        toHold: 'Test host list',
+        files: ['src/a.ts', 'test/a.ts', 'src/a.ts'],
+      },
+      { ...shared, id: 'note', blocking: false, text: 'Follow up later' },
+    ],
+  };
+}
+
+describe('origin-bound handoff', () => {
+  it('admits exactly the answerable set and refuses excess before output', () => {
+    const input = findingInput();
+    const seed = input.findings.at(0);
+    if (seed === undefined) throw new Error('missing blocker');
+    const findings = Array.from({ length: 101 }, (_, i) => ({ ...seed, id: `f${String(i)}` }));
+    const entries = reviewerFailedEntries({ ...input, findings: findings.slice(0, 100) });
+    expect(new Set(failedEntryIds(entries))).toEqual(
+      new Set(findings.slice(0, 100).map((finding) => findingOrigin('review:1', finding.id).id)),
+    );
+    expect(() => reviewerFailedEntries({ ...input, findings })).toThrow('At most 100 blockers');
+  });
+
+  it('keeps both remedies, one per finding in either order, and the union of their file bounds', () => {
+    const input = findingInput();
+    const entries = reviewerFailedEntries(input);
+    expect(entries).toMatchObject([
+      {
+        findingId: 'a',
+        problem: 'Alias ignored',
+        toHold: 'Check aliases',
+        deliveryRecordId: 'delivery-1',
+      },
+      {
+        findingId: 'b',
+        problem: 'Host not tested',
+        toHold: 'Test host list',
+        files: ['src/a.ts', 'test/a.ts'],
+      },
+    ]);
+    expect(failedEntryIds(entries)).toEqual(['finding:review%3A1:a', 'finding:review%3A1:b']);
+    const reverse = reviewerFailedEntries({ ...input, findings: input.findings.toReversed() });
+    expect(entries).toEqual(reverse.toReversed());
+    expect(
+      failedBoundsOf({ partsAt: (anchor) => [anchor.split(':')[0] ?? ''] }, entries, {}, []).work,
+    ).toEqual(['src/a.ts', 'test/a.ts']);
+    expect(renderFailedList(entries)).toContain('Host not tested');
+    const repeated = reviewerFailedEntries({
+      ...input,
+      findingReviewId: 'review:2',
+      reviewer: 'code_review_l2',
+    });
+    expect(failedEntryIds(repeated)).not.toContain(failedEntryIds(entries).at(0));
+    const first = entries.at(0);
+    if (first?.source !== 'reviewer') throw new Error('missing reviewer');
+    expect(validFindingOrigin(first)).toBe(true);
+    expect(validFindingOrigin({ ...first, findingId: 'foreign' })).toBe(false);
+  });
+
+  it('joins two producers only by their declared bindings and rejects ambiguous, missing and duplicate ids', () => {
+    const input = findingInput();
+    const [a, b] = input.findings;
+    if (!a || !b) throw new Error('missing fixtures');
+    const mixed: ReviewerFailedInput = {
+      ...input,
+      producers: [...input.producers, { ...DESIGN_LIST, producer: 'developer' }],
+      attestations: [
+        ...input.attestations,
+        { activityType: 'developer', assessment: 'disputed', obligationId: 'std.api#2' },
+      ],
+    };
+    expect(() => reviewerFailedEntries(mixed)).toThrow('exactly one producer');
+    const entries = reviewerFailedEntries({
+      ...mixed,
+      findings: [
+        { ...a, activityType: 'solution_architect' },
+        { ...b, activityType: 'developer' },
+      ],
+    });
+    expect(entries).toMatchObject([
+      { producer: 'solution_architect', findingId: 'a' },
+      { producer: 'developer', findingId: 'b' },
+    ]);
+    expect(() => reviewerFailedEntries({ ...input, findings: [] })).toThrow('Missing blocking');
+    expect(() => reviewerFailedEntries({ ...input, findings: [a, a] })).toThrow('unique');
+    expect(() =>
+      reviewerFailedEntries({ ...input, findings: [{ ...a, activityType: 'foreign' }] }),
+    ).toThrow('exactly one producer');
+    expect(() => reviewerFailedEntries({ ...input, findings: [{ ...b, toHold: '' }] })).toThrow(
+      'acceptance condition',
+    );
+  });
+
+  it('links a recurrence only to an owed origin under the same producer and obligation', () => {
+    const input = findingInput();
+    const previous = findingOrigin('review:0', 'b').id;
+    const findings = input.findings.map((finding) => ({ ...finding, predecessor: previous }));
+    expect(() => reviewerFailedEntries({ ...input, findings })).toThrow('foreign predecessor');
+    const entries = reviewerFailedEntries({
+      ...input,
+      findings,
+      owedRows: [{ id: previous, producer: 'solution_architect', obligationId: 'std.api#2' }],
+    });
+    expect(entries.at(0)).toMatchObject({
+      origin: { predecessor: previous, recordId: 'review:1' },
+    });
+  });
+});
+
 describe('reviewerFailedEntries', () => {
+  it('pins the legacy loss of one of two remedies for the same file and obligation', () => {
+    const entries = reviewerFailedEntries({
+      reviewer: 'design_review_l2',
+      producers: [DESIGN_LIST],
+      deliveryRecordIds: { solution_architect: 'rec-design-1' },
+      attestations: [
+        {
+          activityType: 'solution_architect',
+          obligationId: 'std.api#2',
+          assessment: 'disputed',
+          reason: 'Two failures',
+        },
+      ],
+      findings: ['Check aliases', 'Test host list'].map((toHold, index) => ({
+        id: String(index),
+        blocking: true,
+        obligationId: 'std.api#2',
+        files: ['src/a.ts'],
+        target: 'file src/a.ts',
+        toHold,
+      })),
+    });
+    expect(entries.map((entry) => entry.source === 'reviewer' && entry.toHold)).toEqual([
+      'Check aliases',
+    ]);
+  });
   it('a review disputing two obligations yields exactly those two, with reason and toHold', () => {
     const entries = reviewerFailedEntries({
       reviewer: 'design_review_l2',
@@ -253,6 +420,16 @@ const DISPUTES_ONE: StubReview = {
 };
 
 describe('outputOf — the reviewer stamp', () => {
+  it('refuses a broken origin handoff before accepting or writing the reviewer verdict', () => {
+    const reviewer = stubReviewer('agent');
+    const run = { findingReviewId: 'r1', activityType: reviewer.activityType };
+    expect(findingHandoffRefusal(reviewer, DISPUTES_ONE, null, run)).toBeNull();
+    reviewer.attestsObligations.findingsOf = () => [];
+    expect(findingHandoffRefusal(reviewer, DISPUTES_ONE, null, run)).toContain('Missing blocking');
+    expect(() => outputOf(reviewer, DISPUTES_ONE, null, undefined, run)).toThrow(
+      'Missing blocking',
+    );
+  });
   it("an agent reviewer's send-back carries its disputes, named for the run, on the delivery", () => {
     const output = outputOf(stubReviewer('agent'), DISPUTES_ONE, null, undefined, {
       activityType: 'design_review_l2',

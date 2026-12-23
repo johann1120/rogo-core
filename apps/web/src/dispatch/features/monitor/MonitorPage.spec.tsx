@@ -16,6 +16,7 @@ import {
   cr,
   inFlightView,
   minutesAgo,
+  REPO_ADMIN,
   TREES,
   uid,
 } from '../in-flight/__fixtures__/inFlightView';
@@ -68,13 +69,31 @@ describe('MonitorPage', () => {
     expect(screen.getByText(/in flight · \d+ waiting on you/)).toBeTruthy();
     expect(screen.getByText(/^Updated \d+s ago$/)).toBeTruthy();
   });
-  it('names each row project in the Matrix, from its repository', () => {
+  it('groups requests under project names and keeps unassigned requests last', () => {
+    const first = cr({ id: uid(7001), number: 7001 });
+    const admin = cr({ id: uid(7002), number: 7002, repositoryId: REPO_ADMIN });
+    const last = cr({ id: uid(7003), number: 7003 });
+    const other = cr({ id: uid(7004), number: 7004, repositoryId: uid(9999) });
+    show(inFlightView({ items: [first, admin, last, other] }));
+    const groups = [...screen.getByRole('table', { name: 'Matrix' }).querySelectorAll('tbody')];
+    expect(groups.map((group) => [group.querySelector('th')?.textContent, rowKeys(group)])).toEqual(
+      [
+        ['rogo-admin', [admin.id]],
+        ['rogo-mvp', [first.id, last.id]],
+        ['No project', [other.id]],
+      ],
+    );
+  });
+
+  it.each(['[data-slot="station-rail"]', 'td:last-child'])('selects from %s', async (selector) => {
     show(inFlightView({ items: [cr({ id: uid(7001), number: 7001 })] }));
-    const row = screen
-      .getByRole('table', { name: 'Matrix' })
-      .querySelector('[data-slot="matrix-row"]');
-    expect(row?.querySelector('[data-slot="matrix-project"]')?.textContent).toBe('rogo-mvp');
-    expect(screen.getByRole('columnheader', { name: 'Project' })).toBeTruthy();
+    const target = screen.getByRole('table').querySelector(selector);
+    if (!target) throw new Error(selector);
+    await userEvent.click(target);
+    expect(screen.getByRole('button', { name: /^CR-7001/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('complementary', { name: 'Peek' })).toBeTruthy();
   });
 
   it('puts waiting work first and leaves ready work items and finished work out', () => {

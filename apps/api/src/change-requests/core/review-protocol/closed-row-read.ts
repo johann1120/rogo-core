@@ -35,7 +35,9 @@ export function closedRowsIn(payload: unknown): ClosedRow[] {
 }
 
 function isStatus(value: unknown): value is ClosedRow['status'] {
-  return (CLOSED_ROW_STATUSES as readonly unknown[]).includes(value);
+  return (
+    value === 'accepted_dispute' || (CLOSED_ROW_STATUSES as readonly unknown[]).includes(value)
+  );
 }
 
 /**

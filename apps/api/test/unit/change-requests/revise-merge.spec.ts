@@ -6,7 +6,8 @@
 import type { DocumentConformance, ReviseEdit } from '@rogo/api-schemas';
 import { readDoerDelivery } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-
+import { nullDetailedDesignPayload } from '../../../src/change-requests/core/activities/detailed-design/null-payload.js';
+import { DETAILED_DESIGN_CONTRACT_ID } from '../../../src/change-requests/core/activities/detailed-design/tools.js';
 import {
   applyDesignEdits,
   designPartsOf,
@@ -22,6 +23,7 @@ import {
   partsInBounds,
   renderReviseBrief,
 } from '../../../src/change-requests/core/review-protocol/revise-run.js';
+import { reviseScopeFindings } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import {
   type CompletionContext,
   contractForRun,
@@ -50,6 +52,7 @@ import { payloadDigest } from '../../../src/shared/core/domain/content-digest.js
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
 import { FakeCoChangeIndex } from '../../../src/shared/core/ports/__fakes__/FakeCoChangeIndex.js';
 import { FakeDecisionMemory } from '../../../src/shared/core/ports/__fakes__/FakeDecisionMemory.js';
+import { expectRevision, revisionCase } from './_finding-revisions.js';
 
 import { BASE, FAILED, FAILED_ID, type ReviseWorld, reviseWorld } from './_revise-fixture.js';
 
@@ -575,4 +578,116 @@ describe('the ready turn on a revise (3.6)', () => {
     );
     expect(readyForReviewCheckOf(variant)?.check(readyCtx(world.base))).toBeNull();
   });
+});
+
+it.each([20, 21, 100])('both design levels answer %i findings with one edit', async (count) => {
+  await expectRevision(SOLUTION_DESIGN_CONTRACT_ID, world.base, FAILED.at(0), count);
+  const detail = nullDetailedDesignPayload('full', {
+    highLevel: null,
+    triage: { depth: 'full', requiredAnalyses: [] },
+  });
+  await expectRevision(DETAILED_DESIGN_CONTRACT_ID, detail, FAILED.at(0), count);
+});
+
+it('refuses the 101st finding instead of truncating its answers', async () => {
+  const { contract, ctx } = await revisionCase(
+    SOLUTION_DESIGN_CONTRACT_ID,
+    world.base,
+    FAILED.at(0),
+    101,
+  );
+  expect(() => contract.nullRevise?.('full', ctx)).toThrow();
+  const responses = ctx.revise.failedList.map((entry) => ({
+    id: entry.origin.id,
+    status: 'blocked',
+    proof: 'Need access.',
+  }));
+  const raw = { base: { recordId: BASE, digest: world.digest }, edits: [], responses };
+  expect(contract.advertisedSchema?.safeParse(raw).success).toBe(false);
+  expect(mergeRevise(contract, ctx, raw).kind).toBe('invalid');
+});
+
+it('preserves disputes and blockers without edits, rechecks the binding and asks for the proof again', async () => {
+  const { contract, ctx } = await revisionCase(
+    SOLUTION_DESIGN_CONTRACT_ID,
+    world.base,
+    FAILED.at(0),
+    2,
+  );
+  const responses = ctx.revise.failedList.map((entry, i) => ({
+    id: entry.origin.id,
+    status: i === 0 ? 'blocked' : 'disputed',
+    proof: i === 0 ? 'Missing permission to read logs.' : 'The entry point is in goals, line 1.',
+  }));
+  const raw = { base: { recordId: BASE, digest: world.digest }, edits: [], responses };
+  const result = mergeRevise(contract, ctx, raw);
+  if (result.kind !== 'merged') throw new Error(JSON.stringify(result));
+  const next = contract.schema.parse(result.payload);
+  expect(reviseScopeFindings(contract, next, ctx)).toEqual([]);
+  const finding = readyForReviewCheckOf(contract)?.check({ ...readyCtx(next), gateContext: ctx });
+  expect(finding?.message).toContain('Include all `responses` again');
+  for (const row of responses) expect(finding?.message).toContain(row.id);
+  for (const bad of [
+    responses.slice(1),
+    [...responses, ...responses],
+    [...responses, { ...responses.at(0), id: 'foreign' }],
+    responses.map((row) => ({ ...row, status: 'fixed', parts: ['goals'] })),
+  ]) {
+    expect(reviseScopeFindings(contract, { ...result.payload, responses: bad }, ctx)).not.toEqual(
+      [],
+    );
+  }
+  expect(
+    reviseScopeFindings(
+      contract,
+      { ...result.payload, responseBase: { ...raw.base, digest: 'stale' } },
+      ctx,
+    ),
+  ).not.toEqual([]);
+  expect(
+    mergeRevise(contract, ctx, {
+      ...raw,
+      responses: responses.map((row) => ({ ...row, proof: ' ' })),
+    }).kind,
+  ).toBe('invalid');
+});
+
+it('binds one fixed finding to every changed part, never an unchanged or unlinked one', async () => {
+  const { contract, ctx } = await revisionCase(
+    SOLUTION_DESIGN_CONTRACT_ID,
+    world.base,
+    FAILED.at(0),
+    1,
+  );
+  const id = ctx.revise.failedList.at(0)?.origin.id;
+  const parts = ['goals', 'context'];
+  const response = {
+    id,
+    status: 'fixed',
+    parts,
+    proof: 'Goals name the entry point and context identifies the caller.',
+  };
+  const raw = {
+    base: { recordId: BASE, digest: world.digest },
+    edits: parts.map((part) => ({ part, op: 'replace', value: ['The entry point is main().'] })),
+    fixes: parts.map((part) => ({
+      part,
+      entries: [id],
+      reason: 'Name the entry point for the caller.',
+    })),
+    responses: [response],
+  };
+  const result = mergeRevise(contract, ctx, raw);
+  if (result.kind !== 'merged') throw new Error(JSON.stringify(result));
+  const next = contract.schema.parse(result.payload);
+  expect(reviseScopeFindings(contract, next, ctx)).toEqual([]);
+  for (const bad of [['goals'], [...parts, 'risks'], [...parts, 'context']]) {
+    expect(
+      reviseScopeFindings(
+        contract,
+        { ...result.payload, responses: [{ ...response, parts: bad }] },
+        ctx,
+      ),
+    ).toContainEqual(expect.objectContaining({ code: 'invalid_finding_response' }));
+  }
 });

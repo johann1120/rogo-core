@@ -1,3 +1,4 @@
+import { getCrSnapshotService } from '../../src/change-requests/core/ports/CrSnapshotService.port.js';
 // The CR read tools get to the cause first (_plans/failure-logging-and-diagnosis.md, 6.4 and 6.5):
 // `explain_cr` names a failure's activity, kind and inner message from the workflow's recorded
 // `failure`, and the pending activity's last failure; `cr_events` returns event ids, caps each
@@ -10,7 +11,7 @@ import {
   crEventsResultSchema,
   explainCrResultSchema,
 } from '@rogo/api-schemas';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkflowEventType } from '../../src/change-requests/core/domain/workflow.js';
 import { getCrEvidence } from '../../src/change-requests/core/ports/CrEvidence.port.js';
 import { getCrStateProjection } from '../../src/change-requests/core/ports/CrStateProjection.port.js';
@@ -129,6 +130,51 @@ async function parkedWith(failure: Record<string, unknown> | null): Promise<stri
 }
 
 describe('explain_cr names the failure (6.4)', () => {
+  it('returns each projected origin and marks incomplete historical evidence without inventing work', async () => {
+    const crId = await failedWith({
+      outcome: 'failed',
+      reason: 'No current attempt',
+      failure: null,
+    });
+    const service = getCrSnapshotService();
+    const snapshot = await service.getSnapshot(crId, null);
+    if (!snapshot) throw new Error('missing snapshot');
+    const row = {
+      id: 'finding:r1:b',
+      recordId: 'r1',
+      findingId: 'b',
+      problem: 'Host list',
+      toHold: 'Exercise host-only key',
+      obligationId: 'rule',
+      producer: 'developer',
+      reviewer: 'review',
+      status: 'open' as const,
+      owner: 'doer' as const,
+    };
+    const spy = vi.spyOn(service, 'getSnapshot').mockResolvedValueOnce({
+      ...snapshot,
+      gateCheckpoints: [
+        {
+          runId: null,
+          gateStepId: 'gate',
+          phaseId: null,
+          producer: 'developer',
+          checkpoints: [],
+          findingHistory: [row],
+          reconciliation: ['r0'],
+        },
+      ],
+    });
+    try {
+      const result = explainCrResultSchema.parse(
+        await explainCr(OPS, { changeRequestId: crId }, EVERYONE),
+      );
+      expect(result.findingHistory).toEqual([row]);
+      expect(result.says).toContain('r0');
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('a terminal failure with its `failure`: the activity, failureKind, type and inner message', async () => {
     const crId = await failedWith({
       outcome: 'failed',

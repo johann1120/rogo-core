@@ -17,6 +17,8 @@ import {
   type StationId,
 } from '@rogo/api-schemas';
 
+import { deliverySections } from '@/dispatch/lib/deliverySections';
+
 export type MonitorItem = InFlightChangeRequestItem | InFlightIntakeItem;
 
 export type MonitorView = 'matrix' | 'board' | 'timeline';
@@ -60,17 +62,19 @@ export function openMonitorItems(view: Pick<InFlightView, 'items'>): MonitorItem
     );
 }
 
-export function projectNameOf(
-  item: MonitorItem,
+export function matrixProjects(
+  items: readonly MonitorItem[],
   view: Pick<InFlightView, 'workItems' | 'repositories' | 'projects'>,
-): string | null {
-  const projectId =
-    item.type === 'change_request'
-      ? view.repositories[item.repositoryId]?.projectId
-      : view.workItems[item.workItemId]?.projectIds[0];
-  return projectId === undefined
-    ? null
-    : (new Map(Object.entries(view.projects)).get(projectId)?.name ?? null);
+) {
+  return deliverySections({ items, view, groupBy: 'project', drafts: [], functionalAreas: [] })
+    .map(({ key, label, rows }) => ({
+      key,
+      label,
+      items: rows.flatMap((row) =>
+        row.kind === 'item' && 'enteredAt' in row.item && isMonitored(row.item) ? [row.item] : [],
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 /** The header's counts. */

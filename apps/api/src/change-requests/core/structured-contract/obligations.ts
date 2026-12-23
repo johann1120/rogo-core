@@ -1,3 +1,4 @@
+import { decisionRefusal } from '../review-protocol/finding-decisions.js';
 import {
   recordedCompletionFailedList,
   recordedCompletionGateFindings,
@@ -62,6 +63,7 @@ import {
   GATE_FAILED_LIST_KEY,
   reviewerFailedEntries,
 } from '../review-protocol/failed-list.js';
+import { FindingHandoffError } from '../review-protocol/finding-projection.js';
 import { findingTargetsOf } from '../review-protocol/finding-target.js';
 import { carriedConfirmsField } from '../review-protocol/recheck.js';
 import {
@@ -442,7 +444,9 @@ export function judgeGate<TPayload, TGateCtx>(
 ): GateRefusal | null {
   const reason = contract.gate(payload, ctx);
   const own = reason === null ? [] : ownFindings(contract, payload, ctx, reason);
+  const handoff = pinnedHandoffRefusal(contract, payload, ctx);
   const ledger = [
+    ...(handoff === null ? [] : [{ code: 'invalid_finding_handoff', reason: handoff }]),
     ...recordedCompletionGateFindings(contract, payload, ctx),
     // The registered obligation-ledger check (`checks/obligation-ledger.ts`).
     ...blockingFindings(
@@ -596,6 +600,7 @@ export function outputOf<TPayload, TGateCtx>(
           attested,
           run,
           findingTargetsOf(contract.reviewProtocol, payload, ctx),
+          contract.reviewProtocol?.contextOf(ctx)?.owedRows,
         );
   const failed =
     ledgerFailed ??
@@ -783,8 +788,56 @@ function escapesOf<TPayload, TGateCtx>(
 // serve several — `code_review_l1` serves L2 and L3) and, per producer key, the producer delivery
 // its gate's history holds (the review protocol's deliveries).
 export interface OutputRun {
+  findingReviewId?: string;
   activityType?: string;
   deliveryRecordIds?: Readonly<Record<string, string>>;
+}
+
+function pinnedHandoffRefusal<P, C>(contract: LedgerCapable<P, C>, payload: P, ctx: C) {
+  const adapter = contract.reviewProtocol;
+  if (adapter?.side !== 'reviewer') return null;
+  const protocol = adapter.contextOf(ctx);
+  if (protocol?.findingProtocol !== 2) return null;
+  if (!protocol.findingReviewId) return 'A pinned reviewer needs its originating review record id.';
+  return findingHandoffRefusal(contract, payload, ctx, {
+    findingReviewId: protocol.findingReviewId,
+  });
+}
+
+export function findingHandoffRefusal<P, C>(
+  contract: LedgerCapable<P, C>,
+  payload: P,
+  ctx: C,
+  run: OutputRun,
+): string | null {
+  const reviewer = contract.attestsObligations;
+  if (run.findingReviewId === undefined || reviewer === undefined) return null;
+  const context = reviewer.contextOf(ctx);
+  if (context.submittedBy === 'person') return null;
+  const adapter = contract.reviewProtocol;
+  if (adapter?.side === 'reviewer' && adapter.findingTargets) {
+    const invalid = decisionRefusal(
+      adapter.closedRowsOf?.(payload) ?? [],
+      adapter.contextOf(ctx)?.owedRows ?? [],
+      adapter.findingsOf(payload),
+    );
+    if (invalid !== null) return invalid;
+  }
+  try {
+    failedListOf(
+      contract,
+      payload,
+      context,
+      {},
+      run,
+      findingTargetsOf(contract.reviewProtocol, payload, ctx),
+      contract.reviewProtocol?.contextOf(ctx)?.owedRows,
+    );
+    return null;
+  } catch (error) {
+    if (error instanceof FindingHandoffError) return error.message;
+    throw error;
+  }
 }
 
 // A reviewer's own failed list: its disputes on a send-back, `[]` on any other verdict.
@@ -796,13 +849,23 @@ function failedListOf<TPayload, TGateCtx>(
   run: OutputRun | undefined,
   // Each blocking finding's target part, by finding id (verified-review-cycle 5.2).
   targets: ReadonlyMap<string, string>,
+  owedRows: import('../review-protocol/adapter.js').ReviewProtocolGateContext['owedRows'],
 ): FailedEntry[] {
   const reviewer = contract.attestsObligations;
   if (reviewer === undefined) return [];
-  if (!reviewer.verdictPolicy.sendBack.includes(reviewer.verdictOf(payload))) return [];
+  if (!reviewer.verdictPolicy.sendBack.includes(reviewer.verdictOf(payload))) {
+    if (
+      run?.findingReviewId !== undefined &&
+      reviewer.findingsOf(payload).some((finding) => finding.blocking)
+    )
+      throw new FindingHandoffError('A verdict with blocking findings must send the work back.');
+    return [];
+  }
   const { producers } = context.attestation;
   return reviewerFailedEntries({
     reviewer: run?.activityType ?? contract.activityType ?? '',
+    ...(run?.findingReviewId !== undefined && { findingReviewId: run.findingReviewId }),
+    ...(owedRows !== undefined && { owedRows }),
     // A dispute of a `non-blocking` item is a note (verified-review-cycle 4.5): never on the list
     // the doer fixes.
     attestations: reviewer

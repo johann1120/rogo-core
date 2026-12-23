@@ -30,7 +30,7 @@ import {
 import { completionHandoffReason } from '../../doer-reviewer/completion-routing.js';
 import { readDoerDelivery } from '../../doer-reviewer/delivery.js';
 import { recordedChecksCompletion } from '../../doer-reviewer/recorded-check-completion.js';
-import { CHECK_FINGERPRINT_EXCLUSION } from '../../domain/check-fingerprint.js';
+import { CHECK_FINGERPRINT_EXCLUSION, fingerprintDigests } from '../../domain/check-fingerprint.js';
 import {
   interpretVerification,
   type VerificationInterpretation,
@@ -290,6 +290,9 @@ export class RepoChecksPassCheck implements RunBoundCompletionCheck {
         ...runDeliveries(ctx),
         verificationProfile: 'completion',
         verificationFingerprint: result.inputFingerprint ?? result.reused?.key ?? null,
+        ...(result.inputFingerprintParts && {
+          verificationDigests: fingerprintDigests(result.inputFingerprintParts),
+        }),
         tree: result.inputFingerprintParts?.tree ?? null,
         treeExclusion:
           result.inputFingerprintParts === undefined ? null : CHECK_FINGERPRINT_EXCLUSION,

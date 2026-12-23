@@ -1,3 +1,4 @@
+import { findingHistoryOf } from '../review-protocol/finding-history.js';
 // The change request page's checkpoints (verified-review-cycle 5.9): each cycling gate's doer
 // deliveries as the review protocol reads them (`gateDeliveriesOf` → `checkpointsOf`), each with
 // its diff from the one before (`checkpointDiff`), what its round's reviewers raised on it, and
@@ -90,15 +91,18 @@ function gateOf(
       deliveries.filter(
         (delivery, at) => delivery.entry.side === 'reviewer' && rounds.at(at) === round,
       );
+    const findingHistory = findingHistoryOf(deliveries.map((delivery) => delivery.record));
+    const history = new Map(findingHistory.map((row) => [row.id, row]));
     const shown: SnapshotCheckpoint[] = [];
     for (const [index, checkpoint] of checkpoints.entries()) {
       const before = index === 0 ? null : (checkpoints.at(index - 1) ?? null);
       shown.push(
-        snapshotCheckpointOf(checkpoint, before, reviewsOf(checkpoint.round), (round) =>
+        snapshotCheckpointOf(checkpoint, before, history, reviewsOf(checkpoint.round), (round) =>
           reviewsOf(round),
         ),
       );
     }
+    const reconciliation = shown.flatMap((item) => item.reconciliation ?? []);
     const first = deliveries.find((delivery) => delivery.entry.side === 'doer');
     return {
       runId,
@@ -106,6 +110,8 @@ function gateOf(
       phaseId: first?.record.phaseId ?? null,
       producer: position.producer,
       checkpoints: shown,
+      ...(findingHistory.length > 0 && { findingHistory }),
+      ...(reconciliation.length > 0 && { reconciliation }),
     };
   } catch (error) {
     getLogger().warn(
@@ -119,9 +125,13 @@ function gateOf(
 function snapshotCheckpointOf(
   checkpoint: Checkpoint,
   before: Checkpoint | null,
+  history: ReadonlyMap<string, ReturnType<typeof findingHistoryOf>[number]>,
   reviews: readonly AdaptedDelivery[],
   reviewsOf: (round: number) => AdaptedDelivery[],
 ): SnapshotCheckpoint {
+  const reconciliation = reviews
+    .filter((review) => missingRemedies(review))
+    .map((review) => review.record.id);
   const beforeReviews = before === null ? [] : reviewsOf(before.round);
   const earlier = before === null ? [] : concernsOf(beforeReviews, null);
   const raised = concernsOf(
@@ -129,6 +139,7 @@ function snapshotCheckpointOf(
     before === null ? null : new Set(earlier.map((finding) => finding.key)),
   );
   return {
+    ...(reconciliation.length > 0 && { reconciliation }),
     round: checkpoint.round,
     recordId: checkpoint.recordId,
     producer: checkpoint.activityType,
@@ -150,7 +161,7 @@ function snapshotCheckpointOf(
         readReviewerVerdict(review.record.outputData).failedList !== null,
     ),
     raised,
-    previous: earlier.map((finding) => closureOf(finding, checkpoint, reviews, raised)),
+    previous: earlier.map((finding) => closureOf(finding, checkpoint, reviews, raised, history)),
   };
 }
 
@@ -220,6 +231,7 @@ function findingOf(
   const finding = findings.find((one) => one.id === entry.findingId);
   return {
     key,
+    ...(entry.origin !== undefined && { originId: entry.origin.id }),
     producer: entry.producer,
     obligationId: entry.obligationId,
     target: entry.target ?? entry.file ?? null,
@@ -230,7 +242,7 @@ function findingOf(
     reason: entry.reason,
     toHold: entry.toHold,
     anchor: entry.anchor,
-    isNew: earlierKeys?.has(key) !== true,
+    isNew: earlierKeys?.has(entry.origin?.predecessor ?? key) !== true,
   };
 }
 
@@ -259,9 +271,23 @@ function closureOf(
   checkpoint: Checkpoint,
   reviews: readonly AdaptedDelivery[],
   raised: readonly SnapshotCheckpointFinding[],
+  history: ReadonlyMap<string, ReturnType<typeof findingHistoryOf>[number]>,
 ): SnapshotFindingClosure {
   const none = { evidence: [], note: null, answeredBy: null };
   if (reviews.length === 0) return { finding, status: 'pending', source: null, ...none };
+  if (finding.originId !== undefined) {
+    const row = history.get(finding.originId);
+    if (!row?.decision || !reviews.some((review) => review.record.id === row.decisionRecordId))
+      return { finding, status: 'unchecked', source: null, ...none };
+    return {
+      finding,
+      status: row.decision.status,
+      source: 'reviewer',
+      evidence: row.decision.evidence,
+      note: row.decision.note ?? null,
+      answeredBy: row.reviewer,
+    };
+  }
   for (const review of reviews) {
     const row = reviewerClosedRowsOf(review.record.outputData).find((one) =>
       rowNames(one, finding),
@@ -291,7 +317,7 @@ export interface ReviewerClosedRow {
   // The concern key of the reviewer's own earlier failed entry (`concernKeyOfEntry`), as written —
   // the key itself or its readable form (`closed-rows.ts`, `owedRowFor`).
   id: string;
-  status: 'closed' | 'not_closed';
+  status: 'accepted_dispute' | 'closed' | 'not_closed';
   evidence: string[];
   note: string | null;
 }
@@ -359,4 +385,12 @@ function gatesOf(
     seen.set(position.gateStepId, position);
   }
   return [...seen.values()];
+}
+
+function missingRemedies(review: AdaptedDelivery) {
+  if (review.entry.side !== 'reviewer') return false;
+  const entries = reviewerEntriesOf(review);
+  return review.entry.findings.some(
+    (finding) => finding.blocking && !entries.some((item) => item.findingId === finding.id),
+  );
 }

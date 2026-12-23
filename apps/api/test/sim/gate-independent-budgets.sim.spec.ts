@@ -2,7 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CrGateBudgetSummary, CrProgressState } from '@rogo/api-schemas';
+import type { CrGateBudgetSummary, CrProgressState, CrStateInput } from '@rogo/api-schemas';
+import { ApplicationFailure } from '@temporalio/common';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker, type WorkerOptions, type WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -15,13 +16,17 @@ import type {
   GateCycleStepConfig,
   WorkflowStepRow,
 } from '../../src/change-requests/core/domain/workflow.js';
+import { findingOrigin } from '../../src/change-requests/core/review-protocol/finding-projection.js';
+import { unavailableBasePark } from '../../src/change-requests/core/verification/base-park.js';
 import type {
   ExecuteActivityFnInput,
   ExecuteActivityFnResult,
 } from '../../src/change-requests/infrastructure/temporal/activities/index.js';
 import { encodeHistoryFixture } from '../../src/change-requests/infrastructure/temporal/history-fixture.js';
 import { crWorkflow } from '../../src/change-requests/infrastructure/temporal/workflows/cr-workflow.js';
+import { entryOf } from '../../src/change-requests/infrastructure/temporal/workflows/state-runtime.js';
 import { untilWaiting } from './_parked.js';
+import { registerPhaseWorld } from './_phases.js';
 import {
   bundleV9WorkflowCode,
   createV9Worker,
@@ -153,6 +158,7 @@ async function capture(handle: Pick<Handle, 'workflowId' | 'fetchHistory'>, name
     history,
     handle.workflowId,
   );
+  if (process.env['ROGO_BUDGET_CAPTURE'] !== '1') return history;
   const directory = fileURLToPath(new URL('../fixtures/histories/', import.meta.url));
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- Fixed repository fixture directory.
   await mkdir(directory, { recursive: true });
@@ -161,6 +167,142 @@ async function capture(handle: Pick<Handle, 'workflowId' | 'fetchHistory'>, name
     path.join(directory, `budget-${name}.json`),
     encodeHistoryFixture(history, { workflowId: handle.workflowId }).text,
   );
+  return history;
+}
+
+async function replayRuns(env: TestWorkflowEnvironment, handle: Handle, label: string) {
+  let runId: string | undefined = handle.firstExecutionRunId;
+  let count = 0;
+  while (runId !== undefined) {
+    const run = env.client.workflow.getHandle(handle.workflowId, runId);
+    const history = await capture(run, `${label}-run${String(++count)}`);
+    runId =
+      history.events?.at(-1)?.workflowExecutionContinuedAsNewEventAttributes?.newExecutionRunId ??
+      undefined;
+    if (count > 12) throw new Error('budget CAN proof exceeded its bounded run chain');
+  }
+  return count;
+}
+
+function developerInput(): CrWorkflowInput {
+  const workflow = input({
+    producerActivityType: 'developer',
+    validatorActivityTypes: ['local_verification', 'code_review_l1'],
+    validatorRoles: { local_verification: 'local_check', code_review_l1: 'reviewer' },
+  });
+  workflow.phaseDefinition.steps = workflow.definition.steps.map((row) =>
+    row.kind === 'activity' ? { ...row, id: 'developer', activityType: 'developer' } : row,
+  );
+  workflow.definition.steps = [
+    {
+      id: 'release_planner',
+      kind: 'activity',
+      activityType: 'release_planner',
+      stepIndex: 0,
+      nextStepIndex: null,
+      config: {},
+    },
+    {
+      id: 'implementation',
+      kind: 'child_workflow',
+      activityType: null,
+      stepIndex: 1,
+      nextStepIndex: null,
+      config: { workflowKind: 'phase', statusOnEntry: 'implementation' },
+    },
+  ];
+  return workflow;
+}
+
+async function releaseCorrection(
+  handle: Handle,
+  states: CrProgressState[],
+  calls: ExecuteActivityFnInput[],
+  stop: string,
+) {
+  if (stop === 'refused') {
+    const refused = await at(handle, states, (state) => state.park?.kind === 'error');
+    expect(refused.designCorrection?.stage).toBe('retained');
+    expect(calls).toHaveLength(4);
+    expect(await signalV9(handle, 'resume')).toMatchObject({ accepted: true });
+  } else if (stop !== 'none') {
+    const waiting = await at(handle, states, (state) =>
+      stop === 'ask' ? state.park?.kind === 'ask_wait' : state.park?.kind === 'error',
+    );
+    expect(waiting.designCorrection?.progress?.['cr/design']?.stage).toBe('pending');
+    expect(waiting.steps['cr/design']?.incomingCorrection).toBeDefined();
+    expect(calls.filter((call) => call.activityType === 'design_review_l2')).toHaveLength(1);
+    await signalV9(
+      handle,
+      stop === 'ask' ? 'answerAsk' : 'resume',
+      stop === 'ask' ? { askId: 'corrected-panel-ask' } : undefined,
+    );
+  }
+}
+
+async function releaseDeveloperGate(
+  handle: Handle,
+  states: CrProgressState[],
+  calls: ExecuteActivityFnInput[],
+  parked: CrProgressState,
+  mode: string,
+  budget: 'review' | 'checks',
+  gateKey: string,
+) {
+  const boundary = calls.length;
+  if (mode === 'override') {
+    expect(await signalV9(handle, 'overrideGate')).toMatchObject({ accepted: true });
+  } else if (mode === 'paused') {
+    expect(await signalV9(handle, 'pause')).toMatchObject({ accepted: true });
+    await at(handle, states, (state) => state.control.paused);
+    const grant: CrStateInput = {
+      id: 'grant',
+      source: { kind: 'control', id: 'grant' },
+      generation: parked.generation,
+      parkId: parked.park?.id ?? null,
+      position: { stepKey: gateKey, cycle: parked.position.cycle, seq: parked.seq },
+      kind: 'grant_rounds',
+      budget,
+      rounds: 2,
+    };
+    const update = (answer: CrStateInput) => handle.executeUpdate('crInput', { args: [answer] });
+    expect(await update({ ...grant, id: 'stale', parkId: 'stale' })).toMatchObject({
+      accepted: false,
+      reason: 'park_mismatch',
+    });
+    expect(await update(grant)).toMatchObject({ accepted: true });
+    const released = await at(
+      handle,
+      states,
+      (state) =>
+        state.park === null && state.control.paused && state.executionEpoch > parked.executionEpoch,
+    );
+    expect(entryOf(released.gates, gateKey)).toMatchObject({ roundAllowance: 7, reviewRounds: 5 });
+    expect(await update(grant)).toMatchObject({ accepted: true });
+    expect(calls).toHaveLength(boundary);
+    expect(await signalV9(handle, 'resume')).toMatchObject({ accepted: true });
+  } else {
+    expect(await signalV9(handle, 'grant_rounds', { budget, rounds: 2 })).toMatchObject({
+      accepted: true,
+    });
+  }
+}
+
+function assertDeveloperBudget(
+  terminal: CrProgressState | undefined,
+  gateKey: string,
+  authorKey: string,
+  checks: boolean,
+  recordId: string | undefined,
+) {
+  expect(entryOf(terminal?.gates, gateKey)).toMatchObject({
+    roundAllowance: checks ? 5 : 7,
+    checkAllowance: checks ? 7 : 5,
+    reviewRounds: checks ? 1 : 6,
+    checkFailures: checks ? 5 : 0,
+  });
+  expect(recordId).toBeDefined();
+  expect(entryOf(terminal?.steps, authorKey)?.deliveryRecordRef?.id).toBe(recordId);
 }
 
 function barrier() {
@@ -281,7 +423,35 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
     });
   }, 120_000);
 
+  it('rechecks the unavailable base on Resume before dispatching the planner once', async () => {
+    const workflowInput = developerInput();
+    workflowInput.definition.steps = workflowInput.definition.steps.slice(0, 1);
+    let attempts = 0;
+    await world(plain, {
+      workflowInput,
+      activities: {
+        baseVerificationFn: () =>
+          Promise.resolve(
+            ++attempts === 1
+              ? { outcome: 'unavailable', park: unavailableBasePark('no slot') }
+              : { activityRecordId: 'base-pass', outcome: 'passed', park: null },
+          ),
+      },
+      execute: (call) => Promise.resolve(delivered(call)),
+      async run(handle, states, calls, env) {
+        await at(handle, states, (state) => state.park?.cause.code === 'base_unavailable');
+        expect(calls).toEqual([]);
+        expect(await signalV9(handle, 'resume')).toMatchObject({ accepted: true });
+        expect((await handle.result()).finalStatus).toBe('completed');
+        expect(attempts).toBe(2);
+        expect(calls.map((call) => call.activityType)).toEqual(['release_planner']);
+        await replayRuns(env, handle, 'base-resume');
+      },
+    });
+  });
+
   it.each([
+    { capped: false, panel: false, stop: 'refused' },
     { capped: false, panel: false, stop: 'none' },
     { capped: true, panel: false, stop: 'none' },
     { capped: false, panel: true, stop: 'none' },
@@ -395,6 +565,10 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
           preparedStates.push(structuredClone(current));
           expect(current.designCorrection?.stage).toBe('retained');
           expect(current.position.crStepKey).toBe('cr/plan-review');
+          if (stop === 'refused' && preparedStates.length === 1)
+            return Promise.reject(
+              ApplicationFailure.nonRetryable('stale design', 'DesignCorrectionPreparationError'),
+            );
           return Promise.resolve({ reused: false });
         },
       },
@@ -489,21 +663,7 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
             await assertCancellationProgress(handle, states, env, reviewStarted, reviewHeld);
             return;
           }
-          if (stop !== 'none') {
-            const waiting = await at(handle, states, (state) =>
-              stop === 'ask' ? state.park?.kind === 'ask_wait' : state.park?.kind === 'error',
-            );
-            expect(waiting.designCorrection?.progress?.['cr/design']?.stage).toBe('pending');
-            expect(waiting.steps['cr/design']?.incomingCorrection).toBeDefined();
-            expect(calls.filter((call) => call.activityType === 'design_review_l2')).toHaveLength(
-              1,
-            );
-            await signalV9(
-              handle,
-              stop === 'ask' ? 'answerAsk' : 'resume',
-              stop === 'ask' ? { askId: 'corrected-panel-ask' } : undefined,
-            );
-          }
+          await releaseCorrection(handle, states, calls, stop);
           expect(await handle.result()).toMatchObject({ finalStatus: 'completed' });
           // The correction reviews on its own allowance (verified-review-cycle 7.2): at a cap of
           // one it no longer parks on the round its gates spent before it — no grant asked.
@@ -538,7 +698,7 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
             producer: 'detailed_design',
             findingId: 'F1',
           });
-          expect(preparedStates).toHaveLength(1);
+          expect(preparedStates).toHaveLength(stop === 'refused' ? 2 : 1);
           // The correction's own allowance (verified-review-cycle 7.2, `correctionAllowanceOf`),
           // raised on top of the round each gate spent, never lowered: the design review gets one
           // review per entry plus one, at most its base (1 + min(base, 2): 2 capped; 3 < 5 keeps
@@ -561,7 +721,10 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
             deliveryRef: { id: designs.at(-1)?.recordId },
             reviewRefs: [{ kind: 'activity_record' }],
           });
-          await capture(handle, correctionCaptureName(panel, capped, stop));
+          await capture(
+            handle,
+            stop === 'refused' ? 'correction-refused' : correctionCaptureName(panel, capped, stop),
+          );
         } finally {
           reviewHeld.release();
         }
@@ -820,6 +983,205 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
       },
     });
   });
+
+  it('restores a contested finding without charging the decision or repeating the doer', async () => {
+    let first = '';
+    await world(plain, {
+      workflowInput: input({ levelId: 'developer' }),
+      environment: {
+        server: {
+          extraArgs: ['--dynamic-config-value', 'limit.historyCount.suggestContinueAsNew=100'],
+        },
+      },
+      execute(call) {
+        const reviewer = call.activityType === 'judge';
+        if (call.activityType === 'producer' && call.cycle === 2)
+          return Promise.resolve(
+            delivered(call, 'approved', {
+              payload: {
+                responses: [{ id: first, status: 'disputed', proof: 'guard at a:4', parts: [] }],
+              },
+            }),
+          );
+        if (!reviewer || call.cycle === 3) return Promise.resolve(delivered(call));
+        const origin = findingOrigin(call.recordId ?? 'missing', 'A');
+        const repeat = first !== '';
+        const failedList = [
+          {
+            source: 'reviewer',
+            reviewer: 'judge',
+            producer: 'producer',
+            obligationId: 'rule',
+            reason: 'unsafe',
+            findingId: 'A',
+            toHold: 'guard every caller',
+            ledgerDigest: null,
+            deliveryRecordId: null,
+            anchor: 'a:1',
+            origin: repeat ? { ...origin, predecessor: first } : origin,
+          },
+        ];
+        const closedRows = repeat
+          ? [{ id: first, status: 'not_closed', note: 'another caller at b:3', evidence: [] }]
+          : [];
+        first = origin.id;
+        return Promise.resolve(
+          delivered(call, 'rejected', {
+            failedList,
+            payload: { verdict: 'revise', closedRows },
+            structuredVerdict: { closedRows },
+          }),
+        );
+      },
+      async run(handle, states, calls, env) {
+        const parked = await at(handle, states, (state) => state.park !== null);
+        expect(parked.park?.finding).toMatchObject({
+          findingId: first,
+          response: 'guard at a:4',
+          reviewerReason: 'another caller at b:3',
+        });
+        expect(parked.gates['cr/gate']).toMatchObject({ reviewRounds: 2, checkFailures: 0 });
+        expect(
+          await signalV9(handle, 'decide_finding', {
+            decision: 'accept_dispute',
+            reason: 'caller b is guarded at entry',
+          }),
+        ).toMatchObject({ accepted: true });
+        await untilWaiting(handle);
+        expect(states.at(-1)?.park).toBeNull();
+        expect((await handle.result()).finalStatus).toBe('completed');
+        expect(calls.filter((call) => call.activityType === 'producer')).toHaveLength(2);
+        expect(states.at(-1)?.gates['cr/gate']).toMatchObject({
+          reviewRounds: 3,
+          checkFailures: 0,
+        });
+        expect(await replayRuns(env, handle, 'finding-human')).toBeGreaterThan(1);
+      },
+    });
+  });
+
+  it.each([
+    'live',
+    'restored',
+    'paused',
+    'override',
+    'checks',
+    'failed',
+  ] as const)('releases a developer phase gate exactly once: %s', async (mode) => {
+    const workflowInput = developerInput();
+    const plannerOutput = { phases: [{ name: 'One' }] };
+    const executed: ExecuteActivityFnInput[] = [];
+    const phases = registerPhaseWorld({
+      crId: workflowInput.changeRequestId,
+      plannerOutput,
+      calls: executed,
+    });
+    const checks = mode === 'checks';
+    let failOnce = mode === 'failed';
+    const reject = checks ? 'local_verification' : 'code_review_l1';
+    try {
+      await world(plain, {
+        workflowInput,
+        ...(mode === 'live'
+          ? {}
+          : {
+              environment: {
+                server: {
+                  extraArgs: [
+                    '--dynamic-config-value',
+                    'limit.historyCount.suggestContinueAsNew=100',
+                  ],
+                },
+              },
+            }),
+        activities: { ...phases.activities, resolvePanelsFn: () => Promise.resolve({}) },
+        project(state) {
+          phases.store.crProjections.set(state.crId, {
+            state: structuredClone(state),
+            generation: state.generation,
+            seq: state.seq,
+            updatedAt: new Date().toISOString(),
+          });
+          return Promise.resolve();
+        },
+        execute(call) {
+          executed.push(call);
+          if (call.activityType === 'release_planner')
+            return Promise.resolve(delivered(call, 'approved', plannerOutput));
+          if (call.activityType === 'developer' && call.cycle === 6 && failOnce) {
+            failOnce = false;
+            return Promise.reject(
+              ApplicationFailure.nonRetryable('author interrupted', 'NonRetryable'),
+            );
+          }
+          return Promise.resolve(
+            delivered(
+              call,
+              call.activityType === reject && (call.cycle ?? 1) <= 5 ? 'rejected' : 'approved',
+            ),
+          );
+        },
+        async run(handle, states, calls, env) {
+          const parked = await at(handle, states, (state) => state.park?.kind === 'exhausted');
+          const phase = parked.position.phaseId;
+          if (!phase) throw new Error('developer gate has no phase');
+          const gateKey = `phase:${phase}/gate`;
+          const authorKey = `phase:${phase}/developer`;
+          const budget = checks ? 'checks' : 'review';
+          expect(entryOf(parked.gates, gateKey)).toMatchObject({
+            reviewRounds: checks ? 0 : 5,
+            checkFailures: checks ? 5 : 0,
+            exhaustedBudget: budget,
+            exhaustedResumeAt: 'revise',
+          });
+          const accepted = calls.findLast((call) => call.activityType === 'developer')?.recordId;
+          expect(accepted).toBeDefined();
+          expect(entryOf(parked.steps, authorKey)?.deliveryRecordRef?.id).toBe(accepted);
+          let boundary = calls.length;
+          if (mode !== 'live')
+            expect(
+              states.some(
+                (state) =>
+                  state.park?.id === parked.park?.id &&
+                  state.executionEpoch < parked.executionEpoch,
+              ),
+            ).toBe(true);
+          await releaseDeveloperGate(handle, states, calls, parked, mode, budget, gateKey);
+          if (mode === 'failed') {
+            const failed = await at(handle, states, (state) => state.park?.kind === 'error');
+            expect(entryOf(failed.gates, gateKey)).toMatchObject({
+              roundAllowance: 7,
+              reviewRounds: 5,
+            });
+            expect(entryOf(failed.steps, authorKey)?.deliveryRecordRef?.id).toBe(accepted);
+            expect(failed.executionEpoch).toBeGreaterThan(parked.executionEpoch);
+            expect(calls.slice(boundary).map((call) => call.activityType)).toEqual(['developer']);
+            boundary = calls.length;
+            expect(await signalV9(handle, 'resume')).toMatchObject({ accepted: true });
+          }
+          await untilWaiting(handle);
+          expect(states.at(-1)?.park).toBeNull();
+          expect((await handle.result()).finalStatus).toBe('completed');
+          expect(calls.slice(boundary).map((call) => call.activityType)).toEqual(
+            mode === 'override' ? [] : ['developer', 'local_verification', 'code_review_l1'],
+          );
+          if (mode !== 'override')
+            assertDeveloperBudget(
+              states.at(-1),
+              gateKey,
+              authorKey,
+              checks,
+              calls.at(boundary)?.recordId,
+            );
+          const count = await replayRuns(env, handle, `developer-${mode}`);
+          if (mode === 'live') expect(count).toBe(1);
+          else expect(count).toBeGreaterThan(1);
+        },
+      });
+    } finally {
+      phases.reset();
+    }
+  }, 120_000);
 
   it('parks checks at their own cap and accepts only the named check grant', async () => {
     let repaired = false;
@@ -1124,25 +1486,7 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
         });
         expect((await handle.result()).finalStatus).toBe('completed');
         expect(states.at(-1)?.gates['cr/gate']?.reviewRounds).toBe(1);
-        let runId: string | undefined = handle.firstExecutionRunId;
-        let count = 0;
-        while (runId !== undefined) {
-          const history = await env.client.workflow
-            .getHandle(handle.workflowId, runId)
-            .fetchHistory();
-          await Worker.runReplayHistory({ workflowBundle: plain }, history, handle.workflowId);
-          const directory = fileURLToPath(new URL('../fixtures/histories/', import.meta.url));
-          // eslint-disable-next-line security/detect-non-literal-fs-filename -- Fixed fixture directory and bounded numeric CAN run index.
-          await writeFile(
-            path.join(directory, `budget-human-can-run${String(++count)}.json`),
-            encodeHistoryFixture(history, { workflowId: handle.workflowId }).text,
-          );
-          runId =
-            history.events?.at(-1)?.workflowExecutionContinuedAsNewEventAttributes
-              ?.newExecutionRunId ?? undefined;
-          if (count > 8) throw new Error('budget CAN proof exceeded its bounded run chain');
-        }
-        expect(count).toBeGreaterThan(1);
+        expect(await replayRuns(env, handle, 'human-can')).toBeGreaterThan(1);
       },
     });
   });

@@ -12,9 +12,19 @@
 // a payload its stored schema no longer reads. A check counts a null apart (`unknown`), never
 // guesses.
 
+import type { FindingHistoryRow } from '@rogo/api-schemas';
+
 export type StoredOutput = Readonly<Record<string, unknown>>;
 
 export interface ReviewProtocolReads {
+  findingHistoryOf(
+    records: readonly {
+      id: string;
+      activityType: string;
+      inputData: unknown;
+      outputData: unknown;
+    }[],
+  ): FindingHistoryRow[];
   /**
    * The parts of the doer's work that changed from one of its deliveries to the next, in its
    * adapter's part vocabulary (`component P2`, `narrative rollback`, a file); `[]` when none did.
@@ -36,6 +46,7 @@ export interface ReviewProtocolReads {
 // The reader when none is wired (a test, a script that registers the checks alone): it can say
 // nothing, so whatever needs it is counted `unknown`.
 export const NO_REVIEW_PROTOCOL_READS: ReviewProtocolReads = {
+  findingHistoryOf: () => [],
   changedParts: () => null,
   partsChangedAt: () => null,
   findingAnchorsOf: () => null,

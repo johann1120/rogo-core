@@ -7,6 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 
 import {
   type CrEvidenceRef,
+  type CrFindingDecision,
   type GrantGateBudgetBody,
   isTerminalCrStatus,
   type RedoBody,
@@ -18,6 +19,7 @@ import {
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { crLogger, getLogger } from '../../logger.js';
 import { agentField } from '../../platform/core/audit/action.js';
+import { personText } from '../../platform/core/audit/text.js';
 import { emitAudit } from '../../platform/core/ports/AuditEmitter.port.js';
 import type { ActionAuditContext } from '../../shared/core/domain/action-audit.js';
 import {
@@ -56,6 +58,7 @@ import {
   requireCrInput,
 } from '../core/state/control-inputs.js';
 import { clearFor, statusOf } from '../core/state/index.js';
+import { answersFinding } from '../core/state/input.js';
 import { canonicalJson } from '../core/state/projection.js';
 import { currentStepKey } from '../core/state/status.js';
 import { validatedCrProjection } from '../core/state/validated-projection.js';
@@ -234,6 +237,49 @@ async function assertCapturedStillCurrent(
   const fresh = await getCrStateReader().read(id);
   if (fresh === null || capturedIdentity(projection) !== capturedIdentity(fresh))
     throw new CrNotControllableError(id, 'state-changed');
+}
+
+export async function decideFinding(
+  id: string,
+  answer: CrFindingDecision,
+  expected: { generation: number; parkId: string; executionId: string },
+  by: string,
+  context?: ActionAuditContext,
+): Promise<void> {
+  const projection = await getCrStateReader().read(id);
+  if (
+    projection?.generation !== expected.generation ||
+    projection.state.park?.id !== expected.parkId ||
+    !answersFinding(projection.state, answer)
+  )
+    throw new CrNotControllableError(id, 'finding-changed');
+  await assertWorkflowCanAct(id, workflowIdFor(id));
+  await assertCapturedStillCurrent(id, projection);
+  const { inputId } = await requireCrInput({
+    changeRequestId: id,
+    projection,
+    action: { kind: 'decide_finding', by, ...answer },
+    source: findingSource(expected.executionId),
+    data: { by, ...(context !== undefined && { audit: context }) },
+  });
+  emitAudit({
+    type: 'cr.control_requested',
+    subject: { changeRequestId: id },
+    payload: {
+      action: 'decide_finding',
+      by,
+      ...answer,
+      reason: personText(answer.reason),
+      inputId,
+      generation: expected.generation,
+      parkId: expected.parkId,
+      ...agentField(context, 'done'),
+    },
+  });
+}
+
+export function findingSource(executionId: string) {
+  return { kind: 'control' as const, id: `act-finding-${executionId}` };
 }
 
 export async function sendControlSignal(

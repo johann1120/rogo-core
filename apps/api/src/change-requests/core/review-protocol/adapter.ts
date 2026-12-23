@@ -1,3 +1,4 @@
+import type { FindingRelevance } from '@rogo/api-schemas';
 // The review protocol's one activity-specific part (design-review-convergence 8.2): a contract's
 // adapter. The framework — the rules, the brief, the revise — is the same at every gate and
 // branches on no activity type; a contract says only how ITS payload carries the protocol's
@@ -55,6 +56,9 @@ export type AnchorKind =
 // What the protocol's rules judge a submission against (the gate context's `reviewProtocol`),
 // built once before the run by the engine from the gate's history.
 export interface ReviewProtocolGateContext {
+  findingProtocol?: 2;
+  findingReviewId?: string;
+  settledFindings?: ReadonlyMap<string, { obligationId: string; evidence: readonly string[] }>;
   submittedBy: SubmittedBy;
   // This run.
   run: ReviewerRef;
@@ -357,6 +361,10 @@ export function attestationKey(
 
 /** The protocol fields of one finding, copied where they are set. */
 export function findingProtocolOf(finding: {
+  relevance?: FindingRelevance;
+  reopens?: string;
+  predecessor?: string | undefined;
+  files?: readonly string[] | undefined;
   obligationId?: string | undefined;
   activityType?: string | undefined;
   toHold?: string | undefined;
@@ -366,9 +374,23 @@ export function findingProtocolOf(finding: {
   escaped?: true | undefined;
 }): Pick<
   ProtocolFinding,
-  'obligationId' | 'activityType' | 'toHold' | 'confidence' | 'outOfScope' | 'target' | 'escaped'
+  | 'obligationId'
+  | 'activityType'
+  | 'toHold'
+  | 'confidence'
+  | 'outOfScope'
+  | 'target'
+  | 'escaped'
+  | 'relevance'
+  | 'reopens'
+  | 'predecessor'
+  | 'files'
 > {
   return {
+    ...(finding.reopens !== undefined && { reopens: finding.reopens }),
+    ...(finding.relevance !== undefined && { relevance: finding.relevance }),
+    ...(finding.files !== undefined && { files: finding.files }),
+    ...(finding.predecessor !== undefined && { predecessor: finding.predecessor }),
     ...(finding.escaped === true && { escaped: true as const }),
     ...(finding.obligationId !== undefined && { obligationId: finding.obligationId }),
     ...(finding.activityType !== undefined && { activityType: finding.activityType }),

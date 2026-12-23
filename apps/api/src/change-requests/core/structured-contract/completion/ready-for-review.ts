@@ -359,6 +359,8 @@ const NOT_WORK_PARTS = new Set([
   'answers',
   'readyCheck',
   'fixes',
+  'responses',
+  'responseBase',
   'documentConformance',
   'derivedRequirements',
   'mustCoverEcho',
@@ -379,7 +381,20 @@ function reviseReadyFinding<TPayload, TGateCtx>(
   const failed = new Set(
     revise.failedList.flatMap((entry) => (entry.source === 'reviewer' ? [entry.obligationId] : [])),
   );
-  const failedQuestions = obligations.filter((question) => failed.has(question.ref));
+  const responseQuestions = revise.failedList.flatMap((entry, index): ReadyQuestion[] =>
+    entry.source === 'reviewer' && entry.origin?.protocol === 2
+      ? [
+          {
+            ref: `response-${String(index + 1)}`,
+            text: `${entry.origin.id}: What proof supports your fix, counterevidence or missing dependency? Keep the response on this finding in your resubmission.`,
+          },
+        ]
+      : [],
+  );
+  const failedQuestions = [
+    ...obligations.filter((question) => failed.has(question.ref)),
+    ...responseQuestions,
+  ];
   const edited = doer
     .whatChanged(revise.basePayload as TPayload, payload)
     .filter((part) => !NOT_WORK_PARTS.has(part));
@@ -415,6 +430,11 @@ function reviseReadyFinding<TPayload, TGateCtx>(
         'What your previous work said elsewhere stands; do not change it here.',
       '',
       ...[...failedQuestions, ...partQuestions].map((question) => questionLine(question)),
+      ...(responseQuestions.length === 0
+        ? []
+        : [
+            'Include all `responses` again. A disputed or blocked finding does not require an edit.',
+          ]),
       '',
       `${answer}: ${DOER_READY_CHECK_ENTRY} That submission replaces the accepted one. This is ` +
         'asked once; the reviewers still decide.',
@@ -724,30 +744,50 @@ class ReviewerReadyForReviewCheck<TPayload, TGateCtx>
         blocking: finding.blocking,
         ...(finding.obligationId !== undefined && { obligationId: finding.obligationId }),
       }));
-    if (findings.length === 0) return null;
+    const versioned = protocol?.findingProtocol === 2 && reviewer?.findingTargets === true;
+    const decisions = versioned ? (protocol.owedRows ?? []) : [];
+    if (findings.length === 0 && decisions.length === 0) return null;
     // A reviewer that can challenge a claim leaves what exists to the verifier (the header).
     const challenging = this.contract.attestsObligations?.claimChallengesOf !== undefined;
-    const questions = findings.map((finding) =>
-      challenging ? structuralFindingQuestion(finding) : findingQuestion(finding),
-    );
+    const questions = findings.map((finding, index) => {
+      const question = challenging ? structuralFindingQuestion(finding) : findingQuestion(finding);
+      if (!versioned) return question;
+      const relevance = finding.blocking
+        ? ' Does relevance name the supported path, failure, impact, source and evidence? For a regression compare the phase base; distinguish a repair regression from a missed original defect.'
+        : '';
+      return {
+        ref: `finding-${String(index + 1)}`,
+        text: `${finding.id}: ${question.text}${relevance}`,
+      };
+    });
+    for (const [index, row] of decisions.entries()) {
+      questions.push({
+        ref: `decision-${String(index + 1)}`,
+        text: `For ${row.id}, does closedRows give evidence of closure, a reason to accept counterevidence or the unmet condition and one continuing blocker linked by predecessor?`,
+      });
+    }
     return {
       checkId: this.id,
       message: [
         `Your \`${ctx.submitTool}\` was accepted. ${reviewerNext(ctx.activityType, protocol, ctx.run)} ` +
           `Are you ready to be reviewed on it? ${challenging ? STRUCTURAL_FINDING_ASK : FINDING_ASK}`,
         '',
-        ...questionLines(questions),
+        ...(versioned
+          ? questions.map((question) => questionLine(question))
+          : questionLines(questions)),
         '',
         `Then call \`${ctx.submitTool}\` once more with the whole verdict — ` +
           `${challenging ? STRUCTURAL_FINDING_FIXES : FINDING_FIXES} — and add \`readyCheck\`: ` +
-          'one entry per finding above, `ref` its id, `outcome` `confirmed` (it stands as ' +
+          (versioned
+            ? 'one entry per item above, `ref` as shown, `outcome` `confirmed` (it stands as '
+            : 'one entry per finding above, `ref` its id, `outcome` `confirmed` (it stands as ') +
           'written) or `changed` (you changed or dropped it), `proof` ' +
           `${challenging ? 'the quoted sentence of the work, or the claim it names' : 'the quoted line (`path:line — text`) or the test name'}. ` +
           'That submission replaces the accepted one, and its verdict must still follow what it ' +
           'disputes. This is asked once.',
         readinessAlternative(ctx.submitted),
       ].join('\n'),
-      issued: issuedOf(shownOf(questions)),
+      issued: issuedOf(versioned ? questions : shownOf(questions)),
     };
   }
 }
@@ -789,6 +829,8 @@ function reviewerNext(
   if (protocol !== undefined && protocol.run.memberKey !== null) {
     return `This verdict goes to the panel's consolidator, who merges it with the other members', and then to \`${doer}\`, who must answer every finding.`;
   }
+  if (protocol?.findingProtocol === 2)
+    return `Open findings go to \`${doer}\` for a fix, counterevidence or a specific blocker. Only the reviewer decides closure.`;
   return `This verdict goes to \`${doer}\` next: every obligation you dispute is on its failed list, and it fixes what failed.`;
 }
 

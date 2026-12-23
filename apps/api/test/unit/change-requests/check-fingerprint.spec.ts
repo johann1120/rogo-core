@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 import {
   type CheckFingerprintParts,
   checkFingerprintKey,
+  compareVerificationInputs,
   deliveryArtifactPaths,
+  describeDrift,
+  fingerprintDigests,
   keptChecksOf,
   parseKeptChecks,
   readFingerprintInputs,
@@ -210,5 +213,39 @@ describe('the paths a fingerprint leaves out, and the inputs it adds', () => {
         verification: { fingerprintInputs: ['generated/**', '', '/abs', '../out', 7] },
       }),
     ).toStrictEqual(['generated/**']);
+  });
+});
+
+const capture = (changes: Partial<CheckFingerprintParts>) => {
+  const parts = { ...PARTS, ...changes };
+  return { key: checkFingerprintKey(parts), digests: fingerprintDigests(parts) };
+};
+
+describe('verification input comparison', () => {
+  it.each([
+    ['environment', { worktree: 'new', node: 'new', platform: 'new', env: 'secret' }],
+    ['content', { tree: 'new', declared: 'new', worktree: 'new' }],
+    [
+      'policy',
+      { quickCommands: ['secret'], packageManager: 'npm', install: false, settings: 'new' },
+    ],
+  ] satisfies [
+    string,
+    Partial<CheckFingerprintParts>,
+  ][])('identifies %s without exposing values', (kind, changes) => {
+    const drift = compareVerificationInputs(capture({}), capture(changes));
+    expect(drift?.kind).toBe(kind);
+    expect(new Set(drift?.fields)).toEqual(new Set(Object.keys(changes)));
+    expect(JSON.stringify(drift)).not.toContain('secret');
+    if (drift) expect(describeDrift(drift)).not.toContain('secret');
+  });
+  it('keeps exact legacy keys and refuses to guess on missing or extra fields', () => {
+    const old = capture({});
+    expect(compareVerificationInputs({ key: old.key }, old)).toBeUndefined();
+    expect(compareVerificationInputs({ key: 'other' }, old)?.kind).toBe('unknown');
+    expect(
+      compareVerificationInputs(old, { key: 'other', digests: { ...old.digests, extra: 'x' } })
+        ?.kind,
+    ).toBe('unknown');
   });
 });

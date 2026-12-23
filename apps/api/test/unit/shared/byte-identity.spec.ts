@@ -808,6 +808,8 @@ import {
                     Promise.resolve({ promptTemplatePath: '_docs/prompts/planner.md' }),
                 }),
                 getLogger: silentLogger,
+                headings,
+                splitLines,
                 activityLeadBlocks: () => [],
                 activityPromptBlocks: () => [],
                 getStructuredContract: () => {

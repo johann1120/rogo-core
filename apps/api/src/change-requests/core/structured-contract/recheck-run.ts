@@ -93,6 +93,7 @@ export async function withCarriedOfRun<TPayload, TGateCtx>(
     return ctx;
   }
   const candidates = carryCandidatesOf({
+    ...(protocol.gate.findingProtocol === 2 && { findingProtocol: 2 as const }),
     activityType: run.activityType,
     stepKey: run.stepKey,
     deliveries: protocol.deliveries,

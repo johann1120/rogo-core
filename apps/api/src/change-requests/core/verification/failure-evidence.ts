@@ -3,6 +3,11 @@ import { errorMessage } from '@rogo/api-schemas/primitives';
 import { crLogger } from '../../../logger.js';
 import { commandKey } from '../../../shared/core/domain/command-key.js';
 import { getGitService } from '../../../shared/core/ports/GitService.port.js';
+import {
+  compareVerificationInputs,
+  describeDrift,
+  type VerificationDrift,
+} from '../domain/check-fingerprint.js';
 import { settledByRepeat, wantsBase, wantsRepeat } from '../domain/verification-policy.js';
 import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrStore } from '../ports/CrStore.port.js';
@@ -18,7 +23,7 @@ import type {
 import { baseVerificationFactOf, recordedForCurrentBase } from './base-verification.js';
 import { onBaseOf } from './check-environment.js';
 import { failingTestsOf, plainOutput, testFileOf } from './check-failures.js';
-import type { TakenFingerprint } from './check-fingerprint.js';
+import { comparisonInput, keepCheckedRun, type TakenFingerprint } from './check-fingerprint.js';
 
 export interface BaseCheckout {
   path: string;
@@ -37,6 +42,7 @@ export interface FailureEvidenceInput {
   worktreePath: string;
   options: VerifyOptions;
   before: TakenFingerprint | null;
+  startedAt?: number;
   fingerprint: () => Promise<TakenFingerprint | null>;
   changedFiles: () => Promise<string[]>;
   want: { base?: BaseEvidenceSource };
@@ -90,25 +96,57 @@ function stopped(options: VerifyOptions): boolean {
 export async function gatherFailureEvidence(
   input: FailureEvidenceInput,
 ): Promise<VerificationResult> {
-  if (!input.result.checks.some((check) => wantsRepeat(check))) return input.result;
-  const moved = await treeMoved(input);
+  const { before, result, startedAt, options } = input;
+  if (result.verificationDrift) return result;
+  const observe = async () => {
+    if (before === null) return;
+    const after = await input.fingerprint();
+    const drift = compareVerificationInputs(
+      comparisonInput(before),
+      after && comparisonInput(after),
+    );
+    return { after, drift };
+  };
+  const observation = await observe();
+  if (observation?.drift) return unstable(input, observation.drift);
+  if (!result.checks.some((check) => wantsRepeat(check))) {
+    if (observation && startedAt !== undefined && options.changeRequestId && !stopped(options))
+      await keepCheckedRun({
+        changeRequestId: options.changeRequestId,
+        before,
+        after: observation.after,
+        result,
+        startedAt,
+      });
+    return result;
+  }
   const base = new BaseRuns(input);
   try {
     const checks: VerificationCheck[] = [];
-    for (const check of input.result.checks)
-      checks.push(wantsRepeat(check) ? await evidenced(named(check), input, moved, base) : check);
-    return { ...input.result, checks };
+    for (const check of result.checks) {
+      if (!wantsRepeat(check)) {
+        checks.push(check);
+        continue;
+      }
+      const repeat = await runAgain(check, input);
+      const repeated = await observe();
+      if (repeated?.drift) return unstable(input, repeated.drift);
+      checks.push(await evidenced(named(check), input, repeat, base));
+    }
+    return { ...result, checks };
   } finally {
     await base.close();
   }
 }
 
-async function treeMoved(input: FailureEvidenceInput): Promise<string | null> {
-  if (input.before === null) return null;
-  const now = await input.fingerprint();
-  return now !== null && now.key !== input.before.key
-    ? 'the tree changed after the first run, so the command was not run again'
-    : null;
+function unstable(input: FailureEvidenceInput, drift: VerificationDrift): VerificationResult {
+  if (input.options.changeRequestId)
+    crLogger(input.options.changeRequestId).warn({ drift }, 'verification.inputs_changed');
+  const missing = describeDrift(drift);
+  const checks = input.result.checks.map((check) =>
+    wantsRepeat(check) ? { ...named(check), evidence: { missing } } : check,
+  );
+  return { ...input.result, checks, verificationDrift: drift };
 }
 
 function named<T extends VerificationRepeat>(check: T): T {
@@ -120,11 +158,9 @@ function named<T extends VerificationRepeat>(check: T): T {
 async function evidenced(
   check: VerificationCheck,
   input: FailureEvidenceInput,
-  moved: string | null,
+  repeat: Awaited<ReturnType<typeof runAgain>>,
   base: BaseRuns,
 ): Promise<VerificationCheck> {
-  if (moved !== null) return { ...check, evidence: { missing: moved } };
-  const repeat = await runAgain(check, input);
   if ('missing' in repeat) return { ...check, evidence: { missing: repeat.missing } };
   if (repeat.found.ok) return await afterPass(check, repeat.found, input);
   const judged: VerificationCheck = { ...check, evidence: { repeat: repeat.found } };

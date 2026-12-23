@@ -18,3 +18,25 @@ export function statusOf(state: CrProgressState): CrStatus {
     step?.statusOnEntry ?? (state.position.phaseId === null ? 'requirements' : 'implementation')
   );
 }
+
+const liveWaits = new Set(['verdict_wait', 'ask_wait', 'preview_wait']);
+
+export function stepEntry(state: CrProgressState, key: string) {
+  const step = new Map(Object.entries(state.steps)).get(key);
+  const live = state.park !== null && liveWaits.has(state.park.kind);
+  const afterPark = !live && (step?.status === 'blocked' || step?.status === 'failed');
+  return {
+    afterPark,
+    wait: state.park !== null && !live,
+    restore: afterPark && state.park?.stepKey === key && currentStepKey(state) === key,
+  };
+}
+
+export function startStep(state: CrProgressState, key: string) {
+  const step = new Map(Object.entries(state.steps)).get(key);
+  if (step === undefined || state.park !== null || state.control.paused)
+    throw new Error(`cannot enter step ${key}`);
+  step.status = 'running';
+  step.cycle = Math.max(1, step.cycle);
+  return step;
+}

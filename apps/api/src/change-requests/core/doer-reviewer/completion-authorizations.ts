@@ -2,11 +2,15 @@
 import type { CompletionAssessment, CompletionAuthorization } from '@rogo/api-schemas';
 import { completionAuthorizationSchema } from '@rogo/api-schemas';
 
+import type { VerificationDrift } from '../domain/check-fingerprint.js';
 import { completionBindingReady, completionSubjectDigest } from './completion-assessment.js';
 import { readDelivery, readDoerDelivery } from './delivery.js';
 
 export class CompletionAuthorizationStaleError extends Error {
-  constructor() {
+  constructor(
+    readonly reason = 'The completion inputs changed before this acceptance',
+    readonly drift?: VerificationDrift,
+  ) {
     super('The completion inputs changed before this acceptance');
     this.name = 'CompletionAuthorizationStaleError';
   }

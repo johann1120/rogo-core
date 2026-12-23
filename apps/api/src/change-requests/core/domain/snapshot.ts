@@ -1,3 +1,4 @@
+import type { FindingHistoryRow } from '@rogo/api-schemas';
 // CR detail read model. Assembled by ICrSnapshotService for the UI's
 // first paint; live updates after that flow through the event reducer
 // against the same shape.
@@ -407,6 +408,8 @@ export interface CrSnapshot {
 
 /** One cycling gate's checkpoints in one run, oldest first. */
 export interface GateCheckpoints {
+  findingHistory?: FindingHistoryRow[];
+  reconciliation?: string[];
   // The run the records are placed in; null for records from before run history.
   runId: string | null;
   // The gate's step id as the step keys carry it (phase-prefixed at a phase gate).
@@ -445,6 +448,7 @@ export interface SnapshotCheckpointDiff {
 
 /** One concern a round's reviewers disputed (their stamped failed entries), by its concern key. */
 export interface SnapshotCheckpointFinding {
+  originId?: string;
   // `concernKeyOfEntry`: producer + obligation + target — what a later round reads it by.
   key: string;
   producer: string;
@@ -475,7 +479,7 @@ export interface SnapshotCheckpointFinding {
 export interface SnapshotFindingClosure {
   // The concern as the round before raised it.
   finding: SnapshotCheckpointFinding;
-  status: 'closed' | 'not_closed' | 'unchecked' | 'pending';
+  status: 'accepted_dispute' | 'closed' | 'not_closed' | 'unchecked' | 'pending';
   source: 'reviewer' | 'derived' | null;
   // The reviewer's row: its evidence (locators) and note, and who answered.
   evidence: string[];
@@ -492,6 +496,7 @@ export interface SnapshotLedgerRow {
 
 /** One doer delivery of a gate as a checkpoint (`checkpoint.ts`), as the page shows it. */
 export interface SnapshotCheckpoint {
+  reconciliation?: string[];
   round: number;
   // The doer delivery.
   recordId: string;

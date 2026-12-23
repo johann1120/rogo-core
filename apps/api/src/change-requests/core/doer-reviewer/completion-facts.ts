@@ -238,6 +238,7 @@ function verificationCommandFacts(
       conditionId: id,
       sourceRecordId: input.recordId,
       receiptId: input.binding.verificationFingerprint,
+      ...(input.result.verificationDrift && { verificationDrift: input.result.verificationDrift }),
       state,
       attribution,
       reason,

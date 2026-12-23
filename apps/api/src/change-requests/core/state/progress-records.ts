@@ -63,6 +63,7 @@ export interface ProgressRecordsInput {
 export interface GateRecords {
   readonly recordIds: string[];
   readonly reviseRecordIds: string[];
+  readonly acceptedRevise?: { producerKey: string; recordId: string; round: number };
 }
 
 export interface ProgressRecords {
@@ -232,7 +233,7 @@ class Derivation {
 
   park(gates: Readonly<Record<string, GateRecords>>): string[] {
     const park = this.input.progress.park;
-    if (park === null || WAITS.has(park.kind)) return [];
+    if (park === null || park.beforeDispatch === true || WAITS.has(park.kind)) return [];
     const entry = this.entryRounds(park.stepKey);
     const gate = own(this.input.progress.steps, park.stepKey)?.kind === 'gate_cycle';
     const round = gate
@@ -265,10 +266,25 @@ export function progressRecords(input: ProgressRecordsInput): ProgressRecords {
   const gates: Record<string, GateRecords> = {};
   const hoisted = new Map<string, string[]>();
   for (const key of Object.keys(progress.gates)) {
-    const recordIds = derivation.attemptsIn(derivation.entryRounds(key)).map((one) => one.id);
+    const rounds = derivation.entryRounds(key);
+    const attempts = derivation.attemptsIn(rounds);
+    const recordIds = attempts.map((one) => one.id);
     const reviseRecordIds = derivation.revises(key);
-    Reflect.set(gates, key, { recordIds, reviseRecordIds });
     const producer = derivation.producerOf(key);
+    const accepted =
+      producer === undefined ? undefined : own(progress.steps, producer)?.deliveryRecordRef?.id;
+    const placement = attempts.find((attempt) => attempt.id === accepted);
+    const round = rounds.find((candidate) => candidate.id === placement?.roundId);
+    Reflect.set(gates, key, {
+      recordIds,
+      reviseRecordIds,
+      ...(producer !== undefined &&
+        accepted !== undefined &&
+        reviseRecordIds.includes(accepted) &&
+        round !== undefined && {
+          acceptedRevise: { producerKey: producer, recordId: accepted, round: round.number },
+        }),
+    });
     if (producer !== undefined && reviseRecordIds.length > 0)
       hoisted.set(producer, [...(hoisted.get(producer) ?? []), ...reviseRecordIds]);
   }

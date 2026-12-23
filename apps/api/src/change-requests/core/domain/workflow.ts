@@ -6,6 +6,7 @@ import type { BudgetContinuationStop } from '../../../agent-execution/core/ports
 import type {
   CrCauseKind,
   CrGateValidatorRole,
+  CrProgressPark,
   CrSignalOutcome,
   CrStatus,
   InFlightState,
@@ -203,6 +204,7 @@ export interface WorkflowDefinitionRow {
 }
 
 export interface StepExecutionResult {
+  finding?: CrProgressPark['finding'];
   parkOutcome?: import('./step-park-outcome.js').StepParkOutcome;
   status: 'success' | 'failed' | 'blocked' | 'waiting';
   activityRecordIds: string[];

@@ -17,6 +17,11 @@
 //
 // Pure, but for the line a contract that throws on its own input leaves.
 
+import {
+  type FindingHistoryRow,
+  readDeliveryRunPart,
+  readReviewerVerdict,
+} from '@rogo/api-schemas';
 import { collapseWhitespace } from '@rogo/api-schemas/primitives';
 import { getLogger } from '../../../../logger.js';
 import { shortDigest } from '../../../../shared/core/domain/content-digest.js';
@@ -24,12 +29,13 @@ import { getDeliverableSpec, hasDeliverableSpec } from '../../deliverables/roste
 import { parseVerdict } from '../../deliverables/verdict.js';
 import { refutedIdsOf, reportOf } from '../../gate-history/digest.js';
 import type { TrailEntry, TrailRound } from '../../gate-history/trail.js';
+import { findingHistoryOf } from '../../review-protocol/finding-history.js';
 import type { ReviewAsk } from '../../structured-contract/contract.js';
 import { factsOf } from '../../structured-contract/history-text.js';
 import { contractAsks } from './review-asks.js';
 
 export interface LedgerItem {
-  // A hash of the normalised text and anchor: 16 hex characters.
+  readonly originId?: string;
   readonly key: string;
   // The reviewer that raised it first.
   readonly reviewer: string;
@@ -97,6 +103,16 @@ function proseEntry(content: string): ReadEntry {
 export function readEntry(entry: TrailEntry): ReadEntry {
   const result = entry.result;
   if (result.kind === 'marker' || result.kind === 'refused') return NO_VERDICT;
+  if (entry.record && readDeliveryRunPart(entry.record.outputData).findingProtocol === 2) {
+    const stored = readReviewerVerdict(entry.record.outputData);
+    if (stored.decision !== null)
+      return {
+        verdict: stored.decision,
+        contractId: stored.contractId,
+        comments: stored.comments,
+        payload: stored.payload,
+      };
+  }
   const prose = (): ReadEntry => (result.kind === 'md' ? proseEntry(result.content) : NO_VERDICT);
   if (!hasDeliverableSpec(entry.activityType)) return prose();
   const spec = getDeliverableSpec(entry.activityType);
@@ -341,6 +357,7 @@ export function itemKey(anchor: string | null, text: string): string {
 
 // One ask as one review raised it, in one round.
 interface Raised {
+  readonly originId?: string;
   readonly key: string;
   readonly reviewer: string;
   readonly cycle: number;
@@ -376,6 +393,38 @@ function asksOf(read: ReadEntry, refutedIds: ReadonlySet<string>): ReviewAsk[] {
   return words.flatMap((w) => splitProse(w)).map((t) => proseAsk(t));
 }
 
+export function trailFindings(rounds: readonly TrailRound[]): FindingHistoryRow[] {
+  return findingHistoryOf(
+    rounds.flatMap((round) =>
+      [round.producer, ...round.reviewers].flatMap((entry) =>
+        entry?.record ? [entry.record] : [],
+      ),
+    ),
+  );
+}
+
+function findingAsks(
+  entry: TrailEntry,
+  cycle: number,
+  refutedIds: ReadonlySet<string>,
+): Raised[] | null {
+  const record = entry.record;
+  if (!record || readDeliveryRunPart(record.outputData).findingProtocol !== 2) return null;
+  return findingHistoryOf([record])
+    .filter((row) => !refutedIds.has(row.findingId) && !refutedIds.has(row.id))
+    .map((row) => ({
+      key: row.id,
+      originId: row.id,
+      cycle,
+      reviewer: row.reviewer,
+      at: row.anchor ?? null,
+      file: row.files?.at(0) ?? null,
+      weight: 'blocking',
+      text: row.problem,
+      evidence: row.toHold,
+    }));
+}
+
 // What one reviewer's delivery in one round asked for: nothing unless it rejected.
 export function raisedBy(
   entry: TrailEntry,
@@ -384,6 +433,8 @@ export function raisedBy(
 ): Raised[] {
   const read = readEntry(entry);
   if (read.verdict !== 'rejected') return [];
+  const findings = findingAsks(entry, cycle, refutedIds);
+  if (findings !== null) return findings;
   return asksOf(read, refutedIds).flatMap((ask) => {
     const evidence = ask.evidence.filter((e) => e.trim() !== '').join('\n');
     return splitCompound(ask.facts.join(' ')).map((text) => ({
@@ -409,8 +460,15 @@ export function raisedIn(round: TrailRound): Raised[] {
 // first raised.
 export function ledgerItems(rounds: readonly TrailRound[]): LedgerItem[] {
   const byKey = new Map<string, LedgerItem>();
-  for (const round of rounds.toSorted((a, b) => a.cycle - b.cycle)) {
+  const ordered = rounds.toSorted((a, b) => a.cycle - b.cycle);
+  const resolved = new Set(
+    trailFindings(ordered)
+      .filter((row) => row.owner === null)
+      .map((row) => row.id),
+  );
+  for (const round of ordered) {
     for (const raised of raisedIn(round)) {
+      if (raised.originId !== undefined && resolved.has(raised.originId)) continue;
       const known = byKey.get(raised.key);
       if (known === undefined) {
         const { cycle, ...rest } = raised;

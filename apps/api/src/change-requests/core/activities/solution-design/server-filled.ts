@@ -203,10 +203,22 @@ export function designSchemasFor(submit: SubmitDesignSchema) {
     // prompt shows what full depth demands.
     advertised: z.discriminatedUnion('depth', [
       storedFull
-        .omit({ derivedRequirements: true, fixes: true, mapProposal: true })
+        .omit({
+          derivedRequirements: true,
+          fixes: true,
+          responses: true,
+          responseBase: true,
+          mapProposal: true,
+        })
         .extend({ mustCoverEcho: advertisedEcho, ...withHighLevel }),
       storedMinimal
-        .omit({ derivedRequirements: true, fixes: true, mapProposal: true })
+        .omit({
+          derivedRequirements: true,
+          fixes: true,
+          responses: true,
+          responseBase: true,
+          mapProposal: true,
+        })
         .extend({ mustCoverEcho: advertisedEcho, ...withHighLevel }),
     ]),
     // What a person writing `result.json` by hand is shown (the contract's
@@ -215,8 +227,12 @@ export function designSchemasFor(submit: SubmitDesignSchema) {
     // design required as it is in the advertised shape. Shown only; the file is
     // read with the stored schema and judged by the gate.
     file: z.discriminatedUnion('depth', [
-      storedFull.omit({ fixes: true, mapProposal: true }).extend(withHighLevel),
-      storedMinimal.omit({ fixes: true, mapProposal: true }).extend(withHighLevel),
+      storedFull
+        .omit({ fixes: true, responses: true, responseBase: true, mapProposal: true })
+        .extend(withHighLevel),
+      storedMinimal
+        .omit({ fixes: true, responses: true, responseBase: true, mapProposal: true })
+        .extend(withHighLevel),
     ]),
   };
 }

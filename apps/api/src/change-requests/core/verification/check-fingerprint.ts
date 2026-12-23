@@ -16,6 +16,7 @@ import {
   type CheckFingerprintParts,
   checkFingerprintKey,
   deliveryArtifactPaths,
+  fingerprintDigests,
   type KeptChecks,
   keptChecksOf,
   readFingerprintInputs,
@@ -145,37 +146,6 @@ export async function keepCheckedRun(input: {
   }
 }
 
-/**
- * Keeps a run whose every quick command ran and passed (`keptChecksOf`), under the fingerprint
- * taken before it — and only when the run left the tree as it found it: taken again after the run,
- * the fingerprint is the same.
- */
-export async function keepPassedRun(input: {
-  target: FingerprintTarget;
-  options: VerifyOptions;
-  before: TakenFingerprint | null;
-  result: VerificationResult;
-  startedAt: number;
-  runner?: IVerificationRunner;
-}): Promise<void> {
-  if (findKeptChecksStore() === undefined || input.before === null) return;
-  // Nothing is kept from a run that did not pass: no second fingerprint is taken for it.
-  if (
-    keptChecksOf({
-      key: input.before.key,
-      quickCommands: input.before.quickCommands,
-      result: input.result,
-      at: new Date(),
-      seconds: 0,
-    }) === null
-  )
-    return;
-  const after = await takeCheckFingerprint(input.target, input.options, input.runner);
-  await keepCheckedRun({
-    changeRequestId: input.target.changeRequestId,
-    before: input.before,
-    after,
-    result: input.result,
-    startedAt: input.startedAt,
-  });
+export function comparisonInput(value: TakenFingerprint) {
+  return { key: value.key, ...(value.parts && { digests: fingerprintDigests(value.parts) }) };
 }

@@ -1,3 +1,5 @@
+import type { FindingResponse } from '@rogo/api-schemas';
+import { responsesIn } from './finding-responses.js';
 // The closed rows (verified-review-cycle 5.5, principle 3: "the reviewer sees the diff, confirms
 // what was asked"). From round 2 on, a reviewer whose last verdict sent findings back answers each
 // of them on the revised work — one row per finding, `closed` with the places that show the work
@@ -33,9 +35,12 @@ import type { GateDelivery, ReviewerRef } from './deliveries.js';
 import { roundsOf } from './deliveries.js';
 import type { FailedEntry } from './failed-list.js';
 import { failedEntryId } from './failed-list.js';
+import { validFindingOrigin } from './finding-projection.js';
 
 // One finding the reviewer owes a row for.
 export interface OwedClosedRow {
+  response?: FindingResponse;
+  origin?: Extract<FailedEntry, { source: 'reviewer' }>['origin'];
   // The row's id: the entry's concern key.
   id: string;
   // The failed entry's id, as the doer's `fixes` named it.
@@ -106,19 +111,50 @@ export function owedClosedRowsOf(
   const view = lastVerdictViewOf(deliveries, run, round);
   if (view === null) return null;
   const rows = new Map<string, OwedClosedRow>();
+  const sourceOf = reviewSources(deliveries, run, view.last);
   for (const doer of view.since) {
     const entries = handedEntriesOf(doer.delivery.record.inputData);
-    // A delivery handed no failed list is no revise — a redo's opening, a restart: what was sent
-    // back before it is not what this delivery answers.
-    if (entries.length === 0) rows.clear();
+    if (entries.length === 0) clearLegacyRows(rows);
+    const responses = new Map(
+      responsesIn(doer.delivery.record.outputData).map((response) => [response.id, response]),
+    );
     for (const [index, entry] of entries.entries()) {
-      if (!isReviewerEntry(entry) || entry.reviewer !== run.activityType) continue;
-      const id = concernKeyOfEntry(entry);
-      if (id === null || rows.has(id)) continue;
-      rows.set(id, owedRowOf(entry, failedEntryId(entry, index), id, view.last));
+      if (!isOwedEntry(entry, run)) continue;
+      const id = owedId(entry, rows);
+      if (id === null) continue;
+      const source = sourceOf(entry, doer.index);
+      const row = owedRowOf(entry, failedEntryId(entry, index), id, source);
+      const response = responses.get(id);
+      rows.set(id, withResponse(row, response));
     }
   }
   return [...rows.values()];
+}
+
+function clearLegacyRows(rows: Map<string, OwedClosedRow>): void {
+  for (const [id, row] of rows) if (row.origin === undefined) rows.delete(id);
+}
+
+function reviewSources(
+  deliveries: readonly GateDelivery[],
+  run: ReviewerRef,
+  legacy: LastVerdictView['last'],
+) {
+  const rounds = roundsOf(deliveries.map((delivery) => delivery.entry));
+  const sources = new Map(
+    deliveries.flatMap((delivery, index) =>
+      delivery.entry.side === 'reviewer' && delivery.entry.author.activityType === run.activityType
+        ? [[delivery.record.id, { delivery, index, round: rounds.at(index) ?? 1 }] as const]
+        : [],
+    ),
+  );
+  return (entry: Extract<FailedEntry, { source: 'reviewer' }>, before: number) => {
+    if (entry.origin === undefined) return legacy;
+    const source = sources.get(entry.origin.recordId);
+    if (source === undefined || source.index >= before || !validFindingOrigin(entry))
+      throw new Error('Finding handoff has no matching accepted review');
+    return source;
+  };
 }
 
 // The failed list a doer's run was handed (`inputData.failedList`), entry by entry — read here,
@@ -151,11 +187,12 @@ function owedRowOf(
   return {
     id,
     entryId,
+    ...(entry.origin !== undefined && { origin: entry.origin }),
     producer: entry.producer,
     obligationId: entry.obligationId,
     target: entry.target ?? entry.file ?? null,
     toHold: entry.toHold,
-    reason: entry.reason,
+    reason: entry.problem ?? entry.reason,
     anchor: entry.anchor,
     raisedBy: { recordId: last.delivery.record.id, round: last.round },
   };
@@ -167,14 +204,14 @@ function owedRowOf(
  * when nothing is owed.
  */
 export function cannedClosedRowsOf(protocol: { owedRows?: readonly OwedClosedRow[] } | undefined): {
-  closedRows?: ClosedRow[];
+  closedRows?: (ClosedRow & { status: 'closed' })[];
 } {
   const owed = protocol?.owedRows ?? [];
   if (owed.length === 0) return {};
   return {
     closedRows: owed.map((row) => ({
       id: row.id,
-      status: 'closed',
+      status: 'closed' as const,
       evidence: [row.target ?? row.anchor ?? `${row.producer}:${row.obligationId}`],
     })),
   };
@@ -192,6 +229,26 @@ export { closedRowsIn } from './closed-row-read.js';
 export function owedRowFor(id: string, owed: readonly OwedClosedRow[]): OwedClosedRow | undefined {
   const trimmed = id.trim();
   return (
-    owed.find((row) => row.id === trimmed) ?? owed.find((row) => closedRowIdNames(trimmed, row.id))
+    owed.find((row) => row.id === id) ??
+    owed.find((row) => row.origin === undefined && closedRowIdNames(trimmed, row.id))
   );
+}
+
+function withResponse(row: OwedClosedRow, response?: FindingResponse) {
+  return response === undefined ? row : { ...row, response };
+}
+
+function isOwedEntry(
+  entry: unknown,
+  run: ReviewerRef,
+): entry is Extract<FailedEntry, { source: 'reviewer' }> {
+  return isReviewerEntry(entry) && entry.reviewer === run.activityType;
+}
+
+function owedId(
+  entry: Extract<FailedEntry, { source: 'reviewer' }>,
+  rows: Map<string, OwedClosedRow>,
+) {
+  const id = concernKeyOfEntry(entry);
+  return id !== null && entry.origin === undefined && rows.has(id) ? null : id;
 }

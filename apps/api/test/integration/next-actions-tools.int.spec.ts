@@ -13,7 +13,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-
+import { nextActionsService } from '../../src/infrastructure/next-action-subjects.js';
 import { getToolset } from '../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import type { PersonViaConversation, PersonViaEditor } from '../../src/shared/core/domain/actor.js';
 import {
@@ -23,6 +23,10 @@ import {
   registerNextActions,
   resetNextActions,
 } from '../../src/shared/core/next-actions/index.js';
+import {
+  installProjectedInputUpdates,
+  setProjectedControlFixture,
+} from '../_helpers/cr-state-controls.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
 import { jobFixture, silentAudit } from '../port-contracts/next-actions/fake-subject.js';
 import { buildTestApp, resetAllPorts, seedChangeRequest, type TestHarness } from './_setup.js';
@@ -84,6 +88,119 @@ describe('next_actions and act', () => {
     for (const client of clients.splice(0)) await client.close();
     resetNextActions();
     resetAllPorts();
+  });
+
+  const issue = {
+    findingId: 'finding:review:A',
+    deliveryRecordId: 'delivery',
+    obligationId: 'rule#1',
+    problem: 'Missing host coverage',
+    toHold: 'Exercise a host-only key',
+    status: 'disputed' as const,
+    response: 'Already covered by the fixture',
+    reviewerReason: 'That fixture tests an item',
+  };
+  const answer = {
+    origin: issue.findingId,
+    deliveryRecordId: issue.deliveryRecordId,
+    decision: 'require_fix',
+    reason: 'Only item keys were covered.',
+  };
+  function findingPark() {
+    registerNextActions(nextActionsService());
+    installProjectedInputUpdates(h.store);
+    const state = setProjectedControlFixture(h.store, changeRequestId, {
+      status: 'blocked',
+      stepIndex: 3,
+      cycle: 2,
+      park: {
+        kind: 'gate_blocked',
+        cause: 'finding_decision',
+        allowedInputs: ['decide_finding', 'override', 'redo'],
+      },
+    });
+    const producer = Object.values(state.steps).find(
+      (step) => step.activityType === 'solution_architect',
+    );
+    const gate = Object.values(state.gates).at(0);
+    if (!producer || !gate || !state.park) throw new Error('missing review fixture');
+    producer.status = 'success';
+    producer.cycle = 1;
+    producer.deliveryRecordRef = { kind: 'activity_record', id: issue.deliveryRecordId };
+    state.park.finding = issue;
+    gate.findingProtocol = 2;
+    return state;
+  }
+
+  it('binds the person’s HTTP answer to the exact offer and audits only its accepted input', async () => {
+    const state = findingPark();
+    const view = await request(h.app)
+      .get(`/api/next-actions?type=park&id=${changeRequestId}`)
+      .set(PERSON);
+    expect(view.body.data.offers[0]).toMatchObject({
+      kind: 'decide_finding',
+      args: { initial: { origin: issue.findingId } },
+    });
+    const send = (args: typeof answer, user = 'ada@example.com') =>
+      request(h.app)
+        .post('/api/next-actions/act')
+        .set('x-test-user', user)
+        .send({ subject: view.body.data.subject, kind: 'decide_finding', args });
+    expect((await send(answer, 'ops-client@clients')).status).toBe(403);
+    expect((await send({ ...answer, origin: 'other' })).body.data.status).toBe('refused');
+    expect((await send({ ...answer, reason: ' ' })).body.data.code).toBe('invalid_args');
+    expect((await send(answer)).body.data.status).toBe('done');
+    expect((await send(answer)).body.data.status).toBe('refused');
+    expect(h.store.crProjections.get(changeRequestId)?.state.inputs).toHaveLength(1);
+    expect(h.audit.ofType('cr.control_requested')).toMatchObject([
+      {
+        payload: {
+          action: 'decide_finding',
+          generation: state.generation,
+          parkId: state.park?.id,
+          findingId: issue.findingId,
+          deliveryRecordId: issue.deliveryRecordId,
+          decision: answer.decision,
+          reason: answer.reason,
+        },
+      },
+    ]);
+  });
+
+  it('requires a person for the rogo-cr finding action and refuses stale versions', async () => {
+    findingPark();
+    const ops = await connect('ops-client@clients');
+    const read = (await ops.callTool({
+      name: 'next_actions',
+      arguments: { subject: { type: 'park', id: changeRequestId } },
+    })) as ToolResult;
+    const subject = json(read)['subject'] as { type: string; id: string; version: string };
+    const send = (version: string) =>
+      ops.callTool({
+        name: 'act',
+        arguments: {
+          subject: { ...subject, version },
+          kind: 'decide_finding',
+          args: answer,
+          reason: REASON,
+        },
+      }) as Promise<ToolResult>;
+    expect((await send('stale')).isError).toBe(true);
+    const filed = json(await send(subject.version));
+    expect(filed['status']).toBe('needs_approval');
+    expect(h.store.sentUpdates).toHaveLength(0);
+    const approve = () =>
+      request(h.app)
+        .post(`/api/agent-approvals/${String(filed['requestId'])}/approve`)
+        .set(PERSON);
+    expect((await approve()).status).toBe(200);
+    await approve();
+    expect(h.store.sentUpdates).toHaveLength(1);
+    expect(h.store.sentUpdates[0]?.args[0]).toMatchObject({
+      kind: 'decide_finding',
+      findingId: issue.findingId,
+      decision: answer.decision,
+    });
   });
 
   it('next_actions reads the offers for any caller, keep-first, changing nothing', async () => {

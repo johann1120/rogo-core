@@ -774,6 +774,21 @@ describe('a reviewer: the verdict goes to the doer next, one question per findin
     expect(message).toContain('add `readyCheck`: one entry per finding above, `ref` its id');
   });
 
+  it('checks every pinned decision and blocker, including a no-edit response, without asking the verifier’s question', () => {
+    const check = readyForReviewCheckOf(contractFor('code_review_l2'));
+    const owedRows = Array.from({ length: 100 }, (_, i) => ({ id: `review-a:${String(i)}` }));
+    const gateContext = {
+      reviewProtocol: { ...protocolContext().reviewProtocol, findingProtocol: 2, owedRows },
+    };
+    const ready = check?.check(ctx('code_review_l2', findings.code_review_l2, { gateContext }));
+    expect(ready?.message).toContain('supported path, failure, impact');
+    expect(ready?.message).toContain('review-a:99');
+    expect(ready?.issued).toHaveLength(102);
+    expect(
+      check?.check(ctx('code_review_l2', { findings: [] }, { gateContext }))?.issued,
+    ).toHaveLength(100);
+  });
+
   it('a panel member’s verdict goes through the consolidator first', () => {
     const check = readyForReviewCheckOf(contractFor('code_review_l2'));
     const message =

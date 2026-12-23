@@ -423,6 +423,9 @@ export async function incomingDesignCorrection(
     return refuse('incoming design correction does not own this exact opening');
   return {
     ...call,
+    ...(entryOf(batch.budgets, batch.origin.gateStepKey)?.findingProtocol === 2 && {
+      parameters: { ...call.parameters, findingProtocol: 2 },
+    }),
     failedList: correctionSubset(batch, indexes),
     designCorrection: { operationKey: batch.operationKey, base },
   };

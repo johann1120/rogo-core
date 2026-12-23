@@ -45,6 +45,7 @@ import type { ProtocolAttestation, ReviewerRef } from './deliveries.js';
 import { roundsOf } from './deliveries.js';
 
 export interface CycleBriefInput {
+  findingProtocol?: 2;
   side: 'doer' | 'reviewer';
   run: ReviewerRef;
   // The round this run belongs to (1-based), as `deliveries.ts` counts it.
@@ -93,16 +94,22 @@ export function renderCycleBrief(input: CycleBriefInput): CycleBrief | null {
       carries: [],
     };
   }
-  const checkpoint =
-    input.side === 'reviewer'
-      ? renderCheckpointBrief({
-          run: input.run,
-          round: input.round,
-          deliveries: input.deliveries,
-          ...(input.changedFiles !== undefined && { changedFiles: input.changedFiles }),
-          ...(input.pagesPath !== undefined && { pagesPath: input.pagesPath }),
-        })
-      : null;
+  const checkpoint = input.side === 'reviewer' ? renderCheckpointBrief(input) : null;
+  if (input.findingProtocol === 2) {
+    const records = view.seen.map((item) => item.delivery.record.id);
+    const history = [
+      '## Earlier rounds (context only)',
+      'Earlier deliveries and verdicts are not another task list. Use the current failed list or checkpoint for outstanding findings.',
+      `Records: ${records.join(', ')}.`,
+      ...decisionLines(input, latest),
+      ...(input.side === 'reviewer' ? weakestPointLines(latest) : coverageLines(view)),
+    ];
+    return {
+      text: capped(history).join('\n'),
+      carries: carriesOf(input.deliveries),
+      ...(checkpoint !== null && { checkpointBrief: checkpoint }),
+    };
+  }
   const lines = [
     '## Cycle brief',
     '',

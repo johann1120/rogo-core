@@ -39,7 +39,7 @@ import { phasesStepIndex, stepIndexOfActivity } from '../park-triage/actions.js'
 import { phaseOf } from '../park-triage/outcomes.js';
 import { getGateTrails } from '../ports/GateTrails.port.js';
 
-import { raisedIn, roundVerdict } from './items.js';
+import { raisedIn, roundVerdict, trailFindings } from './items.js';
 import { GATE_LEDGER_PURPOSE, ledgerPlanFromTrail, ledgerSubjects } from './ledger.js';
 import { ADDRESSED } from './questions.js';
 
@@ -221,6 +221,26 @@ export interface GateLedgerOutcomesOptions {
   readonly logger: Logger;
 }
 
+function findingLabels(trail: GateTrail, round: number, repeated: ReadonlySet<string>) {
+  const earlier = trail.rounds.filter((r) => r.cycle < round);
+  const previous = new Map(trailFindings(earlier).map((row) => [row.id, row]));
+  const history = trailFindings(trail.rounds.filter((r) => r.cycle <= round));
+  const labels = new Map<string, boolean>();
+  for (const row of history) {
+    if (row.predecessor !== undefined && repeated.has(row.id)) labels.set(row.predecessor, false);
+    const prior = previous.get(row.id);
+    if (
+      prior === undefined ||
+      (prior.decisionRecordId === row.decisionRecordId &&
+        prior.operator?.decision === row.operator?.decision)
+    )
+      continue;
+    if (row.status === 'closed' || row.status === 'accepted_dispute') labels.set(row.id, true);
+    if (row.status === 'not_closed' || row.status === 'require_fix') labels.set(row.id, false);
+  }
+  return labels;
+}
+
 export class GateLedgerOutcomes {
   constructor(private readonly options: GateLedgerOutcomesOptions) {}
 
@@ -260,17 +280,41 @@ export class GateLedgerOutcomes {
     if (roundVerdict(record, plan.gate.policy) !== at.verdict) return null;
 
     const repeated = new Set(raisedIn(record).map((r) => r.key));
-    const labels = ledgerSubjects({ changeRequestId, phaseId: at.phaseId }, plan).filter(
-      ({ item }) => at.verdict === 'approved' || repeated.has(item.key),
+    const findings = findingLabels(trail, round, repeated);
+    const labels = ledgerSubjects({ changeRequestId, phaseId: at.phaseId }, plan).flatMap(
+      ({ item, subject }) => {
+        if (item.originId !== undefined) {
+          const addressed = findings.get(item.originId);
+          return addressed === undefined
+            ? []
+            : [
+                {
+                  subject,
+                  addressed,
+                  reason: addressed ? 'outcome:finding-settled' : 'outcome:finding-open',
+                },
+              ];
+        }
+        const addressed = at.verdict === 'approved';
+        return addressed || repeated.has(item.key)
+          ? [
+              {
+                subject,
+                addressed,
+                reason: addressed ? 'outcome:gate-passed' : 'outcome:item-repeated',
+              },
+            ]
+          : [];
+      },
     );
     let labelled = 0;
-    for (const { subject } of labels) {
+    for (const { subject, addressed, reason } of labels) {
       const written = await labelDecision(
         { purpose: GATE_LEDGER_PURPOSE, subject },
         ADDRESSED,
-        at.verdict === 'approved',
+        addressed,
         'outcome',
-        at.verdict === 'approved' ? 'outcome:gate-passed' : 'outcome:item-repeated',
+        reason,
       );
       if (written.written) labelled += 1;
     }

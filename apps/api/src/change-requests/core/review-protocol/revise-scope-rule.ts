@@ -47,8 +47,8 @@
 // names it, read through the same `partsAt` (`src/a.ts:14 — x` cites `src/a.ts`;
 // `design.md#Approach` cites `approach` and every `narrative *` sub-part).
 
-import type { DocumentConformance } from '@rogo/api-schemas';
-import { andMore } from '@rogo/api-schemas/primitives';
+import type { DocumentConformance, ReviseFixesRow } from '@rogo/api-schemas';
+import { andMore, isRecord } from '@rogo/api-schemas/primitives';
 import type { ObligationGateContext } from '../../../governance/core/obligation-ledger/obligation-ledger-rule.js';
 import { doerLedgerOf } from '../../../governance/core/obligation-ledger/obligation-ledger-rule.js';
 import { getLogger } from '../../../logger.js';
@@ -61,6 +61,8 @@ import { isProblemCall } from '../structured-contract/validation-record.js';
 import type { DoerProtocolAdapter, ReviewProtocolAdapter } from './adapter.js';
 import { partMatches } from './adapter.js';
 import { failedEntryIds } from './failed-list.js';
+import { validFindingOrigin } from './finding-projection.js';
+import { responseFindings } from './finding-response-rule.js';
 import type { ReviseBase, ReviseWork } from './revise-base.js';
 import { reviseOf, reviseWorkOf } from './revise-base.js';
 import { failedBoundsOf } from './revise-run.js';
@@ -78,13 +80,6 @@ export interface OutOfBoundsPart {
   entries: string[];
   reason: string;
   reowes: string[];
-}
-
-// One `fixes` row of a revise submit (3.2): which failed entries an edited part fixes, and why.
-export interface ReviseFixesRow {
-  part: string;
-  entries: string[];
-  reason: string;
 }
 
 // The slice of a contract the rule reads.
@@ -110,6 +105,8 @@ const EXEMPT_PARTS = new Set([
   'mustCoverEcho',
   'steps',
   'fixes',
+  'responses',
+  'responseBase',
   'documentConformance',
 ]);
 
@@ -264,6 +261,35 @@ function namedInRows(
   return { accepted, unjustified, unnamed, badRows: [...badRows] };
 }
 
+function revisionAnswerFindings<P, C>(
+  contract: ReviseScopeContract<P, C>,
+  payload: P,
+  ctx: C,
+): GateFinding[] {
+  const adapter = contract.reviewProtocol;
+  const revise = reviseOf(ctx);
+  if (adapter?.side !== 'doer' || revise === undefined) return [];
+  if (adapter.contextOf(ctx)?.findingProtocol !== 2) {
+    return isRecord(payload) && ('responses' in payload || 'responseBase' in payload)
+      ? [
+          {
+            code: 'invalid_finding_response',
+            reason: 'The current gate does not accept finding responses.',
+          },
+        ]
+      : [];
+  }
+  const changed = changedWorkOf(
+    adapter,
+    contract,
+    revise,
+    reviseWorkOf(ctx),
+    revise.basePayload as P,
+    payload,
+  );
+  return responseFindings(revise, payload, changed, fixesOf(payload));
+}
+
 function goodRowOf(row: ReviseFixesRow, known: ReadonlySet<string>): boolean {
   return (
     row.reason.trim() !== '' &&
@@ -283,7 +309,26 @@ export function reviseScopeFindings<TPayload, TGateCtx>(
 ): GateFinding[] {
   const scope = reviseScopeOf(contract, payload, ctx);
   if (scope === null) return [];
-  const findings: GateFinding[] = [];
+  const findings = revisionAnswerFindings(contract, payload, ctx);
+  const handed = reviseOf(ctx)?.failedList ?? [];
+  if (handed.some((entry) => entry.source === 'reviewer' && entry.origin?.protocol === 2)) {
+    const known = new Set(scope.entryIds);
+    const invalid = handed.some(
+      (entry) =>
+        entry.source === 'reviewer' && entry.origin !== undefined && !validFindingOrigin(entry),
+    );
+    if (
+      invalid ||
+      known.size !== scope.entryIds.length ||
+      fixesOf(payload).some(
+        (row) => !goodRowOf(row, known) || new Set(row.entries).size !== row.entries.length,
+      )
+    )
+      findings.push({
+        code: 'invalid_finding_reference',
+        reason: 'Each fixes row must name distinct, valid ids from this delivery’s failed list.',
+      });
+  }
   if (scope.unjustified.length > 0) {
     const obligationIds = scope.unjustified
       .filter((part) => part.startsWith(ANSWER_PREFIX))

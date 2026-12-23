@@ -302,7 +302,12 @@ describe('gate checkpoints on the snapshot (5.9)', () => {
       ],
       lookup,
     });
-    expect(old?.checkpoints.at(0)).toMatchObject({ findingsRead: false, raised: [] });
+    expect(old?.reconciliation).toEqual(['r1']);
+    expect(old?.checkpoints.at(0)).toMatchObject({
+      findingsRead: false,
+      raised: [],
+      reconciliation: ['r1'],
+    });
   });
 
   it('each run its own gate; a long part is cut and says so; no doer delivery, no gate', () => {

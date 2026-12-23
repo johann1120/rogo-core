@@ -510,6 +510,7 @@ function assertGateProgress(
     if (cleared.has(key)) continue;
     const after = entryOf(state.gates, key);
     requireState(after !== undefined, `transition removed uncleared gate ${key}`);
+    requireState(before.findingProtocol === after.findingProtocol, 'gate finding protocol changed');
     for (const count of [
       'cycle',
       'reviewRounds',

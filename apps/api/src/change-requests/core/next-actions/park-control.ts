@@ -3,6 +3,7 @@
 // share them — neither calls the other. Each answers `done`, or a refusal with the operation's own
 // sentence; none throws for a refusal.
 
+import type { CrFindingDecision } from '@rogo/api-schemas';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 
@@ -16,6 +17,13 @@ export interface ParkActContext {
 }
 
 export interface ParkControl {
+  decideFinding(
+    changeRequestId: string,
+    answer: CrFindingDecision,
+    expected: { generation: number; parkId: string; executionId: string },
+    context: ParkActContext,
+  ): Promise<ParkControlOutcome>;
+  findingEffect(changeRequestId: string, executionId: string): Promise<'done' | 'not_done'>;
   // The version the change request's park is at now (`parkVersionOf`); null when it has none.
   currentVersion(changeRequestId: string): Promise<string | null>;
   // The resume is delivered under a source of the execution's own, so a repeat after a cut-off

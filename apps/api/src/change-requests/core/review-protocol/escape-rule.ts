@@ -37,7 +37,7 @@
 //
 // PURE.
 
-import { DESIGN_REVIEW_VERDICT } from '@rogo/api-schemas';
+import { DESIGN_REVIEW_VERDICT, failedEntrySchema } from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
 
 import type { DesignReviewerVerdict } from '../doer-reviewer/contract.js';
@@ -51,6 +51,7 @@ import type { EscapeBasis } from './cross-gate-types.js';
 import type { ProtocolFinding, ReviewerRef } from './deliveries.js';
 import { roundsOf } from './deliveries.js';
 import type { FailedEntry } from './failed-list.js';
+import { findingOrigin, validFindingOrigin } from './finding-projection.js';
 import { boundDeliveryOf, findingTargetOf } from './finding-target.js';
 
 // The output key a reviewer's recorded escapes are stamped under (`obligations.ts` `outputOf`).
@@ -83,7 +84,10 @@ export function escapeBasisOf(
     judged: { recordId: prev.record.id, round: judged.round },
     reviewedRecordId: next.record.id,
     unchanged: diff.unchanged.filter((part) => !moved.has(part)),
-    raised: raisedBefore(deliveries, run, round),
+    raised:
+      readReviewerVerdict(view?.last.delivery.record.outputData ?? {}).run.findingProtocol === 2
+        ? []
+        : raisedBefore(deliveries, run, round),
   };
 }
 
@@ -213,13 +217,36 @@ export type EscapeFinding =
   | { rule: 'escaped_finding_incomplete'; findingIds: string[] };
 
 export interface EscapeRuleInput {
+  findingProtocol?: 2;
   submittedBy: 'agent' | 'person';
   findings: readonly ProtocolFinding[];
   // The delivery its findings bind to; absent: they bind to none, and nothing escapes.
   reviewed?: ReviewedDelivery;
   basis?: EscapeBasis;
   // The concern keys of the rows it owes (5.5): repeats, never escapes.
-  owed?: readonly { producer: string; obligationId: string; target: string | null }[];
+  owed?: readonly { id?: string; producer: string; obligationId: string; target: string | null }[];
+}
+
+function mayBlockUnchanged(
+  input: EscapeRuleInput,
+  reviewed: ReviewedDelivery,
+  basis: EscapeBasis | undefined,
+) {
+  if (input.findingProtocol === 2) {
+    const open = new Map(input.owed?.map((row) => [row.id, row]));
+    return (finding: ProtocolFinding) => {
+      if (finding.predecessor === undefined) return finding.relevance?.missedOriginal !== undefined;
+      const previous = open.get(finding.predecessor);
+      return (
+        previous?.producer === (finding.activityType ?? reviewed.activityType) &&
+        previous.obligationId === finding.obligationId
+      );
+    };
+  }
+  const owed = owedConcernsOf(input.owed);
+  const raised = new Set(basis?.raised);
+  return (finding: ProtocolFinding, target: string) =>
+    isRepeat(finding, target, reviewed, owed, raised);
 }
 
 /** Every escape finding on one reviewer submission; `[]` to allow. */
@@ -228,8 +255,7 @@ export function escapeRuleFindings(input: EscapeRuleInput): EscapeFinding[] {
   const { reviewed } = input;
   const basis = input.basis?.reviewedRecordId === reviewed.recordId ? input.basis : undefined;
   const unchanged = new Set(basis?.unchanged);
-  const owed = owedConcernsOf(input.owed);
-  const raised = new Set(basis?.raised);
+  const admitted = mayBlockUnchanged(input, reviewed, basis);
   const escapedOn: EscapedOn[] = [];
   const notEscaped: NotEscaped[] = [];
   const incomplete: string[] = [];
@@ -239,11 +265,7 @@ export function escapeRuleFindings(input: EscapeRuleInput): EscapeFinding[] {
     if (finding.escaped === true) {
       if (!complete(finding)) incomplete.push(finding.id);
       if (!onUnchanged) notEscaped.push(notEscapedOf(finding.id, target, basis));
-    } else if (
-      finding.blocking &&
-      onUnchanged &&
-      !isRepeat(finding, target, reviewed, owed, raised)
-    ) {
+    } else if (finding.blocking && onUnchanged && !admitted(finding, target)) {
       escapedOn.push({ id: finding.id, obligationId: finding.obligationId ?? null, target });
     }
   }
@@ -356,12 +378,19 @@ export function escapeGateFindings<TPayload, TGateCtx>(
   const reviewed = boundDeliveryOf(adapter, ctx);
   if (context === undefined || reviewed === undefined) return [];
   return escapeRuleFindings({
+    ...(context.findingProtocol === 2 && { findingProtocol: 2 as const }),
     submittedBy: context.submittedBy,
     findings: adapter.findingsOf(payload),
     reviewed,
     ...(context.escapeBasis !== undefined && { basis: context.escapeBasis }),
     ...(context.owedRows !== undefined && { owed: context.owedRows }),
-  }).map((finding) => ({ code: finding.rule, reason: renderEscapeFinding(finding) }));
+  }).map((finding) => ({
+    code: finding.rule,
+    reason:
+      context.findingProtocol === 2 && finding.rule === 'blocking_finding_escaped'
+        ? `Finding(s) ${finding.findings.map((item) => item.id).join(', ')} target unchanged work. Link an open predecessor or explain the missed defect in relevance.missedOriginal with evidence. Otherwise use escaped: true for a design correction or an out-of-scope follow-up.`
+        : renderEscapeFinding(finding),
+  }));
 }
 
 // ── the record ──────────────────────────────────────────────────────────────
@@ -405,6 +434,11 @@ export function escapedEntriesOf<TPayload, TGateCtx>(
         toHold: finding.toHold ?? null,
         anchor: finding.anchor,
         findingId: finding.id,
+        ...(context.findingProtocol === 2 && {
+          origin: findingOrigin(context.findingReviewId ?? '', finding.id),
+          problem: finding.text,
+          ...(finding.files !== undefined && { files: [...finding.files] }),
+        }),
         target: outcome.part,
       },
     ];
@@ -416,13 +450,24 @@ export function escapedEntriesIn(
   output: Readonly<Record<string, unknown>> | null,
 ): Extract<FailedEntry, { source: 'reviewer' }>[] {
   // The design reviews' extension part (`escapes`; `escapedFindings` in the legacy layout).
-  const verdict: Pick<DesignReviewerVerdict, 'escapes'> | null =
+  const verdict: Pick<DesignReviewerVerdict, 'escapes' | 'run' | 'identity'> | null =
     output === null
       ? null
       : readReviewerVerdict(output, { extension: DESIGN_REVIEW_VERDICT, side: 'reviewer' });
   const raw: unknown = verdict?.escapes;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry: unknown) => {
+    if (verdict?.run.findingProtocol === 2) {
+      const parsed = failedEntrySchema.parse(entry);
+      if (
+        parsed.source !== 'reviewer' ||
+        parsed.origin === undefined ||
+        !validFindingOrigin(parsed) ||
+        parsed.origin.recordId !== verdict.identity.recordId
+      )
+        throw new Error('Escaped finding does not match the originating review');
+      return [parsed];
+    }
     if (!isRecord(entry) || entry['source'] !== 'reviewer') return [];
     const fields = new Map(Object.entries(entry));
     const text = (key: string): string | null => {

@@ -36,7 +36,7 @@ import type { AdaptedDelivery } from './adapter.js';
 import { partMatches } from './adapter.js';
 import type { Checkpoint, CheckpointDiff, PartChange } from './checkpoint.js';
 import { checkpointDiff, checkpointOf, claimPartOf } from './checkpoint.js';
-import type { OwedClosedRow } from './closed-rows.js';
+import type { LastVerdictView, OwedClosedRow } from './closed-rows.js';
 import { lastVerdictViewOf, owedClosedRowsOf } from './closed-rows.js';
 import type { ReviewerRef } from './deliveries.js';
 
@@ -57,6 +57,7 @@ export const CHECKPOINT_BRIEF_LIMITS = {
 export const CHECKPOINT_DIFF_FILE = 'checkpoint-diff.md';
 
 export interface CheckpointBriefInput {
+  findingProtocol?: 2;
   run: ReviewerRef;
   // The round this run belongs to (1-based).
   round: number;
@@ -118,11 +119,9 @@ export function renderCheckpointBrief(input: CheckpointBriefInput): CheckpointBr
   const lines = [
     `## Checkpoint review (round ${String(input.round)})`,
     '',
-    view.judged === null
-      ? `The round-${String(latest.round)} delivery is the one in front of you.`
-      : `You last judged the round-${String(view.judged.round)} delivery (record \`${view.judged.delivery.record.id}\`). The round-${String(latest.round)} delivery (record \`${latest.delivery.record.id}\`) is that checkpoint plus the doer's edits. Confirm what your findings asked, and review what is open below; a part not open is as you judged it, and so is the code it cites.`,
+    checkpointIntroduction(view.judged, latest, input.findingProtocol),
     ...rowLines(rows),
-    ...openLines(diff, open, removed),
+    ...openLines(diff, open, removed, input.findingProtocol),
     ...diffLines(input, pages),
   ];
   const overflow = input.pagesPath === undefined ? [] : filedPages(pages);
@@ -264,21 +263,45 @@ function movedReads(
 
 // ── rendering ───────────────────────────────────────────────────────────────
 
+type CheckpointDelivery = LastVerdictView<AdaptedDelivery>['last'];
+
+function checkpointIntroduction(
+  judged: CheckpointDelivery | null,
+  latest: CheckpointDelivery,
+  protocol?: 2,
+) {
+  if (judged === null)
+    return `The round-${String(latest.round)} delivery is the one in front of you.`;
+  if (protocol === 2)
+    return `Compare the delivery you judged (record \`${judged.delivery.record.id}\`) with this delivery (record \`${latest.delivery.record.id}\`). Check open findings, changes and affected dependencies. This comparison does not replace a full recheck or a phase-base comparison.`;
+  return `You last judged the round-${String(judged.round)} delivery (record \`${judged.delivery.record.id}\`). The round-${String(latest.round)} delivery (record \`${latest.delivery.record.id}\`) is that checkpoint plus the doer's edits. Confirm what your findings asked, and review what is open below; a part not open is as you judged it, and so is the code it cites.`;
+}
+
 function rowLines(rows: readonly OwedClosedRow[]): string[] {
   if (rows.length === 0) return [];
   return [
     '',
     `### Findings to answer (${countOf(rows.length, 'row')})`,
     '',
-    'Your last verdict sent these back, and the doer revised on them. Answer every one in `closedRows`, by its id: `{ id, status, evidence, note? }` — `closed` when the revised work now holds what its `toHold` asks, `evidence` naming the places that show it (a part of the work, `claim:<id>`, a `path:line`); `not_closed` when it does not, and keep its dispute and blocking finding. A row left out, an id not listed here, or `closed` without evidence is refused.',
+    rows.some((row) => row.origin !== undefined)
+      ? 'Answer each id once in closedRows. Use closed with evidence locators for a proved fix, accepted_dispute with a reason in note for convincing counterevidence, or not_closed with the unmet condition in note. For each not_closed keep one blocking finding with predecessor set to the listed id. Do not close a missing dependency.'
+      : 'Your last verdict sent these back, and the doer revised on them. Answer every one in `closedRows`, by its id: `{ id, status, evidence, note? }` — `closed` when the revised work now holds what its `toHold` asks, `evidence` naming the places that show it (a part of the work, `claim:<id>`, a `path:line`); `not_closed` when it does not, and keep its dispute and blocking finding. A row left out, an id not listed here, or `closed` without evidence is refused.',
     '',
     ...rows.map((row) => {
       const on = row.target === null ? '' : ` on \`${row.target}\``;
-      const hold =
-        row.toHold === null
+      const show = (text: string) =>
+        row.origin === undefined ? oneLine(text, CHECKPOINT_BRIEF_LIMITS.text) : text;
+      const hold = row.toHold === null ? '' : ` — to hold: ${show(row.toHold)}`;
+      const response =
+        row.response === undefined
           ? ''
-          : ` — to hold: ${oneLine(row.toHold, CHECKPOINT_BRIEF_LIMITS.text)}`;
-      return `- \`${row.id}\` — \`${row.obligationId}\` (${row.producer})${on}${hold} — you said: ${oneLine(row.reason, CHECKPOINT_BRIEF_LIMITS.text)}`;
+          : ' — ' +
+            row.response.status +
+            ': ' +
+            row.response.proof +
+            ' ' +
+            row.response.parts.join(', ');
+      return `- \`${row.id}\` — \`${row.obligationId}\` (${row.producer})${on}${hold} — you said: ${show(row.reason)}${response}`;
     }),
   ];
 }
@@ -287,6 +310,7 @@ function openLines(
   diff: CheckpointDiff | null,
   open: readonly OpenPart[],
   removed: readonly string[],
+  findingProtocol?: 2,
 ): string[] {
   if (diff === null) {
     return [
@@ -298,10 +322,16 @@ function openLines(
   }
   const lines = ['', '### Open for review', ''];
   if (open.length === 0) {
-    lines.push('No part changed and no cited code changed since the delivery you judged.');
+    lines.push(
+      findingProtocol === 2
+        ? 'The comparison identified no changed parts or cited files. Check outstanding findings even without an edit.'
+        : 'No part changed and no cited code changed since the delivery you judged.',
+    );
   } else {
     lines.push(
-      `${countOf(open.length, 'part')} — review these; every other part is unchanged, and so is the code it cites:`,
+      findingProtocol === 2
+        ? `${countOf(open.length, 'part')} changed or cite changed code:`
+        : `${countOf(open.length, 'part')} — review these; every other part is unchanged, and so is the code it cites:`,
       '',
       ...andMore(
         open.map((entry) => `- \`${oneLine(entry.part, 160)}\` — ${reasonText(entry)}`),

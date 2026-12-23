@@ -556,6 +556,7 @@ async function reviewProtocolSectionsOf(
         run: state.gate.run,
         round: state.gate.round,
         deliveries: state.deliveries,
+        ...(params.parameters?.['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
       },
       { ...workspace, changeRequestId },
       params.stepKey,

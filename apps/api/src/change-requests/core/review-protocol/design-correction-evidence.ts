@@ -7,12 +7,17 @@
 // target is the frozen origin gate's (`upstreamProducersOfGate`), held against the frozen
 // definition by the preparation (`pipeline/design-correction/prepare.ts` `validateFrozenBatch`);
 // what holds of the batch alone is held here.
-import { completionRemedySchema, crProgressGateSchema } from '@rogo/api-schemas';
+import {
+  completionRemedySchema,
+  crProgressGateSchema,
+  findingOriginSchema,
+} from '@rogo/api-schemas';
 import { z } from 'zod';
 import { LEGACY_CORRECTION_PRODUCER } from '../pipeline/legacy-row-declarations.js';
 import {
   type CorrectionProducer,
   correctionEntryBelongsToTarget,
+  correctionOriginsMatch,
   type DesignCorrectionBatch,
   unroutedCompletion,
 } from './design-correction.js';
@@ -33,6 +38,9 @@ const failedEntry = z.discriminatedUnion('source', [
     toHold: z.string().nullable(),
     anchor: z.string().nullable(),
     findingId: z.string().nullable(),
+    origin: findingOriginSchema.optional(),
+    files: z.array(text).optional(),
+    problem: text.optional(),
     // A per-file entry's file, and the part its finding targets (verified-review-cycle 5.2): a
     // plan reviewer's entries carry them, and so does an escape (5.7).
     file: text.optional(),
@@ -170,6 +178,7 @@ export function decodeDesignCorrectionBatch(value: unknown): DesignCorrectionBat
   const owned = [...batch.targets.flatMap((item) => item.entryIndexes), ...producer.entryIndexes];
   if (
     batch.entries.length !== batch.originalFailedList.length ||
+    !correctionOriginsMatch(batch.originalFailedList, batch.entries) ||
     batch.entries.some((entry, index) => {
       const failed = batch.originalFailedList.at(index);
       return (

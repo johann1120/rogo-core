@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { headings, splitLines } from '@rogo/api-schemas/primitives';
 import type { AgentContext } from '../../../../agent-execution/core/domain/agent.js';
 import { getLogger } from '../../../../logger.js';
 import { shortDigest } from '../../../../shared/core/domain/content-digest.js';
@@ -79,6 +80,42 @@ export class EmptyPromptError extends Error {
   }
 }
 
+type FindingSide = 'doer' | 'reviewer' | undefined;
+
+function findingSide(context: AgentContext): FindingSide {
+  if (context.structuredContract === null || context.stepParameters['findingProtocol'] !== 2)
+    return undefined;
+  const adapter = getStructuredContract(context.structuredContract).reviewProtocol;
+  return adapter?.side === 'doer' || adapter?.findingTargets === true ? adapter.side : undefined;
+}
+
+function findingTemplate(template: string, side: FindingSide): string {
+  if (side === undefined) return template;
+  if (side === 'reviewer') {
+    return template
+      .replace(
+        /When the message lists no obligations, a defect is a (?:`must_fix`|`blocking` finding) and the verdict a `revise`\.\n\n/u,
+        '',
+      )
+      .replace('; with no obligations listed, a defect makes it a `revise`.', '.');
+  }
+  const sections = headings(template, { levels: [2] });
+  const index = sections.findIndex((section) => section.text === 'When you revise');
+  if (index === -1) return template;
+  const start = sections.at(index);
+  const end = sections.at(index + 1);
+  if (start === undefined) return template;
+  const lines = splitLines(template);
+  lines.splice(start.line - 1, (end?.line ?? lines.length + 1) - start.line);
+  return lines.join('\n');
+}
+
+export function findingBlock(block: string, side: FindingSide): string {
+  if (side === 'doer' && block === 'review-handover.md') return 'finding-handover.md';
+  if (side === 'reviewer' && block === 'review-findings.md') return 'finding-review.md';
+  return block;
+}
+
 export class PromptResolver implements IPromptResolver {
   constructor(private readonly promptRoot: string) {}
 
@@ -105,7 +142,8 @@ export class PromptResolver implements IPromptResolver {
         `Prompt template for activity '${activityType}' not found. Tried: ${overridePath}, ${globalPath}`,
       );
     }
-    let resolved = interpolate(found.content, context);
+    const side = findingSide(context);
+    let resolved = interpolate(findingTemplate(found.content, side), context);
     if (resolved.trim() === '') throw new EmptyPromptError(activityType, found.path);
     // Lead blocks come FIRST — before the activity's own template, not after
     // it (3c). `design_triage` states its output contract once, ~7 KB in, and
@@ -148,7 +186,7 @@ export class PromptResolver implements IPromptResolver {
     // disk THROWS: a prompt silently short one of its rules is a change in
     // agent behaviour that nothing would show up as.
     for (const block of activityPromptBlocks(activityType)) {
-      resolved = `${resolved}\n\n${await this.readBlock(activityType, block)}`;
+      resolved = `${resolved}\n\n${await this.readBlock(activityType, findingBlock(block, side))}`;
     }
     // G2 — fingerprint the exact resolved prompt so an agent run is traceable to
     // the prompt version that produced it (the foundation Theme G builds on).

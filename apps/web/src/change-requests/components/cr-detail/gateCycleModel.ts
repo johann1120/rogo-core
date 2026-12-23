@@ -1,3 +1,4 @@
+import type { FindingHistoryRow } from '@rogo/api-schemas';
 import { gateState, projectedPhases, stepKey } from '@/change-requests/lib/projectedState';
 // One gate cycle, in the order things happened (in-session-doer-validation 11.3) — the data behind
 // `<GateCycleView>`, read from the CR snapshot, never fetched.
@@ -1046,6 +1047,11 @@ function decisionStageOf(input: DecisionInput): DecisionStage {
 // list and a shape this side has not caught up with drops that entry rather than the page.
 
 export interface ReviewerFailedEntry {
+  readonly history?: FindingHistoryRow;
+  readonly reconcile?: boolean;
+  readonly origin?: Extract<FailedEntryRecord, { source: 'reviewer' }>['origin'];
+  readonly files?: readonly string[];
+  readonly problem?: string;
   readonly source: 'reviewer';
   // The reviewer's activity type, e.g. `design_review_l2`.
   readonly reviewer: string;
@@ -1121,6 +1127,9 @@ function failedEntryView(entry: FailedEntryRecord): FailedEntry {
         toHold: entry.toHold,
         anchor: entry.anchor,
         findingId: entry.findingId,
+        ...(entry.origin !== undefined && { origin: entry.origin }),
+        ...(entry.files !== undefined && { files: entry.files }),
+        ...(entry.problem !== undefined && { problem: entry.problem }),
       };
     }
     case 'verifier': {
@@ -1162,9 +1171,29 @@ export function failedListIn(
 }
 
 /** A reviewer's own disputes, stamped on its verdict (`failedList`): null when it stamped none. */
-export function stampedFailedListOf(record: ActivityRecordRow): FailedEntry[] | null {
+function withHistory(
+  entries: FailedEntry[],
+  snapshot?: CrSnapshot,
+  recordId?: string,
+): FailedEntry[] {
+  const gates = snapshot?.gateCheckpoints ?? [];
+  const rows = new Map(gates.flatMap((g) => g.findingHistory ?? []).map((row) => [row.id, row]));
+  const gap =
+    recordId !== undefined && gates.some((gate) => gate.reconciliation?.includes(recordId));
+  return entries.map((entry) => {
+    if (entry.source !== 'reviewer') return entry;
+    if (!entry.origin) return gap ? { ...entry, reconcile: true } : entry;
+    const history = rows.get(entry.origin.id);
+    return history ? { ...entry, history } : { ...entry, reconcile: true };
+  });
+}
+
+export function stampedFailedListOf(
+  record: ActivityRecordRow,
+  snapshot?: CrSnapshot,
+): FailedEntry[] | null {
   const stamped = verdictPartsOf(record)?.failedList ?? null;
-  return stamped === null ? null : failedEntriesOf(stamped);
+  return stamped === null ? null : withHistory(failedEntriesOf(stamped), snapshot, record.id);
 }
 
 // The plan-sourced entries a doer's revise was handed (its `revise` part): null when it was handed
@@ -1187,6 +1216,7 @@ export interface RoundFailedList {
 // else the standing reviewers' stamps; null when neither carries one. An explicit design
 // correction carries another gate's findings, rather than a rejection of this preceding cycle.
 function roundFailedList(
+  snapshot: CrSnapshot,
   gate: GateRef,
   scope: Scope,
   cycle: number,
@@ -1197,9 +1227,9 @@ function roundFailedList(
     revise === null || revise.inputData?.['designCorrection'] != null
       ? null
       : (reviseFailedListOf(revise) ?? failedListIn(revise.inputData));
-  if (handed !== null) return { from: 'revise_record', entries: handed };
+  if (handed !== null) return { from: 'revise_record', entries: withHistory(handed, snapshot) };
   const stamps = [...round.first.entries()].map(([type, record]) =>
-    stampedFailedListOf(round.rerun.get(type) ?? record),
+    stampedFailedListOf(round.rerun.get(type) ?? record, snapshot),
   );
   if (stamps.every((stamp) => stamp === null)) return null;
   return { from: 'reviewers', entries: stamps.flatMap((stamp) => stamp ?? []) };
@@ -1222,7 +1252,7 @@ export function roundFailedListFor(
   if (gate === undefined) return null;
   const cycle = cycleOf(record, runTreeReader(snapshot)) ?? 1;
   if (doerRecordFor(gate, scope, cycle)?.id !== record.id) return null;
-  return roundFailedList(gate, scope, cycle, roundRecords(gate, scope, cycle));
+  return roundFailedList(snapshot, gate, scope, cycle, roundRecords(gate, scope, cycle));
 }
 
 // ── One cycle ──────────────────────────────────────────────────────────────
@@ -1395,7 +1425,7 @@ export function deriveGateCycle(
     ([type, record]) => round.rerun.get(type) ?? record,
   );
   const attested = attestedBy(standing, producer);
-  const failedList = roundFailedList(gate, scope, cycle, round);
+  const failedList = roundFailedList(snapshot, gate, scope, cycle, round);
   const decision = decisionStageOf({
     gate,
     cycle,

@@ -1,3 +1,4 @@
+import { cannedRelevance } from '../../review-protocol/finding-relevance.js';
 // Canned verdicts for the hermetic path (req §15).
 //
 // Approve at `minimal` and `full`: the all-Null pipeline exists to prove the
@@ -69,6 +70,7 @@ export function disputeDesignReviewPayload(
         obligationId: dispute.obligation.id,
         activityType: dispute.obligation.activityType,
         toHold: dispute.toHold,
+        ...cannedRelevance(ctx.reviewProtocol, dispute.obligation.id, sectionId),
         // The one part of the design it is about (verified-review-cycle 5.2).
         ...cannedTargetOf(ctx.reviewProtocol, sectionId),
       },

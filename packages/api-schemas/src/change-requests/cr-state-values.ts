@@ -21,6 +21,7 @@ export const CR_PARK_KINDS = [
 export const CR_STATE_INPUT_KINDS = [
   'resume',
   'grant_rounds',
+  'decide_finding',
   'override',
   'verdict',
   'ask_answer',

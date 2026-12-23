@@ -1,3 +1,4 @@
+import { cannedRelevance } from '../../review-protocol/finding-relevance.js';
 // The canned plan-review verdict for the hermetic path.
 //
 // Approve with nothing accepted out of scope, which is only valid because the
@@ -53,6 +54,7 @@ export function disputePlanReviewPayload(
         obligationId: dispute.obligation.id,
         activityType: dispute.obligation.activityType,
         toHold: dispute.toHold,
+        ...cannedRelevance(ctx.reviewProtocol, dispute.obligation.id, phaseId),
       },
     ],
   };

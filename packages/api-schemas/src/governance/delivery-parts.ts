@@ -281,6 +281,7 @@ export const FOR_WORKFLOW_FIELDS = [
 
 /** System state of the run that delivered it: the framework's part. */
 export const runPartSchema = z.strictObject({
+  findingProtocol: z.literal(2).optional(),
   degraded: z.boolean().optional(),
   panel: panelOutputSchema.loose().optional(),
   validation: z.record(z.string(), z.unknown()).optional(),
@@ -291,6 +292,7 @@ export const runPartSchema = z.strictObject({
 });
 export type RunPart = z.infer<typeof runPartSchema>;
 export const RUN_FIELDS = [
+  'findingProtocol',
   'degraded',
   'panel',
   'validation',
@@ -299,6 +301,15 @@ export const RUN_FIELDS = [
   'budgetContinuationCheckpoint',
   'budgetContinuationBaseline',
 ] as const satisfies readonly (keyof RunPart)[];
+
+export const findingOriginSchema = z.strictObject({
+  protocol: z.literal(2),
+  recordId: z.string().min(1),
+  findingId: z.string().min(1),
+  id: z.string().min(1).max(400),
+  predecessor: z.string().min(1).optional(),
+  reopens: z.string().min(1).max(400).optional(),
+});
 
 /**
  * One failed-list entry (`review-protocol/failed-list.ts` `FailedEntry`), told apart by `source`.
@@ -315,6 +326,9 @@ export const failedEntrySchema = z.discriminatedUnion('source', [
   }),
   z.looseObject({
     source: z.literal('reviewer'),
+    origin: findingOriginSchema.optional(),
+    files: z.array(z.string()).optional(),
+    problem: z.string().optional(),
     reviewer: z.string(),
     producer: z.string(),
     obligationId: z.string(),

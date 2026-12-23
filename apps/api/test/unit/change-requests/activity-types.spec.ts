@@ -37,7 +37,10 @@ import {
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import { contextRequirementsSchema } from '../../../src/change-requests/core/domain/context-requirement-schema.js';
 import { listStructuredContracts } from '../../../src/change-requests/core/structured-contract/registry.js';
-import { PANEL_CONSOLIDATE_BLOCK } from '../../../src/change-requests/infrastructure/agents/execution/prompt-resolver.js';
+import {
+  findingBlock,
+  PANEL_CONSOLIDATE_BLOCK,
+} from '../../../src/change-requests/infrastructure/agents/execution/prompt-resolver.js';
 import { PLATFORM_CONCERNS } from '../../../src/governance/core/document-driven-governance/vocabulary.js';
 
 // apps/api/test/unit → repo root.
@@ -824,7 +827,13 @@ describe('promptBlocks', () => {
 
   it('leaves no block in the library unused', () => {
     const declared = new Set([
-      ...ACTIVITY_TYPES.flatMap((d) => blocksOf(d)),
+      ...ACTIVITY_TYPES.flatMap((d) =>
+        blocksOf(d).flatMap((block) => [
+          block,
+          findingBlock(block, 'reviewer'),
+          findingBlock(block, 'doer'),
+        ]),
+      ),
       ...consolidatorLeadBlocks(),
       PANEL_CONSOLIDATE_BLOCK,
     ]);

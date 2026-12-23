@@ -59,6 +59,7 @@ export async function runContractActivity(
     context.changeRequestId,
     (changeRequestId) => getFrozenSettings().read(changeRequestId),
     {
+      ...(context.stepParameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
       revise:
         !(context.designCorrection !== undefined && context.panel?.role === 'member') &&
         (context.failedList?.length ?? 0) > 0,

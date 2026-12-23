@@ -21,6 +21,7 @@ import {
   doerProtocolReplyShape,
   reviseEnvelopeShape,
   reviseFixesField,
+  storedFindingRevisionShape,
 } from '../review-protocol.js';
 import { proposedDecisionSchema } from './decision-memory.js';
 import {
@@ -760,6 +761,7 @@ const designBaseShapeFor = (caps: SolutionDesignCaps) => ({
   // A revise's `fixes` (obligation-list-review-and-scoped-revision 3.2), kept on the merged
   // payload. Never asked for in a whole submit: the advertised and file shapes leave it out.
   fixes: reviseFixesField,
+  ...storedFindingRevisionShape,
 });
 
 // What a design stored before the architect worked at its level carries besides the submit shape

@@ -1,3 +1,4 @@
+import { findingHistoryRowSchema } from '../review-protocol.js';
 // The change request agent interface's read tools (_plans/change-request-agent-interface.md, 1.1
 // and 1.4): Rogo's MCP server for the operator's bot at
 // `/api/change-requests/agent-interface/mcp`, which only the operations System calls. Nothing
@@ -360,6 +361,8 @@ export const crAttemptSchema = z.object({
 export type CrAttempt = z.infer<typeof crAttemptSchema>;
 
 export const explainCrResultSchema = z.object({
+  findingHistory: z.array(findingHistoryRowSchema).optional(),
+  reconciliation: z.array(z.string()).optional(),
   mergeOrders: z.array(crViewMergeOrderSchema).optional(),
   says,
   changeRequestId,

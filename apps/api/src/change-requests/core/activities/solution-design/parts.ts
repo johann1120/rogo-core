@@ -65,6 +65,8 @@ const NOT_PARTS: ReadonlyMap<string, string> = new Map(
     answers: "send it as the envelope's own field",
     readyCheck: "send it as the envelope's own field",
     fixes: "send it as the envelope's own field",
+    responses: "send it as the envelope's own field",
+    responseBase: 'Rogo binds this to the checked revision base',
     documentConformance:
       "send the answer rows you change as the envelope's own `documentConformance` — the others carry over",
     derivedRequirements:

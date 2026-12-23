@@ -53,6 +53,7 @@ export const completionBindingSchema = z.strictObject({
   treeExclusion: z.string().nullable(),
   verificationProfile: z.string().nullable(),
   verificationFingerprint: z.string().nullable(),
+  verificationDigests: z.record(z.string().max(40), z.string().length(64)).optional(),
   settings: z.string().nullable(),
   commands: z.array(z.string()),
   environment: z.string().nullable(),
@@ -81,6 +82,14 @@ export const completionConditionSchema = z.strictObject({
   requiresInputIdentity: z.boolean().optional(),
 });
 export const completionEvidenceSchema = z.strictObject({
+  verificationDrift: z
+    .strictObject({
+      kind: z.enum(['environment', 'policy', 'content', 'unknown']),
+      fields: z.array(z.string().min(1).max(40)).max(16),
+      before: z.string().max(128),
+      after: z.string().max(128).nullable(),
+    })
+    .optional(),
   checkWaiver: z
     .strictObject({
       waiver: crCheckWaiverSchema,
@@ -128,7 +137,9 @@ export const completionActionSchema = z.strictObject({
   permittedWork: z.array(z.string()),
   evidence: completionEvidenceSchema.nullable(),
 });
-export const completionRemedySchema = completionActionSchema.omit({ evidence: true });
+export const completionRemedySchema = completionActionSchema.omit({ evidence: true }).extend({
+  verificationDrift: completionEvidenceSchema.shape.verificationDrift,
+});
 export const completionReviewReasonSchema = z.strictObject({
   assessmentDigest: z.string().min(1),
   targetAttempt: z.string().min(1).nullable(),

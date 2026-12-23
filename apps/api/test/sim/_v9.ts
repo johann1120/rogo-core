@@ -536,6 +536,7 @@ export async function signalV9(
     releaseStop: 'stop_release',
     previewLeaseFreed: 'preview_available',
     grant_rounds: 'grant_rounds',
+    decide_finding: 'decide_finding',
     stepIn: 'step_in',
     conversationEnded: 'session_cap',
   };
@@ -612,6 +613,10 @@ export async function signalV9(
       };
       break;
     }
+    case 'decide_finding': {
+      input = { ...base, kind, ...findingDetails(state, data) };
+      break;
+    }
     case 'grant_rounds': {
       input = {
         ...base,
@@ -631,6 +636,22 @@ export async function signalV9(
   sources.set(id, data);
   const result = await handle.executeUpdate<CrInputReceipt>('crInput', { args: [input] });
   return result;
+}
+
+function findingDetails(state: CrProgressState, data: Record<string, unknown>) {
+  return {
+    by: typeof data['by'] === 'string' ? data['by'] : 'person',
+    findingId:
+      typeof data['findingId'] === 'string'
+        ? data['findingId']
+        : (state.park?.finding?.findingId ?? ''),
+    deliveryRecordId:
+      typeof data['deliveryRecordId'] === 'string'
+        ? data['deliveryRecordId']
+        : (state.park?.finding?.deliveryRecordId ?? ''),
+    decision: data['decision'] as 'require_fix' | 'accept_dispute',
+    reason: typeof data['reason'] === 'string' ? data['reason'] : '',
+  };
 }
 
 function grantDetails(

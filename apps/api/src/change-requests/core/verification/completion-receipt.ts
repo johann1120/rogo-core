@@ -80,17 +80,21 @@ export async function currentVerificationCompletion(input: {
       readDoerDelivery(input.source.output).delivered.payloadDigest ?? 'unreadable',
     );
   const current = await revalidateCompletionAssessment(assessment, () => {
+    if (assessment.binding.generation !== input.generation)
+      throw new CompletionAuthorizationStaleError('The change request generation changed');
+    if (assessment.binding.conditionSetRevision !== input.revision)
+      throw new CompletionAuthorizationStaleError('The completion conditions changed');
     if (
-      assessment.binding.generation !== input.generation ||
-      assessment.binding.conditionSetRevision !== input.revision ||
       (assessment.binding.deliveryDigests ?? []).some(
         (entry) => digests.get(entry.recordId) !== entry.digest,
       )
     )
-      throw new CompletionAuthorizationStaleError();
+      throw new CompletionAuthorizationStaleError('The delivery or its upstream inputs changed');
     return Promise.resolve();
   });
-  return input.target === undefined ? current : revalidateRunCompletion(current, input.target);
+  return input.target === undefined || current !== assessment
+    ? current
+    : revalidateRunCompletion(current, input.target);
 }
 
 async function externalReceipt(

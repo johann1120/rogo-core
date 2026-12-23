@@ -21,6 +21,7 @@ export const getStateQuery = wf.defineQuery<{
 const KINDS: readonly CrStateInputKind[] = [
   'resume',
   'grant_rounds',
+  'decide_finding',
   'override',
   'verdict',
   'ask_answer',
@@ -106,6 +107,9 @@ export function validateInputShape(value: unknown): asserts value is CrStateInpu
 
 function extraFields(kind: string): string[] {
   switch (kind) {
+    case 'decide_finding': {
+      return ['by', 'findingId', 'deliveryRecordId', 'decision', 'reason'];
+    }
     case 'grant_rounds': {
       return ['budget', 'rounds'];
     }
@@ -139,6 +143,10 @@ function extraFields(kind: string): string[] {
 
 function validateSpecificInput(value: Record<string, unknown>): void {
   switch (value['kind']) {
+    case 'decide_finding': {
+      validateFindingDecision(value);
+      break;
+    }
     case 'grant_rounds': {
       validateGrant(value);
       break;
@@ -180,6 +188,23 @@ function validateSpecificInput(value: Record<string, unknown>): void {
       break;
     }
   }
+}
+
+function validateFindingDecision(value: Record<string, unknown>): void {
+  const finding = value['findingId'];
+  const reason = value['reason'];
+  if (
+    !id(value['by']) ||
+    !id(value['deliveryRecordId']) ||
+    typeof finding !== 'string' ||
+    !finding.trim() ||
+    finding.length > 400 ||
+    typeof reason !== 'string' ||
+    !reason.trim() ||
+    reason.length > 2000 ||
+    (value['decision'] !== 'require_fix' && value['decision'] !== 'accept_dispute')
+  )
+    throw new TypeError('invalid finding decision');
 }
 
 function validateGrant(value: Record<string, unknown>): void {

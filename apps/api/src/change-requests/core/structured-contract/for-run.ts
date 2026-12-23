@@ -15,6 +15,8 @@ import {
   TICK_LAPSE,
 } from '../../../platform/core/domain/settings/review-and-ship.js';
 import type { ContractRunFacts, StructuredContract } from './contract.js';
+import { findingContract } from './finding-contract.js';
+import { findingRevisionContract } from './finding-revision-contract.js';
 import { getStructuredContract } from './registry.js';
 
 // A change request's frozen settings, by its id; null when none were recorded (a change request
@@ -41,7 +43,11 @@ export async function contractForRun(
   }
   const frozen = await readFrozen(changeRequestId);
   const built = contract.forSettings === undefined ? contract : contract.forSettings(frozen, run);
-  return withRecheckScope(built, frozen);
+  const scoped = withRecheckScope(built, frozen);
+  if (run?.findingProtocol !== 2) return scoped;
+  return scoped.reviewProtocol?.side === 'doer'
+    ? findingRevisionContract(scoped)
+    : findingContract(scoped);
 }
 
 // One `failed` variant per contract object and tick binding, built once.

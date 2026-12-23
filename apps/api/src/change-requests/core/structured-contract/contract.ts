@@ -218,6 +218,7 @@ export interface GateContextInput {
 // adapter can `apply` edits is built as its revise variant (`revise-merge.ts`). Absent: a run as
 // before.
 export interface ContractRunFacts {
+  findingProtocol?: 2;
   revise?: boolean;
 }
 

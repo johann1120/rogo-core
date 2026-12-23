@@ -519,6 +519,38 @@ export const reviewFindingProtocolShape = {
 
 export const FINDING_TARGET_MAX = 300;
 
+export const findingResponseSchema = z.object({
+  id: z.string().trim().min(1).max(400),
+  status: z.enum(['fixed', 'disputed', 'blocked']),
+  proof: z.string().trim().min(1).max(2000),
+  parts: z.array(z.string().trim().min(1).max(500)).max(100).default([]),
+});
+export type FindingResponse = z.infer<typeof findingResponseSchema>;
+
+const findingFact = z.string().trim().min(1).max(1000);
+const behaviorComparisonSchema = z.object({ before: findingFact, after: findingFact });
+export const findingRelevanceSchema = z.object({
+  basis: z.enum(['obligation', 'requirement', 'regression']),
+  source: findingFact.describe(
+    'Applicable obligation id, requirement reference or phase-base locator.',
+  ),
+  path: findingFact.describe('Supported path or required deliverable affected.'),
+  failure: findingFact,
+  impact: findingFact,
+  evidence: z.array(z.string().trim().min(1).max(400)).min(1).max(10),
+  phaseBase: behaviorComparisonSchema.optional(),
+  sinceReview: behaviorComparisonSchema.optional(),
+  missedOriginal: findingFact.optional(),
+});
+export type FindingRelevance = z.infer<typeof findingRelevanceSchema>;
+
+export const findingScopeShape = {
+  relevance: findingRelevanceSchema.optional(),
+  reopens: z.string().trim().min(1).max(400).optional(),
+  predecessor: z.string().trim().min(1).max(400).optional(),
+  files: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
+};
+
 /** The `target` field of a finding, its description naming the reviewed work's parts. */
 export function findingTargetShape(examples: string) {
   return {
@@ -713,7 +745,10 @@ export const closedRowSchema = z.object({
     .optional()
     .describe('One line, only where the places alone do not say it.'),
 });
-export type ClosedRow = z.infer<typeof closedRowSchema>;
+export const reviewFindingDecisionSchema = closedRowSchema.extend({
+  status: z.enum(['closed', 'not_closed', 'accepted_dispute']),
+});
+export type ClosedRow = z.infer<typeof reviewFindingDecisionSchema>;
 
 const closedRowsField = z
   .array(closedRowSchema)
@@ -855,8 +890,67 @@ export const reviseEnvelopeShape = {
 // A stored doer payload's record of what its revise fixed — kept on the merged payload, so the
 // submit gate's scope rule reads it (optional: every payload before it, and every non-revise,
 // has none).
+export const findingFixesRowSchema = reviseFixesRowSchema.extend({
+  entries: z.array(z.string().min(1).max(400)).min(1).max(CLOSED_ROWS_MAX),
+});
+
+export const findingRevisionShape = {
+  fixes: z.array(findingFixesRowSchema).max(100).default([]),
+  responses: z
+    .array(findingResponseSchema)
+    .max(CLOSED_ROWS_MAX)
+    .describe(
+      'One answer per open reviewer finding: fixed with changed parts and proof, disputed with counterevidence, or blocked with the missing decision, dependency or access.',
+    ),
+};
+
+export const storedFindingRevisionShape = {
+  responses: findingRevisionShape.responses.optional(),
+  responseBase: reviseBaseRefSchema.optional(),
+};
+
 export const reviseFixesField = z
-  .array(reviseFixesRowSchema)
+  .array(findingFixesRowSchema)
   .max(100)
   .optional()
   .describe('Only on a revise: the failed entries each edited part fixes, and why.');
+
+export const findingHistoryRowSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  findingId: z.string(),
+  predecessor: z.string().optional(),
+  reopens: z.string().optional(),
+  obligationId: z.string(),
+  reviewer: z.string(),
+  producer: z.string(),
+  anchor: z.string().optional(),
+  files: z.array(z.string()).optional(),
+  problem: z.string(),
+  toHold: z.string(),
+  status: z.enum([
+    'open',
+    'fixed',
+    'blocked',
+    'disputed',
+    'closed',
+    'accepted_dispute',
+    'not_closed',
+    'require_fix',
+    'superseded',
+  ]),
+  owner: z.enum(['doer', 'reviewer', 'person']).nullable(),
+  relevance: findingRelevanceSchema.optional(),
+  response: findingResponseSchema.optional(),
+  responseRecordId: z.string().optional(),
+  decision: reviewFindingDecisionSchema.optional(),
+  decisionRecordId: z.string().optional(),
+  operator: z
+    .object({
+      decision: z.enum(['accept_dispute', 'require_fix']),
+      reason: z.string(),
+      deliveryRecordId: z.string(),
+    })
+    .optional(),
+});
+export type FindingHistoryRow = z.infer<typeof findingHistoryRowSchema>;

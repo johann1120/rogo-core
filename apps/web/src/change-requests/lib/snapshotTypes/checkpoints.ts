@@ -1,3 +1,4 @@
+import type { FindingHistoryRow } from '@rogo/api-schemas';
 // Each cycling gate's checkpoints, as the snapshot serves them (verified-review-cycle 5.9) —
 // `cr-page`. Mirrors `GateCheckpoints` in `apps/api/src/change-requests/core/domain/snapshot.ts`,
 // built by the api's `snapshot-checkpoints.ts` with the review protocol's own checkpoint, diff and
@@ -5,6 +6,8 @@
 
 /** One cycling gate's checkpoints in one run, oldest first. */
 export interface GateCheckpoints {
+  findingHistory?: FindingHistoryRow[];
+  reconciliation?: string[];
   // The run its records are placed in; null for records from before run history.
   readonly runId: string | null;
   // The gate's step id as step keys carry it (phase-prefixed at a phase gate).
@@ -45,6 +48,7 @@ export interface SnapshotCheckpointDiff {
 
 /** One concern a round's reviewers disputed, by its concern key (producer + obligation + target). */
 export interface SnapshotCheckpointFinding {
+  originId?: string;
   readonly key: string;
   readonly producer: string;
   readonly obligationId: string;
@@ -69,7 +73,7 @@ export interface SnapshotCheckpointFinding {
  */
 export interface SnapshotFindingClosure {
   readonly finding: SnapshotCheckpointFinding;
-  readonly status: 'closed' | 'not_closed' | 'unchecked' | 'pending';
+  readonly status: 'accepted_dispute' | 'closed' | 'not_closed' | 'unchecked' | 'pending';
   readonly source: 'reviewer' | 'derived' | null;
   readonly evidence: readonly string[];
   readonly note: string | null;
@@ -77,6 +81,7 @@ export interface SnapshotFindingClosure {
 }
 
 export interface SnapshotCheckpoint {
+  reconciliation?: string[];
   readonly round: number;
   // The doer delivery.
   readonly recordId: string;

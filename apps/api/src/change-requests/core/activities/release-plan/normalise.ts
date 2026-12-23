@@ -84,7 +84,7 @@ export function advertisedReleasePlanSchemaFor(
 export function fileReleasePlanSchemaFor(
   s: Pick<ReturnType<typeof releasePlanSchemas>, 'phase' | 'submit'>,
 ) {
-  return s.submit.omit({ fixes: true }).extend({
+  return s.submit.omit({ fixes: true, responses: true, responseBase: true }).extend({
     phases: z.array(askedPhase(s.phase)).min(1).describe(RELEASE_PLAN_PHASES_DESCRIBE),
   });
 }

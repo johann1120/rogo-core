@@ -23,7 +23,12 @@ import { z } from 'zod';
 
 import { documentConformanceSchema } from '../../governance/documents.js';
 import { facts, factsLength, legacyFactsIn, legacyFactsInRows } from '../../shared/common.js';
-import { doerProtocolShape, reviseEnvelopeShape, reviseFixesField } from '../review-protocol.js';
+import {
+  doerProtocolShape,
+  reviseEnvelopeShape,
+  reviseFixesField,
+  storedFindingRevisionShape,
+} from '../review-protocol.js';
 
 import { submittedStepSchema } from './report-step.js';
 
@@ -188,6 +193,7 @@ export const submitFileChangesSchema = z.object({
   // A revise's `fixes` (obligation-list-review-and-scoped-revision 3.2), kept on the merged
   // report. Never asked for in a whole submit: `advertisedFileChangesSchema` leaves it out.
   fixes: reviseFixesField,
+  ...storedFindingRevisionShape,
   // The final review's fix that needs the design changed (2.3), kept on the merged report so the
   // gate and the executor read it. Never asked for in a whole submit.
   needsDesignChange: needsDesignChangeField,
@@ -198,6 +204,8 @@ export type SubmitFileChangesInput = z.infer<typeof submitFileChangesSchema>;
 // the submit tool's published shape, and the schema a prompt and a `result.json` author are shown.
 export const advertisedFileChangesSchema = submitFileChangesSchema.omit({
   fixes: true,
+  responses: true,
+  responseBase: true,
   needsDesignChange: true,
 });
 

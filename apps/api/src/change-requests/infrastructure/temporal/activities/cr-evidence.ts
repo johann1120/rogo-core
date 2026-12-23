@@ -1,3 +1,4 @@
+import { ApplicationFailure } from '@temporalio/common';
 import type {
   BudgetContinuationSource,
   BudgetContinuationSourceHeader,
@@ -13,6 +14,7 @@ import {
   type StepOutputQuery,
 } from '../../../core/domain/step-output-projection.js';
 import type { CrEvidenceInput } from '../../../core/ports/CrEvidence.port.js';
+import type { CrRead } from '../../../core/ports/CrStore.port.js';
 import { canonicalJson } from '../../../core/state/projection.js';
 import {
   BudgetContinuationUnavailableError,
@@ -20,11 +22,6 @@ import {
 } from '../../../core/structured-contract/budget-continuation-evidence.js';
 import { withActivity } from './_correlation.js';
 
-// Why a step's accepted attempt is not its output (8.4), or null when it is: its row, then where
-// the store placed it — the run the progress is for, the step's phase instance, its parent round
-// (the step's latest, or its gate's for an in-gate revise), a seat that is not a panel member's —
-// and a status that is not a failure. An attempt the store never placed (from
-// before run history) is read where its row says.
 export function acceptedRefusal(
   query: StepOutputQuery,
   row: Pick<ActivityRecordRow, 'phaseId' | 'status'> | undefined,
@@ -35,8 +32,9 @@ export function acceptedRefusal(
     ? query.key.slice('phase:'.length, query.key.indexOf('/'))
     : null;
   if ((row.phaseId ?? null) !== phaseId) return 'other_phase';
-  if (row.status === 'failed') return 'failed';
-  if (placement === null) return null;
+  if (row.status === 'failed' || (query.generation !== undefined && row.status !== 'success'))
+    return 'failed';
+  if (placement === null) return query.generation === undefined ? null : 'missing';
   if (placement.run !== query.run) return 'other_run';
   if (placement.seatKind === 'panel_member') return 'panel_member';
   const places = query.places ?? [];
@@ -46,6 +44,29 @@ export function acceptedRefusal(
   )
     return 'other_round';
   return null;
+}
+
+function requireAcceptedRevision(
+  current: CrRead | null,
+  query: StepOutputQuery,
+  row: ActivityRecordRow | undefined,
+  refusal: ReturnType<typeof acceptedRefusal>,
+): void {
+  if (query.generation === undefined) return;
+  const mismatch = (reason: string) =>
+    ApplicationFailure.nonRetryable(
+      `Cannot restore accepted revision ${query.acceptedRecordId} for ${query.key}: ${reason}`,
+      'CrRevisionEvidenceMismatch',
+    );
+  const progress = current?.view.progress?.state;
+  if (current?.generation !== query.generation || progress?.generation !== query.generation)
+    throw mismatch('other_generation');
+  const producer = Object.entries(progress.steps).find(([key]) => key === query.key)?.[1];
+  if (producer?.deliveryRecordRef?.id !== query.acceptedRecordId || progress.run !== query.run)
+    throw mismatch('superseded');
+  if (refusal !== null) throw mismatch(refusal);
+  if (row === undefined) throw mismatch('missing');
+  if (producer.activityType !== row.activityType) throw mismatch('other_producer');
 }
 
 export function makeCrEvidenceFns(
@@ -113,6 +134,9 @@ export function makeCrEvidenceFns(
       // Only the fields the workflow reads: the whole outputs of every step a CR has run would
       // make this one result outgrow Temporal's blob limit (_plans/raise-temporal-limits.md).
       return withActivity(input.correlationId, async () => {
+        const current = input.steps.some((step) => step.generation !== undefined)
+          ? await ports.crStore.read(input.changeRequestId)
+          : null;
         const rows = await ports.activityRecords.listForChangeRequest(input.changeRequestId);
         const byId = new Map(rows.map((row) => [row.id, row]));
         const out: {
@@ -127,10 +151,8 @@ export function makeCrEvidenceFns(
             row === undefined
               ? null
               : await ports.crStore.attempts.placementOf(input.changeRequestId, id);
-          // A step's accepted attempt is read only where it sits (one-cr-store 8.4); one that is
-          // missing (B-20), of another run, another phase generation, a panel member's seat, or
-          // failed is logged and skipped, never thrown — the step reads no output.
           const refusal = acceptedRefusal(query, row, placement);
+          requireAcceptedRevision(current, query, row, refusal);
           if (refusal !== null) {
             getLogger().warn(
               {

@@ -13,6 +13,7 @@ import {
   L3_TO_HOLD,
   PERSON_COMMENT,
   SECURITY_REASON,
+  siblingSnapshot,
   UPSTREAM_REASON,
   VERIFY_OUTPUT,
 } from './__fixtures__/failedList';
@@ -96,4 +97,16 @@ describe("a review's ledger with its own stamped disputes", () => {
     expect(within(row).getByTestId('failed-reason').textContent).toBe(L3_REASON);
     expect(screen.queryAllByTestId('failed-entry-row')).toHaveLength(0);
   });
+});
+
+it.each([
+  false,
+  true,
+])('keeps sibling proof and pending owner before and after handoff (%s)', (revised) => {
+  render(<DoerObligationLedger record={designOne} snapshot={siblingSnapshot(revised)} />);
+  const rows = within(rowFor(OBLIGATION)).getAllByTestId('finding-history');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]?.textContent).toContain('guarded at entry');
+  expect(rows[0]?.textContent).toContain('handler:3');
+  expect(rows[1]?.textContent).toContain('Waiting for person');
 });

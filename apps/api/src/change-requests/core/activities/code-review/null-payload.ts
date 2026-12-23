@@ -1,3 +1,4 @@
+import { cannedRelevance } from '../../review-protocol/finding-relevance.js';
 // The canned code-review verdict for the hermetic path.
 //
 // Approve, no findings. The canned developer output it stands in for changes
@@ -73,6 +74,7 @@ export function disputeCodeReviewPayload(
         obligationId: dispute.obligation.id,
         activityType: dispute.obligation.activityType,
         toHold: dispute.toHold,
+        ...cannedRelevance(ctx.reviewProtocol, dispute.obligation.id, `${file}:1`),
         // The one file of the developer's report it is about (verified-review-cycle 5.2).
         ...cannedTargetOf(ctx.reviewProtocol, `${file}:1`),
       },

@@ -1,3 +1,4 @@
+import { decisionRefusal } from './finding-decisions.js';
 // The review protocol's rule (design-review-convergence 8.3) — ONE pure, synchronous rule, every
 // finding per denial, appended by capability (`reviewProtocol`) at the same point as the
 // obligation ledger's (`structured-contract/obligations.ts` `judgeGate`). It reads only what the
@@ -97,6 +98,7 @@ export interface FindingTargetUnknown {
 }
 
 export type ReviewProtocolFinding =
+  | { rule: 'finding_decision_invalid'; reason: string }
   | { rule: 'blocking_finding_without_to_hold'; findingIds: string[] }
   // `known`: every part the reviewed work has, which the refusal lists (model-step-tools 2.6).
   | { rule: 'blocking_finding_without_target'; findings: FindingWithoutTarget[]; known: string[] }
@@ -120,8 +122,22 @@ export function reviewProtocolRule(input: ReviewProtocolRuleInput): ReviewProtoc
     ...levelFindings(input.reviewer.findings, input.reviewer.levelOf),
     ...targetFindings(input.reviewer.findings, input.reviewer.reviewed),
     ...askFindings(input.reviewer),
-    ...closedRowFindings(input.reviewer.closedRows, input.context.owedRows),
+    ...decisionFindings(input.context, input.reviewer),
   ];
+}
+
+function decisionFindings(
+  context: ReviewProtocolGateContext,
+  reviewer: NonNullable<ReviewProtocolRuleInput['reviewer']>,
+): ReviewProtocolFinding[] {
+  if (context.findingProtocol !== 2)
+    return closedRowFindings(reviewer.closedRows, context.owedRows);
+  const reason = decisionRefusal(
+    reviewer.closedRows ?? [],
+    context.owedRows ?? [],
+    reviewer.findings,
+  );
+  return reason === null ? [] : [{ rule: 'finding_decision_invalid', reason }];
 }
 
 // The closed rows (verified-review-cycle 5.5): where rows can be owed (round 2 on, a reviewer that
@@ -352,6 +368,9 @@ export function renderReviewProtocolFinding(finding: ReviewProtocolFinding): str
     }
     case 'review_questions_asked': {
       return `questions (${finding.ids.join(', ')}) are not part of a review. Leave questions out: what you would ask, check in the work yourself — then dispute the obligation it fails, or drop it. Then re-submit.`;
+    }
+    case 'finding_decision_invalid': {
+      return finding.reason;
     }
     case 'closed_row_missing': {
       return `closedRows has no row for finding(s) ${finding.rows.map((row) => missingRow(row)).join('; ')} of your last verdict. Answer every finding listed under "Findings to answer", by its id: closed, with the places that show the revised work now holds what its toHold asked — or not_closed, keeping its dispute. Then re-submit.`;

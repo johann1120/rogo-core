@@ -36,6 +36,7 @@ import { clearedStepPrefixes } from '../../../core/state/clearing-scope.js';
 import { resolveCorrectionReview } from '../../../core/state/design-correction-progress.js';
 import { gateDispatchSummary } from '../../../core/state/gate-accounting.js';
 import { clearFor, statusOf } from '../../../core/state/index.js';
+import { startStep, stepEntry } from '../../../core/state/status.js';
 import type { Activities } from '../activities/index.js';
 import { assertActivityDispatchObserver, registerActivityDispatch } from './activity-dispatch.js';
 import { BaseVerificationRun, isPlannerRow, PLANNER_ACTIVITY } from './base-verification-run.js';
@@ -49,9 +50,11 @@ import {
   GATE_RUNS_TO_MAX_PATCH,
   type HumanStepResolver,
   type PanelDeps,
+  parkAttribution,
   runActivity,
   runGateCycle,
   stepFailureOf,
+  VERIFICATION_REFRESH_PATCH,
   workflowPanelDeps,
 } from './shared-steps.js';
 import { installStateContinuations } from './state-continuations.js';
@@ -365,7 +368,11 @@ async function prepareExecutionInput(
   intent: Parameters<Execute>[1],
   gateRow: WorkflowStepRow | undefined,
 ): Promise<Parameters<Execute>[0]> {
-  const prepared = await incomingDesignCorrection(runtime, system, call);
+  const incoming = await incomingDesignCorrection(runtime, system, call);
+  const prepared =
+    entryOf(runtime.state.gates, runtime.key)?.findingProtocol === 2
+      ? { ...incoming, parameters: { ...incoming.parameters, findingProtocol: 2 } }
+      : incoming;
   // Upstream by id (plan-review-on-the-shared-doer-reviewer-base 3.1): read from the frozen rows and
   // CR state alone — no command, no state change — and defined only on a definition whose rows carry
   // their level, so the marker is asked only there, before the first command that differs (the
@@ -580,17 +587,19 @@ async function prepareCorrection(deps: RunDeps): Promise<void> {
   }
 }
 
-const STEP_WAITS: ReadonlySet<string> = new Set(['verdict_wait', 'ask_wait', 'preview_wait']);
+async function releasedAtCurrentStep(deps: RunDeps, key: string): Promise<boolean> {
+  if (await waitPark(deps)) return false;
+  await paused(deps);
+  const next = nextStep(deps.runtime);
+  return next !== null && deps.runtime.key === key && crStepKey(next.row.id, next.phaseId) === key;
+}
 
-async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | null): Promise<void> {
+async function updateAfterPhases(
+  deps: RunDeps,
+  row: WorkflowStepRow,
+  phaseId: string | null,
+): Promise<void> {
   const { runtime } = deps;
-  if (phaseId === null && (await skippedAtTriageDepth(runtime, row))) return;
-  const afterPark =
-    ['blocked', 'failed'].includes(
-      entryOf(runtime.state.steps, crStepKey(row.id, phaseId))?.status ?? 'pending',
-    ) && !STEP_WAITS.has(runtime.state.park?.kind ?? '');
-  enterStep(runtime, row, phaseId);
-  await (phaseId === null ? stopPoint(deps, row) : startPhase(deps, phaseId));
   // The last phase's completion is a boundary too: refresh before the first CR-level step
   // after implementation, so work landing during the final phase is taken in before review.
   const prior =
@@ -607,12 +616,23 @@ async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | nu
   ) {
     await updateBeforePhase(deps, lastPhase.id);
   }
+}
+
+async function runNext(deps: RunDeps, row: WorkflowStepRow, phaseId: string | null): Promise<void> {
+  const { runtime } = deps;
+  if (phaseId === null && (await skippedAtTriageDepth(runtime, row))) return;
+  const key = crStepKey(row.id, phaseId);
+  const { afterPark, restore } = stepEntry(runtime.state, key);
+  if (restore && wf.patched('restored-step-entry-v1') && !(await releasedAtCurrentStep(deps, key)))
+    return;
+  enterStep(runtime, row, phaseId);
+  await (phaseId === null ? stopPoint(deps, row) : startPhase(deps, phaseId));
+  await updateAfterPhases(deps, row, phaseId);
   if (row.kind === 'child_workflow') {
     await phases(deps, row);
     return;
   }
-  const park = runtime.state.park;
-  if (park !== null && !STEP_WAITS.has(park.kind) && (await waitPark(deps))) return;
+  if (stepEntry(runtime.state, key).wait && (await waitPark(deps))) return;
   await paused(deps);
   if (runtime.key !== crStepKey(row.id, phaseId)) return;
   if (phaseId === null && isPlannerRow(row) && deps.base.started) {
@@ -647,6 +667,7 @@ async function executeStep(
   try {
     const context = activityState(runtime, row);
     if (row.kind === 'gate_cycle') {
+      context.findingProtocol = () => wf.patched('gate-finding-protocol-v2');
       if (afterPark)
         context.resumedPark = { reasksChecks: () => wf.patched(GATE_RESUME_REASKS_PATCH) };
       context.rejectedDesignRound = (cycle, rejected) =>
@@ -672,7 +693,7 @@ async function executeStep(
       execute,
       deps.publish,
       deps.human,
-      v9Patch,
+      (id) => (id === VERIFICATION_REFRESH_PATCH ? wf.patched(id) : v9Patch(id)),
       deps.panels,
     );
     if (result.status === 'success') {
@@ -869,10 +890,7 @@ function enterStep(runtime: StateRuntime, row: WorkflowStepRow, phaseId: string 
   runtime.noteCheckpoint('step.entered');
   runtime.change((state) => {
     defineStep(state, row, phaseId);
-    const step = entryOf(state.steps, key);
-    if (step === undefined) throw new Error(`unknown step ${key}`);
-    step.status = 'running';
-    step.cycle = Math.max(1, step.cycle);
+    const step = startStep(state, key);
     if (phaseId === null)
       state.position = {
         crStepKey: key,
@@ -924,7 +942,8 @@ function logStepFinished(
     changeRequestId: runtime.state.crId,
     stepKey: runtime.key,
     stepKind: row.kind,
-    stepActivityType: row.activityType ?? runtime.state.position.activityType,
+    stepActivityType:
+      result.failure?.activityType ?? row.activityType ?? runtime.state.position.activityType,
     cycle: runtime.state.position.cycle,
     status: result.status,
     activityRecordIds: result.activityRecordIds.slice(-5),
@@ -1368,19 +1387,33 @@ async function parkResult(
         },
       }),
   });
+  const attribution =
+    result.failure !== undefined && wf.patched('failed-dispatch-owner-v1')
+      ? parkAttribution(result)
+      : { activityType: undefined, recordIds: result.failedRecordIds ?? result.activityRecordIds };
   const decision = wf.patched('typed-step-park-outcome')
     ? parkOfStepOutcome(result.parkOutcome ?? { kind: 'failure', reason: 'unknown' })
     : legacyParkDecision(row, result, gate?.outcome === 'exhausted');
   await runtime.enterPark(
     {
       ...decision,
+      ...(result.finding !== undefined && {
+        kind: 'gate_blocked' as const,
+        cause: { kind: 'person' as const, code: 'finding_decision' },
+        finding: result.finding,
+        allowedInputs: ['decide_finding', 'override', 'redo'] as CrProgressPark['allowedInputs'],
+      }),
+      ...(attribution.activityType !== undefined &&
+        attribution.recordIds.length === 0 && {
+          beforeDispatch: true,
+        }),
       reasonRef,
       sourceRef:
         result.steppedIn === undefined ? null : { kind: 'step_in', id: result.steppedIn.stepInId },
       ...(decision.kind === 'exhausted' && { exhaustedBudget: gate?.exhaustedBudget ?? 'review' }),
     },
-    undefined,
-    result.failedRecordIds ?? result.activityRecordIds,
+    attribution.activityType,
+    attribution.recordIds,
   );
 }
 

@@ -50,6 +50,8 @@ function appliedReason(
   inputs: CrProgressState['inputs'],
   clearedPark: boolean,
 ): string | undefined {
+  if (clearedPark && inputs.some((input) => input.kind === 'decide_finding'))
+    return 'finding decided';
   if (
     clearedPark &&
     inputs.some((input) => input.kind === 'resume' || input.kind === 'grant_rounds')

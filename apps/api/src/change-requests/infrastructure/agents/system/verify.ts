@@ -5,7 +5,7 @@
 // neither: it parks the step (`environmentFailure`).
 
 import { DEVELOPER_DELIVERY } from '@rogo/api-schemas';
-import { errorMessage } from '@rogo/api-schemas/primitives';
+import { errorMessage, isRecord } from '@rogo/api-schemas/primitives';
 import type { AgentContext, AgentResult } from '../../../../agent-execution/core/domain/agent.js';
 import { crLogger, getLogger } from '../../../../logger.js';
 import { getRepositoryService } from '../../../../organization/core/ports/RepositoryService.port.js';
@@ -37,6 +37,7 @@ import {
 } from '../../../core/domain/browser-verification.js';
 import {
   CHECK_FINGERPRINT_EXCLUSION,
+  fingerprintDigests,
   type KeptChecks,
   reusedResultOf,
 } from '../../../core/domain/check-fingerprint.js';
@@ -64,7 +65,6 @@ import { baseRunChecksOf } from '../../../core/verification/base-verification.js
 import { formatFailures } from '../../../core/verification/check-failures.js';
 import {
   type FingerprintTarget,
-  keepPassedRun,
   keptRunFor,
   type TakenFingerprint,
   takeCheckFingerprint,
@@ -355,12 +355,26 @@ export async function verifyHandler(
   };
 
   const checked = await verifyOncePerTree(context, runner, options, repo?.settings ?? {});
+  if ('refused' in checked)
+    return unavailableVerification(context, {
+      status: 'blocked',
+      parkOutcome: { kind: 'failure', reason: 'environment' },
+      outputData: {
+        shape: 'system_result',
+        summary: checked.refused,
+        environmentFailure: true,
+        checks: [],
+      },
+      errorMessage: checked.refused,
+      artifacts: [],
+    });
   const raw = await gatherFailureEvidence({
     result: checked.result,
     runner,
     worktreePath: context.worktreePath,
     options,
     before: checked.before,
+    ...(checked.startedAt !== undefined && { startedAt: checked.startedAt }),
     fingerprint: checked.fingerprint,
     changedFiles: () => changedFilesOfChangeRequest(context.changeRequestId),
     want: {
@@ -436,6 +450,9 @@ async function verificationReceipt(
       planRevision,
       verificationProfile: verificationPlacement(context),
       verificationFingerprint: result.inputFingerprint ?? null,
+      ...(result.inputFingerprintParts && {
+        verificationDigests: fingerprintDigests(result.inputFingerprintParts),
+      }),
       tree: result.inputFingerprintParts?.tree ?? null,
       treeExclusion:
         result.inputFingerprintParts === undefined ? null : CHECK_FINGERPRINT_EXCLUSION,
@@ -528,6 +545,7 @@ function decidedVerification(
       packageManager: result.packageManager,
       checks: result.checks,
       ...(!approved && { verification: interpretation }),
+      ...(result.verificationDrift && { verificationDrift: result.verificationDrift }),
       ...(result.inputFingerprint !== undefined && { inputFingerprint: result.inputFingerprint }),
       ...(result.inputFingerprintParts !== undefined && {
         inputFingerprintParts: result.inputFingerprintParts,
@@ -564,6 +582,7 @@ function couldNotRun(
       packageManager: result.packageManager,
       checks: result.checks,
       verification: interpretation,
+      ...(result.verificationDrift && { verificationDrift: result.verificationDrift }),
       ...(result.inputFingerprint !== undefined && { inputFingerprint: result.inputFingerprint }),
       ...(result.inputFingerprintParts !== undefined && {
         inputFingerprintParts: result.inputFingerprintParts,
@@ -606,9 +625,44 @@ function verificationPlacement(context: AgentContext): 'phase' | 'managed' {
 // delivered tree, less the paths the delivery itself wrote, a run kept under the same fingerprint —
 // the developer's own, as a rule — reports them as passed. The required scripts always run.
 interface CheckedTree {
+  startedAt?: number;
   result: VerificationResult;
   before: TakenFingerprint | null;
   fingerprint: () => Promise<TakenFingerprint | null>;
+}
+
+function sameDeliveryDigests(context: AgentContext, expected: unknown): boolean {
+  if (expected === undefined) return true;
+  if (!Array.isArray(expected)) return false;
+  const current = new Map(
+    completionDeliveryDigests(context.upstreamRead).map(({ recordId, digest }) => [
+      recordId,
+      digest,
+    ]),
+  );
+  return expected.every(
+    (entry) =>
+      isRecord(entry) &&
+      typeof entry['recordId'] === 'string' &&
+      typeof entry['digest'] === 'string' &&
+      current.get(entry['recordId']) === entry['digest'],
+  );
+}
+
+function sameRefreshTarget(context: AgentContext, before: TakenFingerprint | null): boolean {
+  const expected = context.stepParameters['verificationRefresh'];
+  if (!isRecord(expected) || !before?.parts) return false;
+  const id = expected['deliveryRecordId'];
+  const actual =
+    context.reviewed?.recordId ??
+    context.upstreamRead?.aggregate?.fix?.recordId ??
+    context.upstreamRead?.deliveries.get(developerLevel.doer)?.recordId;
+  return (
+    expected['tree'] === before.parts.tree &&
+    expected['declared'] === before.parts.declared &&
+    (id === null || (typeof id === 'string' && id === actual)) &&
+    sameDeliveryDigests(context, expected['deliveryDigests'])
+  );
 }
 
 async function verifyOncePerTree(
@@ -616,7 +670,7 @@ async function verifyOncePerTree(
   runner: IVerificationRunner,
   options: VerifyOptions,
   settings: Record<string, unknown>,
-): Promise<CheckedTree> {
+): Promise<CheckedTree | { refused: string }> {
   const target: FingerprintTarget = {
     worktreePath: context.worktreePath,
     changeRequestId: context.changeRequestId,
@@ -627,9 +681,29 @@ async function verifyOncePerTree(
     ...(context.caps !== undefined && { caps: context.caps }),
   }).quickOptions;
   const before = await takeCheckFingerprint(target, quick, runner);
-  const fingerprint = (): Promise<TakenFingerprint | null> =>
-    takeCheckFingerprint(target, quick, runner);
-  const kept = await keptRunFor(context.changeRequestId, before);
+  const fingerprint = async (): Promise<TakenFingerprint | null> => {
+    const current = await getRepositoryService().findById(context.repositoryId);
+    if (!current) return null;
+    const policy = resolveVerificationPolicy(current.settings, verificationPlacement(context), {
+      ...(context.caps !== undefined && { caps: context.caps }),
+    });
+    if (policy.error !== undefined) return null;
+    return takeCheckFingerprint(
+      { ...target, settings: current.settings },
+      policy.quickOptions,
+      runner,
+    );
+  };
+  const fresh =
+    isRecord(context.stepParameters) && context.stepParameters['forceFreshVerification'] === true;
+  if (fresh && !sameRefreshTarget(context, before))
+    return {
+      refused:
+        before === null
+          ? 'Cannot read verification inputs for the refresh'
+          : 'Cannot refresh verification: the source, declared inputs or delivery no longer match',
+    };
+  const kept = fresh ? null : await keptRunFor(context.changeRequestId, before);
   getLogger().debug(
     { hit: kept !== null, ...(before !== null && { key: before.key }) },
     'verification.kept_run',
@@ -646,8 +720,8 @@ async function verifyOncePerTree(
     };
   const startedAt = Date.now();
   const result = await runner.verify(context.worktreePath, options);
-  await keepPassedRun({ target, options: quick, before, result, startedAt, runner });
   return {
+    startedAt,
     before,
     fingerprint,
     result: {

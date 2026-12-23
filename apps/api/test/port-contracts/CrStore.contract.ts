@@ -1859,6 +1859,43 @@ export function crStoreContract(
       ).rejects.toThrow(/has no run 9/);
     });
 
+    it('redo removes the affected steps and gives the replacement a fresh round one', async () => {
+      const crId = await h.seed();
+      const placement = new CrStoreRecordPlacement(() => h.store);
+      const redos = new CrStoreRedoRequests(() => h.store);
+      await placement.openRun({ changeRequestId: crId, cause: { kind: 'start' }, startedBy: null });
+      const place = (stepKey: string, round = 1) =>
+        placement.place({
+          changeRequestId: crId,
+          runNumber: 1,
+          path: [designLevel({ stepKey, round })],
+          seat: { kind: 'single', key: 'main' },
+          source: 'workflow',
+        });
+      const before = await place('requirements');
+      const design = await place('design');
+      await place('review', 1);
+      await place('review', 2);
+      const redo = await redos.create(redoInput(crId));
+      await redos.stamp(redo.id, {
+        appliedAt: new Date(AT),
+        outcome: 'applied',
+        clear: { prefixes: ['design', 'review'], recordIds: [] },
+      });
+      expect((await h.store.read(crId))?.view.runs?.[0]?.steps.map((step) => step.stepKey)).toEqual(
+        ['requirements'],
+      );
+      expect((await place('requirements')).roundId).toBe(before.roundId);
+      const replacement = await place('design');
+      expect(replacement.roundId).not.toBe(design.roundId);
+      await redos.stamp(redo.id, {
+        appliedAt: new Date(AT),
+        outcome: 'applied',
+        clear: { prefixes: ['design', 'review'], recordIds: [] },
+      });
+      expect((await place('design')).roundId).toBe(replacement.roundId);
+    });
+
     it('runPlaced: a round a redo opened names a redo of the document (step_rounds → redo_requests)', async () => {
       const crId = await h.seed();
       const placement = new CrStoreRecordPlacement(() => h.store);

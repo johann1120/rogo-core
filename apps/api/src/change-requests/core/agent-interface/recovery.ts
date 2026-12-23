@@ -1,6 +1,6 @@
 import { clearRedoSessions } from '../pipeline/redo/clear-sessions.js';
 import { getCrStore } from '../ports/CrStore.port.js';
-import { clearedStepPrefixes } from '../state/clearing-scope.js';
+import { clearedStepPrefixes, clearRedoRounds } from '../state/clearing-scope.js';
 // `recover_cr`'s operation (_plans/change-request-agent-interface.md 4.4): real workflow recovery
 // for the two causes nothing on the CR page clears.
 //
@@ -112,7 +112,6 @@ import { type RedoTarget, startsOver, stateStepKey } from '../pipeline/redo/targ
 import { getActivityRecordRepository } from '../ports/ActivityRecordRepository.port.js';
 import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrChangeNotifier } from '../ports/CrChangeNotifier.port.js';
-import { getCrDocumentRetention } from '../ports/CrDocumentRetention.port.js';
 import type {
   CrRecovery,
   RecoveryCause,
@@ -793,7 +792,13 @@ export class CoreCrRecovery implements CrRecovery {
     const fromWords =
       answerKind !== 'redo' && key === firstStepKeyOf(definition) ? 'its first step' : target.label;
     const generation = (old.generation ?? 0) + 1;
-    const { seed, released } = await reserveRestartSeed(cr.id, key, generation, definition.hash);
+    const { seed, released } = await reserveRestartSeed(
+      cr.id,
+      key,
+      generation,
+      definition.hash,
+      answerKind === 'redo',
+    );
     // Prepared against the reserved seed with the phase rows its suffix clears, for every target as
     // the workflow's own redo hands them (v9 `applyRedo`): `applyRedoEffects` supersedes or resets
     // them first, checked against the state already cleared — even when an update from the base
@@ -804,7 +809,7 @@ export class CoreCrRecovery implements CrRecovery {
         changeRequestId: cr.id,
         stepIndex: target.stepIndex,
         phaseId: target.phaseId,
-        phaseEffects: await phaseEffectsOf(cr.id, seed, key, filed.request.id),
+        ...(await phaseEffectsOf(cr.id, seed, key, filed.request.id, answerKind === 'redo')),
       },
       {
         requests: getRedoRequests(),
@@ -815,7 +820,6 @@ export class CoreCrRecovery implements CrRecovery {
         records: getActivityRecordRepository(),
         runs: getRunHistory(),
         crChanges: getCrChangeNotifier(),
-        documents: getCrDocumentRetention(),
       },
     );
     // From the first step it starts over: every earlier run closed and kept
@@ -1162,6 +1166,7 @@ async function reserveRestartSeed(
   key: string,
   generation: number,
   definitionHash: string,
+  redo: boolean,
 ): Promise<{ seed: CrProgressState; released: boolean }> {
   const projected = await getCrStateReader().read(crId);
   if (projected === null) throw new Error('Recovery requires a CrState checkpoint');
@@ -1174,6 +1179,8 @@ async function reserveRestartSeed(
     { kind: 'recover_restart', targetStepKey: key, reservedGeneration: generation },
     pipelineOf(seed),
   );
+  if (redo)
+    clearRedoRounds(cleared.state, clearedStepPrefixes(seed, cleared.effects.invalidatedStepKeys));
   const kept = { ...preserveStopRelease(cleared.state, projected.state), definitionHash };
   const reserved = await getCrStateProjection().reserveRestart(
     projected.generation,
@@ -1228,28 +1235,34 @@ async function phaseEffectsOf(
   seed: CrProgressState,
   key: string,
   requestId: string,
-): Promise<RedoPhaseEffects> {
+  redo: boolean,
+): Promise<{ phaseEffects: RedoPhaseEffects; clearStepPrefixes?: string[] }> {
   const pipeline = pipelineOf(seed).steps;
   const at = pipeline.findIndex((entry) => entry.key === key);
+  const suffix = pipeline.slice(Math.max(0, at));
   const resetPhaseIds = [
-    ...new Set(
-      pipeline
-        .slice(Math.max(0, at))
-        .flatMap((entry) => (entry.phaseId === null ? [] : [entry.phaseId])),
-    ),
+    ...new Set(suffix.flatMap((entry) => (entry.phaseId === null ? [] : [entry.phaseId]))),
   ];
   const held = new Set(seed.phases.map((phase) => phase.id));
   const rows = await getPhaseService().findByCrId(crId);
   const supersededPhaseIds = rows.map((row) => row.id).filter((id) => !held.has(id));
   return {
-    supersededPhaseIds,
-    resetPhaseIds,
-    owner: {
-      requestId,
-      generation: seed.generation,
-      executionEpoch: seed.executionEpoch,
-      seq: seed.seq,
-      targetStepKey: key,
+    ...(redo && {
+      clearStepPrefixes: clearedStepPrefixes(
+        seed,
+        suffix.map((step) => step.key),
+      ),
+    }),
+    phaseEffects: {
+      supersededPhaseIds,
+      resetPhaseIds,
+      owner: {
+        requestId,
+        generation: seed.generation,
+        executionEpoch: seed.executionEpoch,
+        seq: seed.seq,
+        targetStepKey: key,
+      },
     },
   };
 }

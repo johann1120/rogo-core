@@ -76,11 +76,11 @@ export const EVERY_RECORD: RunScope = runScopeOf(null, false);
 export async function currentRunScope(
   history: Pick<IRunHistory, 'currentRun' | 'runs'>,
   changeRequestId: string,
-): Promise<RunScope> {
+): Promise<RunScope & { startedAt: Date | null }> {
   const run = await history.currentRun(changeRequestId);
-  if (run !== null) return runScopeOf(run.id, true);
+  if (run !== null) return { ...runScopeOf(run.id, true), startedAt: run.startedAt };
   const runs = await history.runs(changeRequestId);
-  return runScopeOf(null, runs.length > 0);
+  return { ...runScopeOf(null, runs.length > 0), startedAt: null };
 }
 
 // The change request's current-run scope through the wired run history; every record when none

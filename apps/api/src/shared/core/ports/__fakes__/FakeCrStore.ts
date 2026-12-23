@@ -168,6 +168,27 @@ export function startFakeRecovery(
   );
 }
 
+function clearRedoRecords(store: InMemoryStore, crId: string, recordIds: string[]): void {
+  const ids = new Set(recordIds);
+  for (const id of ids) {
+    if (store.activityRecords.get(id)?.changeRequestId !== crId) continue;
+    store.activityRecords.delete(id);
+    store.attemptPlacements.delete(id);
+  }
+  for (const [key, row] of store.producedDocuments)
+    if (key.startsWith(`${crId}:`) && ids.has(row.recordId ?? ''))
+      store.producedDocuments.delete(key);
+  for (const [key, row] of store.producedDocumentRevisions)
+    if (row.changeRequestId === crId && ids.has(row.activityRecordId ?? ''))
+      store.producedDocumentRevisions.delete(key);
+  for (const [key, row] of store.interactiveTickets)
+    if (row.changeRequestId === crId && ids.has(row.activityRecordId))
+      store.interactiveTickets.delete(key);
+  store.crTranscripts = store.crTranscripts.filter(
+    (row) => row.crId !== crId || !ids.has(row.activityRecordId),
+  );
+}
+
 // As `indexEffectsIn`: the change request's stop columns, and the columns its progress keeps.
 function fakeIndexEffects(
   store: InMemoryStore,
@@ -176,6 +197,10 @@ function fakeIndexEffects(
   now: Date,
   next: CrView,
 ): void {
+  if (change.kind === 'redoStamped' && change.clear) {
+    clearRedoRecords(store, crId, change.clear.recordIds);
+    return;
+  }
   const cr = store.changeRequests.get(crId);
   if (cr === undefined) return;
   const progress = next.progress?.state;

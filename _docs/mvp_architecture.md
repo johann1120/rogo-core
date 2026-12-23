@@ -625,9 +625,8 @@ change request ── currentRunId
   later step stay in the run.
 - **Step** — a workflow step, as `CrState.steps` holds it. Its key is the step id, with no cycle,
   activity type or seat in it.
-- **Round** — one per time a step begins a cycle of work in the run: its first entry, each gate
-  cycle, each re-entry after a redo. Numbered 1, 2, … per step and never reset inside a run.
-  `opened_by` says why: `first`, `send_back`, or `redo` with its redo request.
+- **Round** — a step starts at 1. A send-back advances the round. Redo clears the selected
+  step and everything after it, so the replacement starts at 1.
 - **Seat** — who worked inside a round: `single`, `panel_member` or `panel_consolidator`, with a
   `seat_key`. A gate's producer, validators and reviewer are seats of one round; so are a
   panel's members and its consolidator.
@@ -649,18 +648,16 @@ is the one record outside runs and rounds.
 `evidence`). A recovery redo bumps it; an in-workflow redo does not. The run scopes history.
 They are different numbers, and each keeps its job.
 
-### Round is not the gate cycle
+### Redo
 
-The gate cycle is the gate's budget (`roundAllowance`) and resets on a redo. The round is history
-and never resets inside a run. A round stores the cycle it ran at (`gate_cycle`), but the cycle
-is not its identity: a send-back opens round 2 at cycle 2, and a redo after it opens round 3 at
-cycle 1.
+Redo keeps the upstream steps. The workflow clears the downstream counters and the CR store
+removes the corresponding steps, rounds, attempts and their documents when it stamps the reset.
+The doer, reviewer and UI read the remaining work normally. Resume keeps the current round.
 
 ### Who writes what
 
 - **The workflow tells.** `CrState.run` comes from the start input. `CrState.rounds` is bumped
-  where a step begins a cycle of work; a redo resets `cycle` and leaves `rounds` alone, and only
-  a start-over empties it. Every activity input carries the run, the step path with each level's
+  where a step begins a cycle of work. Every activity input carries the run, the step path with each level's
   round, `openedBy` and the seat, beside `cycle`.
 - **The executor places.** `IRecordPlacement.place` (`CrStoreRecordPlacement`) runs in the
   attempt's start through the CR store (`ICrStore.attempts.start`). It creates the steps and rounds

@@ -4,12 +4,6 @@
 //   1. its first run to the final review — every activity is told run 1, round 1, `first`; a phase
 //      step's placement is three levels (implementation → `phase-<n>` → the step), keyed by the
 //      phase's number;
-//   2. an operator redo from phase 1's developer, applied inside the run — the steps it reset open
-//      round 2 at cycle 1, `openedBy: 'redo'` with the request id; the steps before it are not
-//      entered again and keep round 1;
-//   3. a later-step recovery from phase 1's developer (the seed `recover_restart` clears, the same
-//      run) — run and rounds carried: the developer opens round 3, a redo without this
-//      generation's request;
 //   4. a start-over (the seed cleared from the first step, `run: 2`) — run 2, every round back at 1.
 
 import { fileURLToPath } from 'node:url';
@@ -239,7 +233,6 @@ describe('the workflow tells every activity its run and round (sim)', () => {
             repositories: { findById: () => Promise.resolve({ repoUrl: 'file:///fake' } as never) },
             activityRecords: { listForChangeRequest: () => Promise.resolve([]) },
             crChanges,
-            crDocuments: { capture: () => Promise.resolve() },
           }),
           publishEventFn: () => Promise.resolve(),
           cancelOpenTicketsFn: () => Promise.resolve({ cancelled: 0 }),
@@ -408,48 +401,46 @@ describe('the workflow tells every activity its run and round (sim)', () => {
           states,
           (state) => state.park?.kind === 'verdict_wait' && state.park.id !== reviewed.park?.id,
         );
-        const redoId = request.id;
         expect(told(calls.slice(ranBeforeRedo))).toEqual([
           {
             activityType: 'developer',
             run: 1,
-            path: 'implementation#1 > phase-1#2 > developer#2',
-            openedBy: 'redo',
-            redoRequestId: redoId,
+            path: 'implementation#1 > phase-1#1 > developer#1',
+            openedBy: 'first',
+            redoRequestId: undefined,
           },
           {
             activityType: 'phase_planner',
             run: 1,
-            path: 'implementation#1 > phase-2#2 > phase_planner#2',
-            openedBy: 'redo',
-            redoRequestId: redoId,
+            path: 'implementation#1 > phase-2#1 > phase_planner#1',
+            openedBy: 'first',
+            redoRequestId: undefined,
           },
           {
             activityType: 'developer',
             run: 1,
-            path: 'implementation#1 > phase-2#2 > developer#2',
-            openedBy: 'redo',
-            redoRequestId: redoId,
+            path: 'implementation#1 > phase-2#1 > developer#1',
+            openedBy: 'first',
+            redoRequestId: undefined,
           },
           {
             activityType: 'cr_reviewer',
             run: 1,
-            path: 'cr_reviewer#2',
-            openedBy: 'redo',
-            redoRequestId: redoId,
+            path: 'cr_reviewer#1',
+            openedBy: 'first',
+            redoRequestId: undefined,
           },
         ]);
-        // Rounds are history: never reset by the redo, and the steps before it keep round 1.
         expect(redone.rounds).toEqual({
           release_planner: 1,
           implementation: 1,
-          'implementation/phase-1': 2,
+          'implementation/phase-1': 1,
           'implementation/phase-1/phase_planner': 1,
-          'implementation/phase-1/developer': 2,
-          'implementation/phase-2': 2,
-          'implementation/phase-2/phase_planner': 2,
-          'implementation/phase-2/developer': 2,
-          cr_reviewer: 2,
+          'implementation/phase-1/developer': 1,
+          'implementation/phase-2': 1,
+          'implementation/phase-2/phase_planner': 1,
+          'implementation/phase-2/developer': 1,
+          cr_reviewer: 1,
         });
         expect(redone.steps[`phase:${phase1}/developer`]?.cycle).toBe(1);
         await first.terminate('recover from phase 1 developer');
@@ -475,13 +466,13 @@ describe('the workflow tells every activity its run and round (sim)', () => {
           {
             activityType: 'developer',
             run: 1,
-            path: 'implementation#1 > phase-1#3 > developer#3',
+            path: 'implementation#1 > phase-1#2 > developer#2',
             openedBy: 'redo',
             redoRequestId: undefined,
           },
         ]);
         expect(afterRecovery.rounds?.['release_planner']).toBe(1);
-        expect(afterRecovery.rounds?.['cr_reviewer']).toBe(3);
+        expect(afterRecovery.rounds?.['cr_reviewer']).toBe(2);
         await recovered.terminate('start over');
 
         // 4. A start-over: the seed cleared from the first step, the start naming run 2.

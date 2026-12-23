@@ -276,6 +276,16 @@ async function indexEffectsIn(
   now: Date,
   next: CrView,
 ): Promise<void> {
+  if (change.kind === 'redoStamped' && change.clear?.recordIds.length) {
+    const activityRecordId = { in: change.clear.recordIds };
+    const where = { changeRequestId: crId, activityRecordId };
+    await tx.producedDocument.deleteMany({ where });
+    await tx.producedDocumentRevision.deleteMany({ where });
+    await tx.crTranscript.deleteMany({ where: { crId, activityRecordId } });
+    await tx.interactiveTicket.deleteMany({ where });
+    await tx.activityRecord.deleteMany({ where: { changeRequestId: crId, id: activityRecordId } });
+    return;
+  }
   if (movesProgressIndex(change) && next.progress !== undefined) {
     await progressColumnsIn(tx, crId, next.progress.state, now);
     return;

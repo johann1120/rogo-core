@@ -23,7 +23,7 @@ import {
 import path from 'node:path';
 import { errorMessage, tail } from '@rogo/api-schemas/primitives';
 import { crLogger, getLogger } from '../../../logger.js';
-import { isAbsence } from '../../../shared/core/domain/absent-on.js';
+import { absentOn, isAbsence } from '../../../shared/core/domain/absent-on.js';
 import { commandKey } from '../../../shared/core/domain/command-key.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import { failureEvidence } from '../../../shared/core/domain/failure-evidence.js';
@@ -781,17 +781,12 @@ async function declaredInputsDigest(
   return sha256(lines.join(''));
 }
 
-// A worktree's identity: its `.git` entry. A linked worktree's `.git` is a file written when the
-// worktree is made, so its inode and change time are new when it is made again; a main checkout's
-// is a folder whose change time moves with its contents, so its birth time stands in.
 async function worktreeIdentity(worktreePath: string): Promise<string> {
-  const info = await lstat(path.join(worktreePath, '.git')).catch((error: unknown) => {
-    getLogger().debug({ err: error }, 'verification.fingerprint.no_git_entry');
-    return null;
-  });
-  if (info === null) return 'none';
-  const at = info.isFile() ? info.ctimeMs : info.birthtimeMs;
-  return `${String(info.ino)}:${String(at)}`;
+  const marker = path.join(worktreePath, '.git');
+  const info = await lstat(marker, { bigint: true }).catch(absentOn);
+  if (info === undefined) return 'none';
+  const identity = [info.dev, info.ino, info.birthtimeNs].join(':');
+  return info.isFile() ? `${identity}:${sha256(await readFile(marker))}` : identity;
 }
 
 // A check with nothing to run: not a pass, and not a failure of the code.

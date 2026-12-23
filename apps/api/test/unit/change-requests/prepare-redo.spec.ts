@@ -10,7 +10,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crDocsDirRel } from '../../../src/change-requests/core/deliverables/layout.js';
-import { CrDocumentRetention } from '../../../src/change-requests/core/deliverables/retention.js';
 import type { ActivityRecordRow } from '../../../src/change-requests/core/domain/activity-record.js';
 import { blockingRedo } from '../../../src/change-requests/core/pipeline/redo/applied.js';
 import { StaleRedoPhaseEffectsError } from '../../../src/change-requests/core/pipeline/redo/phase-effects.js';
@@ -23,7 +22,6 @@ import type {
   RedoRequest,
   RedoStamp,
 } from '../../../src/change-requests/core/ports/RedoRequests.port.js';
-import { GitWorkspace } from '../../../src/change-requests/infrastructure/git/worktree-docs/GitWorkspace.js';
 import { getLogger } from '../../../src/logger.js';
 import {
   registerFrozenSettings,
@@ -257,7 +255,6 @@ describe('prepareRedo', () => {
         runs: () => Promise.resolve([]),
       },
       crChanges: { bump: () => Promise.resolve(1) },
-      documents: { capture: () => Promise.resolve() },
       folder,
     };
   }
@@ -539,47 +536,34 @@ describe('prepareRedo', () => {
     }
   });
 
-  it('retains uncommitted documents before reset and retains their next cycle-1 version separately', async () => {
+  it('clears design, every review round and downstream work, keeping earlier steps and other runs', async () => {
     await throughPlanReview();
-    const doc = `${crDocsDirRel(cr.crNumber, cr.slug)}/steps/design/cycle-1/result.md`;
+    await step(KEYS.designReview(4), []);
+    currentRunId = 'current';
+    for (const row of records) row.runId = currentRunId;
+    records.push(record('earlier', KEYS.design, 0, { runId: 'earlier-run' }));
+    for (const row of records) store.activityRecords.set(row.id, row);
+    const doc = `${FOLDER}/steps/design/cycle-1/result.md`;
+    const design = records.find((row) => row.activityType === 'solution_architect');
+    if (!design) throw new Error('missing design');
+    await docs.save(CR_ID, design.id, doc, 'old design');
     await git.writeFile(wt, doc, 'uncommitted original');
-    const requests = new TestRedoRequests();
+    const requests = new TestRedoRequests(store);
     await ask(requests, { stepIndex: 2 });
-    const memory = createInMemoryStore();
-    const documents = new FakeProducedDocumentRepository(memory);
-    const ports = deps(requests);
-    ports.documents = new CrDocumentRetention({
-      folder: folderExportOver({ memory, documents, workspace: new GitWorkspace(git), git }),
-      git,
-      documents,
-      changeRequests: ports.changeRequests,
-    });
-    expect(
-      await prepareRedo({ changeRequestId: CR_ID, stepIndex: 2, phaseId: null }, ports),
-    ).toMatchObject({ outcome: 'applied' });
+    const input = {
+      changeRequestId: CR_ID,
+      stepIndex: 2,
+      phaseId: null,
+      clearStepPrefixes: [2, 3, 4, 5, 6, 7].map((n) => `default-cr-${String(n)}`),
+    };
+    expect(await prepareRedo(input, deps(requests))).toMatchObject({ outcome: 'applied' });
     expect(file(doc)).toBeUndefined();
-    expect((await documents.history(CR_ID, doc)).map((row) => row.content)).toEqual([
-      'uncommitted original',
-    ]);
-    await git.writeFile(wt, doc, 'new cycle-1 generation');
-    await ports.documents.capture(CR_ID);
-    expect((await documents.history(CR_ID, doc)).map((row) => row.content)).toEqual([
-      'uncommitted original',
-      'new cycle-1 generation',
-    ]);
-  });
-
-  it('does not reset or clean when mandatory document capture fails', async () => {
-    await throughPlanReview();
-    const before = head();
-    const requests = new TestRedoRequests();
-    await ask(requests, { stepIndex: 2 });
-    const ports = deps(requests);
-    ports.documents = { capture: () => Promise.reject(new Error('retention store unavailable')) };
-    await expect(
-      prepareRedo({ changeRequestId: CR_ID, stepIndex: 2, phaseId: null }, ports),
-    ).rejects.toThrow('retention store unavailable');
-    expect(head()).toBe(before);
+    expect(await docs.history(CR_ID, doc)).toEqual([]);
+    expect([...store.activityRecords.values()].map((row) => row.id)).toEqual(['r-1', 'earlier']);
+    const fresh = record('fresh', KEYS.design, 1, { runId: currentRunId });
+    store.activityRecords.set(fresh.id, fresh);
+    await prepareRedo(input, deps(requests));
+    expect(store.activityRecords.has(fresh.id)).toBe(true);
   });
 
   it('a gate: back to where its first round started, the design kept', async () => {
@@ -835,7 +819,6 @@ describe('prepareRedo', () => {
     const repeated = deps(requests);
     const phaseService = storeRuns({ memory: requests.memory }).phases;
     repeated.phases.applyRedoEffects = (id, effects) => phaseService.applyRedoEffects(id, effects);
-    const capture = vi.spyOn(repeated.documents, 'capture');
     const reset = vi.spyOn(git, 'resetWorktree');
     const push = vi.spyOn(git, 'pushBranch');
     const rerun = prepareRedo(
@@ -860,7 +843,6 @@ describe('prepareRedo', () => {
     await (disposition === 'applied'
       ? expect(rerun).resolves.toEqual({ outcome: 'applied', number: request.number })
       : expect(rerun).rejects.toBeInstanceOf(StaleRedoPhaseEffectsError));
-    expect(capture).not.toHaveBeenCalled();
     expect(reset).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(superseded).toBe(beforeSuperseded);

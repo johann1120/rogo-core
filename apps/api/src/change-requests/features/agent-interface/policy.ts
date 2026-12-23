@@ -371,11 +371,6 @@ function startPolicy({ start }: PolicyFacts): PolicyVerdict {
 // files one with that prefix — an approved retry runs under its claim's uuid, a person's redo under
 // none. So the redo rows say which failed record was repeated automatically, and when; and two
 // racing acts alone on one failed record file one redo (`createOnce`).
-//
-// A record of the step is an automatic repeat when the newest redo filed before it was one of this
-// step's automatic repeats. The count is the automatic repeats filed since the step's last record
-// that was not one — a person's or an approved redo starts it again from 0. A resume that re-ran
-// the step without a redo does not start it again: the count only errs toward asking.
 
 export const AUTO_RETRY_EXECUTION_PREFIX = 'retry_step:';
 
@@ -390,39 +385,29 @@ export function autoRetryRecordOf(executionId: string | null): string | null {
   return id === '' ? null : id;
 }
 
-export interface RepeatsInput {
-  // The step's records (same activity type and phase), any order.
-  stepRecords: readonly { id: string; createdAt: Date }[];
-  // The failed record the retry would repeat.
+export function automaticRepeatsOf(input: {
+  stepIndex: number;
+  phaseId: string | null;
   currentRecordId: string;
-  // Every redo request of the change request.
-  redos: readonly { executionId: string | null; requestedAt: Date }[];
-}
-
-export function automaticRepeatsOf(input: RepeatsInput): {
-  automaticRepeats: number;
-  alreadyRetried: boolean;
-} {
-  const stepIds = new Set(input.stepRecords.map((r) => r.id));
-  const redos = input.redos.toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
-  const autoOf = (redo: (typeof redos)[number]): string | null => {
+  runStartedAt: Date | null;
+  redos: readonly {
+    stepIndex: number;
+    phaseId: string | null;
+    executionId: string | null;
+    requestedAt: Date;
+  }[];
+}): { automaticRepeats: number; alreadyRetried: boolean } {
+  let automaticRepeats = 0;
+  let alreadyRetried = false;
+  for (const redo of input.redos) {
+    if (input.runStartedAt && redo.requestedAt < input.runStartedAt) continue;
+    if (redo.phaseId !== input.phaseId || redo.stepIndex > input.stepIndex) continue;
     const id = autoRetryRecordOf(redo.executionId);
-    return id !== null && stepIds.has(id) ? id : null;
-  };
-  const autos = redos.filter((redo) => autoOf(redo) !== null);
-  const alreadyRetried = autos.some((redo) => autoOf(redo) === input.currentRecordId);
-  const current = input.stepRecords.find((r) => r.id === input.currentRecordId);
-  const upTo = current?.createdAt.getTime() ?? Number.POSITIVE_INFINITY;
-  const records = input.stepRecords
-    .filter((r) => r.createdAt.getTime() <= upTo)
-    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const automatic = (record: { createdAt: Date }): boolean => {
-    const before = redos.filter((redo) => redo.requestedAt.getTime() <= record.createdAt.getTime());
-    const newest = before.at(-1);
-    return newest !== undefined && autoOf(newest) !== null;
-  };
-  const boundary = records.findLast((r) => !automatic(r));
-  const since = boundary?.createdAt.getTime() ?? Number.NEGATIVE_INFINITY;
-  const automaticRepeats = autos.filter((redo) => redo.requestedAt.getTime() > since).length;
+    if (id === null || redo.stepIndex < input.stepIndex) automaticRepeats = 0;
+    else {
+      automaticRepeats++;
+      if (id === input.currentRecordId) alreadyRetried = true;
+    }
+  }
   return { automaticRepeats, alreadyRetried };
 }

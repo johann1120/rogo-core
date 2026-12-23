@@ -19,3 +19,22 @@ export function clearedStepPrefixes(state: CrProgressState, keys: readonly strin
     ),
   ];
 }
+
+export function clearRedoRounds(state: CrProgressState, prefixes: readonly string[]): void {
+  if (!state.rounds) return;
+  const cleared = new Set(prefixes);
+  for (const path of Object.keys(state.rounds)) {
+    const [root, phase, step] = path.split('/');
+    if (!root) continue;
+    const reset =
+      cleared.has(root) ||
+      (phase !== undefined &&
+        (step === undefined
+          ? prefixes.some((prefix) => prefix.startsWith(`${phase}--`))
+          : cleared.has(`${phase}--${step}`)));
+    if (!reset) continue;
+    Reflect.deleteProperty(state.rounds, path);
+    if (state.roundRedos) Reflect.deleteProperty(state.roundRedos, path);
+  }
+  if (state.roundRedos && Object.keys(state.roundRedos).length === 0) delete state.roundRedos;
+}

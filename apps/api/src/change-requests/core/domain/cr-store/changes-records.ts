@@ -65,6 +65,7 @@ const redoFiled = z.strictObject({
 const redoHeadKept = z.strictObject({ kind: z.literal('redoHeadKept'), redoId: id, sha: id });
 const redoStamped = z.strictObject({
   kind: z.literal('redoStamped'),
+  clear: z.strictObject({ prefixes: z.array(id), recordIds: z.array(id) }).optional(),
   redoId: id,
   stamp: z.strictObject({
     resetTo: z.string().optional(),

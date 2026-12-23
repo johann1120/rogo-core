@@ -216,7 +216,6 @@ export interface RunnerFingerprintInputs {
   env: string;
   // The declared ignored inputs: a digest of their paths and contents ('' when none declared).
   declared: string;
-  // The worktree's identity: its `.git` entry's inode and change time.
   worktree: string;
 }
 

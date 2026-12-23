@@ -387,14 +387,11 @@ describe('start_ready_draft', () => {
   });
 });
 
-const rec = (id: string, minute: number) => ({ id, createdAt: at(minute) });
+const target = { stepIndex: 2, phaseId: null };
+const repeatInput = { ...target, currentRecordId: 'r3', runStartedAt: at(0) };
 const auto = (recordId: string, minute: number) => ({
+  ...target,
   executionId: autoRetryExecutionId(recordId),
-  requestedAt: at(minute),
-});
-const personRedo = (minute: number) => ({ executionId: null, requestedAt: at(minute) });
-const approvedRedo = (minute: number) => ({
-  executionId: '0b8f1f5e-7a52-4b55-9d0e-9e0e1d1d1d1d',
   requestedAt: at(minute),
 });
 
@@ -407,64 +404,52 @@ describe('automatic repeats, from the redo rows', () => {
     expect(autoRetryRecordOf(AUTO_RETRY_EXECUTION_PREFIX)).toBeNull();
   });
 
-  it('none yet: the first failure', () => {
-    expect(
-      automaticRepeatsOf({ stepRecords: [rec('r1', 0)], currentRecordId: 'r1', redos: [] }),
-    ).toEqual({ automaticRepeats: 0, alreadyRetried: false });
+  it('counts automatic retries even after redo deleted the failed attempts', () => {
+    expect(automaticRepeatsOf({ ...repeatInput, redos: [] })).toEqual({
+      automaticRepeats: 0,
+      alreadyRetried: false,
+    });
+    expect(automaticRepeatsOf({ ...repeatInput, redos: [auto('r1', 1), auto('r2', 3)] })).toEqual({
+      automaticRepeats: 2,
+      alreadyRetried: false,
+    });
   });
 
-  it('counts each automatic repeat since the step’s last attempt that was not one', () => {
-    const stepRecords = [rec('r1', 0), rec('r2', 2), rec('r3', 4)];
-    expect(
-      automaticRepeatsOf({ stepRecords, currentRecordId: 'r2', redos: [auto('r1', 1)] }),
-    ).toEqual({ automaticRepeats: 1, alreadyRetried: false });
-    expect(
-      automaticRepeatsOf({
-        stepRecords,
-        currentRecordId: 'r3',
-        redos: [auto('r1', 1), auto('r2', 3)],
-      }),
-    ).toEqual({ automaticRepeats: 2, alreadyRetried: false });
-  });
-
-  it("a person's or an approved redo starts the count again", () => {
-    const stepRecords = [rec('r1', 0), rec('r2', 2), rec('r3', 6)];
-    for (const reset of [personRedo(5), approvedRedo(5)]) {
-      expect(
-        automaticRepeatsOf({
-          stepRecords,
-          currentRecordId: 'r3',
-          redos: [auto('r1', 1), auto('r2', 3), reset],
-        }),
-      ).toEqual({ automaticRepeats: 0, alreadyRetried: false });
+  it('a person or an approved redo of this step or an upstream step resets the count', () => {
+    for (const executionId of [null, 'approved']) {
+      for (const stepIndex of [1, 2]) {
+        const reset = { ...target, executionId, stepIndex, requestedAt: at(5) };
+        expect(
+          automaticRepeatsOf({ ...repeatInput, redos: [auto('r1', 1), auto('r2', 3), reset] }),
+        ).toEqual({
+          automaticRepeats: 0,
+          alreadyRetried: false,
+        });
+      }
     }
   });
 
-  it('a Temporal retry inside an automatic repeat stays in its chain', () => {
-    // r2 (the repeat) and r2b (Temporal's own retry of it) both come after the automatic redo.
-    const stepRecords = [rec('r1', 0), rec('r2', 2), rec('r2b', 3)];
-    expect(
-      automaticRepeatsOf({ stepRecords, currentRecordId: 'r2b', redos: [auto('r1', 1)] }),
-    ).toEqual({ automaticRepeats: 1, alreadyRetried: false });
+  it('ignores earlier runs, other phases and later steps', () => {
+    const redos = [
+      auto('earlier', -1),
+      { ...auto('phase', 1), phaseId: 'p' },
+      { ...auto('later', 2), stepIndex: 3 },
+    ];
+    expect(automaticRepeatsOf({ ...repeatInput, redos })).toEqual({
+      automaticRepeats: 0,
+      alreadyRetried: false,
+    });
   });
 
-  it('another step’s automatic repeats are not this step’s', () => {
-    expect(
-      automaticRepeatsOf({
-        stepRecords: [rec('r1', 0)],
-        currentRecordId: 'r1',
-        redos: [auto('other', 0)],
-      }),
-    ).toEqual({ automaticRepeats: 0, alreadyRetried: false });
-  });
-
-  it('says when this very record was already repeated', () => {
-    expect(
-      automaticRepeatsOf({
-        stepRecords: [rec('r1', 0)],
-        currentRecordId: 'r1',
-        redos: [auto('r1', 1)],
-      }),
-    ).toEqual({ automaticRepeats: 1, alreadyRetried: true });
+  it('counts a Temporal retry only once and recognizes the failed record', () => {
+    const redos = [auto('r3', 1)];
+    expect(automaticRepeatsOf({ ...repeatInput, redos })).toEqual({
+      automaticRepeats: 1,
+      alreadyRetried: true,
+    });
+    expect(automaticRepeatsOf({ ...repeatInput, currentRecordId: 'r3b', redos })).toEqual({
+      automaticRepeats: 1,
+      alreadyRetried: false,
+    });
   });
 });

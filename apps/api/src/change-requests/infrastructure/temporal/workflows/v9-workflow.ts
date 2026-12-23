@@ -32,7 +32,7 @@ import type { StepExecutionResult, WorkflowStepRow } from '../../../core/domain/
 import { stopParkCause } from '../../../core/next-actions/stop-park-cause.js';
 import { continuesAcrossBudget } from '../../../core/pipeline/legacy-row-declarations.js';
 import { DesignCorrectionRefusedError } from '../../../core/review-protocol/design-correction.js';
-import { clearedStepPrefixes } from '../../../core/state/clearing-scope.js';
+import { clearedStepPrefixes, clearRedoRounds } from '../../../core/state/clearing-scope.js';
 import { resolveCorrectionReview } from '../../../core/state/design-correction-progress.js';
 import { gateDispatchSummary } from '../../../core/state/gate-accounting.js';
 import { clearFor, statusOf } from '../../../core/state/index.js';
@@ -1266,9 +1266,12 @@ async function applyRedo(
     },
   };
   runtime.noteCheckpoint('redo');
-  // Every step the redo reset remembers its request for the round its re-entry opens; `rounds`
-  // itself is kept (a redo is not a new run). Same revision as the clear: no extra `seq`.
-  advanceRounds(prior, cleared.state, runtime.implStepId, { redoRequestId: input.requestId });
+  const clearStepPrefixes = clearedStepPrefixes(prior, cleared.effects.invalidatedStepKeys);
+  if (wf.patched('redo-clears-work-v1')) {
+    clearRedoRounds(cleared.state, clearStepPrefixes);
+  } else {
+    advanceRounds(prior, cleared.state, runtime.implStepId, { redoRequestId: input.requestId });
+  }
   runtime.state = cleared.state;
   workflowLog('info', 'cr.redo', {
     changeRequestId: runtime.state.crId,
@@ -1296,7 +1299,7 @@ async function applyRedo(
     correlationId: runtime.state.correlationId,
     stepIndex: target.stepIndex,
     phaseId,
-    clearStepPrefixes: clearedStepPrefixes(prior, cleared.effects.clearAnchorsFor),
+    clearStepPrefixes,
     phaseEffects,
   });
   await runtime.consumeApplied(input);

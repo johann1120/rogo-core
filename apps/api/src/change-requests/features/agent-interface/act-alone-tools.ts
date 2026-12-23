@@ -264,9 +264,10 @@ const retryStep = actTool({
     const facts = item === null ? null : factsOf(item);
     // The record to retry, its step's latest and its repeats: the current run's only
     // (activity-data-model 5.1) — an earlier run's attempt is never the step's latest.
+    const scope = await currentRunScope(getRunHistory(), cr.id);
     const records = filterCurrentRun(
       await getActivityRecordRepository().listForChangeRequest(cr.id),
-      await currentRunScope(getRunHistory(), cr.id),
+      scope,
     );
     const record = recordToRetry(facts, item, records);
     let step: RetryStep | null = null;
@@ -279,11 +280,13 @@ const retryStep = actTool({
           );
     const latest = stepRecords.toSorted(byCreated).at(-1);
     const repeats =
-      record === undefined
+      step?.stepIndex == null
         ? { automaticRepeats: 0, alreadyRetried: false }
         : automaticRepeatsOf({
-            stepRecords,
-            currentRecordId: record.id,
+            stepIndex: step.stepIndex,
+            phaseId: step.record.phaseId,
+            currentRecordId: step.record.id,
+            runStartedAt: scope.startedAt,
             redos: await getRedoRequests().list(cr.id),
           });
     const named = facts?.cause?.kind === 'step_failed' ? facts.cause.identity.failedRecordId : null;

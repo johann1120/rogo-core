@@ -11,7 +11,6 @@
 // A phase (`<impl>/phase-<n>`) has no cycle: its round opens when the phase turns `in_progress`
 // (`startPhase`), which it does once per entry and again only after a redo put it back to pending.
 //
-// `rounds` is never reset by a redo; only a start-over (a new run, `seedRun`) empties it.
 
 import {
   type CrProgressState,

@@ -169,10 +169,26 @@ export class CrStoreRedoRequests implements IRedoRequests {
       ...(stamp.outcome !== undefined && { outcome: stamp.outcome }),
       ...(stamp.reason !== undefined && { reason: stamp.reason }),
     };
-    const written = await writeThroughStore(this.store(), owned.crId, () => ({
-      change: { kind: 'redoStamped', redoId: id, stamp: stored },
-      opId: `redo:${id}:stamp`,
-    }));
+    const written = await writeThroughStore(this.store(), owned.crId, (read) => {
+      if (stamp.clear) {
+        const current = read.view.redos?.at(-1);
+        if (
+          current?.id !== id ||
+          current.appliedAt !== null ||
+          current.outcome === 'update_conflicted'
+        )
+          return null;
+      }
+      return {
+        change: {
+          kind: 'redoStamped',
+          redoId: id,
+          stamp: stored,
+          ...(stamp.clear && { clear: stamp.clear }),
+        },
+        opId: `redo:${id}:stamp`,
+      };
+    });
     const redo = written.read?.view.redos?.find((one) => one.id === id);
     if (redo === undefined) throw new Error(`redo request ${id} not found`);
     return redoRequestOf(owned.crId, redo);

@@ -425,17 +425,7 @@ export const crProgressStateSchema = z.strictObject({
   // next on every start-over; a mid-step redo, a resume and a later-step recovery keep it. Absent
   // on every state written before run history.
   run: z.number().int().positive().optional(),
-  // Round counters, one per workflow step that began a cycle of work in this run, keyed by its
-  // round path (`roundPathKey`): bumped on the step's first entry, each new gate cycle and each
-  // re-entry after a redo; numbered 1, 2, … per step and never reset inside a run. History, not
-  // budget: a redo resets the step's `cycle` but `clearSuffix` / `resetStep` NEVER touch `rounds`;
-  // only a start-over (a new `run`) empties it. Absent on every state written before run history.
   rounds: z.record(crRoundPathSchema, z.number().int().positive()).optional(),
-  // The redo request that last reset a step (a round path) in this run, and the generation it was
-  // applied in: the next round that step opens at cycle 1 is that redo's (`openedBy: 'redo'` with
-  // this request). Written when the workflow applies a redo; dropped when the step's next round is
-  // a send-back or a reset without a request (a design correction); an entry from an earlier
-  // generation is stale (a later-step recovery reset the step since). Emptied with `rounds`.
   roundRedos: z
     .record(crRoundPathSchema, z.strictObject({ requestId: id, generation: count }))
     .optional(),

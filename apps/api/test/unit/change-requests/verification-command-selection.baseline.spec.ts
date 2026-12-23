@@ -16,7 +16,7 @@
 
 /* eslint-disable security/detect-non-literal-fs-filename -- temp dirs the test itself creates */
 
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -83,6 +83,50 @@ async function worktree(files: Record<string, string>): Promise<string> {
 
 const pkg = (scripts: Record<string, string>): string =>
   `${JSON.stringify({ name: 'fixture', version: '1.0.0', private: true, scripts })}\n`;
+
+async function identity(dir: string) {
+  const inputs = await runner.fingerprintInputs(dir, {});
+  expect(inputs).not.toBeNull();
+  return inputs?.worktree;
+}
+
+describe('verification workspace identity', () => {
+  const pointer = 'gitdir: /repo.git/worktrees/first\n';
+  const linked = () => worktree({ 'package.json': pkg({}), '.git': pointer });
+
+  it('ignores permission changes on a linked worktree pointer', async () => {
+    const dir = await linked();
+    const marker = path.join(dir, '.git');
+    await chmod(marker, 0o644);
+    const before = await identity(dir);
+    await chmod(marker, 0o600);
+    await chmod(marker, 0o644);
+    expect(await identity(dir)).toBe(before);
+  });
+
+  it('detects a different git directory when the pointer is edited in place', async () => {
+    const dir = await linked();
+    const before = await identity(dir);
+    await writeFile(path.join(dir, '.git'), 'gitdir: /repo.git/worktrees/second\n');
+    expect(await identity(dir)).not.toBe(before);
+  });
+
+  it('detects a replacement even when the pointer bytes are identical', async () => {
+    const dir = await linked();
+    const marker = path.join(dir, '.git');
+    const before = await identity(dir);
+    await rename(marker, path.join(dir, 'previous'));
+    await writeFile(marker, pointer);
+    expect(await identity(dir)).not.toBe(before);
+  });
+
+  it('ignores ordinary index updates in a main checkout', async () => {
+    const dir = await worktree({ 'package.json': pkg({}), '.git/index': 'initial' });
+    const before = await identity(dir);
+    await writeFile(path.join(dir, '.git/index'), 'updated');
+    expect(await identity(dir)).toBe(before);
+  });
+});
 
 describe('local_verification baseline — readVerifyOptions', () => {
   it.each([

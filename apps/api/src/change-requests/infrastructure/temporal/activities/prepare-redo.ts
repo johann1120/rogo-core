@@ -38,7 +38,6 @@ export function makePrepareRedoFn(ports: {
   // Absent keeps every record (a sim without run history).
   runHistory?: PrepareRedoDeps['runs'];
   crChanges: PrepareRedoDeps['crChanges'];
-  crDocuments: PrepareRedoDeps['documents'];
 }) {
   return function prepareRedoFn(input: PrepareRedoFnInput): Promise<PrepareRedoResult> {
     return withActivity(input.correlationId, async () => {
@@ -51,6 +50,7 @@ export function makePrepareRedoFn(ports: {
         {
           changeRequestId: input.changeRequestId,
           stepIndex: input.stepIndex,
+          clearStepPrefixes: input.clearStepPrefixes,
           phaseId: input.phaseId,
           ...(input.phaseEffects === undefined ? {} : { phaseEffects: input.phaseEffects }),
         },
@@ -63,7 +63,6 @@ export function makePrepareRedoFn(ports: {
           records: ports.activityRecords,
           ...(ports.runHistory === undefined ? {} : { runs: ports.runHistory }),
           crChanges: ports.crChanges,
-          documents: ports.crDocuments,
         },
       );
     });

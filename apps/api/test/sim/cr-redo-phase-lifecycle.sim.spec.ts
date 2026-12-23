@@ -191,7 +191,6 @@ describe('operator redo synchronizes the exact persisted phase generation (sim)'
       repositories: { findById: () => Promise.resolve(null) },
       activityRecords: { listForChangeRequest: () => Promise.resolve([]) },
       crChanges,
-      crDocuments: { capture: () => Promise.resolve() },
     };
     const transition = makeTransitionPhaseStateFn({
       phases,

@@ -42,11 +42,10 @@ import { crDocsDirRel } from '../../deliverables/index.js';
 import type { ActivityRecordRow } from '../../domain/activity-record.js';
 import type { RecordedDefinition } from '../../domain/definition-snapshot.js';
 import { gitLimitsForCr } from '../../domain/git-limits.js';
-import { currentRunScope, filterCurrentRun } from '../../domain/run-history-scope.js';
+import { currentRunRecordsOf } from '../../domain/run-history-scope.js';
 import type { IActivityRecordRepository } from '../../ports/ActivityRecordRepository.port.js';
 import type { IChangeRequestService } from '../../ports/ChangeRequestService.port.js';
 import type { ICrChangeNotifier } from '../../ports/CrChangeNotifier.port.js';
-import type { ICrDocumentRetention } from '../../ports/CrDocumentRetention.port.js';
 import { getCrFolderExport, type ICrFolderExport } from '../../ports/CrFolderExport.port.js';
 import type { IPhaseService, RedoPhaseEffects } from '../../ports/PhaseService.port.js';
 import type {
@@ -63,7 +62,6 @@ import {
   intakeHeadOf,
   isAncestor,
   latestRun,
-  type ResetCandidate,
   resetCandidates,
   runBoundaries,
   stepKeyOf,
@@ -73,7 +71,6 @@ import {
   phaseNumbersOf,
   phaseTarget,
   type RedoTarget,
-  type ReplayedStep,
   replayedSteps,
   startsOver,
   supersedesPhases,
@@ -82,6 +79,7 @@ import {
 const REASON_MAX = 600;
 
 export interface PrepareRedoInput {
+  clearStepPrefixes?: string[];
   changeRequestId: string;
   stepIndex: number;
   phaseId: string | null;
@@ -101,7 +99,6 @@ export interface PrepareRedoDeps {
   // record (a caller without run history).
   runs?: Pick<IRunHistory, 'currentRun' | 'runs'>;
   crChanges: Pick<ICrChangeNotifier, 'bump'>;
-  documents: Pick<ICrDocumentRetention, 'capture'>;
   // Where the CR folder is written from the store after a reset (git no longer restores it,
   // _plans/cr-lands-as-one-commit.md D4). Absent: the wired exporter.
   folder?: Pick<ICrFolderExport, 'materialize'>;
@@ -175,19 +172,34 @@ export async function prepareRedo(
     return { outcome: 'failed', ...done };
   }
 
+  const prefixes = input.clearStepPrefixes ?? [];
+  const records = await currentRunRecordsOf(input.changeRequestId, {
+    records: deps.records,
+    history: deps.runs,
+  });
+  const recordIds = records
+    .filter((record) => {
+      const key = stepKeyOf(record);
+      return (
+        (key !== null && prefixes.some((prefix) => key.startsWith(`${prefix}--`))) ||
+        (prefixes.length > 0 &&
+          record.phaseId !== null &&
+          input.phaseEffects?.supersededPhaseIds.includes(record.phaseId))
+      );
+    })
+    .map((record) => record.id);
+  const clear = { prefixes, recordIds };
   const on = await branchOf(request, deps);
   if (on === null) {
     // No branch or no worktree: nothing on disk to reset. The step runs as before 9a.
     await deps.requests.stamp(request.id, {
       appliedAt: new Date(),
       outcome: 'applied',
+      clear,
       reason: 'no worktree: the branch was not reset',
     });
     return { outcome: 'applied', ...done };
   }
-
-  // Full uncommitted output must survive the destructive reset and clean as well as the old git head.
-  await deps.documents.capture(on.cr.id);
 
   // 2. The old head, kept before anything moves it.
   const headBefore = await deps.requests.keepHeadBefore(request.id, on.head);
@@ -196,11 +208,14 @@ export async function prepareRedo(
   // 1, 3 and 4: the reset, then the update from main — or, from the first step, the start over on
   // the target branch's head. Either can stop the redo on the record.
   const stop = startsOver(on.definition, on.target)
-    ? await startOver(request, all, on, headBefore, deps)
-    : ((await resetBranch(request, all, on, headBefore, deps)) ??
+    ? await startOver(request, all, on, headBefore, deps, records)
+    : ((await resetBranch(request, all, on, headBefore, deps, records)) ??
       (await updateFromMain(request, on, deps)));
   if (stop !== null) {
-    await deps.requests.stamp(request.id, stop.stamp);
+    await deps.requests.stamp(request.id, {
+      ...stop.stamp,
+      ...(stop.outcome === 'update_conflicted' && { clear }),
+    });
     await deps.crChanges.bump(on.cr.id, 'redo.prepared');
     getLogger().info(
       { redoNumber: request.number, headBefore, outcome: stop.outcome, reason: stop.stamp.reason },
@@ -215,7 +230,7 @@ export async function prepareRedo(
   if (redoesADesign(on)) await refreshParallelWork(on.cr);
 
   // 6. Applied.
-  await markApplied(request, on.cr.id, deps);
+  await markApplied(request, on.cr.id, deps, clear);
   getLogger().info({ redoNumber: request.number, headBefore, outcome: 'applied' }, 'redo.prepared');
   return { outcome: 'applied', ...done };
 }
@@ -238,8 +253,13 @@ export async function markApplied(
   request: RedoRequest,
   changeRequestId: string,
   deps: Pick<PrepareRedoDeps, 'requests' | 'crChanges'>,
+  clear?: RedoStamp['clear'],
 ): Promise<void> {
-  await deps.requests.stamp(request.id, { appliedAt: new Date(), outcome: 'applied' });
+  await deps.requests.stamp(request.id, {
+    appliedAt: new Date(),
+    outcome: 'applied',
+    ...(clear && { clear }),
+  });
   await deps.crChanges.bump(changeRequestId, 'redo.prepared');
 }
 
@@ -317,16 +337,7 @@ async function branchOf(request: RedoRequest, deps: PrepareRedoDeps): Promise<On
 
 // The records of the current run, the steps the redo runs again, and where each one's latest run
 // started. The intake sits outside runs and is always among them (a restart carries its head).
-async function replayOf(
-  all: readonly RedoRequest[],
-  on: OnBranch,
-  deps: Pick<PrepareRedoDeps, 'records' | 'runs'>,
-): Promise<{ records: ActivityRecordRow[]; steps: ReplayedStep[]; candidates: ResetCandidate[] }> {
-  const listed = await deps.records.listForChangeRequest(on.cr.id);
-  const records =
-    deps.runs === undefined
-      ? listed
-      : filterCurrentRun(listed, await currentRunScope(deps.runs, on.cr.id));
+function replayOf(all: readonly RedoRequest[], on: OnBranch, records: ActivityRecordRow[]) {
   const steps = replayedSteps(
     on.definition,
     on.target,
@@ -337,7 +348,7 @@ async function replayOf(
     records.map((r) => headRecordOf(r)),
     runBoundaries(all),
   );
-  return { records, steps, candidates };
+  return { steps, candidates };
 }
 
 // 1 and 3: the reset point, the forced push of it over the head origin really has, then the
@@ -356,9 +367,10 @@ async function resetBranch(
   on: OnBranch,
   headBefore: string,
   deps: PrepareRedoDeps,
+  records: ActivityRecordRow[],
 ): Promise<Stop | null> {
   if (request.resetTo !== null) return null;
-  const { records, candidates } = await replayOf(all, on, deps);
+  const { candidates } = replayOf(all, on, records);
   const point = await findResetPoint(deps.git, on.cr.repositoryId, candidates, on.head);
   const log = getLogger();
   if (point === null) {
@@ -471,13 +483,14 @@ async function startOver(
   on: OnBranch,
   headBefore: string,
   deps: PrepareRedoDeps,
+  records: ActivityRecordRow[],
 ): Promise<Stop | null> {
   if (request.resetTo !== null) return null;
   const { cr } = on;
   await deps.git.ensureBareClone(cr.repositoryId, on.repoUrl);
   const base = await deps.git.headSha(cr.repositoryId, `origin/${cr.targetBranch}`);
   if (base === null) return failed(`origin has no ${cr.targetBranch} to start over on`);
-  const { records, steps, candidates } = await replayOf(all, on, deps);
+  const { steps, candidates } = replayOf(all, on, records);
   const source = intakeHeadOf(records, candidates, steps[0]);
   const log = getLogger();
   if (source === null) {

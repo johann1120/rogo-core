@@ -8,15 +8,17 @@
 
 import type { CrProgressState } from '@rogo/api-schemas';
 import { describe, expect, it } from 'vitest';
-
 import type {
   CrWorkflowInput,
   ExecuteActivityInput,
 } from '../../../../src/change-requests/core/domain/inputs.js';
 import type { WorkflowStepRow } from '../../../../src/change-requests/core/domain/workflow.js';
+import {
+  clearedStepPrefixes,
+  clearRedoRounds,
+} from '../../../../src/change-requests/core/state/clearing-scope.js';
 import { clearFor } from '../../../../src/change-requests/core/state/index.js';
 import {
-  advanceRounds,
   runPlacement,
   seedRun,
 } from '../../../../src/change-requests/infrastructure/temporal/workflows/run-rounds.js';
@@ -172,13 +174,11 @@ function compact(told: readonly Told[]) {
   }));
 }
 
-// The workflow's `applyRedo` on the state: the redo's clear, and its request remembered by every
-// step it reset (`advanceRounds` with the request, as v9-workflow.ts does).
-function applyRedo(runtime: StateRuntime, requestId: string): void {
+function applyRedo(runtime: StateRuntime): void {
   const prior = runtime.state;
-  const cleared = clearFor(prior, { kind: 'redo', targetStepKey: 'cr/gate' }).state;
-  advanceRounds(prior, cleared, runtime.implStepId, { redoRequestId: requestId });
-  runtime.state = cleared;
+  const cleared = clearFor(prior, { kind: 'redo', targetStepKey: 'cr/gate' });
+  clearRedoRounds(cleared.state, clearedStepPrefixes(prior, cleared.effects.invalidatedStepKeys));
+  runtime.state = cleared.state;
 }
 
 describe('run and rounds in the workflow state (activity-data-model 2.1–2.3)', () => {
@@ -190,7 +190,7 @@ describe('run and rounds in the workflow state (activity-data-model 2.1–2.3)',
     expect(new StateRuntime(workflowInput({ run: 3 }), activities()).state.run).toBe(3);
   });
 
-  it('a send-back opens round 2; a redo after it opens round 3 at cycle 1, opened by the redo', async () => {
+  it('a send-back opens round 2; a redo starts at round 1 and can revise normally', async () => {
     const runtime = new StateRuntime(workflowInput(), activities());
     enterGate(runtime);
     expect(runtime.state.rounds).toEqual({ gate: 1 });
@@ -227,13 +227,12 @@ describe('run and rounds in the workflow state (activity-data-model 2.1–2.3)',
     ]);
     expect(runtime.state.rounds).toEqual({ gate: 2 });
 
-    applyRedo(runtime, 'redo-1');
-    // The redo resets the cycle, never the rounds.
+    applyRedo(runtime);
     expect(runtime.state.steps['cr/gate']?.cycle).toBe(0);
-    expect(runtime.state.rounds).toEqual({ gate: 2 });
+    expect(runtime.state.rounds).toEqual({});
     enterGate(runtime);
     expect(runtime.state.steps['cr/gate']?.cycle).toBe(1);
-    expect(runtime.state.rounds).toEqual({ gate: 3 });
+    expect(runtime.state.rounds).toEqual({ gate: 1 });
 
     const redone = await runGate(runtime, ['rejected', 'approved']);
     expect(compact(redone)).toEqual([
@@ -241,16 +240,16 @@ describe('run and rounds in the workflow state (activity-data-model 2.1–2.3)',
         activityType: 'reviewer',
         cycle: 1,
         run: 1,
-        round: 3,
+        round: 1,
         gateCycle: 1,
-        openedBy: 'redo',
-        redoRequestId: 'redo-1',
+        openedBy: 'first',
+        redoRequestId: undefined,
       },
       {
         activityType: 'producer',
         cycle: 2,
         run: 1,
-        round: 4,
+        round: 2,
         gateCycle: 2,
         openedBy: 'send_back',
         redoRequestId: undefined,
@@ -259,14 +258,34 @@ describe('run and rounds in the workflow state (activity-data-model 2.1–2.3)',
         activityType: 'reviewer',
         cycle: 2,
         run: 1,
-        round: 4,
+        round: 2,
         gateCycle: 2,
         openedBy: 'send_back',
         redoRequestId: undefined,
       },
     ]);
-    // A send-back spends the redo's request: the step's next reset is told afresh.
     expect(runtime.state.roundRedos).toBeUndefined();
+  });
+
+  it('clears a phase suffix without losing the earlier steps or another phase', () => {
+    const { state } = new StateRuntime(workflowInput(), activities());
+    state.rounds = {
+      implementation: 1,
+      'implementation/phase-1': 1,
+      'implementation/phase-1/design': 2,
+      'implementation/phase-2': 1,
+      'implementation/phase-2/plan': 1,
+      'implementation/phase-2/design': 4,
+      'implementation/phase-2/review': 4,
+      final: 1,
+    };
+    clearRedoRounds(state, ['phase-2--design', 'phase-2--review', 'final']);
+    expect(state.rounds).toEqual({
+      implementation: 1,
+      'implementation/phase-1': 1,
+      'implementation/phase-1/design': 2,
+      'implementation/phase-2/plan': 1,
+    });
   });
 
   it('a placement names the step, its round and its gate cycle', async () => {

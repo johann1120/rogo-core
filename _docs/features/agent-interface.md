@@ -295,7 +295,7 @@ approval.
 `retry_step` counts automatic repeats from durable records. An act alone files its redo under
 the execution id `retry_step:<failed record id>` (a redo's `executionId` in the CR store document, unique by the `redoFiled` rule). Two
 racing calls therefore file one redo, and the redo rows say which records were retried
-automatically. A person's redo or an approved one resets the count.
+automatically. The count uses redo requests for the step and phase in this run, not the discarded attempts. A person's redo or an approved one resets the count.
 
 ### Skipping one step vs a redo
 
@@ -964,7 +964,7 @@ workflow.
    id) and prepared (the branch back to before the step; at or before the phases, the phases
    superseded; inside a phase, that phase and every later one reset), the state cleared from that
    step on (`clearFor`'s `recover_restart`) and reserved as the next generation's seed, and a new
-   run started at that step with every step before it kept. A failed or cancelled change request
+   run started at that step with every step before it kept. Redo clears the replaced attempts, their documents and review rounds. The step starts at round 1. A failed or cancelled change request
    comes back active this way. A redo interrupted between its reservation and its run's start is
    finished by the next call.
 

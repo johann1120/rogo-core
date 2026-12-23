@@ -29,6 +29,7 @@ import type {
   CrViewStepIn,
 } from '@rogo/api-schemas';
 
+import { phaseStepId } from '../../deliverables/layout.js';
 import type { CrChange } from './changes.js';
 import type { RecordChange } from './changes-records.js';
 import { CrChangeRefusedError, type CrDocument } from './document.js';
@@ -104,12 +105,35 @@ function redoHeadKept(doc: CrDocument, change: Change<'redoHeadKept'>): CrDocume
 }
 
 function redoStamped(doc: CrDocument, change: Change<'redoStamped'>): CrDocument {
-  return withRedo(
+  const stamped = withRedo(
     doc,
     change,
     () => null,
     (redo) => ({ ...redo, ...definedOf(change.stamp) }),
   );
+  if (!change.clear) return stamped;
+  const prefixes = new Set(change.clear.prefixes);
+  const ids = new Set(change.clear.recordIds);
+  const keep = (row: { activityRecordId: string }) => !ids.has(row.activityRecordId);
+  const view = stamped.view;
+  const runs = view.runs?.map((run) => {
+    if (run.id !== view.currentRunId) return run;
+    const clearPhases = run.steps.some(
+      (step) => step.kind === 'child_workflow' && prefixes.has(step.stepKey),
+    );
+    const steps = run.steps.filter((step) => {
+      if (step.phaseNumber === null) return !prefixes.has(step.stepKey);
+      return !clearPhases && !prefixes.has(phaseStepId(step.phaseNumber, step.stepKey));
+    });
+    return { ...run, steps };
+  });
+  return withView(stamped, {
+    ...(runs && { runs }),
+    ...(view.comments && { comments: view.comments.filter((row) => keep(row)) }),
+    ...(view.stepIns && { stepIns: view.stepIns.filter((row) => keep(row)) }),
+    ...(view.asks && { asks: view.asks.filter((row) => keep(row)) }),
+    ...(view.disputes && { disputes: view.disputes.filter((row) => keep(row)) }),
+  });
 }
 
 // ── Step-ins ──

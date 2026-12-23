@@ -108,7 +108,6 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
         runs: () => Promise.resolve([]),
       },
       crChanges: { bump: () => Promise.resolve(1) },
-      documents: { capture: () => Promise.resolve() },
     };
   }
 

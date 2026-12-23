@@ -219,6 +219,15 @@ describe('the ops toolset', () => {
     resetAllPorts();
   });
 
+  it('refuses agent administration by an operations System', async () => {
+    expect(
+      codeOf(
+        await call('agent_update', { agentId: TEST_IDS.nullAgentId, patch: { isActive: false } }),
+      ),
+    ).toBe('FORBIDDEN');
+    expect(codeOf(await call('assignments_list', { scopeLevel: 'global' }))).toBe('FORBIDDEN');
+  });
+
   it('lists exactly the tools', async () => {
     const listed = await ops.listTools();
     expect(listed.tools.map((t) => t.name).toSorted((a, b) => a.localeCompare(b))).toEqual(

@@ -6,11 +6,15 @@ import {
   MAX_SUBSCRIPTION_FALLBACKS,
   type SubscriptionLink,
   subscriptionFallbacksSchema,
+  type UpdateAgentBody,
   updateAgentBodySchema,
 } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { type Router as ExpressRouter, Router } from 'express';
-import type { AgentProfileFields } from '../../../change-requests/core/domain/inputs.js';
+import type {
+  AgentProfileFields,
+  UpdateAgentInput,
+} from '../../../change-requests/core/domain/inputs.js';
 import { formatLevels } from '../../../models/core/domain/providers/kinds.js';
 import { modelRefOf } from '../../../models/core/domain/providers/provider.js';
 import {
@@ -560,59 +564,59 @@ agentsRouter.get('/:id', validate({ params: idParamSchema }), async (req, res) =
   res.json({ data: await agentWire(agent) });
 });
 
+export async function updateAgentSettings(id: string, patch: UpdateAgentBody) {
+  const existing = await getAgentService().findById(id);
+  if (!existing) throw notFound('Agent', id);
+  // Either half may change on a PUT; the pair is checked as it will be
+  // stored either way — against a freshly resolved profile when
+  // `configuration` is part of this request, or against the row's OWN
+  // current harness when only `type` is (flipping `model` to `human`
+  // without touching the profile pick must still be refused).
+  const body: UpdateAgentInput = {};
+  if (patch.description !== undefined) body.description = patch.description;
+  if (patch.isActive !== undefined) body.isActive = patch.isActive;
+  if (patch.type !== undefined) body.type = patch.type;
+  if (patch.effort !== undefined) body.effort = patch.effort;
+  if (patch.configuration === undefined) {
+    if (patch.type !== undefined) {
+      assertTypeAgreesWithHarness(patch.type, existing.harness);
+    }
+    // Effort alone may change without re-picking a profile — it is the row's
+    // own column, and the name recomputes from it on read. Checked against
+    // the row's CURRENT harness, which is the one that will run it.
+    if (patch.effort !== undefined) {
+      assertEffortSupported(existing.harness, patch.effort);
+      if (existing.modelEntryId != null) {
+        await assertEntryTakes(existing.harness, existing.modelEntryId, patch.effort);
+      }
+    }
+  } else {
+    const resolved = await resolveProfileFields(
+      patch.type ?? existing.type,
+      patch.configuration,
+      patch.effort,
+    );
+    Object.assign(body, resolved.fields, { configuration: resolved.configuration });
+  }
+  await assertNoTwin(id, {
+    type: body.type ?? existing.type,
+    harness: body.harness ?? existing.harness,
+    model: body.model ?? existing.model,
+    mode: body.mode ?? existing.mode,
+    effort: body.effort === undefined ? existing.effort : body.effort,
+    // Editing the chain renames the agent (Q9): the chain is part of its name.
+    subscriptionFallbacks: body.subscriptionFallbacks ?? existing.subscriptionFallbacks ?? [],
+  });
+  const updated = await getAgentService().update(id, body);
+  return agentWire(updated);
+}
+
 agentsRouter.put(
   '/:id',
   validate({ params: idParamSchema, body: updateAgentBodySchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const existing = await getAgentService().findById(id);
-    if (!existing) throw notFound('Agent', id);
-    // Either half may change on a PUT; the pair is checked as it will be
-    // stored either way — against a freshly resolved profile when
-    // `configuration` is part of this request, or against the row's OWN
-    // current harness when only `type` is (flipping `model` to `human`
-    // without touching the profile pick must still be refused).
-    let body = req.body;
-    if (req.body.configuration === undefined) {
-      if (req.body.type !== undefined) {
-        assertTypeAgreesWithHarness(req.body.type as string, existing.harness);
-      }
-      // Effort alone may change without re-picking a profile — it is the row's
-      // own column, and the name recomputes from it on read. Checked against
-      // the row's CURRENT harness, which is the one that will run it.
-      if (req.body.effort !== undefined) {
-        assertEffortSupported(existing.harness, (req.body.effort as Effort | null) ?? null);
-        if (existing.modelEntryId != null) {
-          await assertEntryTakes(
-            existing.harness,
-            existing.modelEntryId,
-            (req.body.effort as Effort | null) ?? null,
-          );
-        }
-      }
-    } else {
-      const resolved = await resolveProfileFields(
-        (req.body.type as string | undefined) ?? existing.type,
-        req.body.configuration,
-        req.body.effort as Effort | null | undefined,
-      );
-      body = { ...req.body, ...resolved.fields, configuration: resolved.configuration };
-    }
-    await assertNoTwin(id, {
-      type: (body.type as string | undefined) ?? existing.type,
-      harness: (body.harness as string | undefined) ?? existing.harness,
-      model: (body.model as string | null | undefined) ?? existing.model,
-      mode: (body.mode as string | null | undefined) ?? existing.mode,
-      effort:
-        body.effort === undefined ? existing.effort : ((body.effort as string | null) ?? null),
-      // Editing the chain renames the agent (Q9): the chain is part of its name.
-      subscriptionFallbacks:
-        (body.subscriptionFallbacks as readonly SubscriptionLink[] | undefined) ??
-        existing.subscriptionFallbacks ??
-        [],
-    });
-    const updated = await getAgentService().update(id, body);
-    res.json({ data: await agentWire(updated) });
+    res.json({ data: await updateAgentSettings(id, req.body) });
   },
 );
 

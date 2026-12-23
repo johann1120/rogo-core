@@ -164,6 +164,14 @@ describe('the pre-editor System and conversation baseline', () => {
     }).toEqual({
       http: {
         ...baseline.http,
+        'rogo-ops': [
+          ...(baseline.http['rogo-ops'] ?? []),
+          'agent_settings',
+          'agent_update',
+          'assignments_list',
+          'assignment_set',
+          'assignment_remove',
+        ].toSorted((a, b) => a.localeCompare(b)),
         'rogo-cr': [...(baseline.http['rogo-cr'] ?? []), 'cr_why'].toSorted((a, b) =>
           a.localeCompare(b),
         ),

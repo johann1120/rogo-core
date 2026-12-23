@@ -41,7 +41,12 @@ import {
   resolveEffectiveForScope,
 } from '../../../agent-execution/core/assignments/resolve-effective-for-scope.js';
 import { agentTurnCapsAtGlobal } from '../../../agent-execution/core/domain/agent-turn-cap.js';
+import { allExecutionProfiles } from '../../../agent-execution/core/domain/profile-catalog.js';
+import { getActivityAssignmentService } from '../../../agent-execution/core/ports/ActivityAssignmentService.port.js';
 import { getAgentService } from '../../../agent-execution/core/ports/AgentService.port.js';
+import { setActivityAssignment } from '../../../agent-execution/features/activity-assignments/activity-assignments.routes.js';
+import { updateAgentSettings } from '../../../agent-execution/features/agents/agents.routes.js';
+import { activityTypeDefinition } from '../../../change-requests/core/activities/activity-types.js';
 import { env } from '../../../env.js';
 import { searchModels } from '../../../models/core/domain/providers/discovery.js';
 import {
@@ -814,6 +819,17 @@ function deployment(
 
 // ── the toolset ──
 
+function operatorOnly<N extends OpsToolName>(
+  name: N,
+  run: (input: z.infer<(typeof OPS_TOOL_INPUTS)[N]>) => Promise<unknown>,
+): ReadRunner {
+  return async (caller, input) => {
+    if (caller.kind === 'system')
+      throw new HttpError(403, 'FORBIDDEN', `${name} requires a Rogo administrator.`);
+    return run(input);
+  };
+}
+
 type Runner = (system: OpsSystem, args: never) => Promise<unknown>;
 // A read every caller may make (its row is `callers: 'any'`).
 type ReadRunner = (caller: ToolCaller, args: never, viewer: Viewer) => Promise<unknown>;
@@ -835,6 +851,52 @@ const TOOLS: Record<
   provider_history: {
     description: "A provider's and its entries' last 50 changes, newest first.",
     run: providerHistory,
+  },
+  agent_settings: {
+    description:
+      'Read one agent and the execution profiles available for a change. Use agents_list for IDs and providers_list for model entries.',
+    run: operatorOnly('agent_settings', async ({ agentId }) => {
+      const agent = await getAgentService().findById(agentId);
+      if (!agent) throw notFound('agent');
+      return { agent, profiles: allExecutionProfiles() };
+    }),
+  },
+  agent_update: {
+    description:
+      'Edit one existing agent across its assignments. Read agent_settings first. Supply only changed fields. A configuration replaces the complete profile settings including fallback chains, parameters and budget. With a profile, omitted effort takes its default.',
+    run: operatorOnly('agent_update', ({ agentId, patch }) => updateAgentSettings(agentId, patch)),
+  },
+  assignments_list: {
+    description:
+      'Read exact assignment rows and their IDs alongside effective inherited choices for one scope. Omit scopeId for global.',
+    run: operatorOnly('assignments_list', async ({ scopeLevel, scopeId }) => {
+      const resolved = await resolveEffectiveForScope(scopeLevel, scopeId ?? null);
+      if (!resolved) throw notFound(scopeLevel);
+      const assignments = await getActivityAssignmentService().listByScopeRefs([
+        { scopeLevel, scopeId: scopeId ?? null },
+      ]);
+      return { assignments, effective: resolved.rows };
+    }),
+  },
+  assignment_set: {
+    description:
+      'Replace one activity assignment at a scope and assurance level. Read assignments_list first. Use null scopeId for global, null assuranceLevel for all levels. Supply the full ordered panelMemberIds or [] for a single agent. Null agentId explicitly skips the activity.',
+    run: operatorOnly('assignment_set', async (input) => {
+      if (!activityTypeDefinition(input.activityType)) throw notFound('activity');
+      if (input.agentId && !(await getAgentService().findById(input.agentId)))
+        throw notFound('agent');
+      if (!(await resolveEffectiveForScope(input.scopeLevel, input.scopeId)))
+        throw notFound(input.scopeLevel);
+      return setActivityAssignment(input);
+    }),
+  },
+  assignment_remove: {
+    description:
+      'Remove the exact assignment row named by assignments_list. This restores inheritance where available and may leave a global activity unassigned.',
+    run: operatorOnly('assignment_remove', async ({ assignmentId }) => {
+      await getActivityAssignmentService().delete(assignmentId);
+      return { assignmentId, removed: true };
+    }),
   },
   agents_list: {
     description:
@@ -933,6 +995,11 @@ export const OPS_TOOL_META: Record<OpsToolName, ToolMeta> = {
   providers_list: READ,
   provider_models: READ,
   provider_history: READ,
+  agent_settings: OPERATOR_READ,
+  agent_update: OPERATOR_ACT,
+  assignments_list: OPERATOR_READ,
+  assignment_set: OPERATOR_ACT,
+  assignment_remove: OPERATOR_ACT,
   agents_list: READ,
   assignments_global: READ,
   subscriptions_list: READ,

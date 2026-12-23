@@ -131,3 +131,64 @@ it('refuses the operator tools to a person without the operator role and in a co
     await refused(call('client_create', 'auth0|operator', { name: 'Soltech' }, conversation)),
   ).toBe('FORBIDDEN');
 });
+
+it('edits an existing profile and effort without resetting unrelated settings', async () => {
+  await app();
+  const op = 'auth0|operator';
+  const agentId = TEST_IDS.nullAgentId;
+  const profile = 'headless-codex-gpt-6-1-sol';
+  const settings = await call('agent_settings', op, { agentId });
+  expect(settings['profiles']).toContainEqual(expect.objectContaining({ id: profile }));
+  await call('agent_update', op, {
+    agentId,
+    patch: {
+      type: 'model',
+      configuration: { profile },
+      effort: 'high',
+      description: 'Primary',
+    },
+  });
+  await call('agent_update', op, { agentId, patch: { effort: 'medium' } });
+  expect(await call('agent_settings', op, { agentId })).toMatchObject({
+    agent: { id: agentId, effort: 'medium', description: 'Primary', harness: 'codex' },
+  });
+  expect(
+    await refused(
+      call('agent_update', op, { agentId, patch: { configuration: { profile: 'missing' } } }),
+    ),
+  ).toBe('BAD_REQUEST');
+});
+
+it('edits and removes one scoped assignment without replacing the inherited defaults', async () => {
+  await app();
+  const op = 'auth0|operator';
+  const scope = { scopeLevel: 'repository', scopeId: TEST_IDS.repositoryId };
+  const body = {
+    ...scope,
+    activityType: 'developer',
+    agentId: TEST_IDS.nullAgentId,
+    panelMemberIds: [],
+    assuranceLevel: 3,
+  };
+  const row = await call('assignment_set', op, body);
+  expect((await call('assignments_list', op, scope))['assignments']).toContainEqual(
+    expect.objectContaining(body),
+  );
+  await call('assignment_remove', op, { assignmentId: row['id'] });
+  expect((await call('assignments_list', op, scope))['assignments']).toEqual([]);
+  expect(await refused(call('assignment_set', op, { ...body, agentId: randomUUID() }))).toBe(
+    'NOT_FOUND',
+  );
+});
+
+it('keeps agent writes out of confined chats and checks administrator access', async () => {
+  await app();
+  const args = { agentId: TEST_IDS.nullAgentId, patch: { isActive: false } };
+  expect(await refused(call('agent_update', 'auth0|reader', args))).toBe('FORBIDDEN');
+  expect(await refused(call('agent_update', 'auth0|operator', args, conversation))).toBe(
+    'FORBIDDEN',
+  );
+  expect(
+    await refused(call('assignment_remove', 'auth0|reader', { assignmentId: randomUUID() })),
+  ).toBe('FORBIDDEN');
+});

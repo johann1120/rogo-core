@@ -67,6 +67,20 @@ const NOT_SUBJECTS: Record<string, string> = {
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
   'site_person_email.siteId':
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
+  'agent_settings.agentId': 'rogo.admin reads the global agent catalog',
+  'agent_update.agentId': 'rogo.admin edits global agents',
+  'agent_update.patch.configuration.modelEntryId':
+    'the agent editor validates the global model entry',
+  'agent_update.patch.configuration.fallbackEntryIds':
+    'ordered global model entries for rogo.admin',
+  'agent_update.patch.configuration.fallbackEntryIds[]':
+    'each fallback is checked by the agent editor',
+  'assignments_list.scopeId': 'rogo.admin reads assignments at any scope',
+  'assignment_set.scopeId': 'rogo.admin selects a scope verified by the assignment resolver',
+  'assignment_set.agentId': 'rogo.admin selects an existing global agent or an explicit skip',
+  'assignment_set.panelMemberIds': 'rogo.admin supplies the full ordered panel',
+  'assignment_set.panelMemberIds[]': 'the assignment editor checks each agent and the panel rules',
+  'assignment_remove.assignmentId': 'rogo.admin removes a single assignment across scopes',
   'site_person_email.personId':
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
   'ticket_board_connect.newWorkGroupId':

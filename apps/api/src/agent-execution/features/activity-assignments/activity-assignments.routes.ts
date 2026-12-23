@@ -188,19 +188,22 @@ activityAssignmentsRouter.post('/apply-global-defaults', async (_req, res) => {
   res.json({ data: { created, keptExisting: existing.length } });
 });
 
+export async function setActivityAssignment(body: UpsertActivityAssignmentBody) {
+  // A PUT replaces the row: absent or [] members means one agent, and
+  // clears any panel the row had.
+  const panelMemberIds = body.panelMemberIds ?? [];
+  await refuseEditorForHostedOnly(body.activityType, body.agentId);
+  await refuseBadPanel(body.activityType, body.agentId, panelMemberIds);
+  await refuseIndependenceBreak(body, panelMemberIds);
+  const row = await getActivityAssignmentService().upsert({ ...body, panelMemberIds });
+  return serialiseActivityAgent(row);
+}
+
 activityAssignmentsRouter.put(
   '/',
   validate({ body: upsertActivityAssignmentBodySchema }),
   async (req, res) => {
-    const body = req.body as UpsertActivityAssignmentBody;
-    // A PUT replaces the row: absent or [] members means one agent, and
-    // clears any panel the row had.
-    const panelMemberIds = body.panelMemberIds ?? [];
-    await refuseEditorForHostedOnly(body.activityType, body.agentId);
-    await refuseBadPanel(body.activityType, body.agentId, panelMemberIds);
-    await refuseIndependenceBreak(body, panelMemberIds);
-    const row = await getActivityAssignmentService().upsert({ ...body, panelMemberIds });
-    res.status(200).json({ data: serialiseActivityAgent(row) });
+    res.status(200).json({ data: await setActivityAssignment(req.body) });
   },
 );
 

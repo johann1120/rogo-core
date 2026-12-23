@@ -9,6 +9,11 @@
 // (`assignments_effective`, _plans/cr-retro/bots-as-general-tools.md 1.2).
 
 import { z } from 'zod';
+import {
+  effectiveAssignmentsQuerySchema,
+  upsertActivityAssignmentBodySchema,
+} from '../../agent-execution/activity-assignment.js';
+import { subscriptionFallbacksSchema, updateAgentBodySchema } from '../../agent-execution/agent.js';
 
 import { subscriptionSchema } from '../../models/subscription.js';
 import {
@@ -182,7 +187,33 @@ export type SitePersonEmailInput = z.infer<typeof sitePersonEmailInputSchema>;
 export const deploymentInputSchema = deploymentQuerySchema.omit({ webSha: true });
 
 // Every tool, by name: what the toolset serves, and what its spec lists.
+const agentPatch = updateAgentBodySchema
+  .extend({
+    configuration: z
+      .strictObject({
+        profile: z.string().min(1),
+        modelEntryId: z.uuid().nullable().optional(),
+        fallbackEntryIds: z.array(z.uuid()).optional(),
+        subscriptionFallbacks: subscriptionFallbacksSchema.optional(),
+        maxBudgetUsd: z.number().nullable().optional(),
+        parameters: z.record(z.string(), z.unknown()).optional(),
+      })
+      .optional(),
+  })
+  .strict()
+  .refine((patch) => Object.keys(patch).length > 0, 'Supply at least one agent setting.');
+
 export const OPS_TOOL_INPUTS = {
+  agent_settings: z.strictObject({ agentId: z.uuid() }),
+  agent_update: z.strictObject({ agentId: z.uuid(), patch: agentPatch }),
+  assignments_list: effectiveAssignmentsQuerySchema.strict(),
+  assignment_set: upsertActivityAssignmentBodySchema
+    .safeExtend({
+      panelMemberIds: z.array(z.uuid()),
+      source: z.literal('operator').optional(),
+    })
+    .strict(),
+  assignment_remove: z.strictObject({ assignmentId: z.uuid() }),
   providers_list: providersListInputSchema,
   provider_models: providerModelsInputSchema,
   provider_history: providerHistoryInputSchema,

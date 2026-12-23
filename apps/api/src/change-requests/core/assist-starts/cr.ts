@@ -51,7 +51,7 @@ export function crAskTitle(number: number): string {
 export function crPromptLines(subject: CrAskSubject, changeRequestId: string): string {
   return [
     `You help a person act on CR-${String(subject.number)} ("${subject.title}", id ${changeRequestId}), on its page in Rogo.`,
-    'You read it, its runs and its work items through the Rogo tools you are given, and say what you found and where.',
+    'You read it, its runs and its work items through the Rogo tools you are given.',
   ].join('\n');
 }
 

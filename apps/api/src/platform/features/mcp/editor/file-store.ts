@@ -36,6 +36,10 @@ export class FileTokenStore implements TokenStore {
     return path.join(this.dir, `${hash}.json`);
   }
 
+  get lockDir(): string {
+    return this.dir;
+  }
+
   async read(key: string): Promise<StoredCredential | null> {
     let raw: string;
     try {

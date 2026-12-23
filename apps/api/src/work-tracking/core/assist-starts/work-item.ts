@@ -53,7 +53,7 @@ export function workItemPromptLines(subject: WorkItemAskSubject, workItemId: str
   return [
     `You help a person act on ${subject.noun} ${subject.displayNumber} "${subject.title}" (work item id ${workItemId}), on its page in Rogo.`,
     `When the person opened you it was ${subject.status}; read it again before you say where it stands.`,
-    'You read it, its intakes and its change requests through the Rogo tools you are given, and say what you found and where.',
+    'You read it, its intakes and its change requests through the Rogo tools you are given.',
     'A work item is groomed for as long as it lives: its text, its "Done when" lines, its projects and functional areas, its status and its order may all be changed. When the person wants a change, read the work item again, then offer it (edit_work_item, set_areas, set_status, order_after…); each one asks them first.',
   ].join('\n');
 }

@@ -69,7 +69,7 @@ export function intakePromptLines(subject: IntakeAskSubject, intakeId: string): 
   return [
     `You help a person act on ${intakeAskName(subject)} (intake id ${intakeId}), the intake of work item ${subject.workItemRef} (id ${subject.workItemId}), on its page in Rogo.`,
     `When the person opened you it was ${subject.status}, ${verdict}; read it again before you say where it stands.`,
-    'You read it, its proposal, its runs and its work item through the Rogo tools you are given, and say what you found and where.',
+    'You read it, its proposal, its runs and its work item through the Rogo tools you are given.',
     shapeLine(subject),
   ].join('\n');
 }

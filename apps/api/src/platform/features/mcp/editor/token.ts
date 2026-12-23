@@ -78,17 +78,26 @@ export function lockPathOf(lockDir: string, key: string): string {
   return path.join(lockDir, `rogo-mcp-${hash}.lock`);
 }
 
-export const DEFAULT_LOCK_DIR = path.join(tmpdir(), 'rogo-mcp-locks');
+const DEFAULT_LOCK_DIR = path.join(tmpdir(), 'rogo-mcp-locks');
 
 // Runs `work` holding the key's lock file: created exclusively, removed after. A lock left by a
 // process that died is taken over once it is stale.
-export async function withCredentialLock<T>(
+function locked<T>(
+  store: TokenStore,
+  key: string,
+  work: () => Promise<T>,
+  fallback = DEFAULT_LOCK_DIR,
+) {
+  return withCredentialLock(store.lockDir ?? fallback, key, work);
+}
+
+async function withCredentialLock<T>(
   lockDir: string,
   key: string,
   work: () => Promise<T>,
 ): Promise<T> {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- the bridge's own lock folder.
-  await mkdir(lockDir, { recursive: true });
+  await mkdir(lockDir, { recursive: true, mode: 0o700 });
   const lockPath = lockPathOf(lockDir, key);
   for (;;) {
     try {
@@ -167,10 +176,12 @@ export async function deviceLogin(options: DeviceLoginOptions): Promise<void> {
       if (refreshToken === '') {
         throw new LoginError('Auth0 answered without a refresh token (offline_access refused).');
       }
-      await store.write(key, {
-        refreshToken,
-        savedAt: (options.now?.() ?? new Date()).toISOString(),
-      });
+      await locked(store, key, () =>
+        store.write(key, {
+          refreshToken,
+          savedAt: (options.now?.() ?? new Date()).toISOString(),
+        }),
+      );
       tell('Signed in.');
       return;
     }
@@ -200,8 +211,11 @@ export async function logout(options: {
   store: TokenStore;
   fetch?: Fetch;
 }): Promise<boolean> {
-  const held = await options.store.read(options.key);
-  const removed = await options.store.remove(options.key);
+  const { store, key } = options;
+  const { held, removed } = await locked(store, key, async () => ({
+    held: await store.read(key),
+    removed: await store.remove(key),
+  }));
   if (held !== null && options.auth.clientId !== '') {
     const revoked = postForm(options.fetch ?? fetch, `${issuerOf(options.auth)}/oauth/revoke`, {
       client_id: options.auth.clientId,
@@ -228,6 +242,7 @@ export interface AccessTokenOptions {
 // about to expire (or when the api refused it: `invalidate`).
 export class AccessTokens {
   private current: { token: string; expiresAt: number } | null = null;
+  private lastSavedAt: string | undefined;
   private refreshing: Promise<string> | null = null;
 
   constructor(private readonly options: AccessTokenOptions) {}
@@ -251,38 +266,51 @@ export class AccessTokens {
     this.current = null;
   }
 
+  async credentialChanged(): Promise<boolean> {
+    const stored = await this.options.store.read(this.options.key);
+    return stored !== null && stored.savedAt !== this.lastSavedAt;
+  }
+
   private async refresh(): Promise<string> {
     const { auth, key, store } = this.options;
-    const lockDir = this.options.lockDir ?? DEFAULT_LOCK_DIR;
-    return withCredentialLock(lockDir, key, async () => {
-      // Re-read under the lock: another process may have rotated the token since.
-      const stored: StoredCredential | null = await store.read(key);
-      if (stored === null) throw new UnauthenticatedError();
-      const answer = await postForm(this.options.fetch ?? fetch, `${issuerOf(auth)}/oauth/token`, {
-        grant_type: 'refresh_token',
-        client_id: auth.clientId,
-        refresh_token: stored.refreshToken,
-      });
-      if (answer.status !== 200) {
-        const error = text(answer.body['error']);
-        if (error === 'invalid_grant' || answer.status === 401 || answer.status === 403) {
-          throw new UnauthenticatedError(
-            `The sign-in is no longer valid (${error || String(answer.status)}).`,
-          );
+    return locked(
+      store,
+      key,
+      async () => {
+        // Re-read under the lock: another process may have rotated the token since.
+        const stored: StoredCredential | null = await store.read(key);
+        this.lastSavedAt = stored?.savedAt;
+        if (stored === null) throw new UnauthenticatedError();
+        const answer = await postForm(
+          this.options.fetch ?? fetch,
+          `${issuerOf(auth)}/oauth/token`,
+          {
+            grant_type: 'refresh_token',
+            client_id: auth.clientId,
+            refresh_token: stored.refreshToken,
+          },
+        );
+        if (answer.status !== 200) {
+          const error = text(answer.body['error']);
+          if (error === 'invalid_grant' || answer.status === 401 || answer.status === 403) {
+            throw new UnauthenticatedError(
+              `The sign-in is no longer valid (${error || String(answer.status)}).`,
+            );
+          }
+          throw new Error(`Auth0 refused the refresh: ${String(answer.status)} ${error}`.trim());
         }
-        throw new Error(`Auth0 refused the refresh: ${String(answer.status)} ${error}`.trim());
-      }
-      const token = text(answer.body['access_token']);
-      const rotated = text(answer.body['refresh_token']);
-      if (rotated !== '' && rotated !== stored.refreshToken) {
-        await store.write(key, {
-          refreshToken: rotated,
-          savedAt: new Date(this.now()).toISOString(),
-        });
-      }
-      const expiresIn = Number(answer.body['expires_in'] ?? 0) * 1000;
-      this.current = { token, expiresAt: this.now() + expiresIn };
-      return token;
-    });
+        const token = text(answer.body['access_token']);
+        const rotated = text(answer.body['refresh_token']);
+        if (rotated !== '' && rotated !== stored.refreshToken) {
+          const savedAt = new Date(this.now()).toISOString();
+          await store.write(key, { refreshToken: rotated, savedAt });
+          this.lastSavedAt = savedAt;
+        }
+        const expiresIn = Number(answer.body['expires_in'] ?? 0) * 1000;
+        this.current = { token, expiresAt: this.now() + expiresIn };
+        return token;
+      },
+      this.options.lockDir,
+    );
   }
 }

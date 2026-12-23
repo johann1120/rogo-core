@@ -163,40 +163,87 @@ function answerOf(tool: string, result: CallToolResult): unknown {
 export async function startBridge(options: BridgeOptions): Promise<Bridge> {
   const { profile } = options;
   const own = options.tools ?? [];
-  const mcp = new Client({ name: `rogo-mcp-${profile.env}`, version: '1.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL(EDITOR_PATH, profile.apiUrl), {
-    fetch: authedFetch(options),
-  });
-  let apiTools: Tool[] = [];
-  let startError: string | null = null;
-  let connected = false;
-  try {
-    // The SDK's own transport against its own `Transport` type does not pass
-    // `exactOptionalPropertyTypes`; the cast is on the SDK, not on our shapes.
-    await mcp.connect(transport as unknown as Parameters<Client['connect']>[0]);
-    connected = true;
-    const listed = await mcp.listTools();
-    apiTools = listed.tools;
-  } catch (error) {
-    startError = isUnauthorized(error)
-      ? loginLine(profile.env, options.client)
-      : `The api at ${profile.apiUrl} could not be reached: ${errorMessage(error)}`;
-    options.warn?.(startError);
-  }
-  const offered = new Set(apiTools.map((tool) => tool.name));
   const ownNames = new Set(own.map((tool) => tool.name));
-  const forwarded = apiTools.filter((tool) => !ownNames.has(tool.name));
+  const offered = new Set<string>();
+  let forwarded: Tool[] = [];
+  let startError: string | null = null;
+  let active: Client | null = null;
+  let connecting: Promise<void> | undefined;
+  let retry: NodeJS.Timeout | undefined;
+  let closed = false;
+  const mcpServer = new McpServer({ name: `rogo-${profile.env}`, version: '1.0.0' });
+  const { server } = mcpServer;
+  server.registerCapabilities({ tools: { listChanged: true } });
+
+  function report(error: unknown): void {
+    options.warn?.(errorMessage(error));
+  }
+
+  function waitForLogin(): void {
+    if (closed || active) return;
+    retry = setTimeout(() => {
+      void recover().catch(report).finally(waitForLogin);
+    }, 1000);
+    retry.unref();
+  }
+
+  async function connect(): Promise<void> {
+    const mcp = new Client({ name: `rogo-mcp-${profile.env}`, version: '1.0.0' });
+    const transport = new StreamableHTTPClientTransport(new URL(EDITOR_PATH, profile.apiUrl), {
+      fetch: authedFetch(options),
+    });
+    try {
+      // The SDK's own transport against its own `Transport` type does not pass
+      // `exactOptionalPropertyTypes`; the cast is on the SDK, not on our shapes.
+      await mcp.connect(transport as unknown as Parameters<Client['connect']>[0]);
+      const listed = await mcp.listTools();
+      for (const tool of listed.tools) offered.add(tool.name);
+      forwarded = listed.tools.filter((tool) => !ownNames.has(tool.name));
+      active = mcp;
+      startError = null;
+      clearTimeout(retry);
+      if (retry && !closed && server.transport) {
+        void server.sendToolListChanged().catch(report);
+      }
+      retry = undefined;
+    } catch (error) {
+      await mcp.close();
+      startError = isUnauthorized(error)
+        ? loginLine(profile.env, options.client)
+        : `The api at ${profile.apiUrl} could not be reached: ${errorMessage(error)}`;
+      options.warn?.(startError);
+      if (isUnauthorized(error) && options.tokens && !retry && !closed) {
+        options.tokens.invalidate();
+        waitForLogin();
+      }
+    }
+  }
+
+  async function ensureConnected(): Promise<void> {
+    if (active !== null || closed) return;
+    connecting ??= connect().finally(() => {
+      connecting = undefined;
+    });
+    await connecting;
+  }
+
+  async function recover(): Promise<void> {
+    if (closed || active || connecting || !(await options.tokens?.credentialChanged())) return;
+    await ensureConnected();
+  }
+
+  await ensureConnected();
 
   // A call to the api: refused as `UNAUTHENTICATED` with the login line when the sign-in is gone.
   async function forward(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
-    if (!connected) {
+    if (!active) {
       throw new BridgeToolError(
         'UNAVAILABLE',
         startError ?? `The api at ${profile.apiUrl} is not connected`,
       );
     }
     try {
-      return (await mcp.callTool({ name, arguments: args })) as CallToolResult;
+      return (await active.callTool({ name, arguments: args })) as CallToolResult;
     } catch (error) {
       if (isUnauthorized(error))
         throw new BridgeToolError('UNAUTHENTICATED', loginLine(profile.env, options.client));
@@ -210,7 +257,8 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
   const upstream: Upstream = {
     offered,
     call: async (tool, args) => {
-      if (connected && !offered.has(tool)) {
+      await ensureConnected();
+      if (active && !offered.has(tool)) {
         throw new BridgeToolError('NOT_OFFERED', `The api does not offer ${tool} to you`);
       }
       return answerOf(tool, await forward(tool, args));
@@ -219,19 +267,19 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
 
   // The high-level server registers no tool of its own here: the bridge serves the api's tools with
   // the api's own JSON schemas, so it answers `tools/list` and `tools/call` on the protocol server.
-  const mcpServer = new McpServer({ name: `rogo-${profile.env}`, version: '1.0.0' });
-  const { server } = mcpServer;
-  server.registerCapabilities({ tools: {} });
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: [
-      ...forwarded,
-      ...own.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-      })),
-    ],
-  }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    await ensureConnected();
+    return {
+      tools: [
+        ...forwarded,
+        ...own.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+        })),
+      ],
+    };
+  });
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name } = request.params;
     const args = request.params.arguments ?? {};
@@ -240,7 +288,8 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
       if (mine !== undefined) {
         return { content: [{ type: 'text', text: await mine.run(args, upstream) }] };
       }
-      if (connected && !offered.has(name)) return errorResult('NOT_FOUND', `No tool ${name}`);
+      await ensureConnected();
+      if (active && !offered.has(name)) return errorResult('NOT_FOUND', `No tool ${name}`);
       return await forward(name, args);
     } catch (error) {
       if (error instanceof BridgeToolError) return errorResult(error.code, error.message);
@@ -251,12 +300,19 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
   return {
     server,
     upstream,
-    apiTools: forwarded,
+    get apiTools() {
+      return forwarded;
+    },
     tools: own,
-    startError,
+    get startError() {
+      return startError;
+    },
     close: async () => {
+      closed = true;
+      clearTimeout(retry);
+      await connecting;
       await mcpServer.close();
-      await mcp.close();
+      await active?.close();
     },
   };
 }

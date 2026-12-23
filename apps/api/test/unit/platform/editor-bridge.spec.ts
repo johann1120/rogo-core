@@ -18,11 +18,12 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 // eslint-disable-next-line n/no-missing-import
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { askOf, parseCli, UsageError } from '../../../src/platform/features/mcp/editor/args.js';
 import { type Bridge, startBridge } from '../../../src/platform/features/mcp/editor/bridge.js';
+import { FileTokenStore } from '../../../src/platform/features/mcp/editor/file-store.js';
 import {
   type DeviceAuth,
   EDITOR_ENVS,
@@ -303,6 +304,69 @@ describe('the editor bridge', () => {
         message: 'I need you to: `rogo-mcp login --env prod --client codex`',
       },
     });
+  });
+
+  it('restores the tool list and calls after login without restarting the bridge', async () => {
+    const api = startApi(auth0);
+    const profile = deviceProfile(api.url, auth0);
+    const store = new FileTokenStore(lockDir);
+    const bridge = await bridgeOf(
+      profile,
+      new AccessTokens({ auth: profile.auth, key: api.url, store }),
+    );
+    const harness = await connectTo(bridge);
+    expect((await harness.listTools()).tools).toEqual([]);
+    const changed = vi.spyOn(bridge.server, 'sendToolListChanged');
+    await signIn(auth0, profile.auth, store, api.url);
+    await vi.waitFor(
+      () => {
+        expect(changed).toHaveBeenCalled();
+      },
+      { timeout: 3500 },
+    );
+    expect(bridge.startError).toBeNull();
+    expect((await harness.listTools()).tools.map((t) => t.name)).toContain('whoami');
+    expect(await bridge.upstream.call('whoami', {})).toEqual({ sub: SUB });
+    expect(refreshCalls(auth0)).toBe(1);
+  });
+
+  it('reconnects concurrent calls once immediately after login', async () => {
+    const api = startApi(auth0);
+    const profile = deviceProfile(api.url, auth0);
+    const store = new InMemoryTokenStore();
+    const bridge = await bridgeOf(
+      profile,
+      new AccessTokens({ auth: profile.auth, key: api.url, store, lockDir }),
+    );
+    const harness = await connectTo(bridge);
+    await signIn(auth0, profile.auth, store, api.url);
+    const [who, listed] = await Promise.all([
+      harness.callTool({ name: 'whoami' }),
+      harness.listTools(),
+    ]);
+    expect(json(who as ToolResult)).toEqual({ sub: SUB });
+    expect(listed.tools.map((t) => t.name)).toContain('whoami');
+    expect(refreshCalls(auth0)).toBe(1);
+  });
+
+  it('serializes file-backed rotation across different temporary directories', async () => {
+    const key = 'http://api.test';
+    const auth = deviceProfile(key, auth0).auth;
+    const dir = path.join(lockDir, 'credentials');
+    const store = new FileTokenStore(dir);
+    await signIn(auth0, auth, store, key);
+    const clients = ['first', 'second'].map(
+      (name) =>
+        new AccessTokens({
+          auth,
+          key,
+          store: new FileTokenStore(dir),
+          lockDir: path.join(lockDir, name),
+        }),
+    );
+    await Promise.all(clients.map((client) => client.get()));
+    expect(refreshCalls(auth0)).toBe(2);
+    expect(auth0.refreshTokenLive((await store.read(key))?.refreshToken ?? '')).toBe(true);
   });
 
   it('two clients refreshing one credential take turns: the second re-reads the rotated token', async () => {

@@ -169,6 +169,8 @@ describe('Ask session params before the access switch (confined baseline)', () =
           });
           const view = await service.open(start, 'auth0|ada');
           const { params } = host.lastOpen(view.sessionKey);
+          expect(params.systemPromptAppend).toContain('at most five short lines or bullets');
+          expect(params.systemPromptAppend).toContain('underlying cause, not a status report');
           if (mode === 'full') {
             expect(params).toMatchObject({
               cwd: '/data/assist/conv-baseline',

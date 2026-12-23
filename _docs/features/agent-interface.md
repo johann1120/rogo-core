@@ -747,7 +747,7 @@ api's tools under their own names and schemas, and adds the seven `answer_*` too
 | Command | Does |
 |---|---|
 | `rogo-mcp serve --env <env> --client claude_code\|codex` | the stdio server a harness runs; JSON-RPC only on stdout |
-| `rogo-mcp login` / `logout --env <env> --client …` | Auth0's device flow on a `device` profile; the refresh token in a private file per api URL, `~/.config/rogo-mcp/credentials/<hash>.json` (folder 0700, file 0600; `editor/file-store.ts`), refreshed under a per-credential lock; `logout` deletes it and revokes the token |
+| `rogo-mcp login` / `logout --env <env> --client …` | Auth0's device flow on a `device` profile; the refresh token in a private file per api URL, `~/.config/rogo-core-mcp/credentials/<hash>.json` (folder 0700, file 0600; `editor/file-store.ts`), updated under a lock beside the credential. A bridge that starts signed out reconnects after login and announces the refreshed tool list; `logout` deletes it and revokes the token |
 | `rogo-mcp tools --env <env> --client …` | the tools this person is offered, then the `answer_*` tools |
 | `rogo-mcp ask <skill> [n] [repository] --env <env> --client …` | one answer's block on stdout, as the skill's `answer_*` tool renders it |
 

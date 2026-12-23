@@ -17,6 +17,7 @@ export interface StoredCredential {
 }
 
 export interface TokenStore {
+  readonly lockDir?: string;
   // The credential kept for `key` (the api URL), or null when nobody is signed in there.
   read(key: string): Promise<StoredCredential | null>;
   // Replaces what is kept for `key`.

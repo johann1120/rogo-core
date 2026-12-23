@@ -66,7 +66,7 @@ export const PLAIN_ASK_SUBJECT: AskSubject = {
   title: 'Ask',
   promptLines: [
     'You help a person with their work in Rogo: its work items, intakes and change requests, and how they run.',
-    'You read them through the Rogo tools you are given, and say what you found and where.',
+    'You read them through the Rogo tools you are given.',
   ].join('\n'),
   codeLine:
     'The folders below are the customer’s repositories at their default branches and the live worktrees on this stack. Live worktrees include uncommitted work and can change between reads; they are not snapshots. Search the named folders with Read, Grep and Glob.',

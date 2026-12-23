@@ -144,6 +144,12 @@ export function askSystemPromptOf(
     subject.promptLines,
     policy.actLine,
     ...(policy.voiceLines ?? []),
+    'Answer only the question asked. Lead with the answer in everyday words. Default to one sentence; use at most five short lines or bullets, one sentence each, unless asked for detail or another format. Skip preambles, recaps and unrelated next steps.',
+    ...(access === 'site'
+      ? []
+      : [
+          'When diagnosing a change request, give the underlying cause, not a status report. Describe what went wrong for the person, with at most one example. Include only what explains the failure, how Rogo handled it and one fix. If the cause is unknown, say what is missing. Leave out jargon, IDs, paths, quotes and investigation history unless requested.',
+        ]),
     ASKED_LINE,
     ...(readsSavedResults ? [SAVED_LINE] : []),
     ...(readsCode && subject.codeLine !== undefined ? [subject.codeLine] : []),

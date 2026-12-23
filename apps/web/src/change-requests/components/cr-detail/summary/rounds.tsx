@@ -390,6 +390,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ['local_verification', 'Local verification'],
   ['cr_reviewer', 'Final review'],
   ['detailed_design', 'Detailed design'],
+  ['test_determination', 'Test determination'],
   ['solution_architect', 'Design'],
   ['release_planner', 'Planner'],
 ]);

@@ -13,7 +13,7 @@
 // Which activities are a level's doer is read off the registered contracts (a doer-side review
 // protocol), never named here.
 
-import type { CrViewPlanAmendment, UpstreamRef } from '@rogo/api-schemas';
+import type { CrViewPlanAmendment, StepSourceRef, UpstreamRef } from '@rogo/api-schemas';
 import { readDoerDelivery } from '../doer-reviewer/delivery.js';
 import type { ActivityRecordRow } from '../domain/activity-record.js';
 import type { CompletionExecutionFacts } from '../domain/completion-input.js';
@@ -25,6 +25,7 @@ import { listStructuredContracts } from '../structured-contract/registry.js';
 import { aggregatedLevelOf, aggregateUpstreamOf } from './aggregate-review.js';
 import {
   legacyUpstreamOf,
+  stepSourceDeliveryOf,
   UpstreamRefusedError,
   upstreamDeliveryOf,
 } from './exact-design-delivery.js';
@@ -34,6 +35,7 @@ export interface RunUpstreamInput extends CompletionExecutionFacts {
   readonly upstream?: readonly UpstreamRef[] | undefined;
   readonly reviewed?: UpstreamRef | undefined;
   readonly reviewedDeliveries?: readonly CorrectionDelivery[] | undefined;
+  readonly stepSources?: readonly StepSourceRef[] | undefined;
 }
 
 /** The records the reads are checked against: the change request's current run, its definition. */
@@ -64,7 +66,8 @@ export function toldUpstream(input: RunUpstreamInput): boolean {
     input.reviewed !== undefined ||
     input.phaseDeliveries !== undefined ||
     input.aggregateLevel !== undefined ||
-    input.reviewedDeliveries !== undefined
+    input.reviewedDeliveries !== undefined ||
+    input.stepSources !== undefined
   );
 }
 
@@ -116,7 +119,8 @@ function hasExactInput(input: RunUpstreamInput): boolean {
     input.upstream !== undefined ||
     input.reviewed !== undefined ||
     input.phaseDeliveries !== undefined ||
-    input.aggregateLevel !== undefined
+    input.aggregateLevel !== undefined ||
+    input.stepSources !== undefined
   );
 }
 
@@ -152,10 +156,12 @@ function currentUpstreamOf(input: RunUpstreamInput, records: RunUpstreamRecords)
       output: record.outputData ?? {},
     });
   }
+  const stepSources = readStepSources(input.stepSources ?? [], deliveries, records);
   return {
     reads: {
-      levelDoers: levelDoerTypes(),
+      levelDoers: new Set([...levelDoerTypes(), ...stepSources]),
       deliveries,
+      ...(input.stepSources !== undefined && { stepSources }),
       ...(aggregate !== null && { aggregate }),
       ...(acceptedPhases !== undefined && { acceptedPhases }),
       ...(deliveriesById !== undefined && { deliveriesById }),
@@ -163,6 +169,30 @@ function currentUpstreamOf(input: RunUpstreamInput, records: RunUpstreamRecords)
     },
     recorded: [...(input.upstream ?? [])],
   };
+}
+
+function readStepSources(
+  sources: readonly StepSourceRef[],
+  deliveries: Map<string, UpstreamDelivery>,
+  records: RunUpstreamRecords,
+): Set<string> {
+  const named = new Set<string>();
+  for (const source of sources) {
+    if (named.has(source.activityType) || deliveries.has(source.activityType))
+      throw new UpstreamRefusedError(`upstream names two ${source.activityType} deliveries`);
+    named.add(source.activityType);
+    const { recordId } = source;
+    if (recordId === null && source.skipped === true) continue;
+    if (recordId === null)
+      throw new UpstreamRefusedError(`${source.activityType} step source has no accepted delivery`);
+    const record = stepSourceDeliveryOf(
+      { ...source, recordId },
+      records.records,
+      records.changeRequestId,
+    );
+    deliveries.set(source.activityType, { recordId: record.id, output: record.outputData ?? {} });
+  }
+  return named;
 }
 
 function selectedAggregate(

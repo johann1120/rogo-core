@@ -73,9 +73,10 @@ describe('findRedoStepIndex', () => {
 
   // Stage 4, 9a "Redo the implementation": a target of its own, the phases
   // step's index; the signal is unchanged.
-  // mvp-rework 07 (design split): the phases step moved from 7 to 9; 08 (planner): to 8.
+  // mvp-rework 07 (design split): the phases step moved from 7 to 9; 08 (planner): to 8;
+  // test-determination 3.3: back to 9.
   it('resolves `implementation` to the phases step', () => {
-    expect(findRedoStepIndex(buildDefaultDefinition('cr').steps, 'implementation')).toBe(8);
+    expect(findRedoStepIndex(buildDefaultDefinition('cr').steps, 'implementation')).toBe(9);
     expect(findRedoStepIndex(STEPS, 'implementation')).toBeNull();
   });
 });

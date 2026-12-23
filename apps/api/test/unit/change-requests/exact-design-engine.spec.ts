@@ -239,7 +239,7 @@ describe('exact correction merge outside a cycling gate', () => {
     };
     world.store.activityRecords.set(BASE, { ...accepted, outputData: output });
     const reference = { ...correction().base, ledgerDigest: ledger.digest };
-    const reviewStep = 'default-cr-7--plan_review_l2/cycle-1';
+    const reviewStep = 'default-cr-8--plan_review_l2/cycle-1';
     world.store.activityRecords.set('plan-review', {
       ...own,
       id: 'plan-review',

@@ -54,6 +54,7 @@ import {
   runActivity,
   runGateCycle,
   stepFailureOf,
+  TEST_DETERMINATION_PANEL_PATCH,
   VERIFICATION_REFRESH_PATCH,
   workflowPanelDeps,
 } from './shared-steps.js';
@@ -75,6 +76,7 @@ import {
   COMPLETION_INPUTS_PATCH,
   completionUpstreamOf,
   DOER_REVIEWER_UPSTREAM_PATCH,
+  stepSourcesOf,
   upstreamOf,
 } from './upstream.js';
 import { retireV8Patches, v9Patch } from './v9-patches.js';
@@ -385,15 +387,17 @@ async function prepareExecutionInput(
     activityType: call.activityType,
     lastRevise: (gateKey) => runtime.gateRecordsOf(gateKey).reviseRecordIds.at(-1),
   };
+  const sources = stepSourcesOf(query);
+  const sourced = sources === undefined ? prepared : { ...prepared, stepSources: sources };
   const completion = completionUpstreamOf(query);
   if (completion !== undefined && wf.patched(COMPLETION_INPUTS_PATCH))
-    return { ...prepared, ...completion, completionGeneration: runtime.state.generation };
+    return { ...sourced, ...completion, completionGeneration: runtime.state.generation };
   const handed = upstreamOf(query);
   if (handed !== undefined && wf.patched(DOER_REVIEWER_UPSTREAM_PATCH))
-    return { ...prepared, ...handed };
-  if (intent?.kind !== 'reviewer' || gateRow?.kind !== 'gate_cycle') return prepared;
+    return { ...sourced, ...handed };
+  if (intent?.kind !== 'reviewer' || gateRow?.kind !== 'gate_cycle') return sourced;
   const reviewed = await reviewedDesignDeliveries(runtime, system, gateRow, intent.physicalCycle);
-  return reviewed === undefined ? prepared : { ...prepared, reviewedDeliveries: reviewed };
+  return reviewed === undefined ? sourced : { ...sourced, reviewedDeliveries: reviewed };
 }
 
 // The budget-continuation owner of a call whose doer continues over a budget ceiling — read off the
@@ -797,10 +801,21 @@ async function executePlain(
     context.toldParameters = {
       integration: deps.runtime.integrationDecision() ?? { kind: 'none' },
     };
-  const result = await runActivity(context, row, deps.execute, deps.human, v9Patch, deps.panels);
+  const result = await runActivity(
+    context,
+    row,
+    deps.execute,
+    deps.human,
+    plainStepPatch,
+    deps.panels,
+  );
   if (result.status === 'failed' && lease) await stopFailedPreview(deps);
   return result;
 }
+function plainStepPatch(id: string): boolean {
+  return id === TEST_DETERMINATION_PANEL_PATCH ? wf.patched(id) : v9Patch(id);
+}
+
 async function stopFailedPreview(deps: RunDeps): Promise<void> {
   try {
     await deps.system.stopFailedPreviewFn({

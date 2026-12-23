@@ -102,7 +102,7 @@ const ASK_STEP_KEYS = [
   'default-cr-2--solution_architect/cycle-1',
   'default-cr-3--solution_architect/cycle-2',
   'default-cr-4--detailed_design/cycle-1',
-  'default-cr-6--release_planner/cycle-1',
+  'default-cr-7--release_planner/cycle-1',
 ];
 
 // JSON as a part keeps it: dates as ISO strings.

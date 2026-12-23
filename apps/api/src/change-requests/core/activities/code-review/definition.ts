@@ -29,6 +29,7 @@ const CONTEXT: ActivityTypeDefinition['contextRequirements'] = [
   // stage never ran has no list from it. Off the frozen row's upstream, by the `upstream` ids where
   // the run was told them.
   { kind: 'prior_output', of: 'upstream', required: false },
+  { kind: 'prior_output', activity_type: 'test_determination', required: false },
 ];
 
 // The doers' records read in the prompt as their answers only: the code under review is the
@@ -94,6 +95,7 @@ function codeReviewer(type: string, displayName: string): ActivityTypeDefinition
     ],
     contextRequirements: CONTEXT,
     priorOutputPromptBySide: PRIOR_OUTPUT_PROMPT,
+    priorOutputPrompt: { test_determination: { payload: ['cases'], hoisted: [] } },
     concerns: CONCERNS,
   };
 }

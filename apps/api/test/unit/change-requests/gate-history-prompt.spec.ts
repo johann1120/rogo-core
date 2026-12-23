@@ -291,16 +291,16 @@ describe('gate history in the prompt', () => {
     });
     await trail([
       [
-        'default-cr-6--release_planner/cycle-1/result.json',
+        'default-cr-7--release_planner/cycle-1/result.json',
         JSON.stringify(nullReleasePlanPayload('minimal')),
       ],
-      ['default-cr-7--plan_review_l1/cycle-1/result.json', review],
+      ['default-cr-8--plan_review_l1/cycle-1/result.json', review],
     ]);
     const comments = ['[cycle 1][plan_review_l1] [must_fix] P1 — P1 cannot be verified alone.'];
     const sections = await run({
       activityType: 'release_planner',
       activityRole: 'planner',
-      stepKey: 'default-cr-7--release_planner/cycle-2',
+      stepKey: 'default-cr-8--release_planner/cycle-2',
       phaseId: null,
       reviewComments: comments,
     });

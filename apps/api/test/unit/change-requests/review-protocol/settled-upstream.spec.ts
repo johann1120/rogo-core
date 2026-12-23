@@ -60,7 +60,7 @@ const DOCUMENT =
   '_rogo/change-requests/CR-14-cost-baseline-and-api-equivalent-rates-for-subscription-requests/design/detailed-design.md';
 const CODE = 'apps/api/src/models/features/providers/providers.routes.ts';
 const READ = 'apps/api/src/agents/pricing/request-pricer.ts';
-const PLAN_REVIEW = 'default-cr-7--plan_review_l1/cycle-1';
+const PLAN_REVIEW = 'default-cr-8--plan_review_l1/cycle-1';
 
 // `check.side-effects#1` answered on the detail's claim k1 (a claim-backed must), `#2` on the
 // detail's own `#Side effects` part (structural), the actor rule on code (structural), the

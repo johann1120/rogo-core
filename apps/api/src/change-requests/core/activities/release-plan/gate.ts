@@ -48,6 +48,7 @@ import {
   gateReasonOf,
 } from '../../structured-contract/gate-findings.js';
 import type { ReviewCondition } from '../../structured-contract/index.js';
+import type { DecisionSpecEdit } from '../test-determination/decision.js';
 import type { BeyondCodeEntry, BeyondCodeSource } from './beyond-code.js';
 import { beyondCodeSourceName, capitalised } from './beyond-code.js';
 import type { PlanLocatorFinding } from './checks/locator-resolve.js';
@@ -141,6 +142,7 @@ export interface ReleasePlanGateContext extends FunctionalAreaPlanContext {
   // a step's `verifiedBy.specs` entry must match. Absent: the defaults.
   specPatterns?: readonly string[];
   specsRunAfterDelivery?: boolean;
+  decisionSpecs?: readonly DecisionSpecEdit[];
 }
 
 export type ReleasePlanFinding =
@@ -150,6 +152,8 @@ export type ReleasePlanFinding =
   | PhaseRuleFinding
   | { rule: 'design_file_unplaced'; paths: string[] }
   | { rule: 'design_component_unplaced'; keys: string[] }
+  | { rule: 'decision_spec_unplaced'; paths: string[] }
+  | { rule: 'decision_spec_off_manifest'; paths: string[] }
   | { rule: 'file_outside_design'; entries: { phaseId: string; paths: string[] }[] }
   | { rule: 'satisfies_unknown'; phaseId: string; unknown: string[]; known: string[] }
   | { rule: 'phase_without_files'; phaseId: string }
@@ -339,6 +343,36 @@ const designFileUnplacedRule: Rule = (payload, ctx) => {
   return unplaced.length > 0 ? { rule: 'design_file_unplaced', paths: unplaced } : null;
 };
 
+const decisionSpecUnplacedRule: Rule = (payload, ctx) => {
+  const placed = new Set(
+    payload.phases.flatMap((phase) =>
+      phase.files.map((file) => normalizeRepoPath(file.path) ?? file.path),
+    ),
+  );
+  const paths = decisionSpecPaths(ctx).filter((path) => !placed.has(path));
+  return paths.length > 0 ? { rule: 'decision_spec_unplaced', paths } : null;
+};
+
+const decisionSpecOffManifestRule: Rule = (payload, ctx) => {
+  if (ctx.specsRunAfterDelivery !== true) return null;
+  const patterns = ctx.specPatterns ?? DEFAULT_SPEC_PATTERNS;
+  const listed = new Set(
+    payload.phases.flatMap((phase) =>
+      phase.steps.flatMap((step) =>
+        (step.verifiedBy?.specs ?? []).map((spec) => normalizeRepoPath(spec) ?? spec),
+      ),
+    ),
+  );
+  const paths = decisionSpecPaths(ctx).filter(
+    (path) => specPathProblem(path, patterns) === null && !listed.has(path),
+  );
+  return paths.length > 0 ? { rule: 'decision_spec_off_manifest', paths } : null;
+};
+
+function decisionSpecPaths(ctx: Pick<ReleasePlanGateContext, 'decisionSpecs'>): string[] {
+  return (ctx.decisionSpecs ?? []).map((spec) => spec.path);
+}
+
 // P1 at `minimal` (design-levels-adoption 9.2) — told the table skipped the detailed design, every
 // component of the high-level design lands in some phase's `components`: the planner places the
 // design it builds on, as P1 places the detailed design's files. It re-homes P1's refusal for the
@@ -365,7 +399,7 @@ export function modeOf(
 // that cannot edit the design.
 const fileOutsideDesignRule: Rule = (payload, ctx) => {
   if (!ctx.detailedDesignTold) return null;
-  const listed = new Set(ctx.designFiles.map((file) => file.path));
+  const listed = new Set([...ctx.designFiles.map((file) => file.path), ...decisionSpecPaths(ctx)]);
   const entries = payload.phases.flatMap((phase) => {
     const paths = [
       ...new Set(
@@ -600,7 +634,8 @@ export function releasePlanTraceReferences(payload: SubmitReleasePlanInput): Tra
 // high-level design's component keys; null with no design to trace to.
 function traceParentIds(ctx: ReleasePlanGateContext): Record<string, string[]> | null {
   const mode = modeOf(ctx);
-  if (mode === 'detailed_design') return { file: ctx.designFiles.map((file) => file.path) };
+  if (mode === 'detailed_design')
+    return { file: [...ctx.designFiles.map((file) => file.path), ...decisionSpecPaths(ctx)] };
   if (mode === 'solution_design') {
     return { component: (ctx.designComponents ?? []).map((component) => component.key) };
   }
@@ -651,6 +686,8 @@ const GATE_STEPS: readonly GateStep<
     ruleStep(beyondCodeUnplacedRule),
     ruleStep(designFileUnplacedRule),
     ruleStep(designComponentUnplacedRule),
+    ruleStep(decisionSpecUnplacedRule),
+    ruleStep(decisionSpecOffManifestRule),
     ruleStep(fileOutsideDesignRule),
     ruleStep(riskRule),
     ruleStep(conditionRule),
@@ -816,6 +853,12 @@ export function renderReleasePlanFinding(finding: ReleasePlanFinding): string {
     }
     case 'design_file_unplaced': {
       return `The detailed design lists ${finding.paths.join(', ')} and no phase places ${itOrThem(finding.paths)}. Every file on the detailed design's list lands in a phase: add each to the files of the phase that changes it, with a step that names it, then re-submit.`;
+    }
+    case 'decision_spec_unplaced': {
+      return `The test decision adds or strengthens tests in ${finding.paths.join(', ')} and no phase places ${itOrThem(finding.paths)}. Every spec file the decision changes lands in a phase, whether or not the detailed design lists it: add each to the files of the phase whose code it shows, with a step that names it, then re-submit.`;
+    }
+    case 'decision_spec_off_manifest': {
+      return `This repository runs specs after the developer delivers, and no step lists ${finding.paths.join(', ')} in its verifiedBy.specs. List each spec file the test decision adds or strengthens in the verifiedBy.specs of the step that writes it, then re-submit.`;
     }
     case 'file_outside_design': {
       const named = finding.entries

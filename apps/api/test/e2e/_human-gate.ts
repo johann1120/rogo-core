@@ -126,10 +126,20 @@ export async function deliverStructuredResult(
 }
 
 function namedTests(crId: string): Map<string, string[]> {
-  const found = psql(
+  const designed = psql(
     `SELECT COALESCE(jsonb_agg(v), '[]') FROM change_requests.activity_records r, jsonb_path_query(r.output_data, 'strict $.**.verification[*]') v WHERE r.change_request_id='${crId}' AND r.activity_type='detailed_design'`,
   );
-  const entries = JSON.parse(found) as { specs?: string[]; cases?: string[] }[];
+  const decided = psql(
+    `SELECT COALESCE(jsonb_agg(v), '[]') FROM change_requests.activity_records r, jsonb_path_query(r.output_data, 'strict $.**.cases[*]') v WHERE r.change_request_id='${crId}' AND r.activity_type='test_determination' AND r.status='success'`,
+  );
+  const entries = [
+    ...(JSON.parse(designed) as { specs?: string[]; cases?: string[] }[]),
+    ...(JSON.parse(decided) as { spec?: string; title?: string }[]).flatMap((entry) =>
+      entry.spec === undefined || entry.title === undefined
+        ? []
+        : [{ specs: [entry.spec], cases: [entry.title] }],
+    ),
+  ];
   const bySpec = new Map<string, string[]>();
   for (const entry of entries) {
     for (const spec of entry.specs ?? []) {
@@ -187,7 +197,7 @@ export async function deliverDeveloperResult(crId: string, ticket: OpenTicket): 
           filePath,
           operation: 'create',
           isTest: true,
-          summary: ['The spec the design names for the requirements this phase satisfies.'],
+          summary: ['The spec named for the requirements this phase satisfies.'],
         })),
       ],
     },

@@ -18,6 +18,7 @@ import { collapseWhitespace, isRecord, normalizeRepoPath } from '@rogo/api-schem
 
 import type { PriorOutputs } from '../../structured-contract/index.js';
 import { detailedDesignFiles, priorPayload } from '../../structured-contract/index.js';
+import { type DecisionSpecEdit, decisionSpecEditsOf } from '../test-determination/decision.js';
 import type { BeyondCodeEntry } from './beyond-code.js';
 import { numberEntries } from './beyond-code.js';
 
@@ -177,6 +178,13 @@ export function designBeyondCode(priorOutputs: PriorOutputs): BeyondCodeEntry[] 
       return [{ text: cutAtWord(collapseWhitespace(text), BEYOND_CODE_MAX), hint: hintOf(line) }];
     }),
   );
+}
+
+const TEST_DECISION = 'test_determination';
+
+export function decisionSpecList(priorOutputs: PriorOutputs): DecisionSpecEdit[] | null {
+  if (!(TEST_DECISION in priorOutputs)) return null;
+  return decisionSpecEditsOf(priorPayload(priorOutputs, TEST_DECISION));
 }
 
 /** Whether these parameters tell the planner a detailed design ran. Absent reads as no. */

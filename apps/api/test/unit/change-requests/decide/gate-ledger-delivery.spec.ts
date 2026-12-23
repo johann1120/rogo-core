@@ -135,7 +135,7 @@ describe('the delivery', () => {
         file(`${PLAN_GATE}--release_planner`, 2, 'result.json', '{"phases":[1,2]}', 120),
       ]),
     );
-    expect(plan?.gate).toEqual({ stepIndex: 7, policy: 'all' });
+    expect(plan?.gate).toEqual({ stepIndex: 8, policy: 'all' });
     expect(plan?.items.map((i) => [i.at, i.text])).toEqual([['P1', 'Split phase one.']]);
     expect(deliveryState(reviewer, must(plan).delivery, NO_READS)['delivery']).toContain(
       '{"phases":[1,2]}',

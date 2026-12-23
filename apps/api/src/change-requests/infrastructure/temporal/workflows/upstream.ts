@@ -24,7 +24,12 @@
 // call is no level's, or the definition was frozen before its rows carried their level: the caller
 // then keeps the legacy sequence (`v9-workflow.ts` `prepareExecutionInput`).
 
-import type { CompletionDeclaration, CrProgressState, UpstreamRef } from '@rogo/api-schemas';
+import type {
+  CompletionDeclaration,
+  CrProgressState,
+  StepSourceRef,
+  UpstreamRef,
+} from '@rogo/api-schemas';
 import type {
   CompletionInput,
   PhaseDeliveryReferences,
@@ -90,11 +95,49 @@ export function upstreamOf(query: UpstreamQuery): HandedUpstream | undefined {
       ...(delivered !== undefined && { reviewed: { level: level.id, recordId: delivered } }),
     };
   }
+  if (row.kind === 'activity' && row.config.upstreamThroughLevel !== undefined)
+    return throughLevelOf(walk, levels.get(row.config.upstreamThroughLevel));
   const level =
     row.kind === 'gate_cycle' && row.config.levelId !== undefined
       ? levels.get(row.config.levelId)
       : frozenLevelOfDoer(levels, query.activityType);
   return level === undefined ? undefined : { upstream: ancestorsOf(walk, level) };
+}
+
+function throughLevelOf(walk: Walk, level: FrozenLevel | undefined): HandedUpstream | undefined {
+  if (level === undefined) return undefined;
+  const delivered = deliveryOf(walk, level, true);
+  return {
+    upstream: [
+      ...ancestorsOf(walk, level),
+      ...(delivered === undefined ? [] : [{ level: level.id, recordId: delivered }]),
+    ],
+  };
+}
+
+export function stepSourcesOf(query: UpstreamQuery): StepSourceRef[] | undefined {
+  const phaseId = query.state.position.phaseId;
+  const rows = phaseId === null ? query.definitions.cr : query.definitions.phase;
+  const row = rows.find((candidate) => keyOf(candidate.id, phaseId) === query.stepKey);
+  if (row === undefined || row.kind === 'child_workflow') return undefined;
+  const named = row.config.stepSources;
+  if (named === undefined || named.length === 0) return undefined;
+  return named.map((activityType) => stepSourceOf(query, activityType));
+}
+
+function stepSourceOf(query: UpstreamQuery, activityType: string): StepSourceRef {
+  const source = query.definitions.cr.find(
+    (candidate) => candidate.kind === 'activity' && candidate.activityType === activityType,
+  );
+  const step =
+    source === undefined
+      ? undefined
+      : (Object.getOwnPropertyDescriptor(query.state.steps, keyOf(source.id, null))?.value as
+          | CrProgressState['steps'][string]
+          | undefined);
+  if (step?.status === 'skipped') return { activityType, recordId: null, skipped: true };
+  const ref = step?.status === 'success' ? step.deliveryRecordRef : undefined;
+  return { activityType, recordId: ref?.kind === 'activity_record' ? ref.id : null };
 }
 
 /** Current capability path; the original upstreamOf remains the named old-history boundary. */

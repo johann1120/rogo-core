@@ -1584,6 +1584,7 @@ export class ActivityExecutor implements IActivityExecutor {
         : { reviewedDeliveries: input.reviewedDeliveries }),
       ...(input.upstream === undefined ? {} : { upstream: input.upstream }),
       ...(input.reviewed === undefined ? {} : { reviewed: input.reviewed }),
+      ...(input.stepSources === undefined ? {} : { stepSources: input.stepSources }),
       ...completionExecutionFieldsOf(input),
       // The creating Temporal workflow's id, verbatim — interactive tickets
       // store it as their signal target (request-intake §2.2).
@@ -2102,6 +2103,7 @@ function continuationInputData(input: ExecuteActivityInput): Prisma.InputJsonObj
     // evidence holds a round's reviewers to the ids they were handed.
     ...(input.upstream === undefined ? {} : { upstream: input.upstream }),
     ...(input.reviewed === undefined ? {} : { reviewed: input.reviewed }),
+    ...(input.stepSources === undefined ? {} : { stepSources: input.stepSources }),
 
     ...(input.answerTo === undefined ? {} : { answerTo: input.answerTo }),
     ...(input.budgetContinuationOwner === undefined

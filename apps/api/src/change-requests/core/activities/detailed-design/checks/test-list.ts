@@ -21,6 +21,7 @@ export type TestListDelivery = Pick<SubmitDetailedDesignInput, 'files' | 'verifi
 export interface TestListContext {
   // Whether the delivery this one revises already named cases; null when it revises none.
   readonly baseNamesCases: boolean | null;
+  readonly testsDecidedLater?: boolean;
 }
 
 /** Whether a stored detail names a case anywhere in its `verification`. */
@@ -60,6 +61,13 @@ function resultOf(delivery: TestListDelivery, ctx: TestListContext): CheckResult
   const idsOf = (entries: typeof tests): string[] => [
     ...new Set(entries.map((entry) => entry.requirementId)),
   ];
+  if (ctx.testsDecidedLater === true)
+    return {
+      checkId: detailedDesignTestListCheck.id,
+      applicability: 'not_applicable',
+      findings: [],
+      items: [],
+    };
   if (ctx.baseNamesCases === false) {
     const ids = idsOf(tests);
     return {

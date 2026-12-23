@@ -1767,13 +1767,14 @@ async function gateHistoryOf<TPayload, TGateCtx>(
   context: CrRunContext,
   definition: DefinitionSnapshot | null | undefined,
 ): Promise<Awaited<ReturnType<IActivityRecordRepository['listForChangeRequest']>> | null> {
-  if (contract.reviewProtocol === undefined) return null;
   if (ports === undefined) return null;
   const explicit =
     context.designCorrection !== undefined ||
     context.reviewedDeliveries !== undefined ||
     context.upstream !== undefined ||
     context.reviewed !== undefined;
+  if (contract.reviewProtocol === undefined)
+    return explicit ? await readHistory(ports, context) : null;
   if (
     !explicit &&
     contract.revise === undefined &&

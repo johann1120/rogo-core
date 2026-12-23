@@ -234,7 +234,7 @@ const ITEMS: NewBaseConflictItem[] = [
 async function parkFinalReview(h: TestHarness, crId: string, reason: string, s = 2): Promise<void> {
   await setCrFixtureStatus(h.store, crId, 'blocked', `step 8 blocked: ${reason}`);
   event(h, crId, 'cr.blocked', later(s), {
-    stepIndex: 9,
+    stepIndex: 10,
     activityType: null,
     blockKind: 'error',
     reason,
@@ -336,7 +336,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
       mustFixOutstanding: true,
     });
     event(h, cr.id, 'cr.blocked', later(2), {
-      stepIndex: 9,
+      stepIndex: 10,
       activityType: null,
       blockKind: 'error',
       reason: 'gate cycle: 1 cycles exhausted',
@@ -347,7 +347,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
 
     // A later park of the same gate with no exhaustion before it: a crash.
     event(h, cr.id, 'cr.blocked', later(3), {
-      stepIndex: 9,
+      stepIndex: 10,
       activityType: null,
       blockKind: 'error',
       reason: 'post-run: push failed',
@@ -361,7 +361,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
   // reviews of the gate's last cycle ride on the problem, read from the
   // records already in the snapshot.
   describe('a review gate that ran out of cycles carries its rejecting reviews', () => {
-    const FINAL = { stepIndex: 9, producer: 'cr_reviewer', validators: ['cr_reviewer'] };
+    const FINAL = { stepIndex: 10, producer: 'cr_reviewer', validators: ['cr_reviewer'] };
 
     it('one rejecting reviewer — its list, summary first', async () => {
       const cr = await seedChangeRequest(h, { status: 'final_review' });
@@ -504,7 +504,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
       });
       await setCrFixtureStatus(h.store, cr.id, 'blocked', 'step 8 blocked: post-run: push failed');
       event(h, cr.id, 'cr.blocked', later(2), {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         blockKind: 'error',
         reason: 'post-run: push failed',
@@ -543,7 +543,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
       expect(snapshot?.problem).toMatchObject({
         kind: 'blocked',
         reason: GATE_REASON,
-        stepIndex: 9,
+        stepIndex: 10,
         activityRecordId: refused,
         overridable: false,
         reviews: [],
@@ -601,7 +601,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
       const merge = await getBaseConflicts().open(found(cr.id, 'cr_closer'), ITEMS, refused);
       await setCrFixtureStatus(h.store, cr.id, 'blocked', `step 11 blocked: ${REASON}`);
       event(h, cr.id, 'cr.blocked', later(2), {
-        stepIndex: 12,
+        stepIndex: 13,
         activityType: 'cr_closer',
         blockKind: 'error',
         reason: REASON,
@@ -670,7 +670,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
         mustFixOutstanding: true,
       });
       event(h, cr.id, 'cr.blocked', later(4), {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         blockKind: 'error',
         reason: 'gate cycle: 1 cycles exhausted with must-fix comments outstanding',
@@ -744,7 +744,7 @@ describe('CR snapshot — what a failure leaves for a fresh tab', () => {
       });
       const snapshot = await getCrSnapshotService().getSnapshot(cr.id, null);
       expect(snapshot?.projection.state.position).toMatchObject({
-        crStepKey: 'cr/default-cr-8',
+        crStepKey: 'cr/default-cr-9',
         phaseId,
         phaseStepKey: `phase:${phaseId}/default-phase-0`,
       });

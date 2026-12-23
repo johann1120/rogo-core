@@ -41,8 +41,8 @@ describe('the redo target', () => {
   });
 
   it('the phases step is the implementation: every phase’s first step a model runs', () => {
-    // The phases step: 8 on the final table (08).
-    const target = crTarget(DEF, 8);
+    // The phases step: 9 since the test decision took 6 (test-determination 3.3).
+    const target = crTarget(DEF, 9);
     expect(target).toMatchObject({
       scope: 'implementation',
       stepKey: 'phase-*--default-phase-1--',
@@ -67,20 +67,20 @@ describe('the redo target', () => {
   });
 
   it('the separator keeps step 1 from matching step 10', () => {
-    expect(underPrefix('default-cr-1--', 'default-cr-12--cr_closer/cycle-1')).toBe(false);
+    expect(underPrefix('default-cr-1--', 'default-cr-13--cr_closer/cycle-1')).toBe(false);
     expect(underPrefix('default-cr-1--', KEYS.triage)).toBe(true);
   });
 
   it('replays from the target to the end, the phases step expanded into each phase', () => {
-    // From the plan gate (7): the phases step (8), then the final review and the closing (9-12).
-    const steps = replayedSteps(DEF, crTarget(DEF, 7), [1, 2]);
+    // From the plan gate (8): the phases step (9), then the merge gate and the closing (10-13).
+    const steps = replayedSteps(DEF, crTarget(DEF, 8), [1, 2]);
     expect(steps.map((s) => s.prefix)).toEqual([
-      'default-cr-7--',
+      'default-cr-8--',
       ...[1, 2].flatMap((n) => [0, 1, 2, 3, 4, 5].map((k) => `phase-${n}--default-phase-${k}--`)),
-      'default-cr-9--',
       'default-cr-10--',
       'default-cr-11--',
       'default-cr-12--',
+      'default-cr-13--',
     ]);
     const inPhase = replayedSteps(DEF, phaseTarget(DEF, 2, { id: 'p', phaseNumber: 1 }), [1, 2]);
     expect(inPhase.map((s) => s.prefix)).toEqual(
@@ -90,8 +90,8 @@ describe('the redo target', () => {
 
   it('supersedes the phases for a CR-level redo at or before the build only', () => {
     expect(supersedesPhases(DEF, crTarget(DEF, 2))).toBe(true);
-    expect(supersedesPhases(DEF, crTarget(DEF, 8))).toBe(true);
-    expect(supersedesPhases(DEF, crTarget(DEF, 9))).toBe(false);
+    expect(supersedesPhases(DEF, crTarget(DEF, 9))).toBe(true);
+    expect(supersedesPhases(DEF, crTarget(DEF, 10))).toBe(false);
     expect(supersedesPhases(DEF, phaseTarget(DEF, 1, { id: 'p', phaseNumber: 1 }))).toBe(false);
   });
 });
@@ -138,7 +138,7 @@ describe('the reset point', () => {
       record('d', KEYS.design, 1),
       record('r1', KEYS.designReview(1), 2, { headAtStart: 'h-review' }),
       record('r2', KEYS.designRevise(2), 3, { headAtStart: 'h-review-2' }),
-      record('p', KEYS.plan, 4, { headAtStart: 'h-plan' }),
+      record('p', 'default-cr-7--release_planner/cycle-1', 4, { headAtStart: 'h-plan' }),
     ].map((r) => headRecordOf(r));
     const steps = replayedSteps(DEF, crTarget(DEF, 2), []);
     const candidates = resetCandidates(steps, records, []);
@@ -224,7 +224,7 @@ describe('the instructions', () => {
   });
 
   it('only the newest applied request’s, and none when it has none', () => {
-    const later = redoRequest({ number: 3, stepKey: 'default-cr-7--', appliedAt: at(20) });
+    const later = redoRequest({ number: 3, stepKey: 'default-cr-8--', appliedAt: at(20) });
     expect(redoInstructionsFor([applied, later], KEYS.designReview(1), at(21))).toBeNull();
     const pending = redoRequest({ number: 3, stepKey: 'default-cr-3--', instructions: 'x' });
     expect(redoInstructionsFor([applied, pending], KEYS.designReview(1), at(11))?.number).toBe(2);

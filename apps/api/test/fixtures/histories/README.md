@@ -124,6 +124,14 @@ reviewer. Its definition is its own, so it replays whatever the table says later
 `ROGO_MERGE_GATE_CAPTURE_DIR=<dir> pnpm --filter @rogo/api exec vitest run --project sim
 test/sim/merge-gate-checks-only.sim.spec.ts`, then `pnpm histories:capture --from-dir <dir>`.
 
+`test-determination-panel.json` (`test/sim/test-determination.sim.spec.ts`, the level 3 story) is a
+run whose definition holds the test determination step between the detailed design's review and
+the planner: two members decide, the consolidator follows with their records, and the history
+records the step's own marker, `test-determination-panel`. A history without the step never asks
+the marker. Captured with `ROGO_TEST_DETERMINATION_CAPTURE_DIR=<this folder> pnpm --filter
+@rogo/api exec vitest run --project sim test/sim/test-determination.sim.spec.ts`, which replays the
+history before it writes it.
+
 ## Refreshing it
 
 A breaking interpreter change requires a new workflow version and fresh real-server histories.

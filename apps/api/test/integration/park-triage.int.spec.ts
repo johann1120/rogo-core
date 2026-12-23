@@ -125,9 +125,9 @@ function live(h: TestHarness, id: string, parkedGate: unknown): void {
   });
 }
 
-// release_planner's own step failed: an error park at the CR's step 5.
+// release_planner's own step failed: an error park at the CR's step 7.
 const PLANNER_FAILED: Readonly<Record<string, unknown>> = {
-  stepIndex: 6,
+  stepIndex: 7,
   activityType: 'release_planner',
   reason: 'release_planner hit maxTurns before calling submit_release_plan',
 };
@@ -455,13 +455,13 @@ describe('park triage (jev Phase 4)', () => {
         mustFixOutstanding: true,
       });
       const parked = park(h, id, `cr-${id}:80`, {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         reason: 'gate cycle: 1 cycles exhausted with must-fix comments outstanding',
         gate: { phaseId: null, producer: 'cr_reviewer' },
       });
       live(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         phaseId: null,
         producer: 'cr_reviewer',
         activityRecordIds: ['rec-cr'],

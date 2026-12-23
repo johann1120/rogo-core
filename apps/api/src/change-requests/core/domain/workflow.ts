@@ -46,6 +46,8 @@ export interface LevelRowDeclaration {
   routesDesignCorrections?: boolean;
   // Whether the level's doer's run continues over a budget ceiling (the developer's).
   continuesAcrossBudget?: boolean;
+  stepSources?: string[];
+  upstreamThroughLevel?: string;
 }
 
 export interface ActivityStepConfig extends LevelRowDeclaration {
@@ -67,6 +69,7 @@ export interface ActivityStepConfig extends LevelRowDeclaration {
   // Parameters told on top of `parameters` at a triage depth (design-levels-adoption 9.2): the
   // planner told no detailed design ran at `minimal`. Absent: `parameters` alone, at every depth.
   depthParameters?: StepDepthParameters;
+  selectsTests?: boolean;
 }
 
 // The triage depths a step is read against (`designDepthSchema`): spelled out, never an index.

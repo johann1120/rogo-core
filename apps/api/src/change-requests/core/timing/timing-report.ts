@@ -143,6 +143,7 @@ export const SUBMIT_TOOL_WIRE_NAMES: readonly string[] = [
   'mcp__rogo_planning_triage__submit_planning_triage',
   'mcp__rogo_release_plan__submit_release_plan',
   'mcp__rogo_solution_design__submit_design',
+  'mcp__rogo_test_determination__submit_test_determination',
   ...RETIRED_SUBMIT_TOOL_WIRE_NAMES,
 ];
 

@@ -366,7 +366,7 @@ cause, a gate or preview that has already moved.
 | `reject` | On a ticket: rejects it (`comments` required). On a parked gate: redoes from the gate's producer step, with the comments as instructions. It never sends an override. | `decideTicket`; `redoFromStep` |
 | `answer_ticket` | Marks a task ticket done, with `comments` and, for a structured step, `payload`: the web's Done | `decideTicket` (`completed`) |
 | `answer_ask` | Answers a run's question to the person (an `ask` ticket), one answer per item, as the CR page's form does; a call with wrong items is refused listing the ask's items. Only a person through a model may call it (a System is refused `PERSON_ONLY`); approved, the approver is the one who answered | `PersonAskService.answer` |
-| `redo_from_step` | Redo from one step (`activityType`; `implementation` for the whole build; `phaseId` for a phase's step), bound to the `previewToken` from `redo_preview`: the one redo (§8) | `redoFromStep` → `CrRecovery.redoFrom` |
+| `redo_from_step` | Redo from one step (`activityType`; `implementation` for the whole build; `test_determination` to have the change's tests decided again, the one way a wrong test decision is replaced; `phaseId` for a phase's step), bound to the `previewToken` from `redo_preview`: the one redo (§8) | `redoFromStep` → `CrRecovery.redoFrom` |
 | `cancel_session` | Ends the hosted or editor session of a pending ticket; the ticket stays pending | `cancelTicketSession` |
 | `design_review_verdict` | The structured verdict on a design review ticket, against the revision under review | `designReviewVerdict` |
 | `pause_cr` | Pauses at the next gate; stops an unresponsive execution and records the pause when it cannot accept the control | `sendControlSignal` |

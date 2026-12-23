@@ -295,9 +295,17 @@ export const CR_INTAKE_STEP_OUTPUT = stepOutput('cr_intake@1', {
 /** The base-conflict merge resolution: nothing beyond the envelope. */
 export const MERGE_RESOLUTION_STEP_OUTPUT = stepOutput('merge_resolution@1', {});
 
+/** The test determination: the spec files its decision adds or strengthens. */
+export const TEST_DETERMINATION_STEP_OUTPUT = stepOutput('test_determination@1', {
+  specEdits: z.array(
+    z.looseObject({ path: z.string().min(1), status: z.enum(['new', 'existing']) }),
+  ),
+});
+
 export const STEP_OUTPUT_DECLARATIONS: readonly StepOutputDeclaration[] = [
   DESIGN_TRIAGE_STEP_OUTPUT,
   PLANNING_TRIAGE_STEP_OUTPUT,
+  TEST_DETERMINATION_STEP_OUTPUT,
   REQUEST_INTAKE_STEP_OUTPUT,
   CR_INTAKE_STEP_OUTPUT,
   MERGE_RESOLUTION_STEP_OUTPUT,

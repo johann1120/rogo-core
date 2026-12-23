@@ -237,7 +237,7 @@ docker inspect rogo-api-1 \
 A **named instance** is another kind, such as a second production instance `_prod-2/`, made only
 by its folders (`_docs/repo-management.md` §2). It has its own compose project (`ROGO_PROJECT`,
 never `rogo`), its own ports and its own `_prod-2/{data,backups,builds,admin}`. It is deployed
-like prod, with `rogo-deploy shyfox/rogo prod-2` or the admin. One exists: `prod-mac04` on mac04
+like prod, through the admin. One exists: `prod-mac04` on mac04
 (compose project `rogo-prod-mac04`), the demo instance governing `rogo-demo`
 (`_plans/central-admin/second-prod-instance-and-demo-repo.md`, `_docs/new-prod-box.md`).
 
@@ -252,7 +252,7 @@ prod's; outside production the key is ignored (`apps/api/prisma/seed-repositorie
 Prod moved to mac03 on 2026-10-14 (`_plans/prod-to-mac03.md`). Each box also runs one
 `rogo-box` project (`docker-compose.box.yml`) for what belongs to the machine rather than an
 environment — today the janitor — and its own host check. mac01's `_prod/box` names `mac03`, so
-`rogo-deploy shyfox/rogo` typed on mac01 runs on mac03 (`_docs/deploy.md`). Rogo's admin runs on
+`rogo-deploy status shyfox/rogo` typed on mac01 runs on mac03 (`_docs/deploy.md`). Rogo's admin runs on
 mac01, its registry on mac02 beside the storage drive ("Images — built once per SHA" below).
 Local, develop and the admin moved from mac02 to mac01 on 2026-12-06 (`_plans/rogo-to-mac01.md`).
 

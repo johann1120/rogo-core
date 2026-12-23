@@ -78,6 +78,7 @@ import { renderReleasePlanBrief } from './brief.js';
 import {
   DETAILED_DESIGN_SKIPPED,
   DETAILED_DESIGN_TOLD,
+  decisionSpecList,
   designBeyondCode,
   designComponentList,
   designFileList,
@@ -278,6 +279,7 @@ async function buildGateContext(input: GateContextInput): Promise<ReleasePlanGat
     beyondCodeSource: mode,
     riskIds: designRiskIds(input.priorOutputs),
     planningConditions: planningConditionsOf(input.priorOutputs),
+    ...decisionSpecsField(input.priorOutputs),
     // The code map, for `stricter_review_unsupported` (06): compiled as the developer's is.
     areaIndex,
     // The CR functional area list (15-functional-domain-gates): the new and amended functional
@@ -301,6 +303,13 @@ async function buildGateContext(input: GateContextInput): Promise<ReleasePlanGat
     ...(specPatterns !== null && { specPatterns }),
     ...(specsRunAfterDelivery !== null && { specsRunAfterDelivery }),
   };
+}
+
+function decisionSpecsField(
+  priorOutputs: GateContextInput['priorOutputs'],
+): Pick<ReleasePlanGateContext, 'decisionSpecs'> {
+  const decisionSpecs = decisionSpecList(priorOutputs);
+  return decisionSpecs === null ? {} : { decisionSpecs };
 }
 
 // A file the required-verification facts could not read: logged here, read as absent there.

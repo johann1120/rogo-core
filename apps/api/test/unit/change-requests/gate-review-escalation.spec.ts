@@ -133,12 +133,12 @@ describe('runGateCycle — a gate that does not converge goes to a person (8.5)'
   // A final review frozen before final-review-sends-fixes-to-developer: `cr_reviewer` its own
   // inert producer. Today's step 9 is produced by `developer`; an in-flight CR keeps this row.
   it('gives a review-only gate its configured rounds without author retries or self-independence', async () => {
-    const step9 = buildDefaultDefinition('cr').steps.find((step) => step.stepIndex === 9);
-    if (step9?.kind !== 'gate_cycle') throw new Error('missing final gate');
+    const step10 = buildDefaultDefinition('cr').steps.find((step) => step.stepIndex === 10);
+    if (step10?.kind !== 'gate_cycle') throw new Error('missing final gate');
     const gate = {
-      ...step9,
+      ...step10,
       config: {
-        ...step9.config,
+        ...step10.config,
         producerActivityType: 'cr_reviewer',
         retryProducer: false,
         validatorActivityTypes: ['cr_reviewer'] as [string, ...string[]],

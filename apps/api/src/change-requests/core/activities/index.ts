@@ -18,6 +18,7 @@ import { planningTriageContract } from './planning-triage/index.js';
 import { releasePlanContract } from './release-plan/index.js';
 import { requestIntakeContract } from './request-intake/index.js';
 import { solutionDesignContract } from './solution-design/index.js';
+import { testDeterminationContract } from './test-determination/index.js';
 
 export function registerActivityContracts(): void {
   registerStructuredContract(codeReviewContract);
@@ -32,4 +33,5 @@ export function registerActivityContracts(): void {
   registerStructuredContract(releasePlanContract);
   registerStructuredContract(requestIntakeContract);
   registerStructuredContract(solutionDesignContract);
+  registerStructuredContract(testDeterminationContract);
 }

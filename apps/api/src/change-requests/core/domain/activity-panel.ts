@@ -23,7 +23,11 @@ import {
 // revision 5.2), so the review types left it; the two designs are the producers that
 // declare a consolidate mode (`_plans/design-panel.md`, mvp-rework 09). The workflow
 // freezes its own copy per marker, so a type added here never reroutes a recorded history.
-const PANEL_CAPABLE_TYPES: readonly string[] = ['solution_architect', 'detailed_design'];
+const PANEL_CAPABLE_TYPES: readonly string[] = [
+  'solution_architect',
+  'detailed_design',
+  'test_determination',
+];
 export const PANEL_CAPABLE_ACTIVITIES: ReadonlySet<string> = new Set(PANEL_CAPABLE_TYPES);
 
 export function isPanelCapable(activityType: string): boolean {

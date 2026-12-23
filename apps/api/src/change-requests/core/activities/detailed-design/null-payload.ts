@@ -158,8 +158,8 @@ export function nullCaseTitle(requirementId: string): string {
 // developer writes the specs a design names, so an earlier change request on the same repository
 // may have landed it), the first `src/<key>.<n>.spec.ts` it does not have: the canned detail
 // declares its files `new`, and the gate refuses a `new` file that is there.
-function freeSpecPaths(
-  components: readonly HighLevelComponent[],
+export function freeSpecPaths(
+  components: readonly Pick<HighLevelComponent, 'key'>[],
   fileExists: ((relPath: string) => boolean) | null,
 ): (key: string) => string {
   const byKey = new Map<string, string>();

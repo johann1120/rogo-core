@@ -77,6 +77,7 @@ export interface UpstreamReads {
   readonly levelDoers: ReadonlySet<string>;
   // Each accepted delivery the run names, by the activity type its record is of.
   readonly deliveries: ReadonlyMap<string, UpstreamDelivery>;
+  readonly stepSources?: ReadonlySet<string>;
   // An aggregating reviewer's (the final review, plan-review-on-the-shared-doer-reviewer-base 5.5,
   // `review-protocol/aggregate-review.ts`): the deliveries of the level it aggregates, each by its
   // exact id — never in `deliveries`. Absent: the run aggregates nothing.

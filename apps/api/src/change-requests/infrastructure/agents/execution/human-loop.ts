@@ -203,6 +203,7 @@ async function provisionWebSession(ctx: AgentContext, promptSeed: string | null)
             // A revise's brief asks for the revise envelope (obligation-list-review 3.2).
             {
               ...(ctx.stepParameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
+              ...(ctx.testSelection !== undefined && { testSelection: ctx.testSelection }),
               revise: (ctx.failedList?.length ?? 0) > 0,
             },
           );

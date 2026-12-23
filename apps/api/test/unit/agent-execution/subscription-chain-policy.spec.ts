@@ -74,8 +74,13 @@ const OPUS = CATALOG_AGENT_IDS.claudeChain;
 const SOL = CATALOG_AGENT_IDS.gptChain;
 const FAST = CATALOG_AGENT_IDS.gptFast;
 
+const EVERY_LEVEL = subscriptionChainAssignments().filter(
+  (row) => row.assuranceLevel === undefined,
+);
+const ONE_LEVEL = subscriptionChainAssignments().filter((row) => row.assuranceLevel !== undefined);
+
 const ROW_OF: ReadonlyMap<string, ChainAssignment> = new Map(
-  subscriptionChainAssignments().map((row) => [row.activityType, row]),
+  EVERY_LEVEL.map((row) => [row.activityType, row]),
 );
 
 function rowOf(activityType: string): ChainAssignment {
@@ -126,10 +131,11 @@ function expectedOf(type: string): string {
 }
 
 describe('the subscription assignment table', () => {
-  const rows = subscriptionChainAssignments();
+  const rows = EVERY_LEVEL;
 
-  it('has 20 rows: every pipeline step on the pair, and the merge-conflict proposal', () => {
-    expect(rows).toHaveLength(20);
+  it('has 21 every-level rows: every pipeline step on the pair, and the merge-conflict proposal', () => {
+    expect(rows).toHaveLength(21);
+    expect(subscriptionChainAssignments()).toHaveLength(22);
     expect(rowOf('detailed_design').agentId).toBe(rowOf('solution_architect').agentId);
   });
 
@@ -172,6 +178,22 @@ describe('the subscription assignment table', () => {
     )) {
       expect(row.members, row.activityType).toEqual([]);
     }
+  });
+
+  it('makes the test determination one Sol agent at every level and the design panel at level 3', () => {
+    expect(rowOf('test_determination')).toEqual({
+      activityType: 'test_determination',
+      agentId: SOL,
+      members: [],
+    });
+    expect(ONE_LEVEL).toEqual([
+      {
+        activityType: 'test_determination',
+        agentId: OPUS,
+        members: [OPUS, SOL],
+        assuranceLevel: 3,
+      },
+    ]);
   });
 
   it('lets the design consolidators and developer ask the person', () => {

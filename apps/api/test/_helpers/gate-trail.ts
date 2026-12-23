@@ -26,9 +26,10 @@ export const STEPS = `${DOCS}/steps`;
 export const DESIGN_OPENING = 'default-cr-2--solution_architect';
 export const DESIGN_GATE = 'default-cr-3';
 // Two further on since the detailed design and its gate (_plans/mvp-rework/07-design-split.md),
-// one back since the planning triage left the table (_plans/mvp-rework/08-planner.md).
-export const PLAN_OPENING = 'default-cr-6--release_planner';
-export const PLAN_GATE = 'default-cr-7';
+// one back since the planning triage left the table (_plans/mvp-rework/08-planner.md), one on
+// since the test decision (_plans/test-determination.md).
+export const PLAN_OPENING = 'default-cr-7--release_planner';
+export const PLAN_GATE = 'default-cr-8';
 export const PHASE_OPENING = 'phase-1--default-phase-1--developer';
 export const PHASE_GATE = 'phase-1--default-phase-2';
 

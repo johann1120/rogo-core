@@ -57,8 +57,8 @@ import type { FakeAgentFactory } from '../../../src/shared/core/ports/__fakes__/
 import { FakeEventPublisher } from '../../../src/shared/core/ports/__fakes__/FakeEventPublisher.js';
 import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers.js';
 //
-// mvp-rework 07 (design split): the plan and merge gates' step ids move two on (`default-cr-8`,
-// `default-cr-10`) — the detailed design and its gate are steps 4 and 5.
+// mvp-rework 07 (design split): the plan and merge gates' step ids move two on (`default-cr-9`,
+// `default-cr-11`) — the detailed design and its gate are steps 4 and 5.
 import { createCrWithBranch } from '../../_helpers/change-requests.js';
 import { executorOver } from '../../_helpers/executor-over.js';
 import { finalReviewGate } from '../../_helpers/final-review-gate.js';

@@ -90,7 +90,7 @@ function sameOrder(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * A repository's every-level assignment, made to be the table's row: its
+ * A repository's assignment — every level's, or the one level the row names — made to be the table's row: its
  * agent — one agent, or a panel's consolidator — and its members in position
  * order, none for one agent (_plans/review-panels.md, 6.2).
  *
@@ -114,7 +114,7 @@ export async function setRepositoryAssignment(
       activityType: row.activityType,
       scopeLevel: 'repository',
       scopeId: repositoryId,
-      assuranceLevel: null,
+      assuranceLevel: row.assuranceLevel ?? null,
     },
     include: { panelMembers: { orderBy: { position: 'asc' }, select: { agentId: true } } },
   });
@@ -128,6 +128,7 @@ export async function setRepositoryAssignment(
         scopeLevel: 'repository',
         scopeId: repositoryId,
         repositoryId,
+        ...(row.assuranceLevel !== undefined && { assuranceLevel: row.assuranceLevel }),
         ...panelMembers,
       },
     });

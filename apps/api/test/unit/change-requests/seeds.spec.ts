@@ -118,7 +118,8 @@ function throughDesignReview(): ActivityRecordRow[] {
   ];
 }
 
-// design-levels-adoption 9.1: at `minimal` the detailed design and its review ran nothing.
+// design-levels-adoption 9.1: at `minimal` the detailed design, its review and the test decision
+// ran nothing.
 function minimalThroughPlanning(): ActivityRecordRow[] {
   return [
     ...throughDesignReview().map((r) =>
@@ -144,9 +145,10 @@ describe('seed boundaries', () => {
       // producer.
       '4:detailed_design',
       '5:detailed_design_review',
-      // mvp-rework 08 (planner): no planning triage; the planner at 6, its gate at 7.
-      '6:release_planner',
-      '7:plan_review',
+      // test-determination 3.3: the test decision at 6; the planner at 7, its gate at 8.
+      '6:test_determination',
+      '7:release_planner',
+      '8:plan_review',
     ]);
   });
 
@@ -178,21 +180,22 @@ describe('seed boundaries', () => {
   it('refuses a boundary at or after implementation', () => {
     expect(boundaryFor(steps, 'implementation')).toBeNull();
     expect(boundaryFor(steps, 'cr_closer')).toBeNull();
-    expect(boundaryFor(steps, 'plan_review')?.stepIndex).toBe(7);
+    expect(boundaryFor(steps, 'plan_review')?.stepIndex).toBe(8);
+    expect(boundaryFor(steps, 'test_determination')?.stepIndex).toBe(6);
     // 08: the planning triage is no boundary of today's table.
     expect(boundaryFor(steps, 'planning_triage')).toBeNull();
   });
 
   it('slices the definition to the steps after the boundary', () => {
-    const rest = sliceAfter(steps, 7);
-    expect(rest[0]?.stepIndex).toBe(8);
+    const rest = sliceAfter(steps, 8);
+    expect(rest[0]?.stepIndex).toBe(9);
     expect(rest[0]?.kind).toBe('child_workflow');
   });
 
   it('rehydrates a slice back to the whole pipeline for the view', () => {
-    const { steps: whole, seededThroughStepIndex } = rehydrateSlice(sliceAfter(steps, 7), steps);
+    const { steps: whole, seededThroughStepIndex } = rehydrateSlice(sliceAfter(steps, 8), steps);
     expect(whole.map((s) => s.stepIndex)).toEqual(steps.map((s) => s.stepIndex));
-    expect(seededThroughStepIndex).toBe(7);
+    expect(seededThroughStepIndex).toBe(8);
   });
 
   it('leaves a normally started definition alone', () => {
@@ -267,12 +270,13 @@ describe('selectSeedRecords', () => {
   });
 
   it('a minimal seed past the detailed design owes it nothing: no success, no document', () => {
-    const sel = selectSeedRecords(steps, 6, minimalThroughPlanning());
+    const sel = selectSeedRecords(steps, 7, minimalThroughPlanning());
     expect(sel.missing).toEqual([]);
     expect(sel.records.map((r) => r.activityType)).not.toContain('detailed_design');
+    expect(sel.records.map((r) => r.activityType)).not.toContain('test_determination');
     expect(sel.assurance.depth).toBe('minimal');
-    expect(requiredDocuments(steps, 6, 'minimal')).not.toContain('design/detailed-design.md');
-    expect(requiredDocuments(steps, 6, 'full')).toContain('design/detailed-design.md');
+    expect(requiredDocuments(steps, 7, 'minimal')).not.toContain('design/detailed-design.md');
+    expect(requiredDocuments(steps, 7, 'full')).toContain('design/detailed-design.md');
   });
 
   it('a full seed past the detailed design still owes its success', () => {
@@ -281,9 +285,10 @@ describe('selectSeedRecords', () => {
         ? { ...r, outputData: { payload: { depth: 'full' }, assuranceLevel: 2, depth: 'full' } }
         : r,
     );
-    expect(selectSeedRecords(steps, 6, rows).missing).toEqual([
+    expect(selectSeedRecords(steps, 7, rows).missing).toEqual([
       'detailed_design',
       'Detailed design review',
+      'test_determination',
     ]);
   });
 
@@ -313,11 +318,12 @@ describe('selectSeedRecords', () => {
 
   it('names the steps that have no success record', () => {
     // mvp-rework 07 (design split): indexes from 4 on shifted by two — the detail and its gate;
-    // 08 (planner): back by one, no planning triage.
-    const sel = selectSeedRecords(steps, 7, throughDesignReview());
+    // 08 (planner): back by one, no planning triage; test-determination 3.3: the test decision at 6.
+    const sel = selectSeedRecords(steps, 8, throughDesignReview());
     expect(sel.missing).toEqual([
       'detailed_design',
       'Detailed design review',
+      'test_determination',
       'release_planner',
       'Plan review',
     ]);

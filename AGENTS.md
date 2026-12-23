@@ -386,7 +386,8 @@ A step runs one of three ways. The words are the same in code, tickets, UI and d
   waits in the workflow on an `ask` ticket, and the answer resumes the session. Where `ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS` is
   on, both designs (`solution_architect`, `detailed_design`) run as a headless **panel** —
   Opus 5.5 and Sol-low design on their own, Opus consolidates — and only the consolidator may
-  ask.
+  ask. Test determination (`test_determination`, the step that decides a change's tests after
+  the detailed design) runs one headless doer, and the same panel at assurance level 3 only.
 - **`auto_session`** — Rogo starts a hosted session the moment the ticket exists and
   streams it to the UI; the person answers there. Default for `cr_intake`.
 - **`user_session`** — the person opens their own editor (VS Code over Remote-SSH), runs

@@ -18,6 +18,11 @@ Review this plan against its obligation list and the prepared mandatory completi
 A defect you notice that no obligation covers: dispute the obligation it fails, or drop it. The one exception is a real concern outside this change — a `suggestion` with `outOfScope: true`, which Rogo files as a follow-up for a person and never sends to the planner. Raise no other `question` or `suggestion`, and leave `questions` empty: a review that asks one is refused.
 
 When the message lists no obligations, a defect is a `must_fix` and the verdict a `revise`.
+<!-- tests:design -->
+<!-- tests:decision -->
+
+The tests this change needs were decided before the plan (`design/test-decision.md`): the planner's submit was refused until every spec file the decision adds or strengthens landed in a phase. Hold the plan to that list — a decided file placed in the wrong phase, or with no step that writes its tests, is a defect; a test the decision does not name is not one to ask for.
+<!-- /tests -->
 
 ## Verdicts
 

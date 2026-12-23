@@ -26,7 +26,7 @@ import { StateRuntime } from '../../../src/change-requests/infrastructure/tempor
 
 const definition = buildDefaultDefinition('cr');
 const DESIGN_GATE = 'cr/default-cr-5';
-const PLAN_GATE = 'cr/default-cr-7';
+const PLAN_GATE = 'cr/default-cr-8';
 
 function gate(over: Partial<CrProgressGate>): CrProgressGate {
   return {

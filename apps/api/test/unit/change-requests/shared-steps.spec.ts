@@ -22,6 +22,7 @@ import {
 import { RedoRequested } from '../../../src/change-requests/infrastructure/temporal/workflows/workflow-state.js';
 import type { EventLogRow } from '../../../src/shared/core/domain/event-log.js';
 import { problemOf } from '../../../src/shared/core/domain/problem.js';
+import { definitionsBeforeTestDetermination } from '../../_helpers/before-test-determination.js';
 import { materializeCrFixture } from '../../_helpers/projected-cr-fixture.js';
 
 function activityStep(stepIndex: number, activityType: string): WorkflowStepRow {
@@ -904,7 +905,8 @@ describe('runGateCycle — the final review’s validator refuses before its age
 // mvp-rework 07 (design split): the detailed design (4) and its gate (5) sit below the planner, so
 // the highest non-gate result the phases step reads is still the planner's. mvp-rework 08: on the
 // final table the planner is at 6 and the plan gate at 7; a CR frozen on 07's table still runs the
-// planning triage at 6 and the planner at 7.
+// planning triage at 6 and the planner at 7. test-determination 3.3: the test decision at 6, the
+// planner at 7 and the plan gate at 8 on today's table.
 describe('plannerOutput over the default table', () => {
   const steps = buildDefaultDefinition('cr').steps;
 
@@ -929,27 +931,30 @@ describe('plannerOutput over the default table', () => {
     return out;
   }
 
-  it("returns the planner's output from results 1–7, the final table's", () => {
-    expect(steps.find((s) => s.stepIndex === 6)?.activityType).toBe('release_planner');
-    expect(steps.find((s) => s.stepIndex === 8)?.kind).toBe('child_workflow');
-    expect(plannerOutput(results(steps, 7), steps)).toEqual({ from: 'release_planner' });
+  it("returns the planner's output from results 1–8, today's table", () => {
+    expect(steps.find((s) => s.stepIndex === 6)?.activityType).toBe('test_determination');
+    expect(steps.find((s) => s.stepIndex === 7)?.activityType).toBe('release_planner');
+    expect(steps.find((s) => s.stepIndex === 9)?.kind).toBe('child_workflow');
+    expect(plannerOutput(results(steps, 8), steps)).toEqual({ from: 'release_planner' });
   });
 
-  it("falls to the detailed design's when the planner left nothing, skipping the gates", () => {
-    expect(plannerOutput(results(steps, 7, [6]), steps)).toEqual({ from: 'detailed_design' });
+  it("falls to the test decision's, then the detailed design's, when the planner left nothing, skipping the gates", () => {
+    expect(plannerOutput(results(steps, 8, [7]), steps)).toEqual({ from: 'test_determination' });
+    expect(plannerOutput(results(steps, 8, [7, 6]), steps)).toEqual({ from: 'detailed_design' });
   });
 
   // 07's table, as a CR that froze it before 08 runs it: the planning triage at 6, the planner at
   // 7, the plan gate at 8.
+  const frozen = definitionsBeforeTestDetermination().cr;
   const before08: WorkflowStepRow[] = [
-    ...steps.filter((step) => step.stepIndex < 6),
+    ...frozen.filter((step) => step.stepIndex < 6),
     {
       stepIndex: 6,
       kind: 'activity',
       activityType: 'planning_triage',
       config: {},
     } as WorkflowStepRow,
-    ...steps
+    ...frozen
       .filter((step) => step.stepIndex >= 6)
       .map((step) => ({ ...step, stepIndex: step.stepIndex + 1 })),
   ];

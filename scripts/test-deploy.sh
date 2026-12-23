@@ -25,6 +25,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/.." || exit 2
 
 gate_suites=(
+  scripts/deploy-entry.test.sh
   scripts/e2e-stack.test.sh
   scripts/post-deploy-tests.test.sh
   scripts/design-bench.test.sh

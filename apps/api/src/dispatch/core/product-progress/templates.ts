@@ -88,6 +88,17 @@ export const TEMPLATES: ReadonlyMap<string, Template> = new Map<string, Template
       doing: 'The detailed design is being reviewed.',
       did: 'The detailed design was reviewed and accepted.',
       decided: 'The details are settled.',
+      next: 'The tests this change needs are decided.',
+      means: NOTHING_NEEDED,
+    },
+  ],
+  [
+    'test_determination',
+    {
+      name: 'Tests',
+      doing: 'The tests this change needs are being decided.',
+      did: 'The tests this change needs were decided.',
+      decided: 'Which tests show that the change works.',
       next: 'The plan is written.',
       means: NOTHING_NEEDED,
     },

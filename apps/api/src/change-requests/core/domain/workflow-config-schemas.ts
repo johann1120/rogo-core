@@ -72,6 +72,8 @@ const levelRowFields = {
   upstream_producers: z.array(z.string().min(1)).optional(),
   routes_design_corrections: z.boolean().optional(),
   continues_across_budget: z.boolean().optional(),
+  step_sources: z.array(z.string().min(1)).optional(),
+  upstream_through_level: z.string().min(1).optional(),
 };
 
 // A row's declaration fields, camelCased; none on a row frozen before them.
@@ -83,6 +85,8 @@ function levelRowFieldsOf(raw: {
   upstream_producers?: string[] | undefined;
   routes_design_corrections?: boolean | undefined;
   continues_across_budget?: boolean | undefined;
+  step_sources?: string[] | undefined;
+  upstream_through_level?: string | undefined;
 }): LevelRowDeclaration {
   return {
     ...(raw.completion_input !== undefined && { completionInput: raw.completion_input }),
@@ -96,6 +100,10 @@ function levelRowFieldsOf(raw: {
     ...(raw.continues_across_budget !== undefined && {
       continuesAcrossBudget: raw.continues_across_budget,
     }),
+    ...(raw.step_sources !== undefined && { stepSources: [...raw.step_sources] }),
+    ...(raw.upstream_through_level !== undefined && {
+      upstreamThroughLevel: raw.upstream_through_level,
+    }),
   };
 }
 
@@ -105,6 +113,7 @@ export const activityStepConfigSchema = z
     parameters: z.record(z.string(), z.unknown()).optional(),
     skip_at_depth: skipAtDepthSchema.optional(),
     depth_parameters: depthParametersSchema.optional(),
+    selects_tests: z.boolean().optional(),
     ...levelRowFields,
   })
   .transform((raw): ActivityStepConfig => {
@@ -114,6 +123,7 @@ export const activityStepConfigSchema = z
     if (raw.skip_at_depth !== undefined) out.skipAtDepth = mapSkipAtDepth(raw.skip_at_depth);
     if (raw.depth_parameters !== undefined)
       out.depthParameters = mapDepthParameters(raw.depth_parameters);
+    if (raw.selects_tests !== undefined) out.selectsTests = raw.selects_tests;
     Object.assign(out, levelRowFieldsOf(raw));
     return out;
   });

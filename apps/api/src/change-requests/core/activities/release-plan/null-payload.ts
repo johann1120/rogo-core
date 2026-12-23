@@ -41,14 +41,25 @@ type NullContext = Pick<
   ReleasePlanGateContext,
   'requirementIds' | 'designFiles' | 'beyondCodeList' | 'planningConditions'
 > &
-  Partial<Pick<ReleasePlanGateContext, 'functionalAreaList' | 'plannerMode' | 'designComponents'>>;
+  Partial<
+    Pick<
+      ReleasePlanGateContext,
+      | 'functionalAreaList'
+      | 'plannerMode'
+      | 'designComponents'
+      | 'decisionSpecs'
+      | 'specsRunAfterDelivery'
+    >
+  >;
 
 export function nullReleasePlanPayload(
   scenario: ContractScenario,
   ctx?: NullContext,
 ): SubmitReleasePlanInput {
   const highLevel = ctx?.plannerMode === 'solution_design';
-  const files = phaseFiles(ctx, highLevel);
+  const files = withDecisionSpecs(phaseFiles(ctx, highLevel), ctx);
+  const afterDelivery =
+    ctx?.specsRunAfterDelivery === true ? (ctx.decisionSpecs ?? []).map((spec) => spec.path) : [];
   const conditions = (ctx?.planningConditions ?? []).map((condition) => condition.id);
   const components = (ctx?.designComponents ?? []).map((component) => component.key);
   return {
@@ -92,6 +103,7 @@ export function nullReleasePlanPayload(
             doneMeans: ['The change compiles and its test shows the printed output.'],
             after: [],
             ...(highLevel && { verifies: satisfiedIds(ctx) }),
+            ...(afterDelivery.length > 0 && { verifiedBy: { specs: afterDelivery } }),
           },
         ],
       },
@@ -122,6 +134,18 @@ function phaseFiles(
     status: 'new' as const,
     notInDesignReason: FALLBACK_REASON,
   }));
+}
+
+type PlannedFiles = SubmitReleasePlanInput['phases'][number]['files'];
+
+function withDecisionSpecs(files: PlannedFiles, ctx: NullContext | undefined): PlannedFiles {
+  const placed = new Set(files.map((file) => file.path));
+  return [
+    ...files,
+    ...(ctx?.decisionSpecs ?? [])
+      .filter((spec) => !placed.has(spec.path))
+      .map((spec) => ({ path: spec.path, status: spec.status })),
+  ];
 }
 
 // The universe, when there is one — a phase may not claim an id nobody wrote.

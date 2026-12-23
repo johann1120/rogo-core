@@ -175,7 +175,7 @@ describe('the current step', () => {
   it('falls back to the step key’s round when the record states none', () => {
     const cr = crFacts({
       status: 'plan_review',
-      records: [recordFacts('plan_review_l2', 'default-cr-7--plan_review_l2/cycle-3')],
+      records: [recordFacts('plan_review_l2', 'default-cr-8--plan_review_l2/cycle-3')],
     });
     expect(currentStep(cr, NAMES).step.cycle).toEqual({ number: 3, of: 5 });
   });
@@ -240,7 +240,7 @@ describe('the current step', () => {
         recordFacts('design_review_l2', 'default-cr-3--design_review_l2/cycle-1', {
           startedAt: at(3),
         }),
-        recordFacts('release_planner', 'default-cr-6--release_planner/cycle-1', {
+        recordFacts('release_planner', 'default-cr-7--release_planner/cycle-1', {
           status: 'in_progress',
           startedAt: at(10),
         }),
@@ -311,10 +311,10 @@ describe('where the time went', () => {
         recordFacts('solution_architect', 'default-cr-2--solution_architect/cycle-1', {
           startedAt: at(30),
         }),
-        recordFacts('release_planner', 'default-cr-6--release_planner/cycle-1', {
+        recordFacts('release_planner', 'default-cr-7--release_planner/cycle-1', {
           startedAt: at(40),
         }),
-        recordFacts('plan_review_l2', 'default-cr-7--plan_review_l2/cycle-1', {
+        recordFacts('plan_review_l2', 'default-cr-8--plan_review_l2/cycle-1', {
           startedAt: at(50),
         }),
       ],
@@ -332,7 +332,7 @@ describe('where the time went', () => {
       status: 'completed',
       completedAt: at(12),
       records: [
-        recordFacts('cr_closer', 'default-cr-12--cr_closer/cycle-1', { startedAt: at(10) }),
+        recordFacts('cr_closer', 'default-cr-13--cr_closer/cycle-1', { startedAt: at(10) }),
       ],
     });
     expect(stationHistory(done, placedRecords(done), at(60))).toEqual([

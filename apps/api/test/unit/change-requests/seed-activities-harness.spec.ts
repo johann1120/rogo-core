@@ -13,9 +13,9 @@ const byName = (a: string, b: string) => a.localeCompare(b);
 describe("prisma/seed.ts's activities against the integration harness's", () => {
   const seeded = activitySeedRows().map((row) => row.activityType);
 
-  it('seeds 45 activity rows, each type once', () => {
-    expect(seeded).toHaveLength(45);
-    expect(new Set(seeded).size).toBe(45);
+  it('seeds 46 activity rows, each type once', () => {
+    expect(seeded).toHaveLength(46);
+    expect(new Set(seeded).size).toBe(46);
   });
 
   it('the harness carries every seeded type but the five named here', () => {

@@ -43,7 +43,7 @@ export async function withDeferredSpecFacts(
   };
 }
 
-async function deliveredPathsOf(ctx: DeveloperGateContext): Promise<Set<string> | null> {
+export async function deliveredPathsOf(ctx: DeveloperGateContext): Promise<Set<string> | null> {
   const { worktreePath, changeRequestId } = ctx;
   if (worktreePath === undefined) return null;
   try {
@@ -60,7 +60,7 @@ async function deliveredPathsOf(ctx: DeveloperGateContext): Promise<Set<string> 
   } catch (error) {
     getLogger().warn(
       { worktreePath, err: error },
-      'developer gate: the delivered diff could not be read — deferredSpecs are held to the report',
+      'developer gate: the delivered diff could not be read',
     );
     return null;
   }

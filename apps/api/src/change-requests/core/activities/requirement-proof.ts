@@ -21,7 +21,7 @@ import {
   type RequirementSpecsFinding,
   requirementSpecsFindingSchema,
 } from '../structured-contract/checks/requirement-specs.js';
-import { verificationSourceLevelOf } from './requirement-specs-facts.js';
+import { verificationNamesOf } from './requirement-specs-facts.js';
 
 export type SavedRequirementSpecs = CheckResult<RequirementSpecsFinding> & {
   readonly notChecked?: string;
@@ -106,7 +106,7 @@ export function withRequirementSourceNames(
   const source = result?.findings[0]?.source;
   if (result == null) return null;
   if (source === undefined) return result;
-  const names = verificationSourceLevelOf(levelId, source)?.verifying.verificationNames;
+  const names = verificationNamesOf(levelId, source);
   return names === undefined ? result : { ...result, sourceNames: names };
 }
 

@@ -2565,6 +2565,7 @@ export const SEEDED_ACTIVITIES = [
   // `cr_assist` (_plans/mvp-rework/11-rogo-toolsets.md, A4) — intended change. After the rest, for
   // the same reason.
   'assist',
+  'test_determination',
 ] as const;
 
 export const TEST_IDS = {

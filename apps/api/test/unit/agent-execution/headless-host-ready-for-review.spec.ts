@@ -156,8 +156,8 @@ const base = { prompt: 'go', cwd: '/w', model: 'm', authMode: 'none' as const };
 describe('the ready-for-review turn in the headless host', () => {
   it('passes the verified frozen gate to the ready-for-review check', async () => {
     const definition = await gateDefinitionFixture();
-    const opening = definition.cr.steps.find((step) => step.id === 'default-cr-6');
-    const gate = definition.cr.steps.find((step) => step.id === 'default-cr-7');
+    const opening = definition.cr.steps.find((step) => step.id === 'default-cr-7');
+    const gate = definition.cr.steps.find((step) => step.id === 'default-cr-8');
     if (opening === undefined || gate?.kind !== 'gate_cycle') throw new Error('missing plan gate');
     opening.id = 'recorded-plan';
     gate.id = 'recorded-plan-review';

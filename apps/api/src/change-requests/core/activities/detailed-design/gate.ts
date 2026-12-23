@@ -100,6 +100,7 @@ export interface DetailedDesignGateContext {
   // The CR's functional area list as it stands (the high-level design's revision, or a person's
   // since); `gated` = intake began it. Every rule new with the list skips a CR without one.
   incomingList?: IncomingFunctionalAreaList | null;
+  testsDecidedLater?: boolean;
 }
 
 export type DetailedDesignGateFinding =
@@ -355,6 +356,7 @@ const GATE_STEPS: readonly GateStep<
       (payload) => payload,
       (_payload, ctx) => ({
         baseNamesCases: ctx.revise === undefined ? null : namesCases(ctx.revise.basePayload),
+        ...(ctx.testsDecidedLater === true && { testsDecidedLater: true }),
       }),
     ),
     checkStep(

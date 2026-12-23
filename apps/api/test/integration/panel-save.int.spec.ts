@@ -142,14 +142,14 @@ describe('a review takes no new panel (obligation-list-review 1.4)', () => {
     expect(harness.store.activityAgents.get(global.id)?.panelMemberIds).toEqual([]);
   });
 
-  it('tells the Activities page no review can be made a panel — only the two designs', async () => {
+  it('tells the Activities page no review can be made a panel — only the two designs and the test decision', async () => {
     const list = await request(harness.app).get('/api/activities?limit=100').set(auth);
     expect(list.status).toBe(200);
     const capable = (list.body.data as { activityType: string; panelCapable: boolean }[])
       .filter((a) => a.panelCapable)
       .map((a) => a.activityType)
       .toSorted((a, b) => a.localeCompare(b));
-    expect(capable).toEqual(['detailed_design', 'solution_architect']);
+    expect(capable).toEqual(['detailed_design', 'solution_architect', 'test_determination']);
   });
 });
 

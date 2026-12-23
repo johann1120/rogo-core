@@ -100,7 +100,7 @@ const RELEASE_PLANNER_FAILED = [
     'cr.blocked',
     1100,
     {
-      stepIndex: 6,
+      stepIndex: 7,
       activityType: 'release_planner',
       blockKind: 'error',
       reason: 'release_planner hit maxTurns before calling submit_release_plan',
@@ -119,7 +119,7 @@ describe('which park is triaged', () => {
     expect(found.park.eventId).toBe('cr-cr-1:41');
     expect(found.level).toBe('cr');
     expect(found.gatePark).toBe(false);
-    expect(found.step?.stepIndex).toBe(6);
+    expect(found.step?.stepIndex).toBe(7);
   });
 
   it('finds the current park when no event names it (the backstop)', () => {
@@ -180,7 +180,7 @@ describe('which park is triaged', () => {
           'cr.blocked',
           1100,
           {
-            stepIndex: 9,
+            stepIndex: 10,
             activityType: null,
             blockKind: 'error',
             reason: `cr_reviewer produced no verdict: ${baseConflictReason('develop', ['src/a.ts'])}`,
@@ -215,6 +215,7 @@ describe('the legal actions', () => {
       'redo:4',
       'redo:5',
       'redo:6',
+      'redo:7',
     ]);
   });
 
@@ -396,6 +397,7 @@ describe('an error park', () => {
       'redo:4',
       'redo:5',
       'redo:6',
+      'redo:7',
       'ask_requester',
       'unknown',
     ]);
@@ -412,7 +414,7 @@ describe('an error park', () => {
     ]);
     expect(request.state).toEqual({
       park_reason: 'release_planner hit maxTurns before calling submit_release_plan',
-      where: 'In the change request’s own steps, step 6: release_planner.',
+      where: 'In the change request’s own steps, step 7: release_planner.',
       park_kind: 'The step failed while running release_planner.',
       brief_title: 'Pay by card',
       brief_goal: 'Take card payments at checkout.\n\n## Goal\nShip it.',
@@ -428,7 +430,7 @@ describe('an error park', () => {
         row(
           'cr.blocked',
           1100,
-          { stepIndex: 6, activityType: 'release_planner', blockKind: 'error', reason: long },
+          { stepIndex: 7, activityType: 'release_planner', blockKind: 'error', reason: long },
           { eventId: 'cr-cr-1:41' },
         ),
       ],

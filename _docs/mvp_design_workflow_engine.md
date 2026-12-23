@@ -368,7 +368,9 @@ The table is code (`apps/api/src/change-requests/core/pipeline/step-tables.ts`, 
 `cr-step-routing.spec.ts`); a started CR runs its own frozen copy. Since the design split
 (`_plans/mvp-rework/07-design-split.md`) the design is two steps, each with its own review gate;
 since the planner merge (`_plans/mvp-rework/08-planner.md`) planning is one step — the planner
-slices, and the planning triage runs only on a CR that froze an older table:
+slices, and the planning triage runs only on a CR that froze an older table; since test
+determination (`_plans/test-determination.md`) one step between the detailed design's review and
+the planner decides the tests the change needs:
 
 | step_index | kind | activityType / config | statusOnEntry |
 |---|---|---|---|
@@ -377,24 +379,62 @@ slices, and the planning triage runs only on a CR that froze an older table:
 | 3 | gate_cycle | producer=`solution_architect`, validators by level `design_review_l1..l3` | design_review |
 | 4 | activity | `detailed_design` — the high-level design, file by file; `skip_at_depth`: not run at `minimal` | design |
 | 5 | gate_cycle | producer=`detailed_design`, validators by level `detailed_design_review_l1..l3`; `skip_at_depth`: not run at `minimal` | design_review |
-| 6 | activity | `release_planner` ("Planner": puts the detailed design's files into phases, by the phase rules; `parameters: { detailedDesign: true }`, `depth_parameters`: `detailedDesign: 'skipped'` at `minimal`) | planning |
-| 7 | gate_cycle | producer=`release_planner`, validators by level `plan_review_l1..l3` | plan_review |
-| 8 | child_workflow | `kind: 'phase'`, iterate_over: `phases` | implementation |
-| 9 | gate_cycle | producer=`developer`, validators `local_verification` — "Final check (merge gate)" | final_review |
-| 10 | activity | `preview_deploy` | final_review |
-| 11 | activity | `integration_review` | final_review |
-| 12 | activity | `cr_closer` (system: merge + PR + cleanup) | final_review |
+| 6 | activity | `test_determination` — the tests the change needs, decided once; `skip_at_depth`: not run at `minimal`; `upstream_through_level: detailed_design`, `selects_tests: true` | planning |
+| 7 | activity | `release_planner` ("Planner": puts the detailed design's files and the decision's spec files into phases, by the phase rules; `parameters: { detailedDesign: true }`, `depth_parameters`: `detailedDesign: 'skipped'` at `minimal`; `step_sources: [test_determination]`) | planning |
+| 8 | gate_cycle | producer=`release_planner`, validators by level `plan_review_l1..l3`; `step_sources: [test_determination]` | plan_review |
+| 9 | child_workflow | `kind: 'phase'`, iterate_over: `phases` | implementation |
+| 10 | gate_cycle | producer=`developer`, validators `local_verification` — "Final check (merge gate)"; `step_sources: [test_determination]` | final_review |
+| 11 | activity | `preview_deploy` | final_review |
+| 12 | activity | `integration_review` | final_review |
+| 13 | activity | `cr_closer` (system: merge + PR + cleanup) | final_review |
 
-**The merge gate is the repository's checks and nothing else.** Row 9 runs `local_verification` on
+**Test determination decides the tests once.** Row 6 runs after the detailed design is accepted and
+before the plan. It reads the requirements, both designs, the repository's rules and the specs
+already in the tree, and delivers one compact list (`test_determination@1`,
+`activities/test-determination/`): per case the requirement ids it shows, the expected result, and
+one action — `reuse` an existing test, `strengthen` one with a named assertion, `add` a new one
+(spec file and exact title), or `non_test` (an inspection, analysis or demonstration, with why it
+suffices). It starts from no new tests: existing evidence counts first, and a test is added only
+for an uncovered core outcome, a known regression or a credible material failure. Its check
+(`test-determination.decision`) holds every requirement accounted for, each case one identity, and
+reused or strengthened evidence a test that exists under that title. It is no doer–reviewer level:
+no reviewer, no revise loop, one accepted record.
+
+- **Who runs it.** One headless doer at assurance L1 and L2; at L3 two independent proposals and
+  one consolidator (the design panel's seats, the assignment's L3 row), under its own panel marker
+  `test-determination-panel` — the consolidator accounts for every proposal and never takes the
+  union by default.
+- **Handed by id.** The rows that read the decision name it in a frozen row field, `step_sources`
+  (CR rows 7, 8 and 10; phase rows 1 and 2). The workflow supplies the step's one accepted record
+  id (`stepSourcesOf`, `workflows/upstream.ts`), it is kept on the run's record beside `upstream`,
+  and `review-protocol/upstream-reads.ts` reads it with the same ownership, success and
+  panel-member checks as a level's delivery. A named decision with no accepted record stops the
+  run; nothing reads it by recency. The decision itself is handed the accepted designs through
+  `upstream_through_level`.
+- **Which contract a run uses.** The row field `selects_tests` is the frozen capability
+  (`testSelectionOwnerOf`, `core/domain/test-selection.ts`): a definition that has it runs the
+  detailed design without `specs` and `cases` (the `detailed-design.test-list` check is not
+  applicable) and shows the prompts' decision wording; a definition frozen before the step has
+  none, and its detailed design names the tests as it did. One prompt file holds both wordings
+  between `<!-- tests:design -->`, `<!-- tests:decision -->` and `<!-- /tests -->` lines.
+- **Retries, redos and corrections.** A retry or a later revise reuses the accepted record. A
+  person's redo at or before the detailed design clears the decision with the rest and a new one is
+  made; a design correction that reopens the detailed design in the same run hands the previous
+  decision to the new one, which changes only what the changed design forces. No gate can send
+  work back to the decision: a reviewer who finds the decision itself wrong raises one blocking
+  finding the developer cannot fix, and a person decides it (finding protocol 2), with the step as
+  the redo target. A wish for more coverage is not such a finding.
+
+**The merge gate is the repository's checks and nothing else.** Row 10 runs `local_verification` on
 the whole change: `check` and the required verification scripts, after the target is found to merge
 (`needsMergeableBase: 'outside_phase'`, `activities/verification/definitions.ts`). A check red on
 the change goes back to the developer as a fix at change-request scope, inside the accepted plan's
 work, and the checks run again; failed checks spend their own allowance
 (`review-and-ship.verification.maxFailures`), and out of it the gate parks for a person. No model
 reviews the whole change there. What used to be asked of a final reviewer is held earlier, by its
-owner: the tests a change needs are the detailed design's list (§6.6, `verification` and its
-`cases`), agreed by the detailed design's review and held at the developer's submit that completes
-the plan (`developer.named-proof`); the before-PR functional area rules are held at that same submit
+owner: the tests a change needs are the test decision's list (row 6; on a definition frozen before
+it, the detailed design's `verification` and its `cases`, §6.6), held at the developer's submit
+that completes the plan (`developer.named-proof`); the before-PR functional area rules are held at that same submit
 (`doer-reviewer/scope-completion.ts`). A change request started before this row keeps the gate it
 froze, the final reviewer (`cr_reviewer`) included; its rounds still read on the page.
 
@@ -1260,7 +1300,7 @@ A round that left a lens out published `cr.gate.lens_skipped` (Appendix C) and p
 
 A step whose assignment row carries members runs as a **panel**: every member does the step on its own, in parallel, then one consolidator — the row's agent — merges their outputs into the step's one output (`_plans/review-panels.md`; what a panel is, the consolidate mode, the disposition rule and the independence rule are [mvp_design_agent_system.md §7, Panels](./mvp_design_agent_system.md#panels--one-step-several-agents)). Everything after the call reads the consolidator's result as it reads a single agent's: `decisions[i]` stays one per validator, and the approval policy, the must-fix veto, the comments to the producer and the park are unchanged.
 
-**The design panel is the one panel that runs** (`_plans/mvp-rework/09-design-panel.md`): `solution_architect` and `detailed_design`, under the `design-panel` marker (below). A review runs one reviewer (`_plans/obligation-list-review-and-scoped-revision.md`, Phase 1): a new review panel is refused when the assignment is saved (422 `PANEL_REFUSED`), and a review panel saved before, at any scope, runs as its consolidator alone, the row's `agentId` (`resolvePanels` answers `single` for a type whose contract reviews, `reviewsByContract` in `change-requests/core/activities/review-panel.ts`). The review panels' own code went with the old review flow (Phase 5): the review contracts' consolidate modes and `panel-member.ts`, the review-only panel modules, the members' check workspaces. So the panel-capable set (`PANEL_CAPABLE_ACTIVITIES`) holds the two designs alone, and so does the workflow's frozen copy (`PANEL_CAPABLE_BY_MARKER = {'design-panel': {solution_architect, detailed_design}}`): the `activity-panel` marker guarded the review types only and went with the version bump (§6.2.2). The machinery below — `callStep`, `runPanel`, the consolidate mode, the disposition rule — serves the design panel. Past CRs' L2 and L3 reviews ran as panels; their member records (`~m<k>`) and dispositions read as described here.
+**The design panel is the one panel that runs** (`_plans/mvp-rework/09-design-panel.md`): `solution_architect` and `detailed_design`, under the `design-panel` marker (below). A review runs one reviewer (`_plans/obligation-list-review-and-scoped-revision.md`, Phase 1): a new review panel is refused when the assignment is saved (422 `PANEL_REFUSED`), and a review panel saved before, at any scope, runs as its consolidator alone, the row's `agentId` (`resolvePanels` answers `single` for a type whose contract reviews, `reviewsByContract` in `change-requests/core/activities/review-panel.ts`). The review panels' own code went with the old review flow (Phase 5): the review contracts' consolidate modes and `panel-member.ts`, the review-only panel modules, the members' check workspaces. So the panel-capable set (`PANEL_CAPABLE_ACTIVITIES`) holds the two designs and test determination, and so does the workflow's frozen copy (`PANEL_CAPABLE_BY_MARKER = {'design-panel': {solution_architect, detailed_design}, 'test-determination-panel': {test_determination}}`; a marker's set is never edited after it ships): the `activity-panel` marker guarded the review types only and went with the version bump (§6.2.2). The machinery below — `callStep`, `runPanel`, the consolidate mode, the disposition rule — serves the design panel. Past CRs' L2 and L3 reviews ran as panels; their member records (`~m<k>`) and dispositions read as described here.
 
 - **One helper.** Every agent call of a step goes through `callStep` (`shared-steps.ts`): a gate's validators (`runValidators`), a plain step (`runActivity`) and a producer's revise turn (`runProducerRetry`). No resolution, or `single`, is the one `callOne`; `refused` runs nothing and returns a blocked result naming the reason, which parks the step; `panel` runs `runPanel`.
 - **Resolved once per round, at the gate's level.** A gate round makes one `resolvePanels` activity call for its panel-capable steps (a verifier never panels) at the gate's **effective** level (`effective.assurance`, which can rise above the triage's), and binds the answer for the round: the assignment row, the consolidator, the ordered members. A plain step resolves at the level a gate on the same state would run at; a revise turn at its gate's. `resolvePanels` reads only and never throws (`agent-execution/core/assignments/resolve-panels.ts`): a configuration it cannot run, or one it could not read, comes back `refused` with the reason. A refused reviewer parks the gate before anyone in the round runs. With no panel-capable type, no round calls it.
@@ -1552,12 +1592,12 @@ the detailed design, the planner and the developer — and each delivers only it
   A reviewer may call a design far past its guide out as a judgement — a `note_down` — never on its
   size alone.
 
-**Skipping the detailed design at `minimal`.** Rows 4 and 5 carry `skip_at_depth` (source step 1,
-depths `minimal`): when the triage's recorded verdict says `minimal`, the workflow marks both
+**Skipping the detailed design at `minimal`.** Rows 4, 5 and 6 carry `skip_at_depth` (source step
+1, depths `minimal`): when the triage's recorded verdict says `minimal`, the workflow marks them
 `skipped` without entering them — no record, no status of their own, the stop point and the next
 step see them as passed (`skippedAtTriageDepth`, `v9-workflow.ts`). Guarded by
 `wf.patched('minimal-skips-detailed-design')`, asked only where a row names a skip and the depth
-matches, so every older history and every `full` run records no marker. Row 6's
+matches, so every older history and every `full` run records no marker. Row 7's
 `depth_parameters` tells the planner `detailedDesign: 'skipped'` (its literal `true` stays — `false`
 is what a frozen pre-08 table means), and the planner's third mode places the high-level design's
 components (`design_component_unplaced`, re-homing `design_file_unplaced`), takes its work beyond
@@ -1826,7 +1866,9 @@ type: its `prior_output` directives are the sides of the final gate (`of: 'upstr
 its frozen row as code review's are; its prompt views and the fixer of a functional area finding are
 the developer's level declaration's (`activities/cr-reviewer/`).
 
-**The delivery that completes the change holds what its requirements name.** A detailed design's
+**The delivery that completes the change holds what its requirements name.** Where the definition
+has the test determination step, the names are the decision's cases; on a definition frozen before
+it, a detailed design's
 `verification` entry shown by a test names its spec files and its `cases`, the titles of the tests
 (`detailed-design.test-list`, `activities/detailed-design/checks/test-list.ts`: an entry without a
 spec or a case, or naming a spec outside the detail's files, is refused; a revise of a detail
@@ -1854,6 +1896,21 @@ held to the nearest declaring ancestor that ran — a non-fallback one first, el
 fallback — each read by its upstream id (the plan's links from the accepted planner delivery's
 payload), and the saved result names its source by that ancestor's level id. No activity name and
 no default source remain.
+
+**The test decision is consulted first.** A contract that is no level declares the same ability on
+itself (`StructuredContract.verification`; `test_determination@1` over its cases, `decisionLinksOf`).
+`verificationSourceFor` reads three sources by what the run's frozen row names: a row that names
+the decision in `step_sources` is held to the accepted decision by id; where that step was skipped,
+only a fallback source may stand in (the plan steps, at a `minimal` depth) — a detailed design that
+ran is never read in its place, and the read is recorded not checked (`unread`); a row that names
+no step source walks the levels as above. The planner places every spec file the decision adds or
+strengthens (`decision_spec_unplaced`, whether or not the detailed design lists it; no
+`notInDesignReason`), and lists each in a step's `verifiedBy.specs` only where the repository runs
+specs after delivery (`decision_spec_off_manifest`). A reused test is no file to place.
+A link carries the spec files its decision adds or strengthens (`edits`). On the developer's last
+phase the check compares them with the files the change request changed: one left untouched flags
+the requirement (`requirement_spec_unchanged`) for the reviewer, since an existing title alone does
+not show the new assertion; a diff that could not be read is `changes_unread`, not checked.
 
 #### 6.6.7 How a level reads its upstream
 

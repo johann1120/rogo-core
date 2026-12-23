@@ -179,6 +179,45 @@ export function verificationSourcesOf(levelId: string): VerificationSourceLevel[
     });
 }
 
+export interface StepVerificationSource {
+  readonly activityType: string;
+  readonly verifying: VerifyingDoer;
+}
+
+export function stepVerificationSources(): StepVerificationSource[] {
+  return listStructuredContracts().flatMap((contract) =>
+    contract.verification === undefined
+      ? []
+      : [{ activityType: contract.activityType, verifying: contract.verification }],
+  );
+}
+
+export function verificationNamesOf(levelId: string, source: string): string | undefined {
+  return (
+    stepVerificationSources().find((entry) => entry.activityType === source)?.verifying
+      .verificationNames ?? verificationSourceLevelOf(levelId, source)?.verifying.verificationNames
+  );
+}
+
+export function stepVerificationDeliveryOf(
+  step: StepVerificationSource,
+  output: Record<string, unknown>,
+): RequirementSpecsDelivery | null {
+  const read = readDoerDelivery(output);
+  const links = step.verifying.verificationOf(read.payload, read.forWorkflow.toldParameters);
+  return links.length === 0 ? null : { source: step.activityType, links: [...links] };
+}
+
+function toldStepSource(
+  input: RequirementSpecFactsInput,
+): { step: StepVerificationSource; output: Record<string, unknown> | null } | null {
+  for (const step of stepVerificationSources()) {
+    if (input.upstream?.stepSources?.has(step.activityType) !== true) continue;
+    return { step, output: input.upstream.deliveries.get(step.activityType)?.output ?? null };
+  }
+  return null;
+}
+
 // The source a finding saved before 5.1 named the plan steps by — the fallback source, today the
 // planner's level.
 const LEGACY_FALLBACK_SOURCE = 'plan';
@@ -209,6 +248,9 @@ async function verificationSourceFor(
   input: RequirementSpecFactsInput,
   unread: string[],
 ): Promise<RequirementSpecsDelivery | null | 'unread'> {
+  const told = toldStepSource(input);
+  if (told !== null && told.output !== null)
+    return stepVerificationDeliveryOf(told.step, told.output);
   const sources = verificationSourcesOf(input.levelId);
   const ordered = [
     ...sources.filter((entry) => entry.verifying.verificationFallback !== true),
@@ -227,6 +269,14 @@ async function verificationSourceFor(
       return 'unread';
     }
     if (output === null) continue;
+    if (told !== null && verifying.verificationFallback !== true) {
+      getLogger().warn(
+        { changeRequestId: input.changeRequestId, activityType: told.step.activityType },
+        'requirement_specs.step_source_skipped',
+      );
+      unread.push(told.step.activityType);
+      return 'unread';
+    }
     return verificationDeliveryOf({ level, verifying }, output);
   }
   return null;

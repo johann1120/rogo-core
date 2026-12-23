@@ -126,6 +126,7 @@ const PINNED_ACTIVITIES = [
   'detailed_design_review_l1',
   'detailed_design_review_l2',
   'detailed_design_review_l3',
+  'test_determination',
   'planning_triage',
   'release_planner',
   'plan_review_l1',
@@ -439,7 +440,15 @@ async function reviseVariant(contract: StructuredContract): Promise<StructuredCo
 let recorded: Outputs;
 
 beforeAll(async () => {
-  buildTestApp();
+  const { store } = buildTestApp();
+  const like = store.activities.get('planning_triage');
+  if (like === undefined) throw new Error('the harness lost planning_triage');
+  store.activities.set('test_determination', {
+    ...like,
+    activityType: 'test_determination',
+    displayName: 'test determination',
+    promptTemplatePath: '_docs/prompts/test_determination.md',
+  });
   registerActivityContracts();
   const root = path.join(FIXTURES_DIR, 'obligation-baseline', 'rogo-mvp-test');
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
@@ -534,6 +543,62 @@ describe('behaviour baseline: the rendered prompt for a fixed input', () => {
       ];
       expect(system).not.toMatch(/\{(crNumber|crTitle|repositoryName|submitTool)\}/);
       pinned(`prompts/${type}.md`, `${sections.join('\n\n')}\n`, 'text');
+    });
+  }
+});
+
+// The same runs on a definition whose test determination step selects the tests
+// (test-determination 3.1): the prompt and the schema a run is shown there, beside the ones above,
+// which every definition frozen before the step keeps byte for byte.
+const TESTS_DECIDED_LATER = [
+  'detailed_design',
+  'detailed_design_review_l1',
+  'detailed_design_review_l2',
+  'detailed_design_review_l3',
+  'release_planner',
+  'plan_review_l1',
+  'plan_review_l2',
+  'plan_review_l3',
+  'developer',
+  'code_review_l1',
+  'code_review_l2',
+  'code_review_l3',
+];
+
+const frozenRecheck = () => Promise.resolve({ [RECHECK_SCOPE.key]: 'all' });
+
+describe('behaviour baseline: the rendered prompt where the tests are decided after the design', () => {
+  for (const type of TESTS_DECIDED_LATER) {
+    it(type, async () => {
+      const def = ACTIVITY_TYPES.find((candidate) => candidate.type === type);
+      if (def?.structuredContract === undefined) throw new Error(`no contract for ${type}`);
+      const run = { testSelection: 'test_determination' };
+      const contract = await contractForRun(def.structuredContract, 'cr-3', frozenRecheck, run);
+      const revise = await contractForRun(def.structuredContract, 'cr-3', frozenRecheck, {
+        ...run,
+        revise: true,
+      });
+      const context = { ...(await contextFor(def, recorded)), ...run };
+      const system = await new PromptResolver(PROMPT_ROOT).resolve(type, context);
+      const legacy = await new PromptResolver(PROMPT_ROOT).resolve(
+        type,
+        await contextFor(def, recorded),
+      );
+      const sections = [
+        `<!-- behaviour baseline (test-determination 3.1): ${type}, ${contract.id}, the tests decided by test_determination. Recorded by behaviour-baseline.spec.ts; re-record with UPDATE_BEHAVIOUR_BASELINE=1 (README.md). -->`,
+        '======== system prompt ========',
+        system,
+        '======== output schema (appended to the system prompt) ========',
+        outputSchemaSection(contract),
+        ...(revise === contract
+          ? []
+          : ['======== output schema on a revise ========', outputSchemaSection(revise)]),
+      ];
+      expect(system).not.toBe(legacy);
+      for (const text of [system, legacy]) expect(text).not.toContain('<!-- tests:');
+      for (const text of [system, legacy]) expect(text).not.toContain('<!-- /tests -->');
+      expect(system).not.toContain('`cases`');
+      pinned(`prompts-tests-decided/${type}.md`, `${sections.join('\n\n')}\n`, 'text');
     });
   }
 });

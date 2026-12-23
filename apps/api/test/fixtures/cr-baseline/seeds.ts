@@ -687,7 +687,7 @@ const twoRuns: Scenario = {
       ),
       closer: addRound(
         world,
-        round(s, 216, { runId: second, stepKey: 'default-cr-12', stepIndex: 12, openedAt: 41 }),
+        round(s, 216, { runId: second, stepKey: 'default-cr-13', stepIndex: 13, openedAt: 41 }),
       ),
     };
     const rows = [
@@ -751,7 +751,7 @@ const twoRuns: Scenario = {
       addRecord(world, cr, {
         id: uid(s, 316),
         activityType: 'cr_closer',
-        stepKey: 'default-cr-12--cr_closer/cycle-1',
+        stepKey: 'default-cr-13--cr_closer/cycle-1',
         cycle: 1,
         status: 'success',
         start: 200,
@@ -787,7 +787,7 @@ const twoRuns: Scenario = {
       'default-cr-3': 1,
       'default-cr-4': 1,
       'default-cr-5': 1,
-      'default-cr-12': 1,
+      'default-cr-13': 1,
     };
     done.executionEpoch = reserved.executionEpoch;
     done.definitionHash = reserved.definitionHash;
@@ -864,9 +864,10 @@ const multiPhase: Scenario = {
       addRound(world, round(s, n, { runId: run, stepKey, stepIndex, openedAt: 10, ...extra }));
     const detail = r(204, 'default-cr-4', 4);
     const detailGate = r(205, 'default-cr-5', 5, { kind: 'gate_cycle', gateCycle: 1 });
-    const planner = r(206, 'default-cr-6', 6);
-    const planGate = r(207, 'default-cr-7', 7, { kind: 'gate_cycle', gateCycle: 1 });
-    const implementation = r(208, 'default-cr-8', 8, { kind: 'child_workflow' });
+    const testDecision = r(209, 'default-cr-6', 6);
+    const planner = r(206, 'default-cr-7', 7);
+    const planGate = r(207, 'default-cr-8', 8, { kind: 'gate_cycle', gateCycle: 1 });
+    const implementation = r(208, 'default-cr-9', 9, { kind: 'child_workflow' });
     const p1 = uid(s, 801);
     const p2 = uid(s, 802);
     const phase1 = r(220, 'phase-1', 0, {
@@ -984,15 +985,27 @@ const multiPhase: Scenario = {
         cycle: 1,
         status: 'success',
         start: 45,
-        end: 48,
+        end: 47,
         output: reviewed(DDR, 'approved', 'Buildable.'),
         runId: run,
         roundId: detailGate,
       },
       {
+        id: uid(s, 308),
+        activityType: 'test_determination',
+        stepKey: 'default-cr-6--test_determination/cycle-1',
+        cycle: 1,
+        status: 'success',
+        start: 47,
+        end: 48,
+        output: produced('test_determination@1', 'Two tests.', { summary: 'Two tests.' }),
+        runId: run,
+        roundId: testDecision,
+      },
+      {
         id: uid(s, 306),
         activityType: 'release_planner',
-        stepKey: 'default-cr-6--release_planner/cycle-1',
+        stepKey: 'default-cr-7--release_planner/cycle-1',
         cycle: 1,
         status: 'success',
         start: 48,
@@ -1005,7 +1018,7 @@ const multiPhase: Scenario = {
       {
         id: uid(s, 307),
         activityType: 'plan_review_l1',
-        stepKey: 'default-cr-7--plan_review_l1/cycle-1',
+        stepKey: 'default-cr-8--plan_review_l1/cycle-1',
         cycle: 1,
         status: 'success',
         start: 60,
@@ -1173,16 +1186,17 @@ const multiPhase: Scenario = {
       'default-cr-6': 1,
       'default-cr-7': 1,
       'default-cr-8': 1,
-      'default-cr-8/phase-1': 1,
-      'default-cr-8/phase-1/default-phase-0': 1,
-      'default-cr-8/phase-1/default-phase-1': 1,
-      'default-cr-8/phase-1/default-phase-2': 1,
-      'default-cr-8/phase-1/default-phase-3': 1,
-      'default-cr-8/phase-1/default-phase-4': 1,
-      'default-cr-8/phase-1/default-phase-5': 1,
-      'default-cr-8/phase-2': 1,
-      'default-cr-8/phase-2/default-phase-0': 1,
-      'default-cr-8/phase-2/default-phase-1': 1,
+      'default-cr-9': 1,
+      'default-cr-9/phase-1': 1,
+      'default-cr-9/phase-1/default-phase-0': 1,
+      'default-cr-9/phase-1/default-phase-1': 1,
+      'default-cr-9/phase-1/default-phase-2': 1,
+      'default-cr-9/phase-1/default-phase-3': 1,
+      'default-cr-9/phase-1/default-phase-4': 1,
+      'default-cr-9/phase-1/default-phase-5': 1,
+      'default-cr-9/phase-2': 1,
+      'default-cr-9/phase-2/default-phase-0': 1,
+      'default-cr-9/phase-2/default-phase-1': 1,
     };
     state.definitionHash = cr.definition.hash;
     await project(state, 'phase 2 started');

@@ -684,7 +684,7 @@ describe('which events say to look', () => {
       ledgerOutcomeAt(
         event('cr.gate.cycle.iterated', { cycle: 2, accumulated: ['[cycle 2][plan_review_l2] x'] }),
       ),
-    ).toMatchObject({ kind: 'cr', gate: { stepIndex: 7 }, round: 2, verdict: 'rejected' });
+    ).toMatchObject({ kind: 'cr', gate: { stepIndex: 8 }, round: 2, verdict: 'rejected' });
     expect(
       ledgerOutcomeAt(
         event('cr.gate.cycle.iterated', {
@@ -706,12 +706,12 @@ describe('which events say to look', () => {
   it('an exhausted gate by its producer; the step after a gate; nothing else', () => {
     expect(
       ledgerOutcomeAt(event('cr.gate.max_cycles', { producer: 'release_planner' })),
-    ).toMatchObject({ gate: { stepIndex: 7 }, round: 'last', verdict: 'rejected' });
-    // `developer` produces the final review (CR step 9) and the phase's code review (phase step
+    ).toMatchObject({ gate: { stepIndex: 8 }, round: 'last', verdict: 'rejected' });
+    // `developer` produces the final review (CR step 10) and the phase's code review (phase step
     // 2): the level the event was logged at tells them apart.
     expect(ledgerOutcomeAt(event('cr.gate.max_cycles', { producer: 'developer' }))).toMatchObject({
       kind: 'cr',
-      gate: { stepIndex: 9 },
+      gate: { stepIndex: 10 },
       round: 'last',
       verdict: 'rejected',
     });
@@ -729,12 +729,18 @@ describe('which events say to look', () => {
         event('cr.activity.started', { activityType: 'design_review_l2', phaseId: null }),
       ),
     ).toBeNull();
-    // 08: the planner is the step after the detailed design's gate (5) — its pass.
+    // The test determination is the step after the detailed design's gate (5) — its pass; the
+    // planner follows a step that is no gate.
+    expect(
+      ledgerOutcomeAt(
+        event('cr.activity.started', { activityType: 'test_determination', phaseId: null }),
+      ),
+    ).toMatchObject({ gate: { stepIndex: 5 }, verdict: 'approved' });
     expect(
       ledgerOutcomeAt(
         event('cr.activity.started', { activityType: 'release_planner', phaseId: null }),
       ),
-    ).toMatchObject({ gate: { stepIndex: 5 }, verdict: 'approved' });
+    ).toBeNull();
     expect(
       ledgerOutcomeAt(
         event('cr.activity.started', { activityType: 'phase_committer', phaseId: PHASE }, PHASE),

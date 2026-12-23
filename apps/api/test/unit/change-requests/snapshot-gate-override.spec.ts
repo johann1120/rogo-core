@@ -46,7 +46,7 @@ function projectedGate(status: string, events: EventLogRow[]) {
   };
 }
 const gatePark = row('cr.blocked', '2026-09-26T02:26:40Z', {
-  stepIndex: 9,
+  stepIndex: 10,
   activityType: null,
   blockKind: 'error',
   reason: 'gate cycle: 1 cycles exhausted',
@@ -56,7 +56,7 @@ const gatePark = row('cr.blocked', '2026-09-26T02:26:40Z', {
 describe('projectedGate', () => {
   it('names the gate of the last park while the CR is blocked', () => {
     expect(projectedGate('blocked', [gatePark])).toEqual({
-      stepIndex: 9,
+      stepIndex: 10,
       phaseId: null,
       // The final review's producer (final-review-sends-fixes-to-developer 3.1).
       producer: 'developer',
@@ -70,7 +70,7 @@ describe('projectedGate', () => {
 
   it('is null when the last park was not a gate', () => {
     const later = row('cr.blocked', '2026-09-26T03:00:00Z', {
-      stepIndex: 10,
+      stepIndex: 11,
       activityType: 'preview_deploy',
       blockKind: 'error',
       reason: 'deploy failed',

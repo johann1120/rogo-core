@@ -78,7 +78,7 @@ afterAll(() => {
 });
 
 const CR = 'cr-1';
-const GATE = 'cr/default-cr-7';
+const GATE = 'cr/default-cr-8';
 const at = new Date('2026-11-09T12:00:00Z');
 
 function ledger(text: string) {
@@ -143,7 +143,7 @@ function review(
     id,
     activityType,
     inputData: {
-      stepKey: over.stepKey ?? `default-cr-7--${activityType}/cycle-${String(cycle)}`,
+      stepKey: over.stepKey ?? `default-cr-8--${activityType}/cycle-${String(cycle)}`,
       upstream: 'upstream' in over ? over.upstream : UPSTREAM,
       reviewed: 'reviewed' in over ? over.reviewed : REVIEWED,
     },
@@ -153,7 +153,7 @@ function review(
 const DELIVERIES = [
   delivery('design', 'solution_architect', 'default-cr-2'),
   delivery('detail', 'detailed_design', 'default-cr-4'),
-  delivery('plan', 'release_planner', 'default-cr-6'),
+  delivery('plan', 'release_planner', 'default-cr-7'),
 ];
 
 function definition(): DefinitionSnapshot {
@@ -216,7 +216,7 @@ function escapeOf(producer: string, findingId: string) {
 const EXPECTED = [
   saved('design', 'solution_architect', 'cr/default-cr-2'),
   saved('detail', 'detailed_design', 'cr/default-cr-4'),
-  saved('plan', 'release_planner', 'cr/default-cr-6'),
+  saved('plan', 'release_planner', 'cr/default-cr-7'),
 ];
 
 describe('design correction evidence off the round’s reviewer records (3.3)', () => {
@@ -260,7 +260,7 @@ describe('design correction evidence off the round’s reviewer records (3.3)', 
   });
 
   it('accepts a producer revise accepted under its gate as the reviewed delivery', async () => {
-    const revise = delivery('plan-revise', 'release_planner', 'default-cr-7', 2);
+    const revise = delivery('plan-revise', 'release_planner', 'default-cr-8', 2);
     const records = [
       ...DELIVERIES,
       revise,
@@ -273,7 +273,7 @@ describe('design correction evidence off the round’s reviewer records (3.3)', 
       ok: true,
       deliveries: [
         ...EXPECTED.slice(0, 2),
-        saved('plan-revise', 'release_planner', 'cr/default-cr-6'),
+        saved('plan-revise', 'release_planner', 'cr/default-cr-7'),
       ],
     });
   });
@@ -309,7 +309,7 @@ describe('design correction evidence off the round’s reviewer records (3.3)', 
     ],
     [
       'a panel member’s record',
-      [review('review', 'plan_review_l2', { stepKey: 'default-cr-7--plan_review_l2~m1/cycle-2' })],
+      [review('review', 'plan_review_l2', { stepKey: 'default-cr-8--plan_review_l2~m1/cycle-2' })],
       ['review'],
       "does not belong to this gate's cycle 2",
     ],

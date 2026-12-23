@@ -877,8 +877,10 @@ async function callOne(
 // doer's panel — and, under the same marker, the members a parked step keeps
 // (`panelCarry`).
 export const DESIGN_PANEL_PATCH = 'design-panel';
+export const TEST_DETERMINATION_PANEL_PATCH = 'test-determination-panel';
 export const PANEL_CAPABLE_BY_MARKER: Readonly<Record<string, ReadonlySet<string>>> = {
   [DESIGN_PANEL_PATCH]: new Set(['solution_architect', 'detailed_design']),
+  [TEST_DETERMINATION_PANEL_PATCH]: new Set(['test_determination']),
 };
 
 // A panel's members run inside a cancellation scope of their own (review-panels

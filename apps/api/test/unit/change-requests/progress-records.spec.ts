@@ -35,7 +35,7 @@ const DEFINITION = { cr: buildDefaultDefinition('cr'), phase: buildDefaultDefini
 // implementation (phases), a phase's developer and its code-review gate.
 const ARCHITECT = 'cr/default-cr-2';
 const DESIGN_GATE = 'cr/default-cr-3';
-const IMPLEMENTATION = 'cr/default-cr-8';
+const IMPLEMENTATION = 'cr/default-cr-9';
 const SINGLE: Seat = { kind: 'single', key: 'main' };
 
 let serial = 0;
@@ -163,7 +163,7 @@ function phasePath(
   const row = DEFINITION.phase.steps.find((step) => step.id === stepId);
   if (row === undefined) throw new Error(`no row ${stepId}`);
   return [
-    crLevel('default-cr-8', 1),
+    crLevel('default-cr-9', 1),
     {
       stepKey: `phase-${String(phase.number)}`,
       phaseNumber: phase.number,
@@ -467,10 +467,10 @@ describe('the record ids read from the attempts’ placement (one-cr-store 8.4)'
     const state = progressAt(
       { [IMPLEMENTATION]: 1 },
       {
-        'default-cr-8': 1,
-        'default-cr-8/phase-1': 2,
-        'default-cr-8/phase-1/default-phase-1': 2,
-        'default-cr-8/phase-1/default-phase-2': 2,
+        'default-cr-9': 1,
+        'default-cr-9/phase-1': 2,
+        'default-cr-9/phase-1/default-phase-1': 2,
+        'default-cr-9/phase-1/default-phase-2': 2,
       },
     );
     state.phases = [

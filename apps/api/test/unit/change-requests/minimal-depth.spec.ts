@@ -1,7 +1,8 @@
 // design-levels-adoption Phase 9 — the detailed design skipped at depth `minimal`, outside the
 // workflow (the workflow side is `test/sim/minimal-skips-detail.sim.spec.ts`):
 //
-//   9.1  the default table says it — rows 4 and 5 skip at `minimal`, a frozen row never does;
+//   9.1  the default table says it — rows 4, 5 and 6 (the detailed design, its review and the test
+//        decision) skip at `minimal`, a frozen row never does;
 //   9.2  the planner's third mode — told `detailedDesign: 'skipped'`, it places the high-level
 //        design's components, takes its work beyond code from them and the design's risks, traces
 //        to the architect, and stamps the mode for its revise; a `full` planner is unchanged;
@@ -75,23 +76,29 @@ describe('the default table skips the detailed design at minimal (9.1)', () => {
     return row;
   };
 
-  it('rows 4 and 5 skip at minimal, read off the triage (step 1); every other row runs', () => {
+  it('rows 4, 5 and 6 skip at minimal, read off the triage (step 1); every other row runs', () => {
     expect(skippedAtDepth(at(4), 'minimal')).toBe(true);
     expect(skippedAtDepth(at(5), 'minimal')).toBe(true);
+    expect(at(6).activityType).toBe('test_determination');
+    expect(skippedAtDepth(at(6), 'minimal')).toBe(true);
     for (const row of steps) {
       expect(skippedAtDepth(row, 'full')).toBe(false);
       expect(skippedAtDepth(row, null)).toBe(false);
-      if (row.stepIndex !== 4 && row.stepIndex !== 5) {
+      if (![4, 5, 6].includes(row.stepIndex)) {
         expect(skippedAtDepth(row, 'minimal')).toBe(false);
       }
     }
     expect(skipsActivityAtDepth(steps, 'detailed_design', 'minimal')).toBe(true);
     expect(skipsActivityAtDepth(steps, 'detailed_design', 'full')).toBe(false);
+    expect(skipsActivityAtDepth(steps, 'test_determination', 'minimal')).toBe(true);
+    expect(skipsActivityAtDepth(steps, 'test_determination', 'full')).toBe(false);
   });
 
   it('the planner is told `skipped` at minimal, its own `true` otherwise', () => {
-    const planner = at(6);
-    if (planner.kind !== 'activity') throw new Error('step 6 is the planner');
+    const planner = at(7);
+    if (planner.kind !== 'activity' || planner.activityType !== 'release_planner') {
+      throw new Error('step 7 is the planner');
+    }
     const told = (depth: string | null) =>
       parametersAtDepth(planner, (index) => (index === 1 ? { depth } : null));
     expect(told('minimal')).toEqual({ detailedDesign: 'skipped' });

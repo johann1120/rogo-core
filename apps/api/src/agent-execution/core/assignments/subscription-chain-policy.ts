@@ -41,6 +41,7 @@ export interface ChainAssignment {
   readonly activityType: string;
   readonly agentId: string;
   readonly members: readonly string[];
+  readonly assuranceLevel?: 1 | 2 | 3;
 }
 
 const one = (activityType: string, agentId: string): ChainAssignment => ({
@@ -55,6 +56,13 @@ const panel = (
   members: readonly string[],
   agentId: string,
 ): ChainAssignment => ({ activityType, agentId, members });
+
+const panelAt = (
+  activityType: string,
+  assuranceLevel: 1 | 2 | 3,
+  members: readonly string[],
+  agentId: string,
+): ChainAssignment => ({ activityType, agentId, members, assuranceLevel });
 
 // The design panel's seats (09, D1): Opus and Sol design, Opus consolidates.
 const DESIGN_PANEL = [OPUS, SOL] as const;
@@ -80,6 +88,8 @@ const TABLE: readonly ChainAssignment[] = [
   one('detailed_design_review_l1', SOL),
   one('detailed_design_review_l2', SOL),
   one('detailed_design_review_l3', SOL),
+  one('test_determination', SOL),
+  panelAt('test_determination', 3, DESIGN_PANEL, OPUS),
   one('planning_triage', FAST),
   one('release_planner', SOL),
   one('plan_review_l1', SOL),

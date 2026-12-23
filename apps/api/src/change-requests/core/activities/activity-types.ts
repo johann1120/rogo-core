@@ -56,6 +56,7 @@ import { previewDeploy } from './preview-deploy/definition.js';
 import { releasePlanner } from './release-plan/definition.js';
 import { runAnalysis, runConversation } from './run-analysis/definition.js';
 import { solutionArchitect } from './solution-architect/definition.js';
+import { testDetermination } from './test-determination/definition.js';
 import { baseVerification, localVerification, remoteCi } from './verification/definitions.js';
 
 // The definition shape lives in `./definition.js` (no aggregator→definition
@@ -77,6 +78,7 @@ export const ACTIVITY_TYPES: readonly ActivityTypeDefinition[] = [
   detailedDesignReviewL1,
   detailedDesignReviewL2,
   detailedDesignReviewL3,
+  testDetermination,
   planningTriage,
   releasePlanner,
   planReviewL1,
@@ -284,6 +286,7 @@ const SEED_ORDER = [
   // Appended (_plans/early-lint-and-lint-limits.md, Phase 4).
   'base_verification',
   'claim_verifier',
+  'test_determination',
 ];
 
 // The rows seed.ts upserts into the Activity table, in seed order. Throws on

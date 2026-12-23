@@ -103,6 +103,11 @@ export function detailedDesignOutput(spec: DetailedDesignRecordSpec): Record<str
 }
 
 /** The gate's findings on a detail, judged without a high-level design, map or worktree. */
-export function detailedDesignFindingCodes(payload: SubmitDetailedDesignInput): string[] {
-  return detailedDesignGateFindings(payload, OUTPUT_CTX).map((finding) => finding.code);
+export function detailedDesignFindingCodes(
+  payload: SubmitDetailedDesignInput,
+  told: Pick<DetailedDesignGateContext, 'testsDecidedLater'> = {},
+): string[] {
+  return detailedDesignGateFindings(payload, { ...OUTPUT_CTX, ...told }).map(
+    (finding) => finding.code,
+  );
 }

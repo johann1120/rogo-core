@@ -44,6 +44,7 @@ export * from './change-requests/design/high-level-design.js';
 export * from './change-requests/design/plan-review.js';
 export * from './change-requests/design/planning-triage.js';
 export * from './change-requests/design/solution-design.js';
+export * from './change-requests/design/test-determination.js';
 export * from './change-requests/design/triage.js';
 export * from './change-requests/design/wireframe-fence.js';
 export * from './change-requests/design-correction.js';

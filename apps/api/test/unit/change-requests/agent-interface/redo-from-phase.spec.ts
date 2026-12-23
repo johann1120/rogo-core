@@ -42,7 +42,7 @@ const DEVELOPER = 'default-phase-1';
 const CODE_REVIEW = 'default-phase-2';
 const REMOTE_CI = 'default-phase-3';
 // The default CR definition's phases step.
-const PHASES_STEP = 'cr/default-cr-8';
+const PHASES_STEP = 'cr/default-cr-9';
 
 let h: TestHarness;
 
@@ -168,7 +168,7 @@ function finishedBefore(
   stepIndex: number,
   at: { phase1: string; inPhase: 1 | 2; atStep: number },
 ): boolean {
-  if (stepKey.startsWith('cr/')) return stepIndex < 8;
+  if (stepKey.startsWith('cr/')) return stepIndex < 9;
   if (stepKey.startsWith(`phase:${at.phase1}/`)) return at.inPhase === 2 || stepIndex < at.atStep;
   return at.inPhase === 2 && stepIndex < at.atStep;
 }
@@ -326,12 +326,12 @@ describe('redoFrom a step inside a phase', () => {
   it('an unfinished CR step before the phases step: PREDECESSOR_NOT_FINISHED', async () => {
     const { crId, phase1 } = await inPhases(1, 3);
     state(crId, (s) => {
-      const step = new Map(Object.entries(s.steps)).get('cr/default-cr-7');
+      const step = new Map(Object.entries(s.steps)).get('cr/default-cr-8');
       if (step !== undefined) step.status = 'failed';
     });
     const outcome = await recovery().redoFrom(crId, redoRequest(key(phase1, DEVELOPER)));
     expect(outcome).toMatchObject({ status: 'refused', code: 'PREDECESSOR_NOT_FINISHED' });
-    expect(outcome.status === 'refused' && outcome.says).toContain('cr/default-cr-7');
+    expect(outcome.status === 'refused' && outcome.says).toContain('cr/default-cr-8');
   });
 
   it.each([

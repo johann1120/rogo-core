@@ -483,6 +483,7 @@ const REQUIREMENT_SPECS_STEP: GateStep<
       ...(ctx.deliveredTestDeclarations !== undefined && {
         testDeclarations: ctx.deliveredTestDeclarations,
       }),
+      ...(ctx.deliveredPaths !== undefined && { changedPaths: ctx.deliveredPaths }),
     };
   },
 );

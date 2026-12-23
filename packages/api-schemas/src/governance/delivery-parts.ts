@@ -52,7 +52,12 @@ import { panelOutputSchema } from '../change-requests/panel.js';
 import { completionRemedySchema } from './completion-assessment.js';
 import { upstreamRefSchema } from './delivery-references.js';
 
-export { type UpstreamRef, upstreamRefSchema } from './delivery-references.js';
+export {
+  type StepSourceRef,
+  stepSourceRefSchema,
+  type UpstreamRef,
+  upstreamRefSchema,
+} from './delivery-references.js';
 
 import { documentConformanceSchema, upstreamConformanceSchema } from './documents.js';
 import { obligationLedgerSchema } from './obligations.js';

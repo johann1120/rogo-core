@@ -8,7 +8,12 @@ import type { WorkflowDefinitionRow } from '../domain/workflow.js';
 import type { IWorkflowDefinitionService } from '../ports/WorkflowDefinitionService.port.js';
 
 import { parseStepTable } from './parse-step.js';
-import { DEFAULT_DEFINITION_NAMES, STEP_TABLES, type StepTableKind } from './step-tables.js';
+import {
+  DEFAULT_DEFINITION_NAMES,
+  STEP_TABLES,
+  type StepTableKind,
+  type StepTableRow,
+} from './step-tables.js';
 
 // Stable ids: the definition is `default-<kind>`, a step `default-<kind>-<index>`
 // (the step id names the step's deliverable folder, so no characters a path
@@ -24,7 +29,13 @@ export function stepIdFor(kind: StepTableKind, stepIndex: number): string {
 
 export function buildDefaultDefinition(kind: StepTableKind): WorkflowDefinitionRow {
   // eslint-disable-next-line security/detect-object-injection -- StepTableKind union key into a literal map
-  const table = STEP_TABLES[kind];
+  return buildDefinitionFrom(kind, STEP_TABLES[kind]);
+}
+
+export function buildDefinitionFrom(
+  kind: StepTableKind,
+  table: readonly StepTableRow[],
+): WorkflowDefinitionRow {
   return {
     id: definitionIdFor(kind),
     name: definitionIdFor(kind),

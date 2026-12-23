@@ -492,9 +492,11 @@ yes/no question the reviewer judges (`skills/rogo-documents/schema.md`, "The aut
   answer's digest (`answerDigest`) only where given, so a confirm made on one does not lapse for
   being read again.
 - **Requirements declare their proof** (principle 7). Execution proof may name specs; inspection
-  and analysis remain valid where declared and do not require an invented test file. The specs the detailed design
-  names are its `verification` entries' `specs` — or, where no detail ran (`minimal`), the plan
-  steps' `verifies` beside their specs. One central check, `code.requirement-specs`
+  and analysis remain valid where declared and do not require an invented test file. The specs a change
+  is held to are the test decision's cases (`test_determination`, decided once after the detailed
+  design: reused, strengthened and added tests by spec file and title) — on a definition frozen
+  before that step, the detailed design's `verification` entries' `specs` — or, where neither ran
+  (`minimal`), the plan steps' `verifies` beside their specs. One central check, `code.requirement-specs`
   (`structured-contract/checks/requirement-specs.ts`, design-levels-adoption 7.2), reads them at
   the developer's gate and is shown to code review: a named spec missing from the work is flagged
   (always right), one present but on no verification manifest is not checked, one on a manifest is

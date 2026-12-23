@@ -164,6 +164,7 @@ export interface AgentContext extends Omit<CompletionExecutionFacts, 'completion
   // delivery records them. Absent: the run was told none.
   upstream?: UpstreamRef[];
   reviewed?: UpstreamRef;
+  testSelection?: string;
   // A doer's revise (obligation-list-review-and-scoped-revision 3.1): its previous work — the
   // base record and digest its edits merge onto, its documents, the failed entry ids, the parts
   // in bounds and how to submit edits — prebuilt by the gatherer from the gate's deliveries, the

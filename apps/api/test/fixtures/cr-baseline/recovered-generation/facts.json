@@ -3,7 +3,7 @@
     "changeRequest": {
       "ref": {
         "kind": "change_request",
-        "id": "00000000-0000-4000-8000-000000000094",
+        "id": "00000000-0000-4000-8000-000000000095",
         "displayNumber": "CR-7",
         "title": "A recovered generation",
         "repositoryId": "00000000-0000-4000-8000-000000000005",
@@ -31,12 +31,12 @@
         }
       },
       "overlapIdentity": {
-        "changeRequestId": "00000000-0000-4000-8000-000000000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000095",
         "designVersion": "0c10162276426863eec13a49bef4066d338040d85490ad600c0877ee107c0777",
         "sourceVersion": "a77dbd9b1356b7affe5fcb9603d2aa64fd4f0cba640e688acc92862b25acbe98",
         "headSha": "base000000000000000000000000000000000007",
         "baseSha": "base000000000000000000000000000000000007",
-        "snapshotId": "729b9b4d96de60f86be9cd90cf89ebdbace94f686079e8770ae7a7eda3b1bf02"
+        "snapshotId": "29c8dcf137929274f38b9cf55de8b8bfcc8c5614ed54a56c9a26a3b3524df4d6"
       },
       "codeMapVersion": "3e9568564b7aa6aea491488f94810e3068a0c5af9a61cc5ca7db87ca957107ac",
       "preDesignSplit": false,
@@ -66,13 +66,13 @@
   "pipeline": {
     "projection": {
       "state": {
-        "crId": "00000000-0000-4000-8000-000000000094",
+        "crId": "00000000-0000-4000-8000-000000000095",
         "schemaVersion": 1,
         "generation": 1,
         "executionEpoch": 0,
         "seq": 1,
-        "correlationId": "00000000-0000-4000-8000-000000000094",
-        "definitionHash": "94af2cc362371bf052f749c44a7a72d94b9538ae96c17fa252ec100595ca9903",
+        "correlationId": "00000000-0000-4000-8000-000000000095",
+        "definitionHash": "92eaecb54018f2bb8b0e45b4695183fc7df7ff550270d17e33e51bbc0340e167",
         "lifecycle": {
           "kind": "active"
         },
@@ -137,13 +137,22 @@
             "stepIndex": 6,
             "kind": "activity",
             "statusOnEntry": "planning",
-            "activityType": "release_planner",
+            "activityType": "test_determination",
             "status": "pending",
             "cycle": 0,
             "recordIds": []
           },
           "cr/default-cr-7": {
             "stepIndex": 7,
+            "kind": "activity",
+            "statusOnEntry": "planning",
+            "activityType": "release_planner",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-8": {
+            "stepIndex": 8,
             "kind": "gate_cycle",
             "statusOnEntry": "plan_review",
             "activityType": null,
@@ -151,8 +160,8 @@
             "cycle": 0,
             "recordIds": []
           },
-          "cr/default-cr-8": {
-            "stepIndex": 8,
+          "cr/default-cr-9": {
+            "stepIndex": 9,
             "kind": "child_workflow",
             "statusOnEntry": "implementation",
             "activityType": null,
@@ -160,20 +169,11 @@
             "cycle": 0,
             "recordIds": []
           },
-          "cr/default-cr-9": {
-            "stepIndex": 9,
+          "cr/default-cr-10": {
+            "stepIndex": 10,
             "kind": "gate_cycle",
             "statusOnEntry": "final_review",
             "activityType": null,
-            "status": "pending",
-            "cycle": 0,
-            "recordIds": []
-          },
-          "cr/default-cr-10": {
-            "stepIndex": 10,
-            "kind": "activity",
-            "statusOnEntry": "final_review",
-            "activityType": "preview_deploy",
             "status": "pending",
             "cycle": 0,
             "recordIds": []
@@ -182,13 +182,22 @@
             "stepIndex": 11,
             "kind": "activity",
             "statusOnEntry": "final_review",
-            "activityType": "integration_review",
+            "activityType": "preview_deploy",
             "status": "pending",
             "cycle": 0,
             "recordIds": []
           },
           "cr/default-cr-12": {
             "stepIndex": 12,
+            "kind": "activity",
+            "statusOnEntry": "final_review",
+            "activityType": "integration_review",
+            "status": "pending",
+            "cycle": 0,
+            "recordIds": []
+          },
+          "cr/default-cr-13": {
+            "stepIndex": 13,
             "kind": "activity",
             "statusOnEntry": "final_review",
             "activityType": "cr_closer",
@@ -297,13 +306,13 @@
       }
     },
     "overlapIdentity": {
-      "changeRequestId": "00000000-0000-4000-8000-000000000094",
+      "changeRequestId": "00000000-0000-4000-8000-000000000095",
       "designVersion": "0c10162276426863eec13a49bef4066d338040d85490ad600c0877ee107c0777",
       "sourceVersion": "a77dbd9b1356b7affe5fcb9603d2aa64fd4f0cba640e688acc92862b25acbe98",
       "headSha": "base000000000000000000000000000000000007",
       "baseSha": "base000000000000000000000000000000000007"
     },
-    "id": "00000000-0000-4000-8000-000000000094",
+    "id": "00000000-0000-4000-8000-000000000095",
     "number": 7,
     "repositoryId": "00000000-0000-4000-8000-000000000005",
     "title": "A recovered generation",
@@ -451,6 +460,22 @@
             "stepIndex": 6,
             "nextStepIndex": null,
             "kind": "activity",
+            "activityType": "test_determination",
+            "config": {
+              "statusOnEntry": "planning",
+              "skipAtDepth": {
+                "sourceStep": 1,
+                "depths": ["minimal"]
+              },
+              "selectsTests": true,
+              "upstreamThroughLevel": "detailed_design"
+            }
+          },
+          {
+            "id": "default-cr-7",
+            "stepIndex": 7,
+            "nextStepIndex": null,
+            "kind": "activity",
             "activityType": "release_planner",
             "config": {
               "statusOnEntry": "planning",
@@ -469,12 +494,13 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design"],
               "routesDesignCorrections": true,
-              "continuesAcrossBudget": false
+              "continuesAcrossBudget": false,
+              "stepSources": ["test_determination"]
             }
           },
           {
-            "id": "default-cr-7",
-            "stepIndex": 7,
+            "id": "default-cr-8",
+            "stepIndex": 8,
             "nextStepIndex": null,
             "kind": "gate_cycle",
             "activityType": null,
@@ -503,12 +529,13 @@
               "upstreamProducers": ["solution_architect", "detailed_design"],
               "routesDesignCorrections": true,
               "continuesAcrossBudget": false,
+              "stepSources": ["test_determination"],
               "levelSource": 1
             }
           },
           {
-            "id": "default-cr-8",
-            "stepIndex": 8,
+            "id": "default-cr-9",
+            "stepIndex": 9,
             "nextStepIndex": null,
             "kind": "child_workflow",
             "activityType": null,
@@ -519,8 +546,8 @@
             }
           },
           {
-            "id": "default-cr-9",
-            "stepIndex": 9,
+            "id": "default-cr-10",
+            "stepIndex": 10,
             "nextStepIndex": null,
             "kind": "gate_cycle",
             "activityType": null,
@@ -552,12 +579,13 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
-            "id": "default-cr-10",
-            "stepIndex": 10,
+            "id": "default-cr-11",
+            "stepIndex": 11,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "preview_deploy",
@@ -566,8 +594,8 @@
             }
           },
           {
-            "id": "default-cr-11",
-            "stepIndex": 11,
+            "id": "default-cr-12",
+            "stepIndex": 12,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "integration_review",
@@ -576,8 +604,8 @@
             }
           },
           {
-            "id": "default-cr-12",
-            "stepIndex": 12,
+            "id": "default-cr-13",
+            "stepIndex": 13,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "cr_closer",
@@ -627,7 +655,8 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
@@ -675,7 +704,8 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
@@ -736,7 +766,7 @@
           }
         ]
       },
-      "hash": "94af2cc362371bf052f749c44a7a72d94b9538ae96c17fa252ec100595ca9903"
+      "hash": "92eaecb54018f2bb8b0e45b4695183fc7df7ff550270d17e33e51bbc0340e167"
     },
     "assuranceLevelPin": null,
     "createdAt": "2026-10-01T12:00:00.000Z",
@@ -869,7 +899,7 @@
         "createdAt": "2026-10-01T09:21:00.000Z"
       },
       {
-        "id": "00000000-0000-4000-8000-000000000095",
+        "id": "00000000-0000-4000-8000-000000000096",
         "activityType": "request_intake",
         "status": "success",
         "mode": "agent",
@@ -895,11 +925,11 @@
         "id": "cb000007-0000-4000-8000-000000001001",
         "eventId": "cb000007-0000-4000-8000-000000001001",
         "eventType": "cr.blocked",
-        "changeRequestId": "00000000-0000-4000-8000-000000000094",
-        "correlationId": "corr-000094",
+        "changeRequestId": "00000000-0000-4000-8000-000000000095",
+        "correlationId": "corr-000095",
         "occurredAt": "2026-10-01T09:10:00.000Z",
         "entityType": "change_request",
-        "entityId": "00000000-0000-4000-8000-000000000094",
+        "entityId": "00000000-0000-4000-8000-000000000095",
         "eventData": {
           "reason": "activity heartbeat timed out: the worker was lost",
           "blockKind": "error",

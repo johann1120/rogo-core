@@ -320,8 +320,8 @@ function expectRefused(doer: Doer, payload: Payload, locator: string, section: s
 // ── the registry ─────────────────────────────────────────────────────────────
 
 describe('the contracts the reader is checked against', () => {
-  it('registers twelve contracts, four of them doers whose submit makes files citable', () => {
-    expect(contracts).toHaveLength(12);
+  it('registers thirteen contracts, four of them doers whose submit makes files citable', () => {
+    expect(contracts).toHaveLength(13);
     expect(
       contracts
         .filter((entry) => (entry as AnyContract).answersObligations?.citablePaths !== undefined)

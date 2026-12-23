@@ -1,0 +1,385 @@
+{
+  "activityType": "test_determination",
+  "contractId": "test_determination@1",
+  "run": {
+    "serverName": "rogo_test_determination",
+    "submitTool": "mcp__rogo_test_determination__submit_test_determination",
+    "tools": [
+      {
+        "name": "submit_test_determination",
+        "description": "Submit the test decision. THIS CALL is the deliverable — chat prose is discarded. Every required id is named by a case; a reused or strengthened test exists in the repository under the title you quote. If the gate rejects it, fix exactly what the reason names and call again.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "summary": {
+              "minItems": 1,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "description": "The decision in facts, one per entry: what existing tests already show, what is strengthened, what is added and why. Never a paragraph joined with semicolons. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it."
+            },
+            "cases": {
+              "default": [],
+              "description": "One case per observable result, each naming every requirement id it shows. Every required id is named by at least one case. A compact list: no case per permutation, no test for a helper existing.",
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^T\\d+$",
+                        "description": "This case, numbered in order: T1, T2, …"
+                      },
+                      "requirementIds": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[RD]\\d+$"
+                        },
+                        "description": "Every requirement id (R-ids and D-ids) this one case shows. One case may serve several."
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The observable result that shows the requirements hold, in one sentence."
+                      },
+                      "action": {
+                        "type": "string",
+                        "const": "reuse",
+                        "description": "A test that exists at the working base already shows the result. No edit."
+                      },
+                      "spec": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300,
+                        "description": "The spec file, repo-root-relative."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The title of the test in that file, exactly as the test carries it."
+                      }
+                    },
+                    "required": ["id", "requirementIds", "expected", "action", "spec", "title"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^T\\d+$",
+                        "description": "This case, numbered in order: T1, T2, …"
+                      },
+                      "requirementIds": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[RD]\\d+$"
+                        },
+                        "description": "Every requirement id (R-ids and D-ids) this one case shows. One case may serve several."
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The observable result that shows the requirements hold, in one sentence."
+                      },
+                      "action": {
+                        "type": "string",
+                        "const": "strengthen",
+                        "description": "A test that exists shows the result once it gains one assertion."
+                      },
+                      "spec": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300,
+                        "description": "The spec file, repo-root-relative."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The title of the test in that file, exactly as the test carries it."
+                      },
+                      "assertion": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The assertion the existing test lacks, in one sentence."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "requirementIds",
+                      "expected",
+                      "action",
+                      "spec",
+                      "title",
+                      "assertion"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^T\\d+$",
+                        "description": "This case, numbered in order: T1, T2, …"
+                      },
+                      "requirementIds": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[RD]\\d+$"
+                        },
+                        "description": "Every requirement id (R-ids and D-ids) this one case shows. One case may serve several."
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The observable result that shows the requirements hold, in one sentence."
+                      },
+                      "action": {
+                        "type": "string",
+                        "const": "add",
+                        "description": "A new test: only for an uncovered core outcome, a known regression or a credible material failure."
+                      },
+                      "spec": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300,
+                        "description": "The spec file, repo-root-relative."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "The title of the test in that file, exactly as the test carries it."
+                      },
+                      "failure": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The wrong result that would pass without this test, and why it matters."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "requirementIds",
+                      "expected",
+                      "action",
+                      "spec",
+                      "title",
+                      "failure"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^T\\d+$",
+                        "description": "This case, numbered in order: T1, T2, …"
+                      },
+                      "requirementIds": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[RD]\\d+$"
+                        },
+                        "description": "Every requirement id (R-ids and D-ids) this one case shows. One case may serve several."
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The observable result that shows the requirements hold, in one sentence."
+                      },
+                      "action": {
+                        "type": "string",
+                        "const": "non_test",
+                        "description": "Shown without a test."
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": ["analysis", "inspection", "demonstration"]
+                      },
+                      "how": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The inspection, analysis or demonstration, in one sentence."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "Why that suffices without a test."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "requirementIds",
+                      "expected",
+                      "action",
+                      "method",
+                      "how",
+                      "reason"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": ["summary"]
+        }
+      },
+      {
+        "name": "check_submission",
+        "description": "Check a draft before you submit it: the same schema, repairs and gate rules as your submit tool, judged on this run as it stands, and nothing is saved — no review turn, no attempt spent. Send the payload you would submit as `candidate` (a revise envelope too, a consolidator its disposition). The answer is `accepted`, or every schema issue or gate finding at once, worded as the submit would refuse it, and `notRun` names the checks that run only after a submit is accepted.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "candidate": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "The payload exactly as you would send it to your submit tool."
+            }
+          },
+          "required": ["candidate"]
+        }
+      },
+      {
+        "name": "read_file",
+        "description": "One file of the working tree with numbered lines, as a citation counts them, paged; `fromLine` and `lineCount` narrow it. Null content: the file is not there.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "fromLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lineCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "cr_record",
+        "description": "Read one part of this change request's record instead of opening Rogo's files: `design`, `detailed_design` or `plan` (its parts, or one by `id` — `P1.S2`), `delivery` or `verdict` of an upstream record by `id`, `round_diff` (what changed since a delivery `id`), `intake`, `assessment` (a file by `id`), `verification`, or a whole `record`. Only your upstream and your own attempts are readable. A long answer is paged: `page` set to `next`.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "enum": [
+                "record",
+                "delivery",
+                "verdict",
+                "design",
+                "detailed_design",
+                "plan",
+                "intake",
+                "assessment",
+                "round_diff",
+                "verification",
+                "documents"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["part"]
+        }
+      },
+      {
+        "name": "document",
+        "description": "A control document's full text by its id, as the change request pinned it at design triage (an edit to `_rogo/` since then is not seen). Each answer says whether this activity owes the document or may only read it; reading one never adds to what you owe. With no `id`: every document you can read, each marked owed or not.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same id returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      }
+    ]
+  }
+}

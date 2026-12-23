@@ -97,7 +97,7 @@ function lastPark(event: EventLogRow): LastPark {
 }
 
 // release_planner's own step at the CR's level.
-const P_PLAN = parked(1000, 'cr-cr-1:41', { stepIndex: 6, activityType: 'release_planner' });
+const P_PLAN = parked(1000, 'cr-cr-1:41', { stepIndex: 7, activityType: 'release_planner' });
 // The design review gate at the CR's level.
 const P_DESIGN_GATE = parked(1000, 'cr-cr-1:30', {
   stepIndex: 3,
@@ -181,7 +181,7 @@ describe('isPastStep', () => {
 
   it('reads a later park as past the step, the same one as not', () => {
     expect(past(plan, parked(3, 'e', { stepIndex: 9, activityType: null }))).toBe(true);
-    expect(past(plan, parked(3, 'e', { stepIndex: 6, activityType: 'release_planner' }))).toBe(
+    expect(past(plan, parked(3, 'e', { stepIndex: 7, activityType: 'release_planner' }))).toBe(
       false,
     );
   });
@@ -190,7 +190,7 @@ describe('isPastStep', () => {
 describe('resumeOutcome', () => {
   const plan = lastPark(P_PLAN);
   const outcome = (events: EventLogRow[]) => resumeOutcome(CR, plan, events, DEFINITION);
-  const again = parked(3000, 'cr-cr-1:52', { stepIndex: 6, activityType: 'release_planner' });
+  const again = parked(3000, 'cr-cr-1:52', { stepIndex: 7, activityType: 'release_planner' });
 
   it('is parked_again when the next park is on the same step', () => {
     expect(outcome([resumed(2000), started(2100, 'release_planner'), again])).toBe('parked_again');
@@ -207,7 +207,7 @@ describe('resumeOutcome', () => {
 
   it('reads a person’s wait on the step as neither', () => {
     const wait = parked(2500, 'w', {
-      stepIndex: 6,
+      stepIndex: 7,
       activityType: 'release_planner',
       blockKind: 'human',
     });
@@ -275,7 +275,7 @@ describe('ParkOutcomes', () => {
 
   it('never labels no once the step got past, even on a later park at the same step', async () => {
     const id = await asked('cr-cr-1:41');
-    const again = parked(4000, 'cr-cr-1:52', { stepIndex: 6, activityType: 'release_planner' });
+    const again = parked(4000, 'cr-cr-1:52', { stepIndex: 7, activityType: 'release_planner' });
     store.eventLog.push(P_PLAN, resumed(2000), started(2600, 'plan_review_l1'));
     await outcomes.observe(again);
     expect(labelsOf(id).map((l) => l.value)).toEqual([true]);
@@ -300,7 +300,7 @@ describe('ParkOutcomes', () => {
   it('answers the park before a person’s wait, never the wait', async () => {
     const id = await asked('cr-cr-1:41');
     const wait = parked(2500, 'cr-cr-1:47', {
-      stepIndex: 6,
+      stepIndex: 7,
       activityType: 'release_planner',
       blockKind: 'human',
     });

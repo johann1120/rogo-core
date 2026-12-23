@@ -200,6 +200,7 @@ describe('globalDefaultPolicy', () => {
         "detailed_design_review_l1 → gptChain",
         "detailed_design_review_l2 → gptChain",
         "detailed_design_review_l3 → gptChain",
+        "test_determination → gptChain",
         "planning_triage → gptFast",
         "release_planner → gptChain",
         "plan_review_l1 → gptChain",

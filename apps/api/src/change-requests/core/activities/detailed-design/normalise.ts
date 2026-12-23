@@ -44,6 +44,13 @@ export function claimSubjectsRepaired(raw: Record<string, unknown>): { claims?: 
 }
 
 // A `path` as a repo path; one that is not (absolute, `..`) trimmed. Nothing when it is no string.
+export function withoutTestList(raw: Record<string, unknown>): Record<string, unknown> {
+  const verification = repaired(raw['verification'], (entry) =>
+    Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'specs' && key !== 'cases')),
+  );
+  return verification === undefined ? raw : { ...raw, verification };
+}
+
 function pathField(entry: Record<string, unknown>): { path?: string } {
   const path = entry['path'];
   return typeof path === 'string' ? { path: normalizeRepoPath(path) ?? path.trim() } : {};

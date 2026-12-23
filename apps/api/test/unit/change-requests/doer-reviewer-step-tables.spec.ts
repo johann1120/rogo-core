@@ -7,7 +7,10 @@
 // (`test/fixtures/doer-reviewer/before-phase-1.json`). Phase 9 changed three rows on purpose — the
 // detailed design and its review skip at a `minimal` triage, the planner is told so — and nothing
 // else: the comparison applies exactly that change to the capture (`withPhase9`). The merge gate's
-// validators and label changed on purpose too (`withChecksOnlyMergeGate`).
+// validators and label changed on purpose too (`withChecksOnlyMergeGate`). Test-determination 3.3
+// put the test decision at step 6, moved every later CR row down by one and named it as a step
+// source on five rows (`withTestDetermination`), applied last so the earlier changes keep the
+// capture's own indexes.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -196,6 +199,74 @@ function withLevelFields<T extends { stepIndex: number; config?: unknown }>(
   });
 }
 
+const TEST_DETERMINATION_INDEX = 6;
+const CR_STEP_SOURCE_ROWS = [7, 8, 10];
+const PHASE_STEP_SOURCE_ROWS = [1, 2];
+const TEST_DETERMINATION_ROW = {
+  raw: {
+    stepIndex: TEST_DETERMINATION_INDEX,
+    kind: 'activity',
+    activityType: 'test_determination',
+    config: {
+      status_on_entry: 'planning',
+      skip_at_depth: SKIP,
+      upstream_through_level: 'detailed_design',
+      selects_tests: true,
+    },
+  },
+  parsed: {
+    id: `default-cr-${String(TEST_DETERMINATION_INDEX)}`,
+    stepIndex: TEST_DETERMINATION_INDEX,
+    kind: 'activity',
+    activityType: 'test_determination',
+    config: {
+      statusOnEntry: 'planning',
+      skipAtDepth: SKIP_PARSED,
+      upstreamThroughLevel: 'detailed_design',
+      selectsTests: true,
+    },
+    nextStepIndex: null,
+  },
+};
+
+function frozenIndexOf(table: 'cr' | 'phase', stepIndex: number): number {
+  return table === 'cr' && stepIndex > TEST_DETERMINATION_INDEX ? stepIndex - 1 : stepIndex;
+}
+
+function withTestDetermination<T extends { stepIndex: number; config?: unknown }>(
+  rows: readonly T[],
+  table: 'cr' | 'phase',
+  form: 'raw' | 'parsed',
+): T[] {
+  const key = form === 'raw' ? 'step_sources' : 'stepSources';
+  const sourced = table === 'cr' ? CR_STEP_SOURCE_ROWS : PHASE_STEP_SOURCE_ROWS;
+  const moved = rows.map((row) => {
+    if (table !== 'cr' || row.stepIndex < TEST_DETERMINATION_INDEX) return row;
+    const stepIndex = row.stepIndex + 1;
+    return 'id' in row
+      ? { ...row, id: `default-cr-${String(stepIndex)}`, stepIndex }
+      : { ...row, stepIndex };
+  });
+  const placed =
+    table === 'cr'
+      ? [
+          ...moved.filter((row) => row.stepIndex < TEST_DETERMINATION_INDEX),
+          (form === 'raw'
+            ? TEST_DETERMINATION_ROW.raw
+            : TEST_DETERMINATION_ROW.parsed) as unknown as T,
+          ...moved.filter((row) => row.stepIndex > TEST_DETERMINATION_INDEX),
+        ]
+      : moved;
+  return placed.map((row) =>
+    sourced.includes(row.stepIndex)
+      ? {
+          ...row,
+          config: { ...(row.config as Record<string, unknown>), [key]: ['test_determination'] },
+        }
+      : row,
+  );
+}
+
 const RAW_KEYS = { skip: 'skip_at_depth', told: 'depth_parameters' };
 const PARSED_KEYS = { skip: 'skipAtDepth', told: 'depthParameters' };
 
@@ -240,10 +311,14 @@ describe('step tables built from the level declarations', () => {
   it('are byte for byte the tables before the levels existed', () => {
     expect(JSON.stringify(withoutCompletionPolicy(CR_STEPS, true))).toBe(
       JSON.stringify(
-        withLevelFields(
-          withChecksOnlyMergeGate(
-            withPhase9(BEFORE.stepTables.cr, SKIP, TOLD, RAW_KEYS),
-            'validator_activity_types',
+        withTestDetermination(
+          withLevelFields(
+            withChecksOnlyMergeGate(
+              withPhase9(BEFORE.stepTables.cr, SKIP, TOLD, RAW_KEYS),
+              'validator_activity_types',
+            ),
+            'cr',
+            'raw',
           ),
           'cr',
           'raw',
@@ -251,7 +326,13 @@ describe('step tables built from the level declarations', () => {
       ),
     );
     expect(JSON.stringify(withoutCompletionPolicy(PHASE_STEPS, true))).toBe(
-      JSON.stringify(withLevelFields(BEFORE.stepTables.phase, 'phase', 'raw')),
+      JSON.stringify(
+        withTestDetermination(
+          withLevelFields(BEFORE.stepTables.phase, 'phase', 'raw'),
+          'phase',
+          'raw',
+        ),
+      ),
     );
   });
 
@@ -264,10 +345,14 @@ describe('step tables built from the level declarations', () => {
     const expected = {
       cr: {
         ...BEFORE.definition.cr,
-        steps: withLevelFields(
-          withChecksOnlyMergeGate(
-            withPhase9(BEFORE.definition.cr.steps, SKIP_PARSED, TOLD_PARSED, PARSED_KEYS),
-            'validatorActivityTypes',
+        steps: withTestDetermination(
+          withLevelFields(
+            withChecksOnlyMergeGate(
+              withPhase9(BEFORE.definition.cr.steps, SKIP_PARSED, TOLD_PARSED, PARSED_KEYS),
+              'validatorActivityTypes',
+            ),
+            'cr',
+            'parsed',
           ),
           'cr',
           'parsed',
@@ -275,7 +360,11 @@ describe('step tables built from the level declarations', () => {
       },
       phase: {
         ...BEFORE.definition.phase,
-        steps: withLevelFields(BEFORE.definition.phase.steps, 'phase', 'parsed'),
+        steps: withTestDetermination(
+          withLevelFields(BEFORE.definition.phase.steps, 'phase', 'parsed'),
+          'phase',
+          'parsed',
+        ),
       },
     };
     expect(snapshot).toEqual(expected);
@@ -290,7 +379,7 @@ describe('step tables built from the level declarations', () => {
   it.each([
     [3, 'architect'],
     [5, 'detailed_design'],
-    [7, 'planner'],
+    [8, 'planner'],
   ] as const)('gate %i names its level (%s) as producer and reviewers', (stepIndex, levelId) => {
     const level = LEVEL_REGISTRY.level(levelId);
     const row = gateRow(stepIndex);
@@ -308,7 +397,7 @@ describe('step tables built from the level declarations', () => {
   it.each([
     ['cr', 3, 'architect'],
     ['cr', 5, 'detailed_design'],
-    ['cr', 7, 'planner'],
+    ['cr', 8, 'planner'],
     ['phase', 2, 'developer'],
   ] as const)('%s gate %i carries its level (%s): its id and parents, from the declaration (3.1)', (table, stepIndex, levelId) => {
     const level = LEVEL_REGISTRY.level(levelId);
@@ -322,7 +411,7 @@ describe('step tables built from the level declarations', () => {
     expect(row.config.level_parent_when_skipped).toBe(level.parentWhenSkipped);
     // A definition frozen before carries none of them: it stays on the legacy upstream path.
     const frozen = (table === 'cr' ? BEFORE.definition.cr : BEFORE.definition.phase).steps.find(
-      (entry) => entry.stepIndex === stepIndex,
+      (entry) => entry.stepIndex === frozenIndexOf(table, stepIndex),
     );
     if (frozen?.kind !== 'gate_cycle') throw new Error('the frozen row is no gate');
     expect(frozen.config.levelId).toBeUndefined();
@@ -333,9 +422,9 @@ describe('step tables built from the level declarations', () => {
     ['cr', 3, 'architect'],
     ['cr', 4, 'detailed_design'],
     ['cr', 5, 'detailed_design'],
-    ['cr', 6, 'planner'],
     ['cr', 7, 'planner'],
-    ['cr', 9, 'developer'],
+    ['cr', 8, 'planner'],
+    ['cr', 10, 'developer'],
     ['phase', 1, 'developer'],
     ['phase', 2, 'developer'],
   ] as const)('%s row %i dispatches its level (%s) and carries its declaration (5.2)', (table, stepIndex, levelId) => {
@@ -360,7 +449,7 @@ describe('step tables built from the level declarations', () => {
     expect(parsed?.config).toHaveProperty('completionPolicy', level.completion);
     // A definition frozen before carries none of them: it reads through the legacy module.
     const frozen = (table === 'cr' ? BEFORE.definition.cr : BEFORE.definition.phase).steps.find(
-      (entry) => entry.stepIndex === stepIndex,
+      (entry) => entry.stepIndex === frozenIndexOf(table, stepIndex),
     );
     expect(frozen?.config).not.toHaveProperty('upstreamProducers');
     expect(frozen?.config).not.toHaveProperty('completionPolicy');

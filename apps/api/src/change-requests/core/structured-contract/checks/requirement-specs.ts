@@ -76,6 +76,7 @@ export interface RequirementSpecLink {
   // The titles of the tests that show it, each declared in one of `specs`. Absent or empty: the
   // source names none (a plan's link, a design from before the cases).
   readonly cases?: readonly string[];
+  readonly edits?: readonly string[];
 }
 
 export interface RequirementSpecsDelivery {
@@ -108,6 +109,7 @@ export interface RequirementSpecsContext {
   // What a spec file in the work declares (`testDeclarationsOf`); null where the file has no
   // title reader or could not be read. Absent: no title can be read — a named case is not checked.
   readonly testDeclarations?: (relPath: string) => TestDeclarations | null;
+  readonly changedPaths?: ReadonlySet<string> | null;
 }
 
 /** One named spec the work does not have, and the requirement it was to show. */
@@ -271,6 +273,15 @@ function requirementSpecsResultOf(
         codes: cases.notChecked,
       };
     }
+    const untouched = untouchedEditsOf(link, ctx.changedPaths);
+    if (untouched !== null) {
+      return {
+        kind: 'part',
+        id: link.requirementId,
+        outcome: untouched.length > 0 ? 'flagged' : 'not_checked',
+        codes: [untouched.length > 0 ? 'requirement_spec_unchanged' : 'changes_unread'],
+      };
+    }
     if (ctx.manifest === null) {
       return {
         kind: 'part',
@@ -307,6 +318,17 @@ function requirementSpecsResultOf(
     ],
     items: [...unread, ...items],
   };
+}
+
+function untouchedEditsOf(
+  link: RequirementSpecLink,
+  changed: RequirementSpecsContext['changedPaths'],
+): string[] | null {
+  const edits = link.edits ?? [];
+  if (edits.length === 0 || changed === undefined) return null;
+  if (changed === null) return [];
+  const untouched = edits.filter((path) => !changed.has(path));
+  return untouched.length > 0 ? untouched : null;
 }
 
 // A link's named cases against what its specs declare: the ones no spec declares, and why any

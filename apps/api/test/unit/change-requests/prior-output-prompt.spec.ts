@@ -325,6 +325,7 @@ describe('priorOutputPrompt on the definitions', () => {
         'plan_review_l3',
         'planning_triage',
         'release_planner',
+        'test_determination',
       ]),
     );
   });
@@ -361,6 +362,7 @@ describe('priorOutputPrompt on the definitions', () => {
         solution_architect: { payload: [], hoisted: ['documentConformance'] },
         detailed_design: { payload: [], hoisted: ['documentConformance'] },
         release_planner: { payload: [], hoisted: ['documentConformance'] },
+        test_determination: { payload: ['cases'], hoisted: [] },
       });
     }
   });

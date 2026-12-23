@@ -41,6 +41,10 @@ const costsOf = (entries: readonly [string, number | null][]): Map<string, Finis
 
 const DEF = recordedDefinition();
 
+const TESTS_KEY = 'default-cr-6--test_determination/cycle-1';
+const PLAN_KEY = 'default-cr-7--release_planner/cycle-1';
+const PLAN_REVIEW_KEY = 'default-cr-8--plan_review_l1/cycle-1';
+
 const PHASE_1: PhaseRow = {
   id: 'phase-1',
   changeRequestId: 'cr-1',
@@ -69,8 +73,9 @@ function records(): ActivityRecordRow[] {
       outputData: { decision: 'approved' },
     }),
     record('r-detail', KEYS.detailedDesign, 4, { headAtStart: 'h-3' }),
-    record('r-plan', KEYS.plan, 5, { headAtStart: 'h-4' }),
-    record('r-plan-review', KEYS.planReview(1), 6, {
+    record('r-tests', TESTS_KEY, 4.5, { headAtStart: 'h-3' }),
+    record('r-plan', PLAN_KEY, 5, { headAtStart: 'h-4' }),
+    record('r-plan-review', PLAN_REVIEW_KEY, 6, {
       headAtStart: 'h-5',
       outputData: { decision: 'approved' },
     }),
@@ -159,6 +164,7 @@ describe('the redo preview', () => {
       'Design review',
       'Detailed Design',
       'Detailed design review',
+      'Test Determination',
       // 08: no planning triage on today's table.
       'Planner',
       'Plan review',
@@ -234,7 +240,7 @@ describe('the redo preview', () => {
   });
 
   it('a redo of the plan keeps the design’s document and verdict', () => {
-    const preview = composeRedoPreview(facts({ target: crTarget(DEF, 6) }));
+    const preview = composeRedoPreview(facts({ target: crTarget(DEF, 7) }));
     expect(preview.runsAgain[0]?.label).toBe('Planner');
     expect(preview.documents.map((d) => d.path)).toEqual(['cr/plan.yaml']);
     expect(preview.verdicts.map((v) => v.activityType)).toEqual([
@@ -246,7 +252,7 @@ describe('the redo preview', () => {
   });
 
   it('a redo of the implementation: every phase, the phases superseded, nothing before the build', () => {
-    const preview = composeRedoPreview(facts({ target: crTarget(DEF, 8) }));
+    const preview = composeRedoPreview(facts({ target: crTarget(DEF, 9) }));
     expect(preview.target.scope).toBe('implementation');
     expect(preview.runsAgain[0]).toEqual({
       label: 'The implementation',
@@ -367,7 +373,7 @@ describe('the redo preview', () => {
     expect(restart.branch).toMatchObject({ startsOver: true, resetTo: 'm-1', notReset: null });
     expect(restart.runsAgain[0]?.label).toBe('Design Triage');
     expect(composeRedoPreview(facts()).branch.startsOver).toBe(false);
-    expect(composeRedoPreview(facts({ target: crTarget(DEF, 8) })).branch.startsOver).toBe(false);
+    expect(composeRedoPreview(facts({ target: crTarget(DEF, 9) })).branch.startsOver).toBe(false);
     const phaseStep = phaseTarget(DEF, 0, { id: 'phase-1', phaseNumber: 1 });
     expect(composeRedoPreview(facts({ target: phaseStep })).branch.startsOver).toBe(false);
   });

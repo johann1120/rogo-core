@@ -45,8 +45,8 @@ registerActivityContracts();
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
 const CR_ID = 'cr-1';
-// The final review's developer: a CR step (`default-cr-9`), no phase.
-const FINAL_KEY = (cycle: number) => `default-cr-9--developer/cycle-${String(cycle)}`;
+// The final review's developer: a CR step (`default-cr-10`), no phase.
+const FINAL_KEY = (cycle: number) => `default-cr-10--developer/cycle-${String(cycle)}`;
 const PHASE_OPENING_KEY = (phase: number) =>
   `phase-${String(phase)}--default-phase-1--developer/cycle-1`;
 const PHASE_GATE_KEY = (phase: number, cycle: number) =>

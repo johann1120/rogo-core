@@ -20,20 +20,22 @@ function step(stepIndex: number) {
 
 // mvp-rework 07 (design split): the detailed design (4) and its gate (5) after the high-level
 // design's. mvp-rework 08 (planner): the planning triage leaves, the planner at 6 slices, and every
-// later row moves up by one — the final 12-row table.
+// later row moves up by one. test-determination 3.3: the test decision at 6, after the detailed
+// design's gate, and every later row moves down by one — the 13-row table.
 const EXPECTED: [number, string, string | undefined][] = [
   [1, 'activity', 'design_triage'],
   [2, 'activity', 'solution_architect'],
   [3, 'gate_cycle', undefined],
   [4, 'activity', 'detailed_design'],
   [5, 'gate_cycle', undefined],
-  [6, 'activity', 'release_planner'],
-  [7, 'gate_cycle', undefined],
-  [8, 'child_workflow', undefined],
-  [9, 'gate_cycle', undefined],
-  [10, 'activity', 'preview_deploy'],
-  [11, 'activity', 'integration_review'],
-  [12, 'activity', 'cr_closer'],
+  [6, 'activity', 'test_determination'],
+  [7, 'activity', 'release_planner'],
+  [8, 'gate_cycle', undefined],
+  [9, 'child_workflow', undefined],
+  [10, 'gate_cycle', undefined],
+  [11, 'activity', 'preview_deploy'],
+  [12, 'activity', 'integration_review'],
+  [13, 'activity', 'cr_closer'],
 ];
 
 describe('the seeded CR step table', () => {
@@ -63,14 +65,34 @@ describe('the seeded CR step table', () => {
   });
 
   it('tells the planner a detailed design ran, rather than leaving it to infer', () => {
-    expect(step(6)?.activityType).toBe('release_planner');
-    const planning = step(6)?.config as { parameters?: Record<string, unknown> };
+    expect(step(7)?.activityType).toBe('release_planner');
+    const planning = step(7)?.config as {
+      parameters?: Record<string, unknown>;
+      step_sources?: string[];
+    };
     expect(planning.parameters).toEqual({ detailedDesign: true });
+    expect(planning.step_sources).toEqual(['test_determination']);
   });
 
-  it('reviews the plan at gate 7, the planner its producer', () => {
-    const gate = step(7)?.config as { producer_activity_type?: string };
+  it('decides the tests at step 6, skipped at a minimal triage as the detailed design is', () => {
+    const row = step(6);
+    expect(row?.kind).toBe('activity');
+    expect(row?.config).toEqual({
+      status_on_entry: 'planning',
+      skip_at_depth: { source_step: 1, depths: ['minimal'] },
+      upstream_through_level: 'detailed_design',
+      selects_tests: true,
+    });
+    expect((step(4)?.config as { skip_at_depth?: unknown }).skip_at_depth).toEqual({
+      source_step: 1,
+      depths: ['minimal'],
+    });
+  });
+
+  it('reviews the plan at gate 8, the planner its producer', () => {
+    const gate = step(8)?.config as { producer_activity_type?: string; step_sources?: string[] };
     expect(gate.producer_activity_type).toBe('release_planner');
+    expect(gate.step_sources).toEqual(['test_determination']);
   });
 
   // mvp-rework 07 (design split): the detailed design's own gate, one reviewer per level, its
@@ -103,8 +125,8 @@ describe('the seeded CR step table', () => {
   // alone. A red check goes back to the developer as a fix and the checks run again. Its id,
   // index, producer, completion input, cycle budget and status are the final review gate's, so
   // a redo can take it from a frozen table.
-  it('runs the checks alone at the merge gate, step 9, and sends a red check to the developer', () => {
-    const row = step(9);
+  it('runs the checks alone at the merge gate, step 10, and sends a red check to the developer', () => {
+    const row = step(10);
     expect(row?.kind).toBe('gate_cycle');
     expect(row?.config).toEqual({
       status_on_entry: 'final_review',
@@ -125,7 +147,8 @@ describe('the seeded CR step table', () => {
         sources: ['requirement', 'obligation', 'plan', 'verification', 'scope', 'authorization'],
       },
       completion_input: { level: 'developer', aggregate: true, consumers: ['local_verification'] },
+      step_sources: ['test_determination'],
     });
-    expect(step(8)?.kind).toBe('child_workflow');
+    expect(step(9)?.kind).toBe('child_workflow');
   });
 });

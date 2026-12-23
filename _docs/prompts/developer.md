@@ -12,7 +12,11 @@ Exact current steps, obligations, review corrections, person/redo instructions a
 
 ## The job
 
+<!-- tests:design -->
 Implement this phase by editing the source files directly with your file tools. Follow the phase plan and the repository's own conventions — its `CLAUDE.md`, its lint rules, the patterns in the code around what you touch. Write or update tests for the behaviour you add.
+<!-- tests:decision -->
+Implement this phase by editing the source files directly with your file tools. Follow the phase plan and the repository's own conventions — its `CLAUDE.md`, its lint rules, the patterns in the code around what you touch. Write the tests the test decision names in this phase's spec files, and no others.
+<!-- /tests -->
 
 A code reviewer reads your diff next, against the phase plan you were given. What you leave in the working tree is the whole of what they see.
 
@@ -40,7 +44,11 @@ Rogo answers what you would otherwise dig out with a shell — use these, not `c
 
 The design and the plan above you are settled. What they say is either a requirement that must hold or guidance for how to build it.
 
+<!-- tests:design -->
 - **What must hold is a requirement with a spec and its tests.** The detailed design's verification (or, where no detailed design ran, the plan steps) names, per requirement — an R-id, or a D-id the design derives — the spec files that show it and, in `cases`, the tests in them. Write each named case as a test with exactly that title, in a spec the design names for it: the title is how Rogo finds the test, so do not reword it, and do not fold two cases into one test. Write each spec in the phase that owns it; by the plan's last phase every named spec and every named test is in the work — your submit there is refused until it is, naming what to write and where. A spec your sandbox cannot run still goes in `deferredSpecs`, so the required verification script runs it.
+<!-- tests:decision -->
+- **What must hold is a requirement with the tests decided for it.** The test decision — `test_determination` under **Accepted sources**, written out as `design/test-decision.md` beside the design; where the change skipped it, the plan steps — names, per requirement (an R-id, or a D-id the design derives), the tests that show it: a spec file, an exact title and the result the test must show. Write each test it adds with exactly that title, in the spec it names, asserting that result. For a test it strengthens, add the assertion it names to the existing test and keep its title. A test it reuses is already in the repository: leave it as it is, and never write a second one beside it. The title is how Rogo finds the test, so do not reword it, and do not fold two cases into one test. The decision is the approved list: add no test beyond it. Write each spec in the phase that owns it; by the plan's last phase every named spec and every named test is in the work — your submit there is refused until it is, naming what to write and where. A decided test you cannot write as named, or that cannot show its result, is said in your summary, never replaced by another. A spec your sandbox cannot run still goes in `deferredSpecs`, so the required verification script runs it.
+<!-- /tests -->
 - **Interfaces, mechanics and error handling are guidance.** Follow them unless the code shows they do not work here. When you depart from one, say so in `deviations`: the guidance, what your code does instead, and why. A deviation is never refused and never sends the design back — your code review weighs it against the diff. A requirement is never a deviation: it still holds.
 - **A `[code]` item is yours.** A checklist item tagged `[code]` on **Obligations you answer** is a fact about your code (a write retry-safe, a client call with a timeout): answer it with the file that shows it. Your code review judges it against the diff.
 - **A note passed down to you is guidance.** When a design or plan reviewer passed a note down to this level — a defect below its own, for the code — heed it as you would the design's guidance.
@@ -57,7 +65,11 @@ The Phase Information block lists this phase's steps, in order, as the planner w
 ## Done means
 
 - Every file the phase plan names is created or changed as the plan describes, and nothing outside the phase is touched.
+<!-- tests:design -->
 - The behaviour you added has a test that exercises it.
+<!-- tests:decision -->
+- Every test the decision names in this phase's spec files is in the work under its exact title, asserting the result the decision gives it.
+<!-- /tests -->
 - The repository's checks are Rogo's to run: it runs them on your submit and tells you what failed. Leave a tree you have reason to believe passes them — `run_check` lets you look before you submit.
 - Your summary block lists every file you touched, with a reason a reviewer can check against the diff.
 

@@ -70,7 +70,7 @@ describe('GateHistoryBuilder — recorded limits', () => {
   it.each([
     { activityType: 'design_review_l2', gateId: 'default-cr-3', level: 2, expected: 8 },
     { activityType: 'design_review_l1', gateId: 'default-cr-3', level: 1, expected: 4 },
-    { activityType: 'cr_reviewer', gateId: 'default-cr-9', level: 2, expected: 7 },
+    { activityType: 'cr_reviewer', gateId: 'default-cr-10', level: 2, expected: 7 },
   ])('reads the captured dispatch allowance for $activityType', async (given) => {
     const settings = {
       'review-and-ship.maxCycles': 8,
@@ -459,17 +459,17 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
       verdict: 'revise',
       comments: [{ id: 'c1', phaseId: 'P1', comment: ['Split P1.'], kind: 'must_fix' }],
     });
-    await put(`${STEPS}/default-cr-6--release_planner/cycle-1/result.json`, '{}');
-    await put(`${STEPS}/default-cr-7--plan_review_l1/cycle-1/result.json`, review);
-    await put(`${STEPS}/default-cr-7--release_planner/cycle-2/result.json`, '{}');
-    await put(`${STEPS}/default-cr-7--plan_review_l1/cycle-2/result.json`, review);
+    await put(`${STEPS}/default-cr-7--release_planner/cycle-1/result.json`, '{}');
+    await put(`${STEPS}/default-cr-8--plan_review_l1/cycle-1/result.json`, review);
+    await put(`${STEPS}/default-cr-8--release_planner/cycle-2/result.json`, '{}');
+    await put(`${STEPS}/default-cr-8--plan_review_l1/cycle-2/result.json`, review);
     const seen = { from: null as string | null, to: null as string | null };
     stubDocs({
       commits: commitsOf([
-        ['default-cr-6--release_planner/cycle-1/result.json', 'sha-plan-1', 100],
-        ['default-cr-7--plan_review_l1/cycle-1/result.json', 'sha-r1', 110],
-        ['default-cr-7--release_planner/cycle-2/result.json', 'sha-plan-2', 120],
-        ['default-cr-7--plan_review_l1/cycle-2/result.json', 'sha-r2', 130],
+        ['default-cr-7--release_planner/cycle-1/result.json', 'sha-plan-1', 100],
+        ['default-cr-8--plan_review_l1/cycle-1/result.json', 'sha-r1', 110],
+        ['default-cr-8--release_planner/cycle-2/result.json', 'sha-plan-2', 120],
+        ['default-cr-8--plan_review_l1/cycle-2/result.json', 'sha-r2', 130],
       ]),
       committed: new Map([[`${DOCS}/plan.yaml`, [`${DOCS}/plan.yaml`]]]),
       changed: [],
@@ -479,7 +479,7 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
       input({
         activityType: 'release_planner',
         activityRole: 'planner',
-        stepKey: 'default-cr-7--release_planner/cycle-3',
+        stepKey: 'default-cr-8--release_planner/cycle-3',
         phaseId: null,
         reviewComments: ['[cycle 2][plan_review_l1] Split P1.'],
       }),
@@ -491,7 +491,7 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
       input({
         activityType: 'release_planner',
         activityRole: 'planner',
-        stepKey: 'default-cr-7--release_planner/cycle-3',
+        stepKey: 'default-cr-8--release_planner/cycle-3',
         phaseId: null,
         reviewComments: [],
       }),
@@ -502,9 +502,9 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
   });
 
   it('has no documents block in round 2 of the producer — nothing to diff from yet', async () => {
-    await put(`${STEPS}/default-cr-6--release_planner/cycle-1/result.json`, '{}');
+    await put(`${STEPS}/default-cr-7--release_planner/cycle-1/result.json`, '{}');
     await put(
-      `${STEPS}/default-cr-7--plan_review_l1/cycle-1/result.json`,
+      `${STEPS}/default-cr-8--plan_review_l1/cycle-1/result.json`,
       JSON.stringify({
         verdict: 'revise',
         comments: [{ id: 'c1', comment: ['x'], kind: 'must_fix' }],
@@ -513,8 +513,8 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
     const seen = { from: null as string | null, to: null as string | null };
     stubDocs({
       commits: commitsOf([
-        ['default-cr-6--release_planner/cycle-1/result.json', 'sha-plan-1', 100],
-        ['default-cr-7--plan_review_l1/cycle-1/result.json', 'sha-r1', 110],
+        ['default-cr-7--release_planner/cycle-1/result.json', 'sha-plan-1', 100],
+        ['default-cr-8--plan_review_l1/cycle-1/result.json', 'sha-r1', 110],
       ]),
       committed: new Map(),
       changed: [],
@@ -524,7 +524,7 @@ describe("GateHistoryBuilder — the design and plan gates' documents", () => {
       input({
         activityType: 'release_planner',
         activityRole: 'planner',
-        stepKey: 'default-cr-7--release_planner/cycle-2',
+        stepKey: 'default-cr-8--release_planner/cycle-2',
         phaseId: null,
       }),
     );
@@ -924,7 +924,7 @@ describe('GateHistoryBuilder — current run', () => {
 // model-step-tools 2.5: the final gate's reviewer is told this round's verification and the Now
 // block — the whole change against its base, since every phase is committed by then.
 describe("GateHistoryBuilder — this round's verification, for the final gate's reviewer", () => {
-  const FINAL = 'default-cr-9';
+  const FINAL = 'default-cr-10';
   it('cycle 1: the verification that ran before it, and the change against its base', async () => {
     retained = new RetainedGateHistory('cr-1', null as never);
     await put(`${STEPS}/${FINAL}--local_verification/cycle-1/result.md`, VERIFIED);

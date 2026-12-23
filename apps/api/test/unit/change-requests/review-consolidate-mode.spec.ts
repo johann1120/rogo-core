@@ -315,13 +315,13 @@ describe('no review contract declares a consolidate mode', () => {
     resetStructuredContracts();
   });
 
-  it('not the four reviews: only the two designs (mvp-rework 09)', () => {
+  it('not the four reviews: only the two designs and the test determination', () => {
     expect(
       listStructuredContracts()
         .filter((contract) => contract.consolidate !== undefined)
         .map((contract) => contract.id)
         .toSorted((a, b) => a.localeCompare(b)),
-    ).toEqual(['detailed_design@1', 'solution_design@1']);
+    ).toEqual(['detailed_design@1', 'solution_design@1', 'test_determination@1']);
   });
 
   it('the four reviews still name their asks', () => {

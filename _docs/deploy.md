@@ -52,7 +52,7 @@ over ssh, and runs `rogo-deploy` there. `--box <name>` is the only remote form a
 operator's (a config stanza, a key, an agent); no user, host or key appears in
 the deployer. An environment that moved to another box leaves a one-word
 `_<env>/box` file behind (`mac03`): every command for it then goes there as if
-`--box` had been typed, so `rogo-deploy shyfox/rogo` always reaches prod, from
+`--box` had been typed, so `rogo-deploy status shyfox/rogo` always reaches prod, from
 whichever box you type it on, and can never start a second prod here. It works the
 same for every environment (`_develop/box` moves develop). A file naming this very
 box means "runs here", so each environment can say where it lives and a move is a
@@ -106,7 +106,7 @@ path, on a non-443 port. Every funneled path, on every box: `_docs/environments.
 
 Prod runs on **mac03** since 2026-10-14 (`_plans/prod-to-mac03.md`). mac01 keeps local,
 develop, e2e, the admin and its own `rogo-box` since 2026-12-06 (`_plans/rogo-to-mac01.md`);
-its `_prod/box` says `mac03`, so `rogo-deploy shyfox/rogo` typed on mac01 runs on mac03. The admin names the same box in
+its `_prod/box` says `mac03`, so `rogo-deploy status shyfox/rogo` typed on mac01 runs on mac03. The admin names the same box in
 its own `.env` (`DEPLOY_BOX_PROD`); `rogo-admin status` says when the two disagree.
 
 | What | URL |
@@ -156,20 +156,11 @@ refuses an operator deploy, which then needs `--through-hold`; prod checks only 
 is also deployed without a command, on every passed build of its tip:
 `_docs/environments.md`, "Images — built once per SHA".
 
-**`rogo-deploy` on the box is the fallback.** It is what the admin runs, so with the admin down
-it does the same job typed on the box — after the box's checkout is on the SHA: `rogo-release`
-puts it there for a release; anything else is a `git -C <checkout> checkout --detach <sha>`,
-`pnpm install` and `db:generate` by hand. Status, logs, smoke and the browser check are
-`rogo-deploy` only:
+**Use rogo-admin for every deployment and rollback.** Check `rogo-admin instance list` first.
+If the target is missing or the admin is unavailable, stop. The box script requires the
+instance ID and name supplied by the admin, including for dry runs. Direct read commands remain available.
 
 ```
-rogo-deploy shyfox/rogo                      # deploy origin/main to this box
-rogo-deploy shyfox/rogo --sha <sha>          # pin a commit instead
-rogo-deploy shyfox/rogo --dry-run            # print every step, run nothing
-rogo-deploy shyfox/rogo --force              # override the temporal-diff / migration guards
-rogo-deploy shyfox/rogo --no-check           # skip the pnpm check gate
-rogo-deploy shyfox/rogo --rebuild            # ask no admin: build both images here, run pnpm check
-rogo-deploy rollback shyfox/rogo             # re-deploy .deploy/previous
 rogo-deploy status shyfox/rogo               # recorded SHAs + container health + in-flight CRs
 rogo-deploy logs shyfox/rogo errors          # trailing args pass through to the recipe
 rogo-deploy smoke shyfox/rogo                # the public origin, unauthenticated
@@ -178,8 +169,6 @@ rogo-deploy <cmd> rogo --box <name>   # = ssh <name> rogo-deploy <cmd> rogo …
                                       #   (implied when _<env>/box names a box)
 ```
 
-`rogo-deploy shyfox/rogo` is the deploy command with the product named once; `deploy` is
-also a subcommand, so `rogo-deploy deploy shyfox/rogo` works and means the same thing.
 Anything that is not one of the deployer's own flags is passed verbatim to the
 delegated hook — `rogo-deploy logs shyfox/rogo errors --since=1h` is the recipe's `logs`
 being asked for the last hour, and the deployer has no business parsing it. The
@@ -347,8 +336,7 @@ the registry takes pushes from anything on the tailnet. On a push box the admin 
 by that digest itself, so the ID it hands over carries the same trust. A local build has no
 registry digest and an ID no admin handed over, so it never skips a later check.
 
-**The fallback is today's path.** No references handed over (a hand-typed `rogo-deploy`, or no
-passed build of the SHA), a reference that is not a digest reference, an ID that is not one or
+**Image fallback in an admin deployment.** No passed build of the SHA, a reference that is not a digest reference, an ID that is not one or
 comes without its reference, a failed push, or local images that carry neither proof: each
 prints one `rogo: WARNING … — pnpm check and the build run here` line, and the deploy checks and
 builds on the box. Never a refusal. The recipe never pulls or loads.
@@ -587,9 +575,7 @@ nothing guards it, and an old worker querying while the `ALTER`s wait is what ti
 ## Rollback
 
 `rogo-admin rollback <env>` reads `previous:` from `rogo-deploy status` on the box, moves the
-box's checkout to that SHA (`move-checkout.sh`), then runs `rogo-deploy rollback`. On the box by
-hand, `rogo-deploy rollback shyfox/rogo` needs the checkout moved first
-(`scripts/rogo-release/README.md`). Either way the deployer re-deploys `.deploy/previous` through the same
+box's checkout to that SHA (`move-checkout.sh`), then runs `rogo-deploy rollback`. The deployer re-deploys `.deploy/previous` through the same
 `preflight → build → … → verify` path, with `DEPLOY_ROLLBACK=1` set so the
 recipe's migration guard knows the direction. It refuses across a
 `prisma/migrations` boundary (compared by file name, either direction) unless
@@ -1199,8 +1185,8 @@ rig's at `https://<host>:8443/develop/api/github/webhook` (step 1). A deploy's
 ### 9. The first prod deploy
 
 ```sh
-rogo-deploy shyfox/rogo --dry-run     # read every step
-rogo-deploy shyfox/rogo
+rogo-admin deploy core-prod <sha> --dry-run
+rogo-admin deploy core-prod <sha>
 ```
 
 It runs `pnpm check` in the prod checkout, builds api, web and proxy, takes no
@@ -1381,9 +1367,8 @@ No `DEPLOY_DUMP_*`: develop's database lives in local's Postgres, not in
 develop's project. Then, with local up:
 
 ```sh
-git -C $ROGO/_repos/rogo-mvp-develop fetch origin develop
-rogo-deploy shyfox/rogo develop --dry-run
-rogo-deploy shyfox/rogo develop
+rogo-admin instance list
+rogo-admin deploy <registered-develop-instance> <sha>
 ```
 
 Develop seeds itself and comes up `operational`. Re-run step 12's `setup-repo`
@@ -1620,9 +1605,8 @@ the second box, not something the repo answers:
 Core is its own product on the box: `~/_source/shyfox/rogo-core/` with `_prod/.env`
 (mode 600), the box checkout `_repos/rogo-core` and the deploy checkout
 `_repos/rogo-core-prod`. `~/bin/rogo-deploy` on mac03 and mac04 runs `scripts/deploy` from the box checkout
-`_repos/rogo-core`. Deploy with `rogo-deploy shyfox/rogo-core --sha <sha>`; from mac01 the same command
-reaches mac03 through `~/_source/shyfox/rogo-core/_prod/box`. Product on mac04 is
-`rogo-deploy shyfox/rogo-product nexus --sha <sha>` (rogo-product `_docs/deploy.md`).
+`_repos/rogo-core`. Use `rogo-admin deploy core-prod <sha>` for Core and
+`rogo-admin deploy product-nexus <sha>` for Product on mac04.
 The operator UI is tailnet only: `tailscale serve --bg --https=4444 http://127.0.0.1:19500`.
 Core has no funnel; the reconciler reads GitHub on its interval. `ROGO_WEBHOOK=off` in
 `_prod/.env` says so to verify, which then reports the webhook as off instead of checking it.

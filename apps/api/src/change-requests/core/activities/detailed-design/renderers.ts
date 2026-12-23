@@ -171,6 +171,19 @@ function areaCell(areas: readonly string[] | undefined): string {
 
 function renderVerification(payload: SubmitDetailedDesignInput): string {
   if (payload.verification.length === 0) return 'None recorded.';
+  const namesTests = payload.verification.some(
+    (entry) => entry.specs.length > 0 || (entry.cases ?? []).length > 0,
+  );
+  if (!namesTests)
+    return table(
+      ['Requirement', 'Method', 'AC shape', 'Strategy'],
+      payload.verification.map((entry) => [
+        entry.requirementId,
+        entry.method,
+        entry.shape,
+        entry.strategy,
+      ]),
+    );
   const entries = table(
     ['Requirement', 'Method', 'AC shape', 'Strategy', 'Specs'],
     payload.verification.map((entry) => [

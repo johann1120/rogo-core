@@ -42,6 +42,7 @@ export const releasePlanner: ActivityTypeDefinition = {
     // place, its non-file work the phases' work beyond code. Optional: a CR on a definition from
     // before the split has none.
     { kind: 'prior_output', activity_type: 'detailed_design', required: false },
+    { kind: 'prior_output', activity_type: 'test_determination', required: false },
     // The planning conditions the level's design reviewer and detailed-design reviewer raised —
     // one runs per level, so each is optional.
     { kind: 'prior_output', activity_type: 'design_review_l1', required: false },
@@ -67,6 +68,7 @@ export const releasePlanner: ActivityTypeDefinition = {
       hoisted: ['summary', 'depth', 'oneWayDoor'],
     },
     detailed_design: { payload: [], hoisted: ['summary'] },
+    test_determination: { payload: [], hoisted: [] },
     // Read only by code (the untold planner's work beyond code); an empty view drops its block.
     planning_triage: { payload: [], hoisted: [] },
     // The conditions reach the prompt through the brief, by their qualified ids.

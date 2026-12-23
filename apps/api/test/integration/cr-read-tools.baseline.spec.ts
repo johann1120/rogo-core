@@ -68,7 +68,7 @@ const OPS = {
 // The first change request a fresh harness creates, and its customer and repository.
 // One later than before early-lint-and-lint-limits Phase 4: the harness seeds one more row (the
 // `base_verification` activity's global assignment).
-const CR = '00000000-0000-4000-8000-000000000070';
+const CR = '00000000-0000-4000-8000-000000000071';
 const CUSTOMER = '00000000-0000-4000-8000-000000000002';
 const REPOSITORY = TEST_IDS.repositoryId;
 const T = '<time>';

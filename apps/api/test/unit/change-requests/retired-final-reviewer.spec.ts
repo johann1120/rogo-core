@@ -15,7 +15,7 @@ import { withRetiredValidatorsRun } from '../../../src/change-requests/core/pipe
 import { retiredGateValidators } from '../../../src/change-requests/core/pipeline/step-tables.js';
 import { isMergeGate } from '../../_helpers/final-review-gate.js';
 
-const MERGE_GATE = 'default-cr-9';
+const MERGE_GATE = 'default-cr-10';
 const RAN = ['local_verification', 'cr_reviewer'];
 
 function ran(activityType: string) {
@@ -84,7 +84,7 @@ describe("a past final review under today's table", () => {
       activityType: 'cr_reviewer',
       cycle: 2,
       gateStepId: MERGE_GATE,
-      stepIndex: 9,
+      stepIndex: 10,
       producer: 'developer',
       validators: RAN,
       maxCycles: 4,

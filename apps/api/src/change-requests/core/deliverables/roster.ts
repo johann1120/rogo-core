@@ -67,6 +67,7 @@ reg(['design_triage'], structuredSpec('design_triage@1'));
 reg(['solution_architect'], structuredSpec('solution_design@1'));
 reg(['detailed_design'], structuredSpec('detailed_design@1'));
 reg(['planning_triage'], structuredSpec('planning_triage@1'));
+reg(['test_determination'], structuredSpec('test_determination@1'));
 reg(['release_planner'], structuredSpec('release_plan@1'));
 // Producer (prose): the step reports `completed`
 // The record a CR's intake result is written under, in the shape of the

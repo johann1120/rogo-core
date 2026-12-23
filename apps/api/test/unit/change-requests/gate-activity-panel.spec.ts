@@ -272,13 +272,23 @@ const REVIEW_PANEL_SETS: Readonly<Record<string, ReadonlySet<string>>> = {
 };
 
 describe('the panel-capable sets the workflow freezes per marker', () => {
-  it('are the two designs under `design-panel`, as the live constant is: no review', () => {
-    expect(Object.keys(PANEL_CAPABLE_BY_MARKER)).toEqual(['design-panel']);
+  it('are the two designs under `design-panel` and the test determination under its own marker, as the live constant is: no review', () => {
+    expect(Object.keys(PANEL_CAPABLE_BY_MARKER)).toEqual([
+      'design-panel',
+      'test-determination-panel',
+    ]);
+    expect([...(PANEL_CAPABLE_BY_MARKER['test-determination-panel'] ?? [])]).toEqual([
+      'test_determination',
+    ]);
     expect([...(PANEL_CAPABLE_BY_MARKER['design-panel'] ?? [])]).toEqual([
       'solution_architect',
       'detailed_design',
     ]);
-    expect([...PANEL_CAPABLE_ACTIVITIES]).toEqual(['solution_architect', 'detailed_design']);
+    expect([...PANEL_CAPABLE_ACTIVITIES]).toEqual([
+      'solution_architect',
+      'detailed_design',
+      'test_determination',
+    ]);
   });
 
   it('so a review asks no marker and resolves nothing, a panel configured or not', async () => {

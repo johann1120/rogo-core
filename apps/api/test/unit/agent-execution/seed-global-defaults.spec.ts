@@ -344,16 +344,22 @@ describe('the stop point on rogo-mvp', () => {
 // panels has them unmade on its next boot, and a design lens row it was seeded with is left as it
 // is (formerly seed-assignments.prisma.e2e).
 
+function keyOf(row: { activityType: string; assuranceLevel?: number | null }): string {
+  return row.assuranceLevel === undefined || row.assuranceLevel === null
+    ? row.activityType
+    : `${row.activityType}@L${String(row.assuranceLevel)}`;
+}
+
 describe('setRepositoryAssignment', () => {
   const REPO = 'repo-seed-assignments';
   const TABLE = subscriptionChainAssignments();
   const everyType = (write: AssignmentWrite): Record<string, AssignmentWrite> =>
-    Object.fromEntries(TABLE.map((row) => [row.activityType, write]));
+    Object.fromEntries(TABLE.map((row) => [keyOf(row), write]));
 
   async function seedTable(db: AssignmentDb): Promise<Record<string, AssignmentWrite>> {
     const writes: [string, AssignmentWrite][] = [];
     for (const row of TABLE) {
-      writes.push([row.activityType, await setRepositoryAssignment(db, row, REPO)]);
+      writes.push([keyOf(row), await setRepositoryAssignment(db, row, REPO)]);
     }
     return Object.fromEntries(writes);
   }
@@ -364,7 +370,7 @@ describe('setRepositoryAssignment', () => {
       fake.rows
         .filter((r) => r.scopeLevel === 'repository' && r.scopeId === REPO)
         .map((r) => [
-          r.activityType,
+          keyOf(r),
           {
             id: r.id ?? '',
             agentId: r.agentId,
@@ -389,7 +395,7 @@ describe('setRepositoryAssignment', () => {
     const first = stored(fake);
     expect(first.size).toBe(TABLE.length);
     for (const row of TABLE) {
-      const got = storedOf(first, row.activityType);
+      const got = storedOf(first, keyOf(row));
       expect(got.agentId, row.activityType).toBe(row.agentId);
       expect(
         got.members.map((m) => [m.position, m.agentId]),
@@ -450,9 +456,9 @@ describe('setRepositoryAssignment', () => {
     });
     const after = stored(fake);
     for (const row of TABLE) {
-      const got = storedOf(after, row.activityType);
+      const got = storedOf(after, keyOf(row));
       // The same row, set back in place: one agent, or the table's own panel in seat order.
-      expect(got.id, row.activityType).toBe(storedOf(seeded, row.activityType).id);
+      expect(got.id, row.activityType).toBe(storedOf(seeded, keyOf(row)).id);
       expect(got.agentId, row.activityType).toBe(row.agentId);
       expect(
         got.members.map((m) => m.agentId),

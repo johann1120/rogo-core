@@ -109,6 +109,7 @@ const CODE_REVIEW_CONTEXT = [
   // delivery under review and the levels it builds on, off the run's frozen gate row.
   { kind: 'prior_output', of: 'reviewed', required: false },
   { kind: 'prior_output', of: 'upstream', required: false },
+  { kind: 'prior_output', activity_type: 'test_determination', required: false },
 ];
 
 const CONTEXT_REQUIREMENTS: Record<string, unknown[]> = {
@@ -127,6 +128,15 @@ const CONTEXT_REQUIREMENTS: Record<string, unknown[]> = {
     { kind: 'prior_output', activity_type: 'design_triage' },
     { kind: 'decision_memory' },
     { kind: 'area_map' },
+  ],
+  test_determination: [
+    { kind: 'documents', mode: 'pinned' },
+    { kind: 'requirements_doc' },
+    { kind: 'design_docs' },
+    { kind: 'prior_output', activity_type: 'request_intake' },
+    { kind: 'prior_output', activity_type: 'solution_architect' },
+    { kind: 'prior_output', activity_type: 'detailed_design' },
+    { kind: 'prior_output', activity_type: 'test_determination', required: false },
   ],
   planning_triage: [
     { kind: 'documents', mode: 'pinned' },
@@ -168,6 +178,7 @@ const CONTEXT_REQUIREMENTS: Record<string, unknown[]> = {
     { kind: 'prior_output', activity_type: 'planning_triage', required: false },
     { kind: 'prior_output', activity_type: 'solution_architect', required: false },
     { kind: 'prior_output', activity_type: 'detailed_design', required: false },
+    { kind: 'prior_output', activity_type: 'test_determination', required: false },
     { kind: 'prior_output', activity_type: 'design_review_l1', required: false },
     { kind: 'prior_output', activity_type: 'design_review_l2', required: false },
     { kind: 'prior_output', activity_type: 'design_review_l3', required: false },
@@ -636,6 +647,15 @@ const ACTIVITIES: ActivitySeed[] = [
     outputShape: 'document',
     stage: 'implementation',
   },
+  {
+    activityType: 'test_determination',
+    displayName: 'Test Determination',
+    mode: 'agent',
+    role: 'analyst',
+    outputShape: 'structured',
+    stage: 'planning',
+    structuredContract: 'test_determination@1',
+  },
 ];
 
 // The seeded types no step runs (`dead-levels/definitions.ts`).
@@ -675,10 +695,11 @@ describe('ACTIVITY_TYPES registry', () => {
   // 05-asking-the-person: `ask_judge`; 11-rogo-toolsets A4: `cr_assist` (39 → 41, live 32 → 34);
   // dispatcher-keeps-work-moving 1.2: `ask` (42, live 35); intake-reruns-and-ask-about-intake
   // 4.4: `assist` replaces `cr_assist`, which is dead (43, live 35); early-lint-and-lint-limits
-  // Phase 4: `base_verification` (44, live 36); `claim_verifier` (45, live 37).
-  it('has exactly 45 definitions, 37 of them live', () => {
-    expect(ACTIVITY_TYPES).toHaveLength(45);
-    expect(liveActivityTypes()).toHaveLength(37);
+  // Phase 4: `base_verification` (44, live 36); `claim_verifier` (45, live 37); test-determination
+  // 2.1: `test_determination` (46, live 38).
+  it('has exactly 46 definitions, 38 of them live', () => {
+    expect(ACTIVITY_TYPES).toHaveLength(46);
+    expect(liveActivityTypes()).toHaveLength(38);
     expect(
       ACTIVITY_TYPES.filter((def) => !def.live)
         .map((def) => def.type)

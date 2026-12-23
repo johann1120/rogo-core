@@ -236,6 +236,11 @@ describe('workflow end-to-end (live, all-Null pipeline)', () => {
     const [detailStr, detailReviewStr] = detailRuns.split(',');
     expect(Number.parseInt(detailStr ?? '0', 10)).toBeGreaterThanOrEqual(1);
     expect(Number.parseInt(detailReviewStr ?? '0', 10)).toBeGreaterThanOrEqual(1);
+    expect(
+      psql(
+        `SELECT COUNT(*)::text FROM change_requests.activity_records WHERE change_request_id='${crId}' AND activity_type='test_determination' AND status='success'`,
+      ),
+    ).not.toBe('0');
     // Its document is in Rogo's store, and the high-level design says where its detail is: its
     // design names the interfaces (design-levels-adoption 5.1), their shapes are the detail's, and
     // its traceability points at the detail's verification. None of the CR folder is in git, and

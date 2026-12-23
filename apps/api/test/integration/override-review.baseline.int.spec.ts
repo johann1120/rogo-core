@@ -950,13 +950,13 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
       record(h, id, 'rec-cr', 'cr_reviewer', { decision: 'rejected' });
       exhausted(h, id, { producer: 'cr_reviewer', validators: ['cr_reviewer'] });
       park(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         reason: 'gate cycle: 1 cycles exhausted with must-fix comments outstanding',
         gate: { phaseId: null, producer: 'cr_reviewer' },
       });
       live(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         phaseId: null,
         producer: 'cr_reviewer',
         activityRecordIds: ['rec-cr'],
@@ -965,7 +965,7 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
       const called = await override(h, id);
       expect(called.res.status).toBe(202);
       expect(called.res.body).toEqual({
-        data: { workflowId: `cr-${id}`, stepIndex: 9, phaseId: null, recorded: [] },
+        data: { workflowId: `cr-${id}`, stepIndex: 10, phaseId: null, recorded: [] },
       });
       expect(called.made()).toEqual([]);
       expect(called.stored()).toEqual([]);
@@ -1147,19 +1147,19 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
     it('the final review parked on a merge conflict with the target branch', async () => {
       const id = await crAt(h, 'final_review');
       record(h, id, 'rec-cr', 'cr_reviewer', {
-        stepKey: 'default-cr-9--cr_reviewer/cycle-1',
+        stepKey: 'default-cr-10--cr_reviewer/cycle-1',
         cycle: 1,
         status: 'failed',
         errorMessage: CONFLICT_REASON,
       });
       await openMergeConflict(id, 'cr_reviewer', 'rec-cr');
       park(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         reason: `cr_reviewer produced no verdict: ${CONFLICT_REASON}`,
         gate: { phaseId: null, producer: 'cr_reviewer' },
       });
-      live(h, id, { stepIndex: 9, phaseId: null, producer: 'cr_reviewer', activityRecordIds: [] });
+      live(h, id, { stepIndex: 10, phaseId: null, producer: 'cr_reviewer', activityRecordIds: [] });
       const snapshot = await getCrSnapshotService().getSnapshot(id, null);
       expect(snapshot?.problem).toMatchObject({
         overridable: false,
@@ -1177,7 +1177,7 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
     it('a merge-conflict park with an exhaustion right before it', async () => {
       const id = await crAt(h, 'final_review');
       record(h, id, 'rec-cr', 'cr_reviewer', {
-        stepKey: 'default-cr-9--cr_reviewer/cycle-1',
+        stepKey: 'default-cr-10--cr_reviewer/cycle-1',
         cycle: 1,
         status: 'failed',
         errorMessage: CONFLICT_REASON,
@@ -1185,13 +1185,13 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
       await openMergeConflict(id, 'cr_reviewer', 'rec-cr');
       exhausted(h, id, { producer: 'cr_reviewer', validators: ['cr_reviewer'] });
       park(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         activityType: null,
         reason: `cr_reviewer produced no verdict: ${CONFLICT_REASON}; gate cycle: 1 cycles exhausted`,
         gate: { phaseId: null, producer: 'cr_reviewer' },
       });
       live(h, id, {
-        stepIndex: 9,
+        stepIndex: 10,
         phaseId: null,
         producer: 'cr_reviewer',
         activityRecordIds: ['rec-cr'],
@@ -1237,7 +1237,7 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
     it('a non-gate error park (an activity that failed)', async () => {
       const id = await crAt(h, 'planning');
       record(h, id, 'rec-pt', 'planning_triage', {
-        stepKey: 'default-cr-6--planning_triage/cycle-1',
+        stepKey: 'default-cr-7--planning_triage/cycle-1',
         status: 'failed',
         errorMessage: 'Error: model returned no submit',
       });
@@ -1257,12 +1257,12 @@ describe('override-review — baseline (jev Phase 0.2)', () => {
     it('a merge-conflict park at the close', async () => {
       const id = await crAt(h, 'final_review');
       record(h, id, 'rec-close', 'cr_closer', {
-        stepKey: 'default-cr-12--cr_closer/cycle-1',
+        stepKey: 'default-cr-13--cr_closer/cycle-1',
         status: 'failed',
         errorMessage: CONFLICT_REASON,
       });
       await openMergeConflict(id, 'cr_closer', 'rec-close');
-      park(h, id, { stepIndex: 11, activityType: 'cr_closer', reason: CONFLICT_REASON });
+      park(h, id, { stepIndex: 13, activityType: 'cr_closer', reason: CONFLICT_REASON });
       live(h, id, null);
       const called = await override(h, id);
       expect(called.res.status).toBe(409);

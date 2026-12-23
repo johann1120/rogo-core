@@ -18,6 +18,7 @@ import type { PriorOutputs, PromptBriefRun } from '../../structured-contract/ind
 import { renderBeyondCodeList, triageBeyondCode } from './beyond-code.js';
 import type { DesignComponent, DesignFile, PlannerMode } from './design-files.js';
 import {
+  decisionSpecList,
   designBeyondCode,
   designComponentList,
   designFileList,
@@ -28,6 +29,7 @@ import { planningConditionsOf } from './planning-conditions.js';
 
 const FILES_HEADING = "## The detailed design's files — every one lands in a phase";
 const COMPONENTS_HEADING = "## The high-level design's components — every one lands in a phase";
+const DECISION_HEADING = "## The test decision's spec files — every one lands in a phase";
 const CONDITIONS_HEADING = '## Planning conditions — every one lands in a phase';
 const VERIFICATION_HEADING = '## Verification that runs outside the developer';
 
@@ -36,6 +38,7 @@ export function renderReleasePlanBrief(priorOutputs: PriorOutputs, run: PromptBr
   const conditions = planningConditionsOf(priorOutputs);
   return [
     ...designSections(mode, priorOutputs),
+    ...decisionSection(priorOutputs, run),
     ...(conditions.length > 0
       ? [
           [
@@ -71,6 +74,41 @@ function renderOutsideDeveloper(facts: readonly RequiredVerificationFact[]): str
     '',
     `They and ${codeList(OUTSIDE_DEVELOPER_SCRIPTS)} run outside the developer. A step's \`doneMeans\` names only what the step makes true in the code — what exists, what a test it writes asserts — never a check Rogo runs itself (the repository's checks at the submit, these scripts after it), a git operation or Rogo's own records; one that does is refused. A step that writes spec files only verification can run lists them in \`verifiedBy.specs\`, and local verification runs them.`,
   ].join('\n');
+}
+
+function decisionSection(priorOutputs: PriorOutputs, run: PromptBriefRun): string[] {
+  const specs = decisionSpecList(priorOutputs);
+  if (specs === null) return [];
+  if (specs.length === 0) {
+    return [
+      [
+        DECISION_HEADING,
+        '',
+        'The test decision adds and strengthens no test: no spec file is owed. A phase that changes code and no test says why in `noTestReason`; the tests the decision reuses are not files to place.',
+      ].join('\n'),
+    ];
+  }
+  const afterDelivery = (run.requiredVerification ?? []).length > 0;
+  return [
+    [
+      DECISION_HEADING,
+      '',
+      'The tests this change needs are decided: plan these and no others. Place every path below in the `files` of the phase whose code it shows, with its status as given and a step that writes its tests — a path the detailed design does not list needs no `notInDesignReason`. The tests the decision reuses are not files to place.',
+      ...(afterDelivery
+        ? [
+            '',
+            'This repository runs specs after the developer delivers: also list each path in the `verifiedBy.specs` of the step that writes it.',
+          ]
+        : []),
+      '',
+      ...specs.map((spec) => {
+        const cases = spec.cases
+          .map((entry) => `"${entry.title}" (${entry.action}, ${entry.requirementIds.join(', ')})`)
+          .join('; ');
+        return `- \`${spec.path}\` (${spec.status}) — ${cases}`;
+      }),
+    ].join('\n'),
+  ];
 }
 
 function codeList(names: readonly string[]): string {

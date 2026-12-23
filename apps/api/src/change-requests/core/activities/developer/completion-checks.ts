@@ -221,7 +221,7 @@ export function namedProofCheck(
         return {
           checkId: id,
           assessment,
-          message: `This ${work} leaves what a requirement names unproved: ${completionHandoffReason(handoff)}. Write each named spec, and each named test under exactly the title the design names in a spec it names, only within the permitted files, then call \`${ctx.submitTool}\` again.`,
+          message: `This ${work} leaves what a requirement names unproved: ${completionHandoffReason(handoff)}. Write each named spec, and each named test under exactly the title named for it, in a spec named for it, only within the permitted files, then call \`${ctx.submitTool}\` again.`,
         };
       return {
         checkId: id,

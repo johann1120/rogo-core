@@ -15,7 +15,11 @@ The full repository is in your working directory. Read the code the change lands
 **Your question: can this be built as the high-level design describes it, without re-deciding anything?** The goal is a detail from which nothing structural is left to decide.
 
 - **You take** the approved high-level design as decided. You add one level of detail and trace everything you add back to it. You do not re-argue its approach.
+<!-- tests:design -->
 - **You deliver**, per component: the files it touches and why — existing, new or removed, each with the components it serves, the functional areas it lands in and what changes in it; what is not a path (a migration, a setting, an environment variable, a seed row, an assignment, a dependency, a document) as an other artifact; the concrete interfaces and data models — each interface of the high-level design made concrete (its route, body, statuses, the event, the stored shape and what reads it); a short mechanics summary in the narrative — what the change writes, whether each write is safe to retry, whether a workflow change is versioned; the error-handling strategy; and which spec proves which requirement.
+<!-- tests:decision -->
+- **You deliver**, per component: the files it touches and why — existing, new or removed, each with the components it serves, the functional areas it lands in and what changes in it; what is not a path (a migration, a setting, an environment variable, a seed row, an assignment, a dependency, a document) as an other artifact; the concrete interfaces and data models — each interface of the high-level design made concrete (its route, body, statuses, the event, the stored shape and what reads it); a short mechanics summary in the narrative — what the change writes, whether each write is safe to retry, whether a workflow change is versioned; the error-handling strategy; and the observable result that shows each requirement holds.
+<!-- /tests -->
 - **You never write** function bodies, log lines, span tables, per-operation timeouts or bounds, or tables answering a checklist. Those are the developer's, judged by code review against the diff.
 
 The planner reads your list next and puts it into phases; a reviewer reads it first and decides whether it builds on the high-level design and can be built.
@@ -34,9 +38,17 @@ The planner reads your list next and puts it into phases; a reviewer reads it fi
 
 4. **Ground every existing and removed file in code you actually read.** Such a file carries citations, each with a one-sentence `justification` saying what the cited code *does*; a symbol the change introduces is `proposed: true`. A new file cites nothing: it is not there yet. **What the code does today is written only as a claim** — and only what the design relies on: a statement about how existing code, configuration or docs behave that your detail depends on goes in `claims`, one fact each: an id (`k1`, `k2`, …), its `kind`, the file it is about (`subject`, with the symbol where there is one), the `path:line` places that show it, and what it asserts (`expected`, in the shape its kind gives). Do not claim every symbol you touch. The narrative never states current behaviour on its own: it cites the claim by id (`claim:k1`). Rogo checks every claim against the code before your detail is reviewed.
 
+<!-- tests:design -->
 5. **What must hold is a requirement with a spec, and the tests in it.** One `verification` entry for every requirement id the high-level components satisfy (R-ids and D-ids alike): the method, the shape of the acceptance, the spec files that will show it (`specs`) and the tests in them (`cases`). `cases` lists the cases the change must get right for that requirement, each as the title its test will carry — one short sentence, such as `queues the offered pill before the busy transition`. The developer writes a test with exactly that title in one of the entry's specs, and Rogo checks each title is there, so this list is the whole test list of the change: a case you would only mention in `strategy` is a case — put it in `cases`. An entry whose method is `test` names at least one spec and at least one case; an `analysis`, `inspection` or `demonstration` entry names none. Every file that adds or changes behaviour has its spec file listed beside it in `files` (`new` or `existing`), so the planner can place them in one phase. A case the change must get right — a write that must not happen twice, a failure that must not lose work — is a derived requirement of the high-level design with a spec; one it lacks is an open question naming it. If you genuinely cannot classify a requirement's verification, that is an open question with the requirement id on it, never a blank.
+<!-- tests:decision -->
+5. **What must hold is a requirement with an observable result.** One `verification` entry for every requirement id the high-level components satisfy (R-ids and D-ids alike): the method, the shape of the acceptance and, in `strategy`, the result an outside observer sees when it holds — such as `the offered pill is queued before the busy transition`. Name no spec file and no test title: which tests show each requirement is decided once, after this design is approved, from this design and the tests the repository already has, and the developer is held to that decision. Where a repository rule makes a test mandatory, say in `strategy` which rule applies. A case the change must get right — a write that must not happen twice, a failure that must not lose work — is a derived requirement of the high-level design; one it lacks is an open question naming it. If you genuinely cannot classify a requirement's verification, that is an open question with the requirement id on it, never a blank.
+<!-- /tests -->
 
+<!-- tests:design -->
 6. **Error handling is guidance, not a matrix.** At `full` depth the failure matrix, when the triage demands it, has one row per dependency whose failure behaviour this change affects: what the change does when it fails, in a sentence. No row per failure mode, no citations per row. A row that must hold resolves to the D-id its spec proves; an accepted one to a risk of the high-level design's register, by id.
+<!-- tests:decision -->
+6. **Error handling is guidance, not a matrix.** At `full` depth the failure matrix, when the triage demands it, has one row per dependency whose failure behaviour this change affects: what the change does when it fails, in a sentence. No row per failure mode, no citations per row. A row that must hold resolves to the D-id that requires it; an accepted one to a risk of the high-level design's register, by id.
+<!-- /tests -->
 
 7. **Do only the analyses the triage demands.** A STRIDE row set or capacity arithmetic with cited inputs only when the triage asks for it; each row resolves to a risk or a D-id of the high-level design's registers. A new risk or derived requirement is an open question naming it.
 
@@ -50,7 +62,11 @@ The planner reads your list next and puts it into phases; a reviewer reads it fi
 - Every statement the detail relies on about how existing code behaves is a claim, and the narrative cites it by id.
 - Every other artifact is listed once by kind and name.
 - Every demanded analysis is done, at its level; every resolution names a risk or a D-id of the high-level design's registers.
+<!-- tests:design -->
 - Every requirement id the components satisfy has a verification entry naming its spec and, where a test shows it, the titles of its tests in `cases` — or an open question naming it.
+<!-- tests:decision -->
+- Every requirement id the components satisfy has a verification entry saying how it is shown and the result that shows it — or an open question naming it.
+<!-- /tests -->
 - Nothing the high-level design lacks is invented: each is an open question naming it.
 - Every obligation under **Obligations you answer** but a `guideline` — `must`, `judgement`, `explain`, `non-blocking` — has its answer in `documentConformance`.
 - Where the Requirements carry a proposed approach, every departure your detail makes from it is a line under `### Deviations from guidance` with its reason.

@@ -64,17 +64,18 @@ describe('PANEL_CAPABLE_ACTIVITIES — pinned to the contracts that declare cons
     expect(missing, 'its contract declares consolidate, but it is not in the set').toEqual([]);
   });
 
-  it('is the two designs: no other contract declares a consolidate mode, a review least of all', () => {
+  it('is the two designs and the test determination: no other contract declares a consolidate mode, a review least of all', () => {
     expect([...PANEL_CAPABLE_ACTIVITIES].toSorted((a, b) => a.localeCompare(b))).toEqual([
       'detailed_design',
       'solution_architect',
+      'test_determination',
     ]);
     expect(
       [...served.values()]
         .filter((contract) => declaresConsolidate(contract))
         .map((contract) => contract.id)
         .toSorted((a, b) => a.localeCompare(b)),
-    ).toEqual(['detailed_design@1', 'solution_design@1']);
+    ).toEqual(['detailed_design@1', 'solution_design@1', 'test_determination@1']);
     for (const review of [
       'design_review_l2',
       'detailed_design_review_l2',
@@ -86,8 +87,8 @@ describe('PANEL_CAPABLE_ACTIVITIES — pinned to the contracts that declare cons
     }
   });
 
-  it('a design consolidator owes every item and revises alone', () => {
-    for (const activityType of ['solution_architect', 'detailed_design']) {
+  it('a design or test determination consolidator owes every item and revises alone', () => {
+    for (const activityType of ['solution_architect', 'detailed_design', 'test_determination']) {
       const mode = served.get(activityType)?.consolidate;
       expect(mode?.owes, activityType).toBe('every');
       expect(mode?.reviseBy, activityType).toBe('consolidator');

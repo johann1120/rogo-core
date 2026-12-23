@@ -37,13 +37,15 @@ const cr = (stepIndex: number) => `cr/${rowOf(CR, stepIndex).id}`;
 const phase = (phaseId: string, stepIndex: number) =>
   `phase:${phaseId}/${rowOf(PHASE, stepIndex).id}`;
 
-// The CR's design, detailed design and plan accepted: steps 2, 4 and 6 of the default table.
+// The CR's design, detailed design, test decision and plan accepted: steps 2, 4, 6 and 7 of the
+// default table.
 function accepted(extra: Record<string, Step> = {}): Record<string, Step> {
   return {
     [cr(1)]: step('success', 'triage'),
     [cr(2)]: step('success', 'design'),
     [cr(4)]: step('success', 'detail'),
-    [cr(6)]: step('success', 'plan'),
+    [cr(6)]: step('success', 'tests'),
+    [cr(7)]: step('success', 'plan'),
     ...extra,
   };
 }
@@ -157,7 +159,7 @@ describe('completion input capability', () => {
     expect(
       completionAt(
         steps,
-        cr(9),
+        cr(10),
         'local_verification',
         null,
         phasesOf('p2', 'p1'),
@@ -176,7 +178,7 @@ describe('completion input capability', () => {
       aggregateLevel: 'developer',
       completionInput: { level: 'developer', aggregate: true, consumers: ['local_verification'] },
     });
-    expect(at(steps, cr(9), 'local_verification')).toBeUndefined();
+    expect(at(steps, cr(10), 'local_verification')).toBeUndefined();
   });
 
   it('gives doers and phase reviewers a separate accepted phase view, including explicit emptiness', () => {
@@ -190,7 +192,7 @@ describe('completion input capability', () => {
       reviewed: work('work-p1'),
       phaseDeliveries: { level: 'developer', references: [work('work-p1')] },
     });
-    expect(completionAt(steps, cr(9), 'developer')).toMatchObject({
+    expect(completionAt(steps, cr(10), 'developer')).toMatchObject({
       upstream: [ARCHITECT, DETAIL, PLANNER],
       phaseDeliveries: { level: 'developer', references: [work('work-p1')] },
     });
@@ -227,9 +229,10 @@ describe('upstream by id (3.1)', () => {
     const steps = accepted();
     expect(at(steps, cr(2), 'solution_architect')).toEqual({ upstream: [] });
     expect(at(steps, cr(4), 'detailed_design')).toEqual({ upstream: [ARCHITECT] });
-    expect(at(steps, cr(6), 'release_planner')).toEqual({ upstream: [ARCHITECT, DETAIL] });
-    // A revise at its own gate: the same ancestors.
+    expect(at(steps, cr(6), 'test_determination')).toEqual({ upstream: [ARCHITECT, DETAIL] });
     expect(at(steps, cr(7), 'release_planner')).toEqual({ upstream: [ARCHITECT, DETAIL] });
+    // A revise at its own gate: the same ancestors.
+    expect(at(steps, cr(8), 'release_planner')).toEqual({ upstream: [ARCHITECT, DETAIL] });
     expect(at(steps, cr(5), 'detailed_design')).toEqual({ upstream: [ARCHITECT] });
   });
 
@@ -243,24 +246,28 @@ describe('upstream by id (3.1)', () => {
       upstream: [ARCHITECT],
       reviewed: DETAIL,
     });
-    expect(at(steps, cr(7), 'plan_review_l3')).toEqual({
+    expect(at(steps, cr(8), 'plan_review_l3')).toEqual({
       upstream: [ARCHITECT, DETAIL],
       reviewed: PLANNER,
     });
   });
 
   it("a reviewer's `reviewed` is the producer's current delivery: the gate's last revise", () => {
-    const steps = accepted({ [cr(6)]: step('success', 'plan-revise-2') });
-    expect(at(steps, cr(7), 'plan_review_l2')).toEqual({
+    const steps = accepted({ [cr(7)]: step('success', 'plan-revise-2') });
+    expect(at(steps, cr(8), 'plan_review_l2')).toEqual({
       upstream: [ARCHITECT, DETAIL],
       reviewed: { level: 'planner', recordId: 'plan-revise-2' },
     });
   });
 
   it('minimal: the detailed design skipped at the triage depth, the planner is built on the architect (`parentWhenSkipped`)', () => {
-    const steps = accepted({ [cr(4)]: step('skipped'), [cr(5)]: step('skipped') });
-    expect(at(steps, cr(6), 'release_planner')).toEqual({ upstream: [ARCHITECT] });
-    expect(at(steps, cr(7), 'plan_review_l2')).toEqual({
+    const steps = accepted({
+      [cr(4)]: step('skipped'),
+      [cr(5)]: step('skipped'),
+      [cr(6)]: step('skipped'),
+    });
+    expect(at(steps, cr(7), 'release_planner')).toEqual({ upstream: [ARCHITECT] });
+    expect(at(steps, cr(8), 'plan_review_l2')).toEqual({
       upstream: [ARCHITECT],
       reviewed: PLANNER,
     });
@@ -272,7 +279,7 @@ describe('upstream by id (3.1)', () => {
 
   it('a parent not yet accepted is not handed (the doer is never handed an id CR state did not accept)', () => {
     const steps = accepted({ [cr(4)]: step('running', 'detail-in-flight') });
-    expect(at(steps, cr(6), 'release_planner')).toEqual({ upstream: [ARCHITECT] });
+    expect(at(steps, cr(7), 'release_planner')).toEqual({ upstream: [ARCHITECT] });
   });
 
   it("a panel's members and its consolidator are handed the same upstream as a single run", () => {
@@ -309,8 +316,8 @@ describe('upstream by id (3.1)', () => {
 
   it("the final fix — the developer at the final review gate — gets the CR's architect, detailed design and planner", () => {
     const steps = accepted();
-    expect(at(steps, cr(9), 'developer')).toEqual({ upstream: [ARCHITECT, DETAIL, PLANNER] });
-    expect(at(steps, cr(9), 'local_verification')).toBeUndefined();
+    expect(at(steps, cr(10), 'developer')).toEqual({ upstream: [ARCHITECT, DETAIL, PLANNER] });
+    expect(at(steps, cr(10), 'local_verification')).toBeUndefined();
   });
 
   // Phase 5 (5.5): the final review is an aggregate — told apart by its row (a CR-scope gate that is
@@ -322,12 +329,12 @@ describe('upstream by id (3.1)', () => {
     });
     const phases = phasesOf('p1', 'p2');
     // Round 1: no CR-scope delivery yet — the phase deliveries alone.
-    expect(at(steps, cr(9), 'cr_reviewer', null, DEFINITIONS, { phases })).toEqual({
+    expect(at(steps, cr(10), 'cr_reviewer', null, DEFINITIONS, { phases })).toEqual({
       upstream: [ARCHITECT, DETAIL, PLANNER, work('work-p1'), work('work-p2')],
     });
     // Round 2, after the gate sent it back: the fix too — the last revise.
-    const revises = { [cr(9)]: ['fix-1', 'fix-2'] };
-    expect(at(steps, cr(9), 'cr_reviewer', null, DEFINITIONS, { phases, revises })).toEqual({
+    const revises = { [cr(10)]: ['fix-1', 'fix-2'] };
+    expect(at(steps, cr(10), 'cr_reviewer', null, DEFINITIONS, { phases, revises })).toEqual({
       upstream: [ARCHITECT, DETAIL, PLANNER, work('work-p1'), work('work-p2'), work('fix-2')],
     });
     // A phase whose delivery is not accepted is not handed.
@@ -335,21 +342,21 @@ describe('upstream by id (3.1)', () => {
       [phase('p1', 1)]: step('success', 'work-p1'),
       [phase('p2', 1)]: step('running', 'work-p2'),
     });
-    expect(at(running, cr(9), 'cr_reviewer', null, DEFINITIONS, { phases })).toEqual({
+    expect(at(running, cr(10), 'cr_reviewer', null, DEFINITIONS, { phases })).toEqual({
       upstream: [ARCHITECT, DETAIL, PLANNER, work('work-p1')],
     });
     // The repository's checks beside it are no reviewer; a definition frozen without the level
     // fields hands it nothing — the legacy path.
-    expect(at(steps, cr(9), 'local_verification', null, DEFINITIONS, { phases })).toBeUndefined();
+    expect(at(steps, cr(10), 'local_verification', null, DEFINITIONS, { phases })).toBeUndefined();
     const frozen = { cr: withoutLevels(CR), phase: withoutLevels(PHASE) };
-    expect(at(steps, cr(9), 'cr_reviewer', null, frozen, { phases })).toBeUndefined();
+    expect(at(steps, cr(10), 'cr_reviewer', null, frozen, { phases })).toBeUndefined();
   });
 
   it('a step that is no level’s is handed nothing', () => {
     const steps = accepted();
     expect(at(steps, cr(1), 'design_triage')).toBeUndefined();
-    expect(at(steps, cr(10), 'preview_deploy')).toBeUndefined();
-    expect(at(steps, cr(8), 'developer')).toBeUndefined();
+    expect(at(steps, cr(11), 'preview_deploy')).toBeUndefined();
+    expect(at(steps, cr(9), 'developer')).toBeUndefined();
     expect(at(steps, 'cr/no-such-step', 'solution_architect')).toBeUndefined();
   });
 
@@ -360,8 +367,8 @@ describe('upstream by id (3.1)', () => {
     ).toHaveLength(3);
     const steps = accepted({ [phase('p1', 1)]: step('success', 'work-p1') });
     expect(at(steps, cr(2), 'solution_architect', null, frozen)).toBeUndefined();
-    expect(at(steps, cr(6), 'release_planner', null, frozen)).toBeUndefined();
-    expect(at(steps, cr(7), 'plan_review_l2', null, frozen)).toBeUndefined();
+    expect(at(steps, cr(7), 'release_planner', null, frozen)).toBeUndefined();
+    expect(at(steps, cr(8), 'plan_review_l2', null, frozen)).toBeUndefined();
     expect(at(steps, phase('p1', 1), 'developer', 'p1', frozen)).toBeUndefined();
     expect(at(steps, phase('p1', 2), 'code_review_l2', 'p1', frozen)).toBeUndefined();
   });

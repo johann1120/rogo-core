@@ -20,6 +20,7 @@ import {
   activityLeadBlocks,
   activityPromptBlocks,
 } from '../../../core/activities/activity-types.js';
+import { testSelectionText } from '../../../core/domain/test-selection.js';
 import { getActivityCatalog } from '../../../core/ports/ActivityCatalog.port.js';
 import type { IPromptResolver, PromptResolution } from '../../../core/ports/PromptResolver.port.js';
 import { getStructuredContract, toolWireName } from '../../../core/structured-contract/index.js';
@@ -143,7 +144,10 @@ export class PromptResolver implements IPromptResolver {
       );
     }
     const side = findingSide(context);
-    let resolved = interpolate(findingTemplate(found.content, side), context);
+    let resolved = interpolate(
+      findingTemplate(testSelectionText(found.content, context.testSelection), side),
+      context,
+    );
     if (resolved.trim() === '') throw new EmptyPromptError(activityType, found.path);
     // Lead blocks come FIRST — before the activity's own template, not after
     // it (3c). `design_triage` states its output contract once, ~7 KB in, and
@@ -160,7 +164,7 @@ export class PromptResolver implements IPromptResolver {
         : [consolidatorLead, ...activityLeadBlocks(activityType)];
     const lead: string[] = [];
     for (const block of leadBlocks) {
-      lead.push(interpolate(await this.readBlock(activityType, block), context));
+      lead.push(interpolate(await this.readBlock(activityType, block, context), context));
     }
     if (lead.length > 0) resolved = `${lead.join('\n\n')}\n\n${resolved}`;
     // The shared repository-documents section (doc-catalog Phase 4): one
@@ -186,7 +190,7 @@ export class PromptResolver implements IPromptResolver {
     // disk THROWS: a prompt silently short one of its rules is a change in
     // agent behaviour that nothing would show up as.
     for (const block of activityPromptBlocks(activityType)) {
-      resolved = `${resolved}\n\n${await this.readBlock(activityType, findingBlock(block, side))}`;
+      resolved = `${resolved}\n\n${await this.readBlock(activityType, findingBlock(block, side), context)}`;
     }
     // G2 — fingerprint the exact resolved prompt so an agent run is traceable to
     // the prompt version that produced it (the foundation Theme G builds on).
@@ -210,7 +214,11 @@ export class PromptResolver implements IPromptResolver {
   // A declared block that is missing on disk THROWS: a prompt silently short
   // one of its rules is a change in agent behaviour that nothing would show up
   // as.
-  private async readBlock(activityType: string, block: string): Promise<string> {
+  private async readBlock(
+    activityType: string,
+    block: string,
+    context: Pick<AgentContext, 'testSelection'>,
+  ): Promise<string> {
     const blockPath = path.join(this.promptRoot, BLOCKS_DIR, block);
     const found = await readFirst([blockPath]);
     if (found === null) {
@@ -218,7 +226,7 @@ export class PromptResolver implements IPromptResolver {
         `Activity '${activityType}' declares prompt block '${block}', not found at ${blockPath}`,
       );
     }
-    return found.content;
+    return testSelectionText(found.content, context.testSelection);
   }
 }
 

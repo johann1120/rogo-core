@@ -68,6 +68,9 @@ export type StepTableKind = 'cr' | 'phase';
 // The detailed design and its review are not run at a `minimal` triage (step 1's `depth`).
 const MINIMAL_SKIPS_DETAIL = { source_step: 1, depths: ['minimal' as const] };
 
+const TEST_DETERMINATION = 'test_determination';
+const READS_TEST_DECISION = { step_sources: [TEST_DETERMINATION] };
+
 // A CR's pipeline, from design (_plans/initiatives-and-epics/detailed-design-stage2.md):
 // a CR arrives with its intake result, made by change request intake outside
 // it, and starts at design triage. The intake step was index 0 until chunk
@@ -169,6 +172,17 @@ export const CR_STEPS: readonly StepTableRow[] = [
     }),
   },
   {
+    stepIndex: 6,
+    kind: 'activity',
+    activityType: TEST_DETERMINATION,
+    config: {
+      status_on_entry: 'planning',
+      skip_at_depth: MINIMAL_SKIPS_DETAIL,
+      upstream_through_level: declaredLevel('detailed_design').id,
+      selects_tests: true,
+    },
+  },
+  {
     // The planner (_plans/mvp-rework/08-planner.md) slices: it puts the detailed design's files into
     // phases. Told, never sniffed (req §12): this row tells it a detailed design ran, which holds it
     // to placing every design file and takes its work beyond code from the design. A frozen
@@ -178,30 +192,36 @@ export const CR_STEPS: readonly StepTableRow[] = [
     // (design-levels-adoption 9.2): `detailedDesign: 'skipped'` over its own `true`, so it places
     // the high-level design's components instead (`release-plan/design-files.ts`). The literal
     // stays `true`: `false` — nothing told — is what a frozen pre-08 table means.
-    stepIndex: 6,
+    stepIndex: 7,
     kind: 'activity',
     activityType: declaredLevel('planner').doer,
-    config: activityRowConfigOf(declaredLevel('planner'), LEVELS, {
-      status_on_entry: 'planning',
-      parameters: { detailedDesign: true },
-      depth_parameters: { source_step: 1, minimal: { detailedDesign: 'skipped' } },
-    }),
-  },
-  {
-    stepIndex: 7,
-    kind: 'gate_cycle',
-    config: gateRowConfigOf(declaredLevel('planner'), LEVELS, {
-      status_on_entry: 'plan_review',
-      level_source: 1,
-      max_cycles: REVIEW_MAX_CYCLES.default,
-      cycle_budget: 'review',
-      on_block: 'notify_human',
-      on_exhausted: 'block',
-      label: 'Plan review',
-    }),
+    config: {
+      ...activityRowConfigOf(declaredLevel('planner'), LEVELS, {
+        status_on_entry: 'planning',
+        parameters: { detailedDesign: true },
+        depth_parameters: { source_step: 1, minimal: { detailedDesign: 'skipped' } },
+      }),
+      ...READS_TEST_DECISION,
+    },
   },
   {
     stepIndex: 8,
+    kind: 'gate_cycle',
+    config: {
+      ...gateRowConfigOf(declaredLevel('planner'), LEVELS, {
+        status_on_entry: 'plan_review',
+        level_source: 1,
+        max_cycles: REVIEW_MAX_CYCLES.default,
+        cycle_budget: 'review',
+        on_block: 'notify_human',
+        on_exhausted: 'block',
+        label: 'Plan review',
+      }),
+      ...READS_TEST_DECISION,
+    },
+  },
+  {
+    stepIndex: 9,
     kind: 'child_workflow',
     config: {
       status_on_entry: 'implementation',
@@ -217,7 +237,7 @@ export const CR_STEPS: readonly StepTableRow[] = [
     // as a fix at CR scope, no phase, inside the accepted plan's work, and the checks run again;
     // failed checks spend their own allowance (`review-and-ship.verification.maxFailures`), and
     // out of it the gate parks for a person. No model reviews the whole change here: the tests a
-    // change needs are the detailed design's list, held at the developer's last submit, and the
+    // change needs are the test decision's list, held at the developer's last submit, and the
     // before-PR functional area rules are held there too (`scope-completion.ts`).
     // A CR started before this row keeps the gate it froze, the final reviewer included
     // (`cr_reviewer`); its rounds read back through `RETIRED_GATE_VALIDATORS` below.
@@ -230,7 +250,7 @@ export const CR_STEPS: readonly StepTableRow[] = [
     // the developer's level's doer, so it carries that level's declaration fields as every row
     // that dispatches a level does (plan-review-on-the-shared-doer-reviewer-base 5.2): its
     // upstream, and the budget continuation of the fix. No `level_id`: it is not the level's gate.
-    stepIndex: 9,
+    stepIndex: 10,
     kind: 'gate_cycle',
     config: {
       status_on_entry: 'final_review',
@@ -247,13 +267,14 @@ export const CR_STEPS: readonly StepTableRow[] = [
         aggregate: true,
         consumers: ['local_verification'],
       },
+      ...READS_TEST_DECISION,
     },
   },
   {
     // Runs the repo's configured deploy command and records the preview URL
     // (preview-deploy plan, Phase 1/2). No config → skipped, success — the
     // hermetic e2e (sample-repo) keeps completing.
-    stepIndex: 10,
+    stepIndex: 11,
     kind: 'activity',
     activityType: 'preview_deploy',
     config: { status_on_entry: 'final_review' },
@@ -265,13 +286,13 @@ export const CR_STEPS: readonly StepTableRow[] = [
     // (`integrationDecisionOf`, on this step's entry) and tells cr_closer below:
     // only a person's approval or the Null pipeline's `auto_approved` lands; a
     // rejection, a headless approval or no result ends the CR without integrating.
-    stepIndex: 11,
+    stepIndex: 12,
     kind: 'activity',
     activityType: 'integration_review',
     config: { status_on_entry: 'final_review' },
   },
   {
-    stepIndex: 12,
+    stepIndex: 13,
     kind: 'activity',
     activityType: 'cr_closer',
     config: { status_on_entry: 'final_review' },
@@ -286,9 +307,12 @@ export const PHASE_STEPS: readonly StepTableRow[] = [
     stepIndex: 1,
     kind: 'activity',
     activityType: declaredLevel('developer').doer,
-    config: activityRowConfigOf(declaredLevel('developer'), LEVELS, {
-      completion_input: { level: declaredLevel('developer').id, aggregate: false },
-    }),
+    config: {
+      ...activityRowConfigOf(declaredLevel('developer'), LEVELS, {
+        completion_input: { level: declaredLevel('developer').id, aggregate: false },
+      }),
+      ...READS_TEST_DECISION,
+    },
   },
   {
     // The phase's code review: the developer's level (design-levels-adoption 7.1,
@@ -296,30 +320,33 @@ export const PHASE_STEPS: readonly StepTableRow[] = [
     // table places `local_verification` beside each.
     stepIndex: 2,
     kind: 'gate_cycle',
-    config: gateRowConfigOf(
-      declaredLevel('developer'),
-      LEVELS,
-      {
-        // local_verification runs as a validator (Phase 8, P8-D4): a failed
-        // check returns decision:'rejected' + the failing output as comments,
-        // which the gate threads back to the developer for a revise turn,
-        // bounded by max_cycles. No standalone verification step / on_failed.
-        // No `level_source`: a phase gate cannot name a step index in the CR
-        // workflow. Its base is the level the CR resolved before entering the
-        // phase, handed in as `inheritedAssurance`, raised by anything the
-        // phase's own steps hoisted (the developer's `touchedAreas`).
-        // `local_verification` rides at every level: the suite runs whichever
-        // reviewer reads the diff, so L2's added lever is narrower and cheaper
-        // than "run the tests" — it is that the reviewer must establish its own
-        // finding rather than assert it.
-        max_cycles: REVIEW_MAX_CYCLES.default,
-        cycle_budget: 'review',
-        on_block: 'notify_human',
-        on_exhausted: 'block',
-        label: 'Code review',
-      },
-      ['local_verification'],
-    ),
+    config: {
+      ...gateRowConfigOf(
+        declaredLevel('developer'),
+        LEVELS,
+        {
+          // local_verification runs as a validator (Phase 8, P8-D4): a failed
+          // check returns decision:'rejected' + the failing output as comments,
+          // which the gate threads back to the developer for a revise turn,
+          // bounded by max_cycles. No standalone verification step / on_failed.
+          // No `level_source`: a phase gate cannot name a step index in the CR
+          // workflow. Its base is the level the CR resolved before entering the
+          // phase, handed in as `inheritedAssurance`, raised by anything the
+          // phase's own steps hoisted (the developer's `touchedAreas`).
+          // `local_verification` rides at every level: the suite runs whichever
+          // reviewer reads the diff, so L2's added lever is narrower and cheaper
+          // than "run the tests" — it is that the reviewer must establish its own
+          // finding rather than assert it.
+          max_cycles: REVIEW_MAX_CYCLES.default,
+          cycle_budget: 'review',
+          on_block: 'notify_human',
+          on_exhausted: 'block',
+          label: 'Code review',
+        },
+        ['local_verification'],
+      ),
+      ...READS_TEST_DECISION,
+    },
   },
   { stepIndex: 3, kind: 'activity', activityType: 'remote_ci' },
   {

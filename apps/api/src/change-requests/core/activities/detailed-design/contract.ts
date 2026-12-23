@@ -66,7 +66,7 @@ import {
 } from './gate.js';
 import { detailedDesignHistoryDigest } from './history.js';
 import { detailedDesignLevel } from './level.js';
-import { normaliseDetailedDesign } from './normalise.js';
+import { normaliseDetailedDesign, withoutTestList } from './normalise.js';
 import { nullDetailedDesignPayload } from './null-payload.js';
 import { renderDetailedDesignDocs } from './renderers.js';
 import { detailedDesignProtocol } from './review-protocol.js';
@@ -78,7 +78,9 @@ import {
   UNMAPPED_AREA,
 } from './schema.js';
 import {
+  advertisedBehaviourDesignSchema,
   advertisedDetailedDesignSchema,
+  buildBehaviourDesignTools,
   buildDetailedDesignTools,
   DETAILED_DESIGN_CONTRACT_ID,
   DETAILED_DESIGN_SERVER,
@@ -200,16 +202,41 @@ export const detailedDesignContract: StructuredContract<
   ],
 };
 
-let reviseVariant: StructuredContract<SubmitDetailedDesignInput, DetailedDesignGateContext> | null =
-  null;
+type DetailedDesignContract = StructuredContract<
+  SubmitDetailedDesignInput,
+  DetailedDesignGateContext
+>;
+
+let behaviourVariant: DetailedDesignContract | null = null;
+const reviseVariants = new WeakMap<DetailedDesignContract, DetailedDesignContract>();
+
+function behaviourDesignContract(): DetailedDesignContract {
+  behaviourVariant ??= {
+    ...detailedDesignContract,
+    advertisedSchema: advertisedBehaviourDesignSchema,
+    fileSchema: advertisedBehaviourDesignSchema,
+    buildTools: buildBehaviourDesignTools,
+    normalise: (raw) => withoutTestList(normaliseDetailedDesign(raw)),
+    buildGateContext: async (input) => ({
+      ...(await buildGateContext(input)),
+      testsDecidedLater: true,
+    }),
+  };
+  return behaviourVariant;
+}
 
 function detailedDesignForSettings(
   _frozen: FrozenSettings | null,
   run?: ContractRunFacts,
-): StructuredContract<SubmitDetailedDesignInput, DetailedDesignGateContext> {
-  if (run?.revise !== true) return detailedDesignContract;
-  reviseVariant ??= reviseVariantOf(detailedDesignContract, reviseDetailedDesignSchema);
-  return reviseVariant;
+): DetailedDesignContract {
+  const whole =
+    run?.testSelection === undefined ? detailedDesignContract : behaviourDesignContract();
+  if (run?.revise !== true) return whole;
+  const known = reviseVariants.get(whole);
+  if (known !== undefined) return known;
+  const built = reviseVariantOf(whole, reviseDetailedDesignSchema);
+  reviseVariants.set(whole, built);
+  return built;
 }
 
 // ── gate context assembly ──────────────────────────────────────────────────

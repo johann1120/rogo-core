@@ -728,14 +728,14 @@ describe('control routes — baseline (jev Phase 0.1)', () => {
         data: {
           workflowId: `cr-${id}`,
           activityType: 'implementation',
-          stepIndex: 8,
+          stepIndex: 9,
           requestNumber: 1,
         },
       });
       expectRedone(id, oldRunId, {
-        stateKey: 'cr/default-cr-8',
+        stateKey: 'cr/default-cr-9',
         payload: {
-          stepIndex: 8,
+          stepIndex: 9,
           stepKey: 'phase-*--default-phase-1--',
           label: 'The implementation',
         },
@@ -854,7 +854,7 @@ describe('control routes — baseline (jev Phase 0.1)', () => {
       expect(res.body).toEqual(
         refusedBody(
           id,
-          'PREDECESSOR_NOT_FINISHED: The step before it, cr/default-cr-8, is running, not finished: a redo runs again from a step whose steps before it finished. Nothing was done.',
+          'PREDECESSOR_NOT_FINISHED: The step before it, cr/default-cr-9, is running, not finished: a redo runs again from a step whose steps before it finished. Nothing was done.',
         ),
       );
       await expectNotRedone(id, 'implementation', oldRunId, 'PREDECESSOR_NOT_FINISHED');

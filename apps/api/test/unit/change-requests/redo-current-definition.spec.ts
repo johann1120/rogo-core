@@ -27,7 +27,7 @@ import { FakeSettings } from '../../../src/shared/core/ports/__fakes__/FakeSetti
 import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 
 const CR = { id: 'cr-1', repositoryId: 'repo-1' } as ChangeRequest;
-const FINAL_REVIEW = 'cr/default-cr-9';
+const FINAL_REVIEW = 'cr/default-cr-10';
 
 // The default tables with `change` applied to the CR table, as one frozen before it changed (its
 // phase table marked so a test can tell it from today's).
@@ -55,8 +55,25 @@ function oldFinalReview(cr: WorkflowDefinitionRow): WorkflowDefinitionRow {
   return {
     ...cr,
     steps: cr.steps.map((step) =>
-      step.stepIndex === 9 && step.kind === 'gate_cycle'
+      step.stepIndex === 10 && step.kind === 'gate_cycle'
         ? { ...step, config: { ...step.config, producerActivityType: 'cr_reviewer' } }
+        : step,
+    ),
+  };
+}
+
+function twoValidatorMergeGate(cr: WorkflowDefinitionRow): WorkflowDefinitionRow {
+  return {
+    ...cr,
+    steps: cr.steps.map((step) =>
+      step.stepIndex === 10 && step.kind === 'gate_cycle'
+        ? {
+            ...step,
+            config: {
+              ...step.config,
+              validatorActivityTypes: ['local_verification', 'cr_reviewer'],
+            },
+          }
         : step,
     ),
   };
@@ -79,24 +96,31 @@ describe('a redo on today’s definition', () => {
     const frozen = frozenWith(oldFinalReview);
     const current = await currentDefinitionFor(CR, frozen, FINAL_REVIEW);
     if (isRedoRefusal(current)) throw new Error(current.says);
-    const step9 = current.cr.steps.find((step) => step.stepIndex === 9);
-    expect(step9?.kind === 'gate_cycle' && step9.config.producerActivityType).toBe('developer');
+    const step10 = current.cr.steps.find((step) => step.stepIndex === 10);
+    expect(step10?.kind === 'gate_cycle' && step10.config.producerActivityType).toBe('developer');
     expect(current.phase).toEqual(frozen.phase);
     expect(current.hash).not.toBe(frozen.hash);
     expect(current.hash).toBe(hashDefinitions({ cr: current.cr, phase: current.phase }));
   });
 
   it('from a merge gate frozen with two validators: today’s, the checks alone', async () => {
-    const frozen = recordedFinalReviewDefinition();
+    const frozen = frozenWith(twoValidatorMergeGate);
     const current = await currentDefinitionFor(CR, frozen, FINAL_REVIEW);
     if (isRedoRefusal(current)) throw new Error(current.says);
-    const step9 = current.cr.steps.find((step) => step.stepIndex === 9);
-    expect(step9?.id).toBe('default-cr-9');
-    expect(step9?.kind === 'gate_cycle' && step9.config.validatorActivityTypes).toEqual([
+    const step10 = current.cr.steps.find((step) => step.stepIndex === 10);
+    expect(step10?.id).toBe('default-cr-10');
+    expect(step10?.kind === 'gate_cycle' && step10.config.validatorActivityTypes).toEqual([
       'local_verification',
     ]);
     expect(current.phase).toEqual(frozen.phase);
     expect(current.hash).not.toBe(frozen.hash);
+  });
+
+  it('refuses from the merge gate of a table frozen before the test decision: step 6 changed', async () => {
+    const frozen = recordedFinalReviewDefinition();
+    const current = await currentDefinitionFor(CR, frozen, 'cr/default-cr-9');
+    expect(isRedoRefusal(current) && current.code).toBe('NO_SUCH_STEP');
+    expect(isRedoRefusal(current) && current.says).toContain('changed a step before default-cr-9');
   });
 
   it('from the first step (a restart): today’s phase table too', async () => {
@@ -112,7 +136,7 @@ describe('a redo on today’s definition', () => {
   });
 
   it('refuses when today’s table has no such step', async () => {
-    const current = await currentDefinitionFor(CR, frozenWith(renamed(9)), 'cr/default-cr-9-old');
+    const current = await currentDefinitionFor(CR, frozenWith(renamed(10)), 'cr/default-cr-10-old');
     expect(isRedoRefusal(current) && current.code).toBe('NO_SUCH_STEP');
   });
 

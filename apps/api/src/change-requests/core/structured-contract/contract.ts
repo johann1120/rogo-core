@@ -45,6 +45,7 @@ import type { IArtifactPersister } from '../ports/ArtifactPersister.port.js';
 import type {
   ReviewProtocolAdapter,
   ReviewProtocolGateContext,
+  VerifyingDoer,
 } from '../review-protocol/adapter.js';
 import type { ReviseBase } from '../review-protocol/revise-base.js';
 import type { BudgetContinuationState } from './budget-continuation-state.js';
@@ -220,6 +221,7 @@ export interface GateContextInput {
 export interface ContractRunFacts {
   findingProtocol?: 2;
   revise?: boolean;
+  testSelection?: string;
 }
 
 // The revise variant's marker (`reviseVariantOf`): what a whole submit of the same contract is
@@ -601,6 +603,7 @@ export interface StructuredContract<TPayload = unknown, TGateCtx = unknown>
   // a gate's history and files follow-ups with, and what the cycle brief is rendered for. Absent:
   // the contract takes no part in a gate's protocol.
   reviewProtocol?: ReviewProtocolAdapter<TPayload, TGateCtx>;
+  verification?: VerifyingDoer;
   // Enrich a doer's exact revise base before any run resets mutable progress. Shared by the
   // prompt and the completion gate; absent on contracts with no additional failed entries.
   prepareRevise?(

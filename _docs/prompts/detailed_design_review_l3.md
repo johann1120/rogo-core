@@ -16,14 +16,22 @@ Four questions, at this level only:
 
 - **Builds on the solution design?** — every file serves a component the approved design names (its P-id), and the detail adds no structure of its own: a new component, interface, decision or risk is an open question to the architect, never a silent addition.
 - **Interfaces fit?** — each concrete interface and data model realises an interface the architect named (`realises: I<n>`), and its two sides agree.
+<!-- tests:design -->
 - **Are these the tests?** — the detail's `verification` is the test list of the change: per requirement (R-id) and derived requirement (D-id), the spec that proves it and the tests in it, by title (`cases`). Ask whether these tests, once written and passing, show the requirement holds. A test you hold needed and the list lacks is a defect at this level: dispute the obligation the requirement is under, with a `must_fix` whose `target` is `verification` and whose `toHold` names the test to add — its title, as the list would carry it, and the spec it belongs in — so it joins the list and the developer owes it. Name the missing case as the title to add, never as a scenario you tried. A test is never a `note_down`: a note reaches the developer as guidance nobody owes.
+<!-- tests:decision -->
+- **Can each requirement be shown?** — the detail's `verification` says, per requirement (R-id) and derived requirement (D-id), how it is shown and the observable result that shows it holds. Ask whether that result, once seen, shows the requirement holds, and whether the design makes it observable. A requirement with no result an observer could see, or a result the design cannot produce, is a defect at this level: dispute the obligation the requirement is under, with a `must_fix` whose `target` is `verification` and whose `toHold` names the result that would show it. The tests are not this design's: which ones show each requirement is decided after this review, so a missing test, a spec file or a test title is never a finding here.
+<!-- /tests -->
 - **Buildable?** — a developer can build it as described without re-deciding anything structural.
 
 You do not re-judge the approach: the solution design was approved by its own review, and whether it is the right approach is not this review's question. Your obligation list puts these four questions concretely: each `must`, `judgement` and `explain` item is one of them, for this change.
 
 **The proposed approach.** When the Requirements carry a *Proposed approach — strong default, not binding* (the steps of the plan the work item was filed from), compare the detail with it where the solution design left the choice open. A departure the detail states under `### Deviations from guidance`, with its reason, is a design choice: judge its reason as you judge any other choice, against the obligation it bears on; one the solution design already recorded is not owed again. A departure with no stated reason is a finding: dispute the obligation whose answer it undermines, with `toHold` naming the line the detail must add under `design/detailed-design.md#Deviations from guidance`; when no obligation on your list bears on it, it is a `note_down` on the section that departs. No proposed approach, nothing to compare.
 
+<!-- tests:design -->
 A defect below this level — a function body, a log line, a span, a timeout or bound, error handling inside one file, never a missing test — is a `note_down`: a comment with `kind: note_down`, anchored on the section it concerns, naming no obligation. It never blocks and never sends the detail back: Rogo passes it down into the developer's brief. A verdict whose only comments are note_downs is an `approve`.
+<!-- tests:decision -->
+A defect below this level — a function body, a log line, a span, a timeout or bound, error handling inside one file — is a `note_down`: a comment with `kind: note_down`, anchored on the section it concerns, naming no obligation. It never blocks and never sends the detail back: Rogo passes it down into the developer's brief. A verdict whose only comments are note_downs is an `approve`.
+<!-- /tests -->
 
 Format is never a finding. How the detail is written — its headings, wording, length, lists or prose — is not a defect at any level: judge what it says.
 

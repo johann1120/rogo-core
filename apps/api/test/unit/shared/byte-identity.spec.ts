@@ -57,6 +57,7 @@ import {
 } from '../../../src/change-requests/core/domain/check-fingerprint.js';
 import { hashDefinitions } from '../../../src/change-requests/core/domain/definition-snapshot.js';
 import type { RepoEnvSource } from '../../../src/change-requests/core/domain/repo-env.js';
+import { testSelectionText } from '../../../src/change-requests/core/domain/test-selection.js';
 import { workflowIdFor } from '../../../src/change-requests/core/domain/workflow-id.js';
 import { previewTokenOf } from '../../../src/change-requests/core/pipeline/redo/preview.js';
 import {
@@ -817,6 +818,7 @@ import {
                 },
                 toolWireName: (server: string, tool: string) => `mcp__${server}__${tool}`,
                 shortDigest,
+                testSelectionText,
               },
             ) as unknown as new (
               promptRoot: string,

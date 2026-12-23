@@ -7,6 +7,7 @@ import type { DefinitionSnapshot } from '../domain/definition-snapshot.js';
 import type { GatherContextParams } from '../domain/inputs.js';
 import { priorOutputsByUpstream, type UpstreamReads } from '../domain/prior-output.js';
 import { currentRunRecordsOf } from '../domain/run-history-scope.js';
+import { testSelectionOwnerOf } from '../domain/test-selection.js';
 import { planAmendmentsOf } from '../pipeline/plan-amendments/plan-amendments.js';
 import {
   completionExecutionFactsIn,
@@ -14,6 +15,7 @@ import {
   exactDesignRunReferences,
   reviewedDeliveriesIn,
   reviewedRefIn,
+  stepSourceRefsIn,
   upstreamRefsIn,
 } from './exact-design-delivery.js';
 import { failedListField } from './failed-list.js';
@@ -26,6 +28,7 @@ type GatheredRunFields = Pick<
   | 'reviewedDeliveries'
   | 'upstream'
   | 'reviewed'
+  | 'testSelection'
   | 'upstreamRead'
   | 'aggregateLevel'
   | 'phaseDeliveries'
@@ -54,8 +57,9 @@ export async function exactGatherContextOf(
   const reviewedDeliveries = reviewedDeliveriesIn(params.reviewedDeliveries);
   const upstream = upstreamRefsIn(params.upstream);
   const reviewed = reviewedRefIn(params.reviewed);
+  const stepSources = stepSourceRefsIn(params.stepSources);
   const completion = completionExecutionFactsIn(params);
-  const told = { upstream, reviewed, reviewedDeliveries, ...completion };
+  const told = { upstream, reviewed, reviewedDeliveries, stepSources, ...completion };
   const records =
     designCorrection !== undefined || toldUpstream(told)
       ? await currentRunRecordsOf(changeRequestId)
@@ -71,6 +75,7 @@ export async function exactGatherContextOf(
       ...(reviewedDeliveries === undefined ? {} : { reviewedDeliveries }),
       ...(upstream === undefined ? {} : { upstream }),
       ...(reviewed === undefined ? {} : { reviewed }),
+      ...(stepSources === undefined ? {} : { stepSources }),
       ...completion,
     },
     records ?? null,
@@ -91,8 +96,16 @@ export async function exactGatherContextOf(
       run === undefined ? priorOutputs : priorOutputsByUpstream(priorOutputs, run.reads),
     records,
     upstreamReads: run?.reads,
-    fields: fieldsOf(params, persistedRefs, run?.reads),
+    fields: {
+      ...fieldsOf(params, persistedRefs, run?.reads),
+      ...testSelectionField(definition),
+    },
   };
+}
+
+function testSelectionField(definition: DefinitionSnapshot | null): { testSelection?: string } {
+  const owner = testSelectionOwnerOf(definition?.cr.steps);
+  return owner === null ? {} : { testSelection: owner };
 }
 
 function fieldsOf(

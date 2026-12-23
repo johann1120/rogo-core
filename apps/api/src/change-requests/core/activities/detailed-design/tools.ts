@@ -3,7 +3,7 @@
 // Thin by design (validate → record → persist). Whether a submission is ACCEPTABLE is the submit
 // gate's, which the structured-contract host composes.
 
-import { crFunctionalAreaListSchema } from '@rogo/api-schemas';
+import { crFunctionalAreaListSchema, verificationEntrySchema } from '@rogo/api-schemas';
 import type { ZodRawShape } from 'zod';
 import { z } from 'zod';
 
@@ -41,8 +41,48 @@ export const advertisedDetailedDesignSchema = z.discriminatedUnion('depth', [
   storedMinimal.omit({ fixes: true, responses: true, responseBase: true }).extend(shownList),
 ]);
 
+const behaviourVerification = {
+  verification: z
+    .array(verificationEntrySchema)
+    .default([])
+    .describe(
+      'One entry per requirement id the high-level components satisfy (R-ids and D-ids): how it ' +
+        'will be shown satisfied and, in `strategy`, the observable result that shows it. No spec ' +
+        'file and no test title: the tests are chosen after this design is approved. One you ' +
+        'cannot classify is an open question naming it instead.',
+    ),
+};
+const [advertisedFull, advertisedMinimal] = advertisedDetailedDesignSchema.options;
+export const advertisedBehaviourDesignSchema = z.discriminatedUnion('depth', [
+  advertisedFull.extend(behaviourVerification),
+  advertisedMinimal.extend(behaviourVerification),
+]);
+
+type AdvertisedDesign =
+  | typeof advertisedDetailedDesignSchema
+  | typeof advertisedBehaviourDesignSchema;
+
+const VERIFICATION_LINE =
+  '- `verification`: one entry per requirement id the high-level components satisfy, naming the spec files that will show it — or an open question naming the id. A case that must hold is a requirement with a spec: a D-id of the high-level design.';
+const BEHAVIOUR_VERIFICATION_LINE =
+  '- `verification`: one entry per requirement id the high-level components satisfy, saying how it is shown and the observable result that shows it — or an open question naming the id. Name no spec file and no test title: the tests are chosen after this design is approved. A case that must hold is a requirement: a D-id of the high-level design.';
+
 export function buildDetailedDesignTools(
   input: ContractToolsInput,
+): ContractSessionConfig<SubmitDetailedDesignInput> {
+  return detailedDesignTools(input, advertisedDetailedDesignSchema, VERIFICATION_LINE);
+}
+
+export function buildBehaviourDesignTools(
+  input: ContractToolsInput,
+): ContractSessionConfig<SubmitDetailedDesignInput> {
+  return detailedDesignTools(input, advertisedBehaviourDesignSchema, BEHAVIOUR_VERIFICATION_LINE);
+}
+
+function detailedDesignTools(
+  input: ContractToolsInput,
+  advertised: AdvertisedDesign,
+  verificationLine: string,
 ): ContractSessionConfig<SubmitDetailedDesignInput> {
   const state = new DraftState<SubmitDetailedDesignInput>(DETAILED_DESIGN_CONTRACT_ID);
   const depth = triageDepth(input.priorOutputs);
@@ -52,8 +92,8 @@ export function buildDetailedDesignTools(
       tools: [
         buildSubmitTool({
           contract: { schema: submitDetailedDesignSchema, submitTool: SUBMIT_DETAILED_DESIGN },
-          description: submitDescription(depth, input.knownAreaIds),
-          inputSchemaShape: submitShape(depth),
+          description: submitDescription(depth, input.knownAreaIds, verificationLine),
+          inputSchemaShape: submitShape(depth, advertised),
           activityRecordId: input.activityRecordId,
           persister: input.persister,
           state,
@@ -75,6 +115,7 @@ function triageDepth(
 function submitDescription(
   depth: ContractScenario | undefined,
   knownAreaIds: string[] | undefined,
+  verificationLine: string,
 ): string {
   const depthLine =
     depth === undefined
@@ -88,7 +129,7 @@ function submitDescription(
     "- `claims`: a statement the detail relies on about how existing code, configuration or docs behave is written only as a claim — not every symbol you touch — one each, ids `k1`, `k2`, …: its `kind`, the file it is about (`subject`), the `path:line` places that show it, and what it asserts (`expected`, in the kind's shape). The narrative cites a claim by id (`claim:k1`) and never states current behaviour on its own. The gate checks each claim against the code: one the code contradicts is refused with what is there; one it cannot check as stated (the subject is not the file that declares or emits it, a `fields` claim on something that is no log call) is refused for you to restate or drop.",
     "- `components`: the approved high-level design's keys (P1, P2, …), never one of your own. Every high-level component is served by at least one file or artifact.",
     '- `otherArtifacts`: what is not a path — a migration, setting, env variable, seed row, assignment, dependency or document — each once by `kind` and `name`.',
-    '- `verification`: one entry per requirement id the high-level components satisfy, naming the spec files that will show it — or an open question naming the id. A case that must hold is a requirement with a spec: a D-id of the high-level design.',
+    verificationLine,
     "- `interfaceChanges`: each realises one of the high-level design's interfaces, by its id (`realises: I1`); a data-model change names the interface it travels on where it has one.",
     "- At depth 'full', `analyses` does only what the triage demanded. The failure matrix is one row per dependency whose failure behaviour the change affects: what the change does when it fails, guidance for the developer — no mode is owed. A row resolved as an accepted risk or a derived requirement names one in the high-level design's register.",
     '- No phases and no order: the planner does that.',
@@ -110,8 +151,11 @@ function areasLine(knownAreaIds: string[] | undefined): string {
 // The minimal option advertises every field (its depth-specific `analyses` optional), with the
 // discriminator pinned to the triage's depth when one is known. The handler and the gate re-parse
 // with the real union.
-function submitShape(depth: ContractScenario | undefined): ZodRawShape {
-  const minimal = advertisedDetailedDesignSchema.options.find(
+function submitShape(
+  depth: ContractScenario | undefined,
+  advertised: AdvertisedDesign,
+): ZodRawShape {
+  const minimal = advertised.options.find(
     (option) => option.shape.depth.safeParse('minimal').success,
   );
   if (minimal === undefined) {

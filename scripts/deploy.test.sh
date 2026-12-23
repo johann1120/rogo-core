@@ -127,6 +127,8 @@ end() {
 
 # ── cases ──────────────────────────────────────────────────────────────────────
 
+export ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance
+
 begin "default keeps the newest 10 by mtime, not by name, and leaves other dumps alone"
 dumps 12
 printf 'daily\n' >"$BACKUPS/rogo-2026-10-01.dump"
@@ -239,6 +241,7 @@ end
 # `ssh` is a stub on PATH that prints what it was asked to run, so nothing leaves
 # the machine. A forwarded command never touches this box's backups.
 
+remote_path='PATH=$HOME/bin:$HOME/.orbstack/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:$PATH'
 stub_ssh() {
   mkdir -p "$T/bin"
   printf '#!/bin/sh\necho "SSH $*"\n' >"$T/bin/ssh"
@@ -256,7 +259,7 @@ printf 'box-a.invalid\n' >"$T/shyfox/rogo/_prod/box"
 run_deploy_stubbed shyfox/rogo --sha abc123 --force
 expect_rc 0
 expect_out "shyfox/rogo prod runs on box-a.invalid"
-expect_out "SSH box-a.invalid rogo-deploy deploy shyfox/rogo prod --sha abc123 --force"
+expect_out "SSH box-a.invalid env $remote_path ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance rogo-deploy deploy shyfox/rogo prod --sha abc123 --force"
 expect_count 12
 expect_not_out "PASS"
 end
@@ -264,9 +267,9 @@ end
 begin "_prod/box forwards status too"
 stub_ssh
 printf 'box-a.invalid\n' >"$T/shyfox/rogo/_prod/box"
-run_deploy_stubbed status shyfox/rogo
+ROGO_INSTANCE_ID= ROGO_INSTANCE_NAME= run_deploy_stubbed status shyfox/rogo
 expect_rc 0
-expect_out "SSH box-a.invalid rogo-deploy status shyfox/rogo prod"
+expect_out "SSH box-a.invalid env $remote_path rogo-deploy status shyfox/rogo prod"
 end
 
 begin "_develop/box forwards develop to that box"
@@ -276,7 +279,7 @@ printf 'box-b.invalid\n' >"$T/shyfox/rogo/_develop/box"
 run_deploy_stubbed shyfox/rogo develop --force
 expect_rc 0
 expect_out "shyfox/rogo develop runs on box-b.invalid"
-expect_out "SSH box-b.invalid rogo-deploy deploy shyfox/rogo develop --force"
+expect_out "SSH box-b.invalid env $remote_path ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance rogo-deploy deploy shyfox/rogo develop --force"
 end
 
 begin "an explicit --box wins over _prod/box"
@@ -284,7 +287,7 @@ stub_ssh
 printf 'box-a.invalid\n' >"$T/shyfox/rogo/_prod/box"
 run_deploy_stubbed shyfox/rogo --box box-b.invalid
 expect_rc 0
-expect_out "SSH box-b.invalid rogo-deploy deploy shyfox/rogo prod"
+expect_out "SSH box-b.invalid env $remote_path ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance rogo-deploy deploy shyfox/rogo prod"
 expect_not_out "runs on box-a.invalid"
 end
 
@@ -1068,7 +1071,7 @@ OUT="$(PATH="$T/bin:$PATH" SOURCE_ROOT="$T" ROGO_INSTANCE_ID=i-1 ROGO_INSTANCE_N
   ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_WEB_IMAGE_REF=r/rogo-web@sha256:b \
   "$DEPLOY" shyfox/rogo --box box-b.invalid --sha abc123 2>&1)"; RC=$?
 expect_rc 0
-expect_out "SSH box-b.invalid env ROGO_INSTANCE_ID=i-1 ROGO_INSTANCE_NAME=prod ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_WEB_IMAGE_REF=r/rogo-web@sha256:b rogo-deploy deploy shyfox/rogo prod --sha abc123"
+expect_out "SSH box-b.invalid env $remote_path ROGO_INSTANCE_ID=i-1 ROGO_INSTANCE_NAME=prod ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_WEB_IMAGE_REF=r/rogo-web@sha256:b rogo-deploy deploy shyfox/rogo prod --sha abc123"
 end
 
 begin "the handed-over image IDs of a pushed build are forwarded over --box beside the refs"
@@ -1078,14 +1081,14 @@ OUT="$(PATH="$T/bin:$PATH" SOURCE_ROOT="$T" \
   ROGO_API_IMAGE_ID=sha256:c ROGO_WEB_IMAGE_ID=sha256:d \
   "$DEPLOY" shyfox/rogo --box box-b.invalid --sha abc123 2>&1)"; RC=$?
 expect_rc 0
-expect_out "SSH box-b.invalid env ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_WEB_IMAGE_REF=r/rogo-web@sha256:b ROGO_API_IMAGE_ID=sha256:c ROGO_WEB_IMAGE_ID=sha256:d rogo-deploy deploy shyfox/rogo prod --sha abc123"
+expect_out "SSH box-b.invalid env $remote_path ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_WEB_IMAGE_REF=r/rogo-web@sha256:b ROGO_API_IMAGE_ID=sha256:c ROGO_WEB_IMAGE_ID=sha256:d rogo-deploy deploy shyfox/rogo prod --sha abc123"
 end
 
 begin "--rebuild is forwarded over --box, beside --no-check"
 stub_ssh
 run_deploy_stubbed shyfox/rogo --box box-b.invalid --sha abc123 --no-check --rebuild
 expect_rc 0
-expect_out "SSH box-b.invalid rogo-deploy deploy shyfox/rogo prod --sha abc123 --no-check --rebuild"
+expect_out "SSH box-b.invalid env $remote_path ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance rogo-deploy deploy shyfox/rogo prod --sha abc123 --no-check --rebuild"
 end
 
 begin "--rebuild reaches the recipe as REBUILD=1"
@@ -1506,7 +1509,7 @@ prod_untouched() {
 instance_env 18080 10000
 begin_release prod-2 "named instance: its own project and ports beside prod, verified on them, the instance in its env"
 prod_beside
-RUN_ENV=(ROGO_INSTANCE_ID=i-20261025-prod2)
+RUN_ENV=(ROGO_INSTANCE_ID=i-20261025-prod2 ROGO_INSTANCE_NAME=prod-2)
 run_release --no-check
 expect_rc 0
 expect_out "rogo: verify PASS"
@@ -1630,14 +1633,14 @@ expect_rc 1
 expect_out "'Prod_2' is not an instance name"
 end
 
-begin "deployer: ROGO_INSTANCE_NAME defaults to the folder, an exported one is kept"
+begin "deployer preserves the admin instance and image references"
 cat >>"$T/shyfox/rogo/_repos/rogo-prod/_rogo/deploy.sh" <<'EOF'
 build() { echo "recipe saw instance '${ROGO_INSTANCE_ID:-}' '${ROGO_INSTANCE_NAME:-}' api='${ROGO_API_IMAGE_REF:-unset}' id='${ROGO_API_IMAGE_ID:-unset}'"; }
 EOF
 git -C "$T/shyfox/rogo/_repos/rogo-prod" -c user.name=test -c user.email=test@example.invalid commit -q -am instance
 SHA="$(git -C "$T/shyfox/rogo/_repos/rogo-prod" rev-parse HEAD)"
 run_deploy
-expect_out "recipe saw instance '' 'prod' api='unset' id='unset'"
+expect_out "recipe saw instance 'i-test' 'test-instance' api='unset' id='unset'"
 OUT="$(ROGO_INSTANCE_ID=i-1 ROGO_INSTANCE_NAME=prod-1 ROGO_API_IMAGE_REF=r/rogo-api@sha256:a ROGO_API_IMAGE_ID=sha256:c SOURCE_ROOT="$T" "$DEPLOY" shyfox/rogo --sha "$SHA" --no-check 2>&1)"; RC=$?
 expect_rc 0
 expect_out "recipe saw instance 'i-1' 'prod-1' api='r/rogo-api@sha256:a' id='sha256:c'"

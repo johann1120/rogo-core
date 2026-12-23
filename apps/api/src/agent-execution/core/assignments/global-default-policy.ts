@@ -111,6 +111,7 @@ export const HEADLESS_ACTIVITIES: ReadonlySet<string> = new Set([
   'solution_architect',
   // The second half of the design (_plans/mvp-rework/07-design-split.md).
   'detailed_design',
+  'test_determination',
   'release_planner',
   'developer',
   ...REVIEWER_ACTIVITIES,

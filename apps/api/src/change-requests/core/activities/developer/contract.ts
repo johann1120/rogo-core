@@ -80,7 +80,7 @@ import {
 } from '../requirement-specs-facts.js';
 import { namedProofCheck, RepoChecksPassCheck, scopeCompletionCheck } from './completion-checks.js';
 import { type CrAreaFacts, readCrAreaFacts } from './cr-area-facts.js';
-import { withDeferredSpecFacts } from './deferred-specs.js';
+import { deliveredPathsOf, withDeferredSpecFacts } from './deferred-specs.js';
 import { FINAL_FIX_TOLD, isFinalFix, renderFinalFixBrief, toldFinalFix } from './final-fix.js';
 import {
   ADD_TOUCHED_FUNCTIONAL_AREA,
@@ -487,8 +487,13 @@ function holdsToSpecs(ctx: DeveloperGateContext): boolean {
 async function withDeliveredTree(ctx: DeveloperGateContext): Promise<DeveloperGateContext> {
   if (!holdsToSpecs(ctx) || ctx.worktreePath === undefined) return ctx;
   const deliveredListing = await snapshotWorktree(ctx.worktreePath);
+  const namesEdits = (ctx.requirementSpecs?.delivery?.links ?? []).some(
+    (link) => (link.edits ?? []).length > 0,
+  );
   return {
     ...ctx,
+    ...(namesEdits &&
+      ctx.deliveredPaths === undefined && { deliveredPaths: await deliveredPathsOf(ctx) }),
     deliveredListing,
     deliveredPathExists: pathExistsIn(deliveredListing),
     deliveredTestDeclarations: await namedSpecDeclarations(

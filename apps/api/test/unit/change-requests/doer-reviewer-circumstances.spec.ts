@@ -173,16 +173,16 @@ const STEP = {
   detailReview: (cycle = 1, level = 2) =>
     `default-cr-5--detailed_design_review_l${String(level)}/cycle-${String(cycle)}`,
   detailRevise: (cycle: number) => `default-cr-5--detailed_design/cycle-${String(cycle)}`,
-  planner: 'default-cr-6--release_planner/cycle-1',
+  planner: 'default-cr-7--release_planner/cycle-1',
   planReview: (cycle = 1, level = 2) =>
-    `default-cr-7--plan_review_l${String(level)}/cycle-${String(cycle)}`,
+    `default-cr-8--plan_review_l${String(level)}/cycle-${String(cycle)}`,
 } as const;
 
 // The frozen opening each design producer's accepted delivery is owned by.
 const OPENING: Record<string, string> = {
   solution_architect: 'cr/default-cr-2',
   detailed_design: 'cr/default-cr-4',
-  release_planner: 'cr/default-cr-6',
+  release_planner: 'cr/default-cr-7',
 };
 
 interface Designed {
@@ -1029,7 +1029,7 @@ async function settledAtPlanReview(
   const shown = now(approved);
   const attestation = attestationOf(shown);
   const candidates = settledCandidatesOf({
-    stepKey: 'default-cr-7--plan_review_l1/cycle-1',
+    stepKey: 'default-cr-8--plan_review_l1/cycle-1',
     activityType: 'plan_review_l1',
     records,
     lookup: protocolContractLookup,
@@ -1070,7 +1070,7 @@ describe('corrections and frozen definitions', () => {
     });
     const batch = correctionOf(
       buildDefaultDefinition('cr'),
-      'cr/default-cr-7',
+      'cr/default-cr-8',
       [{ validator: 'plan_review_l2', recordId: review.id, outputData: review.record.outputData }],
       refs,
     );
@@ -1699,7 +1699,7 @@ describe('the developer and its code review', () => {
 // ── the final review, the touched-areas escalation ──────────────────────────────────────────
 
 describe('the final review and the touched areas', () => {
-  // Through `runGateCycle`: today's final-review row (the merge gate, `default-cr-9`), the
+  // Through `runGateCycle`: today's final-review row (the merge gate, `default-cr-10`), the
   // repository's checks and the final reviewer on round 1 — its rejection a submission of its own
   // through the engine — the developer's fix at change-request scope, and the approving round 2.
   // The doers answer no list, so the final reviewer owes no attestation.
@@ -1997,7 +1997,7 @@ describe('the record', () => {
       }),
     );
     const fix = await levels.run('developer', {
-      stepKey: 'default-cr-9--developer/cycle-2',
+      stepKey: 'default-cr-10--developer/cycle-2',
       stepParameters: { finalFix: true },
       documents: null,
       payload: {
@@ -2125,7 +2125,7 @@ describe('the record', () => {
     };
     const batch = correctionOf(
       buildDefaultDefinition('cr'),
-      'cr/default-cr-7',
+      'cr/default-cr-8',
       [
         {
           validator: 'plan_review_l2',

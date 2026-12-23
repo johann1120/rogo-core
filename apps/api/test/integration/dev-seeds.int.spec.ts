@@ -54,8 +54,8 @@ const STAMP = '2026-09-10T12:00:00.000Z';
 const DOC = (name: string): string => `# ${name}\n\n${'real content. '.repeat(12)}`;
 
 // The CR-level records a run leaves behind through plan review (stepIndex
-// 1..7 — the detailed design and its gate are 4 and 5 since mvp-rework 07, the planner 6 and its
-// gate 7 since 08 took the planning triage off the table). The intake's (stepIndex 0) the CR has from its creation: it is made
+// 1..8 — the detailed design and its gate are 4 and 5 since mvp-rework 07, the test determination
+// 6, the planner 7 and its gate 8). The intake's (stepIndex 0) the CR has from its creation: it is made
 // with its intake result (stage 2, chunk 4c).
 const RUN = [
   ['design_triage', { payload: { depth: 'minimal' }, assuranceLevel: 1, depth: 'minimal' }],
@@ -63,6 +63,7 @@ const RUN = [
   ['design_review_l1', { payload: { verdict: 'approve' } }],
   ['detailed_design', { payload: { summary: ['one file'] } }],
   ['detailed_design_review_l1', { payload: { verdict: 'approve' } }],
+  ['test_determination', { payload: { summary: 'one test' } }],
   ['release_planner', { payload: { phases: [{ name: 'p1' }] } }],
   ['plan_review_l1', { payload: { verdict: 'approve' } }],
 ] as const;
@@ -87,10 +88,10 @@ async function createStartedCr(harness: TestHarness): Promise<ChangeRequest> {
   const running = { ...cr, status: 'implementation' };
   harness.store.changeRequests.set(cr.id, running);
   // Capture asks the interpreter where it is, because a gate's validators can
-  // succeed and still ask for a revision. Position 7 is the phases step
-  // (stepIndex 8 on 08's table) — the one after plan review, matching the `implementation`
+  // succeed and still ask for a revision. Position 8 is the phases step
+  // (stepIndex 9) — the one after plan review, matching the `implementation`
   // status above; the recorded table starts at design, stepIndex 1.
-  onStep(harness, cr.id, 7);
+  onStep(harness, cr.id, 8);
   return running;
 }
 
@@ -198,7 +199,7 @@ async function runThroughPlanReview(harness: TestHarness, cr: ChangeRequest): Pr
       completedAt: new Date(base + i * 60_000 + 30_000),
     })),
   );
-  onStep(harness, cr.id, 7);
+  onStep(harness, cr.id, 8);
   harness.seedScenarios.set(`${REPO}/${SCENARIO}`, '{"name":"readme-status"}');
   return sha;
 }
@@ -225,7 +226,7 @@ describe('dev seeds', () => {
     expect(existsSync(path.join(dir, 'seed.json'))).toBe(true);
     expect(existsSync(path.join(dir, 'db.json'))).toBe(true);
     expect(dir.endsWith(path.join(REPO, SCENARIO, 'plan_review'))).toBe(true);
-    expect(manifest['boundaryStepIndex']).toBe(7);
+    expect(manifest['boundaryStepIndex']).toBe(8);
     expect(manifest['stamp']).toBe(STAMP);
     expect(manifest['tip']).toEqual({ sha, source: 'deliveredSha' });
     expect(manifest).not.toHaveProperty('priorResults');
@@ -244,7 +245,7 @@ describe('dev seeds', () => {
       records: unknown[];
       documents: { path: string; content: string }[];
     };
-    expect(db.records).toHaveLength(8);
+    expect(db.records).toHaveLength(9);
     expect(db.documents.map((d) => d.path)).toContain('plan.yaml');
     expect(db.documents.some((d) => d.path.startsWith('steps/'))).toBe(false);
     // requirements.md is never committed — the seed carries the worktree's copy.
@@ -310,9 +311,9 @@ describe('dev seeds', () => {
   it('refuses a gate boundary while the gate is still cycling', async () => {
     const cr = await createStartedCr(harness);
     await runThroughPlanReview(harness, cr);
-    // The interpreter is still ON the plan review gate (position 6 of a table
-    // that starts at design — stepIndex 7 on 08's final table), mid-cycle.
-    onStep(harness, cr.id, 6);
+    // The interpreter is still ON the plan review gate (position 7 of a table
+    // that starts at design — stepIndex 8), mid-cycle.
+    onStep(harness, cr.id, 7);
 
     const res = await request(harness.app)
       .post('/api/dev/seeds/capture')
@@ -358,14 +359,14 @@ describe('dev seeds', () => {
     });
     const cr = { ...made, status: 'implementation' };
     harness.store.changeRequests.set(cr.id, cr);
-    // It is on the phases step, position 6 of the table it started on.
+    // It is on the phases step, position 8 of the table it started on.
     const definitions = new CodeWorkflowDefinitionService();
     const snapshot = {
       cr: await definitions.resolveDefault('cr'),
       phase: await definitions.resolveDefault('phase'),
     };
     harness.store.crDefinitions.set(cr.id, { ...snapshot, hash: hashDefinitions(snapshot) });
-    onStep(harness, cr.id, 7);
+    onStep(harness, cr.id, 8);
     await runThroughPlanReview(harness, cr);
     await getActivityRecordRepository().insertMany([
       {
@@ -490,7 +491,7 @@ describe('dev seeds', () => {
       },
     ]);
     if (corrected === undefined) throw new Error('missing corrected design');
-    onStep(harness, source.id, 7);
+    onStep(harness, source.id, 8);
     const projection = harness.store.crProjections.get(source.id);
     if (projection === undefined) throw new Error('missing projection');
     const designStep = new Map(Object.entries(projection.state.steps)).get(base.stepKey);
@@ -696,9 +697,9 @@ describe('dev seeds', () => {
     const rows = [...harness.store.activityRecords.values()].filter(
       (r) => r.changeRequestId === created.id,
     );
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     const copied = rows.filter((r) => r.activityType !== 'request_intake');
-    expect(copied).toHaveLength(7);
+    expect(copied).toHaveLength(8);
     expect(copied.every((r) => r.deliveredSha === sha)).toBe(true);
     expect(copied.every((r) => r.inputData?.['seededFrom'] !== undefined)).toBe(true);
     const intake = rows.find((r) => r.activityType === 'request_intake');
@@ -759,8 +760,8 @@ describe('dev seeds', () => {
         MAX_DOES_ENTRIES.key
       ],
     ).toBe(6);
-    expect(started.body.fromStepIndex).toBe(8);
-    expect(started.body.completedSteps).toBe(7);
+    expect(started.body.fromStepIndex).toBe(9);
+    expect(started.body.completedSteps).toBe(8);
     const wf = harness.store.startedWorkflows.get(`cr-${created.id}`);
     expect(wf?.input.definition.steps[0]?.stepIndex).toBe(1);
     // No stop asked: none claimed, none handed to the run.
@@ -775,9 +776,9 @@ describe('dev seeds', () => {
       Object.values(seed?.steps ?? {})
         .filter((step) => step.status === 'success')
         .map((step) => step.stepIndex),
-    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     // Its accepted attempt, remapped to the restored record (one-cr-store 8.4).
-    const planner = Object.values(seed?.steps ?? {}).find((step) => step.stepIndex === 6);
+    const planner = Object.values(seed?.steps ?? {}).find((step) => step.stepIndex === 7);
     const restoredOutput = harness.store.activityRecords.get(
       planner?.deliveryRecordRef?.id ?? '',
     )?.outputData;
@@ -1036,7 +1037,7 @@ describe('dev seeds — run history', () => {
     const redoId = '00000000-0000-4000-8000-0000000000aa';
     seedRedo(harness.store, crId, redoId);
     const nested = (round: number, more: Partial<RoundPathLevel>): RoundPathLevel[] => [
-      level('implementation', 8, 1, { kind: 'child_workflow' }),
+      level('implementation', 9, 1, { kind: 'child_workflow' }),
       level('phase-1', 0, 1, { kind: 'phase', phaseNumber: 1, phaseId }),
       level('developer', 0, round, { phaseNumber: 1, phaseId, ...more }),
     ];
@@ -1062,6 +1063,7 @@ describe('dev seeds — run history', () => {
         [level('detailed_design', 4, 1, { kind: 'gate_cycle', gateCycle: 1 })],
         { kind: 'panel_consolidator', key: 'consolidator' },
       ],
+      ['test_determination', [level('test_determination', 6, 1)], { kind: 'single', key: 'main' }],
       ['release_planner', nested(1, {}), { kind: 'single', key: 'main' }],
       [
         'plan_review_l1',
@@ -1125,6 +1127,7 @@ describe('dev seeds — run history', () => {
       implementation: 1,
       'implementation/phase-1': 1,
       'implementation/phase-1/developer': 2,
+      test_determination: 1,
     };
     const seeded = await getSeedService().seedInputFor(created.id);
     expect(seeded?.run).toBe(1);
@@ -1135,7 +1138,7 @@ describe('dev seeds — run history', () => {
     const { db } = await harness.seedStore.read(ref);
     expect(db.runHistory?.runs.map((run) => run.number)).toEqual([sourceRun.number]);
     expect(db.records.find((r) => r.activityType === 'request_intake')?.placement).toBeUndefined();
-    expect(db.records.filter((r) => r.placement !== undefined)).toHaveLength(7);
+    expect(db.records.filter((r) => r.placement !== undefined)).toHaveLength(8);
 
     const sourceTree = await treeOf(source.id);
     expect(await treeOf(created.id)).toEqual(sourceTree);
@@ -1155,7 +1158,7 @@ describe('dev seeds — run history', () => {
     expect(rounds.find((round) => round.openedBy === 'redo')?.number).toBe(2);
     // Every copied record is placed, in the new CR's run; the new CR's intake is not.
     const placed = store.records.filter((record) => record.changeRequestId === created.id);
-    expect(placed).toHaveLength(7);
+    expect(placed).toHaveLength(8);
     expect(new Set(placed.map((record) => record.runId))).toEqual(new Set([runs[0]?.id]));
     const intake = recordOf(created.id, 'request_intake');
     expect(store.records.some((record) => record.id === intake.id)).toBe(false);
@@ -1359,8 +1362,8 @@ describe('dev seeds — the current run’s prefix', () => {
     const ids = db.records.map((r) => r.id);
     expect(ids).not.toContain(stale.id);
     expect(ids).toContain(current.id);
-    // The intake (outside runs) and the seven steps through plan review, run 2's.
-    expect(db.records).toHaveLength(8);
+    // The intake (outside runs) and the eight steps through plan review, run 2's.
+    expect(db.records).toHaveLength(9);
     expect(db.records.find((r) => r.activityType === 'request_intake')).toBeDefined();
     const owners = db.documentRevisions.map((r) => r.activityRecordId);
     expect(owners).toContain(current.id);

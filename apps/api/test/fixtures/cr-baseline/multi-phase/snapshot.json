@@ -4,19 +4,19 @@
     "data": {
       "projection": {
         "state": {
-          "crId": "00000000-0000-4000-8000-000000000088",
+          "crId": "00000000-0000-4000-8000-000000000089",
           "schemaVersion": 1,
           "generation": 0,
           "executionEpoch": 0,
           "seq": 1,
-          "correlationId": "00000000-0000-4000-8000-000000000088",
-          "definitionHash": "94af2cc362371bf052f749c44a7a72d94b9538ae96c17fa252ec100595ca9903",
+          "correlationId": "00000000-0000-4000-8000-000000000089",
+          "definitionHash": "92eaecb54018f2bb8b0e45b4695183fc7df7ff550270d17e33e51bbc0340e167",
           "lifecycle": {
             "kind": "active"
           },
           "position": {
-            "crStepKey": "cr/default-cr-8",
-            "crStepIndex": 8,
+            "crStepKey": "cr/default-cr-9",
+            "crStepIndex": 9,
             "phaseId": "cb000005-0000-4000-8000-000000000802",
             "phaseIndex": 1,
             "phaseStepKey": "phase:cb000005-0000-4000-8000-000000000802/default-phase-1",
@@ -75,13 +75,22 @@
               "stepIndex": 6,
               "kind": "activity",
               "statusOnEntry": "planning",
+              "activityType": "test_determination",
+              "status": "success",
+              "cycle": 1,
+              "recordIds": ["cb000005-0000-4000-8000-000000000308"]
+            },
+            "cr/default-cr-7": {
+              "stepIndex": 7,
+              "kind": "activity",
+              "statusOnEntry": "planning",
               "activityType": "release_planner",
               "status": "success",
               "cycle": 1,
               "recordIds": ["cb000005-0000-4000-8000-000000000306"]
             },
-            "cr/default-cr-7": {
-              "stepIndex": 7,
+            "cr/default-cr-8": {
+              "stepIndex": 8,
               "kind": "gate_cycle",
               "statusOnEntry": "plan_review",
               "activityType": null,
@@ -89,8 +98,8 @@
               "cycle": 1,
               "recordIds": ["cb000005-0000-4000-8000-000000000307"]
             },
-            "cr/default-cr-8": {
-              "stepIndex": 8,
+            "cr/default-cr-9": {
+              "stepIndex": 9,
               "kind": "child_workflow",
               "statusOnEntry": "implementation",
               "activityType": null,
@@ -98,20 +107,11 @@
               "cycle": 0,
               "recordIds": []
             },
-            "cr/default-cr-9": {
-              "stepIndex": 9,
+            "cr/default-cr-10": {
+              "stepIndex": 10,
               "kind": "gate_cycle",
               "statusOnEntry": "final_review",
               "activityType": null,
-              "status": "pending",
-              "cycle": 0,
-              "recordIds": []
-            },
-            "cr/default-cr-10": {
-              "stepIndex": 10,
-              "kind": "activity",
-              "statusOnEntry": "final_review",
-              "activityType": "preview_deploy",
               "status": "pending",
               "cycle": 0,
               "recordIds": []
@@ -120,13 +120,22 @@
               "stepIndex": 11,
               "kind": "activity",
               "statusOnEntry": "final_review",
-              "activityType": "integration_review",
+              "activityType": "preview_deploy",
               "status": "pending",
               "cycle": 0,
               "recordIds": []
             },
             "cr/default-cr-12": {
               "stepIndex": 12,
+              "kind": "activity",
+              "statusOnEntry": "final_review",
+              "activityType": "integration_review",
+              "status": "pending",
+              "cycle": 0,
+              "recordIds": []
+            },
+            "cr/default-cr-13": {
+              "stepIndex": 13,
               "kind": "activity",
               "statusOnEntry": "final_review",
               "activityType": "cr_closer",
@@ -256,16 +265,17 @@
             "default-cr-6": 1,
             "default-cr-7": 1,
             "default-cr-8": 1,
-            "default-cr-8/phase-1": 1,
-            "default-cr-8/phase-1/default-phase-0": 1,
-            "default-cr-8/phase-1/default-phase-1": 1,
-            "default-cr-8/phase-1/default-phase-2": 1,
-            "default-cr-8/phase-1/default-phase-3": 1,
-            "default-cr-8/phase-1/default-phase-4": 1,
-            "default-cr-8/phase-1/default-phase-5": 1,
-            "default-cr-8/phase-2": 1,
-            "default-cr-8/phase-2/default-phase-0": 1,
-            "default-cr-8/phase-2/default-phase-1": 1
+            "default-cr-9": 1,
+            "default-cr-9/phase-1": 1,
+            "default-cr-9/phase-1/default-phase-0": 1,
+            "default-cr-9/phase-1/default-phase-1": 1,
+            "default-cr-9/phase-1/default-phase-2": 1,
+            "default-cr-9/phase-1/default-phase-3": 1,
+            "default-cr-9/phase-1/default-phase-4": 1,
+            "default-cr-9/phase-1/default-phase-5": 1,
+            "default-cr-9/phase-2": 1,
+            "default-cr-9/phase-2/default-phase-0": 1,
+            "default-cr-9/phase-2/default-phase-1": 1
           },
           "gates": {
             "cr/default-cr-3": {
@@ -334,7 +344,7 @@
               "outcome": "open",
               "overrideRef": null
             },
-            "cr/default-cr-7": {
+            "cr/default-cr-8": {
               "cycle": 1,
               "at": "validators",
               "reviewRounds": 1,
@@ -367,7 +377,7 @@
               "outcome": "open",
               "overrideRef": null
             },
-            "cr/default-cr-9": {
+            "cr/default-cr-10": {
               "cycle": 1,
               "at": "validators",
               "reviewRounds": 1,
@@ -500,7 +510,7 @@
         "updatedAt": "2026-10-01T12:00:00.000Z"
       },
       "changeRequest": {
-        "id": "00000000-0000-4000-8000-000000000088",
+        "id": "00000000-0000-4000-8000-000000000089",
         "repositoryId": "00000000-0000-4000-8000-000000000005",
         "crNumber": 5,
         "slug": "a-two-phase-plan",
@@ -511,7 +521,7 @@
         "targetBranch": "develop",
         "autoMerge": true,
         "featureBranchName": "feature/cr-5-a-two-phase-plan",
-        "worktreePath": "/fake/repos/00000000-0000-4000-8000-000000000005/worktrees/cr-00000000-0000-4000-8000-000000000088",
+        "worktreePath": "/fake/repos/00000000-0000-4000-8000-000000000005/worktrees/cr-00000000-0000-4000-8000-000000000089",
         "requirements": "A ledger and a monthly report.",
         "originKey": "spec:cb000005-0000-4000-8000-000000009999:C1",
         "metadata": {
@@ -685,6 +695,22 @@
             "stepIndex": 6,
             "nextStepIndex": null,
             "kind": "activity",
+            "activityType": "test_determination",
+            "config": {
+              "statusOnEntry": "planning",
+              "skipAtDepth": {
+                "sourceStep": 1,
+                "depths": ["minimal"]
+              },
+              "selectsTests": true,
+              "upstreamThroughLevel": "detailed_design"
+            }
+          },
+          {
+            "id": "default-cr-7",
+            "stepIndex": 7,
+            "nextStepIndex": null,
+            "kind": "activity",
             "activityType": "release_planner",
             "config": {
               "statusOnEntry": "planning",
@@ -703,12 +729,13 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design"],
               "routesDesignCorrections": true,
-              "continuesAcrossBudget": false
+              "continuesAcrossBudget": false,
+              "stepSources": ["test_determination"]
             }
           },
           {
-            "id": "default-cr-7",
-            "stepIndex": 7,
+            "id": "default-cr-8",
+            "stepIndex": 8,
             "nextStepIndex": null,
             "kind": "gate_cycle",
             "activityType": null,
@@ -737,12 +764,13 @@
               "upstreamProducers": ["solution_architect", "detailed_design"],
               "routesDesignCorrections": true,
               "continuesAcrossBudget": false,
+              "stepSources": ["test_determination"],
               "levelSource": 1
             }
           },
           {
-            "id": "default-cr-8",
-            "stepIndex": 8,
+            "id": "default-cr-9",
+            "stepIndex": 9,
             "nextStepIndex": null,
             "kind": "child_workflow",
             "activityType": null,
@@ -753,8 +781,8 @@
             }
           },
           {
-            "id": "default-cr-9",
-            "stepIndex": 9,
+            "id": "default-cr-10",
+            "stepIndex": 10,
             "nextStepIndex": null,
             "kind": "gate_cycle",
             "activityType": null,
@@ -786,12 +814,13 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
-            "id": "default-cr-10",
-            "stepIndex": 10,
+            "id": "default-cr-11",
+            "stepIndex": 11,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "preview_deploy",
@@ -800,8 +829,8 @@
             }
           },
           {
-            "id": "default-cr-11",
-            "stepIndex": 11,
+            "id": "default-cr-12",
+            "stepIndex": 12,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "integration_review",
@@ -810,8 +839,8 @@
             }
           },
           {
-            "id": "default-cr-12",
-            "stepIndex": 12,
+            "id": "default-cr-13",
+            "stepIndex": 13,
             "nextStepIndex": null,
             "kind": "activity",
             "activityType": "cr_closer",
@@ -861,7 +890,8 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
@@ -909,7 +939,8 @@
               },
               "upstreamProducers": ["solution_architect", "detailed_design", "release_planner"],
               "routesDesignCorrections": false,
-              "continuesAcrossBudget": true
+              "continuesAcrossBudget": true,
+              "stepSources": ["test_determination"]
             }
           },
           {
@@ -975,7 +1006,7 @@
         {
           "phase": {
             "id": "cb000005-0000-4000-8000-000000000801",
-            "changeRequestId": "00000000-0000-4000-8000-000000000088",
+            "changeRequestId": "00000000-0000-4000-8000-000000000089",
             "phaseNumber": 1,
             "phaseName": "The ledger",
             "description": "Append-only rows.",
@@ -985,7 +1016,7 @@
           "activityRecords": [
             {
               "id": "cb000005-0000-4000-8000-000000000321",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "phase_planner",
               "agentId": null,
@@ -1030,7 +1061,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000322",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "developer",
               "agentId": null,
@@ -1101,7 +1132,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000323",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "code_review_l1",
               "agentId": null,
@@ -1153,7 +1184,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000324",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "local_verification",
               "agentId": null,
@@ -1200,7 +1231,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000325",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "remote_ci",
               "agentId": null,
@@ -1245,7 +1276,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000326",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "phase_committer",
               "agentId": null,
@@ -1291,7 +1322,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000327",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000801",
               "activityType": "phase_closer",
               "agentId": null,
@@ -1339,7 +1370,7 @@
         {
           "phase": {
             "id": "cb000005-0000-4000-8000-000000000802",
-            "changeRequestId": "00000000-0000-4000-8000-000000000088",
+            "changeRequestId": "00000000-0000-4000-8000-000000000089",
             "phaseNumber": 2,
             "phaseName": "The report",
             "description": "Monthly totals.",
@@ -1349,7 +1380,7 @@
           "activityRecords": [
             {
               "id": "cb000005-0000-4000-8000-000000000341",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000802",
               "activityType": "phase_planner",
               "agentId": null,
@@ -1394,7 +1425,7 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000000342",
-              "changeRequestId": "00000000-0000-4000-8000-000000000088",
+              "changeRequestId": "00000000-0000-4000-8000-000000000089",
               "phaseId": "cb000005-0000-4000-8000-000000000802",
               "activityType": "developer",
               "agentId": null,
@@ -1438,7 +1469,7 @@
       "crActivityRecords": [
         {
           "id": "cb000005-0000-4000-8000-000000000301",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "design_triage",
           "agentId": null,
@@ -1509,7 +1540,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000302",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "solution_architect",
           "agentId": null,
@@ -1558,7 +1589,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000303",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "design_review_l1",
           "agentId": null,
@@ -1610,7 +1641,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000304",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "detailed_design",
           "agentId": null,
@@ -1659,7 +1690,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000305",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "detailed_design_review_l1",
           "agentId": null,
@@ -1689,16 +1720,65 @@
           "headAtStart": null,
           "deliveredSha": null,
           "timing": {
-            "agentLoopMs": 180000
+            "agentLoopMs": 120000
+          },
+          "trigger": {
+            "trigger": "first",
+            "cycle": 1
+          },
+          "captureReadyAt": "2026-10-01T08:47:00.000Z",
+          "startedAt": "2026-10-01T08:45:00.000Z",
+          "completedAt": "2026-10-01T08:47:00.000Z",
+          "createdAt": "2026-10-01T08:45:00.000Z",
+          "updatedAt": "2026-10-01T08:47:00.000Z",
+          "reviewAsks": null,
+          "submitRejections": null,
+          "lastRejection": null,
+          "submitAttempts": null,
+          "comments": [],
+          "session": null,
+          "transcript": [],
+          "traceSummary": null
+        },
+        {
+          "id": "cb000005-0000-4000-8000-000000000308",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
+          "phaseId": null,
+          "activityType": "test_determination",
+          "agentId": null,
+          "status": "success",
+          "attemptNumber": 1,
+          "maxAttempts": 3,
+          "inputData": {
+            "stepKey": "default-cr-6--test_determination/cycle-1",
+            "parameters": {
+              "cycle": 1
+            }
+          },
+          "outputData": {
+            "shape": "structured",
+            "contractId": "test_determination@1",
+            "summary": "Two tests.",
+            "payload": {
+              "summary": "Two tests."
+            }
+          },
+          "errorMessage": null,
+          "correlationId": "corr-000308",
+          "runId": "cb000005-0000-4000-8000-000000000100",
+          "headAtStart": null,
+          "deliveredSha": null,
+          "timing": {
+            "agentLoopMs": 60000
           },
           "trigger": {
             "trigger": "first",
             "cycle": 1
           },
           "captureReadyAt": "2026-10-01T08:48:00.000Z",
-          "startedAt": "2026-10-01T08:45:00.000Z",
+          "startedAt": "2026-10-01T08:47:00.000Z",
           "completedAt": "2026-10-01T08:48:00.000Z",
-          "createdAt": "2026-10-01T08:45:00.000Z",
+          "createdAt": "2026-10-01T08:47:00.000Z",
           "updatedAt": "2026-10-01T08:48:00.000Z",
           "reviewAsks": null,
           "submitRejections": null,
@@ -1711,7 +1791,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000306",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "release_planner",
           "agentId": null,
@@ -1719,7 +1799,7 @@
           "attemptNumber": 1,
           "maxAttempts": 3,
           "inputData": {
-            "stepKey": "default-cr-6--release_planner/cycle-1",
+            "stepKey": "default-cr-7--release_planner/cycle-1",
             "parameters": {
               "cycle": 1
             }
@@ -1782,7 +1862,7 @@
         },
         {
           "id": "cb000005-0000-4000-8000-000000000307",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "plan_review_l1",
           "agentId": null,
@@ -1790,7 +1870,7 @@
           "attemptNumber": 1,
           "maxAttempts": 3,
           "inputData": {
-            "stepKey": "default-cr-7--plan_review_l1/cycle-1",
+            "stepKey": "default-cr-8--plan_review_l1/cycle-1",
             "parameters": {
               "cycle": 1
             }
@@ -1833,8 +1913,8 @@
           "traceSummary": null
         },
         {
-          "id": "00000000-0000-4000-8000-000000000089",
-          "changeRequestId": "00000000-0000-4000-8000-000000000088",
+          "id": "00000000-0000-4000-8000-000000000090",
+          "changeRequestId": "00000000-0000-4000-8000-000000000089",
           "phaseId": null,
           "activityType": "request_intake",
           "agentId": null,
@@ -2135,6 +2215,13 @@
           "agentName": "Null Agent",
           "scopeLevel": "global",
           "panelMemberIds": []
+        },
+        {
+          "activityType": "test_determination",
+          "agentId": "00000000-0000-4000-8000-000000000006",
+          "agentName": "Null Agent",
+          "scopeLevel": "global",
+          "panelMemberIds": []
         }
       ],
       "openTickets": [],
@@ -2390,6 +2477,10 @@
         {
           "activityType": "assist",
           "displayName": "assist"
+        },
+        {
+          "activityType": "test_determination",
+          "displayName": "test determination"
         }
       ],
       "health": {
@@ -2489,8 +2580,8 @@
           "maxCycles": 5
         },
         {
-          "stepId": "default-cr-7",
-          "stepKey": "cr/default-cr-7",
+          "stepId": "default-cr-8",
+          "stepKey": "cr/default-cr-8",
           "physicalCycle": 1,
           "reviewRounds": 1,
           "roundAllowance": 5,
@@ -2502,8 +2593,8 @@
           "maxCycles": 5
         },
         {
-          "stepId": "default-cr-9",
-          "stepKey": "cr/default-cr-9",
+          "stepId": "default-cr-10",
+          "stepKey": "cr/default-cr-10",
           "physicalCycle": 1,
           "reviewRounds": 1,
           "roundAllowance": 4,
@@ -3014,11 +3105,95 @@
               }
             },
             {
-              "id": "cb000005-0000-4000-8000-000000005206",
+              "id": "cb000005-0000-4000-8000-000000005209",
               "stepKey": "default-cr-6",
               "kind": "activity",
               "phaseNumber": null,
               "stepIndex": 6,
+              "rounds": [
+                {
+                  "id": "cb000005-0000-4000-8000-000000000209",
+                  "number": 1,
+                  "openedBy": "first",
+                  "redoRequestId": null,
+                  "gateCycle": null,
+                  "phaseId": null,
+                  "openedAt": "2026-10-01T08:10:00.000Z",
+                  "source": "workflow",
+                  "childSteps": [],
+                  "records": [
+                    {
+                      "id": "cb000005-0000-4000-8000-000000000308",
+                      "activityType": "test_determination",
+                      "seat": {
+                        "kind": "single",
+                        "key": "main"
+                      },
+                      "status": "success",
+                      "attemptNumber": 1,
+                      "createdAt": "2026-10-01T08:47:00.000Z",
+                      "cost": null
+                    }
+                  ],
+                  "cost": {
+                    "usd": 0,
+                    "estimatedUsd": 0,
+                    "records": 0,
+                    "unpricedRecords": 0,
+                    "unpricedKnownUsd": 0,
+                    "unpricedKnownEstimatedUsd": 0,
+                    "partialRecords": 0,
+                    "tokens": {
+                      "in": 0,
+                      "cached": 0,
+                      "out": 0
+                    },
+                    "unknownCachedSessions": 0,
+                    "usage": {
+                      "chargedUsd": 0,
+                      "estimatedUsd": 0,
+                      "records": 0,
+                      "unpricedRecords": 0,
+                      "lowerBound": null,
+                      "running": false,
+                      "tokens": null,
+                      "unknownCachedSessions": 0
+                    }
+                  }
+                }
+              ],
+              "cost": {
+                "usd": 0,
+                "estimatedUsd": 0,
+                "records": 0,
+                "unpricedRecords": 0,
+                "unpricedKnownUsd": 0,
+                "unpricedKnownEstimatedUsd": 0,
+                "partialRecords": 0,
+                "tokens": {
+                  "in": 0,
+                  "cached": 0,
+                  "out": 0
+                },
+                "unknownCachedSessions": 0,
+                "usage": {
+                  "chargedUsd": 0,
+                  "estimatedUsd": 0,
+                  "records": 0,
+                  "unpricedRecords": 0,
+                  "lowerBound": null,
+                  "running": false,
+                  "tokens": null,
+                  "unknownCachedSessions": 0
+                }
+              }
+            },
+            {
+              "id": "cb000005-0000-4000-8000-000000005206",
+              "stepKey": "default-cr-7",
+              "kind": "activity",
+              "phaseNumber": null,
+              "stepIndex": 7,
               "rounds": [
                 {
                   "id": "cb000005-0000-4000-8000-000000000206",
@@ -3138,10 +3313,10 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000005207",
-              "stepKey": "default-cr-7",
+              "stepKey": "default-cr-8",
               "kind": "gate_cycle",
               "phaseNumber": null,
-              "stepIndex": 7,
+              "stepIndex": 8,
               "rounds": [
                 {
                   "id": "cb000005-0000-4000-8000-000000000207",
@@ -3222,10 +3397,10 @@
             },
             {
               "id": "cb000005-0000-4000-8000-000000005208",
-              "stepKey": "default-cr-8",
+              "stepKey": "default-cr-9",
               "kind": "child_workflow",
               "phaseNumber": null,
-              "stepIndex": 8,
+              "stepIndex": 9,
               "rounds": [
                 {
                   "id": "cb000005-0000-4000-8000-000000000208",
@@ -4210,7 +4385,7 @@
       "currentRunId": "cb000005-0000-4000-8000-000000000100",
       "unplaced": [
         {
-          "id": "00000000-0000-4000-8000-000000000089",
+          "id": "00000000-0000-4000-8000-000000000090",
           "activityType": "request_intake",
           "seat": null,
           "status": "success",

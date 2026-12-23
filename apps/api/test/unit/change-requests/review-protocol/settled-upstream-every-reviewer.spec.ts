@@ -240,7 +240,7 @@ const CODE_REVIEW: Later = {
 };
 const PLAN_REVIEW: Later = {
   activityType: 'plan_review_l2',
-  stepKey: 'default-cr-7--plan_review_l2/cycle-1',
+  stepKey: 'default-cr-8--plan_review_l2/cycle-1',
   declared: true,
 };
 const DESIGN_REVIEW: Later = {
@@ -250,7 +250,7 @@ const DESIGN_REVIEW: Later = {
 };
 const FINAL_REVIEW: Later = {
   activityType: 'cr_reviewer',
-  stepKey: 'default-cr-9--cr_reviewer/cycle-1',
+  stepKey: 'default-cr-10--cr_reviewer/cycle-1',
   declared: false,
 };
 

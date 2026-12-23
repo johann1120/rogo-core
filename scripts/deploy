@@ -1,21 +1,11 @@
 #!/usr/bin/env bash
 # deploy — one deployer, a recipe per repo, boxes that describe themselves.
 #
-#   rogo-deploy <customer>/<product> [env] [flags]              deploy (the default command)
-#   rogo-deploy <command> <customer>/<product> [env] [flags]    rogo-deploy rollback status logs smoke browser-check
-#
 # A product is a FOLDER, and that folder is the whole address (D6):
 #
 #   $SOURCE_ROOT/<customer>/<product>/
 #     _repos/<repo>-<env>/     the deploy checkout — detached at the deployed SHA, records in .deploy/
 #     _<env>/                  the environment — .env (secrets, mode 600), data/, backups/, builds/, mounts.yml
-#
-# `rogo-deploy shyfox/rogo` means its `prod` environment: checkout `_repos/*-prod`,
-# environment `_prod/`. `rogo-deploy shyfox/rogo develop` is `_repos/*-develop` and
-# `_develop/`. Adding an environment is adding those two folders and nothing
-# else (R2.5) — no registry, no config root, no entry anywhere. A named
-# instance is one more such pair: `rogo-deploy shyfox/rogo prod-2` is
-# `_repos/*-prod-2` and `_prod-2/`, its role (`ROGO_ENV`) read from its `.env`.
 #
 # Nothing deploy-related lives outside the product folder (D2). There is no
 # `~/deploy/`: what a box is, is the folders on it.
@@ -76,12 +66,13 @@ SOURCE_ROOT="${SOURCE_ROOT:-$(cd "$(dirname "$SELF")/../../../../.." && pwd)}"
 usage() {
   cat <<EOF
 Usage:
-  $PROG <customer>/<product> [env] [flags]           deploy it to this box (env: prod)
+  rogo-admin deploy <instance> <sha>
+  rogo-admin rollback <instance>
   $PROG <command> <customer>/<product> [env] [flags]
 
 Commands:
-  deploy         build, migrate, up, verify — then record the SHA
-  rollback       re-deploy the previously recorded SHA
+  deploy         admin only
+  rollback       admin only
   status         what is recorded and what is running
   logs           the product's logs (delegated to its recipe)
   smoke          the product's smoke check (delegated to its recipe)
@@ -105,9 +96,6 @@ The product folder IS the configuration (source root: $SOURCE_ROOT):
   <customer>/<product>/_<env>/mounts.yml        optional, read by the recipe
 
 Examples:
-  $PROG shyfox/rogo                  deploy rogo's prod environment
-  $PROG shyfox/rogo develop          deploy rogo's develop environment
-  $PROG shyfox/rogo prod-2           deploy the named instance _prod-2/ (ROGO_ENV=prod in its .env)
   $PROG status shyfox/rogo develop   what develop has recorded, and what is running
 EOF
 }
@@ -156,10 +144,6 @@ case "${1:-}" in
   deploy|rollback|status|logs|smoke|browser-check) COMMAND="$1"; shift ;;
 esac
 
-# The first non-flag word left is the product, addressed as `<customer>/<product>`
-# — the folder, which is the whole address (D6). A bare `rogo-deploy shyfox/rogo`
-# therefore means the deploy command, the common case, which should not need
-# saying twice.
 [ $# -gt 0 ] || die "which product? try: $PROG --help"
 PRODUCT="$1"; shift
 case "$PRODUCT" in
@@ -209,6 +193,12 @@ done
 case "$COMMAND" in
   deploy|rollback|status)
     [ ${#RECIPE_ARGS[@]} -eq 0 ] || die "unexpected argument: ${RECIPE_ARGS[0]}" ;;
+esac
+
+case "$COMMAND" in
+  deploy|rollback)
+    [ -n "${ROGO_INSTANCE_ID:-}" ] && [ -n "${ROGO_INSTANCE_NAME:-}" ] \
+      || refuse "direct $COMMAND disabled — use rogo-admin $COMMAND for a registered instance" ;;
 esac
 
 # ── an environment that lives on another box ────────────────────────────────
@@ -377,9 +367,6 @@ for k in ROGO_PROJECT ROGO_API_ORIGIN ROGO_WEB_ORIGIN_LOCAL ROGO_LOKI_URL \
 done
 unset k v
 
-# The instance, for the containers (`environment:` in the compose files), the way
-# DEPLOY_SHA reaches them. The admin hands both over; a hand-typed deploy knows
-# the name — it is the folder — and leaves the id empty.
 ROGO_INSTANCE_ID="${ROGO_INSTANCE_ID:-}"
 ROGO_INSTANCE_NAME="${ROGO_INSTANCE_NAME:-$ENVIRONMENT}"
 

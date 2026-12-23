@@ -6,13 +6,14 @@
 // digest of the payload itself, as stored or as its contract's stored schema reads it — the two
 // digests a capture ever took (`payloadIdentityHolds`). Every refusal names the record it refused
 // (C17).
-import type { UpstreamRef } from '@rogo/api-schemas';
+import type { StepSourceRef, UpstreamRef } from '@rogo/api-schemas';
 import {
   completionBindingSchema,
   completionDeclarationSchema,
   correctionExecutionSchema,
   deliveryReferenceSchema,
   obligationLedgerSchema,
+  stepSourceRefSchema,
   upstreamRefSchema,
 } from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
@@ -102,6 +103,13 @@ export function reviewedRefIn(value?: unknown): UpstreamRef | undefined {
   return value === undefined ? undefined : upstreamRefIn(value);
 }
 
+export function stepSourceRefsIn(value?: unknown): StepSourceRef[] | undefined {
+  if (value === undefined) return undefined;
+  const parsed = z.array(stepSourceRefSchema).safeParse(value);
+  if (!parsed.success) refuseUpstream('step source references are malformed');
+  return parsed.data;
+}
+
 function upstreamRefIn(value: unknown): UpstreamRef {
   const parsed = upstreamRefSchema.safeParse(value);
   if (!parsed.success) refuseUpstream('upstream reference is malformed');
@@ -118,12 +126,14 @@ export interface ExactDesignRunInput extends CompletionExecutionFacts {
   reviewedDeliveries?: readonly CorrectionDelivery[];
   upstream?: readonly UpstreamRef[];
   reviewed?: UpstreamRef;
+  stepSources?: readonly StepSourceRef[];
 }
 export interface ExactDesignRunReferences extends CompletionExecutionFacts {
   designCorrection?: DesignCorrectionExecution;
   reviewedDeliveries?: CorrectionDelivery[];
   upstream?: UpstreamRef[];
   reviewed?: UpstreamRef;
+  stepSources?: StepSourceRef[];
   memberKey: string | null;
 }
 
@@ -158,6 +168,7 @@ export function exactDesignRunReferences(
   const storedReviewed = reviewedDeliveriesIn(own?.inputData?.['reviewedDeliveries']);
   const storedUpstream = upstreamRefsIn(own?.inputData?.['upstream']);
   const storedProducer = reviewedRefIn(own?.inputData?.['reviewed']);
+  const storedSources = stepSourceRefsIn(own?.inputData?.['stepSources']);
   const storedCompletion = completionExecutionFactsIn(own?.inputData);
   const currentCompletion = completionExecutionFieldsOf(context);
   const completion = { ...storedCompletion, ...currentCompletion };
@@ -165,11 +176,13 @@ export function exactDesignRunReferences(
   const reviewedDeliveries = context.reviewedDeliveries ?? storedReviewed;
   const upstream = context.upstream ?? storedUpstream;
   const reviewed = context.reviewed ?? storedProducer;
+  const stepSources = context.stepSources ?? storedSources;
   if (
     designCorrection === undefined &&
     reviewedDeliveries === undefined &&
     upstream === undefined &&
     reviewed === undefined &&
+    stepSources === undefined &&
     Object.keys(completion).length === 0
   )
     return { memberKey: null };
@@ -178,6 +191,7 @@ export function exactDesignRunReferences(
   assertSameRunReference(storedReviewed, context.reviewedDeliveries);
   assertSameRunReference(storedUpstream, context.upstream);
   assertSameRunReference(storedProducer, context.reviewed);
+  assertSameRunReference(storedSources, context.stepSources);
   for (const key of Object.keys(currentCompletion)) {
     assertSameRunReference(
       Object.getOwnPropertyDescriptor(storedCompletion, key)?.value,
@@ -194,6 +208,7 @@ export function exactDesignRunReferences(
     ...(reviewedDeliveries === undefined ? {} : { reviewedDeliveries: [...reviewedDeliveries] }),
     ...(upstream === undefined ? {} : { upstream: [...upstream] }),
     ...(reviewed === undefined ? {} : { reviewed }),
+    ...(stepSources === undefined ? {} : { stepSources: [...stepSources] }),
     memberKey,
   };
 }
@@ -471,6 +486,29 @@ export function upstreamDeliveryOf(
   if (contract?.reviewProtocol.side !== 'doer') refuseUpstream(`${named} is no doer's delivery`);
   const level = delivery.identity.levelId;
   if (level !== null && level !== ref.level) refuseUpstream(`${named} is the ${level} level's`);
+  return record;
+}
+
+export function stepSourceDeliveryOf(
+  ref: StepSourceRef & { recordId: string },
+  records: readonly ActivityRecordRow[],
+  changeRequestId: string,
+): ActivityRecordRow {
+  const named = `${ref.activityType} step source${of(ref.recordId)}`;
+  const candidates = records.filter((record) => record.id === ref.recordId);
+  const record = candidates.length === 1 ? candidates[0] : undefined;
+  if (
+    record?.changeRequestId !== changeRequestId ||
+    record.activityType !== ref.activityType ||
+    record.phaseId !== null ||
+    record.status !== 'success' ||
+    record.deliveryError != null ||
+    record.completedAt === null ||
+    record.outputData === null
+  )
+    refuseUpstream(`${named} is missing, foreign, or unsuccessful`);
+  if (object(record.inputData?.['panel'])?.['role'] === 'member')
+    refuseUpstream(`${named} is a panel member, not the accepted delivery`);
   return record;
 }
 

@@ -1,7 +1,7 @@
 // Running one activity: what the executor is told, what the gatherer needs,
 // and what a finished agent session reports — `cr-page`.
 
-import type { UpstreamRef } from '@rogo/api-schemas';
+import type { StepSourceRef, UpstreamRef } from '@rogo/api-schemas';
 
 import type {
   AgentConfig,
@@ -51,6 +51,7 @@ export interface ExecuteActivityInput extends CompletionExecutionFacts {
   // A reviewer's producer: that level's current delivery, by id (`inputData.reviewed`). Absent for
   // a doer and on the legacy path.
   reviewed?: UpstreamRef;
+  stepSources?: StepSourceRef[];
   // Stable workflow-step id. The executor keys a step's per-step output folder
   // (`_rogo/change-requests/CR-<n>-<slug>/steps/<stepId>/`) by this, so re-runs
   // (retries / gate cycles) of the same step land in the same place.
@@ -120,6 +121,7 @@ export interface GatherContextParams extends CompletionExecutionFacts {
   // The run's upstream and, for a reviewer, its producer, by id (see ExecuteActivityInput).
   upstream?: UpstreamRef[];
   reviewed?: UpstreamRef;
+  stepSources?: StepSourceRef[];
   // Creating Temporal workflow id, passed through to AgentContext (§2.2).
   workflowId?: string;
   // Workflow-told step facts (see ExecuteActivityInput.parameters).

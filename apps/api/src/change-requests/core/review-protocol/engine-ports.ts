@@ -21,6 +21,7 @@ import {
   type UpstreamReads,
 } from '../domain/prior-output.js';
 import { currentRunRecordsOf } from '../domain/run-history-scope.js';
+import { testSelectionOwnerOf } from '../domain/test-selection.js';
 import { readGateDefinition } from '../gate-history/definition.js';
 import { planAmendmentsOf } from '../pipeline/plan-amendments/plan-amendments.js';
 import { getActivityRecordRepository } from '../ports/ActivityRecordRepository.port.js';
@@ -159,8 +160,11 @@ export async function runFactsOf(
     typeof panel === 'object' &&
     !Array.isArray(panel) &&
     (panel as Record<string, unknown>)['role'] === 'member';
+  const recordedDefinition = await recordedDefinitionOf(changeRequestId);
+  const testSelection = testSelectionOwnerOf(recordedDefinition?.cr.steps);
   return {
     ...completionExecutionFieldsOf(references),
+    ...(testSelection !== null && { testSelection }),
     ...(isRecord(parameters) &&
       parameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
     revise:

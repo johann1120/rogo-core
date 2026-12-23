@@ -257,15 +257,17 @@ function expectDisputeOrder(run: Awaited<ReturnType<typeof disputeRun>>): void {
   expect(plans.every((call) => call.failedList === undefined)).toBe(true);
   expect(plans.every((call) => call.designCorrection === undefined)).toBe(true);
 
-  // The order: the corrected design reviewed, the detail and the plan made again, before any phase.
+  // The order: the corrected design reviewed, the detail, the test decision and the plan made
+  // again, before any phase.
   const types = typesOf(run.calls);
   const firstPlanReview = types.indexOf(PLAN_REVIEW);
-  expect(types.slice(firstPlanReview, firstPlanReview + 7)).toEqual([
+  expect(types.slice(firstPlanReview, firstPlanReview + 8)).toEqual([
     PLAN_REVIEW,
     DESIGN,
     DESIGN_REVIEW,
     DETAIL,
     DETAIL_REVIEW,
+    'test_determination',
     PLAN,
     PLAN_REVIEW,
   ]);

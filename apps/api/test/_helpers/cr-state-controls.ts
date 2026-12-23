@@ -24,7 +24,11 @@ import {
   getWorkflowEngine,
   type WorkflowUpdateInput,
 } from '../../src/shared/core/ports/WorkflowEngine.port.js';
-import { installCrFixture, placeFixtureAttempts } from './projected-cr-fixture.js';
+import {
+  ensureFixtureDefinition,
+  installCrFixture,
+  placeFixtureAttempts,
+} from './projected-cr-fixture.js';
 
 export const TEST_STATE_STEP = 'cr/design--solution_architect';
 
@@ -365,10 +369,7 @@ export function installProjectedScenario(store: InMemoryStore, crId: string): Cr
   const cr = store.changeRequests.get(crId);
   if (cr === undefined) throw new Error('missing scenario CR');
   const prior = store.crProjections.get(crId);
-  if (!store.crDefinitions.has(crId)) {
-    const snapshot = { cr: buildDefaultDefinition('cr'), phase: buildDefaultDefinition('phase') };
-    store.crDefinitions.set(crId, { ...snapshot, hash: hashDefinitions(snapshot) });
-  }
+  ensureFixtureDefinition(store, crId);
   const { projection } = installCrFixture(store, {
     crId,
     status: cr.status,

@@ -4,7 +4,8 @@
 // (`contract.ts`, `savedRequirementSpecsOf`). A record delivered before it saved no result for the
 // check, or one without its findings (`unsavedCheckReasonOf`, the reader's legacy rule), so for it
 // code review keeps what it did before: the check on the tree under review, with the facts read as
-// they were. That keeps an in-flight change request from being sent back for a record the old code
+// they were — the named specs only, never a design's named tests, which that record's submit was
+// not held to. That keeps an in-flight change request from being sent back for a record the old code
 // wrote.
 //
 // It serves records delivered before Phase 4 only, and goes when they have drained — nothing new
@@ -39,7 +40,11 @@ export async function legacyRequirementSpecsOf(
     ...(input.upstream !== undefined && { upstream: input.upstream }),
   });
   if (facts.delivery === null) return null;
-  const result = checkOf(REQUIREMENT_SPECS_CHECK_ID).run(facts.delivery, {
+  const asRecorded = {
+    ...facts.delivery,
+    links: facts.delivery.links.map(({ requirementId, specs }) => ({ requirementId, specs })),
+  };
+  const result = checkOf(REQUIREMENT_SPECS_CHECK_ID).run(asRecorded, {
     lastPhase: facts.lastPhase,
     pathExists,
     manifest: facts.manifest,

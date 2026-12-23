@@ -509,6 +509,16 @@ never classified (an approval's kept records, `_rogo/decisions/*`, are commits o
 > target: readers name a landing by the closer's recorded `mergeSha`. The sketch below is the
 > original `--no-ff` design, kept for its shape.
 
+> **After the merge: the repository's own command.** A repository whose `_rogo/deploy.yaml` names
+> `afterMerge` (argv) has it run once the closer has merged the change — never for a change that
+> ended without merging, was cancelled or failed. The workflow calls `afterMergeFn` on its
+> completed path, before the worktree is removed, behind the marker `after-merge-command`; the
+> command runs in the CR's worktree, in the worker, with the file's `env` and `timeoutMs` and the
+> CR facts a preview command gets (`runAfterMerge`, `IPreviewDeployer.afterMerge`). One attempt,
+> at most 30 minutes. Its outcome is logged on the change request (`cr.after_merge.ran`,
+> `cr.after_merge.failed` with the output as evidence, `cr.after_merge.not_run`) and never changes
+> the change request's result: the change has landed.
+
 When the final review passes:
 
 ```typescript
@@ -583,7 +593,7 @@ Examples:
 There are no non-phase commits of Rogo's bookkeeping: the requirements, designs, plans and every
 step record live in Rogo's store and never become a commit (`_plans/cr-lands-as-one-commit.md`).
 The CR branch carries code commits only — the phase's (`phaseCommitMessage`, its description from
-the plan under the subject, never a step key), the final review's fix (`[CR-42] Final review fix`)
+the plan under the subject, never a step key), the merge gate's fix (`[CR-42] Final fix`)
 and what the target keeps of the records (`[CR-42] Design decisions and known facts`). The target
 gets one commit when the change request lands (`landingCommitMessage`).
 

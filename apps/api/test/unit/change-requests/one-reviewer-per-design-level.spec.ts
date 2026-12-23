@@ -52,6 +52,10 @@ function designGate() {
   return gate;
 }
 
+function gateKey(producerActivityType: string, aggregate = false) {
+  return { producerActivityType, completionInput: { level: 'developer', aggregate } };
+}
+
 describe('the design gate runs one reviewer per level', () => {
   it('names exactly one reviewer at each level', () => {
     expect(designGate().config.validatorsByLevel).toEqual({
@@ -61,14 +65,16 @@ describe('the design gate runs one reviewer per level', () => {
     });
   });
 
-  it('records the lenses as retired at L2 and L3, and nothing else as retired', () => {
-    expect(retiredGateValidators('solution_architect', 1)).toEqual([]);
-    expect(retiredGateValidators('solution_architect', 2)).toEqual(LENSES);
-    expect(retiredGateValidators('solution_architect', 3)).toEqual(LENSES);
-    for (const producer of ['release_planner', 'developer', 'cr_reviewer']) {
-      for (const level of [1, 2, 3] as const) {
-        expect(retiredGateValidators(producer, level), producer).toEqual([]);
+  it('records the lenses as retired at L2 and L3, the final reviewer at the merge gate, and nothing else', () => {
+    expect(retiredGateValidators(gateKey('solution_architect'), 1)).toEqual([]);
+    expect(retiredGateValidators(gateKey('solution_architect'), 2)).toEqual(LENSES);
+    expect(retiredGateValidators(gateKey('solution_architect'), 3)).toEqual(LENSES);
+    for (const level of [1, 2, 3] as const) {
+      expect(retiredGateValidators(gateKey('developer', true), level)).toEqual(['cr_reviewer']);
+      for (const producer of ['release_planner', 'developer', 'cr_reviewer']) {
+        expect(retiredGateValidators(gateKey(producer), level), producer).toEqual([]);
       }
+      expect(retiredGateValidators({ producerActivityType: 'developer' }, level)).toEqual([]);
     }
   });
 });

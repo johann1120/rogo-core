@@ -12,7 +12,7 @@
 //     whose file the worktree does not have is *dropped* by
 //     `admissibleFindings` — dropped, never silently downgraded.
 //  2. **Evidence is typed, not asserted.** `verification` says how the
-//     finding was established, from `reproduced` (a repro was run) down to
+//     finding was established, from `reproduced` (a check Rogo ran showed it) down to
 //     `unverified` (read-only suspicion). L2 raises the bar against this
 //     field rather than against the prompt's tone.
 //  3. **Nits are capped, not rationed by exhortation.** At most five ride in
@@ -73,9 +73,9 @@ export type CodeReviewCategory = z.infer<typeof codeReviewCategorySchema>;
 // axis: assertion → citation → execution.
 export const codeReviewVerificationSchema = z
   .enum([
-    // A repro script or manual run reproduced the defect.
+    // A check Rogo ran for the reviewer (`run_check`) showed the defect.
     'reproduced',
-    // A test was written (or an existing one identified) and it fails.
+    // A test a check Rogo ran for the reviewer fails because of the defect.
     'test_fails',
     // Typecheck / lint / a read of the code proves it without running anything.
     'static_confirmed',
@@ -85,12 +85,12 @@ export const codeReviewVerificationSchema = z
   .describe(
     'How you established this finding — evidence, not confidence. Claim only the grade ' +
       'you actually reached.\n' +
-      'reproduced: you ran something and saw the defect happen. Name the command in ' +
+      'reproduced: a check Rogo ran for you through run_check showed the defect. Name the ' +
+      "check's kind and files in evidence.\n" +
+      'test_fails: a test that check ran fails because of this. Name the test in ' +
       'evidence.\n' +
-      'test_fails: a test — one you wrote or one already there — fails because of this. ' +
-      'Name the test in evidence.\n' +
       'static_confirmed: reading the code, the types or a lint/typecheck run proves it ' +
-      'without executing a repro. Nothing else is needed.\n' +
+      'without a check. Nothing else is needed.\n' +
       'unverified: you suspect it but have not established it. Honest and allowed — but ' +
       'it can never carry a blocking finding, and from review level 2 it is not ' +
       'admissible at minor or nit either. Establish it or drop it.\n' +
@@ -160,15 +160,14 @@ export const codeReviewFindingSchema = z.object({
   category: codeReviewCategorySchema,
   severity: codeReviewSeveritySchema.default('major'),
   verification: codeReviewVerificationSchema.default('unverified'),
-  // What was actually run, when `verification` says something was: the repro
-  // command, the failing test's name, the typecheck error. One entry per thing
-  // run.
+  // What Rogo ran for the reviewer, when `verification` says a check showed it: the check's kind
+  // and files, the failing test's name, the typecheck error. One entry per check.
   evidence: optionalFacts({
     entry: SUBMIT_CODE_REVIEW_GATE_CAPS.evidence,
     total: SUBMIT_CODE_REVIEW_GATE_CAPS.evidence,
     describe:
-      'What you ran and what it showed, one entry per thing run — the repro command, ' +
-      'the failing test, the typecheck error.',
+      'The check Rogo ran for you and what it showed, one entry per check — its kind and ' +
+      'files, the failing test, the typecheck error.',
   }),
   // The obligation it is about (design-review-convergence 7.4): a `blocking` finding names one
   // disputed.
@@ -198,7 +197,7 @@ export const codeReviewFindingSchema = z.object({
 /**
  * Whether a finding owes a claim (verified-review-cycle 11.3): a blocking correctness finding
  * established by reading the code (`static_confirmed`) — exactly what the claim verifier can read.
- * A repro or a failing test is stronger evidence than reading; the other rungs state no behaviour.
+ * A check that showed the defect, or a failing test, is stronger evidence than reading; the other rungs state no behaviour.
  */
 export function findingClaimOwed(finding: {
   severity: CodeReviewSeverity;

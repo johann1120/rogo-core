@@ -1,5 +1,6 @@
 // The final review with a person (P9-D20; final-review-sends-fixes-to-developer 4.2 / 4.3), on the
-// REAL `crWorkflow` and the REAL default CR definition, every activity a mock: the person holds
+// REAL `crWorkflow` and the CR definition a change request froze while the merge gate still ran
+// the final review (`_helpers/final-review-gate.ts`), every activity a mock: the person holds
 // `cr_reviewer`, so the executor answers its every call with a ticket (`_human.ts`) and the test
 // decides it.
 //
@@ -32,6 +33,7 @@ import { buildDefaultDefinition } from '../../src/change-requests/core/pipeline/
 import { freezeGateValidatorRoles } from '../../src/change-requests/core/pipeline/freeze-gate-validator-roles.js';
 import { reviewerFailedEntries } from '../../src/change-requests/core/review-protocol/failed-list.js';
 import type { ExecuteActivityFnInput } from '../../src/change-requests/infrastructure/temporal/activities/index.js';
+import { finalReviewCrDefinition } from '../_helpers/final-review-gate.js';
 import { fixtureValidatorRoles } from '../_helpers/gate-validator-roles.js';
 import {
   bundleCr,
@@ -49,7 +51,7 @@ import {
 } from './_human.js';
 import { v9Snapshot } from './_v9.js';
 
-const CR_DEFINITION = freezeGateValidatorRoles(buildDefaultDefinition('cr'));
+const CR_DEFINITION = freezeGateValidatorRoles(finalReviewCrDefinition());
 const PHASE_DEFINITION = freezeGateValidatorRoles(buildDefaultDefinition('phase'));
 
 // The final review: the CR gate `cr_reviewer` validates.
@@ -57,7 +59,7 @@ function finalReview(): Extract<WorkflowStepRow, { kind: 'gate_cycle' }> {
   const step = CR_DEFINITION.steps.find(
     (row) => row.kind === 'gate_cycle' && row.config.validatorActivityTypes.includes('cr_reviewer'),
   );
-  if (step?.kind !== 'gate_cycle') throw new Error('the default definition has no final review');
+  if (step?.kind !== 'gate_cycle') throw new Error('the frozen definition has no final review');
   return step;
 }
 const GATE = finalReview();

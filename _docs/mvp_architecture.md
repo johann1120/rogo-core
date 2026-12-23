@@ -61,7 +61,7 @@ Owns execution order. The brain of the system. It owns no CR fact: a change requ
 the CR store's, and the workflow holds only its id, the generation and the version it last applied
 ("The CR store" below).
 
-- **CR Workflow** (parent) — an **interpreter** over a `WorkflowDefinition{kind:'cr'}` row. The MVP-default definition drives design → planning → implementation → final review; a customer or repo can ship its own definition row at any time (no code change).
+- **CR Workflow** (parent) — an **interpreter** over a `WorkflowDefinition{kind:'cr'}` row. The MVP-default definition drives design → planning → implementation → the merge gate's checks; a customer or repo can ship its own definition row at any time (no code change).
 - **Phase Workflow** (child) — an interpreter over a `WorkflowDefinition{kind:'phase'}` row. One execution per implementation phase, sequential.
 - **Activities** — Temporal activities that invoke agents or run system tasks. The agent for each activity is resolved from `activity_agents` by scope (global → client → customer → repo → CR).
 - **Gate Cycle** — a generic step kind: producer + N validators + approval policy. Today's reviews are the 1-validator case.
@@ -552,7 +552,7 @@ User starts workflow (API → Temporal)
 │     │  → Verification → Commit → Close      │     │
 │     └───────────────────────────────────────┘     │
 │         │                                         │
-│  5. Final Review ──→ Deploy preview               │
+│  5. Final checks ──→ Deploy preview               │
 │         │                                         │
 │  6. Integration Review ──→ try it, decide         │
 │         │                                         │

@@ -45,7 +45,7 @@ export const FINAL_REVIEW_MAX_CYCLES = defineSetting({
   owner: 'review-and-ship',
   kind: 'integer',
   description:
-    'Rounds allowed for the final review gate — review, developer fix, checks, review again — before it parks for a person. Frozen when a change request starts.',
+    'Rounds allowed for the merge gate — checks, developer fix, checks again — before it parks for a person. Frozen when a change request starts.',
   default: 4,
   min: 1,
   max: 20,

@@ -116,18 +116,38 @@ function runDeliveries(
   };
 }
 
-export function finalFixProofCheck(
+// The work a delivery that completes the change may put right itself: a final fix's is every
+// phase's of the accepted plan, a last phase's is that phase's own files.
+function namedProofWork(gate: DeveloperGateContext): string[] {
+  if (gate.finalFix !== true) return [...(gate.phaseFiles ?? [])];
+  return [
+    ...new Set(
+      (gate.requirementSpecs?.plan?.phases ?? []).flatMap((phase) => acceptedPhaseWork(phase)),
+    ),
+  ];
+}
+
+/**
+ * The delivery that completes the change holds what its requirements name, at its own submit
+ * (designed-tests-decide-merge-gate-runs-check 3.4): the plan's last phase and a final fix are
+ * assessed on the delivery as it is saved, with the adapters the code review reads. A named spec
+ * or a named test missing inside the delivery's own work refuses the submit, so the developer
+ * writes it in its session; one outside it ends the attempt on its owning correction. A final fix
+ * holds its recorded checks too. An earlier phase is not held: a later phase may still land it.
+ */
+export function namedProofCheck(
   deliveryOf: (payload: SubmitFileChangesInput, gate: DeveloperGateContext) => unknown,
 ): CompletionCheck<SubmitFileChangesInput, DeveloperGateContext> {
-  const id = 'developer.final-fix-proof';
+  const id = 'developer.named-proof';
   return {
     id,
     check(ctx) {
       const policy = ctx.run.completionPolicy;
       const recordId = ctx.run.activityRecordId;
       const payload = ctx.submitted;
+      const finalFix = ctx.gateContext.finalFix === true;
       if (
-        ctx.gateContext.finalFix !== true ||
+        (!finalFix && ctx.gateContext.requirementSpecs?.lastPhase !== true) ||
         payload === undefined ||
         payload.needsDesignChange !== undefined ||
         policy === undefined ||
@@ -152,13 +172,7 @@ export function finalFixProofCheck(
         targetAttempt: recordId,
         level: developerLevel.id,
         recordId,
-        permittedWork: [
-          ...new Set(
-            (ctx.gateContext.requirementSpecs?.plan?.phases ?? []).flatMap((phase) =>
-              acceptedPhaseWork(phase),
-            ),
-          ),
-        ],
+        permittedWork: namedProofWork(ctx.gateContext),
       };
       const proof = readSavedRequirementProof(output, developerLevel.id, waivers);
       const parts = [
@@ -179,7 +193,7 @@ export function finalFixProofCheck(
               }),
             ]
           : []),
-        ...(policy.sources.includes('obligation')
+        ...(finalFix && policy.sources.includes('obligation')
           ? [
               recordedChecksCompletion({
                 ...subject,
@@ -202,17 +216,18 @@ export function finalFixProofCheck(
       });
       if (assessment.eligible) return null;
       const handoff = { kind: 'handoff_incomplete' as const, assessment };
+      const work = finalFix ? 'fix' : 'delivery';
       if (repairableHere(assessment))
         return {
           checkId: id,
           assessment,
-          message: `This fix leaves what a requirement names unproved: ${completionHandoffReason(handoff)}. Put it right only within the permitted files, then call \`${ctx.submitTool}\` again.`,
+          message: `This ${work} leaves what a requirement names unproved: ${completionHandoffReason(handoff)}. Write each named spec, and each named test under exactly the title the design names in a spec it names, only within the permitted files, then call \`${ctx.submitTool}\` again.`,
         };
       return {
         checkId: id,
         assessment,
         handoff,
-        message: `The accepted fix retains an unresolved completion condition: ${completionHandoffReason(handoff)}. Use its owning correction.`,
+        message: `The accepted ${work} retains an unresolved completion condition: ${completionHandoffReason(handoff)}. Use its owning correction.`,
       };
     },
   };

@@ -171,7 +171,7 @@ describe('isPastStep', () => {
     expect(past(developer, started(2, 'developer', PHASE))).toBe(false);
     expect(past(developer, started(2, 'code_review_l1', PHASE))).toBe(true);
     expect(past(developer, started(2, 'developer', 'phase-row-3'))).toBe(true);
-    expect(past(developer, started(2, 'cr_reviewer'))).toBe(true);
+    expect(past(developer, started(2, 'local_verification'))).toBe(true);
     expect(past(developer, started(2, 'design_triage'))).toBe(false);
     expect(past(developer, row('cr.phase.completed', 2, {}, { entityId: PHASE }))).toBe(true);
     expect(past(developer, row('cr.phase.completed', 2, {}, { entityId: 'phase-row-3' }))).toBe(

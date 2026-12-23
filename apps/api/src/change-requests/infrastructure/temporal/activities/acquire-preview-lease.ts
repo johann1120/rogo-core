@@ -57,7 +57,7 @@ export function makeAcquirePreviewLeaseFn(
       if (!cr) throw new ChangeRequestNotFoundError(input.changeRequestId);
       const worktreePath = await ports.git.resolveWorktreePath(cr.repositoryId, cr.id);
       const file = await readDeployFileAt(worktreePath);
-      if (file.kind !== 'ok') {
+      if (file.kind !== 'ok' || file.settings.command === undefined) {
         // An earlier try waited and the file has since gone (or broken): that
         // wait is over. A held lease stays — its preview may still exist.
         if (await releaseWaitingLease(ports.previewLeases, cr.id)) {

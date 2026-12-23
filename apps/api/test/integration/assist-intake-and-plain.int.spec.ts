@@ -7,11 +7,22 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
+import {
+  askConversationOwner,
+  getAttachments,
+} from '../../src/work-tracking/core/ports/Attachments.port.js';
+import {
+  buildTestApp,
+  resetAllPorts,
+  siteFolderFiles,
+  TEST_IDS,
+  type TestHarness,
+} from './_setup.js';
 
 const { clientId, customerId, projectId } = TEST_IDS;
 const HOSTED_AGENT = '00000000-0000-4000-8000-000000000030';
 const ADA = { 'x-test-user': 'ada@example.com' };
+const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 describe('Ask about this intake, and plain Ask', () => {
   let h: TestHarness;
@@ -127,5 +138,49 @@ describe('Ask about this intake, and plain Ask', () => {
     });
     expect(plain.body.data.id).not.toBe(about.body.data.id);
     expect(plain.body.data.sessionKey).not.toBe(about.body.data.sessionKey);
+  });
+
+  it('plain Ask takes a pasted screenshot: linked to the Ask, copied into its folder, named in the turn, unlinked when it ends', async () => {
+    const plain = await request(h.app).post('/api/assist').set(ADA).send({ kind: 'ask' });
+    expect(plain.status, JSON.stringify(plain.body)).toBe(201);
+    const { id, sessionKey } = plain.body.data as { id: string; sessionKey: string };
+    await h.intake.launcher.settled();
+    const uploaded = await request(h.app)
+      .post('/api/attachments')
+      .query({ customerId, filename: 'screen.png', contentType: 'image/png' })
+      .set(ADA)
+      .set('content-type', 'application/octet-stream')
+      .send(PNG);
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(201);
+    const fileId = (uploaded.body as { data: { id: string } }).data.id;
+
+    const told = await request(h.app)
+      .post(`/api/conversations/${id}/messages`)
+      .set(ADA)
+      .send({ text: 'What is wrong on this screen?', attachmentIds: [fileId] });
+    expect(told.status, JSON.stringify(told.body)).toBe(202);
+    await h.intake.launcher.settled();
+
+    const name = `${fileId.slice(0, 8)}-screen.png`;
+    expect(siteFolderFiles).toEqual([{ conversationId: id, name, content: PNG }]);
+    const owner = askConversationOwner(id);
+    expect((await getAttachments().ofOwner(owner)).map((file) => file.id)).toEqual([fileId]);
+    const { sessions } = h.intake;
+    const given = [
+      ...sessions.sent.filter((m) => m.key === sessionKey).map((m) => m.text),
+      sessions.lastOpen(sessionKey).params.initialPrompt,
+    ].find((text) => text.includes('What is wrong on this screen?'));
+    expect(given).toContain('<files>');
+    expect(given).toContain(`- ${name} (screen.png)`);
+
+    const read = await request(h.app)
+      .get(`/api/attachments/${fileId}`)
+      .query({ customerId })
+      .set(ADA);
+    expect(read.status).toBe(200);
+
+    const closed = await request(h.app).post(`/api/conversations/${id}/close`).set(ADA);
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect(await getAttachments().ofOwner(owner)).toEqual([]);
   });
 });

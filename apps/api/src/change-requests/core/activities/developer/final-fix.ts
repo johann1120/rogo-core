@@ -36,9 +36,9 @@ export function toldFinalFix(parameters: unknown): boolean {
 export function renderFinalFixBrief(finalFix: boolean): string | null {
   if (!finalFix) return null;
   return [
-    '## The final review’s fix',
+    '## The merge gate’s fix',
     '',
-    'This run is the final review’s fix, at change-request scope: the phases are done, and the final review sent back the failed entries listed under your previous work.',
+    'This run is the merge gate’s fix, at change-request scope: the phases are done, and the merge gate sent back the failed entries listed under your previous work.',
     '',
     '- Fix only the failed entries, within their files. Anything else stays as it is.',
     '- There are no plan steps to report: do not call `report_step`, and leave `steps` out of your submit.',

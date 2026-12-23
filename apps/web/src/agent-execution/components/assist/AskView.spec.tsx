@@ -7,8 +7,8 @@
 // person's next Ask on the start and follows it; in a window it is named by its conversation, sits
 // at its own address, and says which conversation it holds on the start's channel.
 
-import type { ConversationViewWire } from '@rogo/api-schemas';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import type { AttachmentWire, ConversationViewWire } from '@rogo/api-schemas';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,14 +21,19 @@ import { BrowserApiProvider } from '@/shared/lib/browserApi';
 
 import { AskView } from './AskView';
 
-const CR_ASSIST_EMPTY = 'Ask what is going on — the run keeps going; every act asks you first.';
+const CR_ASSIST_EMPTY =
+  'Ask checks this CR when the conversation starts. Type /cr why to check again.';
 
 const CR = '00000000-0000-4000-8000-0000000000c1';
 const FIRST = '00000000-0000-4000-8000-0000000000c9';
 const NEXT = '00000000-0000-4000-8000-0000000000ca';
 
 // The conversation each id follows: quiet, open unless the test says closed.
-const followed = vi.hoisted(() => ({ ids: [] as string[], closed: new Set<string>() }));
+const followed = vi.hoisted(() => ({
+  ids: [] as string[],
+  closed: new Set<string>(),
+  sent: [] as { text: string; opts: unknown }[],
+}));
 vi.mock('@/agent-execution/components/conversation/useConversation', () => ({
   useConversation: ({ id }: { id: string }) => {
     followed.ids.push(id);
@@ -56,7 +61,10 @@ function quiet(id: string, state: 'open' | 'closed'): ConversationApi {
     liveState: liveStateOf(projection, 'idle', true),
     failed: new Map(),
     error: null,
-    send: vi.fn(() => Promise.resolve(true)),
+    send: vi.fn((text: string, opts?: unknown) => {
+      followed.sent.push({ text, opts });
+      return Promise.resolve(true);
+    }),
     answer: vi.fn(() => Promise.resolve(true)),
     retry: vi.fn(() => Promise.resolve(true)),
   };
@@ -76,8 +84,21 @@ const wire = (id: string, ref: unknown): ConversationViewWire => ({
 
 const NUMBERED = { kind: 'cr', subjectId: CR, title: 'Ask about CR-7' };
 
+const CUSTOMER = '00000000-0000-4000-8000-000000000002';
+const SCREENSHOT: AttachmentWire = {
+  id: '00000000-0000-4000-8000-0000000000d1',
+  customerId: CUSTOMER,
+  filename: 'screen.png',
+  contentType: 'image/png',
+  bytes: 9,
+  createdAt: '2026-12-22T10:00:00.000Z',
+};
+
 function api(ref: unknown = NUMBERED) {
   const fetch = vi.fn((url: string, _init?: RequestInit) => {
+    if (url.includes('/api/attachments')) {
+      return Promise.resolve(Response.json({ data: SCREENSHOT }, { status: 201 }));
+    }
     if (url.endsWith('/api/assist')) {
       return Promise.resolve(Response.json({ data: wire(NEXT, ref) }, { status: 201 }));
     }
@@ -102,6 +123,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   followed.ids = [];
   followed.closed.clear();
+  followed.sent = [];
 });
 
 describe('AskView (the cr start)', () => {
@@ -116,11 +138,17 @@ describe('AskView (the cr start)', () => {
     expect(await screen.findByText('Ask about this CR')).toBeTruthy();
   });
 
-  it('its empty thread says asking leaves the run alone', async () => {
+  it('explains the automatic diagnosis and how to refresh it', async () => {
     api();
     renderView('dialog');
     expect(await screen.findByText(CR_ASSIST_EMPTY)).toBeTruthy();
-    expect(CR_ASSIST_EMPTY).toContain('the run keeps going');
+    expect(CR_ASSIST_EMPTY).toContain('/cr why');
+  });
+
+  it('shows how to diagnose a numbered CR without a selection', async () => {
+    api({ kind: 'ask' });
+    renderView('dock');
+    expect(await screen.findByText(/Type \/cr why 7/)).toBeTruthy();
   });
 
   it('End closes it, the composer says so, and Start a new one follows the next', async () => {
@@ -149,6 +177,36 @@ describe('AskView (the cr start)', () => {
     });
     expect(screen.getByTestId('composer')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'End the conversation' })).toBeTruthy();
+  });
+
+  it('a pasted screenshot is stored under the Ask’s customer and goes with the next message', async () => {
+    const user = userEvent.setup();
+    const fetch = api();
+    renderView('dock');
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLButtonElement>('composer-attach').disabled).toBe(false);
+    });
+    const box = screen.getByTestId<HTMLTextAreaElement>('composer-input');
+    const image = new File(['png-bytes'], 'screen.png', { type: 'image/png' });
+    const transfer = { files: [image], types: ['Files'], getData: () => '' };
+    expect(fireEvent.paste(box, { clipboardData: transfer })).toBe(false);
+    const tray = await screen.findByRole('list', { name: 'Attachments' });
+    expect(tray.textContent).toContain('screen.png');
+    const upload = fetch.mock.calls.find(([url]) => url.includes('/api/attachments'));
+    expect(new URL(String(upload?.[0])).searchParams.get('customerId')).toBe(CUSTOMER);
+
+    await user.type(box, 'what is wrong here?{Enter}');
+    await waitFor(() => {
+      expect(followed.sent).toEqual([
+        {
+          text: 'what is wrong here?',
+          opts: { attachmentIds: [SCREENSHOT.id], priority: 'now' },
+        },
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
+    });
   });
 
   it('an assistant already closed offers Start a new one', async () => {

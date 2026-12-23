@@ -231,9 +231,9 @@ It never stops on the first red: the summary names every red stage with its firs
 | Only when the operator asks | `pnpm check:all` | + coverage, cold lint, test:real, test:sim |
 
 `pnpm check` is the gate that finds an issue before new work goes to a change request: it is what
-a CR runs on this repo — its base check and its developer's completion check run this same `pnpm
-check` (Rogo runs a repository's own `check` script), and `local_verification` runs browser-smoke
-(e2e:smoke). Never run it, or anything bigger than
+a CR runs on this repo at its merge gate — `local_verification` there runs this same `pnpm check`
+(Rogo runs a repository's own `check` script) and browser-smoke (e2e:smoke); a phase's checks and
+the developer's completion check run `pnpm check:quick`. Never run it, or anything bigger than
 `check:quick`, before the end of the plan. Report which gate ran.
 
 **Run `pnpm check:all` ONLY when the operator asks for it.** It adds the real-process specs and the

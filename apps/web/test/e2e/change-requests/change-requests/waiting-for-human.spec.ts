@@ -11,10 +11,12 @@ import { waitForCrStatus, waitForOpenTicket } from '../../_helpers/waitFor';
 // Git-derived done-ness delivers a human verdict by committing a file into the
 // CR's worktree, so a ticket row inserted by hand (no worktree, no step folder)
 // can no longer be resolved. Instead this drives the real pipeline: a demo
-// repo, `cr_reviewer` assigned to the seeded `human` agent at repository
-// scope, and the all-Null pipeline runs the CR up to the final review gate,
-// where it parks on the human ticket. Approve then resolves through the real
-// endpoint and the CR runs on to `completed`.
+// repo, `integration_review` assigned to the seeded `human` agent at
+// repository scope, and the all-Null pipeline runs the CR up to the
+// integration review, where it parks on the human ticket. The integration
+// review is where a person decides on a change request, on every environment.
+// Integrate then resolves through the real endpoint and the CR runs on to
+// `completed`.
 
 interface Agent {
   id: string;
@@ -47,7 +49,7 @@ test.describe('/change-requests/:id — Waiting-for-human panel', () => {
 
   test.beforeAll(async () => {
     repo = await setupDemoRepo('wfh');
-    await assignToHuman(repo.id, 'cr_reviewer', await humanAgentId());
+    await assignToHuman(repo.id, 'integration_review', await humanAgentId());
     // Made with its intake result (`/dev/change-requests`): from stage 2's
     // chunk 4c that is the only CR that starts.
     const created = await apiPost<{ data: { id: string } }>('/api/dev/change-requests', {
@@ -57,7 +59,7 @@ test.describe('/change-requests/:id — Waiting-for-human panel', () => {
     });
     crId = created.data.id;
     await apiPost(`/api/change-requests/${crId}/start`, {});
-    ticketId = (await waitForOpenTicket(crId, 'cr_reviewer', { timeoutMs: 150_000 })).id;
+    ticketId = (await waitForOpenTicket(crId, 'integration_review', { timeoutMs: 150_000 })).id;
   });
 
   test.afterAll(async () => {
@@ -68,16 +70,18 @@ test.describe('/change-requests/:id — Waiting-for-human panel', () => {
   test('renders the parked step with the actions it owes a human reviewer', async ({ page }) => {
     await page.goto(`/change-requests/${crId}`);
     // The parked step is pre-selected; its card carries the ticket's actions.
-    await expect(page.getByRole('complementary', { name: 'Detail' })).toContainText('CR Reviewer');
+    await expect(page.getByRole('complementary', { name: 'Detail' })).toContainText(
+      'Integration Review',
+    );
     // The card opens on its Summary tab, and the ticket's ask and actions are there.
     const card = page.getByTestId('step-card');
     await expect(card.getByTestId('step-tab-summary')).toHaveAttribute('aria-current', 'true');
     const panel = card.getByTestId('step-summary').getByTestId('waiting-for-you');
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Waiting for you');
-    // Human reviewer → Approve / Reject buttons (no session, no editor path).
-    await expect(panel.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Reject', exact: true })).toBeVisible();
+    // The integration review's person → Integrate / Decline buttons (no session, no editor path).
+    await expect(panel.getByRole('button', { name: 'Integrate', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Decline', exact: true })).toBeVisible();
   });
 
   test('an awaiting-human park reads as "waiting for you", not a worktree blocker', async ({
@@ -132,11 +136,11 @@ test.describe('/change-requests/:id — Waiting-for-human panel', () => {
     expect((bounds?.y ?? 900) + (bounds?.height ?? 900)).toBeLessThanOrEqual(901);
   });
 
-  test('clicking Approve resolves the ticket through the real resolve endpoint', async ({
+  test('clicking Integrate resolves the ticket through the real resolve endpoint', async ({
     page,
   }) => {
     await page.goto(`/change-requests/${crId}`);
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await page.getByRole('button', { name: 'Integrate', exact: true }).click();
     // The verdict file is committed into the step folder and the ticket is
     // resolved before the workflow is signalled…
     await expect
@@ -148,7 +152,7 @@ test.describe('/change-requests/:id — Waiting-for-human panel', () => {
         { timeout: 20_000 },
       )
       .toBe('resolved');
-    // …and the signal wakes the gate: the closer runs and the CR completes.
+    // …and the signal wakes the step: the closer runs and the CR completes.
     await waitForCrStatus(crId, 'completed', { timeoutMs: 120_000 });
   });
 });

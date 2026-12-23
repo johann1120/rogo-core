@@ -30,12 +30,12 @@ flowchart TD
         CI --> COM[Phase Committer] --> PC[Phase Closer]
     end
 
-    subgraph FINAL [Final Review]
+    subgraph FINAL [Final checks]
         direction TB
-        CRV{{CR Reviewer — human merge gate}}
+        CRV[Final check — the repository's checks on the whole change]
         PD[Preview Deploy]
         IR{{Integration Review — try it, integrate?}}
-        CRV -- approve --> PD --> IR
+        CRV -- pass --> PD --> IR
     end
 
     WT --> NA
@@ -43,7 +43,7 @@ flowchart TD
     PR -- approve --> PP
     PC -- next phase --> PP
     PC -- all phases done --> CRV
-    CRV -- reject --> BLOCK([Blocked — human notified])
+    CRV -- out of attempts --> BLOCK([Blocked — human notified])
     IR -- approve --> CC[CR Closer: merge, open PR, cleanup]
     IR -- reject --> DECLINE[CR Closer: push branch, no merge/PR]
     CC --> DONE([CR closed])

@@ -54,21 +54,20 @@ describe('validatorProducersAt(3)', () => {
       plan_review_l3: 'release_planner',
       code_review_l3: 'developer',
       local_verification: 'developer',
-      // final-review-sends-fixes-to-developer 3.1: the final review's fixes are the developer's.
-      cr_reviewer: 'developer',
     });
   });
 
-  it("sets the merge gate's cr_reviewer apart from the developer, who fixes what it rejects", () => {
+  it('leaves out the retired validators: no gate runs the design lenses or the final reviewer', () => {
     for (const level of [1, 2, 3] as const) {
-      expect(validatorProducersAt(level).get('cr_reviewer')).toBe('developer');
-    }
-  });
-
-  it('leaves out the retired design lenses: no gate runs them at L3', () => {
-    const map = validatorProducersAt(3);
-    for (const type of ['design_review_security', 'design_review_ops', 'design_review_cost']) {
-      expect(map.has(type), type).toBe(false);
+      const map = validatorProducersAt(level);
+      for (const type of [
+        'design_review_security',
+        'design_review_ops',
+        'design_review_cost',
+        'cr_reviewer',
+      ]) {
+        expect(map.has(type), type).toBe(false);
+      }
     }
   });
 

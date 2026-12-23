@@ -8,6 +8,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { checksMergeableBase } from '../../../src/agent-execution/core/assignments/panel-run.js';
 import type { WorkflowEvent } from '../../../src/change-requests/core/domain/workflow.js';
 import { getActivityExecutor } from '../../../src/change-requests/core/ports/ActivityExecutor.port.js';
 import { getBaseConflicts } from '../../../src/change-requests/core/ports/BaseConflicts.port.js';
@@ -253,5 +254,39 @@ describe('the merge check in the executor (merge-conflict-with-main)', () => {
     expect(creates).toHaveLength(1);
     expect(updates.filter((u) => u.status === 'failed')).toEqual([]);
     expect(await getBaseConflicts().current(id)).toBeNull();
+  });
+
+  it('2.2 the checks at change-request scope on a conflicting target are refused before they run', async () => {
+    const { id, head } = await seedCr();
+    const tip = conflictingBase(head);
+    const { prisma, creates, updates } = stubPrisma();
+    const executor = executorOver(new FakeEventPublisher(harness.store), prisma);
+
+    await expect(
+      executor.execute({
+        correlationId: `corr_${fakeUuid()}`,
+        activityType: 'local_verification',
+        changeRequestId: id,
+      }),
+    ).rejects.toThrow(REFUSAL);
+
+    expect(updates.map((u) => [u.status, u.errorMessage])).toEqual([['failed', REFUSAL]]);
+    expect(await getBaseConflicts().current(id)).toMatchObject({
+      source: 'check',
+      activityType: 'local_verification',
+      targetSha: tip,
+      oursSha: head,
+      recordIds: creates,
+    });
+  });
+
+  it('2.2 the checks ask for the merge check outside a phase and never inside one', () => {
+    const run = { correlationId: 'corr', changeRequestId: 'cr' };
+    expect(checksMergeableBase({ ...run, activityType: 'local_verification' })).toBe(true);
+    expect(
+      checksMergeableBase({ ...run, activityType: 'local_verification', phaseId: 'phase-1' }),
+    ).toBe(false);
+    expect(checksMergeableBase({ ...run, activityType: 'cr_reviewer' })).toBe(true);
+    expect(checksMergeableBase({ ...run, activityType: 'developer' })).toBe(false);
   });
 });

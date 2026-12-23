@@ -223,8 +223,8 @@ describe('attentionWords — stuck says why, and what clears it', () => {
       CONTEXT,
     );
     expect(words?.verb).toBe('Design review did not pass');
-    expect(words?.why).toBe('It ran out of its 3 review cycles: one must-fix still open');
-    expect(words?.clears).toContain('Overriding the review');
+    expect(words?.why).toBe('It ran out of its 3 rounds: one must-fix still open');
+    expect(words?.clears).toContain('Overriding the gate');
   });
 
   it('gate_parked on a person’s call (CR-21): not converging; revising again clears it too', () => {
@@ -248,7 +248,7 @@ describe('attentionWords — stuck says why, and what clears it', () => {
     );
     expect(words?.verb).toBe('Final review is not converging');
     expect(words?.why).toBe(
-      'Its reviews keep sending the same work back: the same must-fix three rounds running',
+      'The same work keeps being sent back: the same must-fix three rounds running',
     );
     expect(words?.clears).toContain('Revising again');
   });

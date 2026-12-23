@@ -470,6 +470,13 @@ export interface CapturedToolCall {
   // the command (`shellObservationOf`). Read by the turn audit only: redaction rebuilds the call
   // without it, so it is never persisted.
   shell?: ShellObservation;
+  // The script this call is, or ran inside: a tool that evaluates text the model wrote (Codex's
+  // `exec`), as its launch profile reads it (`scriptCall`), or as the harness's own record holds
+  // it. Absent on every other call. Read by the turn audit only, like `shell`: never persisted.
+  script?: string;
+  // The run's permission policy denied this call: it ran nothing. Stamped by the harness adapter
+  // that answered the ask; read by the turn audit only, like `shell`: never persisted.
+  denied?: true;
 }
 
 // One shell call as its harness reported it (`core/domain/shell-calls.ts`). `command` is the line
@@ -486,6 +493,9 @@ export interface ShellObservation {
 export interface CapturedTurn {
   // 1-based assistant-turn ordinal within the run.
   index: number;
+  // A turn of a look-only run (`RunParams.lookOnly`): one launched to read and never to run
+  // anything. Read by the turn audit only, which flags an execution on it: never persisted.
+  lookOnly?: true;
   // Assistant message text. Content-gated by G7 (CAPTURE_AGENT_CONTENT): when
   // capture is metadata-only this is omitted and only `textBytes` is kept.
   text?: string;

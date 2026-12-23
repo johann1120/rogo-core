@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { crWhyResultSchema } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -115,6 +116,26 @@ describe('reads through a conversation', () => {
       { kind: 'person', name: 'person 1' },
     ]);
     expect(JSON.stringify(explained)).not.toMatch(/ada-1234|engineer-1/);
+  });
+
+  it('reads diagnosis evidence for the selected CR under the caller’s grants', async () => {
+    const cr = await seedChangeRequest(h, { title: 'Diagnosis', status: 'design' });
+    const session = await sessionFor(ENGINEER, conversationOf(customerId));
+    const result = await session.invokeTool('mcp__rogo-cr__cr_why', { changeRequestId: cr.id });
+    expect(result.outcome).toBe('result');
+    if (result.outcome !== 'result') return;
+    expect(crWhyResultSchema.parse(result.value)).toMatchObject({
+      changeRequestId: cr.id,
+      title: 'Diagnosis',
+      problem: null,
+      checks: expect.stringContaining('No local verification'),
+      documents: [],
+    });
+    const other = await sessionFor(VIEWER_ELSEWHERE, conversationOf(OTHER_CUSTOMER));
+    expect(await other.invokeTool('mcp__rogo-cr__cr_why', { changeRequestId: cr.id })).toEqual({
+      outcome: 'error',
+      message: 'Not found.',
+    });
   });
 
   it('explain_cr as a Viewer of another customer: Not found, in their conversation or one of none', async () => {

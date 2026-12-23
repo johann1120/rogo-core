@@ -32,6 +32,7 @@ import { tail } from '@rogo/api-schemas/primitives';
 import { getLogger } from '../../../logger.js';
 import { failureEvidence } from '../../../shared/core/domain/failure-evidence.js';
 import type {
+  AfterMergeResult,
   IPreviewDeployer,
   PreviewDeployOptions,
   PreviewDeployResult,
@@ -190,7 +191,18 @@ export class ChildProcessPreviewDeployer implements IPreviewDeployer {
     return { previewUrl: lastPreviewUrl(stdout), command, exitCode, outputTail };
   }
 
-  async stop(worktreePath: string, opts: PreviewDeployOptions): Promise<PreviewStopResult> {
+  stop(worktreePath: string, opts: PreviewDeployOptions): Promise<PreviewStopResult> {
+    return this.runForFacts(worktreePath, opts);
+  }
+
+  afterMerge(worktreePath: string, opts: PreviewDeployOptions): Promise<AfterMergeResult> {
+    return this.runForFacts(worktreePath, opts);
+  }
+
+  private async runForFacts(
+    worktreePath: string,
+    opts: PreviewDeployOptions,
+  ): Promise<{ command: string; exitCode: number; outputTail: string }> {
     const env = await this.envFor(worktreePath, opts);
     const { command, exitCode, outputTail } = await run(worktreePath, opts, env);
     return { command, exitCode, outputTail };

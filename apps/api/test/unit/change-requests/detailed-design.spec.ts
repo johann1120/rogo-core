@@ -85,6 +85,7 @@ function minimalDetail(): Record<string, unknown> {
         shape: 'example',
         strategy: 'A test asserts the wording.',
         specs: ['src/summary.spec.ts'],
+        cases: ['words the summary as asked'],
       },
     ],
   };
@@ -323,6 +324,12 @@ const EXISTING_FILE: DetailFile = {
   citations: [{ path: 'src/index.js', justification: 'The entry point callers use.' }],
 };
 
+function revising(basePayload: Detail) {
+  return gateContext({
+    revise: { baseRecordId: 'dd-1', baseDigest: 'digest', basePayload, failedList: [] },
+  });
+}
+
 describe('detailed_design@1, the gate', () => {
   it('passes the canned payloads at both depths', () => {
     expect(codes(canned('full'))).toEqual([]);
@@ -542,6 +549,55 @@ describe('detailed_design@1, the gate', () => {
         ],
       }),
     ).toEqual([]);
+  });
+
+  describe('the test list', () => {
+    type Entry = Detail['verification'][number];
+    const listed = (): Detail => {
+      const payload = canned();
+      return {
+        ...payload,
+        verification: payload.verification.map((entry) => ({
+          ...entry,
+          cases: [`shows ${entry.requirementId} holds`],
+        })),
+      };
+    };
+    const withFirst = (change: (entry: Entry) => Record<string, unknown>): Detail => {
+      const payload = listed();
+      const [first, ...rest] = payload.verification;
+      if (first === undefined) throw new Error('the canned detail names no verification');
+      return { ...payload, verification: [{ ...first, ...change(first) }, ...rest] };
+    };
+
+    const withoutCases = (payload: Detail): Detail => ({
+      ...payload,
+      verification: payload.verification.map(({ cases: _cases, ...entry }) => entry),
+    });
+
+    it('passes a test entry that names its spec and its case', () => {
+      expect(codes(listed())).toEqual([]);
+    });
+
+    it('refuses a test entry with no spec, with no case, or with a spec outside `files`', () => {
+      expect(codes(withFirst(() => ({ specs: [] })))).toEqual(['test_entry_without_spec']);
+      expect(codes(withFirst(() => ({ cases: [] })))).toEqual(['test_entry_without_case']);
+      expect(codes(withFirst(() => ({ specs: ['src/elsewhere.spec.ts'] })))).toEqual([
+        'test_spec_not_in_files',
+      ]);
+    });
+
+    it('does not hold a revise of a detail delivered before the list named cases', () => {
+      const before = withoutCases(listed());
+      expect(codes(before, revising(before))).toEqual([]);
+      expect(codes(before, revising(listed()))).toEqual(['test_entry_without_case']);
+      expect(codes(before)).toEqual(['test_entry_without_case']);
+    });
+
+    it('leaves an analysis, inspection or demonstration entry untouched', () => {
+      for (const method of ['analysis', 'inspection', 'demonstration'] as const)
+        expect(codes(withFirst(() => ({ method, specs: [], cases: [] })))).toEqual([]);
+    });
   });
 });
 

@@ -352,7 +352,7 @@ export function functionalAreaTools(input: ContractToolsInput): SessionToolDefin
     {
       name: SETTLE_FUNCTIONAL_AREA,
       description:
-        "Settle an existing entry of the change request's functional area list that no changed code file lands in — what the final review's functional_area_listed_unused names: keep it with unusedReason (why it is listed anyway), or take it off with dropReason. Give exactly one. Editing areas.md, detailed-design.md or _rogo/functional-area-list.yaml does not settle it. A new or amended entry is the design's: set needsDesignChange instead.",
+        "Settle an existing entry of the change request's functional area list that no changed code file lands in — what the finding functional_area_listed_unused names: keep it with unusedReason (why it is listed anyway), or take it off with dropReason. Give exactly one. Editing areas.md, detailed-design.md or _rogo/functional-area-list.yaml does not settle it. A new or amended entry is the design's: set needsDesignChange instead.",
       inputSchema: settleFunctionalAreaInputSchema.shape,
       handler: async (raw) => {
         const { functionalAreaId, unusedReason, dropReason } =

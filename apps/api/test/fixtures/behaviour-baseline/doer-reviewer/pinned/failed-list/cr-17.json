@@ -98,7 +98,9 @@
           "toHold": null
         }
       ],
-      "ids": ["person:plan_review_l3:1"],
+      "ids": [
+        "person:plan_review_l3:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l3): sent back without comments"
     }
   },
@@ -164,64 +166,88 @@
           "reviewer": "local_verification"
         }
       ],
-      "ids": ["verifier:local_verification:1"],
+      "ids": [
+        "verifier:local_verification:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. local_verification failed:\n\n```\n$ pnpm run test (exit 1)\n…[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n\n\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m default \u001b[49m\u001b[39m test/unit/run-insights/run-audit-service.spec.ts\u001b[2m > \u001b[22mthe sweeper re-announces settled audits\u001b[2m > \u001b[22ma crash after publishing but before the position is saved only repeats the same event ids\n\u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ …(2) ] to deeply equal [ …(2) ]\u001b[39m\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[2m  [\u001b[22m\n\u001b[32m-   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m    \"run-audit:48c3762a-4217-4f37-be44-fb490d4fb8a6\",\u001b[22m\n\u001b[31m+   \"run-audit:e6eedaff-7398-4760-8056-bdb4c064782a\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n\n\u001b[36m \u001b[2m❯\u001b[22m test/unit/run-insights/run-audit-service.spec.ts:\u001b[2m605:25\u001b[22m\u001b[39m\n    \u001b[90m603|\u001b[39m     store\u001b[33m.\u001b[39msetAnnouncedThrough \u001b[33m=\u001b[39m save\u001b[33m;\u001b[39m\n    \u001b[90m604|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m \u001b[34msweeper\u001b[39m()\u001b[33m.\u001b[39m\u001b[34mtick\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoMatchObject\u001b[39m({ reannounced\u001b[33m:\u001b[39m \u001b[34m2\u001b[39m })\u001b[33m;\u001b[39m\n    \u001b[90m605|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[34mpublished\u001b[39m())\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(ids\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((id) \u001b[33m=>\u001b[39m \u001b[32m`run-audit:\u001b[39m\u001b[36m${\u001b[39mid\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m))\u001b[33m;\u001b[39m\n    \u001b[90m   |\u001b[39m                         \u001b[31m^\u001b[39m\n    \u001b[90m606|\u001b[39m   })\u001b[33m;\u001b[39m\n    \u001b[90m607|\u001b[39m\n\n\u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n\n[ELIFECYCLE] Test failed. See above for more details.\nError: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\n\n  × \"pnpm recursive run\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n  │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n  │ numbers-2-and-a-/apps/api\n\n[ELIFECYCLE] Test failed. See above for more details.\n\n\n$ bash scripts/verification-smoke.sh (exit 1)\n…fox/rogo/_repos/rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-numbers-2-and-a-/apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:92:64\n[e2e-1] \n[e2e-1]     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png\n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     Error Context: test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md\n[e2e-1] \n[e2e-1]     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────\n[e2e-1]     test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1]     Usage:\n[e2e-1] \n[e2e-1]         pnpm exec playwright show-trace test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip\n[e2e-1] \n[e2e-1]     ────────────────────────────────────────────────────────────────────────────────────────────────\n[e2e-1] \n[e2e-1]   1 failed\n[e2e-1]     [chromium] › test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts:87:7 › /change-requests/:id — the overview’s money, charged apart from estimated › marks every estimate ~, draws no usual tick, and styles no estimate against the usual charged \n[e2e-1]   119 did not run\n[e2e-1]   6 passed (47.5s)\n[e2e-1]   1 error was not a part of any test, see above for details\n[e2e-1] Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n[e2e-1] \n[e2e-1]   × \"pnpm recursive exec\" failed in /srv/rogo/source/shyfox/rogo/_repos/\n[e2e-1]   │ rogo-mvp-worktrees/cr-17-charged-vs-estimated-with-tokens-in-rollups-run-\n[e2e-1]   │ numbers-2-and-a-/apps/web\n[e2e-1] \n\n\nDeferred specs (the required script must run each one):\n- apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts: passed\n- apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts: passed\n- apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts: passed\n- apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts: FAILED\n\nBrowser execution evidence:\nReported executions for run \"0cd48ac8-b028-4644-866e-114a7ae5cb08\":\n- \"apps/web/test/e2e/change-requests/activities/spine.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts passed 1; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts\" [\"chromium\"]: 2 executed; 0 not run; 0 skipped; attempts passed 2; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts\" [\"chromium\"]: 1 executed; 0 not run; 0 skipped; attempts failed 1; unexpected 1, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/create.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts\" [\"chromium\"]: 0 executed; 10 not run; 10 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/home/landing.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/long-content.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/layout/page-height.spec.ts\" [\"chromium\"]: 0 executed; 15 not run; 15 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-rates.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/model-uses.spec.ts\" [\"chromium\"]: 0 executed; 4 not run; 4 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/models/admin/subscriptions.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/org/tree.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/customer-switch.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/organization/tenant/picker.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/admin/settings.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/chaos/legibility.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/deployment/instance.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/notifications/bell.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/platform/telemetry/render-error.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/assist-waiting.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-reads-code.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/assist-toolsets.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/attachments.spec.ts\" [\"chromium\"]: 0 executed; 2 not run; 2 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake-hosted.spec.ts\" [\"chromium\"]: 0 executed; 3 not run; 3 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/intake.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/person-proposals.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/proposals-dialog.spec.ts\" [\"chromium\"]: 0 executed; 9 not run; 9 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/target-chat.spec.ts\" [\"chromium\"]: 0 executed; 5 not run; 5 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- \"apps/web/test/e2e/work-tracking/work-items/work-items.spec.ts\" [\"chromium\"]: 0 executed; 1 not run; 1 skipped; attempts none; unexpected 0, flaky 0, expected failures 0\n- Report error: \"Testing stopped early after 1 maximum allowed failures.\"\n- Uncertainty: One report describes its reported executions; wrapper invocations that did not write this report remain unproven.\n```\n\n   Files named: test/unit/run-insights/run-audit-service.spec.ts, scripts/verification-smoke.sh, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/test-failed-1.png, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/error-context.md, test-results/change-requests-change-req-a3a74-e-against-the-usual-charged-chromium/trace.zip, test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts, apps/api/test/e2e/agent-execution/session-tracker.contract.e2e.spec.ts, apps/api/test/e2e/change-requests/snapshot-run-tree.prisma.e2e.spec.ts, apps/api/test/e2e/change-requests/run-baselines.e2e.spec.ts, apps/api/test/e2e/run-insights/run-audit-store.contract.e2e.spec.ts, apps/api/test/e2e/run-insights/run-sources-session-usage.prisma.e2e.spec.ts, apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts, apps/web/test/e2e/change-requests/activities/spine.spec.ts, apps/web/test/e2e/change-requests/change-requests/approval-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/control-bar.spec.ts, apps/web/test/e2e/change-requests/change-requests/cr-assist.spec.ts, apps/web/test/e2e/change-requests/change-requests/create.spec.ts, apps/web/test/e2e/change-requests/change-requests/design-panel.spec.ts, apps/web/test/e2e/change-requests/change-requests/dispute-cr-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/doer-checks.spec.ts, apps/web/test/e2e/change-requests/change-requests/failed-list.spec.ts, apps/web/test/e2e/change-requests/change-requests/gate-cycles.spec.ts, apps/web/test/e2e/change-requests/change-requests/intake-flow.spec.ts, apps/web/test/e2e/change-requests/change-requests/interactive-session.spec.ts, apps/web/test/e2e/change-requests/change-requests/panel-members.spec.ts, apps/web/test/e2e/change-requests/change-requests/panel-tabs.spec.ts, apps/web/test/e2e/change-requests/change-requests/person-ask.spec.ts, apps/web/test/e2e/change-requests/change-requests/problem-evidence.spec.ts, apps/web/test/e2e/change-requests/change-requests/restart-latest-base.spec.ts, apps/web/test/e2e/change-requests/change-requests/retrospectives.spec.ts, apps/web/test/e2e/change-requests/change-requests/run-thread.spec.ts, apps/web/test/e2e/change-requests/change-requests/stop-point-release.spec.ts, apps/web/test/e2e/change-requests/change-requests/verify-only-cr-page.spec.ts, apps/web/test/e2e/change-requests/change-requests/waiting-for-human.spec.ts, apps/web/test/e2e/change-requests/change-requests/workflow-graph.spec.ts, apps/web/test/e2e/dispatch/in-flight/dashboard.spec.ts, apps/web/test/e2e/home/landing.spec.ts, apps/web/test/e2e/layout/long-content.spec.ts, apps/web/test/e2e/layout/page-height.spec.ts, apps/web/test/e2e/models/admin/model-rates.spec.ts, apps/web/test/e2e/models/admin/model-uses.spec.ts, apps/web/test/e2e/models/admin/subscriptions.spec.ts, apps/web/test/e2e/organization/org/tree.spec.ts, apps/web/test/e2e/organization/tenant/customer-switch.spec.ts, apps/web/test/e2e/organization/tenant/picker.spec.ts, apps/web/test/e2e/platform/admin/settings.spec.ts, apps/web/test/e2e/platform/chaos/legibility.spec.ts, apps/web/test/e2e/platform/deployment/instance.spec.ts, apps/web/test/e2e/platform/notifications/bell.spec.ts, apps/web/test/e2e/platform/telemetry/render-error.spec.ts"
     },
     "reviseFailedList": null,
     "fixes": [
       {
         "part": "apps/api/test/unit/run-insights/run-audit-service.spec.ts",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "The crash-before-cursor-save case failed intermittently: both audits share one audited_at, so the keyset walk orders them by random uuid, not creation order; the assertion now compares sorted ids."
       },
       {
         "part": "apps/web/test/e2e/change-requests/change-requests/cr-cost-usual.spec.ts",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "The error context shows the page rendered the Steps view (stored view in local storage), so overview-money-bars was absent; the spec now clicks data-testid view-overview first."
       },
       {
         "part": "step S2",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S3",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S4",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S5",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S6",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S7",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Step status re-reported for this revise run; no work on it changed."
       },
       {
         "part": "step S8",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Its spec run-audit-service.spec.ts carried the order-dependent assertion that failed verification."
       },
       {
         "part": "step S14",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "Its browser spec cr-cost-usual.spec.ts failed verification and now selects the Overview view."
       },
       {
         "part": "step S16",
-        "entries": ["verifier:local_verification:1"],
+        "entries": [
+          "verifier:local_verification:1"
+        ],
         "reason": "The note records what this revise reran."
       }
     ]
@@ -402,7 +428,9 @@
     "fixes": [
       {
         "part": "apps/api/src/run-insights/infrastructure/data/prisma/run-audit/PrismaRunAuditStore.ts",
-        "entries": ["reviewer:developer:check.side-effects#4"],
+        "entries": [
+          "reviewer:developer:check.side-effects#4"
+        ],
         "reason": "The read-compare-write was two separate statements, so a stale pass could overwrite a newer cursor; it is now one locked transaction through the cursor port's tx-bound read/write, keeping the legacy sync."
       },
       {
@@ -424,17 +452,23 @@
       },
       {
         "part": "step S16",
-        "entries": ["reviewer:developer:std.solid-in-run-services#3"],
+        "entries": [
+          "reviewer:developer:std.solid-in-run-services#3"
+        ],
         "reason": "Its note now records what this revise actually ran: the fake contract, tsc, eslint, biome and depcruise."
       },
       {
         "part": "step S8",
-        "entries": ["reviewer:developer:check.side-effects#4"],
+        "entries": [
+          "reviewer:developer:check.side-effects#4"
+        ],
         "reason": "Status is still done; the step was re-reported as this revise requires, and its earlier note was not carried word for word. The cursor safeguard it relies on is the fix here."
       },
       {
         "part": "step S14",
-        "entries": ["reviewer:developer:std.solid-in-run-services#3"],
+        "entries": [
+          "reviewer:developer:std.solid-in-run-services#3"
+        ],
         "reason": "Status is still done; the step was re-reported as this revise requires, and its earlier note was not carried word for word. Nothing in its files changed."
       }
     ]
@@ -456,7 +490,9 @@
           "toHold": null
         }
       ],
-      "ids": ["person:code_review_l3:1"],
+      "ids": [
+        "person:code_review_l3:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (code_review_l3): Approved — 0 finding(s), none blocking.\nApprove: the cursor comparison and write now share a transaction-scoped lock, and the shared contract covers overlapping writers."
     }
   },
@@ -681,7 +717,9 @@
           "toHold": null
         }
       ],
-      "ids": ["person:cr_reviewer:1"],
+      "ids": [
+        "person:cr_reviewer:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (cr_reviewer): Approved for merge — 0 issue(s), none blocking.\nApproved: the audit@12 rollback fixes and run-record area mapping resolve the previous merge blockers.\nR1–R3 hold across session persistence, rollups, baselines, sealed-run numbers, run_costs and the shared formatter.\nFresh pnpm test, typecheck and lint runs pass."
     }
   }

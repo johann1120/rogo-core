@@ -10,7 +10,7 @@
           "executionEpoch": 0,
           "seq": 3,
           "correlationId": "00000000-0000-4000-8000-000000000075",
-          "definitionHash": "c269ae8ef422a741ff17529534a7460eaec50959dd3ec29ccece3b9ab0983182",
+          "definitionHash": "94af2cc362371bf052f749c44a7a72d94b9538ae96c17fa252ec100595ca9903",
           "lifecycle": {
             "kind": "active"
           },
@@ -436,14 +436,14 @@
             "activityType": null,
             "config": {
               "producerActivityType": "developer",
-              "validatorActivityTypes": ["local_verification", "cr_reviewer"],
+              "validatorActivityTypes": ["local_verification"],
               "maxCycles": 4,
               "approvalPolicy": "all",
               "onBlock": "notify_human",
               "onExhausted": "block",
               "cycleBudget": "final_review",
               "statusOnEntry": "final_review",
-              "label": "Final review (merge gate)",
+              "label": "Final check (merge gate)",
               "completionInput": {
                 "level": "developer",
                 "aggregate": true,
@@ -1227,13 +1227,6 @@
         },
         {
           "activityType": "cr_closer",
-          "agentId": "00000000-0000-4000-8000-000000000006",
-          "agentName": "Null Agent",
-          "scopeLevel": "global",
-          "panelMemberIds": []
-        },
-        {
-          "activityType": "cr_reviewer",
           "agentId": "00000000-0000-4000-8000-000000000006",
           "agentName": "Null Agent",
           "scopeLevel": "global",

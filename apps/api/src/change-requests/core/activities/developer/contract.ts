@@ -73,12 +73,12 @@ import { reviseVariantOf } from '../../structured-contract/revise-merge.js';
 import { pathExistsIn, snapshotWorktree } from '../../structured-contract/worktree-snapshot.js';
 import { acceptedPlanOf, type PlanPhases } from '../accepted-plan.js';
 import { specPath } from '../requirement-spec-links.js';
-import { type RequirementSpecFacts, requirementSpecFactsFor } from '../requirement-specs-facts.js';
 import {
-  finalFixProofCheck,
-  RepoChecksPassCheck,
-  scopeCompletionCheck,
-} from './completion-checks.js';
+  namedSpecDeclarations,
+  type RequirementSpecFacts,
+  requirementSpecFactsFor,
+} from '../requirement-specs-facts.js';
+import { namedProofCheck, RepoChecksPassCheck, scopeCompletionCheck } from './completion-checks.js';
 import { type CrAreaFacts, readCrAreaFacts } from './cr-area-facts.js';
 import { withDeferredSpecFacts } from './deferred-specs.js';
 import { FINAL_FIX_TOLD, isFinalFix, renderFinalFixBrief, toldFinalFix } from './final-fix.js';
@@ -340,7 +340,7 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   ioCompletionChecks: [new RepoChecksPassCheck()],
   completionChecks: [
     scopeCompletionCheck,
-    finalFixProofCheck((payload, gate) => outputOf(developerContract, payload, gate)),
+    namedProofCheck((payload, gate) => outputOf(developerContract, payload, gate)),
   ],
 };
 
@@ -482,12 +482,20 @@ function holdsToSpecs(ctx: DeveloperGateContext): boolean {
 }
 
 // The gate context with the tree as delivered (`deliveredPathExists`), snapshot now — one walk —
-// where the requirement-spec check reads it; the context as it was elsewhere. A snapshot that cannot
+// and what its named specs declare, where the requirement-spec check reads it; the context as it was elsewhere. A snapshot that cannot
 // be taken is null: the check records the specs `not_checked`.
 async function withDeliveredTree(ctx: DeveloperGateContext): Promise<DeveloperGateContext> {
   if (!holdsToSpecs(ctx) || ctx.worktreePath === undefined) return ctx;
   const deliveredListing = await snapshotWorktree(ctx.worktreePath);
-  return { ...ctx, deliveredListing, deliveredPathExists: pathExistsIn(deliveredListing) };
+  return {
+    ...ctx,
+    deliveredListing,
+    deliveredPathExists: pathExistsIn(deliveredListing),
+    deliveredTestDeclarations: await namedSpecDeclarations(
+      ctx.worktreePath,
+      ctx.requirementSpecs?.delivery ?? null,
+    ),
+  };
 }
 
 async function withScopeCompletion(
@@ -674,7 +682,9 @@ async function settleListedUnused(ctx: DeveloperGateContext, run: NullPrepareRun
 // review holds the plan's last phase to every spec the detailed design's `verification` — or, where
 // none ran, the plan steps' `verifies` — names, so a canned coder that wrote none would deliver work
 // its own canned review must refuse. It writes those its phase's plan files name and, at the last
-// phase, every one still missing; never over a file the tree already has.
+// phase, every one still missing; never over a file the tree already has. A spec holds one test
+// per case any requirement names for it, under exactly that title — the developer's own submit
+// refuses a named case no spec declares.
 async function writeNamedSpecs(ctx: DeveloperGateContext, run: NullPrepareRun): Promise<void> {
   for (const spec of nullNamedSpecs(ctx)) {
     const target = path.resolve(run.worktreePath, spec);
@@ -683,7 +693,7 @@ async function writeNamedSpecs(ctx: DeveloperGateContext, run: NullPrepareRun): 
     await mkdir(path.dirname(target), { recursive: true });
     try {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- checked inside the worktree above
-      await writeFile(target, `${NULL_SPEC_LINE}\n`, { flag: 'wx' });
+      await writeFile(target, nullSpecSource(nullCasesOf(ctx, spec)), { flag: 'wx' });
     } catch (error) {
       if (!isRecord(error) || error['code'] !== 'EEXIST') throw error;
     }
@@ -692,6 +702,28 @@ async function writeNamedSpecs(ctx: DeveloperGateContext, run: NullPrepareRun): 
 
 const NULL_SPEC_LINE =
   "// The hermetic developer's spec for the requirements the design names it for.";
+
+// Every case some requirement names for `spec`, each once, in the links' order.
+function nullCasesOf(ctx: Partial<DeveloperGateContext>, spec: string): string[] {
+  const links = ctx.requirementSpecs?.delivery?.links ?? [];
+  return [
+    ...new Set(
+      links.filter((link) => link.specs.includes(spec)).flatMap((link) => link.cases ?? []),
+    ),
+  ];
+}
+
+/** The canned spec file: one test declaration per named case, by its title. */
+export function nullSpecSource(cases: readonly string[]): string {
+  if (cases.length === 0) return `${NULL_SPEC_LINE}\n`;
+  return [
+    NULL_SPEC_LINE,
+    "import { it } from 'node:test';",
+    '',
+    ...cases.map((title) => `it(${JSON.stringify(title)}, () => {});`),
+    '',
+  ].join('\n');
+}
 
 // The named specs the canned coder delivers this run, normalised as the check names them.
 function nullNamedSpecs(ctx: Partial<DeveloperGateContext>): string[] {

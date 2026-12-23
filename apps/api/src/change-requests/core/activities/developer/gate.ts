@@ -62,7 +62,10 @@ import { LEVEL_REGISTRY } from '../../levels/registry.js';
 import type { ReviewProtocolGateContext } from '../../review-protocol/adapter.js';
 import type { ReviseBase } from '../../review-protocol/revise-base.js';
 import type { ScopePreparationInput } from '../../scope/prepare-scope.js';
-import type { RequirementSpecsFinding } from '../../structured-contract/checks/requirement-specs.js';
+import type {
+  RequirementSpecsContext,
+  RequirementSpecsFinding,
+} from '../../structured-contract/checks/requirement-specs.js';
 import type { TraceFinding, TraceReference } from '../../structured-contract/checks/trace.js';
 import type { DraftStateView } from '../../structured-contract/contract.js';
 import {
@@ -158,6 +161,9 @@ export interface DeveloperGateContext {
   // check records the specs `not_checked`, never present.
   deliveredPathExists?: ((relPath: string) => boolean) | null;
   deliveredListing?: Listing | null;
+  // What each named spec of that tree declares (`namedSpecDeclarations`), read with the snapshot.
+  // Absent: not read — a named test is recorded `not_checked`.
+  deliveredTestDeclarations?: RequirementSpecsContext['testDeclarations'];
   // The files this run's plan phase names — the phase's and its steps' — that the trace check holds
   // the report to (6.1). Absent or null: no plan phase, nothing is traced.
   phaseFiles?: readonly string[] | null;
@@ -474,6 +480,9 @@ const REQUIREMENT_SPECS_STEP: GateStep<
       pathExists: ctx.deliveredPathExists ?? null,
       manifest: manifest === null ? null : new Set([...manifest, ...deferredSpecsOf(payload)]),
       unread: facts?.unread ?? [],
+      ...(ctx.deliveredTestDeclarations !== undefined && {
+        testDeclarations: ctx.deliveredTestDeclarations,
+      }),
     };
   },
 );
@@ -592,12 +601,12 @@ export function renderDeveloperGateFinding(finding: DeveloperGateFinding): strin
       return `deferredSpecs names ${finding.paths.join(', ')}, which this delivery did not add or change. List only spec files you created or modified in this phase (and report each in fileChanges); a spec you did not touch is not yours to defer. Then re-submit.`;
     }
     case 'design_change_outside_final_fix': {
-      return `needsDesignChange is only for the final review's fix, and this run is not one. If a planned step cannot be done as designed, report it blocked with the reason in note; if you need a person's decision, ask them. Drop needsDesignChange, then re-submit.`;
+      return `needsDesignChange is only for the merge gate's fix, and this run is not one. If a planned step cannot be done as designed, report it blocked with the reason in note; if you need a person's decision, ask them. Drop needsDesignChange, then re-submit.`;
     }
     case 'functional_area_listed_unused': {
       const settleable = finding.ids.filter((id) => !finding.designOwned.includes(id));
       return [
-        `No changed code file lands in ${finding.ids.join(', ')}, and the list gives no reason for keeping ${finding.ids.length === 1 ? 'it' : 'them'} — the final review refuses this until it is settled.`,
+        `No changed code file lands in ${finding.ids.join(', ')}, and the list gives no reason for keeping ${finding.ids.length === 1 ? 'it' : 'them'} — the change is not accepted as complete until it is settled.`,
         ...(settleable.length > 0
           ? [
               `Settle ${settleable.join(', ')} with settle_functional_area: unusedReason to keep an entry (why it is listed anyway), or dropReason to take it off. Editing areas.md, detailed-design.md or _rogo/functional-area-list.yaml does not settle it.`,
@@ -612,6 +621,7 @@ export function renderDeveloperGateFinding(finding: DeveloperGateFinding): strin
       ].join(' ');
     }
     case 'requirement_spec_missing':
+    case 'requirement_case_missing':
     case 'trace_unknown':
     case 'trace_missing': {
       // Advisory: never a refusal, so never rendered as one.

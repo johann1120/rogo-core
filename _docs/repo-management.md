@@ -43,7 +43,7 @@ a third (C, below the table) is B run by hand:
 | `_repos/<repo>-<env>/` | one per deployed environment | **none** |
 | `_<env>/.env` | one per deployed environment | **none** |
 | `_rogo/deploy.sh` | required | **not needed** |
-| `_rogo/deploy.yaml` | for previews, optional (rogo-mvp has none) | for previews — the only runtime it has |
+| `_rogo/deploy.yaml` | for previews and its `afterMerge` command, optional (rogo-mvp has none) | for previews and its `afterMerge` command — the only runtime it has |
 | `setup-repo --envs` | `local,develop,prod` | `local` |
 | Sections that apply | all of them | §7.1–§7.3, plus §7.6's unmarked rows. Nothing from §7.4, §7.5 or §8 |
 
@@ -768,14 +768,19 @@ just its own `.env` in its edit repo — no `ROGO_*` keys, which belong to Rogo 
    `env: PREVIEW_URL_HOST` there is only for a repo whose preview runs on some other machine.
    **`deploy.yaml` is the preview; `deploy.sh` is the deploy (§7.4–7.5).** Different files,
    different jobs — and a setup-B repo has only the first.
-   Its keys, all the repo's: `command` (argv, required) brings the preview up and prints
+   Its keys, all the repo's: `command` (argv, optional) brings the preview up and prints
    `PREVIEW_URL=<url>` last — run by the `preview_deploy` step; `stop` (argv, optional) takes it
    down — run when the CR completes or is cancelled, before its worktree goes, and a failure
-   there never keeps the worktree; `timeoutMs` (per run, at most 25 minutes) and `env` apply to
-   both. Both run in the worktree with the same slot and CR facts as env, so `stop` finds what
-   `command` started (`apps/api/src/change-requests/core/domain/deploy-file.ts`). A preview heavier than one
-   container MUST name a `stop`; the rig's `apps/api/scripts/preview/stop-local.sh` is the
-   one-container example.
+   there never keeps the worktree, and needs `command`; `afterMerge` (argv, optional) runs once
+   the closer has merged the change — the repo's own step after a merge, such as bringing a shared
+   environment to the new commit — and never for a change that ended without merging; `timeoutMs`
+   (per run, at most 25 minutes) and `env` apply to all three. A file names `command`,
+   `afterMerge` or both. All run in the worktree with the same slot and CR facts as env, so `stop`
+   finds what `command` started (`apps/api/src/change-requests/core/domain/deploy-file.ts`). A
+   failed `afterMerge` is logged on the change request with its output and changes nothing else:
+   the change has landed (`_docs/mvp_design_git_operations.md` → "Merge Flow"). A preview heavier
+   than one container MUST name a `stop`; the rig's `apps/api/scripts/preview/stop-local.sh` is
+   the one-container example.
    The repo's own formatters and linters MUST exclude the whole `_rogo/` folder (biome
    `"!_rogo"`, `.prettierignore`, eslint `ignores`) — Rogo writes its step files there (git-ignored,
    never committed), and the repo's `lint` would fail on them in the dev gate

@@ -26,7 +26,7 @@ describe('StationHeader', () => {
     render(<StationHeader stations={STATIONS} selected={null} onSelect={vi.fn()} />);
     expect(screen.getByRole('button', { name: '3 at Intake' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '15 at Build' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '0 at Final review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '0 at Final checks' })).toBeTruthy();
   });
 
   it('stacks each station’s marks, twelve at most, in their states', () => {

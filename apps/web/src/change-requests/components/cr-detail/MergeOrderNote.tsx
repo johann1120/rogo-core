@@ -9,7 +9,7 @@ export function MergeOrderNote({ orders }: { readonly orders: readonly CrViewMer
   const short = orders
     .map((order) => {
       if (order.firstChangeRequestId === null)
-        return `${order.leftRef} / ${order.rightRef}: first to final review`;
+        return `${order.leftRef} / ${order.rightRef}: first to the final checks`;
       const leftFirst = order.firstChangeRequestId === order.leftChangeRequestId;
       return leftFirst
         ? `${order.leftRef} before ${order.rightRef}`
@@ -40,7 +40,7 @@ export function MergeOrderNote({ orders }: { readonly orders: readonly CrViewMer
             <p key={order.pairKey}>
               {order.firstChangeRequestId === null ? (
                 <>
-                  {left} and {right}: the first to reach final review merges first.
+                  {left} and {right}: the first to reach the final checks merges first.
                 </>
               ) : (
                 <>

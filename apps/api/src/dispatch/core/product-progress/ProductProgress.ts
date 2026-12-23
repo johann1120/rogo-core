@@ -74,7 +74,7 @@ const STATION_SENTENCES: ReadonlyMap<StationId, string> = new Map<StationId, str
   ['plan', 'The work is being planned.'],
   ['plan_review', 'The plan is being reviewed.'],
   ['build', 'The change is being built.'],
-  ['final_review', 'The whole change is being reviewed.'],
+  ['final_review', 'The whole change is being checked before it is merged.'],
   ['done', 'The change is finished.'],
 ]);
 

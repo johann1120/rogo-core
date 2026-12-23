@@ -120,6 +120,10 @@ function proxies(settings: FrozenSettings | null) {
     startToCloseTimeout: '30 minutes',
     retry,
   });
+  const afterMerge = wf.proxyActivities<Pick<Activities, 'afterMergeFn'>>({
+    startToCloseTimeout: '30 minutes',
+    retry: { maximumAttempts: 1 },
+  });
   const execute = wf.proxyActivities<Pick<Activities, 'executeActivityFn'>>({
     startToCloseTimeout: frozenValue(settings, AGENT_STEP_START_TO_CLOSE_TIMEOUT_MS),
     heartbeatTimeout: frozenValue(settings, AGENT_STEP_HEARTBEAT_TIMEOUT_MS),
@@ -143,6 +147,7 @@ function proxies(settings: FrozenSettings | null) {
       )
         return Reflect.get(cleanup, property) as unknown;
       if (property === 'stopFailedPreviewFn') return preview.stopFailedPreviewFn;
+      if (property === 'afterMergeFn') return afterMerge.afterMergeFn;
       if (property === 'baseVerificationFn') return base.baseVerificationFn;
       return Reflect.get(target, property) as unknown;
     },
@@ -1736,6 +1741,7 @@ async function terminal(
   failure?: TemporalFailureDescription,
 ): Promise<void> {
   const { runtime, system } = deps;
+  const merged = runtime.state.delivery.mergeRecordRef !== null;
   const retiredParkRef =
     runtime.state.park === null ? null : await runtime.save('event', { park: runtime.state.park });
   const ref = await runtime.save('event', {
@@ -1776,6 +1782,20 @@ async function terminal(
   });
   // Nothing the base run writes outlives the worktree: it is cancelled and waited for first.
   await deps.base.stop();
+  if (outcome === 'completed' && merged && wf.patched(AFTER_MERGE_PATCH)) {
+    try {
+      await system.afterMergeFn({
+        changeRequestId: runtime.state.crId,
+        correlationId: runtime.state.correlationId,
+      });
+    } catch (error) {
+      wf.log.warn('after-merge command did not run', {
+        ...describeTemporalFailure(error),
+        changeRequestId: runtime.state.crId,
+        correlationId: runtime.state.correlationId,
+      });
+    }
+  }
   if (removesWorktree(outcome)) {
     try {
       await system.cleanupCrWorktreeFn({
@@ -1797,6 +1817,8 @@ async function terminal(
 // takes it keeps them, as a failed CR's are kept, so a redo can find them. The leftover reaper
 // removes both once the failed grace (`CR_REAPER_FAILED_GRACE_DAYS`) has passed.
 export const CANCEL_KEEPS_WORKTREE_PATCH = 'cancel-keeps-worktree';
+
+export const AFTER_MERGE_PATCH = 'after-merge-command';
 
 // Whether the terminal cleanup removes the CR's worktree: a completed CR's always, a failed CR's
 // never, a cancelled CR's only on a history from before the marker. `wf.patched` is asked only

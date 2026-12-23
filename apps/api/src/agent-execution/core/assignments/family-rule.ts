@@ -46,14 +46,14 @@ const producersByLevel = new Map<AssuranceLevel, ReadonlyMap<string, string>>();
  * Left out: a validator that IS its gate's inert producer: a review-only gate
  * or a single-cycle gate. The workflow makes no independence demand there
  * (`shared-steps.ts` `demandFor`) and neither does this. The default tables
- * have none since the final review sends its fixes to `developer`
- * (_plans/final-review-sends-fixes-to-developer.md): `cr_reviewer` sits apart
- * from `developer`. Other validators, including `local_verification`, keep the
+ * have none. A validator the tables have retired (the design lenses, the final
+ * reviewer `cr_reviewer`) is in no gate and so in no answer here: no new change
+ * request runs it. Other validators, including `local_verification`, keep the
  * demand.
  *
  * A type reviewing under two gates keeps the first gate's producer.
- * `local_verification` checks under two — the phase's code review and the final
- * review — and both are produced by `developer`, so the answer is the same.
+ * `local_verification` checks under two — the phase's code review and the merge
+ * gate — and both are produced by `developer`, so the answer is the same.
  */
 export function validatorProducersAt(level: AssuranceLevel): ReadonlyMap<string, string> {
   const known = producersByLevel.get(level);

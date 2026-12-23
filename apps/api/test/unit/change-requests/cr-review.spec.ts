@@ -395,6 +395,7 @@ describe('a rejection after a redo reaches the developer', () => {
       areaRevision: 'area-list-1',
       areaEntries: [],
       aggregate: false,
+      completesChange: false,
     });
     return writeDoerDelivery(developerDelivery, work, {
       identity,

@@ -61,6 +61,7 @@ import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers
 // `default-cr-10`) — the detailed design and its gate are steps 4 and 5.
 import { createCrWithBranch } from '../../_helpers/change-requests.js';
 import { executorOver } from '../../_helpers/executor-over.js';
+import { finalReviewGate } from '../../_helpers/final-review-gate.js';
 import { freezeIndependence } from '../../_helpers/independence-policy.js';
 import {
   buildTestApp,
@@ -631,7 +632,7 @@ describe('(d) the execute inputs runGateCycle passes, every patch marker on', ()
   // The row a CR started before final-review-sends-fixes-to-developer froze: `cr_reviewer` its
   // own inert producer. An in-flight CR still runs it, so its inputs stay pinned.
   it('merge gate: cr_reviewer, its own inert producer, one cycle', async () => {
-    const step9 = gateOf('cr', 'developer');
+    const step9 = finalReviewGate();
     const out = await gateRun(
       crState([
         [1, triage(2)],
@@ -661,7 +662,7 @@ describe('(d) the execute inputs runGateCycle passes, every patch marker on', ()
         [1, triage(2)],
         [2, design(false)],
       ]),
-      gateOf('cr', 'developer'),
+      finalReviewGate(),
       {
         local_verification: [
           { shape: 'system_result', summary: 'verification passed', decision: 'approved' },
@@ -694,7 +695,7 @@ describe('(d) the execute inputs runGateCycle passes, every patch marker on', ()
         [1, triage(2)],
         [2, design(false)],
       ]),
-      gateOf('cr', 'developer'),
+      finalReviewGate(),
       {
         local_verification: [
           { shape: 'system_result', summary: 'verification passed', decision: 'approved' },
@@ -729,12 +730,12 @@ describe('(d) the execute inputs runGateCycle passes, every patch marker on', ()
             result: {
               ...ran.result,
               status: 'blocked',
-              errorMessage: "The final review's fix needs a design change, so a person decides: x",
+              errorMessage: "The merge gate's fix needs a design change, so a person decides: x",
             },
           }
         : ran;
     };
-    const gate = gateOf('cr', 'developer');
+    const gate = finalReviewGate();
     expect(gate.config.onBlock).toBe('notify_human');
     const result = await runGateCycle(
       crState([

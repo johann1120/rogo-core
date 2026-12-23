@@ -11,12 +11,15 @@ import {
 import { z } from 'zod';
 import { getLogger } from '../../../logger.js';
 import { actorId, person } from '../../../shared/core/domain/actor.js';
+import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import {
   type AttachmentFile,
+  type AttachmentOwner,
   AttachmentRefusedError,
   type Attachments,
   agentFileOwner,
+  askConversationOwner,
   getAttachments,
   inConversation,
   messageFileOwner,
@@ -65,6 +68,12 @@ export function folderName(id: string, filename: string): string {
     .replace(/^[.-]+/, '')
     .slice(0, NAME_MAX);
   return `${id.slice(0, 8)}-${safe === '' ? 'file' : safe}`;
+}
+
+function messageOwnerOf(conversation: ConversationView, fileId: string): AttachmentOwner {
+  return askSiteOf(conversation.ref) === null
+    ? askConversationOwner(conversation.id)
+    : messageFileOwner(conversation.id, fileId);
 }
 
 export function filesBlock(files: readonly AcceptedFile[]): string {
@@ -250,7 +259,10 @@ export class SiteFiles {
   private async mine(conversation: ConversationView, file: AttachmentFile, sub: string) {
     const owners = await this.deps.attachments().ownersOf(file.id);
     if (owners.length === 0) return file.createdBy === actorId(person(sub));
-    return inConversation(owners, conversation.id, file.id);
+    if (askSiteOf(conversation.ref) !== null)
+      return inConversation(owners, conversation.id, file.id);
+    const own = askConversationOwner(conversation.id);
+    return owners.some((owner) => owner.kind === own.kind && owner.id === own.id);
   }
 
   async named(ids: readonly string[]): Promise<AcceptedFile[]> {
@@ -300,7 +312,7 @@ export class SiteFiles {
     const attachments = this.deps.attachments();
     const out: AcceptedFile[] = [];
     for (const file of files) {
-      await attachments.link(conversation.customerId, messageFileOwner(conversation.id, file.id), [
+      await attachments.link(conversation.customerId, messageOwnerOf(conversation, file.id), [
         file.id,
       ]);
       const read = await attachments.read(file.id);

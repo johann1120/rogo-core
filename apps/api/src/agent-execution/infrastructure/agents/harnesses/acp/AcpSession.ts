@@ -34,7 +34,16 @@ import type {
   SessionCloseCause,
   SessionEventBody,
 } from '../../../../core/ports/AgentSessionRunner.port.js';
-import type { GateDefectError, WaitingItem } from '../../../../core/ports/session-tools.js';
+import type {
+  GateDefectError,
+  SessionToolServer,
+  WaitingItem,
+} from '../../../../core/ports/session-tools.js';
+import {
+  needsWorkingTreeTools,
+  type WorkingTreeTools,
+  withWorkingTreeTools,
+} from '../../../../core/ports/working-tree-tools.js';
 import {
   AcpClient,
   type AcpSpawn,
@@ -104,6 +113,35 @@ export interface AcpSessionConfig {
   readonly host: SessionToolHttpHost;
   readonly dataDir: string;
   readonly spawn?: AcpSpawn;
+  // Rogo's `read_file`, `search_files` and `list_files` over a run's directory, for a run
+  // permitted a reading tool the profile has none of its own for (`sessionToolsFor`). Absent: no
+  // run gets them.
+  readonly workingTreeTools?: WorkingTreeTools;
+}
+
+/**
+ * The server a run's own tools are hosted on: the one it was handed, with the working-tree tools
+ * on it where the run is permitted a reading tool its harness has no tool of its own for.
+ */
+export function sessionToolsFor(
+  config: Pick<AcpSessionConfig, 'profile' | 'workingTreeTools'>,
+  params: {
+    readonly sessionTools?: SessionToolServer;
+    readonly tools?: readonly string[];
+    readonly disallowedTools?: readonly string[];
+    readonly cwd: string;
+  },
+): SessionToolServer | undefined {
+  const own = params.sessionTools;
+  if (
+    config.workingTreeTools === undefined ||
+    !needsWorkingTreeTools(config.profile.untranslatedTools, {
+      tools: params.tools ?? null,
+      disallowedTools: params.disallowedTools ?? [],
+    })
+  )
+    return own;
+  return withWorkingTreeTools(own, config.workingTreeTools(params.cwd, own?.responseLimit));
 }
 
 interface PendingPermission {
@@ -333,10 +371,8 @@ export class AcpSession implements AgentSession {
         },
         callCeilingMs: this.config.profile.mcpToolTimeoutMs ?? DEFAULT_MCP_TOOL_TIMEOUT_MS,
       };
-      const servers = [
-        ...(this.params.sessionTools === undefined ? [] : [this.params.sessionTools]),
-        ...(this.params.toolsets ?? []),
-      ];
+      const own = sessionToolsFor(this.config, this.params);
+      const servers = [...(own === undefined ? [] : [own]), ...(this.params.toolsets ?? [])];
       this.hosted = servers.map((server) => this.config.host.register(server, bindings));
       const open =
         this.params.resume === undefined

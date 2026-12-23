@@ -22,9 +22,6 @@
   "requirements": "# Record payments against invoices\n\nLedgerly invoices currently have no notion of a payment. Add one, end to end.\n\n## R1 \u2014 Store\n\nAn invoice carries `payments[]` (`{ id, amount, paidAt, note? }`) and a derived `balance` = total \u2212 sum(payments), rounded to cents. `data/seed.json` and an existing `data/db.json` written without the field must load unchanged (`payments` absent means none).\n\n## R2 \u2014 API\n\n`POST /api/invoices/:id/payments { amount, paidAt?, note? }` \u2192 201 with the invoice; `paidAt` defaults to now. `amount` must be > 0 and \u2264 the current balance, else 400 with a message a person can act on. A `draft` invoice refuses payments (409). `GET /api/invoices/:id` returns `payments` and `balance`. When balance reaches 0 the invoice's status becomes `paid`.\n\n## R3 \u2014 Web\n\nThe invoice detail page shows the payments, the balance, and a \"Record payment\" form (amount, date, note) with server errors shown inline. The dashboard's outstanding total is the sum of balances, not of invoice totals.\n\n## R4 \u2014 Tests\n\nAPI tests for R2 in `server/invoices/getting-paid/getting-paid.test.ts`: happy path, over-payment, draft invoice, auto-transition to paid.\n\n## Boundaries\n\nPayments belong to the *Getting paid* area: the route goes in `server/invoices/getting-paid/routes.ts`, and the invoice detail page is `src/invoices/InvoiceDetailPage.tsx` (a form component under `src/invoices/getting-paid/` is fine). Only `server/`, `src/`, and `data/seed.json` (only if a seed payment is added) may change. No new dependencies. No CI changes. No README change.",
   "sessionTimeoutMin": 20,
   "totalTimeoutMin": 150,
-  "verdicts": {
-    "cr_reviewer": "approved"
-  },
   "asserts": {
     "pr": "opened",
     "phasesAtLeast": 2,

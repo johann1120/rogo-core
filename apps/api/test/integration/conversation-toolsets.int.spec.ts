@@ -576,6 +576,7 @@ describe('mountToolsets (11 R5)', () => {
             'list_crs',
             'find_cr',
             'explain_cr',
+            'cr_why',
             'cr_changes',
             'cr_documents',
             'cr_events',

@@ -3,7 +3,8 @@
 // (_plans/obligation-list-review-and-scoped-revision.md, 1.4).
 //
 // The design gate's concern lenses (security, ops, cost) left the step table
-// when one reviewer per level replaced them (`RETIRED_GATE_VALIDATORS`,
+// when one reviewer per level replaced them, and the final reviewer left the
+// merge gate when it became the checks alone (`RETIRED_GATE_VALIDATORS`,
 // `step-tables.ts`). A CR started before that froze them in its own definition
 // and reads them back from it. Not every CR shown is read with the definition
 // it ran on, though: a draft is shown with today's tables, a seeded CR's steps
@@ -78,7 +79,7 @@ function appendTo(
 
 function withRetired(cfg: GateCycleStepConfig, named: ReadonlySet<string>): GateCycleStepConfig {
   const ran = (level: 1 | 2 | 3): string[] =>
-    retiredGateValidators(cfg.producerActivityType, level).filter((t) => named.has(t));
+    retiredGateValidators(cfg, level).filter((t) => named.has(t));
   const flat = appendTo(
     cfg.validatorActivityTypes,
     LEVELS.flatMap((level) => ran(level)),

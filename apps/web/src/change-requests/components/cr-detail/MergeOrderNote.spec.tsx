@@ -23,7 +23,7 @@ describe('merge priority on a change request', () => {
   it('shows the pending first-to-review policy and both CR links', () => {
     render(<MergeOrderNote orders={[order]} />);
     expect(screen.getByLabelText('Merge order').textContent).toContain(
-      'the first to reach final review merges first',
+      'the first to reach the final checks merges first',
     );
     expect(screen.getByRole('link', { name: 'CR-16' }).getAttribute('href')).toBe(
       '/delivery?cr=left',

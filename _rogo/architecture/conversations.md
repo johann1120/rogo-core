@@ -131,7 +131,9 @@ transcript). What differs between them is data, never code (`agent-execution/cor
   validate events before append. Core's `pictureEvents.registration.ts` checks payloads again
   and registers each renderer for the purposes that can show it.
 - On the web one button (`AskButton kind subjectId? customerId?`) opens each Ask in its own window,
-  through one opener page and one registered view (`AskView`).
+  through one opener page and one registered view (`AskView`). Its composer takes a file pasted,
+  dropped or picked, stored under the Ask's customer and sent with the next message; the purpose's
+  `accept` links it to the Ask and the turn names it in a `<files>` block, as the site Ask's does.
 - The **site Ask** (a customer's Product site, `SiteConversations`) is one conversation per person
   and place: opening returns the current one, and a new one closes the others. Opening sends the
   agent nothing, so it never greets: its session starts with the person's first message. Re-opened after its

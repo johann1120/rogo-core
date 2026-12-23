@@ -81,6 +81,7 @@ import { sha256 } from '../../../src/shared/core/domain/content-digest.js';
 import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/FakeArtifactPersister.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
 import { completionHandoffFor } from '../../_helpers/completion-handoff.js';
+import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 import { specRunTools, UNREAD_RUN_READS } from '../../_helpers/run-tools.js';
 import {
   recorded as cr14Recorded,
@@ -227,6 +228,12 @@ function levelOf(type: string): number | null {
   return match?.[1] === undefined ? null : Number(match[1]);
 }
 
+// The final reviewer runs only on a definition frozen while the merge gate still named it.
+const FINAL_REVIEW_RUN = {
+  definition: recordedFinalReviewDefinition(),
+  stepKey: 'default-cr-9--cr_reviewer/cycle-1',
+};
+
 async function contextFor(def: ActivityTypeDefinition, recorded: Outputs): Promise<AgentContext> {
   const requirements = requirementsOf(def);
   const has = (kind: string) => requirements.some((req) => req.kind === kind);
@@ -276,6 +283,7 @@ async function contextFor(def: ActivityTypeDefinition, recorded: Outputs): Promi
     stepKey: inPhase
       ? `phase-1--default-phase-1--${def.type}/cycle-1`
       : `default-cr-3--${def.type}/cycle-1`,
+    ...(def.type === 'cr_reviewer' ? FINAL_REVIEW_RUN : {}),
     priorOutputs,
     ...(def.type === 'developer' ? { upstreamRead } : {}),
     stepParameters: level === null ? {} : { assuranceLevel: level },

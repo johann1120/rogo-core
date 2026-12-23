@@ -17,6 +17,7 @@ import type {
   CrSummary,
   CrTimingResult,
   CrTurn,
+  CrWhyResult,
   conflictStatusInputSchema,
   crAuditInputSchema,
   crChangesInputSchema,
@@ -121,6 +122,7 @@ import { changeFileOf, changesOf } from '../../core/scope/phase-changes-read.js'
 import { getCrTiming } from '../../core/timing/CrTiming.port.js';
 import type { TimingReport } from '../../core/timing/timing-report.js';
 import { renderCrTiming } from '../../core/timing/view.js';
+import { crChecksOfStore } from '../../core/verification/cr-checks.js';
 import {
   freshnessOf,
   freshnessSentences,
@@ -817,6 +819,34 @@ function documentSentence(file: NonNullable<CrDocumentsResult['file']>): string 
   return nextOffset === null
     ? `${shown}, its end.`
     : `${shown}. Read on with \`path\` and \`offset: ${String(nextOffset)}\`.`;
+}
+
+export async function crWhy(
+  caller: ToolCaller,
+  input: z.infer<typeof explainCrInputSchema>,
+  viewer: Viewer,
+): Promise<CrWhyResult> {
+  const explanation = await explainCr(caller, input, viewer);
+  const { changeRequestId, displayNumber, title, status, problem, attempt, freshness } =
+    explanation;
+  const [index, checks] = await Promise.all([
+    crDocuments(caller, input),
+    crChecksOfStore(changeRequestId, problem?.phaseId ? { phaseId: problem.phaseId } : {}),
+  ]);
+  return {
+    changeRequestId,
+    displayNumber,
+    title,
+    status,
+    problem,
+    attempt,
+    freshness,
+    says: explanation.says,
+    cause: explanation.facts?.cause ?? null,
+    since: explanation.facts?.since ?? null,
+    checks: checks.says,
+    documents: index.documents,
+  };
 }
 
 export async function crDocuments(

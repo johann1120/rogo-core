@@ -171,7 +171,7 @@ function areaCell(areas: readonly string[] | undefined): string {
 
 function renderVerification(payload: SubmitDetailedDesignInput): string {
   if (payload.verification.length === 0) return 'None recorded.';
-  return table(
+  const entries = table(
     ['Requirement', 'Method', 'AC shape', 'Strategy', 'Specs'],
     payload.verification.map((entry) => [
       entry.requirementId,
@@ -181,6 +181,17 @@ function renderVerification(payload: SubmitDetailedDesignInput): string {
       entry.specs.length === 0 ? '—' : entry.specs.map((spec) => `\`${spec}\``).join(', '),
     ]),
   );
+  const cases = payload.verification.flatMap((entry) =>
+    (entry.cases ?? []).map((title) => `- \`${entry.requirementId}\` — ${title}`),
+  );
+  if (cases.length === 0) return entries;
+  return [
+    entries,
+    '',
+    '**The tests, by the title each carries** — the developer writes each in one of its requirement’s specs.',
+    '',
+    ...cases,
+  ].join('\n');
 }
 
 function renderDiagrams(payload: SubmitDetailedDesignInput): string {

@@ -34,6 +34,7 @@ export async function systemScopeAssessment(
   let tree: string | null = null;
   let exclusion: string | null = null;
   let actual = outcome;
+  let completesChange = false;
   try {
     if (context.upstreamRead === undefined || source === undefined)
       throw new Error('The accepted phase inputs are unavailable after commit');
@@ -42,6 +43,7 @@ export async function systemScopeAssessment(
     const phase = planPhaseAt(plan.plan, context.phase?.phaseNumber ?? 0);
     if (phase === null) throw new Error('The accepted plan has no phase for the resulting commit');
     plannedPaths = acceptedPhaseWork(phase);
+    completesChange = plan.plan.phases.at(-1)?.id === phase.id;
     const cr = await getChangeRequestService().findById(context.changeRequestId);
     if (cr === null) throw new Error('The change request is unavailable after commit');
     const [list, base, underReview] = await Promise.all([
@@ -82,5 +84,6 @@ export async function systemScopeAssessment(
     areaRevision,
     areaEntries: areaEntries?.entries ?? [],
     aggregate: false,
+    completesChange,
   });
 }

@@ -121,6 +121,7 @@ export const CR_TOOL_ACCESS: Record<CrToolName, ToolAccess> = {
   list_crs: CR_CUST_VIEW,
   find_cr: { ...CR_CUST_VIEW, filtered: true },
   explain_cr: CR_VIEW,
+  cr_why: CR_VIEW,
   // The answer blocks (model-step-tools 10.1): found by number as `find_cr` is, each read inside
   // checked again for the caller (`catalog-reads.ts`); `answer_env` is the system status's
   // reader's, its Rogo-wide reads offered only to whoever holds them.

@@ -187,7 +187,7 @@ export const TEMPLATES: ReadonlyMap<string, Template> = new Map<string, Template
       doing: 'This part is being closed.',
       did: 'This part was closed.',
       decided: 'The part is finished.',
-      next: 'The next part starts, or the final review.',
+      next: 'The next part starts, or the final checks.',
       means: NOTHING_NEEDED,
     },
   ],

@@ -31,7 +31,12 @@ const payload = {
     { kind: 'setting', name: 'EXPORT_LIMIT', change: ['Caps rows.'], components: [], areas: [] },
   ],
   verification: [
-    { requirementId: 'R1', method: 'test', specs: ['a.spec.ts', 'b.spec.ts'] },
+    {
+      requirementId: 'R1',
+      method: 'test',
+      specs: ['a.spec.ts', 'b.spec.ts'],
+      cases: ['caps an export at the limit'],
+    },
     { requirementId: 'R2', method: 'inspection', specs: [] },
   ],
   weakestPoints: [{ text: 'Large exports may time out.' }],

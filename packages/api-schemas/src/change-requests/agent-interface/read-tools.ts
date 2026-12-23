@@ -232,6 +232,7 @@ export const CR_READ_TOOL_INPUTS = {
   list_crs: listCrsInputSchema,
   find_cr: findCrInputSchema,
   explain_cr: explainCrInputSchema,
+  cr_why: explainCrInputSchema,
   cr_record: crRecordInputSchema,
   cr_try_submit: crTrySubmitInputSchema,
   cr_changes: crChangesInputSchema,
@@ -853,12 +854,32 @@ export const crTrySubmitResultSchema = z.object({
 });
 export type CrTrySubmitResult = z.infer<typeof crTrySubmitResultSchema>;
 
+export const crWhyResultSchema = explainCrResultSchema
+  .pick({
+    changeRequestId: true,
+    displayNumber: true,
+    title: true,
+    status: true,
+    problem: true,
+    attempt: true,
+    freshness: true,
+  })
+  .extend({
+    cause: crFactsSchema.shape.cause,
+    since: crFactsSchema.shape.since.nullable(),
+    says,
+    checks: z.string(),
+    documents: crDocumentsResultSchema.shape.documents,
+  });
+export type CrWhyResult = z.infer<typeof crWhyResultSchema>;
+
 // Every read tool's result, by name.
 export const CR_READ_TOOL_RESULTS = {
   whats_waiting: whatsWaitingResultSchema,
   list_crs: listCrsResultSchema,
   find_cr: findCrResultSchema,
   explain_cr: explainCrResultSchema,
+  cr_why: crWhyResultSchema,
   cr_record: crRecordResultSchema,
   cr_try_submit: crTrySubmitResultSchema,
   cr_changes: crChangesResultSchema,

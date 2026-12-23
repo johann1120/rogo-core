@@ -14,6 +14,7 @@ import {
 import type { WorkerPorts } from '../../../../shared/infrastructure/temporal/worker-ports.js';
 import { runHeadlessIntakeFn } from '../cr-intake/run-headless-intake.js';
 import { makeAcquirePreviewLeaseFn } from './acquire-preview-lease.js';
+import { makeAfterMergeFn } from './after-merge.js';
 import {
   makeBaseVerificationFn,
   makeRecordBaseVerificationUnavailableFn,
@@ -137,6 +138,7 @@ export function createActivities(ports: WorkerPorts) {
     synthesizePhasesFn: makeSynthesizePhasesFn(ports),
     // A failed `preview_deploy`'s `stop`, and its lease back only on success (2.5).
     stopFailedPreviewFn: makeStopFailedPreviewFn(ports),
+    afterMergeFn: makeAfterMergeFn(ports),
     transitionPhaseStateFn: makeTransitionPhaseStateFn(ports),
     // Reads nothing but the invariant sweep (features/invariants), which
     // resolves its own ports — no worker port to hand it.

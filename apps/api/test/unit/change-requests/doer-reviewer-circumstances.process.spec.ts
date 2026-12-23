@@ -330,6 +330,12 @@ function remindersPlan(depth: 'full' | 'minimal'): PlanFile {
   } as unknown as PlanFile;
 }
 
+const NAMED_TESTS = [
+  "it('sends on the schedule', () => {});",
+  "it('shows the sent state', () => {});",
+  '',
+].join('\n');
+
 function writeFile(root: string, file: string, content = '// x\n'): void {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   writeFileSync(path.join(root, file), content);
@@ -348,8 +354,8 @@ function atLastPhase(depth: 'full' | 'minimal', tree: readonly string[]): LevelW
       requiredScripts: ['browser-smoke'],
     },
   };
-  for (const file of ['src/sender.ts', 'src/schedule.ts', ...tree])
-    writeFile(levels.worktree, file);
+  for (const file of ['src/sender.ts', 'src/schedule.ts']) writeFile(levels.worktree, file);
+  for (const spec of tree) writeFile(levels.worktree, spec, NAMED_TESTS);
   levels.store.implementationPhases.set(LAST, {
     id: LAST,
     changeRequestId: WORLD_CR,
@@ -365,6 +371,7 @@ function atLastPhase(depth: 'full' | 'minimal', tree: readonly string[]): LevelW
           shape: 'example',
           strategy: 'The unit spec shows it.',
           specs: [UNIT],
+          cases: ['sends on the schedule'],
         },
         {
           requirementId: 'R2',
@@ -372,6 +379,7 @@ function atLastPhase(depth: 'full' | 'minimal', tree: readonly string[]): LevelW
           shape: 'example',
           strategy: 'The e2e spec shows it.',
           specs: [E2E],
+          cases: ['shows the sent state'],
         },
       ],
     } as SubmitDetailedDesignInput;

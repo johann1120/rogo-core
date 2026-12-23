@@ -74,6 +74,7 @@ import { FakeArtifactPersister } from '../../../src/shared/core/ports/__fakes__/
 import { FakeCoChangeIndex } from '../../../src/shared/core/ports/__fakes__/FakeCoChangeIndex.js';
 import { FakeDecisionMemory } from '../../../src/shared/core/ports/__fakes__/FakeDecisionMemory.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures');
 
@@ -122,7 +123,11 @@ const CR3_ADOPTED: AdoptedAssumption[] = [
 const CR3_TRIAGE_RECORDED = { ...CR3_TRIAGE_OUTPUT, [ADOPTED_ASSUMPTIONS_KEY]: CR3_ADOPTED };
 
 // What the final reviewer's run is told beside its prior outputs.
-const FINAL_REVIEW_RUN = { activityType: 'cr_reviewer', stepParameters: {} };
+const FINAL_REVIEW_RUN = {
+  activityType: 'cr_reviewer',
+  stepParameters: {},
+  definition: recordedFinalReviewDefinition(),
+};
 
 const CR3_PRIOR_OUTPUTS = {
   design_triage: CR3_TRIAGE_RECORDED,
@@ -659,8 +664,9 @@ function finalReviewContext(priorOutputs: AgentContext['priorOutputs']): AgentCo
     activityRole: 'reviewer',
     activityOutputShape: 'structured',
     structuredContract: CR_REVIEW_CONTRACT_ID,
-    stepKey: 'default-cr-3--cr_reviewer/cycle-1',
+    stepKey: 'default-cr-9--cr_reviewer/cycle-1',
     priorOutputs,
+    definition: FINAL_REVIEW_RUN.definition,
     stepParameters: {},
     decisionMemory: [],
     documents: null,

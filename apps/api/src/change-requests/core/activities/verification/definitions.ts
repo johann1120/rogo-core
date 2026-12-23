@@ -14,6 +14,7 @@ export const localVerification: ActivityTypeDefinition = {
   contextRequirements: [],
   // Deterministic check runner — its only subject is the tests it runs.
   concerns: ['testing'],
+  needsMergeableBase: 'outside_phase',
 };
 
 // The repository's checks on the change request's base (_plans/early-lint-and-lint-limits.md

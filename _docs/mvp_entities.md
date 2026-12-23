@@ -63,7 +63,7 @@ Workflow Definition ──→ Workflow Step ──→ Activity
 | developer | agent | coder | code_change |
 | development_resolver_l1–l5 | agent | coder | code_change |
 | code_review_l1–l5 | agent | reviewer | review_decision |
-| cr_reviewer | agent | reviewer | review_decision |
+| cr_reviewer (retired: in no gate of a new change request) | agent | reviewer | review_decision |
 | local_verification | system | verifier | system_result |
 | remote_ci | system | verifier | system_result |
 | phase_committer | system | committer | system_result |

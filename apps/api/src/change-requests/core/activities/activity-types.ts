@@ -133,11 +133,12 @@ export function reviewsWorkingTree(type: string): boolean {
 
 /**
  * Whether the target branch must merge into the change request before this
- * activity runs — see `needsMergeableBase` on the definition. An unknown type
- * is `false`.
+ * run of the activity — see `needsMergeableBase` on the definition. An unknown
+ * type is `false`.
  */
-export function needsMergeableBase(type: string): boolean {
-  return byType.get(type)?.needsMergeableBase === true;
+export function needsMergeableBase(type: string, run: { inPhase: boolean }): boolean {
+  const declared = byType.get(type)?.needsMergeableBase;
+  return declared === true || (declared === 'outside_phase' && !run.inPhase);
 }
 
 /**

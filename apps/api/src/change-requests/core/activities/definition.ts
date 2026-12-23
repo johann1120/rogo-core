@@ -132,9 +132,11 @@ export interface ActivityTypeDefinition {
   // The target branch must merge into the change request before this activity runs
   // (_plans/merge-conflict-with-main.md): the executor fetches origin and trial-merges the target
   // into the CR's head first; a conflict is stored and refuses the activity, so the CR parks as a
-  // merge conflict instead of reviewing a change that cannot land. The final review declares it;
-  // the closer checks on its own, before it integrates.
-  needsMergeableBase?: true;
+  // merge conflict instead of reviewing a change that cannot land. `true`: before every run (the
+  // final review). `'outside_phase'`: before a run at change-request scope only (the merge gate's
+  // checks; inside a phase the target is not asked). The closer checks on its own, before it
+  // integrates.
+  needsMergeableBase?: true | 'outside_phase';
   // A doer that runs before the build takes the latest target branch in first
   // (`core/pipeline/take-target.ts`): the workflow asks before each of its runs, and the branch
   // is fast-forwarded or merged to `origin/<target>`, so the step works on the

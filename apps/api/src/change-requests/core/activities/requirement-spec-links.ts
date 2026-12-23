@@ -6,7 +6,7 @@
 // declarations (`requirement-specs-facts.ts`), never here:
 //
 //   - the detailed design's `verification` (`verificationLinksOf`): per requirement id (R-ids and
-//     D-ids), the spec files that will show it (`specs`);
+//     D-ids), the spec files that will show it (`specs`) and the tests in them, by title (`cases`);
 //   - where no detailed design ran (a depth that skips it, design-levels-adoption 9.3), the plan
 //     steps' `verifies` (`planLinksOf`) — the requirement ids a step's specs show — beside the step's
 //     specs: its `verifiedBy.specs` and the spec files among its `files` (by the default spec
@@ -41,7 +41,7 @@ export function verificationLinksOf(designPayload: unknown): RequirementSpecLink
     if (!isRecord(entry)) continue;
     const requirementId = entry['requirementId'];
     if (typeof requirementId !== 'string' || requirementId.trim() === '') continue;
-    links.add(requirementId, entry['specs']);
+    links.add(requirementId, entry['specs'], entry['cases']);
   }
   return links.list();
 }
@@ -107,16 +107,20 @@ export function specPath(spec: string): string {
 
 // The links by requirement, each spec once, in first-seen order.
 class Links {
-  private readonly byId = new Map<string, string[]>();
+  private readonly byId = new Map<string, { specs: string[]; cases: string[] }>();
 
-  add(requirementId: string, specs: unknown): void {
+  add(requirementId: string, specs: unknown, cases?: unknown): void {
     const id = requirementId.trim();
-    const list = this.byId.get(id) ?? [];
+    const link = this.byId.get(id) ?? { specs: [], cases: [] };
     for (const spec of stringsOf(specs)) {
       const path = specPath(spec);
-      if (path !== '' && !list.includes(path)) list.push(path);
+      if (path !== '' && !link.specs.includes(path)) link.specs.push(path);
     }
-    this.byId.set(id, list);
+    for (const title of stringsOf(cases)) {
+      const named = title.trim();
+      if (!link.cases.includes(named)) link.cases.push(named);
+    }
+    this.byId.set(id, link);
   }
 
   size(): number {
@@ -124,7 +128,11 @@ class Links {
   }
 
   list(): RequirementSpecLink[] {
-    return [...this.byId].map(([requirementId, specs]) => ({ requirementId, specs }));
+    return [...this.byId].map(([requirementId, link]) => ({
+      requirementId,
+      specs: link.specs,
+      ...(link.cases.length > 0 && { cases: link.cases }),
+    }));
   }
 }
 

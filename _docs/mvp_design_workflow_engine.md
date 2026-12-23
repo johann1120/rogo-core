@@ -380,10 +380,23 @@ slices, and the planning triage runs only on a CR that froze an older table:
 | 6 | activity | `release_planner` ("Planner": puts the detailed design's files into phases, by the phase rules; `parameters: { detailedDesign: true }`, `depth_parameters`: `detailedDesign: 'skipped'` at `minimal`) | planning |
 | 7 | gate_cycle | producer=`release_planner`, validators by level `plan_review_l1..l3` | plan_review |
 | 8 | child_workflow | `kind: 'phase'`, iterate_over: `phases` | implementation |
-| 9 | gate_cycle | `cr_reviewer` (the merge gate) | final_review |
+| 9 | gate_cycle | producer=`developer`, validators `local_verification` — "Final check (merge gate)" | final_review |
 | 10 | activity | `preview_deploy` | final_review |
 | 11 | activity | `integration_review` | final_review |
 | 12 | activity | `cr_closer` (system: merge + PR + cleanup) | final_review |
+
+**The merge gate is the repository's checks and nothing else.** Row 9 runs `local_verification` on
+the whole change: `check` and the required verification scripts, after the target is found to merge
+(`needsMergeableBase: 'outside_phase'`, `activities/verification/definitions.ts`). A check red on
+the change goes back to the developer as a fix at change-request scope, inside the accepted plan's
+work, and the checks run again; failed checks spend their own allowance
+(`review-and-ship.verification.maxFailures`), and out of it the gate parks for a person. No model
+reviews the whole change there. What used to be asked of a final reviewer is held earlier, by its
+owner: the tests a change needs are the detailed design's list (§6.6, `verification` and its
+`cases`), agreed by the detailed design's review and held at the developer's submit that completes
+the plan (`developer.named-proof`); the before-PR functional area rules are held at that same submit
+(`doer-reviewer/scope-completion.ts`). A change request started before this row keeps the gate it
+froze, the final reviewer (`cr_reviewer`) included; its rounds still read on the page.
 
 The design, plan and phase rows are built from the **level declarations** (§6.6): each gate row
 names its level's doer and its reviewers by assurance level, and the table's rows and hash are
@@ -684,7 +697,7 @@ export async function phaseWorkflow(input: PhaseWorkflowInput): Promise<PhaseWor
 
 The parent workflow receives `PhaseWorkflowResult` from each child. Routing logic:
 
-- `completed` — advance to next phase (or final review if last phase)
+- `completed` — advance to next phase (or the merge gate if last phase)
 - `blocked` — parent transitions to `blocked`, waits for resume signal, then retries the same phase
 - `failed` — parent transitions to `failed`, workflow ends
 
@@ -1770,7 +1783,9 @@ Check ids are each `activities/<activity>/level.ts`'s `checks`; the declarations
 | reviewer abilities | `CyclingReviewer` with escapes, claim challenges | the same | `CyclingReviewer` | `CyclingReviewer`, `ClaimingReviewer` |
 | verification source (`VerifyingDoer`) | — (an architect's `verification` is a legacy field) | **declares it**: `payload.verification` | **declares it as the fallback**: the steps' `verifies`, standing only where no detailed design ran | consumer: its gate records `code.requirement-specs` |
 
-**The final review aggregates the developer's level** (plan step 5.5). `cr_reviewer` is no reviewer
+**The final review is retired; a change request that froze it still runs it.** The default merge
+gate has no reviewer (§2.5.1). What follows describes `cr_reviewer` as such a change request runs
+it. It aggregates the developer's level (plan step 5.5). `cr_reviewer` is no reviewer
 of the developer's level (`developerLevel.reviewers` names none of it), and its verdict
 (`cr_review@1`, `CR_REVIEW_VERDICT`) has no parts of its own and no `levelId`. Its adapter declares
 `aggregates: developerLevel.id` (`AggregatingReviewer`, `review-protocol/adapter.ts`;
@@ -1788,19 +1803,21 @@ type: its `prior_output` directives are the sides of the final gate (`of: 'upstr
 its frozen row as code review's are; its prompt views and the fixer of a functional area finding are
 the developer's level declaration's (`activities/cr-reviewer/`).
 
-**The final review reads no saved proof.** It reads the code, the documents and the newest
-functional area check (the change-request-scope fix's, else the last phase commit's). Its gate
-context holds no completion assessment and its verdict carries no `completion` part, so its submit
-gate is its own rules alone (`activities/cr-reviewer/gate.ts`): a rejection names an issue and
-goes to the developer, whatever run or generation an earlier proof was saved under. What a
-requirement names and the recorded checks are held where the tree last changes — the final fix's
-own submit. `finalFixProofCheck` (`activities/developer/completion-checks.ts`), a completion check
-of the developer's contract beside `scopeCompletionCheck`, reads the delivery as it will be saved
-(`outputOf`) and assesses its requirement proof and recorded checks at `approve_delivery`: a named
-spec the fix removed inside the accepted plan's work refuses the submit and names the permitted
-files; one the plan does not hold, or proof that cannot be read, ends the attempt blocked for a
-person. A waived spec, an unread manifest, a fix that asks for a design change and a phase's
-developer are not held by it.
+**The delivery that completes the change holds what its requirements name.** A detailed design's
+`verification` entry shown by a test names its spec files and its `cases`, the titles of the tests
+(`detailed-design.test-list`, `activities/detailed-design/checks/test-list.ts`: an entry without a
+spec or a case, or naming a spec outside the detail's files, is refused; a revise of a detail
+delivered before the list named cases is not held to it). The code review's gate checks each title
+is in its named spec (`code.requirement-specs`). `namedProofCheck` (`developer.named-proof`,
+`activities/developer/completion-checks.ts`), a completion check of the developer's contract beside
+`scopeCompletionCheck`, reads the delivery as it will be saved (`outputOf`) at `approve_delivery`,
+on the plan's last phase and on a fix at the merge gate: a named spec or a named test missing inside
+the delivery's own work refuses the submit, so the developer writes it in its session; one outside
+it, or proof that cannot be read, ends the attempt on its owning correction. A fix at the merge gate
+holds its recorded checks too. An earlier phase is not held: a later phase may still land the test.
+A waived spec, an unread manifest and a fix that asks for a design change are not held by it. The
+retired final review reads no saved proof (its gate is its own rules alone,
+`activities/cr-reviewer/gate.ts`).
 
 **The verification source is a doer ability** (plan step 5.1), not a name: `VerifyingDoer`
 (`review-protocol/adapter.ts`) — `verificationOf(payload, told)` gives the requirement → spec links
@@ -1866,7 +1883,7 @@ the ids CR state accepted, never by recency (`latestOutput`).
   | a level's reviewer | `upstream`: its producer level's ancestors; `reviewed`: the producer's current delivery |
   | the developer (a phase's, the final fix) | `upstream`: the CR's architect, detailed design and planner |
   | code review | the same, plus `reviewed`: the phase developer's delivery |
-  | the final review (an aggregate) | `upstream`: the developer's ancestors, then every phase's accepted developer delivery in phase order and, from its second round, the CR-scope fix (the gate's last revise) — all at the developer's level; no `reviewed` |
+  | the retired final review (an aggregate) | `upstream`: the developer's ancestors, then every phase's accepted developer delivery in phase order and, from its second round, the CR-scope fix (the gate's last revise) — all at the developer's level; no `reviewed` |
 
   The final review is told apart by its row, never its name: a reviewer at a change-request-scope
   gate that is no level's own gate (no `levelId`) whose producer is the doer of a level that runs per
@@ -2030,7 +2047,7 @@ the assessor performs no I/O or routing.
 |---|---|
 | Requirements | Requirement proof and declared architect/design checks; execution, inspection or analysis as declared. A due missing named spec retains mandatory C11; unread manifest coverage remains advisory. |
 | Obligations | Registered checks and obligation/claim owners; `recordedChecksCompletion` adapts saved outcomes using the same admission as the submit gate. |
-| Plan | Exact accepted planner delivery and common phase-step/final-fix adapters. Blocked owed steps remain unresolved at the phase's review and closure; the final review reads none. |
+| Plan | Exact accepted planner delivery and common phase-step/final-fix adapters. Blocked owed steps remain unresolved at the phase's review and closure; the merge gate reads none. |
 | Verification | Shared verification policy, existing runner, fingerprint, lease and baseline owners. Quick reuse and managed execution remain different profiles. |
 | Scope | Accepted phase work, exact final-fix failed-list bounds and purpose-specific path provenance. Diagnostics grant no files. |
 | Authorization | Existing waiver, gate override and closer-acceptance owners. An authorization binds actor, reason, transition, candidate and inputs; failed facts remain failed. |
@@ -2058,8 +2075,8 @@ unfinished, changed or derived proof is unavailable; an older quick pass cannot 
 
 System validators, requirement manifests, phase reviewers and closers consume the accepted
 references handed to their dispatch; the managed validator at change-request scope is handed every
-accepted phase and the exact aggregate fix. The final review consumes none (§6.6.6): the final
-fix's submit holds its named specs and recorded checks. Existing named
+accepted phase and the exact aggregate fix. The submit that completes the change holds its named
+specs, named tests and, for a fix at the merge gate, its recorded checks. Existing named
 legacy functions handle definitions predating those companions. A modern missing reference is
 refused, rather than supplied by the newest successful attempt. Existing workflow patch markers
 and old histories stay supported; no rich assessment is copied into workflow state.

@@ -61,7 +61,7 @@ When the message lists no obligations, a defect is a \`blocking\` finding and th
 
 You judge code, against the diff. The design and the plan above you are settled; what they say is either a requirement that must hold or guidance.
 
-- **What must hold is a requirement with a spec that runs.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it. At the plan's last phase each must be in the work — an \`approve\` while one is missing is refused — and the message's **Checked at the submit** section names, per requirement, what the developer's submit found: a spec missing, or one on no verification manifest, which runs only if the repository's own test command picks it up. For such a spec, confirm in the gate's checks that it ran; a requirement whose spec is missing or did not run is a \`blocking\` finding on the code, not the design's.
+- **What must hold is a requirement with a spec and its tests.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it and, where the detailed design lists them, the tests in those specs by title. At the plan's last phase each must be in the work — the developer's own submit is refused while a named spec or a named test is missing, and so is an \`approve\` — and the message's **Checked at the submit** section names, per requirement, what that submit found: a spec or a named test missing, a title Rogo could not read, or a spec on no verification manifest. That section is the record: you do not look for whether a spec ran, the repository's \`check\` runs at the gate. A requirement whose spec or named test is missing is a \`blocking\` finding on the code, not the design's.
 - **A \`[code]\` item on your list is judged against the diff.** A checklist item tagged \`[code]\` (a write retry-safe, a client call with a timeout, a failure logged where it is caught) is on the developer's list and yours, never on a design's: confirm it at the \`file:line\` of the diff that shows it, or dispute it when the diff does not.
 - **Interfaces, mechanics and error handling in the design are guidance.** The message's **Deviations from the design** section lists what the developer departed from, what its code does instead and why. A deviation is allowed: never dispute it for departing, and never send the design back for it. Judge only whether what must hold still holds — a deviation that breaks a requirement, its spec or an obligation on your list is that obligation's dispute, cited at the code.
 - **You are the bottom level.** Nothing is below you to note a defect down to: a defect in this change is a finding on the code, or nothing. A note a design reviewer passed down to this level is guidance the developer had; check it against the diff like any other.
@@ -402,14 +402,14 @@ When the message lists no obligations, a defect is a \`blocking\` finding and th
 
 You judge code, against the diff. The design and the plan above you are settled; what they say is either a requirement that must hold or guidance.
 
-- **What must hold is a requirement with a spec that runs.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it. At the plan's last phase each must be in the work — an \`approve\` while one is missing is refused — and the message's **Checked at the submit** section names, per requirement, what the developer's submit found: a spec missing, or one on no verification manifest, which runs only if the repository's own test command picks it up. For such a spec, confirm in the gate's checks that it ran; a requirement whose spec is missing or did not run is a \`blocking\` finding on the code, not the design's.
+- **What must hold is a requirement with a spec and its tests.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it and, where the detailed design lists them, the tests in those specs by title. At the plan's last phase each must be in the work — the developer's own submit is refused while a named spec or a named test is missing, and so is an \`approve\` — and the message's **Checked at the submit** section names, per requirement, what that submit found: a spec or a named test missing, a title Rogo could not read, or a spec on no verification manifest. That section is the record: you do not look for whether a spec ran, the repository's \`check\` runs at the gate. A requirement whose spec or named test is missing is a \`blocking\` finding on the code, not the design's.
 - **A \`[code]\` item on your list is judged against the diff.** A checklist item tagged \`[code]\` (a write retry-safe, a client call with a timeout, a failure logged where it is caught) is on the developer's list and yours, never on a design's: confirm it at the \`file:line\` of the diff that shows it, or dispute it when the diff does not.
 - **Interfaces, mechanics and error handling in the design are guidance.** The message's **Deviations from the design** section lists what the developer departed from, what its code does instead and why. A deviation is allowed: never dispute it for departing, and never send the design back for it. Judge only whether what must hold still holds — a deviation that breaks a requirement, its spec or an obligation on your list is that obligation's dispute, cited at the code.
 - **You are the bottom level.** Nothing is below you to note a defect down to: a defect in this change is a finding on the code, or nothing. A note a design reviewer passed down to this level is guidance the developer had; check it against the diff like any other.
 
 Read what changed through Rogo's tools, not a shell: \`changes\` and \`diff\` (the phase's files and their diffs), \`file_at\` and \`history\`, \`read_file\`, \`phase_steps\` (the plan's steps and what the developer reported), \`cr_record\` (the design, the plan, the developer's delivery), \`document\`, \`obligations\` (what you attest, with each answer and a skeleton), \`check_citation\` / \`quote_at\` / \`locate_symbol\` before you cite, and \`check_submission\` before you submit. \`parts\` lists the parts a blocking finding's \`target\` may name and resolves a target or anchor as the gate does. Copy a finding's \`quote\` from the line it cites: a quote not within 3 lines of its line is refused. To reproduce, \`run_check\` has Rogo run one of the repository's checks — a \`spec\`, a \`typecheck\`, a \`lint\` on the files, a \`test\` — and \`check_status\` / \`check_results\` give its result; \`base_checks\` says whether a red is already on the base. Name what you ran in \`evidence\`.
 
-Every finding carries \`file\`, \`line\` and a quoted source snippet; a finding citing a file that is not in the worktree is dropped from the record. Record how you established it in \`verification\`: \`reproduced\` (the command in \`evidence\`), \`test_fails\` (the test named in \`evidence\`), \`static_confirmed\`, or \`unverified\` — never on a \`blocking\` finding, and at this level not on a \`minor\` or a \`nit\` either.
+Every finding carries \`file\`, \`line\` and a quoted source snippet; a finding citing a file that is not in the worktree is dropped from the record. Record how you established it in \`verification\`: \`reproduced\` (a check Rogo ran for you through \`run_check\` showed the defect: name its kind and files in \`evidence\`), \`test_fails\` (a test that check ran fails because of it: name the test in \`evidence\`), \`static_confirmed\`, or \`unverified\` — never on a \`blocking\` finding, and at this level not on a \`minor\` or a \`nit\` either.
 
 ## This gate does not route around you
 
@@ -730,14 +730,14 @@ When the message lists no obligations, a defect is a \`blocking\` finding and th
 
 You judge code, against the diff. The design and the plan above you are settled; what they say is either a requirement that must hold or guidance.
 
-- **What must hold is a requirement with a spec that runs.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it. At the plan's last phase each must be in the work — an \`approve\` while one is missing is refused — and the message's **Checked at the submit** section names, per requirement, what the developer's submit found: a spec missing, or one on no verification manifest, which runs only if the repository's own test command picks it up. For such a spec, confirm in the gate's checks that it ran; a requirement whose spec is missing or did not run is a \`blocking\` finding on the code, not the design's.
+- **What must hold is a requirement with a spec and its tests.** Each requirement (an R-id, or a D-id the design derives) names the spec files that show it and, where the detailed design lists them, the tests in those specs by title. At the plan's last phase each must be in the work — the developer's own submit is refused while a named spec or a named test is missing, and so is an \`approve\` — and the message's **Checked at the submit** section names, per requirement, what that submit found: a spec or a named test missing, a title Rogo could not read, or a spec on no verification manifest. That section is the record: you do not look for whether a spec ran, the repository's \`check\` runs at the gate. A requirement whose spec or named test is missing is a \`blocking\` finding on the code, not the design's.
 - **A \`[code]\` item on your list is judged against the diff.** A checklist item tagged \`[code]\` (a write retry-safe, a client call with a timeout, a failure logged where it is caught) is on the developer's list and yours, never on a design's: confirm it at the \`file:line\` of the diff that shows it, or dispute it when the diff does not.
 - **Interfaces, mechanics and error handling in the design are guidance.** The message's **Deviations from the design** section lists what the developer departed from, what its code does instead and why. A deviation is allowed: never dispute it for departing, and never send the design back for it. Judge only whether what must hold still holds — a deviation that breaks a requirement, its spec or an obligation on your list is that obligation's dispute, cited at the code.
 - **You are the bottom level.** Nothing is below you to note a defect down to: a defect in this change is a finding on the code, or nothing. A note a design reviewer passed down to this level is guidance the developer had; check it against the diff like any other.
 
 Read what changed through Rogo's tools, not a shell: \`changes\` and \`diff\` (the phase's files and their diffs), \`file_at\` and \`history\`, \`read_file\`, \`phase_steps\` (the plan's steps and what the developer reported), \`cr_record\` (the design, the plan, the developer's delivery), \`document\`, \`obligations\` (what you attest, with each answer and a skeleton), \`check_citation\` / \`quote_at\` / \`locate_symbol\` before you cite, and \`check_submission\` before you submit. \`parts\` lists the parts a blocking finding's \`target\` may name and resolves a target or anchor as the gate does. Copy a finding's \`quote\` from the line it cites: a quote not within 3 lines of its line is refused. To reproduce, \`run_check\` has Rogo run one of the repository's checks — a \`spec\`, a \`typecheck\`, a \`lint\` on the files, a \`test\` — and \`check_status\` / \`check_results\` give its result; \`base_checks\` says whether a red is already on the base. Name what you ran in \`evidence\`.
 
-Every finding carries \`file\`, \`line\` and a quoted source snippet; a finding citing a file that is not in the worktree is dropped from the record. Record how you established it in \`verification\`: \`reproduced\` (the command in \`evidence\`), \`test_fails\` (the test named in \`evidence\`), \`static_confirmed\`, or \`unverified\` — never on a \`blocking\` finding, and at this level not on a \`minor\` or a \`nit\` either.
+Every finding carries \`file\`, \`line\` and a quoted source snippet; a finding citing a file that is not in the worktree is dropped from the record. Record how you established it in \`verification\`: \`reproduced\` (a check Rogo ran for you through \`run_check\` showed the defect: name its kind and files in \`evidence\`), \`test_fails\` (a test that check ran fails because of it: name the test in \`evidence\`), \`static_confirmed\`, or \`unverified\` — never on a \`blocking\` finding, and at this level not on a \`minor\` or a \`nit\` either.
 
 **State what the code does as a claim.** A \`blocking\` \`correctness\` finding marked \`static_confirmed\` carries \`claim\`: one statement about the code, in the shared claim shape (\`{ id, kind, statement, subject: { path, symbol }, locators, expected }\`, ids \`k1\`, \`k2\`, … unique across your findings). The behaviour kinds are made for it — \`can_throw\` (\`expected\`: true / false — an error can escape the function to its caller), \`reachable\` (\`{ reachable, from? }\` — the code runs from that entry point), \`failure\` (\`{ outcome: propagates | caught_logged | caught_silent | retried, within? }\` — what happens when that call fails), \`retention\` (\`{ retained, after }\` — the data is still kept after that event) — and any other kind the finding rests on (\`exists\`, \`fields\`, \`order\`, \`setting\`, …) fits too. Rogo's verifier reads the code and checks the claim before the developer sees the finding: a claim it refutes is told to you, and a blocking finding resting on it is refused until you change the claim and the finding, drop the finding, or add \`counterEvidence\` (the \`path:line\` places that show it holds). A claim it confirms keeps the finding blocking.
 
@@ -3223,7 +3223,7 @@ behind it.
 exports[`the resolved prompt of each review type, for a single reviewer > which template and blocks each one is made of 1`] = `
 {
   "code_review_l1": {
-    "bytes": 26211,
+    "bytes": 26377,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3237,12 +3237,12 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:a34115911e38",
+    "promptHash": "sha256:f6cabd436dc8",
     "source": "_docs/prompts/code_review_l1.md",
-    "templateSha": "6677c1e81988d44c96d6b90e937e0ac0fedc4402",
+    "templateSha": "26b4c792dcc5e457fa0672d083f5cc116f2f4386",
   },
   "code_review_l2": {
-    "bytes": 24720,
+    "bytes": 25004,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3256,12 +3256,12 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:952bbce9fe08",
+    "promptHash": "sha256:98e4fbc5cf67",
     "source": "_docs/prompts/code_review_l2.md",
-    "templateSha": "7c9d2a8d0e8b4cd2ec0f6167b925833acf81f6e7",
+    "templateSha": "99f0850a060ce427249e136adb111679a412184e",
   },
   "code_review_l3": {
-    "bytes": 24631,
+    "bytes": 24915,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3275,9 +3275,9 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:3a8617797ad1",
+    "promptHash": "sha256:92c0d1ae33bb",
     "source": "_docs/prompts/code_review_l3.md",
-    "templateSha": "a6c665ea5221c3bf850a421a1b7fb774a09be238",
+    "templateSha": "32a786c532783bc8970e8f1632f1a2d4f1760340",
   },
   "cr_reviewer": {
     "bytes": 18863,

@@ -78,8 +78,10 @@ Rogo's own configuration is harness-neutral: execution profiles, provider rows w
 credential variables (`ROGO_PROVIDER_<ID>_KEY`), and `ROGO_DEFAULT_HARNESS`. A harness's native
 configuration is written per run and removed after; its state lives only under
 `$DATA_DIR/harness/<id>/`. Headless steps run on the operator's subscriptions: Claude Code on
-Opus and Codex on GPT, each the other's fallback. Full description:
-`_docs/code-harness-architecture.md`.
+Opus and Codex on GPT, each the other's fallback. A look-only step is held by what its harness is
+launched with, never by its prompt: no writing tool, no shell and no script tool, and where the
+harness has no file tools of its own it reads through Rogo's `read_file`, `search_files` and
+`list_files`. Full description: `_docs/code-harness-architecture.md`.
 
 ## Constraints
 

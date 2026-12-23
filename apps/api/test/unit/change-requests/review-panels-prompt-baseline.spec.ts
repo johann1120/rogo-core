@@ -45,6 +45,7 @@ import { PLAN_REVIEW_CONTRACT_ID } from '../../../src/change-requests/core/activ
 import type { PromptBriefRun } from '../../../src/change-requests/core/structured-contract/index.js';
 import { contractPromptBrief } from '../../../src/change-requests/core/structured-contract/index.js';
 import { PromptResolver } from '../../../src/change-requests/infrastructure/agents/execution/prompt-resolver.js';
+import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 import { buildTestApp, resetAllPorts } from '../../integration/_setup.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
@@ -207,7 +208,11 @@ describe('the reviewer roster each plan, code and final reviewer is shown', () =
     [
       'cr_reviewer, alone',
       CR_REVIEW_CONTRACT_ID,
-      { activityType: 'cr_reviewer', stepParameters: {} },
+      {
+        activityType: 'cr_reviewer',
+        stepParameters: {},
+        definition: recordedFinalReviewDefinition(),
+      },
     ],
   ];
   for (const [name, contractId, run] of runs) {

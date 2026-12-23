@@ -9,8 +9,9 @@
 import { CR_TERMINAL_STATUSES } from '@rogo/api-schemas';
 
 // How a merge-conflict park's reason starts. The seam throws
-// `${BASE_CONFLICT_REASON}<target> in <files>`; the final review's gate prefixes it with
-// "cr_reviewer produced no verdict: ", so a reader matches it with `includes`.
+// `${BASE_CONFLICT_REASON}<target> in <files>`; a gate prefixes it with the validator it was
+// refused for ("local_verification produced no verdict: ", "cr_reviewer produced no verdict: "),
+// so a reader matches it with `includes`.
 export const BASE_CONFLICT_REASON = 'Merge conflict with ';
 
 export function baseConflictReason(targetBranch: string, files: readonly string[]): string {
@@ -21,7 +22,7 @@ export function baseConflictReason(targetBranch: string, files: readonly string[
 // conflict in: parked on it, or ended.
 export const SETTLED_CR_STATUSES: readonly string[] = ['blocked', ...CR_TERMINAL_STATUSES];
 
-// Who found it: the merge check before the final review or the close, or a redo whose update
+// Who found it: the merge check before the merge gate's checks, a final review or the close, or a redo whose update
 // from the target branch conflicted.
 export type BaseConflictSource = 'check' | 'redo';
 

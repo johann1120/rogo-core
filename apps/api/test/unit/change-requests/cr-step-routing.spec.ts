@@ -99,21 +99,22 @@ describe('the seeded CR step table', () => {
     expect(gate.status_on_entry).toBe('design_review');
   });
 
-  // final-review-sends-fixes-to-developer 3.1: a final-review reject goes back to the developer
-  // as a fix, the repository's checks run on the fixed tree before the reviewer reads it again,
-  // and four rounds out it parks for a person. No inert producer, no `retry_producer: false`.
-  it('sends the final review gate 9 rejects to the developer, checked before it is read again', () => {
+  // designed-tests-decide-merge-gate-runs-check 2.3: the merge gate is the repository's checks
+  // alone. A red check goes back to the developer as a fix and the checks run again. Its id,
+  // index, producer, completion input, cycle budget and status are the final review gate's, so
+  // a redo can take it from a frozen table.
+  it('runs the checks alone at the merge gate, step 9, and sends a red check to the developer', () => {
     const row = step(9);
     expect(row?.kind).toBe('gate_cycle');
     expect(row?.config).toEqual({
       status_on_entry: 'final_review',
       producer_activity_type: 'developer',
-      validator_activity_types: ['local_verification', 'cr_reviewer'],
+      validator_activity_types: ['local_verification'],
       max_cycles: 4,
       cycle_budget: 'final_review',
       on_block: 'notify_human',
       on_exhausted: 'block',
-      label: 'Final review (merge gate)',
+      label: 'Final check (merge gate)',
       // Its producer's level's declaration (plan-review-on-the-shared-doer-reviewer-base 5.2): the
       // developer's upstream, no correction routing, the fix's budget continuation.
       upstream_producers: ['solution_architect', 'detailed_design', 'release_planner'],

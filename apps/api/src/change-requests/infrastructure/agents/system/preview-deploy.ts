@@ -79,7 +79,10 @@ export async function previewDeployHandler(
     return failed(`preview_deploy: ${read.reason}`);
   }
 
-  const opts = previewOptionsOf(read.settings, read.settings.command, {
+  const command = read.settings.command;
+  if (command === undefined) return skippedResult(`${DEPLOY_FILE} names no command`);
+
+  const opts = previewOptionsOf(read.settings, command, {
     crNumber: context.changeRequestNumber,
     crSlug: context.changeRequestSlug,
     branch: context.changeRequestBranch,

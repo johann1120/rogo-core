@@ -33,6 +33,6 @@ describe('phaseCommitMessage', () => {
       description: 'Do it',
     });
     expect(message).not.toContain('(step ');
-    expect(finalFixCommitMessage(1)).toBe('[CR-1] Final review fix');
+    expect(finalFixCommitMessage(1)).toBe('[CR-1] Final fix');
   });
 });

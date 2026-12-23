@@ -19,6 +19,7 @@
 import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isRecord } from '@rogo/api-schemas/primitives';
 import type {
   UsageSnapshot,
   UsageWindow,
@@ -274,6 +275,29 @@ export function requestsOfRollout(text: string): ModelRequest[] {
   if (complete === -1) return scan.requests;
   for (const line of text.slice(0, complete).split('\n')) scan.line(line);
   return scan.requests;
+}
+
+// The scripts the model had evaluated: one per complete `response_item` whose payload is a
+// `custom_tool_call` named `exec` (the script tool), in rollout order. codex-acp sends no update
+// for such a cell, so the rollout is the only record of one that called no tool.
+export function scriptCallsOfRollout(text: string): { id: string; script: string }[] {
+  const cells: { id: string; script: string }[] = [];
+  const complete = text.lastIndexOf('\n');
+  if (complete === -1) return cells;
+  for (const line of text.slice(0, complete).split('\n')) {
+    if (!line.includes('"custom_tool_call"')) continue;
+    const envelope = envelopeOf(line);
+    const payload = envelope?.['payload'];
+    if (envelope?.['type'] !== 'response_item' || !isRecord(payload)) continue;
+    if (payload['type'] !== 'custom_tool_call' || payload['name'] !== 'exec') continue;
+    const id = payload['call_id'];
+    const input = payload['input'];
+    cells.push({
+      id: typeof id === 'string' && id !== '' ? id : `exec-cell-${String(cells.length + 1)}`,
+      script: typeof input === 'string' ? input : JSON.stringify(input ?? ''),
+    });
+  }
+  return cells;
 }
 
 export async function readRollout(codexHome: string, threadId: string): Promise<string | null> {

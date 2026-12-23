@@ -13,7 +13,10 @@ import type { CheckItem, CheckResult } from '../doer-reviewer/check.js';
 import { assessCompletion } from '../doer-reviewer/completion-assessment.js';
 import { savedCheckIn } from '../doer-reviewer/recorded-checks.js';
 import {
+  type MissingRequirementCase,
   type MissingRequirementSpec,
+  missingCasesIn,
+  missingSpecsIn,
   REQUIREMENT_SPECS_CHECK_ID,
   type RequirementSpecsFinding,
   requirementSpecsFindingSchema,
@@ -114,9 +117,11 @@ export type RequirementProofBlock =
       readonly source: string;
       readonly names?: string;
       readonly missing: MissingRequirementSpec[];
+      // The named tests no spec of their requirement declares; [] in a result from before them.
+      readonly missingCases: MissingRequirementCase[];
     };
 
-/** C11's calibrated admission: named missing specs and unreadable findings block; other items advise. */
+/** C11's calibrated admission: named missing specs or cases and unreadable findings block; other items advise. */
 export function requirementProofBlock(
   saved: SavedRequirementSpecs | null | undefined,
 ): RequirementProofBlock | null {
@@ -130,7 +135,8 @@ export function requirementProofBlock(
         kind: 'missing',
         source: first.source,
         ...(saved?.sourceNames !== undefined && { names: saved.sourceNames }),
-        missing: findings.flatMap((finding) => finding.missing),
+        missing: missingSpecsIn(findings),
+        missingCases: missingCasesIn(findings),
       };
 }
 
@@ -237,16 +243,22 @@ function requirementFacts(saved: SavedRequirementSpecs | null): RequirementFact[
   if (blocked?.kind === 'unavailable')
     return [{ id: 'saved-proof', state: 'unavailable', mandatory: true, reason: blocked.reason }];
   const missing = new Map<string, string[]>();
-  for (const finding of saved?.findings ?? [])
-    for (const entry of finding.missing) {
-      const paths = missing.get(entry.requirementId) ?? [];
-      paths.push(entry.path);
-      missing.set(entry.requirementId, paths);
-    }
+  for (const entry of missingSpecsIn(saved?.findings ?? [])) {
+    const paths = missing.get(entry.requirementId) ?? [];
+    paths.push(entry.path);
+    missing.set(entry.requirementId, paths);
+  }
+  const undeclared = new Map<string, { cases: string[]; specs: string[] }>();
+  for (const entry of missingCasesIn(saved?.findings ?? [])) {
+    const row = undeclared.get(entry.requirementId) ?? { cases: [], specs: [] };
+    row.cases.push(entry.case);
+    for (const spec of entry.specs) if (!row.specs.includes(spec)) row.specs.push(spec);
+    undeclared.set(entry.requirementId, row);
+  }
   const items = new Map(
     (saved?.originalItems ?? saved?.items ?? []).map((item) => [item.id, item]),
   );
-  const ids = new Set([...items.keys(), ...missing.keys()]);
+  const ids = new Set([...items.keys(), ...missing.keys(), ...undeclared.keys()]);
   if (ids.size === 0)
     return [
       {
@@ -266,6 +278,15 @@ function requirementFacts(saved: SavedRequirementSpecs | null): RequirementFact[
         mandatory: true,
         reason: `Named specs missing: ${absent.join(', ')}`,
         paths: absent,
+      };
+    const cases = undeclared.get(id);
+    if (cases !== undefined)
+      return {
+        id,
+        state: 'failed',
+        mandatory: true,
+        reason: `Named tests missing: ${cases.cases.map((title) => JSON.stringify(title)).join(', ')} — no test of that title in ${cases.specs.join(', ')}`,
+        paths: cases.specs,
       };
     return {
       id,
@@ -301,6 +322,8 @@ export interface RequirementTraceSource {
   readonly items: readonly CheckItem[];
   // Each requirement's named specs the tree did not have.
   readonly missing: readonly MissingRequirementSpec[];
+  // Each requirement's named tests no spec of it declares.
+  readonly missingCases: readonly MissingRequirementCase[];
   readonly waiver?: string;
 }
 
@@ -343,6 +366,7 @@ export function requirementTraceOf(
           reason: read.reason,
           items: [],
           missing: [],
+          missingCases: [],
         },
         saved: null,
       };
@@ -354,7 +378,8 @@ export function requirementTraceOf(
         outcome: result === null ? 'none' : 'saved',
         ...(result?.notChecked !== undefined && { reason: result.notChecked }),
         items: result?.items ?? [],
-        missing: (result?.findings ?? []).flatMap((finding) => finding.missing),
+        missing: missingSpecsIn(result?.findings ?? []),
+        missingCases: missingCasesIn(result?.findings ?? []),
         ...(result?.waiver !== undefined && { waiver: result.waiver.id }),
       },
       saved: result,

@@ -35,6 +35,7 @@ import {
   gateRowConfigOf,
   levelRowFieldsOf,
 } from '../doer-reviewer/gate-rows.js';
+import type { GateCycleStepConfig } from '../domain/workflow.js';
 import type {
   activityStepConfigSchema,
   childWorkflowStepConfigSchema,
@@ -209,20 +210,23 @@ export const CR_STEPS: readonly StepTableRow[] = [
     },
   },
   {
-    // The final review gates merge (_plans/final-review-sends-fixes-to-developer.md, 3.1). A
-    // reject goes back to the developer as a fix request bounded by the files the reviewer
-    // named — at CR scope, no phase — then the repository's checks run on the fixed tree
-    // (`local_verification`; outside a phase it has no spec manifest) and the final review
-    // reads it again. Verify-first: the reviewer runs only on a round whose checks passed. No
-    // design, plan or per-phase code review runs again. Out of rounds, it parks for a person.
-    // A CR started before this row keeps the one it froze: `cr_reviewer` as its own inert
-    // producer (`retry_producer: false`), so a reject there still cannot reach anyone.
+    // The merge gate is the repository's checks and nothing else
+    // (_plans/designed-tests-decide-merge-gate-runs-check.md, 2.3): `local_verification` runs
+    // `check` and the required verification scripts on the whole change, after the target is
+    // found to merge (`needsMergeableBase`). A check red on the change goes back to the developer
+    // as a fix at CR scope, no phase, inside the accepted plan's work, and the checks run again;
+    // failed checks spend their own allowance (`review-and-ship.verification.maxFailures`), and
+    // out of it the gate parks for a person. No model reviews the whole change here: the tests a
+    // change needs are the detailed design's list, held at the developer's last submit, and the
+    // before-PR functional area rules are held there too (`scope-completion.ts`).
+    // A CR started before this row keeps the gate it froze, the final reviewer included
+    // (`cr_reviewer`); its rounds read back through `RETIRED_GATE_VALIDATORS` below.
     //
-    // `developer` produces two gates now — this one and the phase's code review (PHASE_STEPS
+    // `developer` produces two gates — this one and the phase's code review (PHASE_STEPS
     // step 2). They are told apart by their level: this one is a CR step (`cr/<step id>`), the
     // other a phase step (`phase:<id>/<step id>`); a lookup by producer alone is ambiguous.
     //
-    // Built by hand — `cr_reviewer` is no reviewer of the developer's level — but its producer is
+    // Built by hand — it is not the developer's level's gate — but its producer is
     // the developer's level's doer, so it carries that level's declaration fields as every row
     // that dispatches a level does (plan-review-on-the-shared-doer-reviewer-base 5.2): its
     // upstream, and the budget continuation of the fix. No `level_id`: it is not the level's gate.
@@ -231,12 +235,12 @@ export const CR_STEPS: readonly StepTableRow[] = [
     config: {
       status_on_entry: 'final_review',
       producer_activity_type: declaredLevel('developer').doer,
-      validator_activity_types: ['local_verification', 'cr_reviewer'],
+      validator_activity_types: ['local_verification'],
       max_cycles: FINAL_REVIEW_MAX_CYCLES.default,
       cycle_budget: 'final_review',
       on_block: 'notify_human',
       on_exhausted: 'block',
-      label: 'Final review (merge gate)',
+      label: 'Final check (merge gate)',
       ...levelRowFieldsOf(declaredLevel('developer'), LEVELS),
       completion_input: {
         level: declaredLevel('developer').id,
@@ -339,10 +343,12 @@ export const PHASE_STEPS: readonly StepTableRow[] = [
 ];
 
 // Validators a gate of these tables ran once and no longer runs, by the level
-// they ran at, keyed by the gate's producer. `developer` produces two gates (the
-// phase's code review and the final review, CR step 9); neither has retired a
-// validator, so no key here names a producer of more than one gate. Not a step: the workflow never reads it — a CR runs the
-// validators its frozen definition names (`domain/definition-snapshot.ts`).
+// they ran at, keyed by the gate: its producer, and whether it is the gate of the
+// whole change (`completion_input.aggregate`, the merge gate). `developer`
+// produces two gates — the phase's code review and the merge gate, CR step 9 —
+// so the producer alone does not name one. Not a step: the workflow never reads
+// it — a CR runs the validators its frozen definition names
+// (`domain/definition-snapshot.ts`).
 // What reads it is every reader of the CURRENT tables that places a past or
 // in-flight run in its gate — position and history (`gate-history/gate.ts`
 // `validatorsOf`), the roster's gate lookup (`review-protocol/roster.ts`) and
@@ -359,23 +365,41 @@ const RETIRED_DESIGN_LENSES: readonly string[] = [
   'design_review_cost',
 ];
 
-export const RETIRED_GATE_VALIDATORS: ReadonlyMap<
-  string,
-  Readonly<Record<1 | 2 | 3, readonly string[]>>
-> = new Map([
-  ['solution_architect', { 1: [], 2: RETIRED_DESIGN_LENSES, 3: RETIRED_DESIGN_LENSES }],
-]);
+// The final review ran after the checks at the merge gate, at every level, until the gate
+// became the checks alone (_plans/designed-tests-decide-merge-gate-runs-check.md, 2.3).
+const RETIRED_FINAL_REVIEW: readonly string[] = ['cr_reviewer'];
 
-// The validators the gate produced by `producerActivityType` once ran at
-// `level` and no longer does; empty for a gate with none.
-export function retiredGateValidators(
-  producerActivityType: string,
-  level: 1 | 2 | 3,
-): readonly string[] {
-  const byLevel = RETIRED_GATE_VALIDATORS.get(producerActivityType);
-  if (byLevel === undefined) return [];
-  if (level === 1) return byLevel[1];
-  return level === 2 ? byLevel[2] : byLevel[3];
+export interface RetiredGateValidators {
+  readonly producer: string;
+  readonly wholeChange: boolean;
+  readonly byLevel: Readonly<Record<1 | 2 | 3, readonly string[]>>;
+}
+
+export const RETIRED_GATE_VALIDATORS: readonly RetiredGateValidators[] = [
+  {
+    producer: 'solution_architect',
+    wholeChange: false,
+    byLevel: { 1: [], 2: RETIRED_DESIGN_LENSES, 3: RETIRED_DESIGN_LENSES },
+  },
+  {
+    producer: 'developer',
+    wholeChange: true,
+    byLevel: { 1: RETIRED_FINAL_REVIEW, 2: RETIRED_FINAL_REVIEW, 3: RETIRED_FINAL_REVIEW },
+  },
+];
+
+/** A gate as the retired validators are keyed by: read off its row's config. */
+export type RetiredGateKey = Pick<GateCycleStepConfig, 'producerActivityType' | 'completionInput'>;
+
+// The validators `gate` once ran at `level` and no longer does; empty for a gate with none.
+export function retiredGateValidators(gate: RetiredGateKey, level: 1 | 2 | 3): readonly string[] {
+  const wholeChange = gate.completionInput?.aggregate === true;
+  const retired = RETIRED_GATE_VALIDATORS.find(
+    (entry) => entry.producer === gate.producerActivityType && entry.wholeChange === wholeChange,
+  );
+  if (retired === undefined) return [];
+  if (level === 1) return retired.byLevel[1];
+  return level === 2 ? retired.byLevel[2] : retired.byLevel[3];
 }
 
 export const STEP_TABLES: Readonly<Record<StepTableKind, readonly StepTableRow[]>> = {

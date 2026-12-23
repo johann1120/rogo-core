@@ -232,7 +232,8 @@ are compared that way.
                                written map — the phase's findings fail the commit
           │
           ▼
-  final review                 refuses an approval over the before-PR findings
+  the completing submit        the developer's submit that completes the change is
+                               refused over the before-PR findings
 ```
 
 Every stage revises one list — the CR store document's `areaListRevisions` (`areaListRevised`),
@@ -286,7 +287,8 @@ and the developer gate names a reach the list does not cover while the coder can
 (`functional_area_reach_unlisted`). What is refused is a change the list does not cover at all:
 the phase commit records `functional_area_off_list` over the whole CR's code (Rogo's records,
 lockfiles and `_rogo/` aside; a central map's root-default file counts as the root policy's
-functional area), and the final review refuses an approval while it stands — with
+functional area), and the developer's submit that completes the change (the plan's last phase, or
+a fix at the merge gate) is refused while it stands — with
 `new_functional_area_not_created`, `functional_area_listed_unused` (an entry no changed code file
 or own folder policy lands in and no `unusedReason` explains) and `map_lint_new_findings`.
 For `functional_area_listed_unused` alone, a changed `<dir>/_rogo/policy.yaml` counts toward that exact folder's

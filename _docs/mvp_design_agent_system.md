@@ -688,7 +688,7 @@ Every activity type in the workflow maps to an agent category. The category dete
 | `developer` | agent | Claude Code (Headless) | Development | Writes code in worktree based on phase plan |
 | `code_review_l1` | agent | Claude Code (Headless) | Review | Reviews code changes, approves or rejects |
 | `code_review_l2`, `_l3` | agent | as `_l1` | Review | The reviewer at assurance level 2 and 3 |
-| `cr_reviewer` | agent | Claude Code (Interactive) | Review | Developer-driven final review before merge |
+| `cr_reviewer` | agent | Claude Code (Interactive) | Review | Retired: the merge gate is the repository's checks. Runs only on a change request that froze it |
 | `local_verification` | system | _(none)_ | System | Runs lint, typecheck, tests in worktree |
 | `phase_committer` | system | _(none)_ | System | Commits phase changes to feature branch |
 | `phase_closer` | system | _(none)_ | System | Marks phase as completed |
@@ -706,7 +706,7 @@ These are **defaults** — every activity assignment is overrideable via the ass
 |---------|-----|
 | `solution_architect` → **Interactive** | Design is the highest-leverage human input point; collaboration here pays off |
 | `release_planner` → **Interactive** | Phase boundaries are judgment calls that benefit from developer review |
-| `cr_reviewer` → **Interactive** | Final gate before merge; humans want eyes-on |
+| `cr_reviewer` → **Interactive** | Retired with the final review; a change request that froze it keeps it |
 | `developer` → **Headless** | Mechanical translation work where autonomy is the point |
 | `phase_planner` → **System** | The release planner already wrote each phase's steps into plan.yaml; re-elaborating them with a model added minutes, tokens and a delivery that could overwrite the file with one line |
 | All `*_review_l1` → **Headless** | Lint-style first-pass review; fast and consistent |

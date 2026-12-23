@@ -163,7 +163,7 @@ describe('the redo preview', () => {
       'Planner',
       'Plan review',
       'The implementation',
-      'Final review (merge gate)',
+      'Final check (merge gate)',
       'Preview Deploy',
       'Integration Review',
       'CR Closer',

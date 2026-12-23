@@ -49,7 +49,7 @@ beforeEach(() => {
 
 describe('ScopePanel', () => {
   // 15-functional-domain-gates (15.10): the commit's functional area check, phase and before-PR.
-  it('shows the functional area findings, what failed the commit and what the final review refuses', () => {
+  it('shows the functional area findings, what failed the commit and what the completing submit refuses', () => {
     render(
       <ScopePanel
         record={record({
@@ -76,7 +76,7 @@ describe('ScopePanel', () => {
     const findings = within(screen.getByTestId('functional-area-findings'));
     expect(findings.getByText('planned_functional_area_missing')).toBeTruthy();
     expect(findings.getByText('(failed the commit)')).toBeTruthy();
-    expect(findings.getByText('(refused if the final review approves)')).toBeTruthy();
+    expect(findings.getByText('(refused when the change is handed in complete)')).toBeTruthy();
   });
 
   it('shows no functional area section for a commit that recorded no check', () => {

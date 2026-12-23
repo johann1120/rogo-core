@@ -1,6 +1,6 @@
 // The final review's fix, delivered (final-review-sends-fixes-to-developer 2.3, 2.4). No
 // `phase_committer` follows a developer revise at change-request scope, so the activity commits
-// `[CR-<n>] Final review fix` itself, pushes it with the step's own commit, and stamps
+// `[CR-<n>] Final fix` itself, pushes it with the step's own commit, and stamps
 // the commit's sha and a fresh functional area check on its record. A fix that asks for a design
 // change closes `blocked` instead, and nothing of it is committed. The real ActivityExecutor's
 // delivery over a stub Prisma and the in-memory port fakes, as base-mergeable-executor.spec.ts

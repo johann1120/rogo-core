@@ -160,8 +160,8 @@ interface Scenario {
   // plain /resolve endpoint (scripted verdict, no session) — a human who
   // clicks first still wins (the resolve 409s and is treated as a no-op).
   // These activities are pinned to the `human` agent for this CR so a ticket
-  // parks at all. Only activity types with a one-click contract (cr_reviewer)
-  // or 'verdict'-kind deliverable (integration_review) can be resolved without
+  // parks at all. Only activity types with a 'verdict'-kind deliverable
+  // (integration_review) can be resolved without
   // a submitted payload; anything else 400s. A system activity (phase_planner
   // among them) is never pinned: it runs on the system agent only.
   verdicts?: Record<string, 'approved' | 'rejected' | 'completed'>;
@@ -595,9 +595,6 @@ function deliverableFor(activityType: string): string {
     ['solution_architect', 'design.md'],
     ['release_planner', 'plan.yaml'],
     ['phase_planner', 'phase-plan.md'],
-    // Rendered by `cr_review@1` from the submitted verdict, not written by
-    // hand (claude-5-prompt-alignment Phase 4.2).
-    ['cr_reviewer', 'final-review.md'],
   ]);
   return byType.get(activityType) ?? `${activityType}-output.md`;
 }
@@ -1103,11 +1100,6 @@ async function assertDeliveredShas(
   push: PushAssert,
 ): Promise<void> {
   const humanSteps = records.filter((r) => typeof r.outputData?.['ticketId'] === 'string');
-  push(
-    'human_steps_present',
-    humanSteps.length > 0,
-    `${String(humanSteps.length)} ticket-backed step records`,
-  );
   if (humanSteps.length === 0 || cr.featureBranchName === null) return;
   const bareDir = await fetchAssertRefs(cr, repo);
   for (const r of humanSteps) {
@@ -1697,11 +1689,11 @@ while (Date.now() < totalDeadline && sessionFailure === null) {
   }
   // `blocked` is terminal ONLY when nothing the scenario can answer is still
   // parked. A gate whose validator this run pinned to the `human` agent (every
-  // activity in `scenario.verdicts` — the merge gate, always) parks a ticket
+  // activity in `scenario.verdicts`) parks a ticket
   // AND blocks the change request, because that is what waiting on a person
   // looks like from the outside. Breaking here read that wait as a failure and
-  // never resolved the very ticket the pin exists to create: the ledgerly run
-  // walked the whole pipeline, parked `cr_reviewer`, and failed with "CR
+  // never resolved the very ticket the pin exists to create: a ledgerly run
+  // walked the whole pipeline, parked its scripted step, and failed with "CR
   // blocked with no failed activity" one step from the merge.
   const scriptedPending = snap.openTickets.some(
     (t) => t.status === 'pending' && scenario.verdicts?.[t.activityType] !== undefined,

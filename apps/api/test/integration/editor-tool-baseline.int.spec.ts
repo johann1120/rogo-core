@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe('the pre-editor System and conversation baseline', () => {
-  it('keeps System HTTP lists exact and changes only Product-enabled Ask mounts', async () => {
+  it('adds cr_why to the CR catalog and person tools alongside the Product additions', async () => {
     const h = buildTestApp();
     await h.systems.add({
       name: 'Ops',
@@ -152,12 +152,22 @@ describe('the pre-editor System and conversation baseline', () => {
       'mcp__pictures__site_show_comparison',
       'mcp__pictures__site_draw_diagram',
     ];
-    const productAsk = [...priorAsk, ...PRODUCT_TOOLS.map((tool) => `mcp__product__${tool}`)];
+    const productAsk = [
+      ...priorAsk.flatMap((name) =>
+        name === 'mcp__rogo-cr__explain_cr' ? [name, 'mcp__rogo-cr__cr_why'] : [name],
+      ),
+      ...PRODUCT_TOOLS.map((tool) => `mcp__product__${tool}`),
+    ];
     expect({
       http: Object.fromEntries(http),
       conversations: Object.fromEntries(conversations),
     }).toEqual({
-      http: baseline.http,
+      http: {
+        ...baseline.http,
+        'rogo-cr': [...(baseline.http['rogo-cr'] ?? []), 'cr_why'].toSorted((a, b) =>
+          a.localeCompare(b),
+        ),
+      },
       conversations: {
         ...baseline.conversations,
         assist: [

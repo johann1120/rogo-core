@@ -39,7 +39,7 @@ export const STATIONS: readonly Station[] = [
   { id: 'plan', label: 'Plan' },
   { id: 'plan_review', label: 'Plan review' },
   { id: 'build', label: 'Build' },
-  { id: 'final_review', label: 'Final review' },
+  { id: 'final_review', label: 'Final checks' },
   { id: 'done', label: 'Done' },
 ];
 

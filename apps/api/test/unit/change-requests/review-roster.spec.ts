@@ -40,6 +40,7 @@ import type { PromptBriefRun } from '../../../src/change-requests/core/structure
 import { contractPromptBrief } from '../../../src/change-requests/core/structured-contract/index.js';
 import { resetStructuredContracts } from '../../../src/change-requests/core/structured-contract/registry.js';
 import { userMessageSections } from '../../../src/change-requests/infrastructure/agents/execution/output-parsers.js';
+import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 import { gateDefinitionFixture } from '../../_helpers/gate-definition-fixture.js';
 import { registerReviewsAsNonReviews } from '../../_helpers/reviews-as-non-reviews.js';
 
@@ -229,10 +230,15 @@ describe('a panel seat, from the agent context', () => {
 });
 
 // final-review-sends-fixes-to-developer 3.1: the final review checks the developer's fix with
-// `local_verification` before `cr_reviewer` reads it, so its roster names that check.
+// `local_verification` before `cr_reviewer` reads it, so its roster names that check. Read on
+// the definition a change request that runs the final review froze.
 describe('final review — one reviewer and a check', () => {
   it('lists cr_reviewer alone as the reviewer, and local verification as the check before it', () => {
-    const run = { activityType: 'cr_reviewer', stepParameters: {} };
+    const run = {
+      activityType: 'cr_reviewer',
+      stepParameters: {},
+      definition: recordedFinalReviewDefinition(),
+    };
     const roster = reviewRoster(run);
     expect(roster?.reviewers.map((r) => r.activityType)).toEqual(['cr_reviewer']);
     expect(roster?.checks.map((c) => c.activityType)).toEqual(['local_verification']);

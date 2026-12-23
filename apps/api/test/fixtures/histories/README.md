@@ -117,6 +117,13 @@ again — three `executeActivityFn` calls. Refresh it with
 `ROGO_GATE_RESUME_CAPTURE_DIR=<dir> pnpm --filter @rogo/api exec vitest run --project sim
 test/sim/gate-resume-reruns-rejected.sim.spec.ts`, then `pnpm histories:capture --from-dir <dir>`.
 
+`merge-gate-checks-only.json` (`test/sim/merge-gate-checks-only.sim.spec.ts`, the story where the
+check approves) is the merge gate as today's table names it: the developer, then
+`local_verification` alone, then the step after the gate — three `executeActivityFn` calls and no
+reviewer. Its definition is its own, so it replays whatever the table says later. Refresh it with
+`ROGO_MERGE_GATE_CAPTURE_DIR=<dir> pnpm --filter @rogo/api exec vitest run --project sim
+test/sim/merge-gate-checks-only.sim.spec.ts`, then `pnpm histories:capture --from-dir <dir>`.
+
 ## Refreshing it
 
 A breaking interpreter change requires a new workflow version and fresh real-server histories.

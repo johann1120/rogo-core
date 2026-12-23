@@ -1,7 +1,7 @@
 // The final review's fix, delivered (final-review-sends-fixes-to-developer 2.3, 2.4).
 //
 // A developer revise at change-request scope has no `phase_committer` after it: that step refuses
-// to run outside a phase. So the activity itself commits the fix — `[CR-<n>] Final review fix
+// to run outside a phase. So the activity itself commits the fix — `[CR-<n>] Final fix
 // (step <key>)`, the whole tree, as the phase commit does — and the executor pushes it with the
 // step's own commit. Its record then carries the commit's `sha` and a fresh `functionalAreaCheck`,
 // so the final review's next round judges the newest check, never the last phase's.
@@ -84,7 +84,7 @@ export function withDesignChangeBlocked(result: AgentResult, context?: RunContex
             sourceAssessments: [{ source: 'plan', inputDigest: handoff.assessment.inputDigest }],
           }),
         }),
-    errorMessage: `The final review's fix needs a design change, so a person decides: ${reason}`,
+    errorMessage: `The merge gate's fix needs a design change, so a person decides: ${reason}`,
   };
 }
 

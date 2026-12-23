@@ -46,7 +46,7 @@ function shortRest(rest: string): boolean {
 }
 
 // The step a problem is about, as the rail names it. A park of a review gate
-// is named by its gate — "Final review (merge gate)" — whatever record the api
+// is named by its gate — "Final check (merge gate)" — whatever record the api
 // found for it: a gate's park names no activity, so the problem's
 // `activityType` is the record's, a validator's, and naming the park by it
 // said "Blocked at CR Reviewer" for the merge gate. What makes it a gate park

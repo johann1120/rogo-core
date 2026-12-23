@@ -291,7 +291,8 @@ function executedParkOutcome(executed: ExecuteActivityFnResult): StepParkOutcome
   if (result.budgetContinuationStop !== undefined)
     return {
       kind: 'failure',
-      reason: result.budgetContinuationStop.kind === 'ownership' ? 'ownership' : 'session_cap',
+      reason:
+        result.budgetContinuationStop.kind === 'ownership' ? 'ownership' : 'continuation_limit',
     };
   return { kind: 'failure', reason: result.status === 'failed' ? 'crash' : 'unknown' };
 }
@@ -1955,6 +1956,7 @@ async function runSingleCycle(
     return {
       kind: 'blocked',
       errorMessage: 'gate check rejected; resume retries the check against this delivery',
+      parkOutcome: { kind: 'review_verdict', reason: 'check_rejected' },
       failedRecordIds: decisions.flatMap(
         (decision) =>
           failedRecordsField(decision).failedRecordIds ??

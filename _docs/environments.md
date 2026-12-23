@@ -1044,7 +1044,8 @@ curl -s -X DELETE -H "Authorization: Bearer $TOKEN" \
   http://localhost:<api port>/api/preview-leases/<changeRequestId>
 ```
 
-A repo with no `_rogo/deploy.yaml` (sample-repo, most governed repos) takes no lease.
+A repo with no `_rogo/deploy.yaml` (sample-repo, most governed repos) takes no lease, and neither
+does one whose file names only `afterMerge`.
 
 ## Querying a database
 

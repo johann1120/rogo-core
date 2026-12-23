@@ -64,6 +64,7 @@ export async function prepareScopeCompletion(
   let tree: string | null = null;
   let treeExclusion: string | null = null;
   let refs: UpstreamRef[] = [];
+  let completesChange = input.phaseId === null;
   try {
     if (input.upstream === undefined) throw new Error('The accepted plan input is unavailable');
     const accepted = acceptedPlanOf(input.upstream);
@@ -74,6 +75,7 @@ export async function prepareScopeCompletion(
         : accepted.plan.phases.find((entry) => entry.id === input.planPhaseId);
     if (phase === undefined) throw new Error('The accepted plan does not name this phase');
     const phases = phase === null ? accepted.plan.phases : [phase];
+    completesChange = phase === null || accepted.plan.phases.at(-1)?.id === phase.id;
     plannedPaths = [...new Set(phases.flatMap((entry) => acceptedPhaseWork(entry)))];
     // These are the exact ancestors the accepted planner names, plus the planner itself.
     refs = [
@@ -151,6 +153,7 @@ export async function prepareScopeCompletion(
       areaRevision,
       areaEntries,
       aggregate: input.phaseId === null,
+      completesChange,
     }),
   };
 }

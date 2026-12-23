@@ -81,6 +81,7 @@ const ADDED = [
   // stuck-gates-and-ask-code-access Phase 5 — record diagnosis and independent fixes.
   'rogo-cr.cr_record',
   'rogo-cr.cr_try_submit',
+  'rogo-cr.cr_why',
   // next-actions Phase 3 — intended growth.
   'rogo-cr.next_actions',
   'rogo-cr.intake_rerun',

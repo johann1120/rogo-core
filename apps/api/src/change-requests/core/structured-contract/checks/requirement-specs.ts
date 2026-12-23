@@ -27,6 +27,17 @@
 //                 verification report. `manifest_unread`: what the manifests carry could not be read.
 //   clear         every spec it names is there and on a manifest.
 //
+// A detailed design names the tests too (designed-tests-decide-merge-gate-runs-check 3.3): each of
+// a link's `cases` is the title a test carries in one of the requirement's specs. Once every named
+// spec is there, per requirement:
+//
+//   flagged       a named case is a test title in none of its specs (`requirement_case_missing`).
+//   not_checked   a case could not be looked for: one of its specs has no title reader or could
+//                 not be read (`case_titles_unread`), or the case is — or a spec declares — a title
+//                 a table or a template fills in (`case_title_generated`).
+//
+// A link that names no case (a plan's, a design from before the cases) is checked as above.
+//
 // What it could not read is recorded, never left out (plan-review-on-the-shared-doer-reviewer-base
 // 4.1, 4.2) — a result with nothing in it reads as clear: an upstream the facts could not read
 // (`unread`: the detailed design, the planner's record, the plan file) is a `not_checked` item of its
@@ -49,6 +60,11 @@
 
 import { z } from 'zod';
 
+import {
+  declares,
+  GENERATED_NAME_RE,
+  type TestDeclarations,
+} from '../../../../shared/core/domain/citation/test-titles.js';
 import type { Check, CheckItem, CheckResult } from '../../doer-reviewer/check.js';
 
 /** One requirement and the spec files its source says will show it. */
@@ -57,6 +73,9 @@ export interface RequirementSpecLink {
   // Repository-relative, normalised; [] when the source names none (an `analysis` or an
   // `inspection` method — not this check's to refuse).
   readonly specs: readonly string[];
+  // The titles of the tests that show it, each declared in one of `specs`. Absent or empty: the
+  // source names none (a plan's link, a design from before the cases).
+  readonly cases?: readonly string[];
 }
 
 export interface RequirementSpecsDelivery {
@@ -86,6 +105,9 @@ export interface RequirementSpecsContext {
   // The upstream reads the facts could not make, each by what it is (an activity type, the plan
   // file): each recorded `not_checked` (`upstream_unread`). Absent or empty: every read was made.
   readonly unread?: readonly string[];
+  // What a spec file in the work declares (`testDeclarationsOf`); null where the file has no
+  // title reader or could not be read. Absent: no title can be read — a named case is not checked.
+  readonly testDeclarations?: (relPath: string) => TestDeclarations | null;
 }
 
 /** One named spec the work does not have, and the requirement it was to show. */
@@ -94,18 +116,62 @@ export interface MissingRequirementSpec {
   readonly path: string;
 }
 
-export interface RequirementSpecsFinding {
-  readonly rule: 'requirement_spec_missing';
-  readonly source: RequirementSpecsDelivery['source'];
-  readonly missing: readonly MissingRequirementSpec[];
+/** One named case no spec of its requirement declares, and the specs it was looked for in. */
+export interface MissingRequirementCase {
+  readonly requirementId: string;
+  readonly case: string;
+  readonly specs: readonly string[];
 }
 
-/** A finding as a delivery's record saved it — what its code review reads it back with. */
-export const requirementSpecsFindingSchema: z.ZodType<RequirementSpecsFinding> = z.object({
-  rule: z.literal('requirement_spec_missing'),
-  source: z.string().min(1),
-  missing: z.array(z.object({ requirementId: z.string(), path: z.string() })),
-});
+export type RequirementSpecsFinding =
+  | {
+      readonly rule: 'requirement_spec_missing';
+      readonly source: RequirementSpecsDelivery['source'];
+      readonly missing: readonly MissingRequirementSpec[];
+    }
+  | {
+      readonly rule: 'requirement_case_missing';
+      readonly source: RequirementSpecsDelivery['source'];
+      readonly missing: readonly MissingRequirementCase[];
+    };
+
+/**
+ * A finding as a delivery's record saved it — what its code review reads it back with. A result
+ * saved before the cases holds the first shape only, and reads.
+ */
+export const requirementSpecsFindingSchema: z.ZodType<RequirementSpecsFinding> =
+  z.discriminatedUnion('rule', [
+    z.object({
+      rule: z.literal('requirement_spec_missing'),
+      source: z.string().min(1),
+      missing: z.array(z.object({ requirementId: z.string(), path: z.string() })),
+    }),
+    z.object({
+      rule: z.literal('requirement_case_missing'),
+      source: z.string().min(1),
+      missing: z.array(
+        z.object({ requirementId: z.string(), case: z.string(), specs: z.array(z.string()) }),
+      ),
+    }),
+  ]);
+
+/** The named specs a saved result's findings say the work does not have. */
+export function missingSpecsIn(
+  findings: readonly RequirementSpecsFinding[],
+): MissingRequirementSpec[] {
+  return findings.flatMap((finding) =>
+    finding.rule === 'requirement_spec_missing' ? finding.missing : [],
+  );
+}
+
+/** The named cases a saved result's findings say no spec declares. */
+export function missingCasesIn(
+  findings: readonly RequirementSpecsFinding[],
+): MissingRequirementCase[] {
+  return findings.flatMap((finding) =>
+    finding.rule === 'requirement_case_missing' ? finding.missing : [],
+  );
+}
 
 export const REQUIREMENT_SPECS_CHECK_ID = 'code.requirement-specs';
 
@@ -118,7 +184,7 @@ export const requirementSpecsCheck: Check<
 > = {
   id: REQUIREMENT_SPECS_CHECK_ID,
   describe:
-    "at the plan's last phase every spec a requirement names is in the work, and on a verification manifest the required script runs and proves",
+    "at the plan's last phase every spec a requirement names is in the work, every test it names is declared in one of them, and each spec is on a verification manifest the required script runs and proves",
   mode: 'advisory',
   completion: { adapter: 'requirement_proof', source: 'requirement', proof: 'inspection' },
   run: (delivery, ctx) => ({
@@ -167,6 +233,7 @@ function requirementSpecsResultOf(
     };
   }
   const missing: MissingRequirementSpec[] = [];
+  const missingCases: MissingRequirementCase[] = [];
   const items: CheckItem[] = links.map((link) => {
     if (link.specs.length === 0) {
       return {
@@ -184,6 +251,24 @@ function requirementSpecsResultOf(
         id: link.requirementId,
         outcome: 'flagged',
         codes: ['requirement_spec_missing'],
+      };
+    }
+    const cases = casesOf(link, ctx.testDeclarations);
+    missingCases.push(...cases.missing);
+    if (cases.missing.length > 0) {
+      return {
+        kind: 'part',
+        id: link.requirementId,
+        outcome: 'flagged',
+        codes: ['requirement_case_missing'],
+      };
+    }
+    if (cases.notChecked.length > 0) {
+      return {
+        kind: 'part',
+        id: link.requirementId,
+        outcome: 'not_checked',
+        codes: cases.notChecked,
       };
     }
     if (ctx.manifest === null) {
@@ -206,12 +291,47 @@ function requirementSpecsResultOf(
   });
   return {
     checkId: REQUIREMENT_SPECS_CHECK_ID,
-    findings:
-      missing.length === 0
+    findings: [
+      ...(missing.length === 0
         ? []
-        : [{ rule: 'requirement_spec_missing', source: delivery.source, missing }],
+        : [{ rule: 'requirement_spec_missing' as const, source: delivery.source, missing }]),
+      ...(missingCases.length === 0
+        ? []
+        : [
+            {
+              rule: 'requirement_case_missing' as const,
+              source: delivery.source,
+              missing: missingCases,
+            },
+          ]),
+    ],
     items: [...unread, ...items],
   };
+}
+
+// A link's named cases against what its specs declare: the ones no spec declares, and why any
+// other could not be looked for. A case is missing only when every spec was read and none of them
+// declares a title the code cannot read.
+function casesOf(
+  link: RequirementSpecLink,
+  read: RequirementSpecsContext['testDeclarations'],
+): { missing: MissingRequirementCase[]; notChecked: string[] } {
+  const named = link.cases ?? [];
+  if (named.length === 0) return { missing: [], notChecked: [] };
+  const declared = link.specs.map((spec) => read?.(spec) ?? null);
+  const readable = declared.filter((entry): entry is TestDeclarations => entry !== null);
+  const unread = readable.length < declared.length;
+  const generated = readable.some((entry) => entry.generated > 0);
+  const missing: MissingRequirementCase[] = [];
+  const notChecked = new Set<string>();
+  for (const title of named) {
+    if (readable.some((entry) => declares(entry, title))) continue;
+    if (GENERATED_NAME_RE.test(title)) notChecked.add('case_title_generated');
+    else if (unread) notChecked.add('case_titles_unread');
+    else if (generated) notChecked.add('case_title_generated');
+    else missing.push({ requirementId: link.requirementId, case: title, specs: link.specs });
+  }
+  return { missing, notChecked: [...notChecked] };
 }
 
 // A requirement's item where the tree could not be read: flagged when it names no spec (that needs
@@ -225,6 +345,20 @@ function treeUnreadItem(link: RequirementSpecLink): CheckItem {
         codes: ['requirement_spec_unnamed'],
       }
     : { kind: 'part', id: link.requirementId, outcome: 'not_checked', codes: ['tree_unread'] };
+}
+
+/** The requirements whose named cases are missing, each with its titles and where to write them. */
+export function missingCasesByRequirement(
+  missing: readonly MissingRequirementCase[],
+): { requirementId: string; cases: string[]; specs: string[] }[] {
+  const byId = new Map<string, { cases: string[]; specs: string[] }>();
+  for (const entry of missing) {
+    const row = byId.get(entry.requirementId) ?? { cases: [], specs: [] };
+    row.cases.push(entry.case);
+    for (const spec of entry.specs) if (!row.specs.includes(spec)) row.specs.push(spec);
+    byId.set(entry.requirementId, row);
+  }
+  return [...byId].map(([requirementId, row]) => ({ requirementId, ...row }));
 }
 
 /** The requirements whose named specs are missing, each with its paths, in first-seen order. */

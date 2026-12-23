@@ -4,7 +4,10 @@ import type { CrProgressPark } from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
 
 export type StepParkOutcome =
-  | { kind: 'review_verdict'; reason: 'exhausted' | 'not_converging' | 'closer' | 'rejected' }
+  | {
+      kind: 'review_verdict';
+      reason: 'exhausted' | 'not_converging' | 'closer' | 'rejected' | 'check_rejected';
+    }
   | {
       kind: 'failure';
       reason:
@@ -15,6 +18,7 @@ export type StepParkOutcome =
         | 'base_red'
         | 'base_unavailable'
         | 'session_cap'
+        | 'continuation_limit'
         | 'no_verdict'
         | 'environment'
         | 'unknown'
@@ -52,6 +56,7 @@ const REVIEW_PARKS = {
   },
   closer: review('closer', 'closer'),
   rejected: review('gate_blocked', 'review_rejected'),
+  check_rejected: review('gate_blocked', 'check_rejected'),
 } satisfies Record<ReviewReason, StepParkDecision>;
 
 const FAILURE_PARKS = {
@@ -66,6 +71,7 @@ const FAILURE_PARKS = {
   // The base could not be checked (a time out, a crash, a refused run): Resume runs the checks again.
   base_unavailable: failure('error', 'infrastructure', 'base_unavailable', ['resume', 'redo']),
   session_cap: failure('session_cap', 'work', 'session_cap'),
+  continuation_limit: failure('session_cap', 'work', 'continuation_limit', ['redo']),
   no_verdict: failure('no_verdict', 'work', 'no_verdict'),
   environment: failure('environment', 'infrastructure', 'environment'),
   unknown: failure('error', 'unknown', 'unknown'),

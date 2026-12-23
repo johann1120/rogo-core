@@ -86,6 +86,49 @@ describe('preview_deploy handler', () => {
     expect(rec(result.outputData)['skipped']).toBe('no _rogo/deploy.yaml');
   });
 
+  it('a deploy.yaml with only afterMerge → skip-succeeds: it names no preview', async () => {
+    const root = await worktree();
+    await deployYaml(root, 'afterMerge:\n  - scripts/after-merge.sh\n');
+    const deployer = new FakePreviewDeployer();
+
+    const result = await previewDeployHandler(ctx(root), deployer);
+
+    expect(result.status).toBe('success');
+    expect(rec(result.outputData)['skipped']).toBe('_rogo/deploy.yaml names no command');
+    expect(deployer.calls).toHaveLength(0);
+    expect(deployer.afterMerges).toHaveLength(0);
+  });
+
+  it('a deploy.yaml with neither command nor afterMerge → failed', async () => {
+    const root = await worktree();
+    await deployYaml(root, 'env:\n  A: b\n');
+
+    const result = await previewDeployHandler(ctx(root), new FakePreviewDeployer());
+
+    expect(result.status).toBe('failed');
+    expect(result.errorMessage).toContain('command or afterMerge must be set');
+  });
+
+  it('a stop without a command → failed', async () => {
+    const root = await worktree();
+    await deployYaml(root, 'afterMerge:\n  - a.sh\nstop:\n  - down.sh\n');
+
+    const result = await previewDeployHandler(ctx(root), new FakePreviewDeployer());
+
+    expect(result.status).toBe('failed');
+    expect(result.errorMessage).toContain('stop needs command');
+  });
+
+  it('malformed afterMerge (not a string array) → failed', async () => {
+    const root = await worktree();
+    await deployYaml(root, 'command:\n  - up.sh\nafterMerge: deploy.sh\n');
+
+    const result = await previewDeployHandler(ctx(root), new FakePreviewDeployer());
+
+    expect(result.status).toBe('failed');
+    expect(result.errorMessage).toContain('afterMerge must be a non-empty array of strings');
+  });
+
   it('configured → records the URL the command printed, sized by CR number', async () => {
     const root = await worktree();
     await deployYaml(root, 'command:\n  - /bin/deploy.sh\n');

@@ -142,12 +142,15 @@ export function panelEventFields(input: ExecuteActivityInput): { panel?: CrActiv
 /**
  * Whether the run trial-merges the CR's target branch before it starts
  * (`assertBaseMergeable`'s `check`): an activity that declares it needs a
- * mergeable base, unless the run is a panel member — the panel's one check
+ * mergeable base at the run's scope (its phase, or none), unless the run is a panel member — the panel's one check
  * runs on its consolidator's run (3.7). A redo's conflict stops a member all
  * the same; that is raised whatever `check` says.
  */
 export function checksMergeableBase(input: ExecuteActivityInput): boolean {
-  return input.panel?.role !== 'member' && needsMergeableBase(input.activityType);
+  return (
+    input.panel?.role !== 'member' &&
+    needsMergeableBase(input.activityType, { inPhase: input.phaseId != null })
+  );
 }
 
 // A member's record as the consolidator's run reads it: the executor reads

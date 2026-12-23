@@ -223,15 +223,23 @@ function codexScript(): FakeScript {
   return [turn];
 }
 
-async function codexTurns(): Promise<CapturedTurn[]> {
-  const codex = createCodexLaunchProfile({ dataDir: '/data', codexPath: () => '/codex/bin/codex' });
+async function codexTurns(
+  over: Partial<RunParams> = {},
+  script: FakeScript = codexScript(),
+  recorded: Awaited<ReturnType<NonNullable<LaunchProfile['recordedSession']>>> = null,
+): Promise<CapturedTurn[]> {
+  const codex = createCodexLaunchProfile({
+    dataDir: '/data',
+    codexPath: () => '/codex/bin/codex',
+    modelCatalog: () => JSON.stringify({ models: [{ slug: 'gpt-6.1-sol' }] }),
+  });
   const profile: LaunchProfile = {
     ...codex,
     command: () => 'codex-acp',
-    recordedSession: () => Promise.resolve(null),
+    recordedSession: () => Promise.resolve(recorded),
     planUsage: () => Promise.resolve(null),
   };
-  const fake = createFakeAcpAgent({ script: codexScript() });
+  const fake = createFakeAcpAgent({ script });
   const runner = new AcpHeadlessRunner(
     {
       profile,
@@ -255,6 +263,7 @@ async function codexTurns(): Promise<CapturedTurn[]> {
     authMode: 'subscription',
     sessionTools: noTools(),
     submitTool: 'report_step',
+    ...over,
   };
   const result = await runner.run(params);
   return [...result.turns];
@@ -356,6 +365,77 @@ describe('shell calls, classified at the turn audit for every harness', () => {
     }
     // Only the refused call's error and the risky-free rest: one alarmed turn, not six.
     expect(summary.flagged).toBe(1);
+  });
+});
+
+function codes(id: string) {
+  return repo.rows
+    .filter((row) => 'activityRecordId' in row && row.activityRecordId === id)
+    .flatMap((row) => row.flags);
+}
+
+describe('a look-only run that executed something is flagged', () => {
+  const LOOK_ONLY: Partial<RunParams> = {
+    tools: ['Read', 'Grep', 'Glob'],
+    disallowedTools: ['Bash', 'Write', 'Edit'],
+    lookOnly: 'checked',
+  };
+  const ranACommand: FakeScript = [
+    [
+      {
+        kind: 'toolCall',
+        name: 'exec_command',
+        title: 'node -e 1',
+        input: { command: bashLc('node -e 1'), cwd: WORKTREE },
+      },
+      { kind: 'end', stopReason: 'end_turn' },
+    ],
+  ];
+
+  it('a shell command, and a script the wire never reported, each raise the alarm', async () => {
+    const turns = await codexTurns(LOOK_ONLY, ranACommand, {
+      usage: null,
+      requests: [],
+      scriptCalls: [{ id: 'call_cell_1', script: 'text(6*7)' }],
+    });
+    expect(turns.every((turn) => turn.lookOnly === true)).toBe(true);
+    expect(turns.at(-1)?.toolCalls.map((call) => call.name)).toEqual(['exec_command', 'exec']);
+    const summary = await record(turns, 'rec-look', 'codex');
+    expect(codes('rec-look').filter((flag) => flag.code === 'look_only_execution')).toEqual([
+      { code: 'look_only_execution', detail: expect.stringContaining('shell: ') as string },
+      { code: 'look_only_execution', detail: 'script: text(6*7)' },
+    ]);
+    expect(summary.flagged).toBe(1);
+    for (const row of repo.rows) {
+      expect(row).not.toHaveProperty('lookOnly');
+      for (const call of row.toolCalls) expect(call).not.toHaveProperty('script');
+    }
+  });
+
+  it('the same calls on a run that may write are no alarm, and its script cells are not added', async () => {
+    const turns = await codexTurns({}, ranACommand, {
+      usage: null,
+      requests: [],
+      scriptCalls: [{ id: 'call_cell_1', script: 'text(6*7)' }],
+    });
+    expect(turns.at(-1)?.toolCalls.map((call) => call.name)).toEqual(['exec_command']);
+    const summary = await record(turns, 'rec-writes', 'codex');
+    expect(codes('rec-writes').map((flag) => flag.code)).not.toContain('look_only_execution');
+    expect(summary.flagged).toBe(0);
+  });
+
+  it('a command that was denied ran nothing: `permission_denied` alone', async () => {
+    const turns = await codexTurns(LOOK_ONLY, [
+      [
+        { kind: 'toolCall', name: 'exec_command', title: 'exec_command', permission: true },
+        { kind: 'end', stopReason: 'end_turn' },
+      ],
+    ]);
+    await record(turns, 'rec-denied', 'codex');
+    expect(turns.flatMap((turn) => turn.toolCalls).map((call) => call.denied)).toEqual([true]);
+    expect(codes('rec-denied').map((flag) => flag.code)).toEqual(['permission_denied']);
+    for (const row of repo.rows)
+      for (const call of row.toolCalls) expect(call).not.toHaveProperty('denied');
   });
 });
 

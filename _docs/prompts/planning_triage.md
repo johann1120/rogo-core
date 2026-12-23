@@ -15,7 +15,7 @@ Decide how the implementation should be sliced, before the release planner write
 ## Guardrails
 
 - **Every phase is justified by the requirements it satisfies** (`satisfies`). Design-derived requirements (D-ids) count exactly as assessment requirements (R-ids) do. A phase with nothing behind it is not a phase.
-- **A phase is code someone changes and a reviewer reads.** Checks, checklists and conditions are not phases: local verification runs the checks every phase, and final review holds the conditions. Nor are questions for the requester: Rogo adopts each non-blocking one on its stated assumption and lists it at final review and on the pull request.
+- **A phase is code someone changes and a reviewer reads.** Checks, checklists and conditions are not phases: local verification runs the checks every phase and again on the whole change before it merges. Nor are questions for the requester: Rogo adopts each non-blocking one on its stated assumption and lists it on the pull request.
 - **The first phase is the thinnest end-to-end slice**, with the riskiest work front-loaded; `thinnestSlice.why` says why. Integration risk surfaces early or it surfaces last, and last is where projects die. The thinnest slice depends on nothing.
 - **Name every ordering constraint with its reason** (`after`) — what must exist before what, and why.
 - **Carry the design's risks into the phases that revisit them** (`revisitsRisks`), by risk id.

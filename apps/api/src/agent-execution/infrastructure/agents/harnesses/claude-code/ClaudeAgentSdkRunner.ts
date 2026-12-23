@@ -862,6 +862,7 @@ function applyAssistant(acc: RunAccumulator, turn: FoldedAssistantTurn, params: 
   const ts = nowIso();
   acc.turns.push({
     index: acc.turn,
+    ...(params.lookOnly === 'checked' && { lookOnly: true as const }),
     ...(turn.text ? { text: turn.text } : {}),
     textBytes: Buffer.byteLength(turn.text, 'utf8'),
     toolCalls,

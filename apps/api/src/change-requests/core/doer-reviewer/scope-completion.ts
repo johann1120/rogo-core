@@ -28,6 +28,7 @@ export interface ScopeCompletionInput {
   readonly areaRevision: string;
   readonly areaEntries: readonly CrFunctionalAreaEntry[];
   readonly aggregate: boolean;
+  readonly completesChange: boolean;
 }
 
 interface ScopeFact {
@@ -99,7 +100,7 @@ function areaFacts(input: ScopeCompletionInput, stage: 'phase' | 'beforePr'): Sc
   const transitions: CompletionCondition['transitions'] =
     stage === 'phase'
       ? ['finish_attempt', 'approve_delivery', 'close_phase']
-      : ['approve_aggregate'];
+      : beforePrTransitions(input);
   const base: ScopeFact = {
     id: `scope.functional_area:${stage}@${input.recordId}`,
     revision: input.areaRevision,
@@ -131,6 +132,12 @@ function areaFacts(input: ScopeCompletionInput, stage: 'phase' | 'beforePr'): Sc
   return findings.map((finding) => areaFindingFact(input, base, finding));
 }
 
+function beforePrTransitions(input: ScopeCompletionInput): CompletionCondition['transitions'] {
+  return input.completesChange
+    ? ['finish_attempt', 'approve_delivery', 'close_phase', 'approve_aggregate']
+    : ['approve_aggregate'];
+}
+
 function areaFindingFact(
   input: ScopeCompletionInput,
   base: ScopeFact,
@@ -140,7 +147,7 @@ function areaFindingFact(
   const capability = functionalAreaRecovery(
     finding,
     input.areaEntries,
-    base.transitions.includes('approve_aggregate'),
+    base.transitions.includes('approve_aggregate') && (input.aggregate || !input.completesChange),
   );
   return {
     ...base,

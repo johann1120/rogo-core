@@ -70,3 +70,61 @@ describe('auditTurn (G5)', () => {
     expect(flags[0]?.code).toBe('tool_error');
   });
 });
+
+function lookOnly(toolCalls: CapturedTurn['toolCalls']): CapturedTurn {
+  return { ...turnWith(toolCalls), lookOnly: true };
+}
+
+describe('a look-only turn that executed something', () => {
+  it('flags a shell command, with its head', () => {
+    const flags = auditTurn(
+      lookOnly([{ toolUseId: 't', name: 'Bash', input: { command: 'node -e "1"' } }]),
+      CTX,
+    );
+    expect(flags).toContainEqual({ code: 'look_only_execution', detail: 'shell: node -e "1"' });
+  });
+
+  it('flags a script, and a tool called from inside one', () => {
+    const flags = auditTurn(
+      lookOnly([
+        { toolUseId: 'cell', name: 'exec', input: {}, script: 'text(6*7)' },
+        {
+          toolUseId: 'exec-1',
+          name: 'read_file',
+          input: { path: 'a.ts' },
+          script: 'read_file, called from an exec cell',
+        },
+      ]),
+      CTX,
+    );
+    expect(flags).toEqual([
+      { code: 'look_only_execution', detail: 'script: text(6*7)' },
+      { code: 'look_only_execution', detail: 'script: read_file, called from an exec cell' },
+    ]);
+  });
+
+  it('does not flag a read through Rogo’s tools, nor a denied command', () => {
+    const flags = auditTurn(
+      lookOnly([
+        { toolUseId: 'r', name: 'read_file', input: { path: 'a.ts' } },
+        {
+          toolUseId: 'd',
+          name: 'Bash',
+          input: { command: 'node -e 1' },
+          isError: true,
+          resultSummary: 'permission denied by policy',
+        },
+      ]),
+      CTX,
+    );
+    expect(flags.map((flag) => flag.code)).toEqual(['permission_denied']);
+  });
+
+  it('flags nothing on a run that may write', () => {
+    const flags = auditTurn(
+      turnWith([{ toolUseId: 't', name: 'Bash', input: { command: 'node -e 1' } }]),
+      CTX,
+    );
+    expect(flags).toEqual([]);
+  });
+});

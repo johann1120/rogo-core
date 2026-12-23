@@ -216,14 +216,14 @@ function changeRequestWords(
       if (attention.parkedBecause === 'person') {
         return {
           verb: `${attention.gateLabel} is not converging`,
-          why: `Its reviews keep sending the same work back${reason}`,
-          clears: 'Revising again, overriding the review or redoing the work clears it.',
+          why: `The same work keeps being sent back${reason}`,
+          clears: 'Revising again, overriding the gate or redoing the work clears it.',
         };
       }
       return {
         verb: `${attention.gateLabel} did not pass`,
-        why: `It ran out of its${budget} review cycles${reason}`,
-        clears: 'Overriding the review or redoing the work clears it.',
+        why: `It ran out of its${budget} rounds${reason}`,
+        clears: 'Overriding the gate or redoing the work clears it.',
       };
     }
     case 'step_failed': {

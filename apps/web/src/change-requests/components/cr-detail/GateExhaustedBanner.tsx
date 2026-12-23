@@ -42,7 +42,7 @@ export function passedGateExhaustionFor(
 // display name when the gate has none. `phaseId` says which definition the gate is in when the
 // caller knows: one producer can own a gate at both levels (`developer` owns a phase's code
 // review and the merge gate), and the CR definition first named a phase's code-review park
-// "Final review (merge gate)" (prod nexus-pipeline CR-6).
+// by the merge gate's label (prod nexus-pipeline CR-6).
 export function gateLabelFor(
   snapshot: Pick<CrSnapshot, 'workflowDefinition' | 'phaseWorkflowDefinition' | 'activities'>,
   producer: string,

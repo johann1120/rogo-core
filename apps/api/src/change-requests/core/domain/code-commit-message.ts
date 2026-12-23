@@ -22,9 +22,9 @@ export function phaseCommitMessage(input: PhaseCommitInput): string {
     : `${subject}\n\n${description}`;
 }
 
-// `[CR-N] Final review fix`: the fixes the change request's final review asked for.
+// `[CR-N] Final fix`: the fixes the change request's merge gate asked for.
 export function finalFixCommitMessage(crNumber: number): string {
-  return `[CR-${String(crNumber)}] Final review fix`;
+  return `[CR-${String(crNumber)}] Final fix`;
 }
 
 // `[CR-N] Design decisions and known facts`: what the target repository keeps of the change

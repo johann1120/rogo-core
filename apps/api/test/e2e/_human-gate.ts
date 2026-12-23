@@ -89,6 +89,8 @@ export async function deliverStructuredResult(
   payload: unknown,
   // Files the delivery writes beside its result (repo-relative), each with one comment line.
   files: readonly string[] = [],
+  // What a file holds instead of the comment line, by its path.
+  bodies: ReadonlyMap<string, string> = new Map(),
 ): Promise<void> {
   if (ticket.stepKey === null) throw new Error(`ticket ${ticket.id} has no stepKey`);
   const worktree = psql(
@@ -106,7 +108,11 @@ export async function deliverStructuredResult(
   const writes = files
     .map((file) => {
       const parent = file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '.';
-      return `mkdir -p ${worktree}/${parent} && echo '// Written by the e2e developer.' > ${worktree}/${file} && git -C ${worktree} add ${file} && `;
+      const content = Buffer.from(
+        bodies.get(file) ?? '// Written by the e2e developer.\n',
+        'utf8',
+      ).toString('base64');
+      return `mkdir -p ${worktree}/${parent} && echo ${content} | base64 -d > ${worktree}/${file} && git -C ${worktree} add ${file} && `;
     })
     .join('');
   dockerExec(
@@ -117,6 +123,25 @@ export async function deliverStructuredResult(
   );
   // The manual rescan — the same sweep that picks up a person's file.
   expect((await http('POST', `/api/change-requests/${crId}/reconcile`)).status).toBeLessThan(300);
+}
+
+function namedTests(crId: string): Map<string, string[]> {
+  const found = psql(
+    `SELECT COALESCE(jsonb_agg(v), '[]') FROM change_requests.activity_records r, jsonb_path_query(r.output_data, 'strict $.**.verification[*]') v WHERE r.change_request_id='${crId}' AND r.activity_type='detailed_design'`,
+  );
+  const entries = JSON.parse(found) as { specs?: string[]; cases?: string[] }[];
+  const bySpec = new Map<string, string[]>();
+  for (const entry of entries) {
+    for (const spec of entry.specs ?? []) {
+      bySpec.set(spec, [...new Set([...(bySpec.get(spec) ?? []), ...(entry.cases ?? [])])]);
+    }
+  }
+  return bySpec;
+}
+
+function specBody(titles: readonly string[]): string {
+  const tests = titles.map((title) => `it(${JSON.stringify(title)}, () => {});`);
+  return ['// Written by the e2e developer.', ...tests, ''].join('\n');
 }
 
 // `developer@1`. `create`-only, mirroring `nullFileChangesPayload`.
@@ -167,6 +192,7 @@ export async function deliverDeveloperResult(crId: string, ticket: OpenTicket): 
       ],
     },
     ['src/change.spec.ts', ...specs],
+    new Map([...namedTests(crId)].map(([spec, titles]) => [spec, specBody(titles)])),
   );
 }
 

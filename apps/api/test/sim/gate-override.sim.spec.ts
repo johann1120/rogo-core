@@ -119,6 +119,9 @@ function makeActivities(c: Recorded): Record<string, (...args: never[]) => unkno
           activityRecordId: input.recordId,
           result: {
             status: c.closerMode === 'failed' ? 'failed' : 'blocked',
+            ...(c.closerMode !== 'failed' && {
+              parkOutcome: { kind: 'review_verdict', reason: 'closer' },
+            }),
             outputData:
               c.closerMode === 'failed'
                 ? null

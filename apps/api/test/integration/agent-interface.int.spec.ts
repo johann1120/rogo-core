@@ -507,6 +507,11 @@ describe('the change request agent interface', () => {
       prUrl: 'https://example.com/pr/7',
     });
     expect(explained['says']).toContain('https://example.com/pr/7');
+    expect(await read('cr_why', { changeRequestId: yours.id })).toMatchObject({
+      changeRequestId: yours.id,
+      cause: { kind: 'ticket_review' },
+      since: expect.any(String),
+    });
 
     const draft = await seedChangeRequest(h, { title: 'Draft' });
     expect(await read('explain_cr', { changeRequestId: draft.id })).toMatchObject({
@@ -809,6 +814,9 @@ describe('the change request agent interface', () => {
     h.store.activityRecords.set(record.id, record);
     await getProducedDocumentRepository().save(cr.id, record.id, design, '# The design');
 
+    expect(await read('cr_why', { changeRequestId: cr.id })).toMatchObject({
+      documents: [{ stepKey, activityRecordId: record.id, path: design }],
+    });
     expect(await read('cr_documents', { changeRequestId: cr.id })).toMatchObject({
       documents: [{ stepKey, activityType: 'solution_architect', path: design }],
       file: null,

@@ -147,6 +147,7 @@ import { registerSessionTracker } from '../agent-execution/core/ports/SessionTra
 import { registerSiteMessageLedger } from '../agent-execution/core/ports/SiteMessageLedger.port.js';
 import { responseLimitOf } from '../agent-execution/core/ports/session-tool-pager.js';
 import { registerUserSessionLauncher } from '../agent-execution/core/ports/UserSessionLauncher.port.js';
+import type { WorkingTreeTools } from '../agent-execution/core/ports/working-tree-tools.js';
 import { AgentFactory } from '../agent-execution/infrastructure/agents/agent-factory.js';
 import {
   assertHarnessInstalled,
@@ -1411,6 +1412,7 @@ import {
   registerWorkflowEngine,
 } from '../shared/core/ports/WorkflowEngine.port.js';
 import { claimVerifierCodeServer } from '../shared/features/agent-tools/citation.js';
+import { workingTreeReadTools } from '../shared/features/agent-tools/search.js';
 import { DatabaseRuntime } from '../shared/infrastructure/data/prisma/DatabaseRuntime.js';
 import { PrismaBlobStore } from '../shared/infrastructure/data/prisma/PrismaBlobStore.js';
 import { PrismaDbAdapter } from '../shared/infrastructure/data/prisma/PrismaDbAdapter.js';
@@ -1785,6 +1787,16 @@ function wireSimilarityIndex(prisma: PrismaClient): void {
 // `wireInfrastructurePorts()` below is the one-process convenience (scripts
 // that run inside the api container): shared + api.
 
+// Rogo's `read_file`, `search_files` and `list_files` over the directory a run works in: what an
+// ACP harness with no reading tool of its own is handed (`sessionToolsFor`). The listing is taken
+// at each call, so a writing run sees what it wrote.
+const workingTreeTools: WorkingTreeTools = (cwd, limit) =>
+  workingTreeReadTools({
+    readWorking: workspaceFileReader(cwd),
+    listWorking: () => listRepoFiles(cwd),
+    responseLimit: limit ?? responseLimitOf(null),
+  });
+
 // dsh-plugin-harness Phase 2 / code-harness-architecture B3 — harness `dsh`,
 // DeepSeek Harness over ACP (`dsh --profile acp`) through the shared session
 // and headless runner, with its launch profile. Its runtime is
@@ -1815,6 +1827,7 @@ function registerDshHarness(
     presetVersion: presetVersions.of.bind(presetVersions),
     host: sessionToolHost,
     dataDir: env.DATA_DIR,
+    workingTreeTools,
   };
   log.info({ stateDir: profile.stateDir(env.DATA_DIR) }, 'dsh.harness.registered');
   const headless = new AcpHeadlessRunner(config, log);
@@ -1878,6 +1891,7 @@ function registerCodexHarness(
     routes: getProviderRegistry(),
     host: sessionToolHost,
     dataDir: env.DATA_DIR,
+    workingTreeTools,
   };
   // Hosted only for a person's step-in chat on a Codex run (04-join-any-session, step 8).
   registerSessionRunner('codex', new AcpSessionRunner(config, log));
@@ -1903,6 +1917,7 @@ function registerGrokHarness(
     routes: getProviderRegistry(),
     host: sessionToolHost,
     dataDir: env.DATA_DIR,
+    workingTreeTools,
   };
   // Hosted only for a person's step-in chat on a Grok run (04-join-any-session, step 8).
   registerSessionRunner('grok', new AcpSessionRunner(config, log));

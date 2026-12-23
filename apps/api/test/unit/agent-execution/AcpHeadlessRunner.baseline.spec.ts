@@ -199,7 +199,7 @@ function turn(
 function call(
   id: number,
   name: string,
-  outcome: { isError?: boolean; resultSummary?: string } = {},
+  outcome: { isError?: boolean; resultSummary?: string; denied?: true } = {},
 ): CapturedToolCall {
   return { toolUseId: `call_${String(id)}`, name, input: {}, ...outcome };
 }
@@ -561,8 +561,8 @@ describe('the permission policy — the answer per tool name, the same in every 
               1,
               'The operator rejected Write.',
               [
-                call(1, 'Bash', { isError: true }),
-                call(2, 'Write', { isError: true }),
+                call(1, 'Bash', { isError: true, denied: true }),
+                call(2, 'Write', { isError: true, denied: true }),
                 call(3, 'Edit', { isError: false }),
                 call(4, 'Read', { isError: false }),
               ],

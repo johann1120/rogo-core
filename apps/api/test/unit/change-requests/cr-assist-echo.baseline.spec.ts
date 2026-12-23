@@ -129,11 +129,16 @@ describe('Ask about this CR (the cr start) — the person’s echo and the turn 
     resetSettings();
   });
 
-  it('what the model gets, opening: the intro, the time first (Phase 7)', async () => {
+  it('automatically diagnoses the selected CR once when the thread opens', async () => {
     await crAssist.open(crStart(CR), ADA);
-    expect(host.lastOpen(KEY).params.initialPrompt).toBe(
-      `${STAMP}The person opened you on CR-7. Read it with explain_cr, then wait: they ask.`,
-    );
+    await crAssist.open(crStart(CR), ADA);
+    expect(host.opened).toHaveLength(1);
+    const prompt = host.lastOpen(KEY).params.initialPrompt;
+    expect(prompt).toContain(`${STAMP}Start /cr why now for CR-7`);
+    expect(prompt).toContain(`cr_why with changeRequestId ${CR}`);
+    expect(prompt).toContain('Use only reads');
+    expect(host.sent).toEqual([]);
+    expect(await echoes()).toEqual([]);
   });
 
   it('what the model gets, turnText: the time, then input.text unchanged (Phase 7)', async () => {
@@ -142,6 +147,25 @@ describe('Ask about this CR (the cr start) — the person’s echo and the turn 
     await expect(purpose.turnText(conv, { text: WORDS, by: ADA })).resolves.toBe(
       `${STAMP}${WORDS}`,
     );
+  });
+
+  it('routes /cr why to a read of the selected CR and keeps the original echo', async () => {
+    await crAssist.open(crStart(CR), ADA);
+    await conversations.deliver(KEY, { text: '/cr why', by: ADA, localId: 'why' });
+    expect(await echoes()).toEqual([expect.objectContaining({ text: '/cr why' })]);
+    expect(host.sent[0]?.text).toContain('cr_why');
+    expect(host.sent[0]?.text).toContain(CR);
+  });
+
+  it('routes a numbered diagnosis from customer Ask without assuming a repository', async () => {
+    const conv = await crAssist.open(crStart(CR), ADA);
+    const prompt = await buildAssistPurpose(crAssist).turnText(
+      { ...conv, ref: { kind: 'ask' } },
+      { text: '/cr why 7', by: ADA },
+    );
+    expect(prompt).toContain('find_cr');
+    expect(prompt).toContain('ask which repository');
+    expect(prompt).not.toContain(CR);
   });
 
   it('a live session: the echo is the exact words; what the model gets is the time and the words, queued next', async () => {

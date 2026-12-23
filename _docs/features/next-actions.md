@@ -111,7 +111,8 @@ CR-21's park then offers: **Revise again** (primary, keeps the branch), **Overri
 **What Resume does on a parked gate.** The gate re-enters the round it parked in and asks its
 checks again: every validator that is not a reviewer (`local_verification` and the other checks),
 whether it approved or rejected before the park. A check that now passes lets the round go on to
-its reviewers; one that fails again parks again, and the next Resume asks it again.
+its reviewers; one that fails again parks again, and the next Resume asks it again. The merge
+gate's validators are checks alone, so there Resume runs the checks again and nothing else.
 `local_verification` reuses a passed run on an unchanged tree, so a tree changed during the park
 is checked before it is reviewed. A reviewer's decision stands: one that rejected, on its own
 finding or on a completion reason, stays decided, and the way past it is a Redo. The forgetting

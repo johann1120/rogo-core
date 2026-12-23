@@ -42,6 +42,7 @@ import { renderDesignGateFinding } from '../solution-design/gate.js';
 import type { Citation } from '../solution-design/schema.js';
 import type { DetailAreaFinding } from './checks/area-placement.js';
 import type { FunctionalAreaListFinding } from './checks/functional-area-list.js';
+import { namesCases, type TestListFinding } from './checks/test-list.js';
 import { detailedDesignLevel } from './level.js';
 import { artifactLabel, linesOf } from './lines.js';
 import type { SubmitDetailedDesignInput } from './schema.js';
@@ -115,6 +116,8 @@ export type DetailedDesignGateFinding =
   // The CR functional area list (15-functional-domain-gates):
   // `detailed-design.functional-area-list` (`checks/functional-area-list.ts`).
   | FunctionalAreaListFinding
+  // `detailed-design.test-list` (`checks/test-list.ts`).
+  | TestListFinding
   // `design.trace` (`structured-contract/checks/trace.ts`) — advisory: recorded, never a refusal.
   | TraceFinding;
 
@@ -244,6 +247,9 @@ const analysesRule: Rule = (payload, ctx) =>
 // `design.requirement-verification`, a registered check shared with the architect
 // (`solution-design/checks/requirement-verification.ts`).
 
+// The test list: an entry shown by a test names its spec files and its cases.
+// `detailed-design.test-list`, a registered check (`checks/test-list.ts`).
+
 // ── 9. the CR functional area list (15-functional-domain-gates) ─────────────
 // `detailed-design.functional-area-list`, a registered check (`checks/functional-area-list.ts`).
 
@@ -345,6 +351,13 @@ const GATE_STEPS: readonly GateStep<
       () => null,
     ),
     checkStep(
+      checkOf('detailed-design.test-list'),
+      (payload) => payload,
+      (_payload, ctx) => ({
+        baseNamesCases: ctx.revise === undefined ? null : namesCases(ctx.revise.basePayload),
+      }),
+    ),
+    checkStep(
       checkOf('detailed-design.functional-area-list'),
       (payload) => payload,
       (_payload, ctx) => ctx,
@@ -441,6 +454,15 @@ export function renderDetailedDesignGateFinding(finding: DetailedDesignGateFindi
     case 'trace_missing': {
       // Advisory: never a refusal, so never rendered as one.
       return '';
+    }
+    case 'test_entry_without_spec': {
+      return `${finding.ids.join(', ')}: \`verification\` says ${plural(finding.ids, 'it is', 'they are')} shown by a test and names no spec file. Name in \`specs\` the spec file(s) that hold the tests, each listed in \`files\` too, then re-submit.`;
+    }
+    case 'test_entry_without_case': {
+      return `${finding.ids.join(', ')}: \`verification\` says ${plural(finding.ids, 'it is', 'they are')} shown by a test and names no case. List in \`cases\` the tests that show it holds, each as the title its test will carry — the developer writes a test with exactly that title — then re-submit.`;
+    }
+    case 'test_spec_not_in_files': {
+      return `${finding.entries.join('; ')}: ${plural(finding.entries, 'the spec file is', 'the spec files are')} not in \`files\`. A spec a requirement is shown by is a file the change writes or edits: list each in \`files\` (\`new\` or \`existing\`), then re-submit.`;
     }
     case 'functional_area_dropped_silently': {
       return `${finding.ids.join(', ')} ${plural(finding.ids, 'is', 'are')} on the incoming functional area list but neither on \`functionalAreas\` nor in \`droppedFunctionalAreas\`. Keep each one, or drop it with a reason, then re-submit.`;

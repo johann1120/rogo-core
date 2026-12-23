@@ -9,7 +9,7 @@
 // for the planner: a phase that names code and no test is refused (`phase_without_test`), and the
 // canned plan places every design file in one phase — the developer's canned payload pairs
 // `src/change.ts` with `src/change.spec.ts` the same way. One verification entry per requirement
-// id the components satisfy, naming the spec. At `full`, the demanded analyses, every red cell
+// id the components satisfy, naming the spec and one case (`nullCaseTitle`). At `full`, the demanded analyses, every red cell
 // mitigated and the capacity input cited where every hermetic repo has a file.
 
 import type { AnalysisKind, CrFunctionalAreaEntry } from '@rogo/api-schemas';
@@ -44,6 +44,7 @@ export function nullDetailedDesignPayload(
       specs: components
         .filter((component) => component.satisfies.includes(requirementId))
         .map((component) => specPath(component.key)),
+      cases: [nullCaseTitle(requirementId)],
     }),
   );
   const list = cannedList(ctx);
@@ -146,6 +147,11 @@ function filesOf(
       citations: [],
     },
   ];
+}
+
+/** The one test the canned detail names for a requirement, by the title the test carries. */
+export function nullCaseTitle(requirementId: string): string {
+  return `shows ${requirementId} holds`;
 }
 
 // Each component's spec, `src/<key>.spec.ts` — or, where the tree already has that file (the canned

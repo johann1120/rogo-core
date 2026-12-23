@@ -6,11 +6,14 @@
 // (_plans/repo-targets-and-rogo-preview.md, Phase 3) — each repo owns how its
 // preview comes up and goes away; Rogo runs the argv and reads one line back.
 //
-//   command: [argv]        required — prints `PREVIEW_URL=<url>` last
+//   command: [argv]        optional — the preview; prints `PREVIEW_URL=<url>` last
 //   stop: [argv]           optional — takes the preview down; run when the CR
-//                          completes or is cancelled
-//   timeoutMs: number      optional — per run of either, at most MAX_DEPLOY_TIMEOUT_MS
-//   env: {k: v}            optional — handed to both
+//                          completes or is cancelled; needs `command`
+//   afterMerge: [argv]     optional — run once, after the closer has merged the change
+//   timeoutMs: number      optional — per run of any, at most MAX_DEPLOY_TIMEOUT_MS
+//   env: {k: v}            optional — handed to all
+//
+// A file names `command`, `afterMerge` or both.
 
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { parse as parseYaml } from 'yaml';
@@ -29,8 +32,9 @@ export const MAX_DEPLOY_TIMEOUT_MS = 25 * 60 * 1000;
 const DEFAULT_PORT_BASE = 5180;
 
 export interface DeploySettings {
-  command: string[];
+  command?: string[];
   stop?: string[];
+  afterMerge?: string[];
   timeoutMs?: number;
   env?: Record<string, string>;
 }
@@ -53,12 +57,40 @@ const invalid = (why: string): DeployFile => ({
   reason: `${DEPLOY_FILE}: ${why}`,
 });
 
+interface RawArgvs {
+  command: unknown;
+  stop: unknown;
+  afterMerge: unknown;
+}
+
+function argvProblem({ command, stop, afterMerge }: RawArgvs): string | null {
+  if (command !== undefined && !isArgv(command))
+    return 'command must be a non-empty array of strings';
+  if (stop !== undefined && !isArgv(stop)) return 'stop must be a non-empty array of strings';
+  if (afterMerge !== undefined && !isArgv(afterMerge))
+    return 'afterMerge must be a non-empty array of strings';
+  if (command === undefined && afterMerge === undefined) return 'command or afterMerge must be set';
+  if (stop !== undefined && command === undefined) return 'stop needs command';
+  return null;
+}
+
+function argvsOf({
+  command,
+  stop,
+  afterMerge,
+}: RawArgvs): Pick<DeploySettings, 'command' | 'stop' | 'afterMerge'> {
+  return {
+    ...(isArgv(command) && { command }),
+    ...(isArgv(stop) && { stop }),
+    ...(isArgv(afterMerge) && { afterMerge }),
+  };
+}
+
 // The mapping's keys, checked one by one.
 function settingsOf(obj: Record<string, unknown>): DeployFile {
-  const { command, stop, timeoutMs, env } = obj;
-  if (!isArgv(command)) return invalid('command must be a non-empty array of strings');
-  if (stop !== undefined && !isArgv(stop))
-    return invalid('stop must be a non-empty array of strings');
+  const { command, stop, afterMerge, timeoutMs, env } = obj;
+  const problem = argvProblem({ command, stop, afterMerge });
+  if (problem !== null) return invalid(problem);
   if (
     timeoutMs !== undefined &&
     (typeof timeoutMs !== 'number' || timeoutMs > MAX_DEPLOY_TIMEOUT_MS)
@@ -77,8 +109,7 @@ function settingsOf(obj: Record<string, unknown>): DeployFile {
   return {
     kind: 'ok',
     settings: {
-      command,
-      ...(stop !== undefined && { stop }),
+      ...argvsOf({ command, stop, afterMerge }),
       ...(timeoutMs !== undefined && { timeoutMs }),
       ...(env !== undefined && { env: env as Record<string, string> }),
     },
@@ -114,7 +145,7 @@ function portBaseFrom(env: Record<string, string> | undefined): number {
   return Number.isFinite(n) ? n : DEFAULT_PORT_BASE;
 }
 
-// What a deployer runs for one CR: `argv` (the file's `command` or `stop`) at
+// What a deployer runs for one CR: `argv` (the file's `command`, `stop` or `afterMerge`) at
 // the CR's slot, with the file's env and the CR facts every command receives.
 export function previewOptionsOf(
   settings: DeploySettings,

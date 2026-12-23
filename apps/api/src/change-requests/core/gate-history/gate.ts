@@ -176,9 +176,8 @@ export function validatorsOf(cfg: GateCycleStepConfig): string[] {
     for (const t of types) if (!out.includes(t)) out.push(t);
   };
   const byLevel = cfg.validatorsByLevel;
+  const retired = (level: 1 | 2 | 3): readonly string[] => retiredGateValidators(cfg, level);
   if (byLevel !== undefined) {
-    const retired = (level: 1 | 2 | 3): readonly string[] =>
-      retiredGateValidators(cfg.producerActivityType, level);
     add(byLevel[1]);
     add(retired(1));
     add(byLevel[2]);
@@ -187,6 +186,7 @@ export function validatorsOf(cfg: GateCycleStepConfig): string[] {
     add(retired(3));
   }
   add(cfg.validatorActivityTypes);
+  for (const level of [1, 2, 3] as const) add(retired(level));
   return out;
 }
 

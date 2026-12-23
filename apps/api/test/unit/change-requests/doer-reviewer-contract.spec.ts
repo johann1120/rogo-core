@@ -111,6 +111,7 @@ import {
   createInMemoryStore,
   type InMemoryStore,
 } from '../../../src/shared/core/ports/__fakes__/store.js';
+import { finalReviewCrDefinition } from '../../_helpers/final-review-gate.js';
 import { specRunTools } from '../../_helpers/run-tools.js';
 import { TestStepComments } from '../../_helpers/store-records.js';
 
@@ -139,8 +140,10 @@ const LOOSE_VERDICT_KEYS: ReadonlySet<string> = new Set(['structuredVerdict', 'd
 // ── the world: every level's doer and reviewers through the real engine ───────
 
 const CR_ID = 'cr-1';
+// The CR table as a change request froze it while the merge gate still ran the final review: the
+// levels' rows are today's, and the final review's contract is still held for those in flight.
 const DEFINITION: DefinitionSnapshot = {
-  cr: buildDefaultDefinition('cr'),
+  cr: finalReviewCrDefinition(),
   phase: buildDefaultDefinition('phase'),
 };
 
@@ -914,7 +917,7 @@ describe('the final review (`cr_reviewer`), on its aggregate adapter', () => {
     (step) =>
       step.kind === 'gate_cycle' && step.config.validatorActivityTypes.includes('cr_reviewer'),
   );
-  if (FINAL_GATE === undefined) throw new Error('the default table has no final review');
+  if (FINAL_GATE === undefined) throw new Error('the frozen table has no final review');
   const developer = LEVELS.find((level) => level.id === 'developer');
   if (developer === undefined) throw new Error('no developer level');
   const TREE = 'whole-cr-tree';

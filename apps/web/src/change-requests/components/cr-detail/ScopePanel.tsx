@@ -41,13 +41,16 @@ export function functionalAreaCheckOf(
 }
 
 // What the commit found of the change request's functional area list: the phase's findings failed
-// the commit, the before-PR ones are refused if the final review approves. Nothing for a commit
+// the commit, the before-PR ones are refused at the submit that completes the change. Nothing for a commit
 // that recorded no check (a change request from before the list).
 function FunctionalAreaFindings({ check }: { readonly check: FunctionalAreaCheck | null }) {
   if (check === null) return null;
   const rows = [
     ...check.phase.map((finding) => ({ finding, when: 'failed the commit' })),
-    ...check.beforePr.map((finding) => ({ finding, when: 'refused if the final review approves' })),
+    ...check.beforePr.map((finding) => ({
+      finding,
+      when: 'refused when the change is handed in complete',
+    })),
   ];
   return (
     <div data-testid="functional-area-findings">

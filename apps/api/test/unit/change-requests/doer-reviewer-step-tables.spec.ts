@@ -6,7 +6,8 @@
 // The before-Phase-1 tables and definitions are a fixture captured from the code as it stood
 // (`test/fixtures/doer-reviewer/before-phase-1.json`). Phase 9 changed three rows on purpose — the
 // detailed design and its review skip at a `minimal` triage, the planner is told so — and nothing
-// else: the comparison applies exactly that change to the capture (`withPhase9`).
+// else: the comparison applies exactly that change to the capture (`withPhase9`). The merge gate's
+// validators and label changed on purpose too (`withChecksOnlyMergeGate`).
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -62,6 +63,26 @@ function withPhase9<T extends { stepIndex: number; config?: unknown }>(
     if (row.stepIndex === 6) return { ...row, config: { ...config, [keys.told]: told } };
     return row;
   });
+}
+
+// Designed-tests-decide-merge-gate-runs-check 2.3, and nothing else: the merge gate (step 9) runs
+// `local_verification` alone, under its new label.
+function withChecksOnlyMergeGate<T extends { stepIndex: number; config?: unknown }>(
+  rows: readonly T[],
+  validatorsKey: string,
+): T[] {
+  return rows.map((row) =>
+    row.stepIndex === 9
+      ? {
+          ...row,
+          config: {
+            ...(row.config as Record<string, unknown>),
+            [validatorsKey]: ['local_verification'],
+            label: 'Final check (merge gate)',
+          },
+        }
+      : row,
+  );
 }
 
 // Plan-review-on-the-shared-doer-reviewer-base 3.1 and 5.2, and nothing else: each level gate row
@@ -219,7 +240,14 @@ describe('step tables built from the level declarations', () => {
   it('are byte for byte the tables before the levels existed', () => {
     expect(JSON.stringify(withoutCompletionPolicy(CR_STEPS, true))).toBe(
       JSON.stringify(
-        withLevelFields(withPhase9(BEFORE.stepTables.cr, SKIP, TOLD, RAW_KEYS), 'cr', 'raw'),
+        withLevelFields(
+          withChecksOnlyMergeGate(
+            withPhase9(BEFORE.stepTables.cr, SKIP, TOLD, RAW_KEYS),
+            'validator_activity_types',
+          ),
+          'cr',
+          'raw',
+        ),
       ),
     );
     expect(JSON.stringify(withoutCompletionPolicy(PHASE_STEPS, true))).toBe(
@@ -237,7 +265,10 @@ describe('step tables built from the level declarations', () => {
       cr: {
         ...BEFORE.definition.cr,
         steps: withLevelFields(
-          withPhase9(BEFORE.definition.cr.steps, SKIP_PARSED, TOLD_PARSED, PARSED_KEYS),
+          withChecksOnlyMergeGate(
+            withPhase9(BEFORE.definition.cr.steps, SKIP_PARSED, TOLD_PARSED, PARSED_KEYS),
+            'validatorActivityTypes',
+          ),
           'cr',
           'parsed',
         ),

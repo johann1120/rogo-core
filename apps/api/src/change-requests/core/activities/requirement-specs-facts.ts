@@ -29,6 +29,11 @@ import { DEVELOPER_DELIVERY } from '@rogo/api-schemas';
 
 import { getLogger } from '../../../logger.js';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
+import {
+  type TestDeclarations,
+  testDeclarationsOf,
+} from '../../../shared/core/domain/citation/test-titles.js';
+import { hasTitleReader } from '../../../shared/core/domain/test-files.js';
 import type { DeveloperDelivery } from '../doer-reviewer/contract.js';
 import { readDoerDelivery } from '../doer-reviewer/delivery.js';
 import { upstreamProducersOf } from '../doer-reviewer/gate-rows.js';
@@ -48,6 +53,7 @@ import type { VerifyingDoer } from '../review-protocol/adapter.js';
 import { verifyingDoerOf } from '../review-protocol/adapter.js';
 import type { RequirementSpecsDelivery } from '../structured-contract/checks/requirement-specs.js';
 import { listStructuredContracts } from '../structured-contract/registry.js';
+import { readWorktreeFiles } from '../structured-contract/worktree-read.js';
 import { acceptedPlanOf, type PlanPhases, referencedManifestSpecs } from './accepted-plan.js';
 import { plannedManifestSpecs, specPath } from './requirement-spec-links.js';
 
@@ -63,6 +69,29 @@ export interface RequirementSpecFacts {
   // The upstream reads that failed, each by what it is (an activity type, `PLAN_FILE`); absent or
   // [] when every read was made.
   readonly unread?: readonly string[];
+}
+
+/**
+ * What each spec file a link names cases for declares, read from the work as delivered — the one
+ * read `code.requirement-specs` needs to look a named test up, so the check stays pure. A file
+ * with no title reader, or one that could not be read, answers null: its cases are not checked.
+ */
+export async function namedSpecDeclarations(
+  worktreePath: string,
+  delivery: RequirementSpecsDelivery | null,
+): Promise<(relPath: string) => TestDeclarations | null> {
+  const specs = [
+    ...new Set(
+      (delivery?.links ?? [])
+        .filter((link) => (link.cases ?? []).length > 0)
+        .flatMap((link) => link.specs),
+    ),
+  ].filter((spec) => hasTitleReader(spec));
+  const declared = new Map<string, TestDeclarations>();
+  for (const read of await readWorktreeFiles(worktreePath, specs)) {
+    if (read.content !== null) declared.set(read.path, testDeclarationsOf(read.content));
+  }
+  return (relPath) => declared.get(specPath(relPath)) ?? null;
 }
 
 /** What `unread` names a failed read of the plan file by. */

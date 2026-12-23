@@ -65,7 +65,10 @@
           "toHold": null
         }
       ],
-      "ids": ["person:design_review_l1:1", "person:design_review_l1:2"],
+      "ids": [
+        "person:design_review_l1:1",
+        "person:design_review_l1:2"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (design_review_l1): Prove keyboard activation in a real browser because the revised disclosure cancels native summary clicks. D9 specifies fireEvent.click, while apps/web/src/components/ui/disclosure.tsx delegates keyboard activation to the native summary and the proposed browser check performs no summary activation.\n   Where: traceability#verification\n2. A person (design_review_l1): Explain that local-time remains intentionally unmapped under the repository's shared-primitive exception. _rogo/policy.yaml explicitly leaves apps/web/src/components/ui/ unclaimed, so the local-time helper exports need no new functional area.\n   Where: design#components"
     }
   },
@@ -94,7 +97,10 @@
           "toHold": null
         }
       ],
-      "ids": ["person:plan_review_l1:1", "person:plan_review_l1:2"],
+      "ids": [
+        "person:plan_review_l1:1",
+        "person:plan_review_l1:2"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l1): Separate the header parity checks in T4 from the removal assertions that can pass only after T5. T4 requires no redo-step button and exactly one Preview Deploy Redo before T5 removes the card render, but ActivityDetailPanel.tsx:623 still renders RedoStepButton for a running change request and RedoStepButton.tsx:36 supplies redo-step. Prove the header label and dialog target before deletion, then assert absence and uniqueness after T5, consistent with design/traceability.md's D5 same-commit verification.\n   Where: step-card\n2. A person (plan_review_l1): Add the required per-phase e2e:smoke gates and the once-per-plan e2e:all gate. The supplied AGENTS.md requires e2e:smoke per phase and e2e:all once per plan, while plan.yaml schedules only focused specs, pnpm check and browser demonstrations. Place each phase's completion gate after its final changes, including T7's browser script, and run the long gates in the background with logged output as AGENTS.md requires."
     }
   },
@@ -115,7 +121,9 @@
           "toHold": null
         }
       ],
-      "ids": ["person:plan_review_l1:1"],
+      "ids": [
+        "person:plan_review_l1:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (plan_review_l1): Make S5 and step-card T9 require a green e2e:smoke result after any fix. plan.yaml currently allows phase completion when the first failure is diagnosed and fixed without explicitly requiring verification of that fix, whereas T10 explicitly requires a rerun.\n   Where: redo-history"
     }
   },
@@ -136,7 +144,9 @@
           "toHold": null
         }
       ],
-      "ids": ["person:code_review_l1:1"],
+      "ids": [
+        "person:code_review_l1:1"
+      ],
       "rendered": "## Failed list (fix every entry)\n\nThe last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.\n\n1. A person (code_review_l1): Approved — 0 finding(s), none blocking.\nPhase 1 matches its plan: redo entries are controlled Disclosures with a text-only one-line summary, folded by outcome, and I found no defects.\nRedoHistory.tsx:89 derives open from the stored choice only while its outcome equals r.outcome, so a late toggle cannot fold a newly conflicted redo.\nThe summary onClick (RedoHistory.tsx:108) cancels the native toggle and ignores body clicks; Disclosure's equal-to-prop guard swallows the mount toggle. Nothing is persisted.\nRedoHistory.spec.tsx covers each planned case: folded and opened by click, outcomes on mount, the live-conflict race, body-action clicks and data-outcome.\nMouse, Enter and Space on a real browser (S4) cannot be seen in jsdom and stay for the dev-stack step.\nObservability: the design's items 1-5 are 'none/not applicable' and this phase adds no signal. The item-7 browser check is a later phase."
     }
   },

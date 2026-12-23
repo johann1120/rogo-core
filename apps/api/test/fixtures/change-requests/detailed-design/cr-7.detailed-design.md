@@ -76,6 +76,11 @@ None.
 | R1 | test | example | A test of the components satisfying R1 asserts the requested behaviour. | `src/P1.spec.ts`, `src/P2.spec.ts` |
 | D1 | test | example | A test of the components satisfying D1 asserts the requested behaviour. | `src/P1.spec.ts` |
 
+**The tests, by the title each carries** — the developer writes each in one of its requirement’s specs.
+
+- `R1` — shows R1 holds
+- `D1` — shows D1 holds
+
 ## Diagrams
 
 None.

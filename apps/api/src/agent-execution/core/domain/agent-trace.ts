@@ -9,9 +9,12 @@ import type { CapturedToolCall, CapturedTurn, ModelRequest } from './agent.js';
 // Bash pattern, a read of an additionalDirectories path, a permission-denied.
 // The `shell_*` codes are a shell call's classes (model-step-tools 12.1,
 // `shell-calls.ts`): counts, not alarms — one flag per class per call.
+// `look_only_execution` is an alarm: a look-only run ran a shell command or a script, which its
+// launch is meant to leave it no tool for; a call that was denied is `permission_denied` alone.
 export interface AgentTurnFlag {
   code:
     | 'write_outside_step'
+    | 'look_only_execution'
     | 'risky_bash'
     | 'read_additional_dir'
     | 'permission_denied'

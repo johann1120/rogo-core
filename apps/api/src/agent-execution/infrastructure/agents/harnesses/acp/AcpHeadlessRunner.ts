@@ -91,7 +91,13 @@ import {
   type PermissionResponse,
   type SessionNotification,
 } from './AcpClient.js';
-import { assertAnswers, launchRunFor, rawInputOf, selectOption } from './AcpSession.js';
+import {
+  assertAnswers,
+  launchRunFor,
+  rawInputOf,
+  selectOption,
+  sessionToolsFor,
+} from './AcpSession.js';
 import { foldUpdate } from './fold.js';
 import {
   defaultShellCall,
@@ -142,6 +148,10 @@ interface Accumulator {
   transcript: TranscriptEntry[];
   // One per prompt; the last is the one being filled.
   turns: CapturedTurn[];
+  // A look-only run (`RunParams.lookOnly`): each of its turns says so, for the turn audit.
+  lookOnly: boolean;
+  // The calls the permission policy denied, by id: each captured call says so.
+  denied: Set<string>;
   pending: Map<string, CapturedToolCall>;
   // toolCallId → when its `tool.started` went to the run's thread (`RunParams.onEvent`).
   toolStartedAt: Map<string, number>;
@@ -292,6 +302,8 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       costUsd: params.authMode === 'none' ? 0 : null,
       toolCalls: 0,
+      lookOnly: params.lookOnly === 'checked',
+      denied: new Set(),
       transcript: [],
       turns: [],
       pending: new Map(),
@@ -352,6 +364,11 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
       const name = profile.toolNames.get(harnessName) ?? harnessName;
       const allow = !disallowed.has(name) && (allowed === null || allowed.has(name));
       this.logger.info({ tool: name, allow }, 'acp.headless.permission');
+      if (!allow) {
+        acc.denied.add(request.toolCall.toolCallId);
+        const asked = acc.pending.get(request.toolCall.toolCallId);
+        if (asked !== undefined) asked.denied = true;
+      }
       return Promise.resolve(selectOption(request, allow ? 'allow' : 'deny'));
     };
 
@@ -659,9 +676,10 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
     >,
     onGateDefect: NonNullable<Parameters<SessionToolHttpHost['register']>[1]['onGateDefect']>,
   ): HostedTools | undefined {
-    if (params.sessionTools === undefined) return undefined;
+    const server = sessionToolsFor(this.config, params);
+    if (server === undefined) return undefined;
     const context = params.decisionContext;
-    return this.config.host.register(params.sessionTools, {
+    return this.config.host.register(server, {
       ...(params.correlationId !== undefined && { correlationId: params.correlationId }),
       // Named on the host's line when a handler throws (failure-logging-and-diagnosis 4.4).
       ...(context?.changeRequestId != null && { changeRequestId: context.changeRequestId }),
@@ -785,6 +803,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
     const transcriptFiles = await this.transcriptFilesFor(run.sessionId, params.cwd, sessionPath);
     // The run's usage goes on its LAST turn only: every consumer sums the
     // turns, and the usage is the whole run's, not a prompt's.
+    withRecordedScripts(acc, recorded);
     const last = acc.turns.at(-1);
     if (last !== undefined) {
       last.usage = usage;
@@ -1535,6 +1554,7 @@ function steppedIn(acc: Pick<Accumulator, 'steppedIn'>): boolean {
 function startTurn(acc: Accumulator, startedAt: string): void {
   acc.turns.push({
     index: acc.turns.length + 1,
+    ...(acc.lookOnly && { lookOnly: true as const }),
     textBytes: 0,
     toolCalls: [],
     startedAt,
@@ -1590,7 +1610,23 @@ function sinceBaseline(
     recorded.usage === null || baseline.usage === null
       ? recorded.usage
       : usageLess(recorded.usage, baseline.usage);
-  return { requests, usage };
+  return {
+    requests,
+    usage,
+    ...(recorded.scriptCalls !== undefined && { scriptCalls: recorded.scriptCalls }),
+  };
+}
+
+// The scripts a look-only run had evaluated that the wire never reported, as calls on its last
+// turn: the harness's own record holds every one, and the turn audit flags each.
+function withRecordedScripts(acc: Accumulator, recorded: RecordedSession | null): void {
+  const last = acc.turns.at(-1);
+  if (!acc.lookOnly || last === undefined) return;
+  const seen = new Set(acc.turns.flatMap((turn) => turn.toolCalls.map((call) => call.toolUseId)));
+  for (const cell of recorded?.scriptCalls ?? []) {
+    if (seen.has(cell.id)) continue;
+    last.toolCalls.push({ toolUseId: cell.id, name: 'exec', input: {}, script: cell.script });
+  }
 }
 
 function less(a: number, b: number): number {
@@ -1645,7 +1681,7 @@ function foldInto(
   cancelAtCap: (on: 'max_turns' | 'rejected_submits') => void,
   atSoftTurnCap: () => void,
   sink: RunLogSink,
-  profile: Pick<LaunchProfile, 'shellCall' | 'toolNames'>,
+  profile: Pick<LaunchProfile, 'shellCall' | 'scriptCall' | 'toolNames'>,
 ): void {
   foldUpdate(notification.update, {
     onText: (chunk) => {
@@ -1679,11 +1715,14 @@ function foldInto(
       acc.toolCalls += 1;
       // The shell call it is, in the one shape the turn audit classifies (model-step-tools 12.1).
       const shell = shellCallOf(profile, call, sink);
+      const script = profile.scriptCall?.(call) ?? null;
       const captured: CapturedToolCall = {
         toolUseId: call.id,
         name: call.name,
         input: rawInputOf(call.input),
         ...(shell !== null && { shell }),
+        ...(script !== null && { script }),
+        ...(acc.denied.has(call.id) && { denied: true as const }),
       };
       acc.transcript.push({ turn: acc.toolCalls, type: 'tool_use', toolName: call.name });
       currentTurn(acc).toolCalls.push(captured);

@@ -5,6 +5,7 @@
 // FakeVerificationRunner.
 
 import type {
+  AfterMergeResult,
   IPreviewDeployer,
   PreviewDeployOptions,
   PreviewDeployResult,
@@ -21,6 +22,12 @@ export class FakePreviewDeployer implements IPreviewDeployer {
   public readonly stops: { worktreePath: string; opts: PreviewDeployOptions }[] = [];
   // What a `stop` reports; a test makes it throw to prove cleanup goes on.
   public stopResult: (opts: PreviewDeployOptions) => PreviewStopResult = (opts) => ({
+    command: opts.command.join(' '),
+    exitCode: 0,
+    outputTail: '',
+  });
+  public readonly afterMerges: { worktreePath: string; opts: PreviewDeployOptions }[] = [];
+  public afterMergeResult: (opts: PreviewDeployOptions) => AfterMergeResult = (opts) => ({
     command: opts.command.join(' '),
     exitCode: 0,
     outputTail: '',
@@ -55,5 +62,10 @@ export class FakePreviewDeployer implements IPreviewDeployer {
   stop(worktreePath: string, opts: PreviewDeployOptions): Promise<PreviewStopResult> {
     this.stops.push({ worktreePath, opts });
     return Promise.resolve(this.stopResult(opts));
+  }
+
+  afterMerge(worktreePath: string, opts: PreviewDeployOptions): Promise<AfterMergeResult> {
+    this.afterMerges.push({ worktreePath, opts });
+    return Promise.resolve(this.afterMergeResult(opts));
   }
 }

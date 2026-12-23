@@ -8,6 +8,7 @@
 
 import { detailedDesignAreaPlacementCheck } from '../activities/detailed-design/checks/area-placement.js';
 import { detailedDesignFunctionalAreaListCheck } from '../activities/detailed-design/checks/functional-area-list.js';
+import { detailedDesignTestListCheck } from '../activities/detailed-design/checks/test-list.js';
 import { plannerAreaPlacementCheck } from '../activities/release-plan/checks/area-placement.js';
 import { plannerLocatorResolveCheck } from '../activities/release-plan/checks/locator-resolve.js';
 import { architectAreaPlacementCheck } from '../activities/solution-design/checks/area-placement.js';
@@ -33,6 +34,7 @@ export const CHECKS = {
   'architect.interfaces': architectInterfacesCheck,
   'detailed-design.area-placement': detailedDesignAreaPlacementCheck,
   'detailed-design.functional-area-list': detailedDesignFunctionalAreaListCheck,
+  'detailed-design.test-list': detailedDesignTestListCheck,
   'planner.locator-resolve': plannerLocatorResolveCheck,
   'planner.area-placement': plannerAreaPlacementCheck,
   // Advisory at the developer's gate (design-levels-adoption 7.2, principle 9); its code review

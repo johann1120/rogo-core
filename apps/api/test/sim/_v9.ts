@@ -213,6 +213,7 @@ export async function createV9Worker(options: WorkerOptions): Promise<Worker> {
       // Most scenarios run no repository checks on the base (early-lint 3.4): nothing to run.
       baseVerificationFn: () => Promise.resolve({ kind: 'not_run', reason: 'not modelled' }),
       recordBaseVerificationUnavailableFn: () => Promise.resolve(),
+      afterMergeFn: () => Promise.resolve({ afterMerge: { kind: 'no_deploy_file' } }),
       ...old,
       executeActivityFn: async (input: unknown) => {
         const requested = input as {

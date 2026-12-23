@@ -82,6 +82,14 @@ export interface RecordedSession {
   readonly usage: TokenUsage | null;
   // In the order they were sent; empty when the record holds none.
   readonly requests: ModelRequest[];
+  // The scripts the model had evaluated, as the harness's own record holds them: the calls of a
+  // script tool the wire never reports (Codex's `exec` cells). Absent: the harness has no such tool.
+  readonly scriptCalls?: readonly RecordedScriptCall[];
+}
+
+export interface RecordedScriptCall {
+  readonly id: string;
+  readonly script: string;
 }
 
 // The slice of a child process the client drives — a real `ChildProcess`, or
@@ -133,6 +141,9 @@ export interface LaunchProfile {
   // reports its shell in its own shape (Codex reports a read as "Read file 'x'", with no command)
   // says how here.
   shellCall?(call: ReportedToolCall): ShellObservation | null;
+  // The script a reported call ran inside, in words, or null: a harness with a tool that evaluates
+  // text the model wrote reports a call made from inside it in its own way. Absent: no such tool.
+  scriptCall?(call: ReportedToolCall): string | null;
   // Which capability-gated call resumes a session (dsh: `resume`, no `load`).
   readonly resume: 'load' | 'resume' | 'none';
   // Whether the agent advertises `session/close` (dsh does — quiescent cancel,
@@ -259,6 +270,8 @@ export interface LaunchProfile {
 // A tool call as the harness reported it on `tool_call` (`acp/fold.ts`): its own name, title, kind,
 // raw input and the paths it named (`locations`).
 export interface ReportedToolCall {
+  // The harness's id of the call; absent where the caller holds none.
+  readonly id?: string;
   readonly name: string;
   readonly title: string;
   readonly kind: string;

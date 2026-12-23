@@ -8,6 +8,7 @@ import { changeRequestRunTools } from '../change-requests/features/agent-tools/i
 import { governanceRunTools } from '../governance/features/agent-tools/index.js';
 import { citationRunTools } from '../shared/features/agent-tools/citation.js';
 import { gitRunTools } from '../shared/features/agent-tools/git.js';
+import { searchRunTools } from '../shared/features/agent-tools/search.js';
 
 // The run tools that are also a catalog row under the same name (two thin wrappers over one core
 // function, model-step-tools 1.1). Every other run tool is run-only: never a catalog row, so never
@@ -22,6 +23,7 @@ export function runToolTable(): RunToolTable<CrRunFacts> {
   // request's run as they would to any.
   return new RunToolTable<CrRunFacts>([
     ...(gitRunTools as readonly RunToolEntry<CrRunFacts>[]),
+    ...(searchRunTools as readonly RunToolEntry<CrRunFacts>[]),
     ...(citationRunTools as readonly RunToolEntry<CrRunFacts>[]),
     // Governance's tools read the facts `GovernanceRunFacts` names, which a change request's run has.
     ...(governanceRunTools as readonly RunToolEntry<CrRunFacts>[]),

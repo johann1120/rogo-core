@@ -86,6 +86,16 @@ describe('acquirePreviewLeaseFn', () => {
     }
   });
 
+  it('needs no lease for a deploy file that names only afterMerge', async () => {
+    const { leases, bumps, acquire } = setup(
+      await worktreeWith('afterMerge:\n  - scripts/after-merge.sh\n'),
+    );
+
+    expect(await acquire('cr-1')).toEqual({ kind: 'not_needed' });
+    expect(leases.rows.size).toBe(0);
+    expect(bumps).toEqual([]);
+  });
+
   it('takes a free lease, named by its workflow, with no bump', async () => {
     const { leases, bumps, acquire } = setup(await worktreeWith(DEPLOY));
     expect(await acquire('cr-1')).toEqual({ kind: 'taken' });

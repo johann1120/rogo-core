@@ -377,8 +377,8 @@ available behind `dispatcher.decision = hold`; shadow records the degree decisio
 16. [judgement] **A merge conflict is found by the server.** The server finds it, never a reviewer,
     and stores what it found. A model proposes each fix, a person decides every one, and the merge
     is written once.
-    - Who checks: the final review (an activity that declares `needsMergeableBase`) and the
-      closer, before it integrates an approved close.
+    - Who checks: the merge gate's checks (`local_verification` outside a phase, which declares
+      `needsMergeableBase`) and the closer, before it integrates an approved close.
     - How: fetch origin and trial-merge the CR's target branch into its head
       (`change-requests/core/pipeline/base-conflict`, `IGitService.mergeConflicts`, no checkout
       touched).

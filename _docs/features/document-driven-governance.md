@@ -457,7 +457,8 @@ level tags, lower case, at most one per item, either order (`3. [code] [must] **
   lists: extraction takes the step's stage from its level declaration (`stageOfActivity`,
   `core/levels/levels.ts`), stamped as `obligationStage` on each delivered profile entry where the
   slice is selected, so the ledger imports nothing of change-requests. An activity of no level
-  (an analyst, `cr_reviewer`) gets every item.
+  (an analyst, and `cr_reviewer` on a change request that froze the retired final review) gets
+  every item.
 - **The number is the same on every list** — numbering counts every item, tagged or not — so
   `check.side-effects#3` is one obligation wherever it is owed, and a list whose items are all
   another stage's owes that step nothing (not even `#1`).
@@ -797,7 +798,7 @@ whether that system reason exists.
 | design review (`design_review_*`) | `approve` | `approve_with_conditions` | `revise` | — |
 | plan review (`plan_review_*`) | `approve` | — | `revise` | `defer`, `hold`, `kill` |
 | code review (`code_review_*`) | `approve` | — | `revise` | `split_required` (stored records only) |
-| final review (`cr_reviewer`) | `approved` | — | `rejected` | — |
+| final review (`cr_reviewer`, retired: a change request that froze it) | `approved` | — | `rejected` | — |
 
 ### Levels at every gate — what a dispute does
 
@@ -834,7 +835,7 @@ not stated that way is `non-blocking`, or it goes.
 | design review and detailed-design review (`design_review_*`, `detailed_design_review_*`) | `revise` | `revise`, its `must_fix` `toHold` checkable | `approve_with_conditions`, a condition naming it | a note; the verdict is what the rest says |
 | plan review (`plan_review_*`) | `revise` | `revise`, its `must_fix` `toHold` checkable | `revise` (no conditional form) | a note — never sends the plan back |
 | code review (`code_review_*`) — the design's, the plan's and the developer's lists | `revise` | `revise`, its `blocking` finding's `toHold` checkable | `revise` | a note |
-| final review (`cr_reviewer`) | `rejected` | `rejected`, its `blocker`'s `toHold` checkable | `rejected` | a note |
+| final review (`cr_reviewer`, retired: a change request that froze it) | `rejected` | `rejected`, its `blocker`'s `toHold` checkable | `rejected` | a note |
 
 At each doer's own gate (solution architect, detailed designer, release planner, developer) a
 `judgement` and a `non-blocking` obligation are answered like the others (`conformance-rule.ts`

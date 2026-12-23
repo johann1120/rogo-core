@@ -25,6 +25,7 @@ export const detailedDesignLevel: LevelDefinition = {
     'detailed-design.area-placement',
     'design.locator-resolve',
     'design.requirement-verification',
+    'detailed-design.test-list',
     'detailed-design.functional-area-list',
     // Advisory (design-levels-adoption 6.1, principle 9): files → P-ids, interface and data-model
     // changes → I-ids; recorded for the reviewer, never a refusal.

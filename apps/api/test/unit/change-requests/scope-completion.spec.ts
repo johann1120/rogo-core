@@ -91,6 +91,7 @@ function facts(over: Partial<ScopeCompletionInput> = {}): ScopeCompletionInput {
     areaRevision: 'area-list-1',
     areaEntries: [],
     aggregate: false,
+    completesChange: false,
     ...over,
   };
 }
@@ -99,6 +100,19 @@ const OFF_LIST = {
   message: 'src/extra.ts is outside the list',
   items: ['src/extra.ts → extra'],
 };
+
+const UNUSED = {
+  rule: 'functional_area_listed_unused' as const,
+  message: 'new-area unused',
+  items: ['new-area'],
+};
+
+const beforePrOf = (finding: typeof OFF_LIST | typeof UNUSED) => ({
+  functionalAreas: {
+    kind: 'checked' as const,
+    check: { phase: [], beforePr: [finding], lintWarnings: [] },
+  },
+});
 
 describe('scope source completion policy', () => {
   it('keeps unreported plan deviations visible and advisory without promoting design.trace', () => {
@@ -198,6 +212,51 @@ describe('scope source completion policy', () => {
     expect(result.unresolved[0]).toMatchObject({
       owner: { capability: 'final_fix_design_change' },
       permittedWork: [],
+    });
+  });
+
+  describe('before-PR findings at the delivery that completes the change', () => {
+    const completes = { completesChange: true };
+
+    it('holds a repairable finding at the last phase’s submit, its commit and the fix’s submit', () => {
+      for (const transition of ['finish_attempt', 'approve_delivery', 'close_phase'] as const) {
+        const result = scopeCompletion(
+          facts({ ...beforePrOf(OFF_LIST), ...completes, transition }),
+        );
+        expect(result).toMatchObject({
+          eligible: false,
+          unresolved: [
+            {
+              owner: { capability: 'scoped_revise' },
+              permittedWork: ['README.md'],
+              evidence: { reason: expect.stringContaining('functional_area_off_list') },
+            },
+          ],
+        });
+      }
+      const fix = scopeCompletion(
+        facts({ ...beforePrOf(OFF_LIST), ...completes, aggregate: true }),
+      );
+      expect(fix.unresolved[0]?.owner.capability).toBe('scoped_revise');
+    });
+
+    it('sends a design-owned unused entry to its owner: the design at a last phase, a design change at a fix', () => {
+      const designOwned = {
+        ...beforePrOf(UNUSED),
+        ...completes,
+        areaEntries: [{ functionalAreaId: 'new-area', status: 'new' } as never],
+      };
+      expect(scopeCompletion(facts(designOwned)).unresolved[0]?.owner.capability).toBe(
+        'design_correction',
+      );
+      expect(
+        scopeCompletion(facts({ ...designOwned, aggregate: true })).unresolved[0]?.owner.capability,
+      ).toBe('final_fix_design_change');
+    });
+
+    it('accepts the same finding at an earlier phase', () => {
+      for (const transition of ['finish_attempt', 'approve_delivery', 'close_phase'] as const)
+        expect(scopeCompletion(facts({ ...beforePrOf(OFF_LIST), transition })).eligible).toBe(true);
     });
   });
 });
@@ -458,7 +517,10 @@ describe('scope preparation and exact reviewer consumption', () => {
     generation = 1;
     expect(await scopeCompletionForReview(built)).toMatchObject({
       eligible: false,
-      unresolved: [{ evidence: { state: 'unavailable' } }],
+      unresolved: [
+        { conditionId: 'scope.functional_area:phase@dev-1', evidence: { state: 'unavailable' } },
+        { conditionId: 'scope.functional_area:beforePr@dev-1', evidence: { state: 'unavailable' } },
+      ],
     });
   });
 
@@ -482,7 +544,10 @@ describe('scope preparation and exact reviewer consumption', () => {
     built.upstream.deliveriesById.set('plan-1', { ...old, output: changed });
     expect(await scopeCompletionForReview(built)).toMatchObject({
       eligible: false,
-      unresolved: [{ evidence: { state: 'unavailable' } }],
+      unresolved: [
+        { conditionId: 'scope.functional_area:phase@dev-1', evidence: { state: 'unavailable' } },
+        { conditionId: 'scope.functional_area:beforePr@dev-1', evidence: { state: 'unavailable' } },
+      ],
     });
   });
 
@@ -590,7 +655,10 @@ describe('scope preparation and exact reviewer consumption', () => {
     const delivered = await deliveredScope();
     expect(delivered.prepared.assessment).toMatchObject({
       eligible: false,
-      unresolved: [{ conditionId: expect.stringContaining('planned_functional_area_missing') }],
+      unresolved: [
+        { conditionId: expect.stringContaining('phase@dev-1:planned_functional_area_missing') },
+        { conditionId: expect.stringContaining('beforePr@dev-1:new_functional_area_not_created') },
+      ],
     });
     const ruleCalls = changedFiles.mock.calls.length;
     const review = await codeReviewContract.buildGateContext(reviewInput(delivered.output));
@@ -630,6 +698,14 @@ describe('scope preparation and exact reviewer consumption', () => {
       eligible: false,
       unresolved: [
         {
+          conditionId: expect.stringContaining('phase@committer-1:planned_functional_area_missing'),
+          owner: { recordId: 'dev-1', capability: 'scoped_revise' },
+          evidence: { state: 'failed' },
+        },
+        {
+          conditionId: expect.stringContaining(
+            'beforePr@committer-1:new_functional_area_not_created',
+          ),
           owner: { recordId: 'dev-1', capability: 'scoped_revise' },
           evidence: { state: 'failed' },
         },

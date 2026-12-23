@@ -258,7 +258,7 @@ describe('redo requests (stage 4, 9a)', () => {
       { name: 'the step it is on (a reviewer)', activityType: 'plan_review_l1', refused: null },
       {
         name: 'a step it has not reached',
-        activityType: 'cr_reviewer',
+        activityType: 'local_verification',
         refused: 'PREDECESSOR_NOT_FINISHED',
       },
       {

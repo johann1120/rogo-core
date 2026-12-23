@@ -8,8 +8,8 @@
 // merged into the session's config by codex-acp): a ChatGPT login only, no
 // analytics, the workspace's own AGENTS.md off
 // when `settingSources` leaves out `project`, no shell for a run that may not
-// use one (but a checked look-only run, which reads through it), and Rogo's
-// MCP server — defined here rather than on `session/new`,
+// use one, no shell and no script tool for a look-only run (`lookOnlyHeld`), and
+// Rogo's MCP server — defined here rather than on `session/new`,
 // because only here can its tools be declared up front and approved
 // (`omit_tools_from`, `default_tools_approval_mode`; spike 2026-10-03).
 //
@@ -21,6 +21,7 @@
 // The child's environment is built from nothing but what a process needs to
 // start and reach the network: no credential of any vendor reaches it (D12).
 
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { EFFORT_RUNGS } from '@rogo/api-schemas';
 
@@ -41,6 +42,7 @@ import {
   readRollout,
   requestsOfRollout,
   rolloutPath,
+  scriptCallsOfRollout,
   usageOfRollout,
 } from './rollout.js';
 import { copiedCodexTranscript, readCodexTranscript } from './transcript-entries.js';
@@ -84,21 +86,21 @@ export const CODEX_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['spawn_agent', 'Task'],
 ]);
 
-// The vocabulary names Codex has no tool of its own for (model-step-tools 1.4). Codex keeps its
-// shell on a look-only run in the checked copy until `read_file` and `file_at` are mounted for
-// every role that reads code (1.4, then 12.3).
+// The vocabulary names Codex has no tool of its own for (model-step-tools 1.4). A run permitted
+// Read, Grep or Glob is handed Rogo's `read_file`, `search_files` and `list_files` in their place
+// (`sessionToolsFor`); a look-only run has nothing else to read with (`lookOnlyHeld`).
 export const CODEX_UNTRANSLATED_TOOLS: ReadonlyMap<string, string> = new Map([
   [
     'Read',
-    'Codex reads through its shell (`exec_command`); its `view_image` is named Read in a transcript but reads images only. A look-only run is held by the checked copy (the `checked` read-only hold), not by Read.',
+    "Codex has no file reader of its own (`view_image`, named Read in a transcript, reads images only). A run permitted Read is handed Rogo's `read_file`; a look-only run is launched with no shell and no script tool, so that is all it reads with.",
   ],
   [
     'Glob',
-    'Codex lists files through its shell; there is no Glob tool to allow or deny. Held, on a look-only run, by the checked copy.',
+    "Codex has no Glob tool to allow or deny. A run permitted Glob is handed Rogo's `list_files`; a look-only run has no shell to list with.",
   ],
   [
     'Grep',
-    'Codex searches through its shell; there is no Grep tool to allow or deny. Held, on a look-only run, by the checked copy.',
+    "Codex has no Grep tool to allow or deny. A run permitted Grep is handed Rogo's `search_files`; a look-only run has no shell to search with.",
   ],
   [
     'Write',
@@ -146,28 +148,58 @@ export function codexShellCall(call: ReportedToolCall): ShellObservation | null 
   return { command: null, paths: [] };
 }
 
+// A call made from inside an `exec` cell — the script tool, which evaluates JavaScript the model
+// writes with Rogo's tools callable in it. codex-acp 2.1.1 sends no update for the cell itself; a
+// call from inside one arrives with an id that starts `exec-` (a direct call's starts `call_`).
+// The cells themselves are read off the rollout (`scriptCallsOfRollout`).
+export function codexScriptCall(call: ReportedToolCall): string | null {
+  return call.id?.startsWith('exec-') === true ? `${call.name}, called from an exec cell` : null;
+}
+
 const WRITING_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash'];
 
 function permitted(run: LaunchRun, tool: string): boolean {
   return (run.tools === null || run.tools.includes(tool)) && !run.disallowedTools.includes(tool);
 }
 
+// A look-only run: one the subscription gate runs in a copy of the worktree
+// (`lookOnly: 'checked'`) that is permitted no writing tool. It is launched with
+// nothing that runs anything: no shell (`shell_tool` off), no script tool (the
+// model catalog, `lookOnlyCatalog`), no web search, apps, agents or images, in
+// the `read-only` mode. It reads through Rogo's tools alone.
+export function lookOnlyHeld(run: LaunchRun): boolean {
+  return run.lookOnly === 'checked' && !WRITING_TOOLS.some((tool) => permitted(run, tool));
+}
+
+// Where a look-only run's model catalog is written (`files`), and read from (`model_catalog_json`).
+function catalogPath(run: LaunchRun): string {
+  return path.join(run.tmpDir, 'codex-model-catalog.json');
+}
+
+// The pinned CLI's model catalog with every model's tools called directly. The catalog's own
+// `tool_mode` (`code_mode_only`) is what gives a model `exec`, a tool that evaluates a script the
+// model writes; it wins over every `features.code_mode*` setting, so the catalog is the one place
+// to turn it off (spike 2026-12-22, Codex 0.179.0).
+export function lookOnlyCatalog(catalog: string): string {
+  const parsed = JSON.parse(catalog) as { models?: Record<string, unknown>[] };
+  if (!Array.isArray(parsed.models) || parsed.models.length === 0)
+    throw new Error('codex: the model catalog names no model; a look-only run cannot be launched');
+  return JSON.stringify({
+    ...parsed,
+    models: parsed.models.map((model) => ({ ...model, tool_mode: 'direct' })),
+  });
+}
+
 // Rogo's permission modes → Codex's session modes. The container is the
 // sandbox: Codex's own cannot start in it (no user namespaces under Docker's
 // seccomp), so an unattended writing run is `agent-full-access`. So is a
-// look-only run the subscription gate runs in a copy of the worktree
-// (`lookOnly: 'checked'`, codex-look-only-steps.md): Codex reads through its
-// shell, and what it writes in the copy is thrown away. Any other run
-// permitted no writing tool is `read-only` — where every command fails, reads
-// included (Q11): it fails safe, and the gate sends Codex such a run only when
-// it has no tool at all (the obligation judge), which runs no command.
-//
-// A checked run relies on `agent-full-access` never asking: the headless
-// permission policy would deny `exec_command` (`Bash`, which a look-only
-// contract disallows) if it did (`codex-acp-runs.spec.ts`).
+// checked run that is permitted a writing tool: what it writes in the copy is
+// thrown away. Any other run permitted no writing tool is `read-only` — where
+// every command fails, reads included (Q11): a look-only run has no command to
+// run (`lookOnlyHeld`) and reads through Rogo's tools, which answer in it.
 export function codexMode(run: LaunchRun): string {
-  if (run.lookOnly === 'checked') return 'agent-full-access';
   if (!WRITING_TOOLS.some((tool) => permitted(run, tool))) return 'read-only';
+  if (run.lookOnly === 'checked') return 'agent-full-access';
   switch (run.permissionMode) {
     case 'bypassPermissions': {
       return 'agent-full-access';
@@ -194,21 +226,25 @@ export function codexBaseEnv(
 // Rogo's settings for one run, as Codex config (`CODEX_CONFIG`).
 export function codexConfig(run: LaunchRun): Record<string, unknown> {
   const noBuiltinToolsRequested = run.tools?.length === 0;
+  const held = lookOnlyHeld(run);
   return {
     // An API-key login reads as no login: the plan or nothing (D12).
     forced_login_method: 'chatgpt',
     analytics: { enabled: false },
     ...(!run.settingSources.includes('project') && { project_doc_max_bytes: 0 }),
-    ...((noBuiltinToolsRequested || (!permitted(run, 'Bash') && run.lookOnly !== 'checked')) && {
+    ...((noBuiltinToolsRequested || !permitted(run, 'Bash')) && {
       features: {
         shell_tool: false,
-        ...(noBuiltinToolsRequested && {
+        ...((noBuiltinToolsRequested || held) && {
           view_image: false,
           multi_agent: false,
           multi_agent_v2: false,
         }),
+        ...(held && { apps: false, image_generation: false }),
       },
     }),
+    // With a model's tools called directly, the API refuses a turn that has web search on.
+    ...(held && { model_catalog_json: catalogPath(run), web_search: 'disabled' }),
     ...(noBuiltinToolsRequested && {
       web_search: 'disabled',
       agents: { enabled: false },
@@ -239,10 +275,28 @@ export interface CodexLaunchOptions {
   readonly dataDir: string;
   // The pinned Codex CLI codex-acp spawns; the installed runtime's by default.
   readonly codexPath?: () => string;
+  // The pinned CLI's model catalog, as JSON; `codex debug models` of that CLI by default, read
+  // once a process.
+  readonly modelCatalog?: () => string;
 }
+
+const CATALOG_READ_MS = 10_000;
+const CATALOG_MAX_BYTES = 16 * 1024 * 1024;
 
 export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchProfile {
   const stateDir = path.join(options.dataDir, 'harness', 'codex');
+  const codexPath = options.codexPath ?? (() => assertHarnessInstalled('codex', 'codex'));
+  const readCatalog =
+    options.modelCatalog ??
+    (() =>
+      execFileSync(codexPath(), ['debug', 'models'], {
+        encoding: 'utf8',
+        env: codexBaseEnv(process.env, stateDir),
+        timeout: CATALOG_READ_MS,
+        maxBuffer: CATALOG_MAX_BYTES,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }));
+  let catalog: string | null = null;
   return {
     id: 'codex',
     command: () => assertHarnessInstalled('codex', 'codex-acp'),
@@ -250,11 +304,16 @@ export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchPro
     env: (run, parent) => ({
       ...codexBaseEnv(parent, stateDir),
       // The pinned CLI codex-acp spawns for its app server, never one on PATH.
-      CODEX_PATH: (options.codexPath ?? (() => assertHarnessInstalled('codex', 'codex')))(),
+      CODEX_PATH: codexPath(),
       NO_BROWSER: '1',
       CODEX_CONFIG: JSON.stringify(codexConfig(run)),
     }),
-    files: () => [],
+    // A look-only run's model catalog; a catalog that cannot be read fails the launch, closed.
+    files: (run) => {
+      if (!lookOnlyHeld(run)) return [];
+      catalog ??= lookOnlyCatalog(readCatalog());
+      return [{ path: catalogPath(run), content: catalog }];
+    },
     // The mode first (sandbox and approval), then the model, then its effort:
     // a model change resets an effort the new model does not take.
     configOptions: (run): ConfigOption[] => [
@@ -267,6 +326,7 @@ export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchPro
     toolNames: CODEX_TOOL_NAMES,
     untranslatedTools: CODEX_UNTRANSLATED_TOOLS,
     shellCall: codexShellCall,
+    scriptCall: codexScriptCall,
     resume: 'resume',
     close: true,
     mcpInConfig: true,
@@ -280,7 +340,11 @@ export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchPro
     recordedSession: async ({ sessionId }) => {
       const text = await readRollout(stateDir, sessionId);
       if (text === null) return null;
-      return { usage: usageOfRollout(text), requests: requestsOfRollout(text) };
+      return {
+        usage: usageOfRollout(text),
+        requests: requestsOfRollout(text),
+        scriptCalls: scriptCallsOfRollout(text),
+      };
     },
     // The rollout codex-acp wrote for the thread (run-analysis-service 2.3).
     transcriptFiles: async ({ sessionId }) => {

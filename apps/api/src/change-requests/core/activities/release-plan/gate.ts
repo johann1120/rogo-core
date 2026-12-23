@@ -752,7 +752,7 @@ function beyondCodeUnlistedReason(
   const sent = quoted(finding.unlisted);
   const from = beyondCodeSourceName(finding.source);
   if (finding.listed.length === 0) {
-    return `Phase ${finding.phaseId} carries work beyond code ${from} never named: ${sent}. ${finding.source === 'planning_triage' ? 'The triage' : capitalised(from)} named none, so every phase's beyondCode stays empty. Work that changes a file belongs in the phase files, with a step; checks, checklists and conditions are not work to plan — local verification runs the checks every phase, and final review holds the conditions. Empty it, then re-submit.`;
+    return `Phase ${finding.phaseId} carries work beyond code ${from} never named: ${sent}. ${finding.source === 'planning_triage' ? 'The triage' : capitalised(from)} named none, so every phase's beyondCode stays empty. Work that changes a file belongs in the phase files, with a step; checks, checklists and conditions are not work to plan — local verification runs the checks every phase and again at the merge gate. Empty it, then re-submit.`;
   }
   const list = finding.listed.map((entry) => listedLine(entry)).join('; ');
   const which = finding.unlisted.length === 1 ? 'an entry' : 'entries';
@@ -780,7 +780,7 @@ export function renderReleasePlanFinding(finding: ReleasePlanFinding): string {
       return `Phase ${finding.phaseId} satisfies requirement id(s) that do not exist: ${finding.unknown.join(', ')}. Use ids from the assessment and the design's derived requirements (${finding.known.join(', ') || 'none recorded'}), then re-submit.`;
     }
     case 'phase_without_files': {
-      return `Phase ${finding.phaseId} names no files. A phase is code a developer changes and a code review reads — work beyond code alone does not make one, and checks, checklists and conditions are not phases: local verification runs the checks every phase, and final review holds the conditions. Merge its work into a neighbouring phase, then re-submit.`;
+      return `Phase ${finding.phaseId} names no files. A phase is code a developer changes and a code review reads — work beyond code alone does not make one, and checks, checklists and conditions are not phases: local verification runs the checks every phase and again at the merge gate. Merge its work into a neighbouring phase, then re-submit.`;
     }
     case 'after_forward':
     case 'split_unreasoned':

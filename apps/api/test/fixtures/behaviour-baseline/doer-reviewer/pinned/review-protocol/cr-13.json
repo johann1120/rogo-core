@@ -634,12 +634,24 @@
     "decisions": [
       {
         "choice": "Keep the entire web change in one phase.",
-        "rejected": ["Separate shared styling, form gating and browser proof into phases."],
+        "rejected": [
+          "Separate shared styling, form gating and browser proof into phases."
+        ],
         "reason": "These fourteen files fit one developer run, no stricter review boundary is declared, and the gate needs reachable decisions and navigation to be complete."
       }
     ],
     "claims": [],
-    "parts": ["P1", "P1.S1", "P1.S2", "P1.S3", "P1.S4", "P1.S5", "P1.S6", "P1.S7", "summary"],
+    "parts": [
+      "P1",
+      "P1.S1",
+      "P1.S2",
+      "P1.S3",
+      "P1.S4",
+      "P1.S5",
+      "P1.S6",
+      "P1.S7",
+      "summary"
+    ],
     "whatChangedSinceBefore": null
   },
   "plan_review_l2.c1": {
@@ -931,19 +943,29 @@
       },
       {
         "choice": "The jump scrolls root with a computed, clamped scrollTo that is instant, not smooth.",
-        "rejected": ["scrollIntoView on the field.", "behavior: 'smooth'."],
+        "rejected": [
+          "scrollIntoView on the field.",
+          "behavior: 'smooth'."
+        ],
         "reason": "scrollIntoView can scroll the page and sibling regions as well. An instant scroll makes focus and the browser spec's scrollTop check deterministic."
       },
       {
         "choice": "The choice fields' AssistedField labels are 'severity', 'type' and 'category', so the buttons read e.g. 'Accept the suggested severity'.",
-        "rejected": ["The descriptor labels 'Severity', 'Type' and 'Category' as written."],
+        "rejected": [
+          "The descriptor labels 'Severity', 'Type' and 'Category' as written."
+        ],
         "reason": "This matches the lowercase 'title' label the pane already uses for a short field name."
       },
       {
         "choice": "No log line, event or span is added for the client-only moments (refused submit, count change, jump).",
-        "rejected": ["A new browser-to-server telemetry call for UI state."],
+        "rejected": [
+          "A new browser-to-server telemetry call for UI state."
+        ],
         "reason": "The design keeps the change presentation-only. The server moments it reaches already log and trace under existing request spans, and the smoke spec is the regression signal.",
-        "obligationIds": ["check.observability-design#2", "check.observability-design#3"]
+        "obligationIds": [
+          "check.observability-design#2",
+          "check.observability-design#3"
+        ]
       }
     ],
     "claims": [],
@@ -979,19 +1001,29 @@
       },
       {
         "choice": "The jump scrolls root with a computed, clamped scrollTo that is instant, not smooth.",
-        "rejected": ["scrollIntoView on the field.", "behavior: 'smooth'."],
+        "rejected": [
+          "scrollIntoView on the field.",
+          "behavior: 'smooth'."
+        ],
         "reason": "scrollIntoView can scroll the page and sibling regions as well. An instant scroll makes focus and the browser spec's scrollTop check deterministic."
       },
       {
         "choice": "The choice fields' AssistedField labels are 'severity', 'type' and 'category', so the buttons read e.g. 'Accept the suggested severity'.",
-        "rejected": ["The descriptor labels 'Severity', 'Type' and 'Category' as written."],
+        "rejected": [
+          "The descriptor labels 'Severity', 'Type' and 'Category' as written."
+        ],
         "reason": "This matches the lowercase 'title' label the pane already uses for a short field name."
       },
       {
         "choice": "No log line, event or span is added for the client-only moments (refused submit, count change, jump).",
-        "rejected": ["A new browser-to-server telemetry call for UI state."],
+        "rejected": [
+          "A new browser-to-server telemetry call for UI state."
+        ],
         "reason": "The design keeps the change presentation-only. The server moments it reaches already log and trace under existing request spans, and the smoke spec is the regression signal.",
-        "obligationIds": ["check.observability-design#2", "check.observability-design#3"]
+        "obligationIds": [
+          "check.observability-design#2",
+          "check.observability-design#3"
+        ]
       }
     ],
     "claims": [],
@@ -1011,7 +1043,10 @@
       "apps/web/src/work-tracking/features/work-items/PaneAssistPanel.spec.tsx",
       "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts"
     ],
-    "whatChangedSinceBefore": ["apps/web/test/e2e/work-tracking/assist-waiting.spec.ts", "step S6"]
+    "whatChangedSinceBefore": [
+      "apps/web/test/e2e/work-tracking/assist-waiting.spec.ts",
+      "step S6"
+    ]
   },
   "developer.p1-c3": {
     "contractId": "developer@1",

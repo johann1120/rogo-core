@@ -22,6 +22,7 @@ import {
   type WorkflowStepRow,
 } from '../../src/change-requests/core/domain/workflow.js';
 import { buildDefaultDefinition } from '../../src/change-requests/core/pipeline/CodeWorkflowDefinitionService.js';
+import { withRetiredValidatorsRun } from '../../src/change-requests/core/pipeline/retired-validators-run.js';
 import { createCrState } from '../../src/change-requests/core/state/create.js';
 import { projectionStatus } from '../../src/change-requests/core/state/view.js';
 import { seedFakeCrEvidence } from '../../src/shared/core/ports/__fakes__/FakeCrStore.js';
@@ -94,12 +95,24 @@ export interface CrFixtureInput {
   completedAt?: Date | null;
   prUrl?: string | null;
 }
-export function materializeCrFixture(input: CrFixtureInput) {
-  const definition = input.definition ?? {
-    cr: buildDefaultDefinition('cr'),
-    phase: buildDefaultDefinition('phase'),
+// Today's tables, with a gate's retired validators put back where the fixture's records name
+// them: the definition a change request that ran them froze.
+function definitionRunBy(
+  records: readonly { activityType: string; phaseId?: string | null; inputData?: unknown }[],
+) {
+  const naming = (inPhase: boolean) =>
+    records
+      .filter((record) => (record.phaseId != null) === inPhase)
+      .map((record) => ({ activityType: record.activityType, inputData: null }));
+  return {
+    cr: withRetiredValidatorsRun(buildDefaultDefinition('cr'), naming(false)),
+    phase: withRetiredValidatorsRun(buildDefaultDefinition('phase'), naming(true)),
   };
+}
+
+export function materializeCrFixture(input: CrFixtureInput) {
   const records = [...(input.records ?? [])].toSorted((a, b) => timeOf(a) - timeOf(b));
+  const definition = input.definition ?? definitionRunBy(records);
   const events = [...(input.events ?? [])].toSorted(
     (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
   );
@@ -508,13 +521,26 @@ export function installCrFixture(store: InMemoryStore, input: CrFixtureInput) {
 }
 // Explicit setup for existing event-rich scenarios. Call after declaring a state transition;
 // tests that exercise projection consistency use installCrFixture with their own state instead.
+const derivedDefinitions = new WeakMap<InMemoryStore, Map<string, string>>();
+// The definition a fixture change request froze, where the spec recorded none: derived again on
+// every install, so a retired validator's record seeded later still finds its gate. One the spec
+// records itself is kept.
+export function ensureFixtureDefinition(store: InMemoryStore, crId: string): void {
+  const derived = derivedDefinitions.get(store) ?? new Map<string, string>();
+  derivedDefinitions.set(store, derived);
+  const stored = store.crDefinitions.get(crId);
+  if (stored !== undefined && stored.hash !== derived.get(crId)) return;
+  const definition = definitionRunBy(
+    [...store.activityRecords.values()].filter((record) => record.changeRequestId === crId),
+  );
+  const hash = hashDefinitions(definition);
+  derived.set(crId, hash);
+  store.crDefinitions.set(crId, { ...definition, hash });
+}
 export function installStoredCrFixture(store: InMemoryStore, crId: string) {
   const cr = store.changeRequests.get(crId);
   if (cr === undefined) throw new Error(`Missing fixture change request ${crId}`);
-  if (!store.crDefinitions.has(crId)) {
-    const definition = { cr: buildDefaultDefinition('cr'), phase: buildDefaultDefinition('phase') };
-    store.crDefinitions.set(crId, { ...definition, hash: hashDefinitions(definition) });
-  }
+  ensureFixtureDefinition(store, crId);
   const phases = [...store.implementationPhases.values()].filter(
     (phase) => phase.changeRequestId === crId && !store.supersededPhases.has(phase.id),
   );

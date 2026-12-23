@@ -67,7 +67,7 @@ function namesAnywhere(
   const lists =
     byLevel === undefined ? [cfg.validatorActivityTypes] : [byLevel[1], byLevel[2], byLevel[3]];
   const retired = includeRetired
-    ? ([1, 2, 3] as const).map((level) => retiredGateValidators(cfg.producerActivityType, level))
+    ? ([1, 2, 3] as const).map((level) => retiredGateValidators(cfg, level))
     : [];
   return [...lists, ...retired].some((list) => list.includes(activityType));
 }

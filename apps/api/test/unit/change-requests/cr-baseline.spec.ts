@@ -30,6 +30,10 @@
 // with a seeded global assignment. Its row appears in every snapshot's activities; the seeded row
 // takes one more id and one more correlation id, so every id, correlation id and digest after it
 // moves by one. Nothing else in any read model changes.
+// Designed tests decide, Phase 2 (2.3): the merge gate's validators are `local_verification`
+// alone and its label reads "Final check (merge gate)". Only that gate's two fields, the resolved
+// `cr_reviewer` agent row a snapshot no longer lists, the definition hashes and the run record's
+// digests move. Nothing else in any read model changes.
 // The intended differences. A later phase may move a golden only where this list says, and says
 // so in its own section here when it does; any other difference is a bug.
 //

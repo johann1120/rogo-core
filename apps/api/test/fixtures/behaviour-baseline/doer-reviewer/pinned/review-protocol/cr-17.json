@@ -483,9 +483,13 @@
       },
       {
         "choice": "Include the existing fake and Postgres RunAuditStore contract runners in scope.",
-        "rejected": ["Change only the shared contract while leaving its runners untouched."],
+        "rejected": [
+          "Change only the shared contract while leaving its runners untouched."
+        ],
         "reason": "Both runners must supply the detailed design's timestamp-stamping seam so its microsecond paging evidence runs against both implementations.",
-        "obligationIds": ["std.solid-in-run-services#3"]
+        "obligationIds": [
+          "std.solid-in-run-services#3"
+        ]
       }
     ],
     "claims": [],
@@ -1148,7 +1152,9 @@
     "decisions": [
       {
         "choice": "OwnerLine's cost flag compares the priced charged amount (usd − estimatedUsd) with avgChargedUsd.",
-        "rejected": ["The charged floor including unpriced records' known charged part"],
+        "rejected": [
+          "The charged floor including unpriced records' known charged part"
+        ],
         "reason": "The baseline averages priced records only (existing comment), so the priced charged amount is the like-for-like value; facts.ts keeps its existing floor rule."
       },
       {
@@ -1161,22 +1167,30 @@
       },
       {
         "choice": "A session's out-of-range cached count is unknown, not replaced by its requests' sum.",
-        "rejected": ["Falling back to the requests' sum"],
+        "rejected": [
+          "Falling back to the requests' sum"
+        ],
         "reason": "The session's own report is the authority; a broken report should read unknown, not be silently swapped."
       },
       {
         "choice": "run_costs puts a legacy group's tokens_cached only into tokens_cached_legacy.",
-        "rejected": ["Also summing it into tokens_cached"],
+        "rejected": [
+          "Also summing it into tokens_cached"
+        ],
         "reason": "The design keeps legacy cache as legacy evidence, so tokens_cached holds only one-source counts from split audits."
       },
       {
         "choice": "setAnnouncedThrough is read-compare-write through ISweepCursors.",
-        "rejected": ["A raw conditional upsert on shared.sweep_cursors bypassing the cursor port"],
+        "rejected": [
+          "A raw conditional upsert on shared.sweep_cursors bypassing the cursor port"
+        ],
         "reason": "Keeps the shared cursor port and its legacy-table sync; the lease keeps passes apart and the compare blocks a late pass from moving it back."
       },
       {
         "choice": "Updated three specs that pinned audit@9 as current, keeping workflow_improvement pinned to audit@9.",
-        "rejected": ["Moving the retrospective type to audit@10"],
+        "rejected": [
+          "Moving the retrospective type to audit@10"
+        ],
         "reason": "The design says retrospective types stay pinned to their own sets; the specs had to follow CURRENT_AUDIT_SET."
       }
     ],
@@ -4097,7 +4111,9 @@
           "obligationId": "check.side-effects#5",
           "activityType": "developer@phase-1",
           "toHold": "In `apps/api/test/unit/run-insights/run-audit-service.spec.ts`, use a genuinely unsupported set and CURRENT_AUDIT_SET for default-set expectations, and make all 25 cases pass without changing audit@1–11.",
-          "files": ["apps/api/test/unit/run-insights/run-audit-service.spec.ts:607"]
+          "files": [
+            "apps/api/test/unit/run-insights/run-audit-service.spec.ts:607"
+          ]
         },
         {
           "id": "i4",

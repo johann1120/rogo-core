@@ -163,6 +163,7 @@ function design(entries: [string, string[]][]): Record<string, unknown> {
       shape: 'example',
       strategy: 'The spec shows it.',
       specs,
+      cases: [`shows ${requirementId} holds`],
     })),
   };
 }
@@ -235,6 +236,11 @@ describe('`code.requirement-specs`: one check, registered once (7.2)', () => {
       lastPhase: true,
       pathExists: (p) => p === UNIT || p === E2E,
       manifest: new Set([E2E]),
+      testDeclarations: () => ({
+        tests: ['shows R1 holds', 'shows R2 holds'],
+        suites: [],
+        generated: 0,
+      }),
     });
     expect(result.items).toEqual([
       { kind: 'part', id: 'R1', outcome: 'not_checked', codes: ['not_on_a_manifest'] },
@@ -330,7 +336,7 @@ describe('`code.requirement-specs`: one check, registered once (7.2)', () => {
     // The detailed design's verification, named by its level.
     expect(verificationDeliveryOf(detailed, { payload: design([['R1', [UNIT]]]) })).toEqual({
       source: 'detailed_design',
-      links: [{ requirementId: 'R1', specs: [UNIT] }],
+      links: [{ requirementId: 'R1', specs: [UNIT], cases: ['shows R1 holds'] }],
     });
   });
 });
@@ -538,7 +544,7 @@ describe("a requirement whose spec is missing is caught at the last phase's code
     worktree = mkdtempSync(path.join(tmpdir(), 'rogo-req-specs-'));
     for (const file of ['src/schedule.ts', UNIT]) {
       mkdirSync(path.dirname(path.join(worktree, file)), { recursive: true });
-      writeFileSync(path.join(worktree, file), '// x\n');
+      writeFileSync(path.join(worktree, file), "it('shows R1 holds', () => {});\n");
     }
     planFile = plan();
     plannerOutput = null;
@@ -637,7 +643,7 @@ describe("a requirement whose spec is missing is caught at the last phase's code
 
   it('passes once the spec is written — on the manifest a plan step lists it on, clear', async () => {
     mkdirSync(path.dirname(path.join(worktree, E2E)), { recursive: true });
-    writeFileSync(path.join(worktree, E2E), '// spec\n');
+    writeFileSync(path.join(worktree, E2E), "it('shows R2 holds', () => {});\n");
     const ctx = await reviewContext(input('P2'));
     expect(ctx.requirementSpecs?.items.find((item) => item.id === 'R2')?.outcome).toBe('clear');
     expect(codeReviewGateFindings(approve, ctx)).toEqual([]);

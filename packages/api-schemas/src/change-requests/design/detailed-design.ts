@@ -119,13 +119,24 @@ export const detailedDesignArtifactSchema = z.object({
 });
 export type DetailedDesignArtifact = z.infer<typeof detailedDesignArtifactSchema>;
 
-// A verification entry, with the spec files that will show it.
+// A verification entry, with the spec files that will show it and the tests in them. A `cases`
+// entry is the title a test will carry. Optional, with no default: a design stored before it reads
+// as it was stored, so its digest does not move.
 export const detailedVerificationEntrySchema = verificationEntrySchema.extend({
   specs: z
     .array(z.string().min(1).max(300))
     .max(20)
     .default([])
     .describe('The spec files that will show it, repo-root-relative; listed in `files` too.'),
+  cases: z
+    .array(z.string().trim().min(1).max(200))
+    .max(12)
+    .optional()
+    .describe(
+      'The tests that show the requirement holds, each as the title its test will carry: one ' +
+        'short sentence a case. The developer writes a test with exactly that title in one of ' +
+        '`specs`. Owed where `method` is `test`.',
+    ),
 });
 export type DetailedVerificationEntry = z.infer<typeof detailedVerificationEntrySchema>;
 

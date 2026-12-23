@@ -134,6 +134,7 @@ function missingReceipt(
     areaRevision: 'unavailable',
     areaEntries: [],
     aggregate: false,
+    completesChange: false,
     functionalAreas: { kind: 'failed', reason },
   });
 }

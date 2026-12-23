@@ -1033,7 +1033,7 @@ export const CR_STATE = {
   planning: { label: 'Planning', shape: 'running', mark: 'text-info' },
   plan_review: { label: 'Plan review', shape: 'running', mark: 'text-info' },
   implementation: { label: 'Implementation', shape: 'running', mark: 'text-info' },
-  final_review: { label: 'Final review', shape: 'running', mark: 'text-info' },
+  final_review: { label: 'Final checks', shape: 'running', mark: 'text-info' },
   completed: { label: 'Completed', shape: 'completed', mark: 'text-success' },
   blocked: { label: 'Blocked', shape: 'stopped', mark: 'text-warning' },
   stepped_in: { label: 'Stepped in', shape: 'stopped', mark: 'text-info' },

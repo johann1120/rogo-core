@@ -24,6 +24,7 @@ import { registerSettings, resetSettings } from '../../../src/platform/core/port
 import type { ChangeRequest } from '../../../src/shared/core/domain/types.js';
 import { FakeFrozenSettings } from '../../../src/shared/core/ports/__fakes__/FakeFrozenSettings.js';
 import { FakeSettings } from '../../../src/shared/core/ports/__fakes__/FakeSettings.js';
+import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 
 const CR = { id: 'cr-1', repositoryId: 'repo-1' } as ChangeRequest;
 const FINAL_REVIEW = 'cr/default-cr-9';
@@ -83,6 +84,19 @@ describe('a redo on today’s definition', () => {
     expect(current.phase).toEqual(frozen.phase);
     expect(current.hash).not.toBe(frozen.hash);
     expect(current.hash).toBe(hashDefinitions({ cr: current.cr, phase: current.phase }));
+  });
+
+  it('from a merge gate frozen with two validators: today’s, the checks alone', async () => {
+    const frozen = recordedFinalReviewDefinition();
+    const current = await currentDefinitionFor(CR, frozen, FINAL_REVIEW);
+    if (isRedoRefusal(current)) throw new Error(current.says);
+    const step9 = current.cr.steps.find((step) => step.stepIndex === 9);
+    expect(step9?.id).toBe('default-cr-9');
+    expect(step9?.kind === 'gate_cycle' && step9.config.validatorActivityTypes).toEqual([
+      'local_verification',
+    ]);
+    expect(current.phase).toEqual(frozen.phase);
+    expect(current.hash).not.toBe(frozen.hash);
   });
 
   it('from the first step (a restart): today’s phase table too', async () => {

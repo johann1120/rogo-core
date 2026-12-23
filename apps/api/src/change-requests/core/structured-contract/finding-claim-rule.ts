@@ -147,7 +147,7 @@ function missingReason(missing: readonly FindingClaimRef[]): string {
     '- `failure` — what happens when a call fails (`expected`: `{ outcome: propagates | caught_logged | caught_silent | retried, within? }`);',
     '- `retention` — data is still kept after an event (`expected`: `{ retained, after }`);',
     '- or any other claim kind your finding rests on (`exists`, `fields`, `order`, `setting`, …).',
-    'Or, if you ran something that shows it, mark the finding `reproduced` or `test_fails` with its evidence. Then re-submit.',
+    'Or, if a check Rogo ran for you through `run_check` shows it, mark the finding `reproduced` or `test_fails` with its evidence. Then re-submit.',
   ].join('\n');
 }
 

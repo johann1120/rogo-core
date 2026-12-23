@@ -20,7 +20,7 @@ import {
 } from '../../src/shared/core/ports/GitService.port.js';
 import { seedChangeRequest, TEST_IDS, type TestHarness } from '../integration/_setup.js';
 import { createCrWithBranch } from './change-requests.js';
-import { recordedDefinition } from './redo.js';
+import { recordedFinalReviewDefinition } from './final-review-gate.js';
 
 export interface StoredMergeConflict {
   crId: string;
@@ -178,7 +178,7 @@ export async function parkedMergeConflict(
     title: 'Rename the picker',
     requirements: '# Rename the picker\n',
   });
-  await crs.recordDefinition(seeded.id, recordedDefinition());
+  await crs.recordDefinition(seeded.id, recordedFinalReviewDefinition());
   const cr = await crs.cutBranch(seeded.id);
   if (cr.worktreePath === null || cr.featureBranchName === null) throw new Error('no worktree');
   await git.writeFile(cr.worktreePath, 'src/picker.ts', 'export const picker = 3;\n');
@@ -262,7 +262,7 @@ export async function storedMergeConflict(h: TestHarness): Promise<StoredMergeCo
     { repositoryId: repo, title: 'Rename the picker', requirements: '# Rename the picker\n' },
     'tester',
   );
-  const definition = recordedDefinition();
+  const definition = recordedFinalReviewDefinition();
   // The gate cr_reviewer reviews under (its producer is `developer` since
   // final-review-sends-fixes-to-developer 3.1).
   const review = definition.cr.steps.find(

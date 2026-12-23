@@ -58,6 +58,8 @@ function setup(script: FakeScript, over: Partial<RunParams> = {}, dataDir?: stri
   const codex = createCodexLaunchProfile({
     dataDir: dataDir ?? '/data',
     codexPath: () => '/codex/bin/codex',
+    modelCatalog: () =>
+      JSON.stringify({ models: [{ slug: 'gpt-6.3-astra', tool_mode: 'code_mode_only' }] }),
   });
   const profile: LaunchProfile = {
     ...codex,
@@ -169,41 +171,42 @@ describe('a Codex run over ACP', () => {
     expect(fake.prompts).toHaveLength(1);
   });
 
-  // codex-look-only-steps.md: a look-only run in a copy of the worktree reads through Codex's
-  // shell with full access, where Codex never asks — so the headless policy, which would deny
-  // `exec_command` (`Bash`, disallowed by a look-only contract), is never consulted.
-  it('a look-only run in a copy runs its shell unasked; the policy would deny one it asked for', async () => {
+  it('a look-only run is launched with no shell and no script tool; a command it asks for is denied and it still delivers', async () => {
     const lookOnly: Partial<RunParams> = {
       tools: ['Read', 'Grep', 'Glob'],
       disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
       lookOnly: 'checked',
     };
-    const unasked = setup(
+    const reads = setup(
       [
         [
-          { kind: 'toolCall', title: 'exec_command' },
           { kind: 'text', text: 'Read it.' },
           { kind: 'end', stopReason: 'end_turn' },
         ],
       ],
       lookOnly,
     );
-    const result = await unasked.run();
-    expect(unasked.fake.permissionAsks).toBe(0);
+    const result = await reads.run();
+    expect(reads.fake.permissionAsks).toBe(0);
     expect(result.finalText).toBe('Read it.');
-    const config = JSON.parse(unasked.envs[0]?.['CODEX_CONFIG'] ?? '{}') as Record<string, unknown>;
-    expect(config['features']).toBeUndefined();
+    const config = JSON.parse(reads.envs[0]?.['CODEX_CONFIG'] ?? '{}') as Record<string, unknown>;
+    expect(config['features']).toMatchObject({ shell_tool: false });
+    expect(String(config['model_catalog_json'])).toMatch(/codex-model-catalog\.json$/);
+    expect(config['web_search']).toBe('disabled');
 
     const asked = setup(
       [
         [
           { kind: 'toolCall', title: 'exec_command', permission: true },
+          { kind: 'text', text: ' Approved without it.' },
           { kind: 'end', stopReason: 'end_turn' },
         ],
       ],
       lookOnly,
     );
-    expect((await asked.run()).finalText).toContain('rejected exec_command');
+    const delivered = await asked.run();
+    expect(delivered.finalText).toContain('rejected exec_command');
+    expect(delivered.finalText).toContain('Approved without it.');
     expect(asked.fake.permissionAsks).toBe(1);
   });
 

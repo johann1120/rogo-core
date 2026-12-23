@@ -4,7 +4,7 @@
 //
 //   customerOf      its repository's customer (`SubjectCustomers`); null: no such CR (NOT_FOUND)
 //   subjectOf       "CR-12 <title>", the window's "Ask about CR-12", the prompt lines about the CR,
-//                   the line for its mounted checkout, the opening (read it with explain_cr, wait)
+//                   the line for its mounted checkout, the opening
 //   codeOf          its repository at its branch, the target branch the fallback (a draft not cut:
 //                   the target branch alone) — only while the repository is the conversation's
 //                   customer's (repositories can move between customers)
@@ -65,7 +65,10 @@ export function crAskSubjectOf(subject: CrAskSubject, changeRequestId: string): 
     title: crAskTitle(subject.number),
     promptLines: crPromptLines(subject, changeRequestId),
     codeLine: CR_CODE_LINE,
-    intro: `The person opened you on CR-${String(subject.number)}. Read it with explain_cr, then wait: they ask.`,
+    intro: [
+      `Start /cr why now for CR-${String(subject.number)} using cr_why with changeRequestId ${changeRequestId}.`,
+      'Give the person the diagnosis immediately. Use only reads. If the CR is progressing normally or completed, briefly report that instead of assuming a failure. Take no action.',
+    ].join(' '),
     // The CR and its number name the window without a read.
     ref: { changeRequestId, changeRequestNumber: subject.number },
   };

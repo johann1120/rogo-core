@@ -27,8 +27,10 @@ import { reviewSendBackReasonPresent } from '../../doer-reviewer/completion-revi
 import type { AssuranceLevel } from '../../domain/assurance-level.js';
 import type { ReviewProtocolGateContext } from '../../review-protocol/adapter.js';
 import {
+  type MissingRequirementCase,
   type MissingRequirementSpec,
   missingByRequirement,
+  missingCasesByRequirement,
   type RequirementSpecsFinding,
 } from '../../structured-contract/checks/requirement-specs.js';
 import {
@@ -111,6 +113,8 @@ export type CodeReviewGateFinding =
       // How the refusal names it (`SavedRequirementSpecs.sourceNames`).
       names?: string;
       missing: readonly MissingRequirementSpec[];
+      // The named tests no spec declares; absent in a refusal built before them.
+      missingCases?: readonly MissingRequirementCase[];
     }
   | { rule: 'design_tests_not_checked'; reason: string };
 
@@ -178,7 +182,7 @@ const blockingEvidenceRule: Rule = (payload) => {
 };
 
 // C7 — a finding that claims it was RUN says what was run. `static_confirmed`
-// and `unverified` need no command; the two execution grades do — at least
+// and `unverified` need no check; the two execution grades do — at least
 // one evidence entry that is not blank.
 const evidenceRule: Rule = (payload) => {
   const bad = payload.findings.filter(
@@ -246,6 +250,7 @@ const designTestsRule: Rule = (payload, ctx) => {
     source: blocked.source,
     ...(blocked.names !== undefined && { names: blocked.names }),
     missing: blocked.missing,
+    ...(blocked.missingCases.length > 0 && { missingCases: blocked.missingCases }),
   };
 };
 
@@ -305,10 +310,10 @@ export function renderCodeReviewGateFinding(finding: CodeReviewGateFinding): str
       return `Nits are suppressed from cycle ${String(NIT_SUPPRESSION_AFTER_CYCLE + 1)} onwards; this is cycle ${String(finding.cycle)}. Drop ${finding.ids.join(', ')} — a defect inside this change is a dispute of the obligation it fails, never a raised nit — then re-submit.`;
     }
     case 'unverified_blocking': {
-      return `Blocking finding(s) ${finding.ids.join(', ')} are marked verification 'unverified'. Blocking stops the pipeline, so it needs proof: reproduce it, write the failing test, or confirm it statically — or lower the severity. Then re-submit.`;
+      return `Blocking finding(s) ${finding.ids.join(', ')} are marked verification 'unverified'. Blocking stops the pipeline, so it needs proof: have Rogo run the check that shows it (run_check), or confirm it statically — or lower the severity. Then re-submit.`;
     }
     case 'evidence_missing': {
-      return `Finding(s) ${finding.ids.join(', ')} claim the defect was run ('reproduced' / 'test_fails') but name no evidence. Put the command or the failing test's name in 'evidence', or drop to 'static_confirmed', then re-submit.`;
+      return `Finding(s) ${finding.ids.join(', ')} claim a check showed the defect ('reproduced' / 'test_fails') but name no evidence. Put the check Rogo ran for you (its kind and files) or the failing test's name in 'evidence', or drop to 'static_confirmed', then re-submit.`;
     }
     case 'all_findings_dropped': {
       return `All ${String(finding.count)} finding(s) cite files that are not in the worktree, so a revise would send the developer back with nothing to act on. Cite real paths from the diff, then re-submit.`;
@@ -324,14 +329,28 @@ export function renderCodeReviewGateFinding(finding: CodeReviewGateFinding): str
       ].join('\n');
     }
     case 'design_test_missing': {
-      const lines = missingByRequirement(finding.missing).map(
+      const specs = missingByRequirement(finding.missing).map(
         ({ requirementId, paths }) =>
           `- \`${requirementId}\`: ${paths.map((path) => backticked(path)).join(', ')}`,
       );
+      const cases = missingCasesByRequirement(finding.missingCases ?? []).map(
+        (row) =>
+          `- \`${row.requirementId}\`: no test titled ${row.cases.map((title) => JSON.stringify(title)).join(', ')} in ${row.specs.map((path) => backticked(path)).join(', ')}`,
+      );
       return [
-        `This is the plan's last phase, and ${sourceNamesOf(finding)} specs the worktree does not have — an approval would ship requirements nothing proves:`,
-        ...lines,
-        'Send the code back (`revise`) with a blocking finding for each requirement, saying which spec the developer writes, then re-submit.',
+        ...(specs.length === 0
+          ? []
+          : [
+              `This is the plan's last phase, and ${sourceNamesOf(finding)} specs the worktree does not have — an approval would ship requirements nothing proves:`,
+              ...specs,
+            ]),
+        ...(cases.length === 0
+          ? []
+          : [
+              `This is the plan's last phase, and ${sourceNamesOf(finding)} tests no spec declares — an approval would ship requirements nothing proves:`,
+              ...cases,
+            ]),
+        'Send the code back (`revise`) with a blocking finding for each requirement, saying which spec or which test the developer writes, then re-submit.',
       ].join('\n');
     }
     case 'design_tests_not_checked': {

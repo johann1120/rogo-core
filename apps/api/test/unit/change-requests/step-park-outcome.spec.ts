@@ -11,6 +11,7 @@ const REVIEWS = {
   not_converging: ['gate_blocked', ['resume', 'override', 'redo']],
   closer: ['closer', ['resume', 'override', 'redo']],
   rejected: ['gate_blocked', ['resume', 'override', 'redo']],
+  check_rejected: ['gate_blocked', ['resume', 'override', 'redo']],
 } satisfies Record<Review, [string, string[]]>;
 const FAILURES = {
   crash: ['error', ['resume', 'redo']],
@@ -22,6 +23,7 @@ const FAILURES = {
   base_red: ['error', ['redo']],
   base_unavailable: ['error', ['resume', 'redo']],
   session_cap: ['session_cap', ['resume', 'redo']],
+  continuation_limit: ['session_cap', ['redo']],
   no_verdict: ['no_verdict', ['resume', 'redo']],
   environment: ['environment', ['resume', 'redo']],
   unknown: ['error', ['resume', 'redo']],

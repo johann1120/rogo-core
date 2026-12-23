@@ -3,7 +3,7 @@
 // doers the developer's level builds on — and `of: 'reviewed'`, the gate's producer, per phase and
 // at change-request scope), resolved off the run's frozen row, and its fixer and prompt views come
 // from the developer's level declaration. They must resolve to exactly the directives it named
-// before — on today's tables, on a definition frozen before the rows carried their level's fields,
+// before — on the tables that ran it, on a definition frozen before the rows carried their level's fields,
 // and on one frozen with the final review as its own inert producer — so every phase's
 // `developer@phase-<n>` record and the fix's `developer@cr` check are read as they were, and the
 // aggregate adapter (5.5) reads the same keys.
@@ -22,6 +22,7 @@ import type { GateCycleStepConfig } from '../../../src/change-requests/core/doma
 import { buildDefaultDefinition } from '../../../src/change-requests/core/pipeline/CodeWorkflowDefinitionService.js';
 import { reviewedSidesOfGate } from '../../../src/change-requests/core/pipeline/legacy-row-declarations.js';
 import { priorOutputDirectivesAt } from '../../../src/change-requests/core/review-protocol/roster.js';
+import { finalReviewCrDefinition } from '../../_helpers/final-review-gate.js';
 
 // What the final review's definition named before it read the gate's sides (its `prior_output`
 // directives, in their order).
@@ -44,15 +45,16 @@ const NAMED_BEFORE: (NamedPriorOutputDirective & { kind: 'prior_output' })[] = [
 
 const ANSWERS_ONLY = { payload: [], hoisted: ['documentConformance'] };
 
-function today(): DefinitionSnapshot {
-  return { cr: buildDefaultDefinition('cr'), phase: buildDefaultDefinition('phase') };
+// The definition a change request froze while its merge gate still ran the final review.
+function withFinalReviewGate(): DefinitionSnapshot {
+  return { cr: finalReviewCrDefinition(), phase: buildDefaultDefinition('phase') };
 }
 
-// Today's definition with its final gate's row config replaced.
+// That definition with its final gate's row config replaced.
 function withFinalRow(
   change: (config: GateCycleStepConfig) => GateCycleStepConfig,
 ): DefinitionSnapshot {
-  const definition = today();
+  const definition = withFinalReviewGate();
   return {
     ...definition,
     cr: {
@@ -79,7 +81,7 @@ function frozenBeforeTheFields(config: GateCycleStepConfig): GateCycleStepConfig
   ) as unknown as GateCycleStepConfig;
 }
 
-// Today's final gate's row config.
+// The final gate's row config.
 function finalRow(definition: DefinitionSnapshot): GateCycleStepConfig {
   const row = definition.cr.steps.find(
     (step) =>
@@ -109,9 +111,9 @@ describe("the final review's prior outputs, by the sides of its gate", () => {
     expect(named).toEqual(['phase_committer', 'request_intake', 'design_triage']);
   });
 
-  it("resolve to the directives it named before, on today's tables", () => {
+  it('resolve to the directives it named before, on the tables that ran it', () => {
     expect(resolved()).toEqual(NAMED_BEFORE);
-    expect(resolved(today())).toEqual(NAMED_BEFORE);
+    expect(resolved(withFinalReviewGate())).toEqual(NAMED_BEFORE);
   });
 
   it('resolve the same on a final row frozen before it carried its level’s fields', () => {
@@ -160,13 +162,15 @@ describe('reviewedSidesOfGate', () => {
       reviewed: 'developer',
       upstream: ['solution_architect', 'detailed_design', 'release_planner'],
     };
-    expect(reviewedSidesOfGate(finalRow(today()))).toEqual(sides);
-    expect(reviewedSidesOfGate(frozenBeforeTheFields(finalRow(today())))).toEqual(sides);
+    expect(reviewedSidesOfGate(finalRow(withFinalReviewGate()))).toEqual(sides);
+    expect(reviewedSidesOfGate(frozenBeforeTheFields(finalRow(withFinalReviewGate())))).toEqual(
+      sides,
+    );
   });
 
   it('reads the developer and its legacy upstream for a gate whose producer reviews itself', () => {
     const inert = {
-      ...frozenBeforeTheFields(finalRow(today())),
+      ...frozenBeforeTheFields(finalRow(withFinalReviewGate())),
       producerActivityType: crReviewer.type,
     };
     expect(reviewedSidesOfGate(inert)).toEqual({
@@ -176,7 +180,7 @@ describe('reviewedSidesOfGate', () => {
   });
 
   it("keeps a review gate's own producer: the phase's code review", () => {
-    const codeReview = today().phase.steps.find((step) => step.kind === 'gate_cycle');
+    const codeReview = withFinalReviewGate().phase.steps.find((step) => step.kind === 'gate_cycle');
     if (codeReview?.kind !== 'gate_cycle') throw new Error('no phase gate');
     expect(reviewedSidesOfGate(codeReview.config).reviewed).toBe(
       codeReview.config.producerActivityType,

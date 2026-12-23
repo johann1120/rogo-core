@@ -12,6 +12,7 @@
 // (`useAskWindowHints`), so the page's button focuses it rather than opening a second. Start a new
 // one opens the person's next Ask on the same start (the server's) and follows it here.
 
+import type { AttachmentWire } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { useEffect, useState } from 'react';
 
@@ -30,10 +31,10 @@ import { useAskWindowHints } from './useAskWindow';
 
 // What an empty thread says, per kind: asking about a CR leaves its run alone.
 const EMPTY = new Map([
-  ['cr', 'Ask what is going on — the run keeps going; every act asks you first.'],
+  ['cr', 'Ask checks this CR when the conversation starts. Type /cr why to check again.'],
   ['intake', 'Ask about this intake — every act asks you first.'],
   ['work_item', 'Ask about this work item, or what to change in it — every act asks you first.'],
-  ['ask', 'Ask anything about your work in Rogo — every act asks you first.'],
+  ['ask', 'Ask about your work in Rogo. Type /cr why 7 to diagnose CR-7.'],
 ]);
 export const ASK_EMPTY = 'Ask what you want to know — every act asks you first.';
 
@@ -67,6 +68,7 @@ export function AskView({ conversationId, placement }: ConversationViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [endedHere, setEndedHere] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<readonly AttachmentWire[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,6 +107,25 @@ export function AskView({ conversationId, placement }: ConversationViewProps) {
       },
     );
   };
+  const sendWithFiles = async (
+    text: string,
+    priority: 'now' | 'next' | undefined,
+    ids: readonly string[],
+  ): Promise<void> => {
+    const taken = await conversation.send(text, {
+      attachmentIds: ids,
+      ...(priority !== undefined && { priority }),
+    });
+    if (taken) setFiles((list) => list.filter((file) => !ids.includes(file.id)));
+  };
+  const send = (text: string, priority?: 'now' | 'next'): boolean => {
+    void sendWithFiles(
+      text,
+      priority,
+      files.map((file) => file.id),
+    );
+    return true;
+  };
   const startNew = (): void => {
     if (start === null) return;
     setBusy(true);
@@ -113,6 +134,7 @@ export function AskView({ conversationId, placement }: ConversationViewProps) {
     openAsk(api, start).then(
       (view) => {
         setCurrent(view.id);
+        setFiles([]);
         setEndedHere(false);
         setError(null);
         setBusy(false);
@@ -139,6 +161,17 @@ export function AskView({ conversationId, placement }: ConversationViewProps) {
         emptyMessage={askEmptyOf(ref)}
         className={cn('rounded-md border bg-card', BOX.get(placement))}
         error={error}
+        onSend={send}
+        attachments={{
+          customerId,
+          files,
+          onAdded: (stored) => {
+            setFiles((list) => [...list, stored]);
+          },
+          onRemove: (id) => {
+            setFiles((list) => list.filter((file) => file.id !== id));
+          },
+        }}
         actions={
           <Button
             type="button"

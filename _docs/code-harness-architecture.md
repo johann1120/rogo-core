@@ -82,16 +82,31 @@ a triage, the plan) is look-only. The declaration's `readOnly` says how it is ke
 
 - `held` — the harness's own surface holds it: Claude Code (`tools`), dsh (`read-only` sandbox,
   no shell plugin), Grok (tool allowlist). `none` runs no model and declares `held`.
-- `checked` — Codex. It reads only through its shell, and its sandbox cannot start under Docker's
-  seccomp, so Rogo checks instead:
+- `checked` — Codex. Its sandbox cannot start under Docker's seccomp, so the run is held by what
+  it is launched with, and Rogo checks what it left:
+  - a look-only run (`LaunchRun.lookOnly`, no writing tool permitted) is launched in session mode
+    `read-only` with no shell (`features.shell_tool: false`) and no script tool: the pinned model
+    catalog gives every model `tool_mode: "code_mode_only"`, which no feature key overrides, so the
+    launch writes the catalog into the run's temp directory with `tool_mode: "direct"` and names it
+    in `model_catalog_json` (`lookOnlyCatalog`, `codex/launch-profile.ts`). Web search, apps,
+    agents and images are off with it. The run then has nothing that executes a command or
+    evaluates text it read;
+  - it reads through Rogo's tools. A run permitted `Read`, `Grep` or `Glob` on a harness with no
+    tool of its own for one of them is handed `read_file`, `search_files` and `list_files`
+    (`shared/features/agent-tools/`, mounted where the launch is built: `sessionToolsFor`,
+    `harnesses/acp/AcpSession.ts`, by `needsWorkingTreeTools`,
+    `core/ports/working-tree-tools.ts`). They read the run's working directory only: repository
+    paths, no path or symlink outside it, ignored and build output left out unless asked by path,
+    paged, and a regular expression bounded so one call cannot run away. No contract names them,
+    so every look-only caller gets them: the reviews, the triages, the claim verifier, request
+    intake, the step-in chat, run analysis, the target chat, the merge-resolution proposer;
   - the executor hands a look-only step whose agent has a `checked` link a copy of the CR
     worktree (`lookOnlyCopy`);
   - the gate opens one copy per such link that runs (`IGitService.openLookOnlyCopy`):
     `<crKey>.look-only/<id>/` beside the worktree, the worktree's content now (tracked, untracked,
     staged; not ignored files), sharing the clone's objects, its branches, tags and remote-tracking
     refs, no remote — about 1 s to open;
-  - Codex runs there at `agent-full-access` with its shell (`LaunchRun.lookOnly`), told the step
-    is look-only;
+  - Codex runs there, told the step is look-only;
   - however the run ends, the gate reads what changed and removes the copy before the attempt is
     filed, the lease released or the next link started. A write is logged
     (`subscription.look_only_write`), carried on the run record (`lookOnlyWrite`) and shown on the
@@ -103,8 +118,14 @@ a triage, the plan) is look-only. The declaration's `readOnly` says how it is ke
   `$DATA_DIR`, the network); reads anywhere under `$DATA_DIR` (other worktrees, the logins, the
   CR worktree's env file) — the developer step has both exposures already; ignored files written
   in the copy (not reported); and a sibling's `run_check` halfway through when the copy is made
-  leaves its passing write in it. Codex cannot run the repo's scripts in the copy (no
-  `node_modules`, no env file): `run_check` runs them in the CR worktree.
+  leaves its passing write in it. A look-only Codex run has no shell to run the repo's scripts
+  with: `run_check` runs them in the CR worktree.
+- **Seen if it comes back.** A shell call or a script cell on a look-only run is a turn flag of
+  its own, `look_only_execution`, counted in the run's `flagged` total and shown on the step
+  (`trace/auditTurns.ts`). A call the headless policy refused is not one. Codex's script cells are
+  read off its rollout (`scriptCallsOfRollout`), because codex-acp reports only the calls made from
+  inside one (their id starts `exec-`). A harness upgrade that brings a shell or a script tool back
+  is seen on the first run.
 
 **Two consequences of one Codex slot.**
 
@@ -543,9 +564,10 @@ shell, because no tool does them yet.
   - a trusted project's `.codex/rules`, inside the worktree and so in the change;
   - `/etc/codex/rules`, the box's.
   Writing there breaks `arch.code-harness` item 5: configuration is written fresh per run in the
-  run's temp directory and nowhere else. So a Codex run keeps its whole shell. It reads, searches
-  and lists through that shell (review finding 3), and denying the shell outright would take that
-  away. `shell_git_write` and `shell_edit` on Codex steps are the measure of the gap. Codex's
+  run's temp directory and nowhere else. So a Codex run that may write (the developer on its Codex
+  link) keeps its whole shell, and `shell_git_write` and `shell_edit` on those steps are the measure
+  of the gap. A look-only Codex run has no shell at all ("Look-only runs" above): it reads, searches
+  and lists through Rogo's tools. Codex's
   PreToolUse hooks, configurable per run through `CODEX_CONFIG`, are the candidate way to close
   it. Their input shape and hook trust under codex-acp are unverified.
 - **dsh and Grok** hold no command rules. Their profiles read `disallowedTools` by whole tool name,

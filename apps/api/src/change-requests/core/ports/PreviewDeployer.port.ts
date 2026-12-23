@@ -62,12 +62,19 @@ export interface PreviewStopResult {
   outputTail: string;
 }
 
+export interface AfterMergeResult {
+  command: string;
+  exitCode: number;
+  outputTail: string;
+}
+
 export interface IPreviewDeployer {
   deploy(worktreePath: string, opts: PreviewDeployOptions): Promise<PreviewDeployResult>;
   // Runs the repo's `stop` (`opts.command`) with the same cwd, slot and env a
   // deploy gets, so it can find what the deploy started (repo-targets-and-
   // rogo-preview plan, Phase 3). A non-zero exit is a result, not a throw.
   stop(worktreePath: string, opts: PreviewDeployOptions): Promise<PreviewStopResult>;
+  afterMerge(worktreePath: string, opts: PreviewDeployOptions): Promise<AfterMergeResult>;
 }
 
 let _impl: IPreviewDeployer | undefined;

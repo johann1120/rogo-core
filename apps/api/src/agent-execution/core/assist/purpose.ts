@@ -23,6 +23,7 @@ import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { askSiteOf } from '../../../shared/core/domain/ask-access.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import {
+  AttachmentRefusedError,
   askConversationOwner,
   getAttachments,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
@@ -159,25 +160,47 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
     accept: async (conv, input) => {
       const ids = input.attachmentIds ?? [];
       const files = findSiteFiles();
-      if (askSiteOf(conv.ref) === null || ids.length === 0 || files === undefined) return;
+      if (ids.length === 0 || files === undefined) return;
       try {
         await files.accept(conv, input.by, ids);
       } catch (error) {
         if (error instanceof SiteFileRefused)
           throw new ConversationRefusedError('NOT_FOUND', 'Not found.', 404);
+        if (error instanceof AttachmentRefusedError)
+          throw new ConversationRefusedError(`ATTACHMENT_${error.refusal}`, error.message, 422);
         throw error;
       }
     },
     turnText: async (conv, input) => {
       const timed = service.timed(input.text);
-      if (askSiteOf(conv.ref) === null) return timed;
+      const files = (await findSiteFiles()?.named(input.attachmentIds ?? [])) ?? [];
+      const attached = files.length > 0 ? [filesBlock(files)] : [];
+      if (askSiteOf(conv.ref) === null) {
+        const ref = askRefOf(conv.ref);
+        if (
+          (ref?.kind === 'cr' || ref?.kind === 'ask') &&
+          /^\/cr(?:\s+|-)why(?:\s|$)/i.test(input.text.trimStart())
+        ) {
+          const target =
+            ref.kind === 'cr' && ref.subjectId
+              ? `With no explicit target, use the selected changeRequestId ${ref.subjectId}.`
+              : 'Ask for the CR number if missing.';
+          return [
+            ...attached,
+            timed,
+            'Diagnose with cr_why using only the current Rogo instance and the reads offered here. Do not take action.',
+            target,
+            'For an explicit number use find_cr and ask which repository if ambiguous. Never substitute the selected CR for a different request.',
+          ].join('\n');
+        }
+        return [...attached, timed].join('\n');
+      }
       const labels = turnLabels(input);
       const length = turnReplyLength(input);
-      const files = (await findSiteFiles()?.named(input.attachmentIds ?? [])) ?? [];
       return [
         ...(length === undefined ? [] : [replyLengthBlock(length)]),
         ...(labels.length > 0 ? [viewingBlock(labels)] : []),
-        ...(files.length > 0 ? [filesBlock(files)] : []),
+        ...attached,
         timed,
       ].join('\n');
     },

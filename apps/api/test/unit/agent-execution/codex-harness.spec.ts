@@ -22,8 +22,10 @@ import {
 } from '../../../src/agent-execution/infrastructure/agents/harnesses/codex/error-class.js';
 import {
   codexEffort,
+  codexScriptCall,
   codexShellCall,
   createCodexLaunchProfile,
+  lookOnlyCatalog,
 } from '../../../src/agent-execution/infrastructure/agents/harnesses/codex/launch-profile.js';
 import {
   CodexSubscriptionLogin,
@@ -32,6 +34,7 @@ import {
 import {
   planUsageOfRollout,
   requestsOfRollout,
+  scriptCallsOfRollout,
   usageOfRollout,
 } from '../../../src/agent-execution/infrastructure/agents/harnesses/codex/rollout.js';
 import { usageOfRateLimits } from '../../../src/agent-execution/infrastructure/agents/harnesses/codex/usage-probe.js';
@@ -39,7 +42,14 @@ import { READ_ONLY_DISALLOWED_TOOLS } from '../../../src/change-requests/core/st
 import { DEVELOPER_TOOLS } from '../../../src/change-requests/core/structured-contract/write-tools.js';
 import { getLogger } from '../../../src/logger.js';
 
-const profile = createCodexLaunchProfile({ dataDir: '/data', codexPath: () => '/codex/bin/codex' });
+const CATALOG = JSON.stringify({
+  models: [{ slug: 'gpt-6.3-astra', tool_mode: 'code_mode_only', context_window: 400_000 }],
+});
+const profile = createCodexLaunchProfile({
+  dataDir: '/data',
+  codexPath: () => '/codex/bin/codex',
+  modelCatalog: () => CATALOG,
+});
 
 function run(over: Partial<LaunchRun> = {}): LaunchRun {
   return {
@@ -181,9 +191,19 @@ describe('the Codex launch profile', () => {
     expect(profile.configOptions(evidence)[0]).toEqual({ id: 'mode', value: 'read-only' });
   });
 
-  // codex-look-only-steps.md: a look-only run the gate runs in a copy of the worktree reads
-  // through Codex's shell with full access; without the copy it stays read-only and shell-less.
-  it('a look-only run in a copy gets full access and its shell', () => {
+  it('a run in a copy that is permitted a writing tool keeps full access and its shell', () => {
+    const writes = run({ lookOnly: 'checked' });
+    const config = JSON.parse(profile.env(writes, PARENT)['CODEX_CONFIG'] ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(config['features']).toBeUndefined();
+    expect(config['model_catalog_json']).toBeUndefined();
+    expect(profile.files(writes)).toEqual([]);
+    expect(profile.configOptions(writes)[0]).toEqual({ id: 'mode', value: 'agent-full-access' });
+  });
+
+  it('a look-only run is launched with no shell and no script tool', () => {
     const inCopy = run({
       tools: ['Read', 'Grep', 'Glob'],
       disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
@@ -193,8 +213,54 @@ describe('the Codex launch profile', () => {
       string,
       unknown
     >;
-    expect(config['features']).toBeUndefined();
-    expect(profile.configOptions(inCopy)[0]).toEqual({ id: 'mode', value: 'agent-full-access' });
+    expect(config['features']).toMatchObject({ shell_tool: false });
+    expect(config['model_catalog_json']).toBe('/data/run-tmp/codex-model-catalog.json');
+    expect(config['web_search']).toBe('disabled');
+    expect(profile.configOptions(inCopy)[0]).toEqual({ id: 'mode', value: 'read-only' });
+    const [catalog] = profile.files(inCopy);
+    expect(catalog?.path).toBe('/data/run-tmp/codex-model-catalog.json');
+    const models = (JSON.parse(catalog?.content ?? '{}') as { models?: { tool_mode?: string }[] })
+      .models;
+    expect(models?.map((model) => model.tool_mode)).toEqual(['direct']);
+    expect(JSON.parse(catalog?.content ?? '{}')).toMatchObject({
+      models: [{ slug: 'gpt-6.3-astra', context_window: 400_000 }],
+    });
+    expect(config['features']).toEqual({
+      shell_tool: false,
+      view_image: false,
+      multi_agent: false,
+      multi_agent_v2: false,
+      apps: false,
+      image_generation: false,
+    });
+  });
+
+  it('reads the catalog once, and fails the launch closed when it names no model', () => {
+    let reads = 0;
+    const counted = createCodexLaunchProfile({
+      dataDir: '/data',
+      codexPath: () => '/codex/bin/codex',
+      modelCatalog: () => {
+        reads += 1;
+        return CATALOG;
+      },
+    });
+    const lookOnly = run({
+      tools: ['Read', 'Grep', 'Glob'],
+      disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
+      lookOnly: 'checked',
+    });
+    counted.files(lookOnly);
+    counted.files(lookOnly);
+    counted.files(run());
+    expect(reads).toBe(1);
+    const empty = createCodexLaunchProfile({
+      dataDir: '/data',
+      codexPath: () => '/codex/bin/codex',
+      modelCatalog: () => '{"models":[]}',
+    });
+    expect(() => empty.files(lookOnly)).toThrow(/names no model/);
+    expect(() => lookOnlyCatalog('not json')).toThrow();
   });
 
   it('sets the mode, then the model, then an effort the model takes', () => {
@@ -234,6 +300,41 @@ describe('the Codex launch profile', () => {
 function call(over: Partial<ReportedToolCall>): ReportedToolCall {
   return { name: 'exec_command', title: '', kind: 'execute', input: {}, locations: [], ...over };
 }
+
+function line(payload: Record<string, unknown>): string {
+  return JSON.stringify({ timestamp: '2026-12-22T10:00:00.000Z', type: 'response_item', payload });
+}
+
+describe("Codex's script tool, as codex-acp 2.1.1 and the rollout report it", () => {
+  const call = { name: 'read_file', title: 'read_file', kind: 'other', input: {}, locations: [] };
+
+  it('reads a call made from inside an exec cell by its id', () => {
+    expect(codexScriptCall({ ...call, id: 'exec-7' })).toBe('read_file, called from an exec cell');
+    expect(codexScriptCall({ ...call, id: 'call_7' })).toBeNull();
+    expect(codexScriptCall(call)).toBeNull();
+    expect(profile.scriptCall?.({ ...call, id: 'exec-7' })).toBe(
+      'read_file, called from an exec cell',
+    );
+  });
+
+  it('reads every exec cell off the rollout, complete lines only', () => {
+    const rollout = [
+      line({ type: 'custom_tool_call', name: 'exec', call_id: 'call_a', input: 'text(6*7)' }),
+      line({ type: 'custom_tool_call', name: 'apply_patch', call_id: 'call_b', input: '*** x' }),
+      line({ type: 'function_call', name: 'exec_command', call_id: 'call_c', arguments: '{}' }),
+      line({ type: 'custom_tool_call', name: 'exec', input: 'tools.read_file({})' }),
+      line({ type: 'custom_tool_call', name: 'exec', call_id: 'call_torn', input: 'x' }).slice(
+        0,
+        40,
+      ),
+    ].join('\n');
+    expect(scriptCallsOfRollout(rollout)).toEqual([
+      { id: 'call_a', script: 'text(6*7)' },
+      { id: 'exec-cell-2', script: 'tools.read_file({})' },
+    ]);
+    expect(scriptCallsOfRollout('')).toEqual([]);
+  });
+});
 
 describe("Codex's shell calls, as codex-acp 2.1.1 reports them (12.1)", () => {
   it('a command it did not parse: the line with its shell prefix', () => {

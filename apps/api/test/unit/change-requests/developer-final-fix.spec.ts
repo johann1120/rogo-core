@@ -4,8 +4,9 @@
 // was told — and only it may ask for a design change (`needsDesignChange`).
 /* eslint-disable security/detect-non-literal-fs-filename -- temp dirs this spec created */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import type {
   CrCheckWaiver,
@@ -23,8 +24,11 @@ import {
 } from '@rogo/api-schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-
-import { finalFixProofCheck } from '../../../src/change-requests/core/activities/developer/completion-checks.js';
+import { nullCaseTitle } from '../../../src/change-requests/core/activities/detailed-design/null-payload.js';
+import {
+  namedProofCheck,
+  scopeCompletionCheck,
+} from '../../../src/change-requests/core/activities/developer/completion-checks.js';
 import {
   FINAL_FIX_TOLD,
   isFinalFix,
@@ -40,9 +44,12 @@ import { applyDeveloperEdits } from '../../../src/change-requests/core/activitie
 import { nullReleasePlanPayload } from '../../../src/change-requests/core/activities/release-plan/null-payload.js';
 import { releasePlanPhasesOf } from '../../../src/change-requests/core/activities/release-plan/renderers.js';
 import type { RequirementSpecFacts } from '../../../src/change-requests/core/activities/requirement-specs-facts.js';
+import { namedSpecDeclarations } from '../../../src/change-requests/core/activities/requirement-specs-facts.js';
+import { completionBindingOf } from '../../../src/change-requests/core/doer-reviewer/completion-facts.js';
 import { WORK_COMPLETION } from '../../../src/change-requests/core/doer-reviewer/completion-sources.js';
 import { deliveryContract } from '../../../src/change-requests/core/doer-reviewer/contract.js';
 import { writeDoerDelivery } from '../../../src/change-requests/core/doer-reviewer/delivery.js';
+import { scopeCompletion } from '../../../src/change-requests/core/doer-reviewer/scope-completion.js';
 import { NO_SUBMITS } from '../../../src/change-requests/core/domain/submit-evidence.js';
 import {
   type IChangeRequestService,
@@ -196,12 +203,12 @@ describe('a CR-scope developer revise', () => {
     ).toBeUndefined();
   });
 
-  it('is briefed as the final review’s fix; a phase run and a first run are not', () => {
+  it('is briefed as the merge gate’s fix; a phase run and a first run are not', () => {
     const brief = developerContract.promptBrief?.(
       {},
       { activityType: 'developer', stepParameters: {}, phaseId: null, revise: true },
     );
-    expect(brief).toMatch(/final review’s fix/);
+    expect(brief).toMatch(/merge gate’s fix/);
     expect(brief).toMatch(/only the failed entries/);
     expect(brief).toMatch(/do not call `report_step`/);
     expect(brief).toMatch(/needsDesignChange/);
@@ -222,14 +229,14 @@ describe('a CR-scope developer revise', () => {
         {},
         { activityType: 'developer', stepParameters: { [FINAL_FIX_TOLD]: true } },
       ),
-    ).toMatch(/final review’s fix/);
+    ).toMatch(/merge gate’s fix/);
   });
 });
 
 describe('needsDesignChange', () => {
   const asks = report({ needsDesignChange: 'The reviewer wants a queue the design rules out.' });
 
-  it('is accepted on the final review’s fix and hoisted for the executor to block on', () => {
+  it('is accepted on the merge gate’s fix and hoisted for the executor to block on', () => {
     expect(developerGateReason(asks, ctx({ finalFix: true }))).toBeNull();
     const out = readDoerDelivery(developerContract.toOutput(asks, ctx({ finalFix: true })));
     expect(out.forWorkflow.needsDesignChange).toBe(
@@ -242,7 +249,7 @@ describe('needsDesignChange', () => {
       'design_change_outside_final_fix',
     ]);
     expect(developerGateReason(asks, ctx({ finalFix: false }))).toMatch(
-      /only for the final review's fix/,
+      /only for the merge gate's fix/,
     );
   });
 
@@ -548,6 +555,76 @@ function findingAtSubmit(
   return null;
 }
 
+const atSubmit = (gate: DeveloperGateContext) => findingAtSubmit(gate, [scopeCompletionCheck]);
+
+describe('the submit that completes the change holds the before-PR functional area findings', () => {
+  const OFF_LIST = {
+    rule: 'functional_area_off_list' as const,
+    message: 'src/extra.ts is outside the list',
+    items: ['src/extra.ts → extra'],
+  };
+  const UNUSED = {
+    rule: 'functional_area_listed_unused' as const,
+    message: 'new-area unused',
+    items: ['new-area'],
+  };
+
+  function prepared(
+    finding: typeof OFF_LIST | typeof UNUSED,
+    over: { completesChange: boolean; aggregate: boolean },
+  ): DeveloperGateContext {
+    return ctx({
+      finalFix: over.aggregate,
+      scopeCompletion: scopeCompletion({
+        transition: 'approve_delivery',
+        targetAttempt: 'rec-fix',
+        binding: completionBindingOf({
+          generation: 2,
+          conditionSetRevision: WORK_COMPLETION.revision,
+          deliveries: [{ level: 'developer', recordId: 'rec-fix' }],
+          deliveryDigests: [{ recordId: 'rec-fix', digest: 'payload' }],
+          planRevision: 'plan-1',
+          tree: 'tree-1',
+          treeExclusion: 'scope-test@1',
+        }),
+        level: 'developer',
+        recordId: 'rec-fix',
+        planRevision: 'plan-1',
+        plannedPaths: ['src/a.ts'],
+        phasePaths: ['src/a.ts'],
+        functionalAreas: {
+          kind: 'checked',
+          check: { phase: [], beforePr: [finding], lintWarnings: [] },
+        },
+        areaRevision: 'area-list-1',
+        areaEntries: [{ functionalAreaId: 'new-area', status: 'new' } as never],
+        ...over,
+      }),
+    });
+  }
+
+  it('refuses a last phase’s submit and a final fix’s submit on a repairable finding, naming the remedy', () => {
+    for (const aggregate of [false, true]) {
+      const finding = atSubmit(prepared(OFF_LIST, { completesChange: true, aggregate }));
+      expect(finding?.handoff).toBeUndefined();
+      expect(finding?.message).toContain('functional_area_off_list');
+      expect(finding?.message).toContain('submit_file_changes');
+    }
+  });
+
+  it('ends the attempt blocked on a finding the developer cannot repair', () => {
+    for (const aggregate of [false, true]) {
+      const finding = atSubmit(prepared(UNUSED, { completesChange: true, aggregate }));
+      expect(finding?.handoff).toMatchObject({ kind: 'handoff_incomplete' });
+      expect(finding?.message).toContain('functional_area_listed_unused');
+    }
+  });
+
+  it('accepts an earlier phase’s submit with the same finding', () => {
+    expect(atSubmit(prepared(OFF_LIST, { completesChange: false, aggregate: false }))).toBeNull();
+  });
+});
+
 describe('a final fix holds its named specs and recorded checks at its submit', () => {
   const SPEC = 'test/kiosk.spec.ts';
 
@@ -568,6 +645,16 @@ describe('a final fix holds its named specs and recorded checks at its submit', 
       unread: [],
       ...over,
     };
+  }
+
+  function designed(
+    cases: readonly string[],
+    specs: readonly string[] = [SPEC],
+  ): RequirementSpecFacts {
+    return specFacts({
+      delivery: { source: 'detailed_design', links: [{ requirementId: 'R1', specs, cases }] },
+      manifest: new Set(specs),
+    });
   }
 
   function fixCtx(
@@ -656,14 +743,150 @@ describe('a final fix holds its named specs and recorded checks at its submit', 
     });
   });
 
-  it('holds no fix that asks for a design change, and no run that is not a final fix', () => {
+  it('holds no fix that asks for a design change, and no phase before the plan’s last', () => {
     expect(
       findingAtSubmit(fixCtx(['src/a.ts']), undefined, {
         ...report(),
         needsDesignChange: 'The timer belongs to the design.',
       }),
     ).toBeNull();
-    expect(findingAtSubmit(fixCtx(['src/a.ts'], { finalFix: false }))).toBeNull();
+    expect(
+      findingAtSubmit(
+        fixCtx(['src/a.ts'], {
+          finalFix: false,
+          requirementSpecs: specFacts({ lastPhase: false }),
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      findingAtSubmit(
+        fixCtx(['src/a.ts'], { finalFix: false, requirementSpecs: specFacts({ lastPhase: null }) }),
+      ),
+    ).toBeNull();
+  });
+
+  describe('the plan’s last phase holds the designed list at its own submit', () => {
+    const SHOWS = 'shows the screen';
+    const QUEUES = 'queues the offered pill before the busy transition';
+    function lastPhase(
+      tree: readonly string[],
+      titles: readonly string[],
+      over: Partial<DeveloperGateContext> = {},
+    ): DeveloperGateContext {
+      return ctx({
+        finalFix: false,
+        requirementSpecs: designed([SHOWS, QUEUES]),
+        phaseFiles: ['src/a.ts', SPEC],
+        deliveredPathExists: (rel) => tree.includes(rel),
+        deliveredTestDeclarations: (rel) =>
+          tree.includes(rel) ? { tests: [...titles], suites: [], generated: 0 } : null,
+        ...over,
+      });
+    }
+
+    it('refuses a delivery whose named spec is not in the work, saying which', () => {
+      const finding = findingAtSubmit(lastPhase(['src/a.ts'], []));
+      expect(finding?.checkId).toBe('developer.named-proof');
+      expect(finding?.handoff).toBeUndefined();
+      expect(finding?.message).toContain(SPEC);
+      expect(finding?.assessment?.unresolved).toMatchObject([
+        { owner: { capability: 'scoped_revise' }, permittedWork: [SPEC] },
+      ]);
+    });
+
+    it('refuses a delivery whose spec lacks a named test, naming the title and the spec', () => {
+      const finding = findingAtSubmit(lastPhase(['src/a.ts', SPEC], [SHOWS]));
+      expect(finding?.handoff).toBeUndefined();
+      expect(finding?.message).toContain(`"${QUEUES}"`);
+      expect(finding?.message).toContain(SPEC);
+      expect(finding?.message).not.toContain(`"${SHOWS}"`);
+      expect(finding?.assessment?.unresolved).toMatchObject([
+        {
+          conditionId: 'requirement.spec:R1@rec-fix',
+          owner: { capability: 'scoped_revise' },
+          permittedWork: [SPEC],
+          evidence: { state: 'failed' },
+        },
+      ]);
+    });
+
+    it('passes once every named test is declared under its title', () => {
+      expect(findingAtSubmit(lastPhase(['src/a.ts', SPEC], [SHOWS, QUEUES]))).toBeNull();
+    });
+
+    it('does not refuse a title Rogo cannot read', () => {
+      expect(
+        findingAtSubmit(
+          lastPhase(['src/a.ts', SPEC], [SHOWS], { deliveredTestDeclarations: () => null }),
+        ),
+      ).toBeNull();
+    });
+
+    it('ends the attempt blocked on a named spec outside the phase’s own files', () => {
+      const elsewhere = 'test/elsewhere.spec.ts';
+      const finding = findingAtSubmit(
+        lastPhase(['src/a.ts', SPEC], [SHOWS, QUEUES], {
+          requirementSpecs: designed([SHOWS], [elsewhere]),
+        }),
+      );
+      expect(finding?.message).toContain(elsewhere);
+      expect(finding?.handoff?.assessment.unresolved).toMatchObject([
+        { owner: { capability: 'person_correction' }, permittedWork: [] },
+      ]);
+    });
+
+    it('passes the canned developer’s delivery: it writes each named test under its title', async () => {
+      const worktree = mkdtempSync(path.join(tmpdir(), 'null-named-tests-'));
+      try {
+        const requirementSpecs = designed([nullCaseTitle('R1')]);
+        const before = lastPhase([], [], {
+          requirementSpecs,
+          pathExists: () => false,
+          phaseFiles: ['src/a.ts', SPEC],
+        });
+        await developerContract.nullPrepare?.('full', before, {
+          worktreePath: worktree,
+          changeRequestId: 'cr-1',
+          crNumber: 1,
+          activityRecordId: 'rec-fix',
+        });
+        const declared = await namedSpecDeclarations(worktree, requirementSpecs.delivery);
+        expect(declared(SPEC)?.tests).toEqual([nullCaseTitle('R1')]);
+        const delivered = {
+          ...before,
+          deliveredPathExists: (rel: string) => existsSync(path.join(worktree, rel)),
+          deliveredTestDeclarations: declared,
+        };
+        expect(
+          findingAtSubmit(
+            delivered,
+            developerContract.completionChecks ?? [],
+            developerContract.nullPayload('full', delivered),
+          ),
+        ).toBeNull();
+        expect(
+          findingAtSubmit(
+            {
+              ...delivered,
+              deliveredTestDeclarations: () => ({ tests: [], suites: [], generated: 0 }),
+            },
+            developerContract.completionChecks ?? [],
+            developerContract.nullPayload('full', delivered),
+          )?.message,
+        ).toContain(nullCaseTitle('R1'));
+      } finally {
+        rmSync(worktree, { recursive: true, force: true });
+      }
+    });
+
+    it('holds a final fix to the named tests too, within every phase’s files', () => {
+      const finding = findingAtSubmit(
+        lastPhase(['src/a.ts', SPEC], [SHOWS], { finalFix: true, phaseFiles: null }),
+      );
+      expect(finding?.handoff).toBeUndefined();
+      expect(finding?.message).toContain(`"${QUEUES}"`);
+      expect(finding?.assessment?.unresolved).toMatchObject([{ permittedWork: [SPEC] }]);
+    });
   });
 
   describe('on the delivery as it is saved', () => {
@@ -702,7 +925,7 @@ describe('a final fix holds its named specs and recorded checks at its submit', 
           ],
         },
       );
-      return findingAtSubmit(fixCtx(['src/a.ts', SPEC]), [finalFixProofCheck(() => output)]);
+      return findingAtSubmit(fixCtx(['src/a.ts', SPEC]), [namedProofCheck(() => output)]);
     }
 
     it('a missing named spec inside the accepted plan is the developer’s to restore', () => {

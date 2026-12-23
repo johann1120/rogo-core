@@ -63,6 +63,7 @@ import {
   crEvents,
   crLogs,
   crTiming,
+  crWhy,
   dispatchCheck,
   dispatchReport,
   explainCr,
@@ -141,6 +142,15 @@ const TOOLS: Record<
     description:
       'One change request put together: where it is and why (its facts), what failed or parked it, what the workflow reports, the park triage’s suggestion, what a redo of the parked step would replace, its redo requests and its pull request. The failure carries `causeChain` and `evidence`; `cr_logs` has the lines around it.',
     run: explainCr,
+  },
+  cr_why: {
+    description: [
+      'Use for /cr why or questions about why a change request failed, stalled or was rejected. Read only. Returns the problem, attempt, checks and document index for investigation.',
+      'For review failures use cr_documents to compare every round’s review with the producer’s output, including earlier approvals. Read the request through cr_record and compare the accepted design, plan, cr_changes and base code where available. Distinguish recurring gaps from new or out-of-scope demands.',
+      'For failed checks use cr_checks to compare the failing test with the base. For a failed step follow the innermost cause and evidence, then cr_logs, cr_timing, cr_events and cr_transcript as needed. For a human wait identify who must decide what and since when.',
+      'Answer in up to five short lines of plain language unless asked for detail. Lead with the underlying cause, give one concrete example, identify where the error lies and why fixes missed it, judge Rogo’s handling separately, then recommend one fix. Label inference and say what evidence is missing if inconclusive. Never retry or change anything as part of diagnosis.',
+    ].join(' '),
+    run: crWhy,
   },
   cr_changes: {
     description:
@@ -233,6 +243,7 @@ export const CR_TOOL_META: Record<CrToolName, ToolMeta> = {
   list_crs: READ,
   find_cr: READ,
   explain_cr: READ,
+  cr_why: READ,
   cr_changes: READ,
   cr_documents: READ,
   cr_events: READ,

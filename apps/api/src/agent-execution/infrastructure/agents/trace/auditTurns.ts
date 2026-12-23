@@ -77,14 +77,36 @@ function auditToolCall(call: CapturedToolCall, ctx: TurnAuditContext): AgentTurn
   if (cmd !== '' && RISKY_BASH.some((re) => re.test(cmd))) {
     flags.push({ code: 'risky_bash', detail: scrubSecretsInString(cmd.slice(0, 80)) });
   }
-  if (call.isError === true) {
+  if (call.isError === true || call.denied === true) {
     const summary = scrubSecretsInString((call.resultSummary ?? '').slice(0, 120));
     flags.push({
-      code: /permission|not allowed|denied/i.test(summary) ? 'permission_denied' : 'tool_error',
+      code: deniedCall(call) ? 'permission_denied' : 'tool_error',
       detail: `${call.name}: ${summary}`,
     });
   }
   return flags;
+}
+
+const DENIED = /permission|not allowed|denied/i;
+
+// A call that ran nothing: the run's permission policy denied it (`denied`), or its result says so.
+function deniedCall(call: CapturedToolCall): boolean {
+  return call.denied === true || (call.isError === true && DENIED.test(call.resultSummary ?? ''));
+}
+
+function shellSaid(call: CapturedToolCall): string | null {
+  const shell = shellObservationOf(call);
+  return shell === null ? null : `shell: ${shell.command ?? shell.paths.join(' ')}`;
+}
+
+// What a look-only run executed with this call, or null: a shell command, or a script the model
+// wrote (or a tool it called from inside one). A call that was denied ran nothing.
+function lookOnlyExecution(call: CapturedToolCall): AgentTurnFlag | null {
+  if (deniedCall(call)) return null;
+  const said = call.script === undefined ? shellSaid(call) : `script: ${call.script}`;
+  return said === null
+    ? null
+    : { code: 'look_only_execution', detail: scrubSecretsInString(said.slice(0, 80)) };
 }
 
 // A shell call's classes as flags (model-step-tools 12.1), each with the command's head — or the
@@ -135,7 +157,8 @@ function shellCallsOf(
  * history) has its classes — the union of every report, so a later report that carries the command
  * counts — flagged on the turn that first reported it. A cancelled or refused call is classified
  * like any other: it is what the model tried to run; `permission_denied` / `tool_error` beside it
- * say it did not.
+ * say it did not. On a turn of a look-only run, a call that executed something — a shell command
+ * or a script — is flagged `look_only_execution`, once per tool call id.
  */
 export function auditTurns(
   turns: readonly CapturedTurn[],
@@ -143,9 +166,16 @@ export function auditTurns(
 ): AgentTurnFlag[][] {
   const shell = shellCallsOf(turns, ctx.worktreePath);
   const flagged = new Set<string>();
+  const executed = new Set<string>();
   return turns.map((turn) =>
     turn.toolCalls.flatMap((call) => {
       const flags = auditToolCall(call, ctx);
+      const execution =
+        turn.lookOnly === true && !executed.has(call.toolUseId) ? lookOnlyExecution(call) : null;
+      if (execution !== null) {
+        executed.add(call.toolUseId);
+        flags.push(execution);
+      }
       const seen = shell.get(call.toolUseId);
       if (seen === undefined || flagged.has(call.toolUseId)) return flags;
       flagged.add(call.toolUseId);

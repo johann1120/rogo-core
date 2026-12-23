@@ -296,7 +296,7 @@ store), written and read only by the one owner of "the steps this phase owes" (`
 each from the source it read before: the developer's submit check (`buildGateContext`, read again in
 `prepareGate`, so a skip made during the run counts at the submit), its `phase_steps` read and the
 phase plan document (which show the step skipped, with its reason), the closer's `finalSteps`, and the
-plan-step completion of the phase review and the closer (the final review reads no saved proof). A report of a skipped step
+plan-step completion of the phase review and the closer (the merge gate reads no saved proof). A report of a skipped step
 — even one made before the skip, the step `blocked` — is not held against the phase.
 
 A skip counts only while its step in the current accepted plan still has the declaration it was made
@@ -804,6 +804,14 @@ own recorded evidence, `onBase` beside it, and a check that failed once then pas
 run recorded before that evidence is still read against the base's stored red,
 `core/verification/cr-checks.ts`) and `rogo-ops`' `settings_read` (a setting by key or words, its value in force and
 where it is changed, `platform/core/settings/settings-read.ts`).
+
+A new Delivery Ask about a change request starts with a read-only diagnosis. Returning to an
+existing thread keeps its history. Enter `/cr why` to refresh it or `/cr why 7` to look
+one up in the current instance. If several repositories share the number, name the repository.
+The read-only `cr_why` tool uses the same `cr.view` scope as `explain_cr`. It brings the
+failure and its evidence together with the current wait, check summary and document index.
+Ask follows those records through the available reads to explain the cause, give one example,
+assess how Rogo handled it and suggest a fix. Asking for a diagnosis takes no recovery action.
 
 | `answer_*` | Skill | Reads |
 |---|---|---|

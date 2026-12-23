@@ -59,6 +59,7 @@ import type {
 import { workflowIdFor } from '../../../../change-requests/core/domain/workflow-id.js';
 import { gateBudgets } from '../../../../change-requests/core/pipeline/gate-budget.js';
 import { readCrStateView } from '../../../../change-requests/core/pipeline/read-cr-state-view.js';
+import { withRetiredValidatorsRun } from '../../../../change-requests/core/pipeline/retired-validators-run.js';
 import { getBaseConflicts } from '../../../../change-requests/core/ports/BaseConflicts.port.js';
 import type { ICrSnapshotService } from '../../../../change-requests/core/ports/CrSnapshotService.port.js';
 import { getPipelineView } from '../../../../change-requests/core/ports/PipelineView.port.js';
@@ -286,8 +287,8 @@ export class FakeCrSnapshotService implements ICrSnapshotService {
     // Phase 6 — a started CR shows its frozen definitions; a draft the code's.
     const recorded = this.store.crDefinitions.get(crId);
     const defs = getWorkflowDefinitionService();
-    const crDef = recorded?.cr ?? (await defs.resolveDefault('cr'));
-    const phaseDef = recorded?.phase ?? (await defs.resolveDefault('phase'));
+    const frozenCr = recorded?.cr ?? (await defs.resolveDefault('cr'));
+    const frozenPhase = recorded?.phase ?? (await defs.resolveDefault('phase'));
 
     const phaseRows = [...this.store.implementationPhases.values()]
       .filter((p) => p.changeRequestId === crId && !this.store.supersededPhases.has(p.id))
@@ -299,6 +300,11 @@ export class FakeCrSnapshotService implements ICrSnapshotService {
     const allRecords = crRecords.map((r) => this.enrich(r));
 
     const crActivityRecords = allRecords.filter((r) => r.phaseId === null);
+    const crDef = withRetiredValidatorsRun(frozenCr, crActivityRecords);
+    const phaseDef = withRetiredValidatorsRun(
+      frozenPhase,
+      allRecords.filter((r) => r.phaseId !== null),
+    );
 
     const phases: PhaseSnapshot[] = view.state.phases.map((phase) => ({
       phase: {

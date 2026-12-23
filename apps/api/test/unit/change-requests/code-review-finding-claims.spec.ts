@@ -36,6 +36,7 @@ import {
   checkpointDiff,
   checkpointOf,
 } from '../../../src/change-requests/core/review-protocol/checkpoint.js';
+import { missingSpecsIn } from '../../../src/change-requests/core/structured-contract/checks/requirement-specs.js';
 import { claimsToCheckOf } from '../../../src/change-requests/core/structured-contract/claim-rule.js';
 import {
   claimVerifierCheckOf,
@@ -453,6 +454,7 @@ function designPayload(specs: string[]): Record<string, unknown> {
       shape: 'example',
       strategy: 'The spec shows it.',
       specs: [spec],
+      cases: [`shows R${String(i + 1)} holds`],
     })),
   };
 }
@@ -502,9 +504,7 @@ describe('the detailed design’s named specs are checked for existence at code 
       ['R1', 'not_checked'],
       ['R2', 'flagged'],
     ]);
-    expect(tests?.findings.flatMap((finding) => finding.missing)).toEqual([
-      { requirementId: 'R2', path: LACK },
-    ]);
+    expect(missingSpecsIn(tests?.findings ?? [])).toEqual([{ requirementId: 'R2', path: LACK }]);
     // Nothing can be told: no snapshot, no phase position, no detailed design naming a spec.
     expect(designTestsOf(designPayload([LACK]), null, true)).toBeNull();
     expect(designTestsOf(designPayload([LACK]), exists, null)?.findings).toEqual([]);

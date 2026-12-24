@@ -24,6 +24,7 @@ import {
   developerPartValue,
 } from '../../../src/change-requests/core/activities/developer/parts.js';
 import { developerProtocol } from '../../../src/change-requests/core/activities/developer/review-protocol.js';
+import { DEVELOPER_REVISE_DIRECTION } from '../../../src/change-requests/core/activities/developer/revise-direction.js';
 import type { SubmitFileChangesInput } from '../../../src/change-requests/core/activities/developer/schema.js';
 import { DEVELOPER_CONTRACT_ID } from '../../../src/change-requests/core/activities/developer/tools.js';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
@@ -474,8 +475,8 @@ describe('one reading of the bounds (`failedBoundsOf`)', () => {
       submitTool: 'submit_file_changes',
       documents: [],
     });
-    expect(text).toContain('Do not redesign');
-    expect(text).toContain('Parts the failed entries name (in bounds): `src/a.ts`');
+    expect(text).toContain(DEVELOPER_REVISE_DIRECTION.direction);
+    expect(text).toContain('Parts the failed entries cite: `src/a.ts`');
     expect(text).toContain('Parts of your previous work: `src/a.ts`, `src/a.spec.ts`');
     expect(text).toContain('"filePath": "src/a.ts"');
   });

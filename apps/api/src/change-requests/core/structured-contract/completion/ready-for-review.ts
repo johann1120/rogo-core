@@ -103,6 +103,7 @@ import type {
 } from './completion-check.js';
 import { onceFollowUpBound } from './completion-check.js';
 import { documentScriptCheckOf } from './document-script-check.js';
+import { type SelfReviewCapable, selfReviewCheckOf, workReportedCheckOf } from './self-review.js';
 
 export const READY_FOR_REVIEW_CHECK_ID = 'ready-for-review';
 
@@ -186,12 +187,18 @@ export function readyQuestionsFor<TPayload, TGateCtx>(
  * checks: a run that is not finished is told that first.
  */
 export function activityCompletionChecks<TPayload, TGateCtx>(
-  contract: ReadyForReviewCapable<TPayload, TGateCtx> & {
-    completionChecks?: readonly CompletionCheck<TPayload, TGateCtx>[];
-  },
+  contract: ReadyForReviewCapable<TPayload, TGateCtx> &
+    SelfReviewCapable & {
+      completionChecks?: readonly CompletionCheck<TPayload, TGateCtx>[];
+    },
 ): CompletionCheck<TPayload, TGateCtx>[] {
   const ready = readyForReviewCheckOf(contract);
-  return [...(contract.completionChecks ?? []), ...(ready === null ? [] : [ready])];
+  const selfReview = selfReviewCheckOf<TPayload, TGateCtx>(contract);
+  return [
+    ...(contract.completionChecks ?? []),
+    ...(ready === null ? [] : [ready]),
+    ...(selfReview === null ? [] : [selfReview]),
+  ];
 }
 
 /**
@@ -206,6 +213,7 @@ export function activityCompletionChecks<TPayload, TGateCtx>(
  */
 export function activityIoCompletionChecks<TPayload, TGateCtx>(
   contract: ReadyForReviewCapable<TPayload, TGateCtx> &
+    SelfReviewCapable &
     ClaimChallengingContract<TPayload, TGateCtx> & {
       activityType?: string;
       ioCompletionChecks?: readonly AsyncCompletionCheck<TPayload, TGateCtx>[];
@@ -215,7 +223,9 @@ export function activityIoCompletionChecks<TPayload, TGateCtx>(
   const scripts = documentScriptCheckOf(contract, run);
   const claims = claimVerifierCheckOf(contract, run);
   const challenges = claimChallengeCheckOf(contract, run);
+  const workReported = workReportedCheckOf<TPayload, TGateCtx>(contract);
   return [
+    ...(workReported === null ? [] : [workReported]),
     ...(contract.ioCompletionChecks ?? []).map((check) => boundToRun(check, run)),
     ...(scripts === null ? [] : [scripts]),
     ...(claims === null ? [] : [claims]),

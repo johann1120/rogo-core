@@ -76,6 +76,7 @@ import {
   changedFilesOfChangeRequest,
   gatherFailureEvidence,
 } from '../../../core/verification/failure-evidence.js';
+import { workTreePorts } from '../../../core/verification/work-tree-port.js';
 
 export function completionWorkspaceFor(
   context: Pick<
@@ -89,6 +90,7 @@ export function completionWorkspaceFor(
   // setting (`review-and-ship.verification.attemptReserveMs`).
   const reserveMs =
     context.caps?.verificationReserveMs ?? defaultHeadlessRunCaps().verificationReserveMs;
+  const { crDocsDir } = context;
   const tooLate = (reserveMs: number): boolean =>
     context.deadlineAt !== undefined && context.deadlineAt - Date.now() < reserveMs;
   const verifyClaims: CompletionWorkspace['verifyClaims'] = async (request) => {
@@ -221,6 +223,9 @@ export function completionWorkspaceFor(
     readFiles: (relPaths, limits) => readInBatches(context.worktreePath, relPaths, limits),
     listWorkFiles: () => listWorkFiles(context.worktreePath),
     resolveClaimFacts: claimFacts,
+    ...(crDocsDir !== undefined && {
+      workTree: () => workTreePorts().workTree.treeOf(context.worktreePath, crDocsDir),
+    }),
     ...(context.panel?.role === 'member'
       ? { claimVerification: 'panel_member' as const }
       : { verifyClaims }),

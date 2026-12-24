@@ -35,6 +35,7 @@ export function withReadinessBinding<TPayload, TToolsInput>(
   session: ComposedContractSession<TPayload, TToolsInput>,
   submitTool: string,
   readTree?: () => Promise<string | null>,
+  onAccepted?: (binding: ReadinessBinding) => Promise<void>,
 ): {
   session: ComposedContractSession<TPayload, TToolsInput>;
   answer: (input: ReadinessAnswer, ctx: SessionToolContext) => Promise<unknown>;
@@ -45,6 +46,7 @@ export function withReadinessBinding<TPayload, TToolsInput>(
   const recording = {
     ...submit,
     handler: async (...args: Parameters<typeof submit.handler>) => {
+      const before = session.state.submitted();
       const result = await submit.handler(...args);
       const accepted = session.state.submitted();
       binding =
@@ -54,6 +56,7 @@ export function withReadinessBinding<TPayload, TToolsInput>(
               digest: payloadDigest(accepted),
               tree: readTree === undefined ? null : await readTree(),
             };
+      if (binding !== null && accepted !== before) await onAccepted?.(binding);
       return result;
     },
   };

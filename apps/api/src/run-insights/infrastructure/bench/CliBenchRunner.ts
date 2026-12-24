@@ -408,7 +408,13 @@ export class CliBenchRunner implements BenchRuns {
       command: process.execPath,
       argv: benchArgv(script, row, this.deps.storeRoot),
       cwd: this.deps.apiDir,
-      env: this.deps.childEnv(row.id),
+      env: {
+        ...this.deps.childEnv(row.id),
+        ROGO_BENCH_CR_SMOKE:
+          row.stack === 'develop' && row.requiredBy === 'admin' && row.buildId && row.sha
+            ? '1'
+            : '0',
+      },
     });
     const { promise: exited, resolve: resolveExit } = deferred();
     const live: Live = {

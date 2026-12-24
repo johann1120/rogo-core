@@ -203,6 +203,14 @@ const readyCheckTurnSchema = z.object({
   questions: z.array(issuedQuestionSchema),
 });
 
+const selfReviewSchema = z.object({
+  acceptedDigest: z.string(),
+  tree: z.string().nullable(),
+  boundAt: z.string(),
+  askedAt: z.string().optional(),
+});
+export type SelfReviewState = z.infer<typeof selfReviewSchema>;
+
 export const validationRecordSchema = z.object({
   version: z.literal(1),
   activityRecordId: z.string().nullable(),
@@ -224,6 +232,7 @@ export const validationRecordSchema = z.object({
   // the latest per claim id is its standing verdict. Absent: no claim was checked — and on every
   // record kept before.
   claimVerdicts: z.array(claimVerdictEntrySchema).optional(),
+  selfReview: selfReviewSchema.optional(),
 });
 export type ValidationRecord = z.infer<typeof validationRecordSchema>;
 export type IssuedQuestionEntry = z.infer<typeof issuedQuestionSchema>;
@@ -365,6 +374,7 @@ const validationRecordReadSchema = z.object({
   repoChecks: lenientList(repoCheckEntrySchema).optional(),
   completionUnavailable: lenientList(completionUnavailableSchema).optional(),
   claimVerdicts: lenientList(claimVerdictEntrySchema).optional(),
+  selfReview: optionalOf(selfReviewSchema),
 });
 
 /** A stored validation record as a showing reader reads it (`readValidationRecord`). */

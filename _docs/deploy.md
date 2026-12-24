@@ -376,6 +376,29 @@ one web browser spec through the real runner as `node` with an empty home (`--dr
 
 ## Post-deploy tests
 
+### Core stable
+
+The Core admin instance is `core-develop` on mac01. It tracks `develop` with automatic
+deployment enabled. Check `rogo-admin builds` for the trigger and `rogo-admin deploys core-develop`
+for the image deployment. The GitHub push hook and the admin tip sweep feed the builder.
+
+The admin's design run for a deployed build starts with a sample CR. The API checks the stack,
+namespace and build SHA. It creates a temporary client and a private file-backed sample repository,
+files a request, waits for intake, approves one draft and checks its target before starting it.
+Null agents scoped to the intake and CR provide deterministic responses. System agents, the
+worker, workflow, verification and Git merge run normally. This check uses no GitHub repository.
+The watcher fails on a pending ticket, a blocked run, 45 seconds without progress or a two-minute
+run limit. It expects completed phases, one squash commit for that CR, the new functional area
+and no remaining feature branch. Cleanup uses only IDs and directories created by this attempt.
+A failed check or failed cleanup stops the design run and fails the build's post-deploy check.
+
+Use `rogo-admin post-deploy show <sha>` for the run ID. The design report at
+`GET /api/dev/bench/runs/<run-id>/report` includes the sample result in `json.smoke`.
+A successful smoke allows the remaining design checks to run. Those checks still need the
+seed judge credentials. Manual design comparisons and local runs skip the sample CR.
+
+### Suite lifecycle
+
 A develop deploy is followed, unattended, by the **post-deploy suites** on that build — the design
 bench first (`pnpm design:bench`, `_plans/post-deploy-bench.md`), then the **`tests` suite** (the
 api's real-process specs, its sim and the slow box-script suites, which left `pnpm check`, `_plans/fake-only-build-gate.md`) —

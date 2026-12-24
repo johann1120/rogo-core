@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepoChecksPassCheck } from '../../../src/change-requests/core/activities/developer/completion-checks.js';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import type { VerificationResult } from '../../../src/change-requests/core/ports/VerificationRunner.port.js';
+import { WORK_REPORTED_CHECK_ID } from '../../../src/change-requests/core/structured-contract/completion/self-review.js';
 import {
   type AsyncCompletionCheck,
   activityIoCompletionChecks,
@@ -112,9 +113,9 @@ describe('CompletionVerifier.finding — the developer’s I/O check order (base
     resetStructuredContracts();
   });
 
-  it('the chain is the repo checks, then the document scripts — no judge', () => {
-    expect(chain).toStrictEqual([REPO_CHECKS, DOCUMENT_SCRIPTS_CHECK_ID]);
-    expect(activityIoCompletionChecks(developer)[0]).toBeInstanceOf(RepoChecksPassCheck);
+  it('the chain is the reported work, the repo checks, then the document scripts — no judge', () => {
+    expect(chain).toStrictEqual([WORK_REPORTED_CHECK_ID, REPO_CHECKS, DOCUMENT_SCRIPTS_CHECK_ID]);
+    expect(activityIoCompletionChecks(developer)[1]).toBeInstanceOf(RepoChecksPassCheck);
   });
 
   it('repo checks find: their finding is returned, and the scripts are never asked', async () => {
@@ -122,7 +123,7 @@ describe('CompletionVerifier.finding — the developer’s I/O check order (base
     const verifier = new CompletionVerifier({ activity: { ioChecks: checks } });
     const finding = await verifier.finding(ctx(), workspace);
     expect(finding?.checkId).toBe(REPO_CHECKS);
-    expect(spies.calls).toStrictEqual([REPO_CHECKS]);
+    expect(spies.calls).toStrictEqual([WORK_REPORTED_CHECK_ID, REPO_CHECKS]);
     expect(spies.spy(DOCUMENT_SCRIPTS_CHECK_ID)).not.toHaveBeenCalled();
   });
 
@@ -146,7 +147,11 @@ describe('CompletionVerifier.finding — the developer’s I/O check order (base
     );
     const verifier = new CompletionVerifier({ activity: { ioChecks: checks } });
     expect((await verifier.finding(ctx(), workspace))?.checkId).toBe(DOCUMENT_SCRIPTS_CHECK_ID);
-    expect(spies.calls).toStrictEqual([REPO_CHECKS, DOCUMENT_SCRIPTS_CHECK_ID]);
+    expect(spies.calls).toStrictEqual([
+      WORK_REPORTED_CHECK_ID,
+      REPO_CHECKS,
+      DOCUMENT_SCRIPTS_CHECK_ID,
+    ]);
   });
 
   it('every check passes: null, each asked once, in order', async () => {

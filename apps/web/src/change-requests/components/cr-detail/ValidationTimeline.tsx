@@ -112,6 +112,9 @@ function entryKey(entry: TimelineEntry, i: number): string {
     case 'ready_check': {
       return `ready-${entry.at}-${String(i)}`;
     }
+    case 'self_review': {
+      return `self-review-${entry.at}`;
+    }
     case 'accepted': {
       return 'accepted';
     }
@@ -125,6 +128,13 @@ function EntryLine({ entry }: { readonly entry: TimelineEntry }) {
     }
     case 'ready_check': {
       return <ReadyCheckLine questions={entry.questions} asked={entry.asked} />;
+    }
+    case 'self_review': {
+      return (
+        <span className="text-muted-foreground">
+          Self-review — asked once to look at its own changes again before the independent review
+        </span>
+      );
     }
     case 'judge_round': {
       return (

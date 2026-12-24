@@ -137,7 +137,9 @@ async function upstreamFor(
 
 // Every contract the turn is asked on, by its capabilities.
 function readyContracts(): StructuredContract[] {
-  return contracts.filter((contract) => readyForReviewSide(contract) !== null);
+  return contracts.filter(
+    (contract) => readyForReviewSide(contract) !== null || contract.selfReview !== undefined,
+  );
 }
 
 const TOOL_CTX = { callId: 'call-1', emitEvent: (): void => undefined } as never;

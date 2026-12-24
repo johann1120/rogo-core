@@ -26,6 +26,7 @@ import type {
   ObligationLevel,
   SubmitRejection,
   UpstreamRef,
+  ValidationRecord,
 } from '@rogo/api-schemas';
 import type { HeadlessRunCaps } from '../../../../agent-execution/core/domain/agent.js';
 import type {
@@ -83,6 +84,7 @@ export interface CompletionContext<TPayload = unknown, TGateCtx = unknown>
   // assurance level, its skipped lenses) and the prior outputs it was handed — what a check that
   // says what comes NEXT reads (who reviews this round).
   readonly run: CompletionRun;
+  readonly validation?: ValidationRecord;
 }
 
 export interface CompletionRun {
@@ -118,6 +120,7 @@ export interface CompletionFinding {
   // 3.4): sent, that round's verdicts are marked told (`withClaimExchange`); dropped at a bound,
   // marked dropped.
   readonly claimRound?: number;
+  readonly sent?: (record: ValidationRecord, at: string) => ValidationRecord;
 }
 
 // One question a ready-for-review turn asked: the ref `readyCheck` answers it by, and — for a
@@ -188,6 +191,7 @@ export interface CompletionWorkspace {
   // gate context is the run's base one, which carries none. Absent: the claims are checked on
   // their files alone.
   resolveClaimFacts?(claims: readonly Claim[]): Promise<ClaimFacts>;
+  workTree?(): Promise<string | null>;
 }
 
 // What became of one allowlisted script (`CompletionWorkspace.runScript`):

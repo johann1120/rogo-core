@@ -389,7 +389,12 @@ function redoInstructionsSections(context: AgentContext): PromptSection[] {
 function failedListSections(context: AgentContext): PromptSection[] {
   const entries = context.failedList;
   if (entries === undefined || entries.length === 0) return [];
-  return [{ name: 'failed_list', text: renderFailedList(entries) }];
+  const adapter =
+    context.structuredContract === null
+      ? undefined
+      : getStructuredContract(context.structuredContract).reviewProtocol;
+  const direction = adapter?.side === 'doer' ? adapter.reviseDirection : undefined;
+  return [{ name: 'failed_list', text: renderFailedList(entries, direction) }];
 }
 
 // Zero or one section (obligation-list-review-and-scoped-revision 3.1): a doer's previous work on

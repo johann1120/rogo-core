@@ -94,6 +94,7 @@ export type TimelineEntry =
       readonly calls: readonly RoundCall[];
     }
   | { readonly kind: 'dropped'; readonly at: string; readonly dropped: DroppedFollowUpWire }
+  | { readonly kind: 'self_review'; readonly at: string }
   | { readonly kind: 'accepted'; readonly submits: SubmitCount };
 
 /** How many submits a run made, and which of them the gate accepted. */
@@ -325,9 +326,14 @@ export function validationTimelineOf(
     delivered?.droppedFollowUps ??
     []
   ).map((d) => ({ kind: 'dropped', at: d.at, dropped: d }));
+  const selfReview: TimelineEntry[] =
+    validationRecord?.selfReview === undefined
+      ? []
+      : [{ kind: 'self_review', at: validationRecord.selfReview.askedAt }];
   if (
     refusals.length === 0 &&
     ready.length === 0 &&
+    selfReview.length === 0 &&
     rounds.length === 0 &&
     dropped.length === 0 &&
     carried.length === 0
@@ -336,7 +342,7 @@ export function validationTimelineOf(
   }
   const lastText = lastRejectionOf(record);
   const accepted = contractPayload(record) !== null;
-  const timed = [...ready, ...rounds, ...dropped]
+  const timed = [...ready, ...selfReview, ...rounds, ...dropped]
     .map((entry, i) => ({ entry, i }))
     .toSorted((a, b) => timeOf(a.entry).localeCompare(timeOf(b.entry)) || a.i - b.i)
     .map(({ entry }) => entry);
@@ -358,7 +364,7 @@ export function validationTimelineOf(
             submits: submitCountOf(record, {
               refused: refusals.length,
               accepted,
-              checked: ready.length > 0 || rounds.length > 0,
+              checked: ready.length > 0 || rounds.length > 0 || selfReview.length > 0,
             }),
           } as const,
         ]

@@ -215,6 +215,9 @@ export function validationRecordOf(
     },
     readyCheck: each(read.readyCheck, readyTurnOf),
     droppedFollowUps: each(read.droppedFollowUps, droppedOf),
+    ...(read.selfReview?.askedAt !== undefined && {
+      selfReview: { askedAt: read.selfReview.askedAt },
+    }),
   };
 }
 

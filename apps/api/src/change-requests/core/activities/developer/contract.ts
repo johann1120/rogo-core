@@ -104,6 +104,7 @@ import { nullDeveloperRevise } from './null-revise.js';
 import { withPlannedStepFailures } from './planned-failures.js';
 import { renderFileChangesDocs } from './renderers.js';
 import { developerProtocol } from './review-protocol.js';
+import { DEVELOPER_REVISE_TOOL_NOTE } from './revise-direction.js';
 import type { SubmitFileChangesInput } from './schema.js';
 import {
   advertisedFileChangesSchema,
@@ -111,6 +112,7 @@ import {
   storedFileChangesSchema,
   submitFileChangesGateSchema,
 } from './schema.js';
+import { DEVELOPER_SELF_REVIEW } from './self-review.js';
 import {
   buildDeveloperTools,
   cutSubmittedStepNotes,
@@ -306,8 +308,7 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   // and edits are tools. Claude Code holds them under bypassPermissions; Codex cannot
   // (_docs/code-harness-architecture.md, "Shell command rules"), and 12.1's count measures it.
   disallowedTools: [...RAW_GIT_AND_SHELL_EDIT_RULES],
-  // Run tools this step mounts (model-step-tools 1.1); `answer_ready_check` answers its
-  // ready-for-review turn without a whole resubmit (3.4); git and the change's own reads (Phase 4);
+  // Run tools this step mounts (model-step-tools 1.1); git and the change's own reads (Phase 4);
   // the checks Rogo runs for it — unguarded, its own tree — their results, its sandbox and its
   // base's checks (Phase 6).
   stepTools: [
@@ -317,7 +318,6 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
     'check_environment',
     'base_checks',
     'check_submission',
-    'answer_ready_check',
     'changes',
     'diff',
     'file_at',
@@ -335,6 +335,8 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
     'phase_steps',
   ],
   writesWorktree: true,
+  readyForReview: false,
+  selfReview: DEVELOPER_SELF_REVIEW,
   // The repo's own checks pass before the session closes — the failure a
   // `local_verification` rejection would otherwise send to a whole new run.
   ioCompletionChecks: [new RepoChecksPassCheck()],
@@ -365,7 +367,11 @@ let developerRevise: DeveloperContract | undefined;
 
 function developerForSettings(_frozen: unknown, run?: ContractRunFacts): DeveloperContract {
   if (run?.revise !== true) return developerContract;
-  developerRevise ??= reviseVariantOf(developerContract, reviseFileChangesSchema);
+  developerRevise ??= reviseVariantOf(
+    developerContract,
+    reviseFileChangesSchema,
+    DEVELOPER_REVISE_TOOL_NOTE,
+  );
   return developerRevise;
 }
 

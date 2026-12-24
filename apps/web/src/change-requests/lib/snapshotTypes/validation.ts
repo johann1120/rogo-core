@@ -110,6 +110,7 @@ export interface ValidationRecordWire {
   };
   readyCheck: ReadyCheckTurnWire[];
   droppedFollowUps: DroppedFollowUpWire[];
+  selfReview?: { askedAt: string };
 }
 
 // The judge's latest call on one delivered answer, the doer's reply beside it.

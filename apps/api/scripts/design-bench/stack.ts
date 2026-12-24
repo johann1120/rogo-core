@@ -50,7 +50,7 @@ export function apiClient(base: string): Api {
         `${init?.method ?? 'GET'} ${route} → ${String(res.status)}: ${await res.text()}`,
       );
     }
-    return (await res.json()) as T;
+    return (res.status === 204 ? undefined : await res.json()) as T;
   };
 }
 

@@ -135,8 +135,23 @@ export interface DoerAdapter<TPayload, TGateCtx>
   whatChanged(prev: TPayload, next: TPayload): string[];
 }
 
+// What a revise of a doer that fixes by cause is told, in every text that tells it — the failed
+// list, the revise brief, the submit tool and a scope refusal. One declaration, so the texts
+// cannot disagree.
+export interface ReviseDirection {
+  // The direction itself.
+  readonly direction: string;
+  // How a finding it cannot or should not fix is answered.
+  readonly answers: string;
+  // What the locations a finding cites are to the fix.
+  readonly citedLocations: string;
+}
+
 // A doer revised by edits: its parts, what an anchor names among them, and how an edit applies.
 export interface RevisableDoer<TPayload> {
+  // Declared by a doer whose revise resolves causes with its own judgement. Absent: the failed
+  // list bounds the fix, and the revise is told to change what it names and nothing else.
+  reviseDirection?: ReviseDirection;
   // The parts an anchor or an answer's locator names, in `whatChanged`'s vocabulary
   // (obligation-list-review-and-scoped-revision 3.4): a design section id → the fields and parts
   // it renders, a plan phase or step → itself, a `path:line` → its file. A part ending in `*`

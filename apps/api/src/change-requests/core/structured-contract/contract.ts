@@ -627,6 +627,7 @@ export interface StructuredContract<TPayload = unknown, TGateCtx = unknown>
   // audit (`review.ready_check@2`) shows it rarely catches what the reviewer would. Absent: on
   // wherever the capabilities are.
   readyForReview?: false;
+  selfReview?: import('./completion/self-review.js').SelfReview;
   // True on a contract whose step may ask the Run Analysis Service about earlier runs
   // (`ask_about_runs`, run-analysis-service 8.2). Declared like `attestsObligations`; the engine adds
   // the tool only when it was handed `RunQuestions` (`RUN_ASK_TOOL=on`).

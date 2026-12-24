@@ -195,6 +195,17 @@ export function renderReport(view: ReportView, report: BenchReport): string {
     `# ${view.title} — ${report.label} (${report.date})`,
     '',
     ...identityLines(report),
+    ...(report.smoke
+      ? [
+          '## Sample change request',
+          '',
+          report.smoke.landed && report.smoke.errors.length === 0 ? 'PASS' : 'FAIL',
+          report.smoke.crId ?? 'No CR created',
+          report.smoke.landed ?? 'No landed commit',
+          `${String(report.smoke.elapsedMs)} ms`,
+          '',
+        ]
+      : []),
     `${String(report.runsPerScenario)} run(s) per scenario; median (min–max) over the runs whose depth matched.`,
     '',
     `| scenario | runs | ${names.join(' | ')} |`,

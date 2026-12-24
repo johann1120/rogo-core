@@ -610,12 +610,13 @@ function followUpFor(
     });
   };
   const recordSent = async (finding: CompletionFinding): Promise<void> => {
-    const { issued, claimRound } = finding;
-    if (issued === undefined && claimRound === undefined) return;
+    const { issued, claimRound, sent: onSentRecord } = finding;
+    if (issued === undefined && claimRound === undefined && onSentRecord === undefined) return;
     const at = new Date().toISOString();
     await validation.update((record) => {
       const asked = issued === undefined ? record : withReadyQuestions(record, issued, at);
-      return claimRound === undefined ? asked : withClaimExchange(asked, claimRound, 'sent');
+      const told = claimRound === undefined ? asked : withClaimExchange(asked, claimRound, 'sent');
+      return onSentRecord === undefined ? told : onSentRecord(told, at);
     });
   };
   const allowanceReached = (checkId: string): boolean => {

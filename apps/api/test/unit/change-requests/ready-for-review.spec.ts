@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import { NO_SUBMITS } from '../../../src/change-requests/core/domain/submit-evidence.js';
 import { statesClaims } from '../../../src/change-requests/core/structured-contract/completion/claim-verifier-check.js';
+import { SELF_REVIEW_CHECK_ID } from '../../../src/change-requests/core/structured-contract/completion/self-review.js';
 import {
   activityCompletionChecks,
   activityIoCompletionChecks,
@@ -53,6 +54,16 @@ function contractFor(activityType: string): StructuredContract {
       contract.activityType === activityType ||
       contract.alsoServes?.includes(activityType) === true,
   );
+  if (found === undefined) throw new Error(`no contract serves ${activityType}`);
+  if (found.readyForReview !== false) return found;
+  const asked = { ...found };
+  delete asked.readyForReview;
+  delete asked.selfReview;
+  return asked;
+}
+
+function registered(activityType: string): StructuredContract {
+  const found = contracts.find((contract) => contract.activityType === activityType);
   if (found === undefined) throw new Error(`no contract serves ${activityType}`);
   return found;
 }
@@ -137,7 +148,7 @@ describe('which contracts take the turn — by capability, never by activity typ
     const doers = Object.entries(sides).filter(([, side]) => side === 'doer');
     const reviewers = Object.entries(sides).filter(([, side]) => side === 'reviewer');
     expect(doers.map(([id]) => id).toSorted(byName)).toStrictEqual(
-      ['solution_architect', 'detailed_design', 'release_planner', 'developer']
+      ['solution_architect', 'detailed_design', 'release_planner']
         .map((t) => contractFor(t).id)
         .toSorted(byName),
     );
@@ -157,7 +168,9 @@ describe('which contracts take the turn — by capability, never by activity typ
         contract.answersObligations !== undefined ||
         contract.attestsObligations !== undefined ||
         contract.reviewProtocol !== undefined;
-      expect(readyForReviewCheckOf(contract) !== null, contract.id).toBe(capable);
+      expect(readyForReviewCheckOf(contract) !== null, contract.id).toBe(
+        capable && contract.readyForReview !== false,
+      );
     }
   });
 
@@ -166,6 +179,17 @@ describe('which contracts take the turn — by capability, never by activity typ
     expect(readyForReviewSide(contract)).toBeNull();
     expect(readyForReviewCheckOf(contract)).toBeNull();
     expect(activityCompletionChecks(contract)).toStrictEqual(contract.completionChecks ?? []);
+  });
+
+  it('the developer takes its own self-review in place of the turn', () => {
+    const contract = registered('developer');
+    expect(readyForReviewSide(contract)).toBeNull();
+    expect(activityCompletionChecks(contract).map((check) => check.id)).toStrictEqual([
+      ...(contract.completionChecks ?? []).map((check) => check.id),
+      SELF_REVIEW_CHECK_ID,
+    ]);
+    const selfReviewing = contracts.filter((candidate) => candidate.selfReview !== undefined);
+    expect(selfReviewing.map((candidate) => candidate.activityType)).toStrictEqual(['developer']);
   });
 
   it('comes after the contract’s own completion checks', () => {

@@ -188,6 +188,12 @@ import { withKnownFactTexts } from './claim-facts.js';
 import type { CheckedClaim } from './claim-rule.js';
 import { claimDisputeHeld, recordClaimDispute } from './completion/claim-verifier-check.js';
 import { readyQuestionsFor } from './completion/ready-for-review.js';
+import {
+  boundStateOf,
+  unreportedWorkMessage,
+  withWorkBinding,
+  workChangedSinceAccepted,
+} from './completion/self-review.js';
 import type {
   ContractScenario,
   ContractToolsInput,
@@ -244,6 +250,7 @@ import {
 } from './validation-audit.js';
 import {
   closeUnfinishedRounds,
+  createValidationRecordStore,
   judgedAnswersOf,
   seedReviseValidation,
   VALIDATION_RECORD_KEY,
@@ -389,6 +396,30 @@ export interface FeatureRunContext {
 
 export type RunContext = CrRunContext | FeatureRunContext;
 
+function bindReadiness<TPayload, TGateCtx>(
+  composed: ComposedContractSession<TPayload>,
+  contract: ActivitySpec<TPayload, TGateCtx>['contract'],
+  ports: EnginePorts,
+  context: CrRunContext,
+) {
+  const { workTree } = ports;
+  return withReadinessBinding(
+    composed,
+    contract.submitTool,
+    workTree === undefined
+      ? undefined
+      : () => workTree.treeOf(context.worktreePath, context.crDocsDir),
+    contract.selfReview === undefined
+      ? undefined
+      : (binding) =>
+          createValidationRecordStore({
+            activityRecordId: context.activityRecordId,
+            state: composed.state,
+            persist: (patch) => ports.persister.mergeOutputData(context.activityRecordId, patch),
+          }).update((record) => withWorkBinding(record, binding, new Date().toISOString())),
+  );
+}
+
 // A change request's run's run tools (model-step-tools Phase 3): the facts each needs, the live
 // dry run, preview and claim check among them, bound to the session the submit judges in.
 function withStepTools<TPayload, TGateCtx>(
@@ -406,14 +437,7 @@ function withStepTools<TPayload, TGateCtx>(
   const { contract } = spec;
   // The ready-for-review turn may be answered alone (model-step-tools 3.4), bound to the accepted
   // payload and the tree it was accepted on.
-  const readiness = withReadinessBinding(
-    composed,
-    contract.submitTool,
-    ports.workTree === undefined
-      ? undefined
-      : () =>
-          ports.workTree?.treeOf(context.worktreePath, context.crDocsDir) ?? Promise.resolve(null),
-  );
+  const readiness = bindReadiness(composed, contract, ports, context);
   const reads = ports.runReads?.({
     changeRequestId: context.changeRequestId,
     activityRecordId: context.activityRecordId,
@@ -1413,10 +1437,11 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     await host.beforeSubmission?.({ spec, context, ...prepared });
     const recorded = finalSubmission(session.state);
     const engineRejectionsBefore = session.state.rejections().length;
-    const submission: Submission =
-      recorded === undefined
-        ? await host.obtainSubmission({ spec, context, ...prepared })
-        : await retainedSubmission(host, { spec, context, ...prepared }, recorded);
+    const workChanged = () =>
+      workChangedOf(ports.workTree, context, session.state, 'selfReview' in contract);
+    const submission: Submission = (await needsSubmission(recorded, workChanged))
+      ? await host.obtainSubmission({ spec, context, ...prepared })
+      : await retainedSubmission(host, { spec, context, ...prepared }, recorded);
     // HOST-layer rejections: the harness SDK refused the call before any
     // handler ran, so nothing above saw it. The run's own tool calls counted
     // every refusal; the ones the engine recorded are the difference. Emitted
@@ -1483,13 +1508,15 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const outputRun = {
       activityType: context.activityType,
       ...reviewOriginOf(prepared.protocol),
-      deliveryRecordIds: producerDeliveriesOf(
-        prepared.protocol,
-        isFeatureRun(context) ? undefined : context.upstreamRead,
-      ),
+      deliveryRecordIds: producerDeliveriesOf(prepared.protocol, upstreamReadOfRun(context)),
     };
     const handoffError = findingHandoffRefusal(contract, parsed.data, judgedContext, outputRun);
     if (handoffError !== null) return { accepted: false, outcome: invalid('gate', handoffError) };
+    if (await workChanged())
+      return {
+        accepted: false,
+        outcome: invalid('gate', unreportedWorkMessage(contract.submitTool)),
+      };
     const completed = await host.completeAcceptedSubmission?.(
       { spec, context, ...prepared },
       { payload: parsed.data, gateContext: judgedContext },
@@ -3322,6 +3349,28 @@ function workingFiles(root: string): () => Promise<readonly string[]> {
 
 async function readKnownAreaIds(worktreePath: string): Promise<string[] | undefined> {
   return knownAreaIds(await compileAreaIndex(worktreePath));
+}
+
+function upstreamReadOfRun(context: RunContext) {
+  return isFeatureRun(context) ? undefined : context.upstreamRead;
+}
+
+async function needsSubmission(recorded: unknown, workChanged: () => Promise<boolean>) {
+  return recorded === undefined || (await workChanged());
+}
+
+async function workChangedOf(
+  workTree: EnginePorts['workTree'],
+  context: RunContext,
+  state: DraftStateView,
+  selfReview: boolean,
+): Promise<boolean> {
+  if (!selfReview || isFeatureRun(context)) return false;
+  const record = state.validationRecord?.();
+  const submitted = state.submitted();
+  if (workTree === undefined || boundStateOf(record, submitted) === null) return false;
+  const treeNow = await workTree.treeOf(context.worktreePath, context.crDocsDir);
+  return workChangedSinceAccepted(record, submitted, treeNow);
 }
 
 // Delivery and person controls must not mistake an accepted partial for a final payload.

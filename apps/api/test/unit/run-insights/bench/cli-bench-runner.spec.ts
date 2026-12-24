@@ -492,3 +492,14 @@ describe('pure parts', () => {
     expect(busyReasonOf(new Map([[13, 'node dist/src/index.js']]), own)).toBeNull();
   });
 });
+
+describe('stable smoke admission', () => {
+  it.each([
+    ['admin', '1'],
+    ['cli', '0'],
+    ['mcp', '0'],
+  ] as const)('sets the smoke flag for %s', async (requiredBy, flag) => {
+    await runner().start({ ...START, requiredBy });
+    expect(spawned[0]?.env['ROGO_BENCH_CR_SMOKE']).toBe(flag);
+  });
+});

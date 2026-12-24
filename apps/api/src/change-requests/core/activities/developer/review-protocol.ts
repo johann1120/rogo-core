@@ -9,6 +9,7 @@ import { changedKeys, decisionsIn, fileOfAnchor } from '../../review-protocol/ad
 
 import type { DeveloperGateContext } from './gate.js';
 import { applyDeveloperEdits, developerPartsOf, developerPartValue } from './parts.js';
+import { DEVELOPER_REVISE_DIRECTION } from './revise-direction.js';
 import type { SubmitFileChangesInput } from './schema.js';
 
 export const developerProtocol: DoerProtocolAdapter<SubmitFileChangesInput, DeveloperGateContext> =
@@ -17,6 +18,7 @@ export const developerProtocol: DoerProtocolAdapter<SubmitFileChangesInput, Deve
     anchorKinds: ['path_line', 'test'],
     contextOf: (ctx) => ctx.reviewProtocol,
     decisionsOf: decisionsIn,
+    reviseDirection: DEVELOPER_REVISE_DIRECTION,
     // Steps count only when the next delivery reports some: a final-review fix runs with no
     // phase and reports none, so its base's steps — a phase's — are not its change
     // (final-review-sends-fixes-to-developer 2.1). Inside a phase a run reports every step

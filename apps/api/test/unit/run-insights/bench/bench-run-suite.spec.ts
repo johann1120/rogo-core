@@ -407,3 +407,48 @@ describe('FileBenchReportStore (1.3)', () => {
     expect(assertRunId('bench-20261108T101010-0a1b')).toBe('bench-20261108T101010-0a1b');
   });
 });
+
+describe('deployment smoke result', () => {
+  const sample = {
+    scenario: 'sample-repo/cr-smoke',
+    crId: 'cr-1',
+    landed: 'abc1234',
+    elapsedMs: 10,
+    errors: [],
+  };
+  it('reports the landed change alongside the existing scenarios', async () => {
+    const { deps, h } = harness({});
+    const { report, markdown } = await runSuite(
+      { ...deps, smoke: () => Promise.resolve(sample) },
+      options(),
+    );
+    expect(report.smoke).toEqual(sample);
+    expect(markdown).toContain('abc1234');
+    expect(h.drives.length).toBeGreaterThan(0);
+  });
+  it('makes cleanup failure red and stops before the other scenarios', async () => {
+    const { deps, h } = harness({});
+    const { report } = await runSuite(
+      { ...deps, smoke: () => Promise.resolve({ ...sample, errors: ['cleanup failed'] }) },
+      options(),
+    );
+    expect(report.verdict?.verdict).toBe('red');
+    expect(h.drives).toHaveLength(0);
+    expect(report.failures[0]?.reason).toBe('cleanup failed');
+  });
+  it('does not run the sample for a superseded build', async () => {
+    const { deps } = harness({ identity: () => SEEN('abcdef1234') });
+    let started = false;
+    await runSuite(
+      {
+        ...deps,
+        smoke: () => {
+          started = true;
+          return Promise.resolve(sample);
+        },
+      },
+      options({ expected: { buildId: 'b-1', sha: '6543210', digests: {} } }),
+    );
+    expect(started).toBe(false);
+  });
+});

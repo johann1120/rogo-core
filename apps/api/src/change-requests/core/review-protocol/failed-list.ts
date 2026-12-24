@@ -30,6 +30,7 @@ import {
 } from '@rogo/api-schemas';
 import { isRecord, normalizeRepoPath } from '@rogo/api-schemas/primitives';
 import { completionFailedEntries } from '../doer-reviewer/completion-review-reasons.js';
+import type { ReviseDirection } from './adapter.js';
 
 export type { ReviewerFailedInput } from './finding-projection.js';
 
@@ -473,13 +474,18 @@ function isReviewerEntry(entry: unknown): entry is Extract<FailedEntry, { source
 // ── the prompt ───────────────────────────────────────────────────────────────
 
 /** The doer's `failed_list` prompt section: what failed, each entry's reason and what holds it. */
-export function renderFailedList(entries: readonly FailedEntry[]): string {
+export function renderFailedList(
+  entries: readonly FailedEntry[],
+  direction?: ReviseDirection,
+): string {
   const lines = entries.map((entry, index) => renderEntry(entry, index + 1));
   if (entries.some((entry) => entry.source === 'reviewer' && entry.origin?.protocol === 2)) {
     return [
       '## Failed list (answer every finding)',
       '',
-      'Work on top of the previous delivery. Answer every reviewer finding with a fix, counterevidence or a specific blocker. Complete other failed entries within their declared scope.',
+      direction === undefined
+        ? 'Work on top of the previous delivery. Answer every reviewer finding with a fix, counterevidence or a specific blocker. Complete other failed entries within their declared scope.'
+        : `Work on top of the previous delivery. ${direction.direction} Answer every reviewer finding with a fix, counterevidence or a specific blocker. ${direction.answers} ${direction.citedLocations}`,
       ...(entries.some((entry) => entry.source === 'plan')
         ? ['Report every planned step’s final status.']
         : []),
@@ -490,14 +496,27 @@ export function renderFailedList(entries: readonly FailedEntry[]): string {
   return [
     '## Failed list (fix every entry)',
     '',
-    entries.some((entry) => entry.source === 'plan')
-      ? 'Fix these review failures and the planned work your previous delivery left blocked. Work on top of that delivery; what is not listed here stands. Complete each planned step within its declared file scope and report every planned step’s final status.'
-      : 'The last review round failed on these. Fix each one in your own work, on top of your ' +
-        'previous work; what is not listed here stands. Where an entry says what would make it ' +
-        'hold, that is what it takes.',
+    legacyIntro(entries, direction),
     '',
     ...lines,
   ].join('\n');
+}
+
+function legacyIntro(entries: readonly FailedEntry[], direction?: ReviseDirection): string {
+  const planned = entries.some((entry) => entry.source === 'plan');
+  if (direction !== undefined) {
+    return (
+      `The last review round failed on these. Work on top of your previous work. ${direction.direction} ${direction.citedLocations}` +
+      (planned
+        ? ' Complete each planned step your previous delivery left blocked and report every planned step’s final status.'
+        : ' Where an entry says what would make it hold, that is what it takes.')
+    );
+  }
+  return planned
+    ? 'Fix these review failures and the planned work your previous delivery left blocked. Work on top of that delivery; what is not listed here stands. Complete each planned step within its declared file scope and report every planned step’s final status.'
+    : 'The last review round failed on these. Fix each one in your own work, on top of your ' +
+        'previous work; what is not listed here stands. Where an entry says what would make it ' +
+        'hold, that is what it takes.';
 }
 
 function findingDetail(entry: Extract<FailedEntry, { source: 'reviewer' }>): string[] {

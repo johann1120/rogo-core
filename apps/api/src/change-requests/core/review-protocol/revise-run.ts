@@ -25,7 +25,7 @@ import {
   deliveredClaimVerdicts,
   parseValidationRecord,
 } from '../structured-contract/validation-record.js';
-import type { DoerProtocolAdapter } from './adapter.js';
+import type { DoerProtocolAdapter, ReviseDirection } from './adapter.js';
 import { partMatches } from './adapter.js';
 import type { GateDelivery, GateRecord } from './deliveries.js';
 import type { FailedEntry } from './failed-list.js';
@@ -283,7 +283,13 @@ export interface ReviseBriefInput<TPayload> {
   revise: ReviseBase;
   adapter: Pick<
     DoerProtocolAdapter<TPayload, unknown>,
-    'partsAt' | 'partsOf' | 'apply' | 'partValue' | 'plannedStepParts' | 'claimsOf'
+    | 'partsAt'
+    | 'partsOf'
+    | 'apply'
+    | 'partValue'
+    | 'plannedStepParts'
+    | 'claimsOf'
+    | 'reviseDirection'
   >;
   // The submit tool by the name the model calls it.
   submitTool: string;
@@ -313,15 +319,14 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
   const answersFindings = revise.failedList.some(
     (entry) => entry.source === 'reviewer' && entry.origin?.protocol === 2,
   );
+  const direction = adapter.reviseDirection;
   const lines = [
     answersFindings
       ? '## Your previous work (base for your responses)'
       : '## Your previous work (fix on top of it)',
     '',
     `This run revises your previous delivery — record \`${revise.baseRecordId}\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". ` +
-      (answersFindings
-        ? 'Answer every finding on top of that delivery. Preserve what is not in scope.'
-        : 'It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.'),
+      baseAsk(answersFindings, direction),
   ];
   if (input.documents.length > 0) {
     lines.push(
@@ -364,8 +369,11 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
   if (inBounds.length > 0) {
     lines.push(
       '',
-      `Parts the failed entries name (in bounds): ${codes(inBounds)}. ` +
-        'A part outside them changes only when a fix needs it, and its `fixes` row says why — it is then marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.',
+      direction === undefined
+        ? `Parts the failed entries name (in bounds): ${codes(inBounds)}. ` +
+            'A part outside them changes only when a fix needs it, and its `fixes` row says why — it is then marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.'
+        : `Parts the failed entries cite: ${codes(inBounds)}. ${direction.citedLocations} ` +
+            'A part you change outside them has its `fixes` row like any other — it is marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.',
     );
   }
   lines.push('', `Parts of your previous work: ${codes(parts)}.`);
@@ -386,6 +394,18 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
   );
   if (values.length > 0) lines.push('', '### The parts in bounds, as they are now', '', ...values);
   return lines.join('\n');
+}
+
+// What a revise is asked to do with its base: the doer's own direction where it declares one.
+function baseAsk(answersFindings: boolean, direction: ReviseDirection | undefined): string {
+  if (direction !== undefined) {
+    return answersFindings
+      ? `Answer every finding on top of that delivery. ${direction.direction} ${direction.answers}`
+      : `It is your work: fix every failed entry on top of it. ${direction.direction}`;
+  }
+  return answersFindings
+    ? 'Answer every finding on top of that delivery. Preserve what is not in scope.'
+    : 'It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.';
 }
 
 // The most characters one claim's statement or verdict reason takes on its line, and the most

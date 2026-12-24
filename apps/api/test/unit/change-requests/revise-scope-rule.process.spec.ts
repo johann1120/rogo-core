@@ -243,7 +243,7 @@ describe('revise scope rule over the work tree (real git)', () => {
       expect(finding?.reason).toContain(`\`${part}\``);
     }
     // a.ts was the failed entry's own file: in bounds, so not among the parts named.
-    expect(finding?.reason.split(', outside')[0]).not.toContain('`src/a.ts`');
+    expect(finding?.reason.split(', which the failed entries')[0]).not.toContain('`src/a.ts`');
   });
 
   it('does not count Rogo’s own CR docs written between the deliveries as the doer’s change', async () => {
@@ -399,7 +399,7 @@ hubs: []
       };
       const [finding] = reviseScopeFindings(coder, next, judged);
       expect(finding?.code).toBe(REVISE_OUT_OF_BOUNDS);
-      const outside = finding?.reason.split(', outside')[0] ?? '';
+      const outside = finding?.reason.split(', which the failed entries')[0] ?? '';
       for (const file of MAP_FILES) expect(outside).toContain(`\`${file}\``);
     });
   });

@@ -583,35 +583,6 @@
         }
       },
       {
-        "name": "answer_ready_check",
-        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
-        "inputSchema": {
-          "$schema": "http://json-schema.org/draft-07/schema#",
-          "type": "object",
-          "properties": {
-            "acceptedDigest": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "description": "The digest the turn names."
-            },
-            "readyCheck": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "description": "One `{ ref, outcome, proof }` per item the turn asked."
-            }
-          },
-          "required": ["acceptedDigest", "readyCheck"]
-        }
-      },
-      {
         "name": "changes",
         "description": "What this change request changed, from git, in a scope: `cr` (against its base, the default), `phase` (the running phase), `since_review` (since the tree the last review judged) or `target_since_base` (what landed on the target branch since the change began). `files` are the change, authored governance included; `records` are Rogo's own generated records, never part of the change. Untracked files are included. Use `diff` for a file.",
         "inputSchema": {
@@ -1016,7 +987,7 @@
     "tools": [
       {
         "name": "submit_file_changes",
-        "description": "THIS RUN IS A REVISE: submit your edits to your previous work, not the whole payload — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the file changes you made. Make the changes with your file tools FIRST — this call reports them, it does not apply them. THIS CALL is the deliverable: chat prose is discarded, and the change summary the reviewer reads is rendered from this payload. List every file you created, modified or deleted. summary: a list of facts, one sentence each, the first its summary of what the phase now does; a per-file summary is its summary and up to three facts. steps: every step of this phase with its final status — 'done', or 'blocked' with the reason in note. deferredSpecs (optional): the spec files you added or changed that your sandbox cannot run — an e2e or browser spec that needs Docker or a running stack; verification runs them after you deliver, and a failure comes back to you. Never list a spec you could run here, nor one outside your diff. deviations (optional): design or plan guidance your code departs from, each with what it does instead and why — your code review sees them; never refused, never a send-back to design. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. If the gate rejects it, fix exactly what the reason names and call again.",
+        "description": "THIS RUN IS A REVISE. Resolve the review findings by addressing their underlying causes, not just the reported symptoms. Stay within the scope of the requested change. If a fix would significantly expand that scope, report what else is needed and why before doing that work. Apply SOLID and DRY principles throughout. Use your engineering judgment.\nIf a fix depends on a broader decision, answer that finding `blocked` and say what decision is needed. If the reviewer asks for work unrelated to the request, answer it `disputed` with evidence. Carry on with every independent fix that is in scope. Changing a shared helper a finding does not cite, to deliver the requested behaviour, is not itself a scope expansion. The locations a finding cites are evidence of the problem, not the list of files a fix may change.\nSubmit your edits to your previous report, not the whole report — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the file changes you made. Make the changes with your file tools FIRST — this call reports them, it does not apply them. THIS CALL is the deliverable: chat prose is discarded, and the change summary the reviewer reads is rendered from this payload. List every file you created, modified or deleted. summary: a list of facts, one sentence each, the first its summary of what the phase now does; a per-file summary is its summary and up to three facts. steps: every step of this phase with its final status — 'done', or 'blocked' with the reason in note. deferredSpecs (optional): the spec files you added or changed that your sandbox cannot run — an e2e or browser spec that needs Docker or a running stack; verification runs them after you deliver, and a failure comes back to you. Never list a spec you could run here, nor one outside your diff. deviations (optional): design or plan guidance your code departs from, each with what it does instead and why — your code review sees them; never refused, never a send-back to design. A broken environment (missing or empty key, service down, stack cannot boot) is an ask_person `task` naming the failure and the repair a person must make, never a blocked step. Resume the checks after the answer. If the gate rejects it, fix exactly what the reason names and call again.",
         "inputSchema": {
           "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
@@ -1709,35 +1680,6 @@
             }
           },
           "required": ["candidate"]
-        }
-      },
-      {
-        "name": "answer_ready_check",
-        "description": "Answer the \"ready for review?\" turn without sending your whole payload again, when nothing needs fixing: `acceptedDigest` as the turn shows it, and `readyCheck` — one entry per item it asked. It is refused once your accepted submit or the work changed since; then call your submit tool with the whole payload and `readyCheck`. The gate judges it as a submit.",
-        "inputSchema": {
-          "$schema": "http://json-schema.org/draft-07/schema#",
-          "type": "object",
-          "properties": {
-            "acceptedDigest": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "description": "The digest the turn names."
-            },
-            "readyCheck": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "description": "One `{ ref, outcome, proof }` per item the turn asked."
-            }
-          },
-          "required": ["acceptedDigest", "readyCheck"]
         }
       },
       {

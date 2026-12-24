@@ -58,7 +58,7 @@ import { isReviewableChange } from '../domain/worktree-path-policy.js';
 import type { GateFinding } from '../structured-contract/gate-findings.js';
 import type { ValidationRecord } from '../structured-contract/validation-record.js';
 import { isProblemCall } from '../structured-contract/validation-record.js';
-import type { DoerProtocolAdapter, ReviewProtocolAdapter } from './adapter.js';
+import type { DoerProtocolAdapter, ReviewProtocolAdapter, ReviseDirection } from './adapter.js';
 import { partMatches } from './adapter.js';
 import { failedEntryIds } from './failed-list.js';
 import { validFindingOrigin } from './finding-projection.js';
@@ -336,12 +336,15 @@ export function reviseScopeFindings<TPayload, TGateCtx>(
       .filter((id) => id.includes('#'));
     findings.push({
       code: REVISE_OUT_OF_BOUNDS,
-      reason: renderRefusal(scope),
+      reason: renderRefusal(scope, directionOf(contract)),
       ...(obligationIds.length > 0 && { obligationIds }),
     });
   }
   if (scope.unnamed.length > 0) {
-    findings.push({ code: REVISE_EDIT_WITHOUT_FIXES, reason: renderUnnamedRefusal(scope) });
+    findings.push({
+      code: REVISE_EDIT_WITHOUT_FIXES,
+      reason: renderUnnamedRefusal(scope, directionOf(contract)),
+    });
   }
   return findings;
 }
@@ -368,7 +371,23 @@ function named(items: readonly string[]): string {
   ).join(', ');
 }
 
-function renderRefusal(scope: ReviseScope): string {
+// The doer's declared revise direction; undefined when the failed list bounds its fix.
+function directionOf<TPayload, TGateCtx>(
+  contract: ReviseScopeContract<TPayload, TGateCtx>,
+): ReviseDirection | undefined {
+  const adapter = contract.reviewProtocol;
+  return adapter?.side === 'doer' ? adapter.reviseDirection : undefined;
+}
+
+function renderRefusal(scope: ReviseScope, direction?: ReviseDirection): string {
+  if (direction !== undefined) {
+    return [
+      `This revision changes ${named(scope.unjustified)}, which the failed entries do not cite (${named(scope.permitted)}), with no \`fixes\` row.`,
+      `${direction.citedLocations} A change that is part of a fix stays: add a \`fixes\` row for it — \`{ part, entries: [<failed entry ids>], reason }\` — saying which entries it fixes and why. It is shown to your reviewer, and the obligations citing it are owed again. Take back only a change that is not part of any fix.`,
+      `The failed entry ids: ${named(scope.entryIds)}.`,
+      ...badRowsLine(scope, scope.unjustified),
+    ].join('\n');
+  }
   return [
     `This revision changes ${named(scope.unjustified)}, outside what the failed list lets it change (${named(scope.permitted)}).`,
     'Fix the failed entries on top of your previous work; do not redesign. Take each of those changes back — or, where it had to change to fix a failed entry, add a `fixes` row for it: `{ part, entries: [<failed entry ids>], reason }`, saying which entries it fixes and why. A part changed with a reason is shown to your reviewer, and the obligations citing it are owed again.',
@@ -377,10 +396,12 @@ function renderRefusal(scope: ReviseScope): string {
   ].join('\n');
 }
 
-function renderUnnamedRefusal(scope: ReviseScope): string {
+function renderUnnamedRefusal(scope: ReviseScope, direction?: ReviseDirection): string {
   return [
     `This revision changes ${named(scope.unnamed)} with no \`fixes\` row naming the failed entries each change fixes.`,
-    'Every part you change names the failed entries it fixes: add a `fixes` row for each — `{ part, entries: [<failed entry ids>], reason }` — or take the change back.',
+    direction === undefined
+      ? 'Every part you change names the failed entries it fixes: add a `fixes` row for each — `{ part, entries: [<failed entry ids>], reason }` — or take the change back.'
+      : 'Every part you change names the failed entries it fixes: add a `fixes` row for each — `{ part, entries: [<failed entry ids>], reason }`. Take back only a change that is not part of any fix.',
     `The failed entry ids: ${named(scope.entryIds)}.`,
     ...badRowsLine(scope, scope.unnamed),
   ].join('\n');

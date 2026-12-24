@@ -975,7 +975,7 @@ Every obligation is answered and none is disputed.",
           "name": "failed_list",
           "text": "## Failed list (fix every entry)
 
-The last review round failed on these. Fix each one in your own work, on top of your previous work; what is not listed here stands. Where an entry says what would make it hold, that is what it takes.
+The last review round failed on these. Work on top of your previous work. Resolve the review findings by addressing their underlying causes, not just the reported symptoms. Stay within the scope of the requested change. If a fix would significantly expand that scope, report what else is needed and why before doing that work. Apply SOLID and DRY principles throughout. Use your engineering judgment. The locations a finding cites are evidence of the problem, not the list of files a fix may change. Where an entry says what would make it hold, that is what it takes.
 
 1. local_verification failed:
 
@@ -991,7 +991,7 @@ expected 3, got 4
           "name": "revise_brief",
           "text": "## Your previous work (fix on top of it)
 
-This run revises your previous delivery — record \`developer-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Do not redesign — what the failed list does not name stands as it is.
+This run revises your previous delivery — record \`developer-before\`, the checkpoint the last review round judged — which that round sent back on the entries under "Failed list". It is your work: fix every failed entry on top of it. Resolve the review findings by addressing their underlying causes, not just the reported symptoms. Stay within the scope of the requested change. If a fix would significantly expand that scope, report what else is needed and why before doing that work. Apply SOLID and DRY principles throughout. Use your engineering judgment.
 
 Failed entry ids, in the list's order: \`verifier:local_verification:1\`.
 
@@ -1002,7 +1002,7 @@ Submit the revise as \`submit_file_changes\` with:
 - your answers: only the rows you change; every other answer carries over from your previous work.
 Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
 
-Parts the failed entries name (in bounds): \`test/retry.spec.ts\`. A part outside them changes only when a fix needs it, and its \`fixes\` row says why — it is then marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.
+Parts the failed entries cite: \`test/retry.spec.ts\`. The locations a finding cites are evidence of the problem, not the list of files a fix may change. A part you change outside them has its \`fixes\` row like any other — it is marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.
 
 Parts of your previous work: \`src/retry.ts\`, \`test/retry.spec.ts\`.
 

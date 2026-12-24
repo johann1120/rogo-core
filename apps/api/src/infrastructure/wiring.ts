@@ -4728,7 +4728,9 @@ function wireBenchRuns(prisma: PrismaClient): void {
     probe: (own) => new ProcAdmissionProbe(processes, own),
     spawn: spawnDetached,
     stack:
-      env.ROGO_INSTANCE_NAME === 'develop' || env.ROGO_STACK === 'rogo-develop'
+      env.ROGO_INSTANCE_NAME === 'develop' ||
+      env.ROGO_STACK === 'rogo-develop' ||
+      env.ROGO_STACK === 'rogo-core-develop'
         ? 'develop'
         : 'local',
     apiDir: apiDirOf(import.meta.dirname),

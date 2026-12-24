@@ -35,6 +35,7 @@ import { buildSuiteReport } from './summary.js';
 import { verdictOf } from './verdict.js';
 
 export interface RunSuiteDeps {
+  smoke?: () => Promise<NonNullable<BenchReport['smoke']>>;
   registry: BenchRegistry;
   seeds: SeedKeeper;
   driver: ScenarioDriver;
@@ -251,6 +252,38 @@ async function runScenario(
   }
 }
 
+async function runScenarios(
+  deps: RunSuiteDeps,
+  options: RunSuiteOptions,
+  scenarios: SuiteConfig['scenarios'],
+  collected: Collected,
+) {
+  let smoke: BenchReport['smoke'];
+  if (deps.smoke) {
+    try {
+      smoke = await deps.smoke();
+      if (!smoke.landed || smoke.errors.length > 0) {
+        collected.failures.push({
+          scenario: smoke.scenario,
+          reason: smoke.errors.join(' / ') || 'No landed commit',
+          cause: 'regression',
+        });
+      }
+    } catch (error) {
+      collected.failures.push({
+        scenario: 'cr-smoke',
+        reason: errorMessage(error),
+        cause: 'infrastructure',
+      });
+    }
+    deps.log(collected.failures[0]?.reason ?? 'CR smoke passed and cleaned up');
+  }
+  if (collected.failures.length === 0) {
+    for (const scenario of scenarios) await runScenario(deps, options, scenario, collected);
+  }
+  return smoke;
+}
+
 /** The run, start to stored report. Throws only before anything is spent (a refused reference). */
 export async function runSuite(
   deps: RunSuiteDeps,
@@ -297,8 +330,9 @@ export async function runSuite(
   const collected: Collected = { crs: [], failures: [], seeds: [] };
   const start = await observe(deps.identity, deps.log);
   const atStart = identityMismatch(options.expected, start);
+  let smoke: BenchReport['smoke'];
   if (atStart === null) {
-    for (const scenario of scenarios) await runScenario(deps, options, scenario, collected);
+    smoke = await runScenarios(deps, options, scenarios, collected);
   } else {
     collected.failures.push({
       scenario: RUN_SCOPE,
@@ -335,6 +369,7 @@ export async function runSuite(
   });
   const measured: BenchReport = {
     ...built,
+    ...(smoke && { smoke }),
     run,
     profile: options.profile,
     seeds: collected.seeds,

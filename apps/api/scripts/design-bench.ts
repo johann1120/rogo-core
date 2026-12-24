@@ -68,8 +68,10 @@ import {
   parseDesignBenchArgs,
   suiteOf,
 } from './design-bench/args.js';
+import { runCrSmoke } from './design-bench/cr-smoke.js';
 import { crTestChild, stopChildren } from './design-bench/cr-test-child.js';
 import { CrTestDriver, CrTestSeedKeeper } from './design-bench/drivers.js';
+import { smokeFixture } from './design-bench/smoke-fixture.js';
 import {
   apiBaseOf,
   apiClient,
@@ -190,6 +192,9 @@ async function compare(
   return `${side}\n## Budgets — ${right.label} against ${left.label}\n\n${verdictText(judged).join('\n')}${keyed}\n`;
 }
 
+const cancellation = new AbortController();
+let cleaningOnExit = false;
+
 async function runBench(label: string, store: FileBenchReportStore): Promise<number> {
   const suite = suiteOf(values);
   if (suite === null) throw new Error(`no bench suite ${String(values.suite)}`);
@@ -219,6 +224,42 @@ async function runBench(label: string, store: FileBenchReportStore): Promise<num
     const { report, markdown, paths } = await runSuite(
       {
         registry: BENCH_REGISTRY,
+        ...(process.env['ROGO_BENCH_CR_SMOKE'] === '1' && {
+          smoke: async () => {
+            const data = process.env['DATA_DIR'];
+            const source = process.env['SOURCE_ROOT'];
+            if (
+              stack !== 'develop' ||
+              process.env['NODE_ENV'] !== 'development' ||
+              process.env['ROGO_STACK'] !== 'rogo-core-develop' ||
+              process.env['TEMPORAL_NAMESPACE'] !== 'develop' ||
+              !data ||
+              !source ||
+              !values.sha ||
+              ownShaOf(process.env) !== values.sha ||
+              !values['build-id'] ||
+              process.env['ROGO_BENCH_RUN_ID'] !== runId
+            ) {
+              throw new Error('CR smoke requires the matching deployed Core develop build');
+            }
+            cleaningOnExit = true;
+            try {
+              const signal = AbortSignal.any([cancellation.signal, AbortSignal.timeout(120_000)]);
+              return await runCrSmoke(
+                api,
+                await smokeFixture(data, source, prisma),
+                runId,
+                (event) => {
+                  console.log(benchLine(event));
+                },
+                signal,
+              );
+            } finally {
+              cleaningOnExit = false;
+              if (cancellation.signal.aborted) process.exit(143);
+            }
+          },
+        }),
         seeds: new CrTestSeedKeeper(run, apiSeedLibrary(api), log),
         driver: new CrTestDriver(run, apiCrWatch(api), { log }),
         evidence: prismaBenchEvidence(prisma),
@@ -263,6 +304,8 @@ if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
       log(`${signal}: stopping ${String(stopChildren(signal))} cr-test child(ren)`);
+      cancellation.abort();
+      if (cleaningOnExit) return;
       process.exit(signal === 'SIGINT' ? 130 : 143);
     });
   }

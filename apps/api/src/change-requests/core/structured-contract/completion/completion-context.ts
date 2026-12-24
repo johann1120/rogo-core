@@ -19,6 +19,7 @@ export function completionContextOf(
   },
 ): CompletionContext {
   const { context, spec, session, definition } = input;
+  const validation = session.state.validationRecord?.();
   return {
     trigger: options.trigger,
     limits: options.limits,
@@ -33,6 +34,7 @@ export function completionContextOf(
     submits: options.submits ?? NO_SUBMITS,
     finalText: options.finalText ?? '',
     followUpsSent: [...(options.followUpsSent ?? [])],
+    ...(validation !== undefined && { validation }),
     run: {
       stepParameters: context.stepParameters,
       priorOutputs: context.priorOutputs,

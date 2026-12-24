@@ -319,6 +319,37 @@ describe('ValidationTimeline', () => {
     expect(screen.getByTestId('validation-accepted').textContent).toBe('Submit 2 accepted');
   });
 
+  it('shows a developer run its self-review turn, and no ready check', () => {
+    render(
+      <ValidationTimeline
+        record={record({
+          id: 'rec-developer',
+          activityType: 'developer',
+          outputData: {
+            shape: 'structured',
+            contractId: 'developer@1',
+            payload: { summary: ['One line'], fileChanges: [] },
+            validationRecord: {
+              version: 1,
+              activityRecordId: 'rec-developer',
+              judge: { rounds: [], results: [], replies: [] },
+              readyCheck: [],
+              droppedFollowUps: [],
+              selfReview: {
+                acceptedDigest: 'digest',
+                tree: 'tree',
+                boundAt: '2026-12-23T10:00:00Z',
+                askedAt: '2026-12-23T10:00:05Z',
+              },
+            },
+          },
+        })}
+      />,
+    );
+    expect(entries().map((e) => e.dataset['kind'])).toEqual(['self_review', 'accepted']);
+    expect(entryOf('self_review').textContent).toContain('Self-review');
+  });
+
   it('renders no section for a run that went through no checks', () => {
     const { container } = render(
       <ValidationTimeline

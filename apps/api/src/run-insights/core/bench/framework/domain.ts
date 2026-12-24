@@ -298,7 +298,16 @@ export interface VerdictRecord {
   outcomes: RuleOutcome[];
 }
 
+export interface CrSmokeResult {
+  scenario: string;
+  crId?: string | undefined;
+  landed?: string | undefined;
+  elapsedMs: number;
+  errors: string[];
+}
+
 export interface BenchReport {
+  smoke?: CrSmokeResult;
   label: string;
   date: string;
   runsPerScenario: number;

@@ -147,9 +147,13 @@ describe('PromptResolver', () => {
       expect(original).not.toContain('missedOriginal');
     } else {
       expect(pinned).toContain('Do not invent edits');
-      expect(pinned).not.toContain('Fix the failed entries on top of it');
+      const ownRevise =
+        activityType === 'developer'
+          ? 'Cited locations are evidence.'
+          : 'Fix the failed entries on top of it';
+      expect(pinned).not.toContain(ownRevise);
       expect(pinned.match(/## When you revise/gu)).toHaveLength(1);
-      expect(original).toContain('Fix the failed entries on top of it');
+      expect(original).toContain(ownRevise);
     }
   });
 

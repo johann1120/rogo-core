@@ -15,6 +15,7 @@ import {
 import { codeReviewContract } from '../../../src/change-requests/core/activities/code-review/contract.js';
 import { nullCodeReviewPayload } from '../../../src/change-requests/core/activities/code-review/null-payload.js';
 import { developerContract } from '../../../src/change-requests/core/activities/developer/contract.js';
+import { DEVELOPER_SELF_REVIEW } from '../../../src/change-requests/core/activities/developer/self-review.js';
 import { phaseDeliveryCompletion } from '../../../src/change-requests/core/activities/phase-completion.js';
 import { nullReleasePlanPayload } from '../../../src/change-requests/core/activities/release-plan/null-payload.js';
 import { assessCompletion } from '../../../src/change-requests/core/doer-reviewer/completion-assessment.js';
@@ -260,7 +261,8 @@ async function runDeveloper(resume = false, payload = report) {
           finalText: 'Submitted the README line.',
         });
         if (answer == null) break;
-        trace.push('host:diagnosis');
+        const selfReview = answer.includes(DEVELOPER_SELF_REVIEW.ask);
+        trace.push(selfReview ? 'host:self-review' : 'host:diagnosis');
       }
       await params.onFollowUpBoundReached?.({
         trigger: 'end_turn',
@@ -1008,6 +1010,7 @@ describe('one-line circumstances through actual completion contracts', () => {
     expect(outcomes.closed.status).toBe('success');
     expect(trace).toEqual([
       'host:developer',
+      'host:self-review',
       `run:${QUICK}`,
       `run:${MANAGED}`,
       'host:review',
@@ -1056,7 +1059,7 @@ describe('one-line circumstances through actual completion contracts', () => {
         assessment.conditions?.some((condition) => condition.source.kind === 'verification'),
       ),
     ).toHaveLength(1);
-    expect(trace).toEqual(['host:developer', `run:${QUICK}`]);
+    expect(trace).toEqual(['host:developer', 'host:self-review', `run:${QUICK}`]);
     const before = readFixtureJson(
       'behaviour-baseline/completion-policy/verification-timeout.json',
     );
@@ -1083,6 +1086,7 @@ describe('one-line circumstances through actual completion contracts', () => {
     expect(outcomes.closed.status).toBe('success');
     expect(trace).toEqual([
       'host:developer',
+      'host:self-review',
       `run:${QUICK}`,
       `run:${QUICK}`,
       `run:${MANAGED}`,
@@ -1182,7 +1186,13 @@ describe('one-line circumstances through actual completion contracts', () => {
       'steps.0.status',
       'blocked',
     );
-    expect(trace).toEqual(['host:developer', `run:${QUICK}`, 'host:review', 'host:closer']);
+    expect(trace).toEqual([
+      'host:developer',
+      'host:self-review',
+      `run:${QUICK}`,
+      'host:review',
+      'host:closer',
+    ]);
   });
 
   it('the actual revise gate refuses an unreported authored policy edit outside README bounds while generated exports grant no files', async () => {

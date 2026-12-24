@@ -417,18 +417,16 @@ fixture_commit() {  # fixture_commit <repo> <message>
 # carrying every key `.env.prod.example` asks for plus the environment's own.
 # <tweak>, a function, runs in the checkout before the new commit is made: what
 # the new SHA changes against <prev> (a version bump, a temporal file, …).
-# The release files into <repo>: this working tree's, or — with <sha> — those of
-# that commit of this repo (a recipe from before a change, for a rollback to it).
-place_release_files() {  # place_release_files <repo> [<sha>]
+place_release_files() {
   local f
   for f in "${RELEASE_FILES[@]}"; do
     mkdir -p "$1/$(dirname "$f")"
-    if [ -n "${2:-}" ]; then
-      git -C "$REPO_ROOT" show "$2:$f" >"$1/$f" || { fail "this clone has no $2:$f — the pre-instances fixture needs its history"; return 1; }
-    else
-      cp "$REPO_ROOT/$f" "$1/$f"
-    fi
+    cp "$REPO_ROOT/$f" "$1/$f"
   done
+  if [ "${2:-}" = fixed-port ]; then
+    sed 's/${PROD_PROXY_PORT:-19500}/8080/g' "$1/docker-compose.prod.yml" >"$1/fixed.yml"
+    mv "$1/fixed.yml" "$1/docker-compose.prod.yml"
+  fi
   cat >>"$1/_rogo/deploy.sh" <<'EOF'
 
 # ── deploy.test.sh: hook markers (the fixture's copy only, never the repo's) ──
@@ -441,16 +439,13 @@ unset __hook
 EOF
 }
 
-# PREV_FROM=<sha> makes <prev> that commit's release files (a pre-plan recipe and
-# compose); INSTANCE_ENV is the `.env` tail of an environment that is neither
-# prod nor develop (a named instance).
 PREV_FROM=""
 INSTANCE_ENV=""
 begin_release() {
   ENV_NAME="$1"; begin "$2"; RUN_ENV=()
   rm -rf "$T"
-  local product="$T/shyfox/rogo"
-  local repo="$product/_repos/rogo-mvp-$ENV_NAME" env_dir="$product/_$ENV_NAME"
+  local product="$T/shyfox/rogo-core"
+  local repo="$product/_repos/rogo-core-$ENV_NAME" env_dir="$product/_$ENV_NAME"
   mkdir -p "$repo" "$env_dir/backups" "$T/bin" "$T/stub"
   place_release_files "$repo"
   git -C "$repo" init -q
@@ -467,9 +462,10 @@ begin_release() {
   printf 'SHA_CURRENT=%s\nAT=2026-10-01T00:00:00Z\n' "$PREV" >"$repo/.deploy/current"
   printf 'SHA_CURRENT=%s\nAT=2026-09-01T00:00:00Z\n' "$OLD" >"$repo/.deploy/previous"
 
-  cp "$REPO_ROOT/.env.prod.example" "$env_dir/.env"
+  sed '/^ROGO_PROJECT=/d' "$REPO_ROOT/.env.prod.example" >"$env_dir/.env"
   if [ "$ENV_NAME" = prod ]; then
     cat >>"$env_dir/.env" <<'EOF'
+ROGO_PROJECT=rogo-core-prod
 PUBLIC_HOST=https://box.test.invalid:4443
 ROGO_DOCKER_GID=984
 DEPLOY_DUMP_SERVICE=postgres
@@ -478,10 +474,11 @@ DEPLOY_DUMP_DB=rogo
 EOF
   elif [ "$ENV_NAME" = develop ]; then
     cat >>"$env_dir/.env" <<'EOF'
+ROGO_PROJECT=rogo-core-develop
 PUBLIC_HOST=https://box.test.invalid:6443
 DEVELOP_ORIGIN=https://box.test.invalid:6443
 DEV_GRAFANA_URL=https://box.test.invalid:13505
-SHARED_COMPOSE_PROJECT=rogo-local
+SHARED_COMPOSE_PROJECT=rogo-core-local
 ROGO_CR_SEEDS=/seeds
 DEPLOY_GUARDS=off
 ROGO_DOCKER_GID=984
@@ -548,8 +545,8 @@ case "${1:-}" in
   compose)
     case "$all" in
       *' build '*)
-        img_untag "rogo-api:$DEPLOY_SHA"; img_add "sha256:built-api-$DEPLOY_SHA" "rogo-api:$DEPLOY_SHA" ""
-        img_untag "rogo-web:$DEPLOY_SHA"; img_add "sha256:built-web-$DEPLOY_SHA" "rogo-web:$DEPLOY_SHA" "" ;;
+        img_untag "rogo-core-api:$DEPLOY_SHA"; img_add "sha256:built-api-$DEPLOY_SHA" "rogo-core-api:$DEPLOY_SHA" ""
+        img_untag "rogo-core-web:$DEPLOY_SHA"; img_add "sha256:built-web-$DEPLOY_SHA" "rogo-core-web:$DEPLOY_SHA" "" ;;
       *' up '*)
         # `bound-ports`: host ports another stack on this box already holds. An
         # `up` whose prod compose file publishes one fails the way Docker's bind
@@ -684,11 +681,11 @@ run_command() {  # run_command <command> [flags] — with RUN_ENV (KEY=value …
   : >"$STUB_LOG"
   OUT="$(env ${RUN_ENV[@]+"${RUN_ENV[@]}"} PATH="$T/bin:$PATH" SOURCE_ROOT="$T" STUB_LOG="$STUB_LOG" STUB_DIR="$T/stub" \
     REAL_GIT="$REAL_GIT" STUB_AUTH_CODE="$auth" \
-    "$DEPLOY" "$cmd" shyfox/rogo ${env_args[@]+"${env_args[@]}"} "$@" 2>&1)"
+    "$DEPLOY" "$cmd" shyfox/rogo-core ${env_args[@]+"${env_args[@]}"} "$@" 2>&1)"
   RC=$?
   # What the release left behind, after the commands: the record, the builds
   # and the images the stub daemon holds (newest first).
-  repo="$T/shyfox/rogo/_repos/rogo-mvp-$ENV_NAME"
+  repo="$T/shyfox/rogo-core/_repos/rogo-core-$ENV_NAME"
   {
     printf '== recorded\n'
     for record in current previous; do
@@ -697,9 +694,9 @@ run_command() {  # run_command <command> [flags] — with RUN_ENV (KEY=value …
     # In a fixed order, not ls's: SHAs sort differently on every run.
     local kept="" b
     for b in "$OLD" "$PREV" "$SHA"; do
-      [ -d "$T/shyfox/rogo/_$ENV_NAME/builds/$b" ] && kept="$kept $b"
+      [ -d "$T/shyfox/rogo-core/_$ENV_NAME/builds/$b" ] && kept="$kept $b"
     done
-    printf 'builds: %s (of %s)\n' "${kept# }" "$(find "$T/shyfox/rogo/_$ENV_NAME/builds" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
+    printf 'builds: %s (of %s)\n' "${kept# }" "$(find "$T/shyfox/rogo-core/_$ENV_NAME/builds" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
     printf 'images:\n'
     # A case whose stub daemon never stored an image has no images.tsv at all.
     if [ -f "$T/stub/images.tsv" ]; then
@@ -780,7 +777,7 @@ expect_rc 1
 expect_out "rogo: verify FAIL"
 expect_out "models   FAIL  required model uses reach no model: ask.change_impact"
 expect_not_out "rogo: verify PASS"
-grep -qx "SHA_CURRENT=$PREV" "$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/current" \
+grep -qx "SHA_CURRENT=$PREV" "$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/current" \
   || fail "a failed verify rotated .deploy/current"
 end
 
@@ -789,7 +786,7 @@ run_release --no-check
 expect_rc 0
 expect_out "rogo: verify PASS"
 expect_out "models   ok    every required model use reaches a model (stub)"
-grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/current" \
+grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/current" \
   || fail "a passed verify did not record the deploy"
 end
 
@@ -806,7 +803,7 @@ end
 # _plans/central-admin/image-registry-and-builder.md 6.2-6.8 and
 # _plans/deploy-instances.md 1.4, through the same stubs. The admin's agent has
 # already pulled a passed build onto the box (the stub daemon's image store holds
-# `rogo-api:<sha>` carrying the registry digest) and hands its two references to
+# `rogo-core-api:<sha>` carrying the registry digest) and hands its two references to
 # the deploy in the environment (`ROGO_API_IMAGE_REF` / `ROGO_WEB_IMAGE_REF`).
 # The recipe never pulls, resolves or calls anything of the admin's.
 
@@ -814,20 +811,20 @@ REG=registry.test.invalid:5000
 ADMIN=http://admin.test.invalid:7700
 API_DIGEST="sha256:$(printf 'a%.0s' $(seq 1 64))"
 WEB_DIGEST="sha256:$(printf 'b%.0s' $(seq 1 64))"
-API_REF="$REG/rogo-api@$API_DIGEST"
-WEB_REF="$REG/rogo-web@$WEB_DIGEST"
+API_REF="$REG/rogo-core-api@$API_DIGEST"
+WEB_REF="$REG/rogo-core-web@$WEB_DIGEST"
 
-release_env_line() { printf '%s\n' "$1" >>"$T/shyfox/rogo/_$ENV_NAME/.env"; }
+release_env_line() { printf '%s\n' "$1" >>"$T/shyfox/rogo-core/_$ENV_NAME/.env"; }
 release_env_drop() {  # release_env_drop <KEY> — every line of it
-  local f="$T/shyfox/rogo/_$ENV_NAME/.env"
+  local f="$T/shyfox/rogo-core/_$ENV_NAME/.env"
   grep -v "^$1=" "$f" >"$f.new"; mv "$f.new" "$f"; chmod 600 "$f"
 }
 image_row() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >>"$T/stub/images.tsv"; }  # oldest last
 # What the admin's agent leaves on the box before it runs the deploy: both
 # images pulled by digest and tagged after the commit.
 agent_pulled() {
-  image_row sha256:pulled-rogo-api "rogo-api:$SHA" "$API_REF"
-  image_row sha256:pulled-rogo-web "rogo-web:$SHA" "$WEB_REF"
+  image_row sha256:pulled-rogo-core-api "rogo-core-api:$SHA" "$API_REF"
+  image_row sha256:pulled-rogo-core-web "rogo-core-web:$SHA" "$WEB_REF"
 }
 handed_over() { RUN_ENV=("ROGO_API_IMAGE_REF=$API_REF" "ROGO_WEB_IMAGE_REF=$WEB_REF"); }
 log_has()   { normalised_log | grep -qF -- "$1" || fail "the command log lacks: $1"; }
@@ -854,8 +851,8 @@ begin_release prod "admin: handed-over images on the box -> skip pnpm check, not
 agent_pulled; handed_over
 run_release
 expect_rc 0
-expect_out "rogo: rogo-api:$SHA is $API_REF"
-expect_out "rogo: rogo-web:$SHA is $WEB_REF"
+expect_out "rogo: rogo-core-api:$SHA is $API_REF"
+expect_out "rogo: rogo-core-web:$SHA is $WEB_REF"
 expect_out "rogo: images for $SHA are the admin's passed build — skipping pnpm check"
 expect_out "reusing them, nothing to build"
 expect_warnings 0
@@ -911,13 +908,13 @@ no_admin_request
 end
 
 begin_release prod "a local build never skips: handed-over refs the local images do not carry -> check runs, images reused"
-image_row "sha256:built-api" "rogo-api:$SHA"
-image_row "sha256:built-web" "rogo-web:$SHA"
+image_row "sha256:built-api" "rogo-core-api:$SHA"
+image_row "sha256:built-web" "rogo-core-web:$SHA"
 handed_over
 run_release
 expect_rc 0
 expect_warnings 1
-expect_out "rogo: WARNING rogo-api:$SHA / rogo-web:$SHA do not carry the handed-over digests"
+expect_out "rogo: WARNING rogo-core-api:$SHA / rogo-core-web:$SHA do not carry the handed-over digests"
 expect_not_out "skipping pnpm check"
 log_has "pnpm check"
 # The recipe's gate runs every stage and lints cold (scripts/check.sh, scripts/lint.sh).
@@ -940,11 +937,11 @@ end
 
 begin_release prod "a handed-over ref that is not a digest reference -> today's path, one warning"
 agent_pulled
-RUN_ENV=("ROGO_API_IMAGE_REF=$REG/rogo-api:latest" "ROGO_WEB_IMAGE_REF=$WEB_REF")
+RUN_ENV=("ROGO_API_IMAGE_REF=$REG/rogo-core-api:latest" "ROGO_WEB_IMAGE_REF=$WEB_REF")
 run_release
 expect_rc 0
 expect_warnings 1
-expect_out "are not two <registry>/rogo-{api,web}@sha256:<digest> references"
+expect_out "are not two <registry>/rogo-core-{api,web}@sha256:<digest> references"
 log_has "pnpm check"
 no_admin_request
 end
@@ -955,7 +952,7 @@ RUN_ENV=("ROGO_API_IMAGE_REF=$API_REF")
 run_release
 expect_rc 0
 expect_warnings 1
-expect_out "are not two <registry>/rogo-{api,web}@sha256:<digest> references"
+expect_out "are not two <registry>/rogo-core-{api,web}@sha256:<digest> references"
 log_has "pnpm check"
 end
 
@@ -970,8 +967,8 @@ API_ID="sha256:$(printf 'c%.0s' $(seq 1 64))"
 WEB_ID="sha256:$(printf 'd%.0s' $(seq 1 64))"
 # What the admin leaves on a push box: loaded images, tagged after the commit, no digests.
 admin_pushed() {
-  image_row "$API_ID" "rogo-api:$SHA"
-  image_row "$WEB_ID" "rogo-web:$SHA"
+  image_row "$API_ID" "rogo-core-api:$SHA"
+  image_row "$WEB_ID" "rogo-core-web:$SHA"
 }
 handed_over_ids() { handed_over; RUN_ENV+=("ROGO_API_IMAGE_ID=$API_ID" "ROGO_WEB_IMAGE_ID=$WEB_ID"); }
 
@@ -979,8 +976,8 @@ begin_release prod "admin push: loaded images whose IDs match -> skip pnpm check
 admin_pushed; handed_over_ids
 run_release
 expect_rc 0
-expect_out "rogo: rogo-api:$SHA is $API_REF (image id $API_ID)"
-expect_out "rogo: rogo-web:$SHA is $WEB_REF (image id $WEB_ID)"
+expect_out "rogo: rogo-core-api:$SHA is $API_REF (image id $API_ID)"
+expect_out "rogo: rogo-core-web:$SHA is $WEB_REF (image id $WEB_ID)"
 expect_out "skipping pnpm check"
 expect_out "reusing them, nothing to build"
 expect_warnings 0
@@ -993,21 +990,21 @@ begin_release prod "admin pull with IDs handed over too: the digest still proves
 agent_pulled; handed_over_ids
 run_release
 expect_rc 0
-expect_out "rogo: rogo-api:$SHA is $API_REF (registry digest)"
-expect_out "rogo: rogo-web:$SHA is $WEB_REF (registry digest)"
+expect_out "rogo: rogo-core-api:$SHA is $API_REF (registry digest)"
+expect_out "rogo: rogo-core-web:$SHA is $WEB_REF (registry digest)"
 expect_out "skipping pnpm check"
 expect_warnings 0
 log_lacks "pnpm check"
 end
 
 begin_release prod "admin push: a local image whose ID is not the handed-over one -> check runs, one warning"
-image_row "$API_ID" "rogo-api:$SHA"
-image_row "sha256:built-web" "rogo-web:$SHA"
+image_row "$API_ID" "rogo-core-api:$SHA"
+image_row "sha256:built-web" "rogo-core-web:$SHA"
 handed_over_ids
 run_release
 expect_rc 0
 expect_warnings 1
-expect_out "rogo: WARNING rogo-api:$SHA / rogo-web:$SHA do not carry the handed-over digests or image IDs"
+expect_out "rogo: WARNING rogo-core-api:$SHA / rogo-core-web:$SHA do not carry the handed-over digests or image IDs"
 expect_not_out "skipping pnpm check"
 log_has "pnpm check"
 expect_out "reusing them, nothing to build"
@@ -1109,29 +1106,29 @@ begin_release prod "prune: every record's SHA (prod and develop) and the newest 
 # The daemon, newest first: S1 S2 <prev> S3 S4 S5 S6 S7 S8, then a dangling
 # local build. Develop (another checkout of this product) records S8 current.
 for n in 1 2; do
-  image_row "sha256:img-api-$n" "rogo-api:$(prune_sha "$n")"; image_row "sha256:img-web-$n" "rogo-web:$(prune_sha "$n")"
+  image_row "sha256:img-api-$n" "rogo-core-api:$(prune_sha "$n")"; image_row "sha256:img-web-$n" "rogo-core-web:$(prune_sha "$n")"
 done
-image_row sha256:img-api-prev "rogo-api:$PREV"; image_row sha256:img-web-prev "rogo-web:$PREV"
+image_row sha256:img-api-prev "rogo-core-api:$PREV"; image_row sha256:img-web-prev "rogo-core-web:$PREV"
 for n in 3 4 5 6 7 8; do
-  image_row "sha256:img-api-$n" "rogo-api:$(prune_sha "$n")"; image_row "sha256:img-web-$n" "rogo-web:$(prune_sha "$n")"
+  image_row "sha256:img-api-$n" "rogo-core-api:$(prune_sha "$n")"; image_row "sha256:img-web-$n" "rogo-core-web:$(prune_sha "$n")"
 done
 # S6's api was pulled: two references, one ID.
-image_row sha256:img-api-6 "$REG/rogo-api@$API_DIGEST" "$REG/rogo-api@$API_DIGEST"
+image_row sha256:img-api-6 "$REG/rogo-core-api@$API_DIGEST" "$REG/rogo-core-api@$API_DIGEST"
 image_row sha256:dangling "<none>:<none>"
-mkdir -p "$T/shyfox/rogo/_repos/rogo-mvp-develop/.deploy"
-printf 'SHA_CURRENT=%s\n' "$(prune_sha 8)" >"$T/shyfox/rogo/_repos/rogo-mvp-develop/.deploy/current"
+mkdir -p "$T/shyfox/rogo-core/_repos/rogo-core-develop/.deploy"
+printf 'SHA_CURRENT=%s\n' "$(prune_sha 8)" >"$T/shyfox/rogo-core/_repos/rogo-core-develop/.deploy/current"
 run_release --no-check
 expect_rc 0
-expect_out "rogo: images: keep $(prune_sha 8) (_repos/rogo-mvp-develop/.deploy/current)"
-expect_out "rogo: images: keep $PREV (_repos/rogo-mvp-prod/.deploy/previous)"
+expect_out "rogo: images: keep $(prune_sha 8) (_repos/rogo-core-develop/.deploy/current)"
+expect_out "rogo: images: keep $PREV (_repos/rogo-core-prod/.deploy/previous)"
 for id in img-api-6 img-web-6 img-api-7 img-web-7 dangling; do log_has "docker image rm -f sha256:$id"; done
 for id in img-api-1 img-web-1 img-api-5 img-web-5 img-api-8 img-api-prev built-api-; do log_lacks "docker image rm -f sha256:$id"; done
 expect_out "rogo: images: kept 16, removed 5 (every recorded SHA and the newest 5)"
 # What is left: the new SHA, <prev>, S1-S5 and S8 — both images each.
 for sha in "$SHA" "$PREV" "$(prune_sha 1)" "$(prune_sha 5)" "$(prune_sha 8)"; do
-  grep -qF "rogo-api:$sha" "$T/stub/images.tsv" || fail "rogo-api:$sha was removed"
+  grep -qF "rogo-core-api:$sha" "$T/stub/images.tsv" || fail "rogo-core-api:$sha was removed"
 done
-grep -qF "rogo-api:$(prune_sha 6)" "$T/stub/images.tsv" && fail "rogo-api:S6 is still there"
+grep -qF "rogo-core-api:$(prune_sha 6)" "$T/stub/images.tsv" && fail "rogo-core-api:S6 is still there"
 expect_out "PASS"
 end
 
@@ -1177,15 +1174,15 @@ expect_refused "lacks GRAFANA_ADMIN_PASSWORD"
 expect_not_out "── PASS"
 end
 
-begin_release prod "REFUSED: the checkout is not at the deployed SHA"
-git -C "$T/shyfox/rogo/_repos/rogo-mvp-prod" checkout -q --detach "$PREV"
+begin_release prod "the deployer moves a clean checkout to the requested SHA"
+git -C "$T/shyfox/rogo-core/_repos/rogo-core-prod" checkout -q --detach "$PREV"
 run_release
-expect_rc 1
-expect_refused "is at $PREV, not $SHA"
+expect_rc 0
+[ "$(git -C "$T/shyfox/rogo-core/_repos/rogo-core-prod" rev-parse HEAD)" = "$SHA" ] || fail "checkout was not moved"
 end
 
 begin_release prod "REFUSED: the checkout is not clean"
-touch "$T/shyfox/rogo/_repos/rogo-mvp-prod/stray.txt"
+touch "$T/shyfox/rogo-core/_repos/rogo-core-prod/stray.txt"
 run_release
 expect_rc 1
 expect_refused "is not clean"
@@ -1193,7 +1190,7 @@ end
 
 begin_release prod "REFUSED: the checkout is not clean, even when the admin's images would skip the check"
 agent_pulled; handed_over
-touch "$T/shyfox/rogo/_repos/rogo-mvp-prod/stray.txt"
+touch "$T/shyfox/rogo-core/_repos/rogo-core-prod/stray.txt"
 run_release
 expect_rc 1
 expect_refused "is not clean"
@@ -1227,8 +1224,8 @@ add_migration() {
 }
 begin_release prod "REFUSED: a rollback across prisma migrations" add_migration
 # The new SHA is deployed and recorded; rolling back goes to <prev>, which lacks its migration.
-printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/current"
-printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/previous"
+printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/current"
+printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/previous"
 run_rollback --no-check
 expect_rc 1
 expect_refused "rolling back across prisma migrations"
@@ -1252,7 +1249,7 @@ begin_release develop "REFUSED: local has no postgres container for develop to r
 touch "$T/stub/missing-postgres"
 run_release --no-check
 expect_rc 1
-expect_refused "rogo-local has no postgres container"
+expect_refused "rogo-core-local has no postgres container"
 end
 
 begin_release develop "REFUSED: local's redis never gets healthy"
@@ -1260,14 +1257,14 @@ touch "$T/stub/unhealthy-redis"
 printf '#!/bin/sh\nexit 0\n' >"$T/bin/sleep"; chmod +x "$T/bin/sleep"   # the 120 s wait, instantly
 run_release --no-check
 expect_rc 1
-expect_refused "rogo-local's redis is not healthy"
+expect_refused "rogo-core-local's redis is not healthy"
 end
 
 begin "REFUSED: the secrets file is missing (preflight itself — the deployer checks .env first)"
 # Through the deployer a missing .env never reaches preflight (it dies naming
 # the file), so preflight is called directly, as the deployer would.
 OUT="$(
-  export DEPLOY_ENV=prod DEPLOY_SHA=0000000 REPO_DIR="$T" BUILD_DIR="$T" ENV_DIR="$T" \
+  export PRODUCT=shyfox/rogo-core DEPLOY_ENV=prod DEPLOY_SHA=0000000 REPO_DIR="$T" BUILD_DIR="$T" ENV_DIR="$T" \
     ENV_FILE="$T/absent.env" SECRETS_FILE="$T/absent.env" DATA_ROOT="$T" RECORD_DIR="$T/.deploy" \
     PUBLIC_HOST=https://x.invalid SOURCE_ROOT="$T" PRODUCT_DIR="$T" NO_CHECK=1
   # shellcheck disable=SC1091
@@ -1465,14 +1462,13 @@ end
 # "Shared with prod" puts `_prod` (with its records) beside it and marks prod's
 # host ports as taken (`bound-ports`, the docker stub's knob).
 
-PRE_PLAN=8543ace21f4ad4bcbccec0b7de80c7338410afc5   # rogo-mvp before named instances (1.3/1.4)
 PROD_PORTS="8080 5436 6381 7233 8233 3501 3502 4318 4317 9595 3505"
 instance_env() {  # instance_env <proxy port> [<port offset>] — prod-2's .env tail
   local p="$1" o="${2:-0}"
   INSTANCE_ENV="PUBLIC_HOST=https://box.test.invalid:5443
 ROGO_DOCKER_GID=984
 ROGO_ENV=prod
-ROGO_PROJECT=rogo-prod-2
+ROGO_PROJECT=rogo-core-prod-2
 PROD_PROXY_PORT=$p
 PROD_POSTGRES_PORT=$((5436 + o))
 PROD_REDIS_PORT=$((6381 + o))
@@ -1487,8 +1483,8 @@ PROD_GRAFANA_PORT=$((3505 + o))"
 }
 # `_prod` beside it, deployed, its ports held by its running stack.
 prod_beside() {
-  local prod="$T/shyfox/rogo/_repos/rogo-mvp-prod"
-  mkdir -p "$prod/.deploy" "$T/shyfox/rogo/_prod"
+  local prod="$T/shyfox/rogo-core/_repos/rogo-core-prod"
+  mkdir -p "$prod/.deploy" "$T/shyfox/rogo-core/_prod"
   printf 'SHA_CURRENT=%s\nAT=2026-10-01T00:00:00Z\n' "$OLD" >"$prod/.deploy/current"
   printf '%s\n' $PROD_PORTS >"$T/stub/bound-ports"
 }
@@ -1497,13 +1493,13 @@ expect_only_project() {
   local pins
   pins="$(normalised_log | sed -n 's/^  COMPOSE_PROJECT_NAME=//p' | sort -u | tr '\n' ' ')"
   [ "$pins" = "$1 " ] || fail "compose ran in project(s) '$pins', expected only '$1'"
-  log_lacks "com.docker.compose.project=rogo --filter"
-  log_lacks " -p rogo "
+  log_lacks "com.docker.compose.project=rogo-core-prod --filter"
+  log_lacks " -p rogo-core-prod "
 }
 prod_untouched() {
-  grep -qx "SHA_CURRENT=$OLD" "$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/current" || fail "prod's record changed"
-  [ ! -e "$T/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/previous" ] || fail "prod's record rotated"
-  [ ! -e "$T/shyfox/rogo/_prod/admin" ] || fail "the deploy wrote into _prod"
+  grep -qx "SHA_CURRENT=$OLD" "$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/current" || fail "prod's record changed"
+  [ ! -e "$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/previous" ] || fail "prod's record rotated"
+  [ ! -e "$T/shyfox/rogo-core/_prod/admin" ] || fail "the deploy wrote into _prod"
 }
 
 instance_env 18080 10000
@@ -1513,48 +1509,44 @@ RUN_ENV=(ROGO_INSTANCE_ID=i-20261025-prod2 ROGO_INSTANCE_NAME=prod-2)
 run_release --no-check
 expect_rc 0
 expect_out "rogo: verify PASS"
-expect_only_project rogo-prod-2
+expect_only_project rogo-core-prod-2
 log_has "curl -fsS http://127.0.0.1:18080/livez"
 log_has "curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/change-requests"
-log_has "docker ps -aq --filter label=com.docker.compose.project=rogo-prod-2 --filter label=com.docker.compose.service=janitor"
+log_has "docker ps -aq --filter label=com.docker.compose.project=rogo-core-prod-2 --filter label=com.docker.compose.service=janitor"
 log_lacks "127.0.0.1:8080"
-grep -qx "ROGO_INSTANCE_ID=i-20261025-prod2" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/env" || fail ".deploy/env lacks the instance id"
-grep -qx "ROGO_INSTANCE_NAME=prod-2" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/env" || fail ".deploy/env lacks the instance name (the folder's)"
-grep -qx "ROGO_ADMIN_DIR=$T/shyfox/rogo/_prod-2/admin" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/env.rogo" || fail "env.rogo lacks prod-2's admin folder"
-[ -d "$T/shyfox/rogo/_prod-2/admin" ] || fail "_prod-2/admin was not created"
-grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/current" || fail "prod-2 did not record the deploy"
+grep -qx "ROGO_INSTANCE_ID=i-20261025-prod2" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/env" || fail ".deploy/env lacks the instance id"
+grep -qx "ROGO_INSTANCE_NAME=prod-2" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/env" || fail ".deploy/env lacks the instance name (the folder's)"
+grep -qx "ROGO_ADMIN_DIR=$T/shyfox/rogo-core/_prod-2/admin" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/env.rogo" || fail "env.rogo lacks prod-2's admin folder"
+[ -d "$T/shyfox/rogo-core/_prod-2/admin" ] || fail "_prod-2/admin was not created"
+grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current" || fail "prod-2 did not record the deploy"
 prod_untouched
 end
 
 instance_env 8080
-PREV_FROM="$PRE_PLAN"
-begin_release prod-2 "named instance on its own machine: rollback to a pre-instances SHA runs its old recipe in prod-2's project"
-# <prev> carries the recipe and compose files of $PRE_PLAN: fixed ports, and
-# ROGO_PROJECT from the deployer's shell only — which the deployer now exports
-# from the folder's .env. On its own machine those fixed ports are free.
-printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/current"
-printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/previous"
-[ "$(git -C "$T/shyfox/rogo/_repos/rogo-mvp-prod-2" show "$PREV:_rogo/deploy.sh" | grep -c 'ROGO_ADMIN_URL')" -gt 0 ] || fail "<prev> is not the pre-plan recipe"
+PREV_FROM=fixed-port
+begin_release prod-2 "named instance on its own machine: rollback to a fixed-port SHA runs its old recipe in prod-2's project"
+printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current"
+printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/previous"
+[ "$(git -C "$T/shyfox/rogo-core/_repos/rogo-core-prod-2" show "$PREV:docker-compose.prod.yml" | grep -c '127.0.0.1:8080:8080')" -gt 0 ] || fail "previous proxy port is not fixed"
 run_rollback --no-check
 expect_rc 0
 expect_out "rogo: verify PASS"
-expect_out "rogo: WARNING no ROGO_ADMIN_URL in"   # the pre-plan recipe ran
-expect_only_project rogo-prod-2
+expect_only_project rogo-core-prod-2
 log_has "curl -fsS http://127.0.0.1:8080/livez"
-grep -qx "SHA_CURRENT=$PREV" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/current" || fail "the rollback was not recorded"
+grep -qx "SHA_CURRENT=$PREV" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current" || fail "the rollback was not recorded"
 end
 
 instance_env 18080 10000
-begin_release prod-2 "named instance sharing prod's machine: rollback to a pre-instances SHA fails at bind, loudly, never inside prod's project"
+begin_release prod-2 "named instance sharing prod's machine: rollback to a fixed-port SHA fails at bind, loudly, never inside prod's project"
 prod_beside
-printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/current"
-printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/previous"
+printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current"
+printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/previous"
 run_rollback --no-check
 expect_rc 1
-expect_out "port is already allocated (stub, project rogo-prod-2)"
+expect_out "port is already allocated (stub, project rogo-core-prod-2)"
 expect_not_out "── PASS"
-expect_only_project rogo-prod-2
-grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo/_repos/rogo-mvp-prod-2/.deploy/current" || fail "a failed rollback moved prod-2's record"
+expect_only_project rogo-core-prod-2
+grep -qx "SHA_CURRENT=$SHA" "$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current" || fail "a failed rollback moved prod-2's record"
 prod_untouched
 end
 PREV_FROM=""
@@ -1586,7 +1578,7 @@ end
 
 INSTANCE_ENV="PUBLIC_HOST=https://box.test.invalid:7443
 ROGO_ENV=develop
-SHARED_COMPOSE_PROJECT=rogo-local
+SHARED_COMPOSE_PROJECT=rogo-core-local
 DEVELOP_ORIGIN=https://box.test.invalid:7443
 DEV_GRAFANA_URL=https://box.test.invalid:13505
 ROGO_CR_SEEDS=/seeds"

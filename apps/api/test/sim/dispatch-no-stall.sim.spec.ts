@@ -61,6 +61,7 @@ import {
   type Rig,
   type RigCr,
 } from '../_helpers/dispatch.js';
+import { attachImpactWorker } from '../_helpers/impact-worker.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
 
 const SEEDS = 100;
@@ -268,7 +269,10 @@ class World {
       : [this.rand.pick(AREAS)];
     const { after, preStarted, appearsAt } = this.placeOf();
     const rig = this.rig.cr(n, {
-      status: preStarted ? 'design' : 'draft',
+      status: preStarted ? 'design_review' : 'draft',
+      ...(preStarted && {
+        stop: { after: 'detailed_design', stoppedAt: null, releasedAt: START.toISOString() },
+      }),
       declared: [...new Set(declared)],
       predecessors: after === null ? [] : [after.rig.id],
       readiness:
@@ -699,39 +703,54 @@ async function runSeed(seed: number, options: SeedOptions): Promise<SeedResult> 
   const world = new World(seed, rand, rig, control, model, options.escalates);
   holder.world = world;
   world.populate();
+  const started = world.crs.filter((c) => c.started);
+  const [first, root] = started;
+  if (first !== undefined && root !== undefined) {
+    await rig.store.recordDispatcherPause({
+      changeRequestId: root.rig.id,
+      customerId: CUSTOMER,
+      waitsFor: [first.rig.id],
+    });
+  }
   const invariant = new Invariant(world);
   const resumes = () => control.sent.filter((s) => s.signal === 'resume').length;
-  for (let pass = 0; pass < PASSES; pass += 1) {
-    world.pass = pass;
-    vi.setSystemTime(world.now());
-    world.sync();
-    world.newPass();
-    const before = {
-      resumes: resumes(),
-      redos: control.redos.length,
-      releases: control.releases.length,
-      starts: rig.gateway.started.length,
-      unblock: world.unblockActs,
-      actions: rig.store.actions.length,
-    };
-    await rig.service.evaluate(CUSTOMER);
-    world.applyActs(before.starts, before.redos);
-    world.sync();
-    const actions = rig.store.actions.slice(before.actions);
-    invariant.check(pass, {
-      didAct:
-        resumes() > before.resumes ||
-        control.redos.length > before.redos ||
-        control.releases.length > before.releases ||
-        rig.gateway.started.length > before.starts ||
-        world.unblockActs > before.unblock,
-      attempted: actions.some(
-        (a) => a.kind !== 'pause' && (a.outcome === 'failed' || a.outcome === 'refused'),
-      ),
-      paused: actions.some((a) => a.kind === 'pause' && a.outcome === 'done'),
-    });
-    world.lastStall = world.record.stall ?? null;
-    await world.step();
+  const impact = attachImpactWorker(rig);
+  try {
+    for (let pass = 0; pass < PASSES; pass += 1) {
+      world.pass = pass;
+      vi.setSystemTime(world.now());
+      world.sync();
+      world.newPass();
+      const before = {
+        resumes: resumes(),
+        redos: control.redos.length,
+        releases: control.releases.length,
+        starts: rig.gateway.started.length,
+        unblock: world.unblockActs,
+        actions: rig.store.actions.length,
+      };
+      await rig.service.evaluate(CUSTOMER);
+      await impact.run();
+      world.applyActs(before.starts, before.redos);
+      world.sync();
+      const actions = rig.store.actions.slice(before.actions);
+      invariant.check(pass, {
+        didAct:
+          resumes() > before.resumes ||
+          control.redos.length > before.redos ||
+          control.releases.length > before.releases ||
+          rig.gateway.started.length > before.starts ||
+          world.unblockActs > before.unblock,
+        attempted: actions.some(
+          (a) => a.kind !== 'pause' && (a.outcome === 'failed' || a.outcome === 'refused'),
+        ),
+        paused: actions.some((a) => a.kind === 'pause' && a.outcome === 'done'),
+      });
+      world.lastStall = world.record.stall ?? null;
+      await world.step();
+    }
+  } finally {
+    await impact.stop();
   }
   const { violations, acted, stalls, selfWaits, latePauses, longestStill } = invariant;
   return { violations, passes: PASSES, acted, stalls, selfWaits, latePauses, longestStill };

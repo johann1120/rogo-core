@@ -262,6 +262,7 @@ it('every line of a scripted run carries its CR id, and its info lines tell the 
   // The agent's lines carry the step's ids from the executor's frame too.
   const agentLines = run.filter((line) => line['msg'] === 'scripted.agent.ran');
   expect(agentLines.map((line) => line['stepActivityType'])).toEqual([
+    'base_verification',
     'solution_architect',
     'release_planner',
   ]);

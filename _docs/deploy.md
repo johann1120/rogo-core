@@ -396,8 +396,8 @@ A failed check or failed cleanup stops the design run and fails the build's post
 
 Use `rogo-admin post-deploy show <sha>` for the run ID. The design report at
 `GET /api/dev/bench/runs/<run-id>/report` includes the sample result in `json.smoke`.
-A successful smoke allows the remaining design checks to run. Those checks still need the
-seed judge credentials. Manual design comparisons and local runs skip the sample CR.
+A successful smoke allows the remaining design checks to run. Each scenario needs a registered repository and
+seed judge credentials. A missing repository fails the design check before a scenario CR starts. Manual design comparisons and local runs skip the sample CR.
 
 ### Suite lifecycle
 

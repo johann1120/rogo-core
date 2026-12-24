@@ -1408,7 +1408,9 @@ const repo = repos.find(
   (r) => r.name === ref.repo || (r.clonePath ?? '').split('/').at(-1) === ref.repo,
 );
 if (!repo) {
-  console.error(`repository "${ref.repo}" not registered — run /manual-test-ready`);
+  const reason = `repository "${ref.repo}" not registered`;
+  if (benchRun === undefined) console.error(`${reason} — run /manual-test-ready`);
+  else console.log(JSON.stringify({ verdict: 'FAIL', cause: 'configuration', reason, benchRun }));
   process.exit(1);
 }
 

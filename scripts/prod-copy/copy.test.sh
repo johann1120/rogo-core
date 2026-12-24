@@ -6,7 +6,7 @@
 #   scripts/prod-copy/copy.test.sh
 #
 # Cases:
-#   1. the guard refuses every project but rogo-copy and every folder but the copy's `_copy/`;
+#   1. the guard refuses every project but rogo-core-copy and every folder but the copy's `_copy/`;
 #   2. source resolution: `prod` restores the drive's newest backup with no pg_dump, `--fresh`
 #      pg_dumps over ssh, `prod-mac04` reads ROGO_PROJECT with one grep and always pg_dumps, an
 #      unknown instance refuses;
@@ -42,24 +42,24 @@ REAL_DOCKER=$(command -v docker || true)
 
 repo="$T/repo"; box="$T/box"; storage="$T/storage"; bin="$T/bin"
 mkdir -p "$repo/scripts/prod-copy" "$bin" \
-  "$box/shyfox/rogo/_prod" "$box/shyfox/rogo/_prod-mac04" "$box/shyfox/rogo/_prod-nobox" \
-  "$box/shyfox/rogo/_repos/rogo-mvp" "$box/shyfox/rogo-mvp-test/_repos/rogo-mvp-test" \
-  "$storage/rogo/shyfox/rogo/_prod/backups" "$storage/rogo/shyfox/rogo/_prod-mac04/backups"
+  "$box/shyfox/rogo-core/_prod" "$box/shyfox/rogo-core/_prod-mac04" "$box/shyfox/rogo-core/_prod-nobox" \
+  "$box/shyfox/rogo-core/_repos/rogo-mvp" "$box/shyfox/rogo-mvp-test/_repos/rogo-mvp-test" \
+  "$storage/rogo/shyfox/rogo-core/_prod/backups" "$storage/rogo/shyfox/rogo-core/_prod-mac04/backups"
 cp "$here"/{lib.sh,copy.sh,down.sh,baseline.sh,rewrite.sql,after-boot.sql,scan.sql,transcripts.mjs} "$repo/scripts/prod-copy/"
 slug_ts=apps/api/src/agent-execution/infrastructure/agents/harnesses/claude-code/claude-project-slug.ts
 mkdir -p "$repo/$(dirname "$slug_ts")" && cp "$src/$slug_ts" "$repo/$slug_ts"
 cp "$src/docker-compose.yml" "$src/docker-compose.copy.yml" "$repo/"
-echo mac03 > "$box/shyfox/rogo/_prod/box"
-echo mac04 > "$box/shyfox/rogo/_prod-mac04/box"
-COPY_DIR="$box/shyfox/rogo/_copy"
-B="$storage/rogo/shyfox/rogo/_prod/backups"
+echo mac03 > "$box/shyfox/rogo-core/_prod/box"
+echo mac04 > "$box/shyfox/rogo-core/_prod-mac04/box"
+COPY_DIR="$box/shyfox/rogo-core/_copy"
+B="$storage/rogo/shyfox/rogo-core/_prod/backups"
 echo 'DUMP rogo-20261103T090000' > "$B/rogo-20261103T090000.dump"
 echo 'DUMP rogo-20261103T100000' > "$B/rogo-20261103T100000.dump"
 echo 'DUMP pre-deploy-abc' > "$B/pre-deploy-abc.dump"
 touch -t 202611030900 "$B/rogo-20261103T090000.dump"
 touch -t 202611031000 "$B/rogo-20261103T100000.dump"
 touch -t 202611031100 "$B/pre-deploy-abc.dump"
-echo 'DUMP mac04-empty' > "$storage/rogo/shyfox/rogo/_prod-mac04/backups/rogo-20261103T100000.dump"
+echo 'DUMP mac04-empty' > "$storage/rogo/shyfox/rogo-core/_prod-mac04/backups/rogo-20261103T100000.dump"
 
 # The developer's .env: every key copy.sh strips and every key the overlay sets, holding a value
 # that must never reach the copy.
@@ -129,9 +129,9 @@ cat > "$bin/ssh" <<'STUB'
 [ "${1:-}" = -n ] || cat >/dev/null
 remote="${*: -1}"
 case "$remote" in
-  *"grep '^ROGO_PROJECT='"*) echo "ROGO_PROJECT=${FAKE_PROJECT:-rogo-prod-mac04}" ;;
+  *"grep '^ROGO_PROJECT='"*) echo "ROGO_PROJECT=${FAKE_PROJECT:-rogo-core-prod-mac04}" ;;
   *'.State.Running'*) echo true ;;
-  *'docker inspect'*'.Config.Env'*) printf 'NODE_ENV=production\nSOURCE_ROOT=/Users/x/_source\nDATA_DIR=/Users/x/_source/shyfox/rogo/_prod/data\n' ;;
+  *'docker inspect'*'.Config.Env'*) printf 'NODE_ENV=production\nSOURCE_ROOT=/Users/x/_source\nDATA_DIR=/Users/x/_source/shyfox/rogo-core/_prod/data\n' ;;
   *pg_dump*) echo 'DUMP fresh' ;;
   *pg_stat_database*) echo 42 ;;
   *"ls '"*backups"'") echo rogo-20261103T100000.dump ;;
@@ -147,7 +147,7 @@ case "${*: -2:1}" in
   # One prod session, as Claude Code writes it: the project folder is the slug of its cwd.
   */harness/claude_code/projects/)
     p="$dst/-Users-x--source-shyfox-rogo-demo--repos-rogo-demo-worktrees-cr-2"; mkdir -p "$p/s1/subagents"
-    printf '%s\n' '{"type":"summary"}' '{"cwd":"/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2","note":"/Users/x/_source/shyfox/rogo/_prod/data/sessions/ar1"}' > "$p/s1.jsonl"
+    printf '%s\n' '{"type":"summary"}' '{"cwd":"/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2","note":"/Users/x/_source/shyfox/rogo-core/_prod/data/sessions/ar1"}' > "$p/s1.jsonl"
     echo '{"cwd":"/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2"}' > "$p/s1/subagents/a.jsonl" ;;
 esac
 exit 0
@@ -163,7 +163,7 @@ run() {
   : > "$T/calls.log"
   out=$(env -u ROGO_COPY_HOST PATH="$bin:$PATH" CALL_LOG="$T/calls.log" \
     ROGO_COPY_BOX_SOURCE_ROOT="$box" ROGO_COPY_STORAGE_ROOT="$storage" ROGO_COPY_HOST=copy.test.ts.net \
-    FAKE_CLONES="${FAKE_CLONES:-shyfox/rogo/_repos/rogo-mvp shyfox/rogo-admin/_repos/rogo-admin}" \
+    FAKE_CLONES="${FAKE_CLONES:-shyfox/rogo-core/_repos/rogo-mvp shyfox/rogo-admin/_repos/rogo-admin}" \
     DOCKER_HOST=unix:///nonexistent/docker.sock \
     "$repo/scripts/prod-copy/$script" "$@" </dev/null 2>&1)
   rc=$?
@@ -182,14 +182,14 @@ guard() {
     . "$repo/scripts/prod-copy/lib.sh"
     "$@" ) >"$T/guard.out" 2>&1
 }
-for p in rogo rogo-local rogo-develop rogo-e2e-1 rogo-prod-mac04 random ''; do
+for p in rogo rogo-local rogo-develop rogo-e2e-1 rogo-core-prod-mac04 random ''; do
   guard copy_guard_project "$p"; g=$?
   detail="rc=$g $(cat "$T/guard.out")"
   check "the guard refuses project '$p'" eval '[ "$g" -ne 0 ] && grep -q REFUSED "$T/guard.out"'
 done
-guard copy_guard_project rogo-copy; g=$?
-check 'the guard accepts project rogo-copy' [ "$g" -eq 0 ]
-for d in "$box/shyfox/rogo/_prod" "$box/shyfox/rogo" "$T/elsewhere/_copy" "$COPY_DIR/data" "$box/shyfox/rogo/_copy2" /; do
+guard copy_guard_project rogo-core-copy; g=$?
+check 'the guard accepts project rogo-core-copy' [ "$g" -eq 0 ]
+for d in "$box/shyfox/rogo-core/_prod" "$box/shyfox/rogo-core" "$T/elsewhere/_copy" "$COPY_DIR/data" "$box/shyfox/rogo-core/_copy2" /; do
   guard copy_guard_dir "$d"; g=$?
   detail="rc=$g $(cat "$T/guard.out")"
   check "the guard refuses folder '${d#"$T"/}'" eval '[ "$g" -ne 0 ] && grep -q REFUSED "$T/guard.out"'
@@ -229,7 +229,7 @@ mkdir -p "$COPY_DIR/data/harness/claude_code/projects/-own" && touch "$COPY_DIR/
 run copy.sh from prod
 restored=$(printf '%s\n' "$calls" | grep $'\037''pg_restore'$'\037' | awk -F'\037' '{print $NF}')
 detail="rc=$rc restored=$restored"$'\n'"$out"$'\n'"$(remotes)"
-check 'prod: box mac03, project rogo' eval '[ "$rc" -eq 0 ] && has "$out" "source: prod on mac03, project rogo"'
+check 'prod: box mac03, project rogo-core-prod' eval '[ "$rc" -eq 0 ] && has "$out" "source: prod on mac03, project rogo-core-prod"'
 detail="restored=$restored"$'\n'"$(remotes)"
 check 'prod: the newest rogo-*.dump on the drive is restored, with no pg_dump over ssh' \
   eval '[ "$restored" = "STDIN=DUMP rogo-20261103T100000" ] && ! remotes | grep -q pg_dump'
@@ -237,7 +237,7 @@ detail="$(printf '%s\n' "$calls" | awk -F'\037' '$1 == "ssh" {print $2, $3, $4}'
 check 'prod: every ssh goes to mac03, non-interactively, never reading stdin' \
   eval '[ "$(printf "%s\n" "$calls" | awk -F"\037" "\$1 == \"ssh\" {print \$2 \$3 \$4 \$5}" | sort -u)" = "-n-oBatchMode=yesmac03" ]'
 check 'prod: the dump is restored into the copy'"'"'s project only' \
-  eval '! printf "%s\n" "$calls" | grep "^docker" | grep -v -q -- "-p"$'"'"'\037'"'"'"rogo-copy"'
+  eval '! printf "%s\n" "$calls" | grep "^docker" | grep -v -q -- "-p"$'"'"'\037'"'"'"rogo-core-copy"'
 check 'prod: rewrite.sql runs once, before api starts' \
   eval '[ "$(printf "%s\n" "$calls" | grep -c STDIN=rewrite)" = 1 ]'
 check 'from prod: api starts only after every remote and repo_url moved to the mirror (3.3)' up_after_mirror
@@ -258,8 +258,8 @@ check 'from prod: no source path is left inside the transcript; the copy'"'"'s o
 
 run copy.sh from prod --fresh
 detail="rc=$rc"$'\n'"$(remotes)"
-check 'prod --fresh: pg_dump -U rogo -Fc of rogo-postgres-1 over ssh to mac03' \
-  eval '[ "$rc" -eq 0 ] && printf "%s\n" "$calls" | grep "^ssh" | grep "mac03" | grep -qF "docker exec rogo-postgres-1 pg_dump -U rogo -Fc -d rogo"'
+check 'prod --fresh: pg_dump -U rogo -Fc of rogo-core-prod-postgres-1 over ssh to mac03' \
+  eval '[ "$rc" -eq 0 ] && printf "%s\n" "$calls" | grep "^ssh" | grep "mac03" | grep -qF "docker exec rogo-core-prod-postgres-1 pg_dump -U rogo -Fc -d rogo"'
 restored=$(printf '%s\n' "$calls" | grep $'\037''pg_restore'$'\037' | awk -F'\037' '{print $NF}')
 detail="restored=$restored"
 check 'prod --fresh: the streamed dump is what is restored' \
@@ -269,11 +269,11 @@ run copy.sh from prod-mac04
 greps=$(remotes | grep -c "ROGO_PROJECT" || true)
 detail="rc=$rc greps=$greps"$'\n'"$out"$'\n'"$(remotes)"
 check 'prod-mac04: ROGO_PROJECT read on mac04 with exactly one grep of its .env' \
-  eval '[ "$rc" -eq 0 ] && [ "$greps" = 1 ] && remotes | grep -qxF "grep '"'"'^ROGO_PROJECT='"'"' '"'"'$box/shyfox/rogo/_prod-mac04/.env'"'"'" && has "$out" "source: prod-mac04 on mac04, project rogo-prod-mac04"'
+  eval '[ "$rc" -eq 0 ] && [ "$greps" = 1 ] && remotes | grep -qxF "grep '"'"'^ROGO_PROJECT='"'"' '"'"'$box/shyfox/rogo-core/_prod-mac04/.env'"'"'" && has "$out" "source: prod-mac04 on mac04, project rogo-core-prod-mac04"'
 restored=$(printf '%s\n' "$calls" | grep $'\037''pg_restore'$'\037' | awk -F'\037' '{print $NF}')
 detail="restored=$restored"$'\n'"$(remotes)"
-check 'prod-mac04: always pg_dump (rogo-prod-mac04-postgres-1), never the drive'"'"'s backup' \
-  eval '[ "$restored" = "STDIN=DUMP fresh" ] && printf "%s\n" "$calls" | grep "^ssh" | grep mac04 | grep -qF "docker exec rogo-prod-mac04-postgres-1 pg_dump -U rogo -Fc -d rogo"'
+check 'prod-mac04: always pg_dump (rogo-core-prod-mac04-postgres-1), never the drive'"'"'s backup' \
+  eval '[ "$restored" = "STDIN=DUMP fresh" ] && printf "%s\n" "$calls" | grep "^ssh" | grep mac04 | grep -qF "docker exec rogo-core-prod-mac04-postgres-1 pg_dump -U rogo -Fc -d rogo"'
 check 'from prod-mac04: api starts only after 3.3' up_after_mirror
 check 'from prod-mac04: after-boot.sql runs after the up' after_boot_follows_up
 
@@ -282,7 +282,7 @@ detail="rc=$rc"$'\n'"$out"
 check 'prod-mac04 naming ROGO_PROJECT=rogo refuses before any docker call' \
   eval '[ "$rc" -ne 0 ] && has "$out" REFUSED && ! printf "%s\n" "$calls" | grep -q "^docker"'
 
-for inst in staging prod-nobox local rogo-copy; do
+for inst in staging prod-nobox local rogo-core-copy; do
   run copy.sh from "$inst"
   detail="rc=$rc"$'\n'"$out"$'\n'"$(tr '\037' ' ' <<<"$calls")"
   check "unknown instance '$inst' refuses before any ssh or docker call" \
@@ -319,7 +319,7 @@ check '4.3: the placeholders are made after after-boot.sql, in the copy'"'"'s pr
   eval 'ab=$(printf "%s\n" "$calls" | grep -n STDIN=after-boot | tail -1 | cut -d: -f1);
         pl=$(printf "%s\n" "$calls" | grep -n "workflow start" | head -1 | cut -d: -f1);
         [ -n "$ab" ] && [ -n "$pl" ] && [ "$pl" -gt "$ab" ] &&
-        ! printf "%s\n" "$calls" | grep "workflow start" | grep -v -q -- "-p"$'"'"'\037'"'"'"rogo-copy"'
+        ! printf "%s\n" "$calls" | grep "workflow start" | grep -v -q -- "-p"$'"'"'\037'"'"'"rogo-core-copy"'
 
 # ── 4.2: a route and an assignment last one run, for the one step named ─────────────────────
 
@@ -356,7 +356,7 @@ check 'from --empty: no ssh, after-boot.sql runs after the up' \
 
 run baseline.sh record
 detail="rc=$rc"$'\n'"$out"
-check 'baseline.sh record reads both sources' eval '[ "$rc" -eq 0 ] && [ -f "$box/shyfox/rogo/copy-baseline.json" ]'
+check 'baseline.sh record reads both sources' eval '[ "$rc" -eq 0 ] && [ -f "$box/shyfox/rogo-core/copy-baseline.json" ]'
 run baseline.sh compare
 detail="rc=$rc"$'\n'"$out"
 check 'baseline.sh compare is clean against an unchanged (stubbed) box' eval '[ "$rc" -eq 0 ] && has "$out" "baseline clean"'
@@ -404,8 +404,8 @@ check 'no git, docker or tailscale call names a source box' \
 # copy:down — the copy's project down with its volumes, its folder gone, the baseline kept.
 run down.sh
 detail="rc=$rc"$'\n'"$out"$'\n'"$(tr '\037' ' ' <<<"$calls")"
-check 'down.sh: rogo-copy down -v (profile drive), _copy/ gone, copy-baseline.json kept' \
-  eval '[ "$rc" -eq 0 ] && printf "%s\n" "$calls" | grep "^docker" | tr "\037" " " | grep -q -- "-p rogo-copy .*--profile drive down -v" && [ ! -e "$COPY_DIR" ] && [ -f "$box/shyfox/rogo/copy-baseline.json" ] && ! printf "%s\n" "$calls" | grep -q "^ssh"'
+check 'down.sh: rogo-core-copy down -v (profile drive), _copy/ gone, copy-baseline.json kept' \
+  eval '[ "$rc" -eq 0 ] && printf "%s\n" "$calls" | grep "^docker" | tr "\037" " " | grep -q -- "-p rogo-core-copy .*--profile drive down -v" && [ ! -e "$COPY_DIR" ] && [ -f "$box/shyfox/rogo-core/copy-baseline.json" ] && ! printf "%s\n" "$calls" | grep -q "^ssh"'
 
 # ── 4. the copy's real `docker compose config` ──────────────────────────────
 
@@ -415,7 +415,7 @@ else
   config() {
     local profile=()
     [ "${1:-}" = drive ] && profile=(--profile drive)
-    ( cd "$repo" && env DOCKER_HOST=unix:///nonexistent/docker.sock "$REAL_DOCKER" compose -p rogo-copy \
+    ( cd "$repo" && env DOCKER_HOST=unix:///nonexistent/docker.sock "$REAL_DOCKER" compose -p rogo-core-copy \
         --env-file "$COPY_DIR/copy.env" -f docker-compose.yml -f docker-compose.copy.yml \
         ${profile[@]+"${profile[@]}"} config --format json 2>"$T/config.err" )
   }
@@ -433,7 +433,7 @@ else
       ROGO_DATA_DIR ROGO_GIT_DATA ROGO_SOURCE_ROOT ROGO_SOURCE_VOLUME ROGO_ADMIN_DIR ROGO_API_URL ROGO_SSH_HOST
       ROGO_SSH_USER ROGO_PREVIEW_URL_HOST APP_BASE_URL WEB_ORIGIN AUTH_BYPASS DISPATCH_SWEEP_MS BOT_HOOK_DISPATCH_MS
       CR_REAPER_INTERVAL_MS DISPATCH_JUDGE_MAX_PER_DAY BASE_CONFLICT_PROPOSE_MS FUNCTIONAL_AREA_REFRESH_INTERVAL_MS
-      GITHUB_WEBHOOK_SECRET'
+      ROGO_GRANTS ROGO_ALL_ACCESS_SUBJECTS GITHUB_WEBHOOK_SECRET'
     inert=$(for k in $required_inert $strip_keys $(sed -n '/^x-copy-env:/,/^services:/p' "$src/docker-compose.copy.yml" |
       sed -n 's/^  \([A-Z][A-Z0-9_]*\): "\(\${COPY_ROUTE_[A-Z_]*:-}\)\{0,1\}"$/\1/p'); do
       case " $(echo $own) " in *" $k "*) continue ;; esac
@@ -457,6 +457,7 @@ else
     done
     for svc in api worker; do
       env_json=$(jq -c --arg s "$svc" '.services[$s].environment // {}' <<<"$cfg")
+      check "$svc: copy access stays local" jq -e '.ROGO_GRANTS == "everyone" and .ROGO_ALL_ACCESS_SUBJECTS == "dev-bypass-user"' <<<"$env_json"
       sw=$(jq -r '[.DISPATCH_SWEEP_MS, .BOT_HOOK_DISPATCH_MS, .CR_REAPER_INTERVAL_MS, .DISPATCH_JUDGE_MAX_PER_DAY,
         .BASE_CONFLICT_PROPOSE_MS, .FUNCTIONAL_AREA_REFRESH_INTERVAL_MS] | map(. // "unset") | join(",")' <<<"$env_json")
       detail="$sw"
@@ -472,7 +473,7 @@ else
     check 'worker is only in profile drive' \
       eval '[ "$(jq -c ".services.worker.profiles" <<<"$cfg")" = "[\"drive\"]" ] && [ "$(jq -r ".services.worker // \"absent\"" <<<"$cfg_default")" = absent ]'
     detail="$(jq -r '.name' <<<"$cfg")"
-    check 'the project is rogo-copy' [ "$(jq -r '.name' <<<"$cfg")" = rogo-copy ]
+    check 'the project is rogo-core-copy' [ "$(jq -r '.name' <<<"$cfg")" = rogo-core-copy ]
 
     run copy.sh from --empty --route splash=http://x
     cfg=$(config drive)
@@ -531,7 +532,7 @@ create table organization.products (id text primary key, customer_id text refere
 create table organization.repositories (id text primary key, product_id text references organization.products on delete cascade,
   name text, clone_path text, repo_url text);
 
-insert into public._prisma_migrations values ('m1', 'ran in /Users/x/_source/shyfox/rogo/_repos/rogo-mvp');
+insert into public._prisma_migrations values ('m1', 'ran in /Users/x/_source/shyfox/rogo-core/_repos/rogo-mvp');
 insert into models.providers values ('splash', 'http://splash.mac01:8080/v1'), ('ollama', null);
 insert into models.subscription_leases values ('l1');
 insert into change_requests.cr_outbox values ('o1', null), ('o2', '2026-11-01T00:00:00Z');
@@ -542,7 +543,7 @@ insert into agent_execution.activity_agents values
 insert into agent_execution.activity_agent_panel_members values ('pm1', 'aa-model', '00000000-0000-4000-8000-000000000032');
 insert into agent_execution.hosted_sessions values
   ('hs1', 'live', '/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2',
-   '{"cwd": "/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2", "home": "/Users/x/_source/shyfox/rogo/_prod/data/harness/dsh"}'),
+   '{"cwd": "/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2", "home": "/Users/x/_source/shyfox/rogo-core/_prod/data/harness/dsh"}'),
   ('hs2', 'ended', '/Users/x/_sourcefoo/other', null);
 insert into agent_execution.session_leases values ('sl1');
 insert into platform.setting_overrides values
@@ -551,27 +552,27 @@ insert into platform.setting_overrides values
   ('so3', 'global', null, 'ui.theme', '"dark"'),
   ('so-rig', 'repository', 'repo-rig', 'ui.theme', '"light"'),
   ('so-tickets', 'global', null, 'product-tickets.enabled', 'true');
-insert into platform.agent_signal_outbox values ('ob1', null, '{"path": "/Users/x/_source/shyfox/rogo/_prod/data/signals/1.json"}');
+insert into platform.agent_signal_outbox values ('ob1', null, '{"path": "/Users/x/_source/shyfox/rogo-core/_prod/data/signals/1.json"}');
 insert into run_insights.subscriptions values ('sub1', true, 'http://127.0.0.1:7777/hook');
 insert into run_insights.deliveries values ('d1', null, null), ('d2', now() - interval '1 day', null);
 insert into run_insights.sealed_outbox values ('so1', null);
 insert into run_insights.run_records values
   ('rr1', '/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2',
-   '{"transcript": "/Users/x/_source/shyfox/rogo/_prod/data/transcripts/cr-2.jsonl", "n": [ "/Users/x/_source/a", "/Users/x/_source/b" ]}');
+   '{"transcript": "/Users/x/_source/shyfox/rogo-core/_prod/data/transcripts/cr-2.jsonl", "n": [ "/Users/x/_source/a", "/Users/x/_source/b" ]}');
 insert into change_requests.change_requests values
   ('cr2', '/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2'),
   ('cr3', null);
 insert into change_requests.activity_records values
-  ('ar1', 'in_progress', '/Users/x/_source/shyfox/rogo/_prod/data/sessions/ar1', '{"worktree": "/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2"}'),
+  ('ar1', 'in_progress', '/Users/x/_source/shyfox/rogo-core/_prod/data/sessions/ar1', '{"worktree": "/Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2"}'),
   ('ar2', 'completed', null, null);
 insert into change_requests.cr values
-  ('cr2', '{"comments": [{"id": "c1", "commentText": "see /Users/x/_source/shyfox/rogo/_prod/data/transcripts/cr-2.jsonl"}], "redos": [], "runs": [{"id": "run1", "endedAt": null, "endReason": null}, {"id": "run2", "endedAt": "2026-11-01T00:00:00.000Z", "endReason": "finished"}], "currentRunId": "run1", "interventions": [{"stepKey": "design--solution_architect/cycle-1", "request": {"stepInId": "si1", "by": "ann", "at": "2026-11-01T00:00:00.000Z"}, "notes": []}]}'),
+  ('cr2', '{"comments": [{"id": "c1", "commentText": "see /Users/x/_source/shyfox/rogo-core/_prod/data/transcripts/cr-2.jsonl"}], "redos": [], "runs": [{"id": "run1", "endedAt": null, "endReason": null}, {"id": "run2", "endedAt": "2026-11-01T00:00:00.000Z", "endReason": "finished"}], "currentRunId": "run1", "interventions": [{"stepKey": "design--solution_architect/cycle-1", "request": {"stepInId": "si1", "by": "ann", "at": "2026-11-01T00:00:00.000Z"}, "notes": []}]}'),
   ('cr3', '{}');
 insert into change_requests.cr_leases values ('pl1');
 insert into change_requests.cr_transcripts values
-  ('ct1', '/Users/x/_source/shyfox/rogo/_prod/data/harness/codex/sessions/2026/11/01/rollout-1.jsonl', 'rollout-1.jsonl');
+  ('ct1', '/Users/x/_source/shyfox/rogo-core/_prod/data/harness/codex/sessions/2026/11/01/rollout-1.jsonl', 'rollout-1.jsonl');
 insert into change_requests.events values
-  ('e1', 'moved /Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo.git and /Users/x/_source/shyfox/rogo/_prod/data/x to /Users/x/_source/shyfox/rogo/_prod/data/y');
+  ('e1', 'moved /Users/x/_source/shyfox/rogo-demo/_repos/rogo-demo.git and /Users/x/_source/shyfox/rogo-core/_prod/data/x to /Users/x/_source/shyfox/rogo-core/_prod/data/y');
 insert into shared.sweep_leases values ('sw1');
 insert into product.ticket_board_connections values ('tb1', true, 'v1:sealed'), ('tb2', false, null);
 insert into organization.customers values ('cust-shyfox', '00000000-0000-4000-8000-000000000101', 'shyfox');
@@ -588,8 +589,8 @@ import { readFileSync } from 'node:fs';
 const [pglitePath, dir, fixture] = process.argv.slice(2);
 const { PGlite } = createRequire(import.meta.url)(pglitePath);
 const db = new PGlite();
-const SRC_ROOT = '/Users/x/_source', SRC_DATA = '/Users/x/_source/shyfox/rogo/_prod/data';
-const COPY = '/Users/x/_source/shyfox/rogo/_copy';
+const SRC_ROOT = '/Users/x/_source', SRC_DATA = '/Users/x/_source/shyfox/rogo-core/_prod/data';
+const COPY = '/Users/x/_source/shyfox/rogo-core/_copy';
 const vars = { src_root: SRC_ROOT, src_data: SRC_DATA, copy_root: `${COPY}/source`, copy_data: `${COPY}/data`, copy_dir: COPY };
 const lit = (v) => `'${String(v).replaceAll("'", "''")}'`;
 function psqlNative(file) {
@@ -644,7 +645,7 @@ ok('the trigger is on again after the rewrite (replica was local to its transact
 const S = `${COPY}/source`, D = `${COPY}/data`;
 ok('a worktree path lands on <copy>/source/...', await val(`select worktree_path from change_requests.change_requests where id = 'cr2'`) ===
   `${S}/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2`);
-ok('a DATA_DIR path lands on <copy>/data/..., not <copy>/source/shyfox/rogo/_prod/data',
+ok('a DATA_DIR path lands on <copy>/data/..., not <copy>/source/shyfox/rogo-core/_prod/data',
   await val(`select session_path from change_requests.activity_records where id = 'ar1'`) === `${D}/sessions/ar1`);
 const hs = (await one(`select cwd, start_options from agent_execution.hosted_sessions where id = 'hs1'`))[0];
 ok('jsonb paths are rewritten, each once', hs.cwd === `${S}/shyfox/rogo-demo/_repos/rogo-demo-worktrees/cr-2` &&
@@ -663,7 +664,7 @@ ok("the CR store document's records are rewritten as their tables were (one-cr-s
 ok("a copied transcript's reported path lands on <copy>/data/... (cr_transcripts, one-cr-store 7.3); its bytes are the source's",
   await val(`select source_path from change_requests.cr_transcripts where id = 'ct1'`) ===
   `${D}/harness/codex/sessions/2026/11/01/rollout-1.jsonl`);
-ok('_prisma_migrations is left alone', (await val(`select logs from public._prisma_migrations`)).startsWith('ran in /Users/x/_source/shyfox/rogo/_repos'));
+ok('_prisma_migrations is left alone', (await val(`select logs from public._prisma_migrations`)).startsWith('ran in /Users/x/_source/shyfox/rogo-core/_repos'));
 ok('a relative clone_path is left alone', await val(`select clone_path from organization.repositories where id = 'repo-demo'`) === 'shyfox/rogo-demo/_repos/rogo-demo');
 ok('every provider URL is NULL', (await val(`select count(*) from models.providers where base_url is not null`)) == 0);
 const aa = Object.fromEntries((await one(`select id, agent_id from agent_execution.activity_agents`)).map((r) => [r.id, r.agent_id]));

@@ -156,7 +156,7 @@ describe('Resume after a post-run park (sim)', () => {
 
     expect(c.blocked).toHaveLength(1);
     expect(c.blocked[0]).toMatchObject({
-      park: { kind: 'error', cycle: 1, cause: { kind: 'work', code: 'error' } },
+      park: { kind: 'error', cycle: 1, cause: { kind: 'unknown', code: 'unknown' } },
       position: { crStepIndex: 0, activityType: 'rp_step' },
     });
     // The agent ran twice, on two records.

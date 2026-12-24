@@ -1,66 +1,68 @@
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop rev-parse --verify -q '<sha>^{commit}'
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop worktree prune
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop worktree add -q --detach $ROOT/shyfox/rogo/_develop/builds/<sha> <sha>
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop rev-parse --verify -q '<sha>^{commit}'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop rev-parse --verify -q '<sha>^{commit}'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop rev-parse HEAD
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree prune
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree add -q --detach $ROOT/shyfox/rogo-core/_develop/builds/<sha> <sha>
 == preflight
-docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-api:<sha>
-docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-web:<sha>
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop show <sha>:.env.prod.example
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop rev-parse HEAD
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop status --porcelain
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=postgres
+docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-core-api:<sha>
+docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-core-web:<sha>
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop show <sha>:.env.prod.example
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop rev-parse HEAD
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop status --porcelain -- . ':(exclude).deploy'
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=postgres
 docker inspect -f '{{.State.Running}}' cid-postgres
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-postgres
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=redis
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=redis
 docker inspect -f '{{.State.Running}}' cid-redis
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-redis
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=temporal
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=temporal
 docker inspect -f '{{.State.Running}}' cid-temporal
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-temporal
 -- compose pin
-  COMPOSE_PROJECT_NAME=rogo-develop
-  COMPOSE_FILE=$ROOT/shyfox/rogo/_develop/builds/<sha>/docker-compose.develop.yml
-  COMPOSE_ENV_FILES=$ROOT/shyfox/rogo/_develop/.env,$ROOT/shyfox/rogo/_repos/rogo-mvp-develop/.deploy/env,$ROOT/shyfox/rogo/_repos/rogo-mvp-develop/.deploy/env.rogo
-docker compose -p rogo-local -f $ROOT/shyfox/rogo/_develop/builds/<sha>/docker-compose.yml exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo_develop -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
+  COMPOSE_PROJECT_NAME=rogo-core-develop
+  COMPOSE_FILE=$ROOT/shyfox/rogo-core/_develop/builds/<sha>/docker-compose.develop.yml
+  COMPOSE_ENV_FILES=$ROOT/shyfox/rogo-core/_develop/.env,$ROOT/shyfox/rogo-core/_repos/rogo-core-develop/.deploy/env,$ROOT/shyfox/rogo-core/_repos/rogo-core-develop/.deploy/env.rogo
+docker compose -p rogo-core-local -f $ROOT/shyfox/rogo-core/_develop/builds/<sha>/docker-compose.yml exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo_develop -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
 == build
-docker image inspect -f '{{.Id}}' rogo-api:<sha>
-docker image inspect -f '{{.Id}}' rogo-web:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 == migrate
 == up
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=postgres
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=postgres
 docker inspect -f '{{.State.Running}}' cid-postgres
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-postgres
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=redis
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=redis
 docker inspect -f '{{.State.Running}}' cid-redis
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-redis
-docker ps -aq --filter label=com.docker.compose.project=rogo-local --filter label=com.docker.compose.service=temporal
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=temporal
 docker inspect -f '{{.State.Running}}' cid-temporal
 docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' cid-temporal
 docker compose run --rm create-db
 docker compose run --rm temporal-namespace
 docker compose up -d --wait --wait-timeout 600 --no-build api-develop worker-develop web-develop
-docker ps -aq --filter label=com.docker.compose.project=rogo-develop --filter label=com.docker.compose.service=janitor
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-develop --filter label=com.docker.compose.service=janitor
 docker ps -q --filter label=com.docker.compose.project=rogo-box --filter label=com.docker.compose.service=janitor
 == verify
 docker compose ps --format '{{.Service}} {{.Name}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
-curl -fsS http://127.0.0.1:34500/livez
+curl -fsS http://127.0.0.1:19321/livez
 docker compose exec -T -u node worker-develop node -e "fetch('http://127.0.0.1:4501/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-curl -fsS -o /dev/null http://127.0.0.1:33500/
+curl -fsS -o /dev/null http://127.0.0.1:19320/
 docker compose exec -T -u node -e NODE_OPTIONS= api-develop pnpm --filter @rogo/api exec tsx scripts/check-github-webhook.ts --expect-url https://box.test.invalid:8443/develop/api/github/webhook --redeliver
-curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:34500/api/change-requests
+curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:19321/api/change-requests
 docker compose exec -T -u node -e NODE_OPTIONS= api-develop pnpm --filter @rogo/api exec tsx scripts/check-model-uses.ts
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
-docker compose -p rogo-local -f $ROOT/shyfox/rogo/_develop/builds/<sha>/docker-compose.yml exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo_develop -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop worktree remove --force $ROOT/shyfox/rogo/_develop/builds/<old>
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-develop worktree prune
+docker compose -p rogo-core-local -f $ROOT/shyfox/rogo-core/_develop/builds/<sha>/docker-compose.yml exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo_develop -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree remove --force $ROOT/shyfox/rogo-core/_develop/builds/<old>
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree prune
 == prune
-docker images --no-trunc --filter label=rogo.image=rogo --format '{{.ID}} {{.Repository}}:{{.Tag}}'
+docker images --no-trunc --filter label=rogo.image=rogo-core --format '{{.ID}} {{.Repository}}:{{.Tag}}'
 == recorded
 current: <sha>
 previous: <prev>
 builds: <prev> <sha> (of 2)
 images:
-  sha256:pulled-rogo-api rogo-api:<sha> registry.test.invalid:5000/rogo-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  sha256:pulled-rogo-web rogo-web:<sha> registry.test.invalid:5000/rogo-web@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  sha256:pulled-rogo-core-api rogo-core-api:<sha> registry.test.invalid:5000/rogo-core-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  sha256:pulled-rogo-core-web rogo-core-web:<sha> registry.test.invalid:5000/rogo-core-web@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

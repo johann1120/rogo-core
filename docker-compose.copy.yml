@@ -32,8 +32,8 @@ x-copy-env: &copy-env
   ROGO_DEFAULT_HARNESS: ""
   ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS: ""
   AUTH_BYPASS: "true"
-  ROGO_GRANTS: "${ROGO_GRANTS:-everyone}"
-  ROGO_ALL_ACCESS_SUBJECTS: "${ROGO_ALL_ACCESS_SUBJECTS:-dev-bypass-user}"
+  ROGO_GRANTS: "everyone"
+  ROGO_ALL_ACCESS_SUBJECTS: "dev-bypass-user"
   # Nothing starts by itself: no dispatch sweep, no bot hooks out (prod's hook rows name
   # listeners on this box's own dev bots), no reaper removing a copied worktree.
   DISPATCH_SWEEP_MS: "0"

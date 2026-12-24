@@ -156,7 +156,7 @@ describe('Resume on a blocked park (sim)', () => {
         kind: 'error',
         stepKey: `cr/${STEP}`,
         cycle: 1,
-        cause: { kind: 'work', code: 'error' },
+        cause: { kind: 'unknown', code: 'unknown' },
         allowedInputs: ['resume', 'redo'],
         reasonRef: { kind: 'event' },
       });

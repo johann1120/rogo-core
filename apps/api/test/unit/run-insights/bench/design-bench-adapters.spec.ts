@@ -232,6 +232,20 @@ const ENSURE = {
 };
 
 describe('CrTestSeedKeeper', () => {
+  it('reports an unregistered scenario repository before a CR exists', async () => {
+    const reason = 'repository "rogo-mvp-test" not registered';
+    const keeper = new CrTestSeedKeeper(
+      childSaying({ verdict: 'FAIL', cause: 'configuration', reason }),
+      library([[]]),
+      ignore,
+    );
+    expect(await keeper.ensure(ENSURE)).toMatchObject({
+      kind: 'failed',
+      cause: 'configuration',
+      reason: expect.stringContaining(reason),
+    });
+  });
+
   it('a fresh or soft seed is reused: no child, provenance not built by this run', async () => {
     for (const cls of ['fresh', 'soft'] as const) {
       const calls: string[][] = [];

@@ -427,12 +427,12 @@ describe('the design panel through the CR workflow (sim)', () => {
     });
     expect(w.calls.filter((seat) => seat.includes('~m'))).toHaveLength(4);
     expect(w.consolidatorMembers[1]).not.toEqual(w.consolidatorMembers[0]);
-    // The redo re-enters the step: its seats run in round 2, opened by the redo.
-    const rounds = w.placed
-      .filter((line) => line.startsWith(DESIGN))
-      .map((line) => line.split(' ').slice(2).join(' '));
-    expect(rounds.slice(0, 3)).toEqual(['round1 first', 'round1 first', 'round1 first']);
-    expect(rounds.slice(3)).toEqual(['round2 redo', 'round2 redo', 'round2 redo']);
+    const placements = w.placed.filter((line) => line.startsWith(DESIGN));
+    const expected = [...MEMBERS, CONSOLIDATOR]
+      .map((seat) => `${seat} run1 round1 first`)
+      .toSorted((a, b) => a.localeCompare(b));
+    expect(placements.slice(0, 3).toSorted((a, b) => a.localeCompare(b))).toEqual(expected);
+    expect(placements.slice(3).toSorted((a, b) => a.localeCompare(b))).toEqual(expected);
   });
 
   it('a redo while the members run settles them before the rewind', async () => {

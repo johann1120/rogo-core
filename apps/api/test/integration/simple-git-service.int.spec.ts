@@ -418,7 +418,7 @@ describe('SimpleGitService write side (real git, temp dirs)', () => {
     }).raw(['config', 'core.hooksPath', hooksDir]);
 
     const wt = await svc.createWorktree(REPO_ID, CR_ID, BRANCH, 'develop');
-    await svc.writeFile(wt.path, '_rogo/change-requests/CR-1/profile.json', '{\n  "a": 1\n}\n');
+    await svc.writeFile(wt.path, 'src/profile.json', '{\n  "a": 1\n}\n');
 
     // Control: without the override the hook really does block the commit.
     // Without this a typo in the fixture leaves the test green for ever.

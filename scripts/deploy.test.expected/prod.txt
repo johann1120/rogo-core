@@ -1,52 +1,54 @@
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod rev-parse --verify -q '<sha>^{commit}'
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod worktree prune
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod worktree add -q --detach $ROOT/shyfox/rogo/_prod/builds/<sha> <sha>
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod rev-parse --verify -q '<sha>^{commit}'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod rev-parse --verify -q '<sha>^{commit}'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod rev-parse HEAD
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree prune
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree add -q --detach $ROOT/shyfox/rogo-core/_prod/builds/<sha> <sha>
 == preflight
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod show <sha>:.env.prod.example
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod rev-parse HEAD
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod status --porcelain
-pnpm check '(cwd: $ROOT/shyfox/rogo/_repos/rogo-mvp-prod)' '(ROGO_GATE_NO_SKIP=1)' '(ROGO_LINT_NO_CACHE=1)'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <sha>:.env.prod.example
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod rev-parse HEAD
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod status --porcelain -- . ':(exclude).deploy'
+pnpm check '(cwd: $ROOT/shyfox/rogo-core/_repos/rogo-core-prod)' '(ROGO_GATE_NO_SKIP=1)' '(ROGO_LINT_NO_CACHE=1)'
 -- compose pin
-  COMPOSE_PROJECT_NAME=rogo
-  COMPOSE_FILE=$ROOT/shyfox/rogo/_prod/builds/<sha>/docker-compose.yml:$ROOT/shyfox/rogo/_prod/builds/<sha>/docker-compose.prod.yml
-  COMPOSE_ENV_FILES=$ROOT/shyfox/rogo/_prod/.env,$ROOT/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/env,$ROOT/shyfox/rogo/_repos/rogo-mvp-prod/.deploy/env.rogo
+  COMPOSE_PROJECT_NAME=rogo-core-prod
+  COMPOSE_FILE=$ROOT/shyfox/rogo-core/_prod/builds/<sha>/docker-compose.yml:$ROOT/shyfox/rogo-core/_prod/builds/<sha>/docker-compose.prod.yml
+  COMPOSE_ENV_FILES=$ROOT/shyfox/rogo-core/_prod/.env,$ROOT/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/env,$ROOT/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/env.rogo
 docker compose exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod show <prev>:apps/api/src/change-requests/infrastructure/temporal/workflows/version.ts
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod show <sha>:apps/api/src/change-requests/infrastructure/temporal/workflows/version.ts
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod diff --name-only <prev> <sha> -- ':(glob)apps/api/src/**/infrastructure/temporal/**'
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <prev>:apps/api/src/change-requests/infrastructure/temporal/workflows/version.ts
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <sha>:apps/api/src/change-requests/infrastructure/temporal/workflows/version.ts
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod diff --name-only <prev> <sha> -- ':(glob)apps/api/src/**/infrastructure/temporal/**'
 == build
-docker image inspect -f '{{.Id}}' rogo-api:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
 docker compose build api web proxy
 docker compose exec -T postgres sh -c 'pg_dump -U rogo -d rogo -Fc -f /tmp/pre-deploy-<sha>.dump'
-docker compose cp postgres:/tmp/pre-deploy-<sha>.dump $ROOT/shyfox/rogo/_prod/backups/pre-deploy-<sha>.dump
+docker compose cp postgres:/tmp/pre-deploy-<sha>.dump $ROOT/shyfox/rogo-core/_prod/backups/pre-deploy-<sha>.dump
 docker compose exec -T postgres rm -f /tmp/pre-deploy-<sha>.dump
 == migrate
 == up
 docker compose up -d temporal-bootstrap
 docker compose up -d --wait --wait-timeout 600 --no-build api worker web proxy loki alloy tempo prometheus grafana temporal-ui backup
-docker ps -aq --filter label=com.docker.compose.project=rogo --filter label=com.docker.compose.service=janitor
+docker ps -aq --filter label=com.docker.compose.project=rogo-core-prod --filter label=com.docker.compose.service=janitor
 docker ps -q --filter label=com.docker.compose.project=rogo-box --filter label=com.docker.compose.service=janitor
 == verify
 docker compose ps --format '{{.Service}} {{.Name}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
-curl -fsS http://127.0.0.1:8080/livez
+curl -fsS http://127.0.0.1:19500/livez
 docker compose exec -T -u node worker node -e "fetch('http://127.0.0.1:4501/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-curl -fsS -o /dev/null http://127.0.0.1:8080/
+curl -fsS -o /dev/null http://127.0.0.1:19500/
 docker compose exec -T -u node -e NODE_OPTIONS= api pnpm --filter @rogo/api exec tsx scripts/check-github-webhook.ts --expect-url https://box.test.invalid:8443/api/github/webhook --redeliver
-curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/change-requests
+curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:19500/api/change-requests
 docker compose exec -T -u node -e NODE_OPTIONS= api pnpm --filter @rogo/api exec tsx scripts/check-model-uses.ts
 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 docker compose exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod worktree remove --force $ROOT/shyfox/rogo/_prod/builds/<old>
-git -C $ROOT/shyfox/rogo/_repos/rogo-mvp-prod worktree prune
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree remove --force $ROOT/shyfox/rogo-core/_prod/builds/<old>
+git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree prune
 == prune
-docker images --no-trunc --filter label=rogo.image=rogo --format '{{.ID}} {{.Repository}}:{{.Tag}}'
+docker images --no-trunc --filter label=rogo.image=rogo-core --format '{{.ID}} {{.Repository}}:{{.Tag}}'
 == recorded
 current: <sha>
 previous: <prev>
 builds: <prev> <sha> (of 2)
 images:
-  sha256:built-web-<sha> rogo-web:<sha>
-  sha256:built-api-<sha> rogo-api:<sha>
+  sha256:built-web-<sha> rogo-core-web:<sha>
+  sha256:built-api-<sha> rogo-core-api:<sha>

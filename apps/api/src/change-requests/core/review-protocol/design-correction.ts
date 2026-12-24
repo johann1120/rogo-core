@@ -331,16 +331,15 @@ function escapesToRoute(
   const seen = new Set(
     rejected.flatMap((entry) =>
       entry.source === 'reviewer'
-        ? [entry.origin?.id ?? `${entry.producer}\u0000${entry.obligationId}`]
+        ? [entry.origin?.id ?? `${entry.producer}\u0000${entry.obligationId ?? ''}`]
         : [],
     ),
   );
   return (input.escapes ?? []).flatMap((escaped) => {
     const { entry } = escaped;
     if (!upstream.has(entry.producer)) return [];
-    const key =
-      entry.origin?.id ?? `${entry.producer}\u0000${entry.obligationId}\u0000${entry.target ?? ''}`;
-    const named = `${entry.producer}\u0000${entry.obligationId}`;
+    const named = `${entry.producer}\u0000${entry.obligationId ?? ''}`;
+    const key = entry.origin?.id ?? `${named}\u0000${entry.target ?? ''}`;
     if (seen.has(key) || (entry.origin === undefined && seen.has(named))) return [];
     seen.add(key);
     const opening = resolveOpening(input.definition, entry.producer, before);

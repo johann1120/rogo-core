@@ -9,8 +9,9 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { AgentContext } from '../../../src/agent-execution/core/domain/agent.js';
+import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import type { IPlanFileStore } from '../../../src/change-requests/core/ports/PlanFileStore.port.js';
 import type { IPriorOutputReader } from '../../../src/change-requests/core/ports/PriorOutputReader.port.js';
 import type {
@@ -40,6 +41,7 @@ import {
   registerRepositoryService,
   resetRepositoryService,
 } from '../../../src/organization/core/ports/RepositoryService.port.js';
+import { plan, reads, report } from './aggregate-fixture.js';
 
 const OWNER = { repositoryId: 'repo-1', changeRequestId: 'cr-1', activityRecordId: 'attempt-1' };
 const API_SPEC = 'apps/api/test/e2e/deferred.e2e.spec.ts';
@@ -297,7 +299,24 @@ const context = (phase: typeof PHASE | null = PHASE) =>
     phase,
   }) as unknown as AgentContext;
 
+const aggregateContext = (spec = WEB_SPEC) => ({
+  ...context(null),
+  upstreamRead: reads(
+    [report('dev-1', 'phase-1', { deferred: [API_SPEC] }), report('dev-2', 'phase-2')],
+    null,
+    [plan('plan-1', false, [spec, spec])],
+  ),
+});
+const sources = {
+  plans: () => plans([]),
+  outputs: () => outputs({}),
+  phases: () => Promise.resolve([{ phaseId: 'phase-1', phaseNumber: 1 }, PHASE]),
+};
+
 describe('the required script spec manifest (local_verification)', () => {
+  beforeAll(() => {
+    registerActivityContracts();
+  });
   it("reads the phase's steps' verifiedBy.specs and this phase's delivery's deferredSpecs, deduplicated", async () => {
     const files = await readSpecManifest(context(), {
       plans: () =>
@@ -329,10 +348,7 @@ describe('the required script spec manifest (local_verification)', () => {
         return runner.verify(tree, options);
       },
     };
-    const result = await verifyHandler(context(), spy, {
-      plans: () => plans([{ id: 'S2', verifiedBy: { specs: [WEB_SPEC] } }]),
-      outputs: () => outputs({ deferredSpecs: [API_SPEC] }),
-    });
+    const result = await verifyHandler(aggregateContext(), spy, sources);
     expect(seen[0]?.specManifest).toEqual([WEB_SPEC, API_SPEC]);
     expect(result.status).toBe('success');
     expect(result.outputData).toMatchObject({ decision: 'rejected' });
@@ -352,10 +368,7 @@ describe('the required script spec manifest (local_verification)', () => {
       },
     };
     registerRepositoryService({ findById: () => Promise.resolve({ settings }) } as never);
-    const result = await verifyHandler(context(), runner, {
-      plans: () => plans([{ id: 'S2' }]),
-      outputs: () => outputs({ deferredSpecs: [API_SPEC] }),
-    });
+    const result = await verifyHandler(aggregateContext(API_SPEC), runner, sources);
     expect(result.outputData).toMatchObject({ decision: 'approved' });
     expect(String((result.outputData as Record<string, unknown> | null)?.['comments'])).toContain(
       `- ${API_SPEC}: passed`,
@@ -383,11 +396,15 @@ describe('the required script spec manifest (local_verification)', () => {
     await expect(
       readSpecManifest(context(), { plans: () => unreadable, outputs: () => outputs({}) }),
     ).rejects.toBeInstanceOf(SpecManifestUnreadableError);
-    for (const sources of [
-      { plans: () => unreadable, outputs: () => outputs({ deferredSpecs: [API_SPEC] }) },
-      { plans: () => plans([{ id: 'S2' }]), outputs: () => lost },
-    ]) {
-      const result = await verifyHandler(context(), { verify }, sources);
+    await expect(
+      readSpecManifest(context(), { plans: () => plans([{ id: 'S2' }]), outputs: () => lost }),
+    ).rejects.toBeInstanceOf(SpecManifestUnreadableError);
+    for (const upstreamRead of [reads(undefined, null, []), reads()]) {
+      const result = await verifyHandler(
+        { ...context(null), upstreamRead },
+        { verify },
+        { ...sources, phases: () => Promise.resolve([]) },
+      );
       expect(result.status).toBe('blocked');
       expect(result.errorMessage).toMatch(
         /spec manifest's (plan file|developer delivery) could not be read/,

@@ -498,7 +498,7 @@ function runLines(run: PairReport['runs'][number], n: number): string[] {
     }),
     ...run.rows.map(
       (row) =>
-        `  - row ${row.obligationId}: ${row.answered}, next round says ${row.expected}${row.agrees ? '' : ' — disagrees'}`,
+        `  - row ${row.obligationId ?? '-'}: ${row.answered}, next round says ${row.expected}${row.agrees ? '' : ' — disagrees'}`,
     ),
     ...run.falseFlags.map(
       (finding) =>

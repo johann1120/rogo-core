@@ -7,7 +7,7 @@
 /* eslint-disable security/detect-non-literal-fs-filename */
 
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -72,6 +72,12 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
     return {
       requests,
       git: svc,
+      folder: {
+        materialize: async ({ worktreePath }) => {
+          for (const [rel, content] of documents) await svc.writeFile(worktreePath, rel, content);
+          return [...documents.keys()];
+        },
+      },
       phases: {
         applyRedoEffects: () =>
           Promise.reject(new Error('legacy git fixture has no canonical effects')),
@@ -158,17 +164,13 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
   const FOLDER = crDocsDirRel(7, 'redo');
   const BRIEF = '# Redo\n\nThe brief.\n';
 
-  // The start, as `startChangeRequest` makes it: the brief and the intake documents in one commit
-  // on the branch just cut, pushed, and the intake's record naming that commit.
+  const documents = new Map<string, string>();
+
   async function start(): Promise<string> {
-    await svc.writeFile(wt, `${FOLDER}/requirements.md`, BRIEF);
-    await svc.writeFile(wt, `${FOLDER}/assessment/intake.md`, 'what intake found\n');
-    const { sha } = await svc.commitAll(
-      wt,
-      'rogo: CR-7 starts — its brief and its intake documents',
-    );
-    if (sha === null) throw new Error('the start committed nothing');
-    await svc.pushBranch(REPO_ID, originBare, BRANCH);
+    documents.set(`${FOLDER}/requirements.md`, BRIEF);
+    documents.set(`${FOLDER}/assessment/intake.md`, 'what intake found\n');
+    for (const [rel, content] of documents) await svc.writeFile(wt, rel, content);
+    const sha = await head();
     const at = now();
     records.push(
       record('r-intake', 'request-intake/cycle-1', 0, {
@@ -237,6 +239,7 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
   }
 
   beforeEach(async () => {
+    documents.clear();
     registerFrozenSettings(new FakeFrozenSettings());
     const sourceRoot = await mkdtemp(path.join(tmpdir(), 'rogo-redo-source-'));
     seed = await mkdtemp(path.join(tmpdir(), 'rogo-redo-seed-'));
@@ -415,12 +418,10 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
 
       expect(await prepare(requests, FIRST)).toEqual({ outcome: 'applied', number: 1 });
 
-      // Main's head, and on it one commit: the brief and the intake documents carried over.
-      const git = simpleGit(wt, SAFE);
-      expect((await git.raw(['rev-parse', 'HEAD^'])).trim()).toBe(mainTip);
-      expect((await git.raw(['rev-list', '--count', `${mainTip}..HEAD`])).trim()).toBe('1');
+      expect(await head()).toBe(mainTip);
+      expect(await readFile(path.join(wt, FOLDER, 'requirements.md'), 'utf8')).toBe(BRIEF);
       expect(existsSync(path.join(wt, 'MAIN.md'))).toBe(true);
-      expect(await svc.readCommittedFile(wt, `${FOLDER}/requirements.md`)).toBe(BRIEF);
+      expect(await svc.readCommittedFile(wt, `${FOLDER}/requirements.md`)).toBeNull();
       expect(existsSync(path.join(wt, FOLDER, 'assessment', 'intake.md'))).toBe(true);
       // Everything the run made is gone from the branch, and kept under the redo's ref.
       expect(existsSync(path.join(wt, 'cr', 'design', 'design.md'))).toBe(false);

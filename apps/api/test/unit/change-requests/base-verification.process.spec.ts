@@ -149,7 +149,8 @@ describe('base_verification in a real worktree', () => {
     // else is changed: the base run writes nothing to the branch.
     expect(await exists(path.join(worktree, DESIGN_FILE))).toBe(true);
     const status = await simpleGit(worktree).status();
-    expect(status.files.map((file) => file.path)).toEqual([DESIGN_FILE]);
+    expect(status.files).toEqual([]);
+    expect(await simpleGit(worktree).checkIgnore([DESIGN_FILE])).toEqual([DESIGN_FILE]);
 
     // The developer's check that follows: no install, its node_modules already there.
     const developer = await runner.verify(worktree, { scripts: ['lint', 'typecheck'] });

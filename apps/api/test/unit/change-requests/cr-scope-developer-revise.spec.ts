@@ -399,7 +399,7 @@ describe('a change-request-scope developer revise: its context', () => {
     vi.spyOn(getActivityRecordRepository(), 'listForChangeRequest').mockResolvedValue(records);
     const context = await gather(FINAL_KEY(2));
     expect(context.reviseBrief).toContain('record `p2-r2`');
-    expect(context.reviseBrief).toContain('Parts the failed entries cite: `src/p1.ts`');
-    expect(context.reviseBrief).toContain('Parts of your previous work: `src/p2.ts`, `src/p2b.ts`');
+    expect(context.reviseBrief).toContain('Locations the failed entries cite: `src/p1.ts`');
+    expect(context.reviseBrief).toContain('send no file list');
   });
 });

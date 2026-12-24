@@ -53,7 +53,7 @@ const PER_DELIVERY_FIELDS: ReadonlySet<string> = new Set([
 
 const envelopeSchema = z.object({
   base: reviseEnvelopeShape.base,
-  edits: reviseEnvelopeShape.edits,
+  edits: reviseEnvelopeShape.edits.default([]),
   fixes: reviseEnvelopeShape.fixes,
 });
 
@@ -77,6 +77,21 @@ export function isReviseEnvelope(raw: unknown): raw is Record<string, unknown> {
 }
 
 /**
+ * Whether a submission to this contract is a revise envelope: one carrying `edits`, or — for a
+ * doer whose work is read from the tree — one naming its `base`.
+ */
+export function isReviseSubmission<TPayload, TGateCtx>(
+  contract: ReviseMergeContract<TPayload, TGateCtx>,
+  raw: unknown,
+): raw is Record<string, unknown> {
+  if (isReviseEnvelope(raw)) return true;
+  const adapter = contract.reviewProtocol;
+  return (
+    adapter?.side === 'doer' && adapter.workFromTree === true && isRecord(raw) && 'base' in raw
+  );
+}
+
+/**
  * A submission as the gate judges it: a whole payload unchanged, or an envelope merged onto the
  * gate context's base — or why it cannot be.
  */
@@ -87,7 +102,11 @@ export function mergeRevise<TPayload, TGateCtx>(
 ): ReviseMerge {
   const adapter = contract.reviewProtocol;
   // Only a doer that can apply edits takes an envelope; any other contract's payload is its own.
-  if (!isReviseEnvelope(raw) || adapter?.side !== 'doer' || adapter.apply === undefined) {
+  if (
+    !isReviseSubmission(contract, raw) ||
+    adapter?.side !== 'doer' ||
+    adapter.apply === undefined
+  ) {
     return { kind: 'whole', payload: raw };
   }
   const revise = reviseOf(ctx);

@@ -37,6 +37,7 @@ import type {
   ReviewerDeliveryReader,
   ReviewerRef,
 } from './deliveries.js';
+import type { ReviseDirection } from './revise-direction.js';
 
 // What an anchor of this gate looks like — told to the doer and the reviewer in the brief.
 export type AnchorKind =
@@ -58,7 +59,10 @@ export type AnchorKind =
 export interface ReviewProtocolGateContext {
   findingProtocol?: 2;
   findingReviewId?: string;
-  settledFindings?: ReadonlyMap<string, { obligationId: string; evidence: readonly string[] }>;
+  settledFindings?: ReadonlyMap<
+    string,
+    { obligationId: string | null; evidence: readonly string[] }
+  >;
   submittedBy: SubmittedBy;
   // This run.
   run: ReviewerRef;
@@ -135,20 +139,11 @@ export interface DoerAdapter<TPayload, TGateCtx>
   whatChanged(prev: TPayload, next: TPayload): string[];
 }
 
-// What a revise of a doer that fixes by cause is told, in every text that tells it — the failed
-// list, the revise brief, the submit tool and a scope refusal. One declaration, so the texts
-// cannot disagree.
-export interface ReviseDirection {
-  // The direction itself.
-  readonly direction: string;
-  // How a finding it cannot or should not fix is answered.
-  readonly answers: string;
-  // What the locations a finding cites are to the fix.
-  readonly citedLocations: string;
-}
-
 // A doer revised by edits: its parts, what an anchor names among them, and how an edit applies.
 export interface RevisableDoer<TPayload> {
+  // Declared by a doer whose work is read from the work tree: a revise answers each open finding
+  // and sends no `edits` or `fixes`; what it changed is the tree's own difference.
+  workFromTree?: boolean;
   // Declared by a doer whose revise resolves causes with its own judgement. Absent: the failed
   // list bounds the fix, and the revise is told to change what it names and nothing else.
   reviseDirection?: ReviseDirection;

@@ -1123,6 +1123,23 @@ describe('a list of titles (obligation-readability 2.1–2.5)', () => {
     expect(verdict.textContent).not.toMatch(MARKUP);
   });
 
+  it('shows a defect no obligation describes as its own failure, on no row', () => {
+    const defect: ReviewerFailedEntry = {
+      ...failedOn('check.release#2'),
+      obligationId: null,
+      reason: 'An empty id reaches normalize.',
+      toHold: 'The handler refuses an empty id.',
+      findingId: 'd1',
+      basis: 'regression',
+    };
+    render(<ObligationLedger doer={readableDoer()} reviewers={[]} failed={[defect]} />);
+    expect(screen.getByTestId('failed-defect').textContent).toBe(
+      'defect in this change (regression)',
+    );
+    expect(screen.getByTestId('failed-obligation').textContent).not.toContain('null');
+    expect(rowFor('std.style#1').dataset['open']).toBe('false');
+  });
+
   it('filters applicable (the default), not applicable and all — counted over the whole list', () => {
     render(<ObligationLedger doer={readableDoer()} reviewers={[]} />);
     expect(filterLabels()).toEqual(['Applicable 4', 'Not applicable 4', 'All 8']);

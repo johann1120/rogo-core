@@ -262,7 +262,7 @@ const parkHead = {
   finding: z
     .strictObject({
       ...findingBinding,
-      obligationId: id,
+      obligationId: id.nullable(),
       problem: z.string().min(1),
       toHold: z.string().min(1),
       response: z.string().min(1),

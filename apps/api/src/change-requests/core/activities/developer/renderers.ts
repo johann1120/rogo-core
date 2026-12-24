@@ -34,6 +34,7 @@ export function renderFileChangesDocs(input: RenderFileChangesInput): AgentArtif
     section('Files', renderFiles(input.payload.fileChanges)),
     ...deferredSection(input.payload.deferredSpecs ?? []),
     ...deviationsSection(input.payload.deviations ?? []),
+    ...unresolvedSection(input.payload.unresolved ?? []),
   ].join('\n\n');
 
   return [
@@ -66,6 +67,11 @@ function deferredSection(specs: readonly string[]): string[] {
 function deviationsSection(deviations: readonly DeveloperDeviation[]): string[] {
   if (deviations.length === 0) return [];
   return [section('Deviations from the design', renderDeviationList(deviations))];
+}
+
+function unresolvedSection(unresolved: readonly string[]): string[] {
+  if (unresolved.length === 0) return [];
+  return [section('Left open', unresolved.map((line) => `- ${line}`).join('\n'))];
 }
 
 function section(heading: string, body: string): string {

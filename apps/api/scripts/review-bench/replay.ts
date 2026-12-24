@@ -447,7 +447,7 @@ export interface FixIntroducedScore {
 
 export interface RowScore {
   id: string;
-  obligationId: string;
+  obligationId: string | null;
   answered: ClosedRow['status'] | 'missing';
   // What the next recorded round says it should be: `not_closed` when it raised the obligation again.
   expected: ClosedRow['status'];

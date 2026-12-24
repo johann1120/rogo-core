@@ -147,8 +147,9 @@ export function CodeReviewPanel({
   if (payload.changedLoc !== undefined) {
     items.push({ value: payload.changedLoc, label: 'lines reviewed' });
   }
-  if (payload.suppressedNitCount > 0) {
-    items.push({ value: payload.suppressedNitCount, label: 'nits suppressed' });
+  const suppressedNits = payload.suppressedNitCount ?? 0;
+  if (suppressedNits > 0) {
+    items.push({ value: suppressedNits, label: 'nits suppressed' });
   }
   if (droppedFindingCount > 0) {
     items.push({ value: droppedFindingCount, label: 'dropped', tone: 'text-warning' });

@@ -34,11 +34,31 @@ export function renderCodeReviewBrief(
   priorOutputs: PriorOutputs,
 ): string | null {
   return withProducerChecks(
-    [roster, renderDeviations(priorOutputs)],
+    [roster, renderDeviations(priorOutputs), renderUnresolved(priorOutputs)],
     // eslint-disable-next-line security/detect-object-injection -- the declared doer's activity type, into a gatherer-built map
     priorOutputs[PRODUCER],
     LEVEL_REGISTRY.checksOf(developerLevel.id),
   );
+}
+
+/** The work the developer says it left open, or null when it names none. */
+export function renderUnresolved(priorOutputs: PriorOutputs): string | null {
+  const parsed = z
+    .array(z.string())
+    .safeParse(
+      priorPayload<Partial<Pick<DeveloperDelivery['payload'], 'unresolved'>>>(
+        priorOutputs,
+        PRODUCER,
+      ).unresolved,
+    );
+  if (!parsed.success || parsed.data.length === 0) return null;
+  return [
+    '## Left open by the developer',
+    '',
+    'The developer says this phase leaves the following open. Weigh each against the request: a gap the request needs closed is a finding, anything else is a follow-up.',
+    '',
+    ...parsed.data.map((line) => `- ${line}`),
+  ].join('\n');
 }
 
 /** The developer's deviations section, or null when it states none (or its record cannot be read). */

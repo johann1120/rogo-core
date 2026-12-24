@@ -853,6 +853,7 @@ describe('promptBlocks', () => {
           block,
           findingBlock(block, 'reviewer'),
           findingBlock(block, 'doer'),
+          findingBlock(block, 'tree_doer'),
         ]),
       ),
       ...consolidatorLeadBlocks(),

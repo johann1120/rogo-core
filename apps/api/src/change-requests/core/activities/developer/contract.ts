@@ -24,10 +24,10 @@ import { LEVEL_REGISTRY } from '../../levels/registry.js';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  advertisedReviseFileChangesSchema,
   type CrFunctionalAreaEntry,
   type PlanFileStep,
   type ReviseEdit,
-  reviseFileChangesSchema,
 } from '@rogo/api-schemas';
 import { isRecord, isRogoRecord } from '@rogo/api-schemas/primitives';
 import type { AgentArtifact } from '../../../../agent-execution/core/domain/agent.js';
@@ -55,6 +55,7 @@ import { currentFunctionalAreaList, listMapFiles } from '../../domain/functional
 import { checkOf } from '../../levels/checks.js';
 import { owedSteps } from '../../pipeline/owed-steps/owed-steps.js';
 import { getPlanFileStore } from '../../ports/PlanFileStore.port.js';
+import { runningPhaseWork } from '../../scope/phase-work.js';
 import { prepareScopeCompletion } from '../../scope/prepare-scope.js';
 import type {
   ContractRunFacts,
@@ -72,6 +73,7 @@ import { DEVELOPER_TOOLS, outputOf, toolWireName } from '../../structured-contra
 import { reviseVariantOf } from '../../structured-contract/revise-merge.js';
 import { pathExistsIn, snapshotWorktree } from '../../structured-contract/worktree-snapshot.js';
 import { acceptedPlanOf, type PlanPhases } from '../accepted-plan.js';
+import { repositorySpecFacts } from '../repository-spec-patterns.js';
 import { specPath } from '../requirement-spec-links.js';
 import {
   namedSpecDeclarations,
@@ -122,6 +124,7 @@ import {
   resetStepsForNewRun,
   SUBMIT_FILE_CHANGES,
 } from './tools.js';
+import { withCarriedSteps, withDerivedReport } from './work-report.js';
 
 const SUBMIT_WIRE = toolWireName(DEVELOPER_SERVER, SUBMIT_FILE_CHANGES);
 
@@ -210,16 +213,18 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   prepareGate: async (payload, ctx) =>
     withScopeCompletion(
       payload,
-      await withDeliveredTree(
-        await withDeferredSpecFacts(
-          payload,
-          ctx.changeRequestId === undefined
-            ? ctx
-            : {
-                ...(await withOwedSteps(ctx)),
-                functionalAreaList: await gatedListOf(ctx.changeRequestId),
-                ...(ctx.finalFix === true && { crAreaFacts: await crAreaFactsOf(ctx) }),
-              },
+      await withPhaseWork(
+        await withDeliveredTree(
+          await withDeferredSpecFacts(
+            payload,
+            ctx.changeRequestId === undefined
+              ? ctx
+              : {
+                  ...(await withOwedSteps(ctx)),
+                  functionalAreaList: await gatedListOf(ctx.changeRequestId),
+                  ...(ctx.finalFix === true && { crAreaFacts: await crAreaFactsOf(ctx) }),
+                },
+          ),
         ),
       ),
     ),
@@ -227,7 +232,8 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   gateFindings: developerGateFindings,
   // A submitted step's note is cut to what the plan keeps, not refused — the
   // same cut `report_step` makes (pipeline-efficiency #1c, #17).
-  normalise: (raw) => cutSubmittedStepNotes(raw),
+  normalise: (raw, ctx) =>
+    withDerivedReport(withCarriedSteps(cutSubmittedStepNotes(raw), ctx), ctx),
   // The submit gate asks what THIS run reported, not what the file says —
   // see `stepsSettledRule`.
   bindDraft: (ctx: DeveloperGateContext, state: DraftStateView<SubmitFileChangesInput>) => {
@@ -369,7 +375,7 @@ function developerForSettings(_frozen: unknown, run?: ContractRunFacts): Develop
   if (run?.revise !== true) return developerContract;
   developerRevise ??= reviseVariantOf(
     developerContract,
-    reviseFileChangesSchema,
+    advertisedReviseFileChangesSchema,
     DEVELOPER_REVISE_TOOL_NOTE,
   );
   return developerRevise;
@@ -406,6 +412,7 @@ async function buildGateContext(input: GateContextInput): Promise<DeveloperGateC
     listing,
     pathExists,
     worktreePath: input.worktreePath,
+    crDocsDir: input.crDocsDir,
     ...(input.completionPolicy?.sources.includes('scope') === true && { scopeInput: input }),
     areaIndex: await compileAreaIndex(input.worktreePath),
     // The final review's fix has no plan steps: the step rules are off for it.
@@ -506,6 +513,27 @@ async function withDeliveredTree(ctx: DeveloperGateContext): Promise<DeveloperGa
       ctx.worktreePath,
       ctx.requirementSpecs?.delivery ?? null,
     ),
+  };
+}
+
+async function withPhaseWork(ctx: DeveloperGateContext): Promise<DeveloperGateContext> {
+  const { changeRequestId, worktreePath, crDocsDir } = ctx;
+  if (changeRequestId === undefined || worktreePath === undefined || crDocsDir === undefined) {
+    return ctx;
+  }
+  const [phaseWork, facts] = await Promise.all([
+    runningPhaseWork({ changeRequestId, worktreePath, crDocsDir }),
+    ctx.specPatterns === undefined
+      ? repositorySpecFacts(
+          changeRequestId,
+          'developer gate: the repository settings could not be read — test files are classified by the default spec patterns',
+        )
+      : null,
+  ]);
+  return {
+    ...ctx,
+    phaseWork,
+    ...(facts !== null && { specPatterns: facts.specPatterns }),
   };
 }
 

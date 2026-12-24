@@ -22,6 +22,7 @@ export interface FailedListFinding {
   anchor?: string | null | undefined;
   files?: readonly string[] | undefined;
   target?: string | undefined;
+  relevance?: { basis: 'obligation' | 'requirement' | 'regression' } | undefined;
 }
 
 export interface FailedListProducer {
@@ -32,7 +33,8 @@ export interface FailedListProducer {
 
 export interface ReviewerFailedInput {
   findingReviewId?: string;
-  owedRows?: readonly { id: string; producer: string; obligationId: string }[];
+  defectProducer?: string;
+  owedRows?: readonly { id: string; producer: string; obligationId: string | null }[];
   completionReasons?: readonly CompletionReviewReason[];
   reviewer: string;
   attestations: readonly FailedListAttestation[];
@@ -82,8 +84,40 @@ export function validFindingOrigin(entry: ReviewerEntry): boolean {
   );
 }
 
-function sourceFor(input: ReviewerFailedInput, finding: FailedListFinding) {
+interface FindingSource {
+  producer: string;
+  digest: string | null;
+  obligationId: string | null;
+  reason: string;
+  files: readonly string[];
+  basis?: 'requirement' | 'regression';
+}
+
+function defectSource(input: ReviewerFailedInput, finding: FailedListFinding): FindingSource {
+  const basis = finding.relevance?.basis;
+  const problem = finding.text?.trim();
+  if (
+    input.defectProducer === undefined ||
+    (basis !== 'requirement' && basis !== 'regression') ||
+    !problem ||
+    !finding.toHold?.trim()
+  )
+    throw new FindingHandoffError(
+      `Finding ${finding.id} needs an obligation, or its own requirement or regression basis, and an acceptance condition.`,
+    );
+  return {
+    producer: input.defectProducer,
+    digest: null,
+    obligationId: null,
+    reason: problem,
+    files: [],
+    basis,
+  };
+}
+
+function sourceFor(input: ReviewerFailedInput, finding: FailedListFinding): FindingSource {
   const obligationId = finding.obligationId;
+  if (!obligationId && input.defectProducer !== undefined) return defectSource(input, finding);
   if (!obligationId || !finding.toHold?.trim())
     throw new FindingHandoffError(
       `Finding ${finding.id} needs an obligation and an acceptance condition.`,
@@ -156,6 +190,7 @@ function projectFinding(
     findingId: finding.id,
     origin,
     toHold: finding.toHold?.trim() ?? null,
+    ...(source.basis !== undefined && { basis: source.basis }),
     ...(finding.target?.trim() && { target: finding.target.trim() }),
     ...(files.length > 0 && { files }),
   };
@@ -174,13 +209,14 @@ export function projectReviewerFindings(
       `At most ${String(CLOSED_ROWS_MAX)} blockers can be answered per verdict.`,
     );
   const entries = blocking.map((finding) => projectFinding(input, recordId, finding));
+  const raised = new Set(
+    entries.map((entry) => `${entry.producer}\u0000${entry.obligationId ?? ''}`),
+  );
   const unmatched = input.attestations.find(
     (row) =>
       row.assessment === 'disputed' &&
       row.obligationId !== undefined &&
-      !entries.some(
-        (entry) => entry.producer === row.activityType && entry.obligationId === row.obligationId,
-      ),
+      !raised.has(`${row.activityType}\u0000${row.obligationId}`),
   );
   if (unmatched !== undefined)
     throw new FindingHandoffError(

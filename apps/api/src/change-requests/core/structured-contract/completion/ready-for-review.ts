@@ -759,8 +759,14 @@ class ReviewerReadyForReviewCheck<TPayload, TGateCtx>
     if (findings.length === 0 && decisions.length === 0) return null;
     // A reviewer that can challenge a claim leaves what exists to the verifier (the header).
     const challenging = this.contract.attestsObligations?.claimChallengesOf !== undefined;
+    const defects =
+      protocol?.findingProtocol === 2 &&
+      this.contract.attestsObligations?.verdictPolicy.defects !== undefined;
+    const asks = findingAsks(challenging, defects);
     const questions = findings.map((finding, index) => {
-      const question = challenging ? structuralFindingQuestion(finding) : findingQuestion(finding);
+      const question = challenging
+        ? structuralFindingQuestion(finding, defects)
+        : findingQuestion(finding, defects);
       if (!versioned) return question;
       const relevance = finding.blocking
         ? ' Does relevance name the supported path, failure, impact, source and evidence? For a regression compare the phase base; distinguish a repair regression from a missed original defect.'
@@ -780,14 +786,14 @@ class ReviewerReadyForReviewCheck<TPayload, TGateCtx>
       checkId: this.id,
       message: [
         `Your \`${ctx.submitTool}\` was accepted. ${reviewerNext(ctx.activityType, protocol, ctx.run)} ` +
-          `Are you ready to be reviewed on it? ${challenging ? STRUCTURAL_FINDING_ASK : FINDING_ASK}`,
+          `Are you ready to be reviewed on it? ${asks.ask}`,
         '',
         ...(versioned
           ? questions.map((question) => questionLine(question))
           : questionLines(questions)),
         '',
         `Then call \`${ctx.submitTool}\` once more with the whole verdict — ` +
-          `${challenging ? STRUCTURAL_FINDING_FIXES : FINDING_FIXES} — and add \`readyCheck\`: ` +
+          `${asks.fixes} — and add \`readyCheck\`: ` +
           (versioned
             ? 'one entry per item above, `ref` as shown, `outcome` `confirmed` (it stands as '
             : 'one entry per finding above, `ref` its id, `outcome` `confirmed` (it stands as ') +
@@ -809,6 +815,32 @@ const FINDING_ASK =
 const FINDING_FIXES =
   'a finding whose evidence does not hold dropped, an off-list one dropped or the obligation it ' +
   'fails disputed, an out-of-scope one marked out of scope';
+
+const DEFECT_FINDING_ASK =
+  'For each finding: is the evidence real, does it fail an obligation on the list or show a ' +
+  'defect in this change, is it in scope, already answered by a decision or a rejected alternative?';
+const DEFECT_FINDING_FIXES =
+  'a finding whose evidence does not hold dropped, one that neither fails an obligation nor ' +
+  'shows a defect in this change dropped, an out-of-scope one marked out of scope';
+const STRUCTURAL_DEFECT_ASK =
+  'For each finding: does it name the obligation it fails or state its own basis as a defect in ' +
+  'this change, does it name the claim it rests on where it rests on how existing code behaves, ' +
+  'and is it already answered by a decision or a rejected alternative? Whether a claim holds is ' +
+  'not asked here: one you hold wrong is a claim challenge, which the verifier answers.';
+const STRUCTURAL_DEFECT_FIXES =
+  'a blocking one with neither an obligation nor its own basis dropped, one resting on existing ' +
+  'code naming its claim, a claim you hold wrong filed as a claim challenge with the places ' +
+  'that show it';
+
+function findingAsks(challenging: boolean, defects: boolean): { ask: string; fixes: string } {
+  if (challenging)
+    return defects
+      ? { ask: STRUCTURAL_DEFECT_ASK, fixes: STRUCTURAL_DEFECT_FIXES }
+      : { ask: STRUCTURAL_FINDING_ASK, fixes: STRUCTURAL_FINDING_FIXES };
+  return defects
+    ? { ask: DEFECT_FINDING_ASK, fixes: DEFECT_FINDING_FIXES }
+    : { ask: FINDING_ASK, fixes: FINDING_FIXES };
+}
 
 // What a reviewer that can challenge a claim is asked (structural only): whether what exists
 // holds is the verifier's, through a challenge, never re-judged here.
@@ -846,8 +878,8 @@ function reviewerNext(
 
 // A finding of a reviewer that cannot challenge a claim: its evidence and scope are asked too —
 // nothing else checks them before the doer is told to fix what failed (the header).
-function findingQuestion(finding: ProtocolFinding): ReadyQuestion {
-  const onList = onListQuestion(finding);
+function findingQuestion(finding: ProtocolFinding, defects: boolean): ReadyQuestion {
+  const onList = onListQuestion(finding, defects);
   const scope =
     finding.outOfScope === true
       ? 'You marked it out of scope — is it, and so never blocking?'
@@ -866,12 +898,12 @@ function findingQuestion(finding: ProtocolFinding): ReadyQuestion {
 // A finding of a reviewer that can challenge a claim: structural only — the obligation it names,
 // the claim it rests on, whether the doer's work already answers it. Whether its obligation is
 // on the list is the attestation rule's; whether a claim holds is the verifier's.
-function structuralFindingQuestion(finding: ProtocolFinding): ReadyQuestion {
+function structuralFindingQuestion(finding: ProtocolFinding, defects: boolean): ReadyQuestion {
   return {
     ref: finding.id,
     text: [
       `${findingPhrase(finding)}.`,
-      ...(finding.obligationId === undefined ? [onListQuestion(finding)] : []),
+      ...(finding.obligationId === undefined ? [onListQuestion(finding, defects)] : []),
       'Where it rests on how existing code behaves, does it name the claim it rests on?',
       ALREADY_ANSWERED,
     ].join(' '),
@@ -891,9 +923,12 @@ function findingPhrase(finding: ProtocolFinding): string {
 
 // Whether the finding is on the list: the obligation it names, or — naming none — whether it may
 // block at all.
-function onListQuestion(finding: ProtocolFinding): string {
+function onListQuestion(finding: ProtocolFinding, defects: boolean): string {
   if (finding.obligationId !== undefined) {
     return `Is \`${finding.obligationId}\` the obligation it breaks?`;
+  }
+  if (finding.blocking && defects) {
+    return 'It names no obligation, so it blocks as a defect in this change on its own evidence — does its relevance state the requirement it fails or the regression against the phase base, and does `verification` say whether you reproduced the failure or read it in the code?';
   }
   if (finding.blocking) {
     return 'It names no obligation — which one on the list does it break? Dispute the obligation it fails, or drop it.';

@@ -904,6 +904,16 @@ export const findingRevisionShape = {
     ),
 };
 
+export const treeFindingResponsesField = z
+  .array(findingResponseSchema)
+  .max(CLOSED_ROWS_MAX)
+  .describe(
+    'One answer per open reviewer finding: `fixed` with proof — what you changed and how it ' +
+      'resolves the finding — `disputed` with counterevidence, or `blocked` with the missing ' +
+      'decision, dependency or access. One fix may answer several findings. `parts` is optional: ' +
+      'the files that carry the fix.',
+  );
+
 export const storedFindingRevisionShape = {
   responses: findingRevisionShape.responses.optional(),
   responseBase: reviseBaseRefSchema.optional(),
@@ -921,7 +931,7 @@ export const findingHistoryRowSchema = z.object({
   findingId: z.string(),
   predecessor: z.string().optional(),
   reopens: z.string().optional(),
-  obligationId: z.string(),
+  obligationId: z.string().nullable(),
   reviewer: z.string(),
   producer: z.string(),
   anchor: z.string().optional(),

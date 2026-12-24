@@ -22,7 +22,6 @@ export function nullCodeReviewPayload(_scenario: ContractScenario): SubmitCodeRe
   return {
     verdict: 'approve',
     findings: [],
-    suppressedNitCount: 0,
     summary: ['No changes to review on the hermetic path.'],
     documentConformance: [],
     upstreamConformance: [],

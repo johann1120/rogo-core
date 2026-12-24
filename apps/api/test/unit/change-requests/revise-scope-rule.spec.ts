@@ -28,6 +28,7 @@ import {
   REVISE_OUT_OF_BOUNDS,
   reviseScopeFindings,
   reviseScopeOf,
+  TREE_REASON,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import type { StructuredOutput } from '../../../src/change-requests/core/structured-contract/index.js';
 import {
@@ -157,7 +158,8 @@ const devBase: Payload = {
   documentConformance: BASE_ANSWERS,
 };
 
-const developer = contractOf(developerProtocol);
+const editingDoer = { ...developerProtocol, workFromTree: false };
+const developer = contractOf(editingDoer);
 const disputeA = reviewerEntry('doc-x#1', 'src/a.ts:14');
 const disputeAId = failedEntryId(disputeA, 0);
 
@@ -171,12 +173,38 @@ describe('authored governance in the delivered revise tree', () => {
       ...ctxOf(devBase, [disputeA], { baseTree: 'tree-base' }),
       reviseWork: { treeChanges: [{ path: file, op: 'M' }] },
     };
-    const findings = reviseScopeFindings(contractOf(developerProtocol, true), devBase, context);
+    const findings = reviseScopeFindings(contractOf(editingDoer, true), devBase, context);
     expect(
       findings.some(
         (finding) => finding.code === REVISE_OUT_OF_BOUNDS && finding.reason.includes(file),
       ),
     ).toBe(true);
+  });
+
+  it.each([
+    '_rogo/architecture/run.md',
+    'apps/api/_rogo/policy.yaml',
+    '_rogo/decisions/authored.md',
+  ])('a doer read from the tree: an edit to %s is shown to the reviewer, never refused', (file) => {
+    const context = {
+      ...ctxOf(devBase, [disputeA], { baseTree: 'tree-base' }),
+      reviseWork: { treeChanges: [{ path: file, op: 'M' }] },
+    };
+    const contract = contractOf(developerProtocol, true);
+    expect(reviseScopeFindings(contract, devBase, context)).toEqual([]);
+    expect(outOfBoundsOf(contract, devBase, context)).toEqual([
+      { part: file, entries: [], reason: TREE_REASON, reowes: [] },
+    ]);
+  });
+
+  it('a doer read from the tree: a changed file nobody mentioned re-owes the obligations citing it', () => {
+    const context = {
+      ...ctxOf(devBase, [disputeA], { baseTree: 'tree-base' }),
+      reviseWork: { treeChanges: [{ path: 'src/b.ts', status: 'modified' }] },
+    };
+    expect(outOfBoundsOf(contractOf(developerProtocol, true), devBase, context)).toEqual([
+      { part: 'src/b.ts', entries: [], reason: TREE_REASON, reowes: ['doc-x#2'] },
+    ]);
   });
 
   it('continues to omit generated CR exports from the same tree bounds', () => {
@@ -496,7 +524,7 @@ describe('revise scope rule', () => {
       const notRevise: Ctx = { documents: ctxOf(devBase, []).documents };
       expect(reviseScopeFindings(developer, next, notRevise)).toEqual([]);
       expect(reviseOf(notRevise)).toBeUndefined();
-      const reviewer = contractOf({ ...developerProtocol, side: 'reviewer' });
+      const reviewer = contractOf({ ...editingDoer, side: 'reviewer' });
       expect(reviseScopeFindings(reviewer, next, ctxOf(devBase, [disputeA]))).toEqual([]);
     });
   });

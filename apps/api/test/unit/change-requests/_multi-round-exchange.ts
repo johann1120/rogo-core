@@ -82,7 +82,6 @@ export const DEVELOPER_ROUND_1_READY: SubmitFileChangesInput = {
 export const REVIEWER_ROUND_1: ReviewPayload = {
   verdict: 'revise',
   summary: ['Clear resets scrolling, but an ordinary question change leaves the list scrolled.'],
-  suppressedNitCount: 0,
   documentConformance: [],
   upstreamConformance: [
     {
@@ -225,7 +224,6 @@ export const DEVELOPER_ROUND_2_READY: RevisePayload = {
 export const REVIEWER_ROUND_2: ReviewPayload = {
   verdict: 'approve',
   summary: ['Clear and a question change both return the list to the top.'],
-  suppressedNitCount: 0,
   documentConformance: [],
   findings: [],
   upstreamConformance: [

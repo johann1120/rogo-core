@@ -26,8 +26,8 @@ import {
 import { failedBoundsOf } from '../../../src/change-requests/core/review-protocol/revise-run.js';
 import type { ReviseScopeContract } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import {
-  REVISE_OUT_OF_BOUNDS,
   reviseScopeFindings,
+  reviseScopeOf,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import { outputOf } from '../../../src/change-requests/core/structured-contract/index.js';
 import type { ObligationGateContext } from '../../../src/governance/core/obligation-ledger/obligation-ledger-rule.js';
@@ -153,7 +153,7 @@ describe('a final-review rejection becomes a bounded fix request (1.2)', () => {
     ]);
   });
 
-  it('the revise scope rule is on: an edit to another file with no fixes reason is refused', () => {
+  it('the revise scope rule is on: an edit to another file is shown to the reviewer, not refused', () => {
     const failedList = cr12Entries();
     const ctx: Ctx = {
       revise: {
@@ -183,8 +183,14 @@ describe('a final-review rejection becomes a bounded fix request (1.2)', () => {
       { fileChanges: [change(WIRING), change('apps/api/src/other.ts', 'rewritten')] },
       ctx,
     );
-    expect(findings.map((finding) => finding.code)).toEqual([REVISE_OUT_OF_BOUNDS]);
-    expect(findings[0]?.reason).toContain('`apps/api/src/other.ts`');
+    expect(findings).toEqual([]);
+    expect(
+      reviseScopeOf(
+        developer,
+        { fileChanges: [change(WIRING), change('apps/api/src/other.ts', 'rewritten')] },
+        ctx,
+      )?.accepted.map((part) => part.part),
+    ).toEqual(['apps/api/src/other.ts']);
   });
 
   // Found on the e2e: the base is a phase's delivery, which reported its plan steps; the fix runs

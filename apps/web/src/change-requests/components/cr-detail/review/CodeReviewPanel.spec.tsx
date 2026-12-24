@@ -39,7 +39,6 @@ function payload(
   return submitCodeReviewSchema.parse({
     verdict: 'approve',
     findings: [],
-    suppressedNitCount: 0,
     summary: ['Clean change, nothing to flag.'],
     ...over,
   });
@@ -219,6 +218,21 @@ describe('CodeReviewPanel', () => {
     const findings = screen.getByTestId('code-review-findings');
     expect(findings.textContent).toContain('Result is used unchecked.');
     expect(findings.textContent).toContain('the spec fails');
+  });
+
+  it('shows the suppressed-nit count of a record stored with one, and none otherwise', () => {
+    const payload = { verdict: 'approve', summary: ['Clean change.'], findings: [] };
+    const stored = render(
+      panel({
+        contractId: 'code_review@1',
+        decision: 'approved',
+        payload: { ...payload, suppressedNitCount: 4 },
+      }),
+    );
+    expect(screen.getByTestId('code-review-panel').textContent).toContain('nits suppressed');
+    stored.unmount();
+    render(panel({ contractId: 'code_review@1', decision: 'approved', payload }));
+    expect(screen.getByTestId('code-review-panel').textContent).not.toContain('nits suppressed');
   });
 
   // A record stored with the review window's verdict and the reviewer's line count

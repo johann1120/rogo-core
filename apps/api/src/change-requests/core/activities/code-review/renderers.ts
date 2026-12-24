@@ -37,7 +37,7 @@ export function renderCodeReviewDocs(input: RenderCodeReviewInput): AgentArtifac
     section('Verdict', renderVerdict(p)),
     section(
       'Findings',
-      renderFindings(input.kept, p.suppressedNitCount, input.completion !== undefined),
+      renderFindings(input.kept, p.suppressedNitCount ?? 0, input.completion !== undefined),
     ),
     section('Dropped (uncited)', renderDropped(input.dropped)),
   ].join('\n\n');

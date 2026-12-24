@@ -995,32 +995,12 @@ This run revises your previous delivery — record \`developer-before\`, the che
 
 Failed entry ids, in the list's order: \`verifier:local_verification:1\`.
 
-Submit the revise as \`submit_file_changes\` with:
+Fix the code in the work tree, then submit \`submit_file_changes\` with:
 - \`base\`: \`{"recordId":"developer-before","digest":"eea619e7936f38a5"}\` — exactly this; a stale base is refused.
-- \`edits\`: each part you change, by its name below — \`replace\` (its whole new value), \`insert\` (a new part, \`after\` an existing one), \`delete\`, or \`order\` (a list’s parts in their new order). A value has the shape that part has in the full payload schema.
-- \`fixes\`: one row for EVERY part you change, in bounds or not — \`{ part, entries: [<failed entry ids>], reason }\`: the failed entries that change fixes and why. A change with no row naming a failed entry is refused.
-- your answers: only the rows you change; every other answer carries over from your previous work.
-Every submit in this run carries every edit you make: each one is merged onto this same base, never onto your last submit.
+- your report: only what changes — a step whose status changes, the answer rows you change, \`summary\` when what the phase does changed.
+Your changes are read from the work tree against this delivery: send no file list and no per-file reasons. Every submit in this run is merged onto this same base, never onto your last submit.
 
-Parts the failed entries cite: \`test/retry.spec.ts\`. The locations a finding cites are evidence of the problem, not the list of files a fix may change. A part you change outside them has its \`fixes\` row like any other — it is marked changed and shown to your reviewer, who reviews it, and the obligations citing it are owed again.
-
-Parts of your previous work: \`src/retry.ts\`, \`test/retry.spec.ts\`.
-
-### The parts in bounds, as they are now
-
-\`test/retry.spec.ts\`:
-
-\`\`\`\`json
-{
-  "filePath": "test/retry.spec.ts",
-  "operation": "create",
-  "isTest": true,
-  "summary": [
-    "A test holds the retry to its bound."
-  ]
-}
-\`\`\`\`
-",
+Locations the failed entries cite: \`test/retry.spec.ts\`. The locations a finding cites are evidence of the problem, not the list of files a fix may change. A file you change outside them is shown to your reviewer as changed, and the obligations citing it are owed again.",
         },
         {
           "name": "review_comments",

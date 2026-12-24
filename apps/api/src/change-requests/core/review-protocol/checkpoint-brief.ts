@@ -301,7 +301,9 @@ function rowLines(rows: readonly OwedClosedRow[]): string[] {
             row.response.proof +
             ' ' +
             row.response.parts.join(', ');
-      return `- \`${row.id}\` — \`${row.obligationId}\` (${row.producer})${on}${hold} — you said: ${show(row.reason)}${response}`;
+      const about =
+        row.obligationId === null ? 'a defect in this change' : `\`${row.obligationId}\``;
+      return `- \`${row.id}\` — ${about} (${row.producer})${on}${hold} — you said: ${show(row.reason)}${response}`;
     }),
   ];
 }

@@ -5,7 +5,7 @@ import type { ZodSafeParseResult } from 'zod';
 import type { $ZodIssue as ZodIssue } from 'zod/v4/core';
 import type { StructuredContract } from './contract.js';
 import { type GateRefusal, judgeGate } from './obligations.js';
-import { isReviseEnvelope, mergeRevise } from './revise-merge.js';
+import { isReviseSubmission, mergeRevise } from './revise-merge.js';
 import { repairShape, type ShapeRepair } from './shape-repair.js';
 
 export type SubmitGateContract<TPayload, TGateCtx> = Pick<
@@ -50,7 +50,7 @@ export function submissionCandidate<P, C>(
   sent: unknown,
 ): SubmissionCandidate<P> {
   const envelope =
-    isRecord(sent) && contract.revise !== undefined && isReviseEnvelope(sent)
+    isRecord(sent) && contract.revise !== undefined && isReviseSubmission(contract, sent)
       ? repairShape(contract.advertisedSchema ?? contract.schema, sent).payload
       : sent;
   const merge = mergeRevise(contract, ctx, envelope);

@@ -776,6 +776,14 @@ describe('snapshotValues (1.3)', () => {
       'review-and-ship.independence.l3': 'none',
       // verified-review-cycle 5.6: unchanged parts carry their verdicts, so a re-check is scoped.
       'review-and-ship.recheckScope': 'failed',
+      'review-and-ship.sessions.architect.doer': 'fresh',
+      'review-and-ship.sessions.architect.reviewer': 'fresh',
+      'review-and-ship.sessions.detailed_design.doer': 'fresh',
+      'review-and-ship.sessions.detailed_design.reviewer': 'fresh',
+      'review-and-ship.sessions.planner.doer': 'fresh',
+      'review-and-ship.sessions.planner.reviewer': 'fresh',
+      'review-and-ship.sessions.developer.doer': 'fresh',
+      'review-and-ship.sessions.developer.reviewer': 'fresh',
       'review-and-ship.submitReviewGateCaps.comments': 4000,
       'review-and-ship.submitReviewGateCaps.description': 2000,
       // design-levels-adoption 2.4: a tick is bound to its obligation's own digest.

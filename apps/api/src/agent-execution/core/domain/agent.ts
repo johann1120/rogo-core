@@ -31,7 +31,7 @@ import type {
   BudgetContinuationStop,
 } from '../ports/BudgetContinuations.port.js';
 import type { Effort, HarnessId, Mode, ProfileAuthMode } from './execution-profile.js';
-import type { SessionSeat } from './session-seat.js';
+import type { RoundSessions, SessionSeat } from './session-seat.js';
 import type { TicketSlot } from './ticket-slot.js';
 
 // `waiting`: the step was announced and its deliverable is owed by someone
@@ -249,6 +249,7 @@ export interface AgentContext extends Omit<CompletionExecutionFacts, 'completion
   // seat (`seat` is set to it). When 01's match refuses the resume, the run starts fresh with
   // `freshSection` added to its prompt. `onResumeDecided` is told which it was.
   continuation?: RunContinuation;
+  rounds?: RoundSessions;
   // What the person answered anywhere in the change request (B-23), rendered: every answered ask of
   // every step and run, set by the executor for a change request's run; absent when nothing was
   // answered. Its own `person_answers` section of the user message.

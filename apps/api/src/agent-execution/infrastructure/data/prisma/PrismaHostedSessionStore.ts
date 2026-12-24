@@ -282,6 +282,7 @@ function baselineOfJson(value: Prisma.JsonValue | null): SessionBaseline | null 
     usage: usage !== null && typeof usage === 'object' ? (usage as unknown as TokenUsage) : null,
     maxRequestIndex: n('maxRequestIndex'),
     costUsd: n('costUsd'),
+    ...(fields.has('contextTokens') && { contextTokens: n('contextTokens') }),
   };
 }
 

@@ -42,6 +42,7 @@ import {
   LeaseLostInterruptedError,
   WorkerInterruptedError,
 } from '../../src/change-requests/core/domain/cancellation.js';
+import { roundSessionsFor } from '../../src/change-requests/infrastructure/agents/execution/round-sessions.js';
 import { getLogger } from '../../src/logger.js';
 import { FakeClaudeCodeRunner } from '../../src/shared/core/ports/__fakes__/FakeClaudeCodeRunner.js';
 import { FakePromptResolver } from '../../src/shared/core/ports/__fakes__/FakePromptResolver.js';
@@ -98,6 +99,17 @@ function ctx(over: Partial<AgentContext> = {}): AgentContext {
     seat: SEAT,
     ...over,
   };
+}
+
+const round = (cycle: number): SessionSeat => ({ ...SEAT, cycle });
+
+async function attempt(runner: FakeClaudeCodeRunner, cycle: number, recordId: string) {
+  const seat = round(cycle);
+  const rounds = await roundSessionsFor(seat);
+  const agent = new ClaudeCodeHeadlessAgent(config, new FakePromptResolver(), runner);
+  return await agent.execute(
+    ctx({ seat, activityRecordId: recordId, ...(rounds !== undefined && { rounds }) }),
+  );
 }
 
 // A run that works until it is aborted, then fails as a real runner does.
@@ -392,6 +404,97 @@ describe('a headless step’s session across attempts', () => {
     );
     expect(runner.calls[1]?.resume).toBeUndefined();
     expect(anchors.rows.get(KEY)?.tuple.model).toBe('claude-opus-5-5');
+  });
+
+  const freeze = (values: Record<string, string>): void => {
+    h.frozenSettings.snapshots.set(CR, values);
+  };
+
+  describe('a role frozen to resume its session from round to round', () => {
+    const NOW = new Date('2026-12-23T10:00:00.000Z');
+    const record = (id: string, status: string): void => {
+      h.store.activityRecords.set(id, {
+        id,
+        changeRequestId: CR,
+        phaseId: null,
+        activityType: 'solution_architect',
+        agentId: null,
+        status,
+        attemptNumber: 1,
+        maxAttempts: 3,
+        inputData: { activityType: 'solution_architect' },
+        outputData: null,
+        errorMessage: null,
+        correlationId: 'corr-1',
+        deliveredSha: null,
+        startedAt: NOW,
+        completedAt: NOW,
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+    };
+
+    it('the doer frozen resume: round 2 carries round 1’s accepted session on, forked, on the full brief', async () => {
+      freeze({ 'review-and-ship.sessions.architect.doer': 'resume' });
+      const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
+      await attempt(runner, 1, 'rec-1');
+      record('rec-1', 'success');
+      expect(anchors.rows.get(KEY)).toMatchObject({
+        providerSessionId: 'fake-session',
+        endReason: 'delivered',
+      });
+      await attempt(runner, 2, 'rec-2');
+      const [first, second] = runner.calls;
+      expect(first?.resume).toBeUndefined();
+      expect(second).toMatchObject({ resume: 'fake-session', forkSession: true });
+      expect(second?.freshPrompt).toBe(first?.prompt);
+      expect(second?.prompt.endsWith(first?.prompt ?? '?')).toBe(true);
+      expect(second?.systemPromptAppend).toBe(first?.systemPromptAppend);
+      expect(second?.maxTurns).toBe(first?.maxTurns);
+    });
+
+    it('frozen fresh, frozen for the reviewer only, or never frozen: the doer starts every round fresh', async () => {
+      for (const values of [
+        { 'review-and-ship.sessions.architect.doer': 'fresh' },
+        { 'review-and-ship.sessions.architect.reviewer': 'resume' },
+        null,
+      ]) {
+        anchors.rows.clear();
+        h.frozenSettings.snapshots.delete(CR);
+        if (values !== null) freeze(values);
+        const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
+        await attempt(runner, 1, 'rec-1');
+        record('rec-1', 'success');
+        await attempt(runner, 2, 'rec-2');
+        expect(runner.calls.map((call) => call.resume)).toEqual([undefined, undefined]);
+        expect(anchors.rows.get(KEY)?.providerSessionId).toBeNull();
+      }
+    });
+
+    it('a round whose record did not succeed is not carried on', async () => {
+      freeze({ 'review-and-ship.sessions.architect.doer': 'resume' });
+      const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
+      await attempt(runner, 1, 'rec-1');
+      record('rec-1', 'failure');
+      await attempt(runner, 2, 'rec-2');
+      expect(runner.calls[1]?.resume).toBeUndefined();
+    });
+
+    it('the session the provider lost: one fresh run, one delivery', async () => {
+      freeze({ 'review-and-ship.sessions.architect.doer': 'resume' });
+      const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
+      await attempt(runner, 1, 'rec-1');
+      record('rec-1', 'success');
+      runner.forget('fake-session');
+      const second = await attempt(runner, 2, 'rec-2');
+      expect(second.status).toBe('success');
+      expect(runner.calls.map((call) => call.resume)).toEqual([
+        undefined,
+        'fake-session',
+        undefined,
+      ]);
+      expect(runner.calls[2]?.prompt).toBe(runner.calls[0]?.prompt);
+    });
   });
 
   it('a run with no seat takes no lease and writes no anchor', async () => {

@@ -116,6 +116,7 @@ const ANSWER_PREFIX = 'answer ';
 const STEP_PREFIX = 'step ';
 // What an out-of-bounds part a person changed without a `fixes` row is recorded with.
 export const PERSON_REASON = 'changed by a person, with no reason given';
+export const TREE_REASON = 'changed in the work tree as part of this revision';
 // The most parts one refusal names before it says how many more.
 const MAX_NAMED = 25;
 
@@ -170,8 +171,9 @@ export function reviseScopeOf<TPayload, TGateCtx>(
   // Every other changed part — inside the bound, or any part when there is none — still names
   // the entries it fixes (5.4), where the doer submits edits. A planned step's status (`step
   // <id>`) is reported in `steps`, never edited: it names nothing.
+  const fromTree = adapter.workFromTree === true;
   const workInside =
-    adapter.apply === undefined
+    adapter.apply === undefined || fromTree
       ? []
       : changedWork.filter(
           (part) =>
@@ -199,6 +201,7 @@ export function reviseScopeOf<TPayload, TGateCtx>(
     rows: fixesOf(payload),
     known: new Set(entryIds),
     byPerson: submittedByPerson(contract, ctx),
+    fromTree,
     reowes: (part) => reowedBy(part, cites.byObligation, ledgerIds),
   });
   return {
@@ -218,6 +221,7 @@ interface RowsInput {
   // This list's entry ids.
   known: ReadonlySet<string>;
   byPerson: boolean;
+  fromTree: boolean;
   reowes(part: string): string[];
 }
 
@@ -239,27 +243,32 @@ function namedInRows(
   const outside = judged(input.outside);
   // A person is not refused (as the ledger holds only an agent to its verdict rules): the part is
   // shown to the reviewer all the same, and re-owes what cites it.
+  const unowned = input.byPerson || input.fromTree;
   const accepted = outside.flatMap(({ part, row }): OutOfBoundsPart[] =>
-    row === undefined && !input.byPerson
+    row === undefined && !unowned
       ? []
       : [
           {
             part,
             entries: row === undefined ? [] : [...row.entries],
-            reason: row === undefined ? PERSON_REASON : row.reason.trim(),
+            reason: row === undefined ? noRowReason(input) : row.reason.trim(),
             reowes: input.reowes(part),
           },
         ],
   );
-  const unjustified = input.byPerson
+  const unjustified = unowned
     ? []
     : outside.filter(({ row }) => row === undefined).map(({ part }) => part);
-  const unnamed = input.byPerson
+  const unnamed = unowned
     ? []
     : judged(input.inside)
         .filter(({ row }) => row === undefined)
         .map(({ part }) => part);
   return { accepted, unjustified, unnamed, badRows: [...badRows] };
+}
+
+function noRowReason(input: Pick<RowsInput, 'byPerson'>): string {
+  return input.byPerson ? PERSON_REASON : TREE_REASON;
 }
 
 function revisionAnswerFindings<P, C>(
@@ -288,7 +297,16 @@ function revisionAnswerFindings<P, C>(
     revise.basePayload as P,
     payload,
   );
-  return responseFindings(revise, payload, changed, fixesOf(payload));
+  const work = reviseWorkOf(ctx);
+  return responseFindings(
+    revise,
+    payload,
+    changed,
+    fixesOf(payload),
+    adapter.workFromTree === true
+      ? { read: contract.writesWorktree !== true || Array.isArray(work?.treeChanges) }
+      : undefined,
+  );
 }
 
 function goodRowOf(row: ReviseFixesRow, known: ReadonlySet<string>): boolean {

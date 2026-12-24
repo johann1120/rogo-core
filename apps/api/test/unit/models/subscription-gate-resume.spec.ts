@@ -11,13 +11,17 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HarnessId } from '../../../src/agent-execution/core/domain/execution-profile.js';
+import { InMemorySessionLeaseStore } from '../../../src/agent-execution/core/ports/__fakes__/InMemorySessionLeaseStore.js';
 import {
   HeadlessRunError,
   type IHeadlessAgentRunner,
+  ResumeRefusedError,
   type RunParams,
   type RunResult,
   type RunSessionStarted,
 } from '../../../src/agent-execution/core/ports/HeadlessAgentRunner.port.js';
+import { HeadlessSessionDriver } from '../../../src/agent-execution/infrastructure/agents/sessions/HeadlessSessionDriver.js';
+import { InMemoryHostedSessionStore } from '../../../src/agent-execution/infrastructure/agents/sessions/InMemoryHostedSessionStore.js';
 import { READ_ONLY_DISALLOWED_TOOLS } from '../../../src/change-requests/core/structured-contract/read-only-tools.js';
 import { DEVELOPER_TOOLS } from '../../../src/change-requests/core/structured-contract/write-tools.js';
 import type {
@@ -100,7 +104,7 @@ function params(
 
 type Behaviour = Partial<Record<HarnessId, (p: RunParams) => Promise<RunResult>>>;
 
-async function rig(behaviour: Behaviour = {}) {
+async function rig(behaviour: Behaviour = {}, gone: ReadonlySet<string> = new Set()) {
   const store = new FakeSubscriptionStore();
   await store.ensure(['claude_code', 'codex', 'grok']);
   const calls: { harness: HarnessId; params: RunParams }[] = [];
@@ -109,6 +113,7 @@ async function rig(behaviour: Behaviour = {}) {
   const runnerOf = (harness: HarnessId): IHeadlessAgentRunner => ({
     run: async (p) => {
       calls.push({ harness, params: p });
+      if (p.resume !== undefined && gone.has(p.resume)) throw new ResumeRefusedError(p.resume);
       await p.onSessionStarted?.({
         providerSessionId: p.sessionId ?? p.resume ?? `new-${harness}`,
         link: { harness, model: p.model, cwd: p.cwd, lookOnly: p.lookOnly === 'checked' },
@@ -213,6 +218,147 @@ describe('the gate in front of a resumed drive', () => {
     );
     expect(r.calls.map((c) => [c.harness, c.params.lookOnly])).toEqual([['codex', 'checked']]);
     expect(resumeFields(r.calls[0]?.params)).toEqual(NONE);
+  });
+
+  it('resumes in a look-only copy that is kept at one path', async () => {
+    const copy: LookOnlyCopy = {
+      path: '/wt.look-only/kept',
+      start: { head: 'h', tree: 't', index: 'i' },
+      refs: 'r',
+    };
+    const access: LookOnlyCopyAccess = {
+      open: () => Promise.resolve(copy),
+      changes: () => Promise.resolve({ paths: [], indexMoved: false, headMoved: false }),
+      remove: () => Promise.resolve(),
+      kept: true,
+    };
+    const r = await rig();
+    await r.gate.run(
+      params(
+        {
+          resume: 'prov-1',
+          resumeLink: { harness: 'codex', model: 'gpt-6.1-sol' },
+          prompt: 'next round',
+          freshPrompt: 'the whole brief',
+          tools: ['Read', 'Grep', 'Glob'],
+          disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
+        },
+        { lookOnlyCopy: access },
+      ),
+    );
+    expect(r.calls.map((c) => [c.harness, c.params.lookOnly, c.params.cwd])).toEqual([
+      ['codex', 'checked', '/wt.look-only/kept'],
+    ]);
+    expect(r.calls[0]?.params).toMatchObject({ resume: 'prov-1', prompt: 'next round' });
+  });
+
+  it('a link that starts fresh gets the fresh brief, never the resumed session’s prompt', async () => {
+    const r = await rig({ claude_code: () => Promise.reject(exhausted('claude-sonnet-5-5')) });
+    await r.gate.run(
+      params({
+        resume: 'prov-1',
+        resumeLink: { harness: 'claude_code', model: 'claude-sonnet-5-5' },
+        prompt: 'next round',
+        freshPrompt: 'the whole brief',
+      }),
+    );
+    expect(r.calls.map((c) => [c.harness, c.params.prompt, c.params.resume])).toEqual([
+      ['claude_code', 'next round', 'prov-1'],
+      ['codex', 'the whole brief', undefined],
+    ]);
+    expect(r.calls[1]?.params.freshPrompt).toBeUndefined();
+  });
+
+  it('a copy that is not kept starts fresh on the fresh brief', async () => {
+    const access: LookOnlyCopyAccess = {
+      open: () =>
+        Promise.resolve({
+          path: '/wt.look-only/copy-2',
+          start: { head: 'h', tree: 't', index: 'i' },
+          refs: 'r',
+        }),
+      changes: () => Promise.resolve({ paths: [], indexMoved: false, headMoved: false }),
+      remove: () => Promise.resolve(),
+    };
+    const r = await rig();
+    await r.gate.run(
+      params(
+        {
+          resume: 'prov-1',
+          resumeLink: { harness: 'codex', model: 'gpt-6.1-sol' },
+          prompt: 'next round',
+          freshPrompt: 'the whole brief',
+          tools: ['Read', 'Grep', 'Glob'],
+          disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
+        },
+        { lookOnlyCopy: access },
+      ),
+    );
+    expect(r.calls[0]?.params).toMatchObject({ prompt: 'the whole brief', lookOnly: 'checked' });
+    expect(resumeFields(r.calls[0]?.params)).toEqual(NONE);
+  });
+
+  it('a refused resume leaves the gate as it is: no failover and no cooldown', async () => {
+    const r = await rig({
+      claude_code: (p) =>
+        p.resume === undefined
+          ? Promise.resolve(result(p.model))
+          : Promise.reject(new ResumeRefusedError(p.resume)),
+    });
+    await expect(
+      r.gate.run(
+        params({
+          resume: 'prov-1',
+          resumeLink: { harness: 'claude_code', model: 'claude-sonnet-5-5' },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ResumeRefusedError);
+    expect(r.calls.map((c) => c.harness)).toEqual(['claude_code']);
+    expect(r.store.rows.get('claude_code')?.cooldown ?? null).toBeNull();
+  });
+
+  it('under the session driver: a refused next-round resume runs once more, fresh, through the gate', async () => {
+    const r = await rig({}, new Set(['new-claude_code']));
+    const leases = new InMemorySessionLeaseStore();
+    const anchors = new InMemoryHostedSessionStore(() => leases);
+    const driver = new HeadlessSessionDriver({
+      anchors: () => anchors,
+      leases: () => leases,
+      logger: { info: noop, warn: noop, debug: noop } as never,
+    });
+    const seat = {
+      changeRequestId: 'cr',
+      stepId: 'phases--P1--developer',
+      phaseId: 'P1',
+      activityType: 'developer',
+      member: null,
+    };
+    const drive = (cycle: number, record: string) =>
+      driver.drive(
+        r.gate,
+        {
+          seat: { ...seat, cycle },
+          agentId: 'agent',
+          harness: 'claude_code',
+          activityRecordId: record,
+          rounds: {
+            earlier: cycle === 1 ? [] : [{ ...seat, cycle: 1 }],
+            accepted: () => Promise.resolve(true),
+          },
+        },
+        params({ prompt: 'the whole brief' }),
+      );
+    await drive(1, 'rec-1');
+    const second = await drive(2, 'rec-2');
+    expect(
+      r.calls.map((c) => [c.harness, c.params.resume, c.params.prompt === 'the whole brief']),
+    ).toEqual([
+      ['claude_code', undefined, true],
+      ['claude_code', 'new-claude_code', false],
+      ['claude_code', undefined, true],
+    ]);
+    expect(second.stopReason).toBe('end_turn');
+    expect(r.store.rows.get('claude_code')?.cooldown ?? null).toBeNull();
   });
 
   it('tells onSessionStarted the link that runs; a hard death on a fallback leaves it naming the fallback', async () => {

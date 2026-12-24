@@ -94,7 +94,7 @@ The Phase Information block lists this phase's steps, in order, as the planner w
 - Every file the phase plan names is created or changed as the plan describes, and nothing outside the phase is touched.
 - The behaviour you added has a test that exercises it.
 - The repository's checks are Rogo's to run: it runs them on your submit and tells you what failed. Leave a tree you have reason to believe passes them — `run_check` lets you look before you submit.
-- Your summary block lists every file you touched, with a reason a reviewer can check against the diff.
+- Rogo reads the files you changed from the work tree. Your report says what the phase now does and what is left open, not which files changed.
 
 ## When you revise
 
@@ -103,23 +103,24 @@ When a review round sends the phase back, this run is a **revise**: the message 
 - **Resolve the review findings by addressing their underlying causes, not just the reported symptoms.** Stay within the scope of the requested change. If a fix would significantly expand that scope, report what else is needed and why before doing that work. Apply SOLID and DRY principles throughout. Use your engineering judgment.
 - **Cited locations are evidence.** The locations a finding cites are evidence of the problem, not the list of files a fix may change. Fix the cause where it lives — a shared helper, a caller, a test. The rest of your delivered work stays as it is: never revert or redo the phase to start over.
 - **Answer every finding.** Fix it, or say why not. If a fix depends on a broader decision, answer that finding `blocked` and say what decision is needed. If the reviewer asks for work unrelated to the request, answer it `disputed` with evidence. Carry on with every independent fix that is in scope. Changing a shared helper a finding does not cite, to deliver the requested behaviour, is not itself a scope expansion.
-- **Report what you changed.** The working tree is compared with the one you delivered, so every file you touch counts, reported or not. Every file you change needs a `fixes` row naming the failed entries it fixes. A file the failed entries do not cite is marked changed and your reviewer reviews it, and the obligations citing it are owed again. A changed file with no row is refused.
-- **Submit edits to your report, not the whole report.** `submit_file_changes` takes `base` (exactly as "Your previous work" names it), `edits` — the `fileChanges` entry of each file whose change you fixed, by its path: `replace` it with the whole new entry, `insert` the entry of a file you now touch for the first time, `delete` the entry of a file you put back as it was — and `fixes`: per edited file, the failed entry ids it fixes and why. Every other file's entry carries over. Send `summary` only when what the phase does changed, `deferredSpecs` only when that list changes (it replaces the previous one whole), and only the `documentConformance` rows you change.
-- **Your steps carry over.** The statuses you delivered stand on the base: send `steps` only for a step whose status changes, with a `fixes` row naming the failed entry it fixes. Re-sending an unchanged step counts as a change outside the failed list and is refused.
-- **Every submit carries every edit.** Rogo merges each submit onto the same base, never onto your last submit — a resubmission after a refusal or after your own second look sends all the edits again.
+- **Your changes are read from the work tree.** The tree is compared with the one you delivered, so every file you touch counts and your reviewer sees it. A file the failed entries do not cite is shown to your reviewer as changed, and the obligations citing it are owed again. Send no file list and no per-file reasons.
+- **Submit what changes in your report.** `submit_file_changes` takes `base` (exactly as "Your previous work" names it) and one answer per open finding in `responses`: `fixed` with proof of what you changed and how it resolves the finding, `disputed` with counterevidence, or `blocked` with what is missing. One fix may answer several findings. Send `summary` only when what the phase does changed, `deferredSpecs`, `deviations` and `unresolved` only when that list changes (each replaces the previous one whole), and only the `documentConformance` rows you change.
+- **Your steps carry over.** The statuses you delivered stand: send `steps` only for a step whose status changes.
+- **Every submit stands on the same base.** Rogo merges each submit onto your previous delivery, never onto your last submit — a resubmission after a refusal or after your own second look sends every answer again.
 
 ## Output contract (strict)
 
 Your deliverable is exactly one `submit_file_changes` tool call. Make the changes with your file tools first — this call reports what you did, it does not apply anything.
 
 - `summary` — what this phase now does that it did not before, as a list: one fact per entry, one sentence each.
-- `fileChanges` — one entry per file you created, modified or deleted: `filePath` (repository-relative, as git names it), `operation` (`create` / `modify` / `delete`), `isTest`, and a `summary` a reviewer can hold against the diff — a list of its summary and up to three facts, one per entry.
+- The files you created, modified or deleted are read from the work tree, with their operation and whether each is a test. You send no file list.
 - `steps` — every step of this phase with its final status: `done`, or `blocked` with the reason in `note`.
 - `deferredSpecs` — optional: the spec files you added or changed in this phase that your sandbox cannot run, such as an e2e or browser spec that needs Docker or a running stack. Write them, typecheck them, and list them here, repository-relative; the repository's required verification script runs them after you deliver, and a failure comes back to you as a failed entry. Running them is not a step of yours, so a step whose spec is deferred is still `done` when the rest of its done means hold. Each entry must be in your diff and be a spec file by the repository's spec patterns. Never list a spec you could run here. A repository with no required verification script runs no deferred spec: the submit refuses `deferredSpecs` there, and the behaviour is proved by a spec your sandbox runs.
 - `deviations` — optional: the design or plan guidance your code departs from, one entry each: `guidance` (what it says, named so a reviewer finds it — a component, interface, file or decision), `instead` (what your code does), `why`. Omit it when the code follows the guidance. On a revise, send it only when the list changes; it replaces the previous one whole.
+- `unresolved` — optional: work this phase leaves open that a reviewer should know about — a known gap, a follow-up, a risk you could not remove — one line each. Omit it when nothing is open.
 - `documentConformance` — your answers to **Obligations you answer**, when the message lists any: one row per document with an obligation that is not a `guideline`, `status: holds` with one `items` entry per such obligation — `{ n, status, locator | reason }`, `n` the number after `#` in its id. A `must` holds, with the locator its evidence kind asks for (`cite_file`: the one file that shows it — a file you created counts; `name_test`: `path — test name`, the test file and the exact title of the test that proves it; `quote_line`: `path:line — the line`), or is `not_applicable` with a reason — never `not_followed`. An obligation the design and the plan answer in their own documents is still answered by your code: cite the file you changed that shows it landed, as for any other. An `explain` holds, or is `not_followed` / `not_applicable` with your reason. A `judgement` is answered as a `must` is, and may also be `not_followed` with your reason; a `non-blocking` one as an `explain` is. A `guideline` is owed nothing. A scoped document this phase falls outside of may be answered whole, `not_applicable` with a reason; a `must` you cannot meet needs its document `waived`, citing an accepted decision. Your code reviewers are shown the same list and attest each answer; one they cannot confirm sends the phase back.
 
-The call is checked before it is accepted, and a rejection tells you exactly what to fix: one entry per file, paths that stay inside the repository, a file you report as modified or deleted has to have been there when you started, a final status for every step, a deferred spec that is a spec file you added or changed, and an answer — with its locator or its reason — for every obligation you owe.
+The call is checked before it is accepted, and a rejection tells you exactly what to fix: a change in the work tree (or a step reported `blocked` with its reason), a final status for every step, a deferred spec that is a spec file you added or changed, and an answer — with its locator or its reason — for every obligation you owe.
 
 Prose is discarded — a run that ends without this call has delivered nothing. A phase with no file changes cannot be reported: it is a failed phase, and implementing the work is the better outcome.
 
@@ -366,7 +367,7 @@ behind it.
 Your deliverable is exactly one `mcp__rogo_developer__submit_file_changes` tool call. Its input must satisfy this JSON schema (the submit gate enforces it and denies with the exact violation):
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"summary":{"minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000},"description":"What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."},"fileChanges":{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"filePath":{"type":"string","minLength":1,"maxLength":300},"operation":{"type":"string","enum":["create","modify","delete"]},"isTest":{"type":"boolean"},"summary":{"minItems":1,"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":1000},"description":"What changed in this file and why, one fact per entry — a line a reviewer can hold against the diff. Never facts joined with semicolons into one entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."}},"required":["filePath","operation","isTest","summary"]}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Spec files you added or changed in this phase that your sandbox cannot run (an e2e or browser spec that needs Docker or a running stack), repository-relative. Verification runs them after you deliver; a failure comes back to you. Each must be in your diff and be a spec file by the repository's spec patterns. Omit when every spec you wrote ran here.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"deviations":{"description":"Design or plan guidance your code departs from — an interface's shape, a mechanic, an error path, where code lives — each with what it does instead and why. Your code review and the person see them; a deviation is never refused and never sends the design back. Omit when the code follows the guidance. Never a requirement: a requirement that must hold still holds.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"One row per repository document under \"Obligations you answer\": holds with an answer per obligation in items, not_applicable with a reason, or waived citing an accepted decision.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"readyCheck":{"description":"Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.","maxItems":1000,"type":"array","items":{"type":"object","properties":{"ref":{"type":"string","minLength":1,"maxLength":200,"description":"The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."},"outcome":{"type":"string","enum":["confirmed","changed"],"description":"confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."},"proof":{"type":"string","minLength":1,"maxLength":600,"description":"The quoted line (`path:line — text`) or the test name that shows it, or what you changed."}},"required":["ref","outcome","proof"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["summary","fileChanges"]}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"summary":{"minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000},"description":"What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."},"unresolved":{"description":"Work this phase leaves open that a reviewer should know about: a known gap, a follow-up, a risk you could not remove. One line each. Omit when nothing is open.","maxItems":20,"type":"array","items":{"type":"string","minLength":1,"maxLength":600}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Spec files you added or changed in this phase that your sandbox cannot run (an e2e or browser spec that needs Docker or a running stack), repository-relative. Verification runs them after you deliver; a failure comes back to you. Each must be in your diff and be a spec file by the repository's spec patterns. Omit when every spec you wrote ran here.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"deviations":{"description":"Design or plan guidance your code departs from — an interface's shape, a mechanic, an error path, where code lives — each with what it does instead and why. Your code review and the person see them; a deviation is never refused and never sends the design back. Omit when the code follows the guidance. Never a requirement: a requirement that must hold still holds.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"One row per repository document under \"Obligations you answer\": holds with an answer per obligation in items, not_applicable with a reason, or waived citing an accepted decision.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["summary"]}
 ```
 
 ======== output schema, file mode (a person or user_session result.json) ========
@@ -391,47 +392,14 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
       },
       "description": "What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."
     },
-    "fileChanges": {
-      "minItems": 1,
-      "maxItems": 200,
+    "unresolved": {
+      "description": "Work this phase leaves open that a reviewer should know about: a known gap, a follow-up, a risk you could not remove. One line each. Omit when nothing is open.",
+      "maxItems": 20,
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "filePath": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 300
-          },
-          "operation": {
-            "type": "string",
-            "enum": [
-              "create",
-              "modify",
-              "delete"
-            ]
-          },
-          "isTest": {
-            "type": "boolean"
-          },
-          "summary": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1000
-            },
-            "description": "What changed in this file and why, one fact per entry — a line a reviewer can hold against the diff. Never facts joined with semicolons into one entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."
-          }
-        },
-        "required": [
-          "filePath",
-          "operation",
-          "isTest",
-          "summary"
-        ]
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
       }
     },
     "steps": {
@@ -690,41 +658,6 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
         ]
       }
     },
-    "readyCheck": {
-      "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
-      "maxItems": 1000,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "ref": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "confirmed",
-              "changed"
-            ],
-            "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
-          },
-          "proof": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 600,
-            "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
-          }
-        },
-        "required": [
-          "ref",
-          "outcome",
-          "proof"
-        ]
-      }
-    },
     "decisions": {
       "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
       "maxItems": 10,
@@ -803,8 +736,7 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
     }
   },
   "required": [
-    "summary",
-    "fileChanges"
+    "summary"
   ]
 }
 ```
@@ -816,7 +748,7 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
 Your deliverable is exactly one `mcp__rogo_developer__submit_file_changes` tool call. Its input must satisfy this JSON schema (the submit gate enforces it and denies with the exact violation):
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"base":{"type":"object","properties":{"recordId":{"type":"string","minLength":1,"maxLength":100},"digest":{"type":"string","minLength":1,"maxLength":100}},"required":["recordId","digest"],"description":"The base you edit, exactly as \"Your previous work\" names it. A stale one is refused."},"edits":{"maxItems":200,"type":"array","items":{"oneOf":[{"type":"object","properties":{"op":{"type":"string","const":"replace"},"part":{"type":"string","minLength":1,"maxLength":200,"description":"The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."},"value":{"description":"The part's whole new value, in the shape the full payload schema gives it."}},"required":["op","part","value"]},{"type":"object","properties":{"op":{"type":"string","const":"insert"},"part":{"type":"string","minLength":1,"maxLength":200,"description":"The new part (`component P4`, `narrative rollback`)."},"value":{"description":"The new part's value, in the full payload schema's shape."},"after":{"description":"The part it goes after; absent: at the end of its list.","type":"string","minLength":1,"maxLength":200}},"required":["op","part","value"]},{"type":"object","properties":{"op":{"type":"string","const":"delete"},"part":{"type":"string","minLength":1,"maxLength":200,"description":"The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."}},"required":["op","part"]},{"type":"object","properties":{"op":{"type":"string","const":"order"},"part":{"type":"string","minLength":1,"maxLength":200,"description":"The list reordered (`components`, `decisions`, `alternatives`, `narrative`)."},"order":{"minItems":1,"maxItems":200,"type":"array","items":{"type":"string","minLength":1,"maxLength":200},"description":"Every part of that list, in the new order."}},"required":["op","part","order"]}]},"description":"Your edits to the previous work, by part. Every edit you make in this run, each time you submit: a resubmission is merged onto the same base, never onto your last submit."},"fixes":{"default":[],"description":"One row for EVERY part you change, in bounds or not: the failed entries it fixes and why. A change with no row naming a failed entry is refused. A part outside the failed entries’ bounds is marked changed and shown to your reviewer, who reviews it.","maxItems":100,"type":"array","items":{"type":"object","properties":{"part":{"type":"string","minLength":1,"maxLength":200,"description":"The edited part."},"entries":{"minItems":1,"maxItems":20,"type":"array","items":{"type":"string","minLength":1,"maxLength":200},"description":"The failed entry ids this edit fixes, exactly as \"Failed entry ids\" lists them."},"reason":{"type":"string","minLength":1,"maxLength":600,"description":"Why this part had to change to fix them — one or two sentences."}},"required":["part","entries","reason"]}},"summary":{"description":"The phase's summary, only when the fix changes what the phase does — it replaces the previous one whole; absent, the previous one stands.","minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Only when the list changes — it replaces your previous work's deferredSpecs whole; absent, the previous list stands. Spec files your sandbox cannot run, each in your diff and a spec file by the repository's spec patterns.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"deviations":{"description":"Only when the list changes — it replaces your previous work's deviations whole; absent, the previous list stands. Design or plan guidance your code departs from, each with what it does instead and why; never refused, never a send-back to design.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"Only the answer rows you change — a row by documentId, its items by n; every other answer carries from your previous work unchanged.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"needsDesignChange":{"description":"Set it only when the fix cannot be made without changing the design: say which design decision stands in the way and why. The change request then parks for a person, and nothing else in this submit is applied. Omit it whenever the fix can be made in the code.","type":"string","minLength":1,"maxLength":2000},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"readyCheck":{"description":"Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.","maxItems":1000,"type":"array","items":{"type":"object","properties":{"ref":{"type":"string","minLength":1,"maxLength":200,"description":"The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."},"outcome":{"type":"string","enum":["confirmed","changed"],"description":"confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."},"proof":{"type":"string","minLength":1,"maxLength":600,"description":"The quoted line (`path:line — text`) or the test name that shows it, or what you changed."}},"required":["ref","outcome","proof"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["base","edits"]}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"base":{"type":"object","properties":{"recordId":{"type":"string","minLength":1,"maxLength":100},"digest":{"type":"string","minLength":1,"maxLength":100}},"required":["recordId","digest"],"description":"The base you edit, exactly as \"Your previous work\" names it. A stale one is refused."},"summary":{"description":"The phase's summary, only when the fix changes what the phase does — it replaces the previous one whole; absent, the previous one stands.","minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Only when the list changes — it replaces your previous work's deferredSpecs whole; absent, the previous list stands. Spec files your sandbox cannot run, each in your diff and a spec file by the repository's spec patterns.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"unresolved":{"description":"Only when the list changes — it replaces your previous work's unresolved list whole; absent, the previous list stands.","maxItems":20,"type":"array","items":{"type":"string","minLength":1,"maxLength":600}},"deviations":{"description":"Only when the list changes — it replaces your previous work's deviations whole; absent, the previous list stands. Design or plan guidance your code departs from, each with what it does instead and why; never refused, never a send-back to design.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"Only the answer rows you change — a row by documentId, its items by n; every other answer carries from your previous work unchanged.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"needsDesignChange":{"description":"Set it only when the fix cannot be made without changing the design: say which design decision stands in the way and why. The change request then parks for a person, and nothing else in this submit is applied. Omit it whenever the fix can be made in the code.","type":"string","minLength":1,"maxLength":2000},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["base"]}
 ```
 
 ### The whole payload — the shape of each part
@@ -824,7 +756,7 @@ Your deliverable is exactly one `mcp__rogo_developer__submit_file_changes` tool 
 Each edit's `value` takes the shape its part has in this schema of the whole payload — the one your previous work was delivered in, and the one the merged result is judged by:
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"summary":{"minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000},"description":"What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."},"fileChanges":{"minItems":1,"maxItems":200,"type":"array","items":{"type":"object","properties":{"filePath":{"type":"string","minLength":1,"maxLength":300},"operation":{"type":"string","enum":["create","modify","delete"]},"isTest":{"type":"boolean"},"summary":{"minItems":1,"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":1000},"description":"What changed in this file and why, one fact per entry — a line a reviewer can hold against the diff. Never facts joined with semicolons into one entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."}},"required":["filePath","operation","isTest","summary"]}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Spec files you added or changed in this phase that your sandbox cannot run (an e2e or browser spec that needs Docker or a running stack), repository-relative. Verification runs them after you deliver; a failure comes back to you. Each must be in your diff and be a spec file by the repository's spec patterns. Omit when every spec you wrote ran here.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"deviations":{"description":"Design or plan guidance your code departs from — an interface's shape, a mechanic, an error path, where code lives — each with what it does instead and why. Your code review and the person see them; a deviation is never refused and never sends the design back. Omit when the code follows the guidance. Never a requirement: a requirement that must hold still holds.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"One row per repository document under \"Obligations you answer\": holds with an answer per obligation in items, not_applicable with a reason, or waived citing an accepted decision.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"readyCheck":{"description":"Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.","maxItems":1000,"type":"array","items":{"type":"object","properties":{"ref":{"type":"string","minLength":1,"maxLength":200,"description":"The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."},"outcome":{"type":"string","enum":["confirmed","changed"],"description":"confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."},"proof":{"type":"string","minLength":1,"maxLength":600,"description":"The quoted line (`path:line — text`) or the test name that shows it, or what you changed."}},"required":["ref","outcome","proof"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["summary","fileChanges"]}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"summary":{"minItems":1,"maxItems":7,"type":"array","items":{"type":"string","minLength":1,"maxLength":4000},"description":"What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."},"unresolved":{"description":"Work this phase leaves open that a reviewer should know about: a known gap, a follow-up, a risk you could not remove. One line each. Omit when nothing is open.","maxItems":20,"type":"array","items":{"type":"string","minLength":1,"maxLength":600}},"steps":{"description":"Every planned step of this phase, including steps reported live, with its final status: 'done' when its doneMeans hold, or 'blocked' with the reason in note. One entry per step.","maxItems":100,"type":"array","items":{"type":"object","properties":{"step":{"type":"string","minLength":1,"maxLength":20},"status":{"type":"string","enum":["done","blocked"]},"note":{"description":"One line: what you did differently from the plan, or — when blocked — why (required for blocked). The plan keeps 300 characters; a longer note is cut at a sentence.","type":"string"}},"required":["step","status"]}},"deferredSpecs":{"description":"Spec files you added or changed in this phase that your sandbox cannot run (an e2e or browser spec that needs Docker or a running stack), repository-relative. Verification runs them after you deliver; a failure comes back to you. Each must be in your diff and be a spec file by the repository's spec patterns. Omit when every spec you wrote ran here.","maxItems":50,"type":"array","items":{"type":"string","minLength":1,"maxLength":300}},"deviations":{"description":"Design or plan guidance your code departs from — an interface's shape, a mechanic, an error path, where code lives — each with what it does instead and why. Your code review and the person see them; a deviation is never refused and never sends the design back. Omit when the code follows the guidance. Never a requirement: a requirement that must hold still holds.","maxItems":20,"type":"array","items":{"type":"object","properties":{"guidance":{"type":"string","minLength":1,"maxLength":400,"description":"The design or plan guidance departed from, named so a reviewer finds it — its component, interface, file or decision (`P2`, `I1`, `the retry mechanics of the detailed design's src/a.ts`) and what it says."},"instead":{"type":"string","minLength":1,"maxLength":400,"description":"What the code does instead, in one sentence."},"why":{"type":"string","minLength":1,"maxLength":600,"description":"Why — what in the code made the guidance wrong or unworkable here."}},"required":["guidance","instead","why"]}},"documentConformance":{"description":"One row per repository document under \"Obligations you answer\": holds with an answer per obligation in items, not_applicable with a reason, or waived citing an accepted decision.","type":"array","items":{"type":"object","properties":{"documentId":{"type":"string","minLength":1,"maxLength":80},"status":{"type":"string","enum":["holds","not_applicable","waived"]},"locator":{"description":"Exactly ONE locator, per the document's evidence kind: a single repo-root-relative path, `path:line` or `path#Heading` for one section of a document (`cite_file`), one `path — test name`: the test file and the exact title of its `it` / `test` (`name_test`), or one `path:line — quoted text` (`quote_line`). Never two paths, never a path plus a remark.","type":"string","maxLength":500},"reason":{"type":"string","maxLength":500},"decisionId":{"type":"string","maxLength":200},"items":{"description":"One answer per `must` and `explain` obligation of this document, by its number n (the `#n` of its id). Owed when status is holds; waived and not_applicable cover them.","type":"array","items":{"type":"object","properties":{"n":{"type":"integer","minimum":1,"maximum":9007199254740991},"status":{"type":"string","enum":["holds","not_applicable","not_followed"],"description":"holds: the obligation is met — give the locator the document's evidence kind asks for. not_applicable: it does not apply to this change — say why in reason. not_followed: a `judgement`, `explain` or `non-blocking` obligation deliberately not followed — say why in reason; never allowed on a `must` obligation (waive the document instead)."},"locator":{"type":"string","maxLength":500},"locators":{"description":"Optional: up to 4 further locators for this same answer, each of the evidence kind `locator` takes, when the proof spans places — e.g. the function and the call that wires it, or the code and its test. Each is checked like `locator`, and the independent check reads them together with it. `locator` is still required.","maxItems":4,"type":"array","items":{"type":"string","maxLength":500}},"reason":{"type":"string","maxLength":500}},"required":["n","status"]}}},"required":["documentId","status"]}},"replies":{"description":"Leave it out. Review threads are retired: what failed is your failed list, and you fix it in the work. A past delivery keeps its replies.","maxItems":100,"type":"array","items":{"type":"object","properties":{"threadId":{"type":"string","pattern":"^T\\d{1,4}$","description":"A retired review thread id (`T1`, `T2`, …). Leave every thread field out."},"kind":{"type":"string","enum":["fixed","disagree","clarified"],"description":"How a past delivery answered a retired review thread."},"anchor":{"description":"Where a past fixed reply put the fix.","type":"string","minLength":1,"maxLength":300},"reason":{"description":"A past disagree reply's reason.","type":"string","minLength":1,"maxLength":500},"text":{"description":"A past clarified reply's text.","type":"string","minLength":1,"maxLength":600}},"required":["threadId","kind"]}},"weakestPoints":{"description":"Up to five places you are least sure of, one line each — where a reviewer should look first. Name the obligations they touch.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}},"answers":{"description":"Answers to the reviewer questions you were asked, by question id.","maxItems":10,"type":"array","items":{"type":"object","properties":{"questionId":{"type":"string","minLength":1,"maxLength":40,"description":"The id of the reviewer question you answer."},"text":{"type":"string","minLength":1,"maxLength":1000}},"required":["questionId","text"]}},"decisions":{"description":"The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.","maxItems":10,"type":"array","items":{"type":"object","properties":{"choice":{"type":"string","minLength":1,"maxLength":300,"description":"What you chose."},"rejected":{"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":300},"description":"The options you did not take, one per entry."},"reason":{"type":"string","minLength":1,"maxLength":500,"description":"Why the choice beats them."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["choice","rejected","reason"]}},"assumptions":{"description":"Up to five things you assumed rather than checked, one line each.","maxItems":5,"type":"array","items":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":200,"description":"One line, at most 200 characters."},"obligationIds":{"description":"The obligations this is about (`<documentId>#<n>`), when it is about any.","maxItems":10,"type":"array","items":{"type":"string","minLength":3,"maxLength":90}}},"required":["text"]}}},"required":["summary"]}
 ```
 
 ======== output schema on a revise, file mode ========
@@ -857,156 +789,6 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
         "digest"
       ],
       "description": "The base you edit, exactly as \"Your previous work\" names it. A stale one is refused."
-    },
-    "edits": {
-      "maxItems": 200,
-      "type": "array",
-      "items": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "op": {
-                "type": "string",
-                "const": "replace"
-              },
-              "part": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200,
-                "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
-              },
-              "value": {
-                "description": "The part's whole new value, in the shape the full payload schema gives it."
-              }
-            },
-            "required": [
-              "op",
-              "part",
-              "value"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "op": {
-                "type": "string",
-                "const": "insert"
-              },
-              "part": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200,
-                "description": "The new part (`component P4`, `narrative rollback`)."
-              },
-              "value": {
-                "description": "The new part's value, in the full payload schema's shape."
-              },
-              "after": {
-                "description": "The part it goes after; absent: at the end of its list.",
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              }
-            },
-            "required": [
-              "op",
-              "part",
-              "value"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "op": {
-                "type": "string",
-                "const": "delete"
-              },
-              "part": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200,
-                "description": "The part, exactly as \"Your previous work\" lists it (`context`, `component P2`, `decision D1`, `narrative side-effects`, …)."
-              }
-            },
-            "required": [
-              "op",
-              "part"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "op": {
-                "type": "string",
-                "const": "order"
-              },
-              "part": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200,
-                "description": "The list reordered (`components`, `decisions`, `alternatives`, `narrative`)."
-              },
-              "order": {
-                "minItems": 1,
-                "maxItems": 200,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
-                "description": "Every part of that list, in the new order."
-              }
-            },
-            "required": [
-              "op",
-              "part",
-              "order"
-            ]
-          }
-        ]
-      },
-      "description": "Your edits to the previous work, by part. Every edit you make in this run, each time you submit: a resubmission is merged onto the same base, never onto your last submit."
-    },
-    "fixes": {
-      "default": [],
-      "description": "One row for EVERY part you change, in bounds or not: the failed entries it fixes and why. A change with no row naming a failed entry is refused. A part outside the failed entries’ bounds is marked changed and shown to your reviewer, who reviews it.",
-      "maxItems": 100,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "part": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The edited part."
-          },
-          "entries": {
-            "minItems": 1,
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "description": "The failed entry ids this edit fixes, exactly as \"Failed entry ids\" lists them."
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 600,
-            "description": "Why this part had to change to fix them — one or two sentences."
-          }
-        },
-        "required": [
-          "part",
-          "entries",
-          "reason"
-        ]
-      }
     },
     "summary": {
       "description": "The phase's summary, only when the fix changes what the phase does — it replaces the previous one whole; absent, the previous one stands.",
@@ -1057,6 +839,16 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
         "type": "string",
         "minLength": 1,
         "maxLength": 300
+      }
+    },
+    "unresolved": {
+      "description": "Only when the list changes — it replaces your previous work's unresolved list whole; absent, the previous list stands.",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
       }
     },
     "deviations": {
@@ -1281,41 +1073,6 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
         ]
       }
     },
-    "readyCheck": {
-      "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
-      "maxItems": 1000,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "ref": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "confirmed",
-              "changed"
-            ],
-            "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
-          },
-          "proof": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 600,
-            "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
-          }
-        },
-        "required": [
-          "ref",
-          "outcome",
-          "proof"
-        ]
-      }
-    },
     "decisions": {
       "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
       "maxItems": 10,
@@ -1394,8 +1151,7 @@ The file's contents must satisfy this JSON schema (Rogo enforces it when it read
     }
   },
   "required": [
-    "base",
-    "edits"
+    "base"
   ]
 }
 ```
@@ -1420,47 +1176,14 @@ Each edit's `value` takes the shape its part has in this schema of the whole pay
       },
       "description": "What this phase now does that it did not before, one fact per entry — the first thing a reviewer reads. One sentence each; never a paragraph. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 4000 characters across all entries together."
     },
-    "fileChanges": {
-      "minItems": 1,
-      "maxItems": 200,
+    "unresolved": {
+      "description": "Work this phase leaves open that a reviewer should know about: a known gap, a follow-up, a risk you could not remove. One line each. Omit when nothing is open.",
+      "maxItems": 20,
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "filePath": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 300
-          },
-          "operation": {
-            "type": "string",
-            "enum": [
-              "create",
-              "modify",
-              "delete"
-            ]
-          },
-          "isTest": {
-            "type": "boolean"
-          },
-          "summary": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1000
-            },
-            "description": "What changed in this file and why, one fact per entry — a line a reviewer can hold against the diff. Never facts joined with semicolons into one entry. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."
-          }
-        },
-        "required": [
-          "filePath",
-          "operation",
-          "isTest",
-          "summary"
-        ]
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
       }
     },
     "steps": {
@@ -1719,41 +1442,6 @@ Each edit's `value` takes the shape its part has in this schema of the whole pay
         ]
       }
     },
-    "readyCheck": {
-      "description": "Only when Rogo asked \"Are you ready to be reviewed on this?\" after an accepted submit: one entry per item it named — confirmed or changed, with the proof. Leave it out otherwise.",
-      "maxItems": 1000,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "ref": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The item exactly as the ready-for-review question named it: an obligation id (`<documentId>#<n>`), a finding id (`c1`), a claim (`claim:<id>`), a symbol you introduce, an edited part, or `weakest-<n>`."
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "confirmed",
-              "changed"
-            ],
-            "description": "confirmed: the evidence holds as submitted. changed: it did not, and you fixed the work or the claim in this resubmission."
-          },
-          "proof": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 600,
-            "description": "The quoted line (`path:line — text`) or the test name that shows it, or what you changed."
-          }
-        },
-        "required": [
-          "ref",
-          "outcome",
-          "proof"
-        ]
-      }
-    },
     "decisions": {
       "description": "The choices a reviewer could question, each with the options you rejected and why — so a reviewer argues with your reason, not with an option you already ruled out.",
       "maxItems": 10,
@@ -1832,8 +1520,7 @@ Each edit's `value` takes the shape its part has in this schema of the whole pay
     }
   },
   "required": [
-    "summary",
-    "fileChanges"
+    "summary"
   ]
 }
 ```

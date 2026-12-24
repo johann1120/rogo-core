@@ -34,6 +34,8 @@ export const sessionResumedPayloadSchema = z.object({
   // How the last drive ended (`interrupted`, `interrupted_submitted`, `idle`, …), when it said;
   // a string, so a new end reason never quarantines a line.
   endReason: z.string().min(1).nullable().optional(),
+  trigger: z.string().min(1).optional(),
+  fromCycle: z.number().int().positive().nullable().optional(),
 });
 export type SessionResumedPayload = z.infer<typeof sessionResumedPayloadSchema>;
 

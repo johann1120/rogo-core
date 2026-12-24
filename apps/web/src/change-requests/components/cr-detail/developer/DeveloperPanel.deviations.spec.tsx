@@ -62,3 +62,35 @@ describe('DeveloperPanel — deviations from the design', () => {
     expect(screen.queryByTestId('developer-deviations')).toBeNull();
   });
 });
+
+describe('DeveloperPanel — a report read from the work tree', () => {
+  it('shows a derived report, whose files carry no summary, and an old one alike', () => {
+    const derived = submitFileChangesSchema.parse({
+      summary: ['Reminders retry in the sender.'],
+      reportVersion: 2,
+      fileChanges: [
+        { filePath: 'apps/api/src/reminders/sender.ts', operation: 'modify', isTest: false },
+      ],
+    });
+    render(panel(derived));
+    expect(screen.getByTestId('developer-panel').textContent).toContain('sender.ts');
+    cleanup();
+    render(panel(submitFileChangesSchema.parse({ summary: ['Old report.'], fileChanges: FILES })));
+    expect(screen.getByTestId('developer-panel').textContent).toContain('sender.ts');
+  });
+
+  it('lists the work the developer left open, and no such section when there is none', () => {
+    const payload = submitFileChangesSchema.parse({
+      summary: ['Reminders retry in the sender.'],
+      fileChanges: FILES,
+      unresolved: ['The provider timeout is still the default.'],
+    });
+    render(panel(payload));
+    expect(screen.getByTestId('developer-unresolved').textContent).toContain(
+      'The provider timeout is still the default.',
+    );
+    cleanup();
+    render(panel(submitFileChangesSchema.parse({ summary: ['s'], fileChanges: FILES })));
+    expect(screen.queryByTestId('developer-unresolved')).toBeNull();
+  });
+});

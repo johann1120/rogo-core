@@ -252,7 +252,7 @@ describe('DeveloperPanel', () => {
   it('renders nothing for a payload that fails schema validation', () => {
     const { container } = render(
       <DeveloperPanel
-        record={record({ outputData: { payload: { summary: ['x'], fileChanges: [] } } })}
+        record={record({ outputData: { payload: { summary: 'x', fileChanges: 'none' } } })}
       />,
     );
     expect(container.textContent).toBe('');

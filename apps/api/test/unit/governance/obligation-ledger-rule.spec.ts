@@ -791,6 +791,98 @@ describe('the verdict follows the disputes (7.5)', () => {
   });
 });
 
+function defect(basis: 'obligation' | 'requirement' | 'regression', id = 'd1'): ReviewFindingRef {
+  return {
+    id,
+    blocking: true,
+    toHold: 'An empty id is refused before normalize runs.',
+    anchor: 'src/a.ts:5',
+    relevance: { basis },
+  };
+}
+
+describe('a defect no obligation describes blocks on its own evidence', () => {
+  it('sends the work back with every obligation confirmed and nothing disputed', () => {
+    for (const basis of ['requirement', 'regression'] as const) {
+      expect(
+        reviewerCodes({ defectsBlock: true, verdict: 'revise', findings: [defect(basis)] }),
+      ).toEqual([]);
+    }
+  });
+
+  it('cannot be approved over, though every obligation holds', () => {
+    const findings = obligationLedgerRule({
+      context: reviewerContext(),
+      reviewer: {
+        attestations: attest(),
+        findings: [defect('regression')],
+        verdict: 'approve',
+        policy: WITH_CONDITIONAL,
+        defectsBlock: true,
+      },
+    });
+    expect(findings).toEqual([
+      {
+        rule: 'verdict_with_open_defect',
+        verdict: 'approve',
+        findingIds: ['d1'],
+        allowed: [...WITH_CONDITIONAL.sendBack],
+      },
+    ]);
+    expect(renderObligationLedgerFinding(must(findings[0]))).toContain('the work goes back');
+  });
+
+  it('stands beside a real dispute without a second dispute of its own', () => {
+    expect(
+      reviewerCodes({
+        defectsBlock: true,
+        verdict: 'revise',
+        attestations: attest({ 'check.harness#1': 'missing' }),
+        findings: [...blockingFor('check.harness#1'), defect('requirement', 'd2')],
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses a blocking finding with neither an obligation nor its own basis', () => {
+    for (const unsupported of [{ id: 'd1', blocking: true }, defect('obligation')]) {
+      const findings = obligationLedgerRule({
+        context: reviewerContext(),
+        reviewer: {
+          attestations: attest(),
+          findings: [unsupported],
+          verdict: 'revise',
+          policy: WITH_CONDITIONAL,
+          defectsBlock: true,
+        },
+      });
+      expect(findings.map((finding) => finding.rule)).toEqual([
+        'verdict_without_dispute',
+        'blocking_finding_off_list',
+      ]);
+      const texts = findings.map((finding) => renderObligationLedgerFinding(finding));
+      expect(texts[0]).toContain('file a blocking finding for a defect in this change');
+      expect(texts[1]).toContain('basis `requirement` or `regression`');
+    }
+  });
+
+  it('is refused as before for a reviewer whose contract takes no defects', () => {
+    const findings = obligationLedgerRule({
+      context: reviewerContext(),
+      reviewer: {
+        attestations: attest(),
+        findings: [defect('regression')],
+        verdict: 'revise',
+        policy: WITH_CONDITIONAL,
+      },
+    });
+    expect(findings).toEqual([
+      { rule: 'verdict_without_dispute', verdict: 'revise', allowed: ['approve'] },
+      { rule: 'blocking_finding_off_list', findingIds: ['d1'] },
+    ]);
+    expect(renderObligationLedgerFinding(must(findings[1]))).toContain('or drop the finding');
+  });
+});
+
 describe('a blocking finding names a disputed obligation (7.6)', () => {
   it('without an obligation it is refused — not on the list: name the obligation it fails, or drop it', () => {
     const findings = obligationLedgerRule({

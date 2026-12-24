@@ -50,6 +50,8 @@ export interface SessionResumedFact {
   model: string;
   fork: boolean;
   endReason?: string | null;
+  trigger?: 'next_round';
+  fromCycle?: number | null;
 }
 
 export function emitSessionResumed(subject: AuditSubject, fact: SessionResumedFact): void {

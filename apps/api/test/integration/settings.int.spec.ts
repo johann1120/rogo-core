@@ -205,6 +205,20 @@ describe('settings routes', () => {
       });
     });
 
+    it('sets a pair role to resume at a repository and reads it back, the other role untouched', async () => {
+      const reviewer = 'review-and-ship.sessions.developer.reviewer';
+      const doer = 'review-and-ship.sessions.developer.doer';
+      expect(await viewOf(reviewer, AT_REPOSITORY)).toMatchObject({ effective: 'fresh' });
+      const res = await put(reviewer, AT_REPOSITORY, 'resume');
+      expect(res.status).toBe(200);
+      expect(await viewOf(reviewer, AT_REPOSITORY)).toMatchObject({
+        local: { value: 'resume' },
+        effective: 'resume',
+      });
+      expect(await viewOf(doer, AT_REPOSITORY)).toMatchObject({ local: null, effective: 'fresh' });
+      expect((await put(reviewer, AT_REPOSITORY, 'sometimes')).status).toBe(422);
+    });
+
     it('takes the key with its dots, at either end of the range', async () => {
       expect((await put(KEY, GLOBAL, 2)).status).toBe(200);
       const res = await put(KEY, GLOBAL, 8);

@@ -58,7 +58,11 @@ import {
   effectiveMaxTurns,
   maxTurnsSettingOf,
 } from '../../../../agent-execution/core/domain/run-caps.js';
-import { seatOf } from '../../../../agent-execution/core/domain/session-anchor.js';
+import {
+  type RoundSessions,
+  type SessionSeat,
+  seatOf,
+} from '../../../../agent-execution/core/domain/session-anchor.js';
 import { getAgentFactory } from '../../../../agent-execution/core/ports/AgentFactory.port.js';
 import { getAgentService } from '../../../../agent-execution/core/ports/AgentService.port.js';
 import { takeSessionSaveFailure } from '../../../../agent-execution/core/ports/session-save-failures.js';
@@ -170,6 +174,7 @@ import { latestProducerRecord, producerRecords } from './latest-producer-record.
 import { withDisagreedClaimVerdicts } from './panel-claim-verification.js';
 import { beginPersonAskAttempt } from './person-ask-attempt.js';
 import { placeRecord, type RecordPlace } from './place-record.js';
+import { keptCopyIdOf, roundSessionsFor } from './round-sessions.js';
 import { openRunThread, type RunThread } from './run-thread.js';
 import { beginStepInAttempt } from './step-in-attempt.js';
 
@@ -467,7 +472,6 @@ export class ActivityExecutor implements IActivityExecutor {
       budgetContinuations === undefined
         ? await workspaceRestore(gathered, run.agentConfig, run.cr)
         : undefined;
-    const lookOnlyCopy = lookOnlyCopyFor(gathered, run.agentConfig, run.cr);
     const caps = await headlessRunCapsOf(run.cr.id);
     // Where the run's session sits (_plans/mvp-rework/01-session-resume.md, Decision 2): a later
     // attempt of the same seat resumes the session an interruption left. None without a workflow
@@ -482,6 +486,7 @@ export class ActivityExecutor implements IActivityExecutor {
       member: input.panel?.role === 'member' ? input.panel.key : null,
       run: input.run,
     });
+    const { rounds, lookOnlyCopy } = await roundsAndCopyFor(seat, gathered, run);
     const context: AgentContext = {
       ...gathered,
       ...(budgetContinuations === undefined
@@ -498,6 +503,7 @@ export class ActivityExecutor implements IActivityExecutor {
             }),
           }),
       ...(seat !== null && { seat }),
+      ...(rounds !== undefined && { rounds }),
       ...(opts.signal !== undefined && { signal: opts.signal }),
       ...(opts.deadlineAt !== undefined && { deadlineAt: opts.deadlineAt }),
       caps,
@@ -1920,6 +1926,16 @@ async function headlessRunCapsOf(changeRequestId: string): Promise<HeadlessRunCa
   return resolveHeadlessRunCaps((setting) => frozenValue(frozen, setting));
 }
 
+async function roundsAndCopyFor(
+  seat: SessionSeat | null,
+  context: Omit<AgentContext, 'signal' | 'deadlineAt'>,
+  run: { agentConfig: AgentConfig; cr: { id: string; repositoryId: string } },
+): Promise<{ rounds: RoundSessions | undefined; lookOnlyCopy: LookOnlyCopyAccess | undefined }> {
+  const rounds = seat === null ? undefined : await roundSessionsFor(seat);
+  const keptId = rounds === undefined || seat === null ? undefined : keptCopyIdOf(seat);
+  return { rounds, lookOnlyCopy: lookOnlyCopyFor(context, run.agentConfig, run.cr, keptId) };
+}
+
 // A copy of the CR worktree for a look-only run whose agent's main or any
 // fallback link runs on a harness that cannot hold one (`readOnly: 'checked'`,
 // codex-look-only-steps.md). The subscription gate opens one per such link
@@ -1930,6 +1946,7 @@ function lookOnlyCopyFor(
   context: Omit<AgentContext, 'signal' | 'deadlineAt'>,
   config: AgentConfig,
   cr: { id: string; repositoryId: string },
+  keptId?: string,
 ): LookOnlyCopyAccess | undefined {
   const contract = context.structuredContract;
   if (contract === null || getStructuredContract(contract).writesWorktree === true) {
@@ -1946,9 +1963,10 @@ function lookOnlyCopyFor(
   }
   const git = getGitService();
   return {
-    open: () => git.openLookOnlyCopy(cr.repositoryId, cr.id, randomUUID()),
+    open: () => git.openLookOnlyCopy(cr.repositoryId, cr.id, keptId ?? randomUUID()),
     changes: (copy) => git.lookOnlyCopyChanges(copy),
     remove: (copy) => git.removeLookOnlyCopy(copy),
+    ...(keptId !== undefined && { kept: true }),
   };
 }
 

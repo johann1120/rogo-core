@@ -14,9 +14,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  RunParams,
-  RunSessionStarted,
+import {
+  ResumeRefusedError,
+  type RunParams,
+  type RunSessionStarted,
 } from '../../../src/agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import type { SessionLeash } from '../../../src/agent-execution/core/ports/SessionLease.port.js';
 import { ClaudeAgentSdkRunner } from '../../../src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeAgentSdkRunner.js';
@@ -44,6 +45,7 @@ function runnerOver(
   streamName: 'success' | 'budget',
   totalCostUsd: number,
   saved: number | null = 0,
+  transcript = true,
 ): { runner: ClaudeAgentSdkRunner; options: () => Record<string, unknown>; events: string[] } {
   const events: string[] = [];
   let seen: Record<string, unknown> = {};
@@ -61,6 +63,7 @@ function runnerOver(
       events.push(`saved:${sessionId}`);
       return Promise.resolve(saved);
     },
+    () => Promise.resolve(transcript),
   );
   return { runner, options: () => seen, events };
 }
@@ -126,6 +129,17 @@ describe('the Claude Code headless runner, resumed', () => {
 
   // run-logging 3.5 (old → new): a saved total that could not be read was a 0 USD baseline, so the
   // drive reported the session's whole cumulative cost as its own; now its own cost is unknown.
+  it('refuses a resume whose transcript is not there, before the anchor and the query', async () => {
+    const { runner, events } = runnerOver('success', 0.0148, 0, false);
+    const anchor = anchorRecorder(events);
+    const refused = runner.run(
+      params({ resume: 'gone-session', onSessionStarted: anchor.onSessionStarted }),
+    );
+    await expect(refused).rejects.toBeInstanceOf(ResumeRefusedError);
+    expect(events).toEqual([]);
+    expect(anchor.started).toEqual([]);
+  });
+
   it('a resume whose saved total cannot be read reports its own cost unknown, never the whole total', async () => {
     const { runner } = runnerOver('success', 0.015_797_1, null);
     const result = await runner.run(params({ resume: 'prov-1' }));

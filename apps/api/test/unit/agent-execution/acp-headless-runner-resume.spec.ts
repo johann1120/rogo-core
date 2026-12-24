@@ -20,7 +20,10 @@ import type {
   RunParams,
   RunSessionStarted,
 } from '../../../src/agent-execution/core/ports/HeadlessAgentRunner.port.js';
-import { HeadlessRunError } from '../../../src/agent-execution/core/ports/HeadlessAgentRunner.port.js';
+import {
+  HeadlessRunError,
+  ResumeRefusedError,
+} from '../../../src/agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import { AcpHeadlessRunner } from '../../../src/agent-execution/infrastructure/agents/harnesses/acp/AcpHeadlessRunner.js';
 import type {
   LaunchProfile,
@@ -171,6 +174,26 @@ describe('the ACP headless runner, resumed', () => {
       newSession.mockRestore();
       resumeSession.mockRestore();
     }
+  });
+
+  it('a resume the agent does not open is a ResumeRefusedError, before any session starts', async () => {
+    const store = new Map<string, FakeSessionState>();
+    const { runner, fake } = drive(store, 'dsh');
+    const started: RunSessionStarted[] = [];
+    const refused = runner.run(
+      params({
+        resume: 'no-such-session',
+        prompt: 'carry on',
+        onSessionStarted: (session) => {
+          started.push(session);
+          return Promise.resolve();
+        },
+      }),
+    );
+    await expect(refused).rejects.toBeInstanceOf(ResumeRefusedError);
+    await expect(refused).rejects.toMatchObject({ providerSessionId: 'no-such-session' });
+    expect(started).toEqual([]);
+    expect(fake.prompts).toEqual([]);
   });
 
   it('awaits onSessionStarted before the first prompt, with the link that runs', async () => {

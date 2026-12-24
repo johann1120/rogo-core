@@ -19,12 +19,16 @@ export const developerProtocol: DoerProtocolAdapter<SubmitFileChangesInput, Deve
     contextOf: (ctx) => ctx.reviewProtocol,
     decisionsOf: decisionsIn,
     reviseDirection: DEVELOPER_REVISE_DIRECTION,
+    workFromTree: true,
     // Steps count only when the next delivery reports some: a final-review fix runs with no
     // phase and reports none, so its base's steps — a phase's — are not its change
     // (final-review-sends-fixes-to-developer 2.1). Inside a phase a run reports every step
     // (`steps_unreported`), so an empty list there is refused before this is asked.
     whatChanged: (prev, next) => [
-      ...changedKeys(prev.fileChanges, next.fileChanges, (change) => change.filePath),
+      ...new Set([
+        ...changedKeys(prev.fileChanges, next.fileChanges, (change) => change.filePath),
+        ...(next.revisedPaths ?? []),
+      ]),
       ...(prev.steps !== undefined && next.steps !== undefined && next.steps.length > 0
         ? changedKeys(prev.steps, next.steps, (step) => `step ${step.step}`)
         : []),

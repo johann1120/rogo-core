@@ -7,13 +7,25 @@
 // A transcript that is there but cannot be read is NOT zero (run-logging 3.5): a zero baseline
 // would file the whole session's cost again as this drive's. It is unknown — null — and said.
 
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 
 import { getLogger } from '../../../../../logger.js';
 import { isAbsence } from '../../../../../shared/core/domain/absent-on.js';
 
 import { claudeConfigDir } from './sdk.js';
 import { claudeTranscriptFiles } from './transcript-files.js';
+
+export async function claudeTranscriptSaved(cwd: string, sessionId: string): Promise<boolean> {
+  const [file] = claudeTranscriptFiles(claudeConfigDir(), cwd, sessionId);
+  if (file === undefined) return false;
+  try {
+    await access(file);
+    return true;
+  } catch (error: unknown) {
+    if (isAbsence(error)) return false;
+    throw error;
+  }
+}
 
 // The saved total in a transcript's text, or null when it holds none.
 export function savedCostOf(transcript: string): number | null {

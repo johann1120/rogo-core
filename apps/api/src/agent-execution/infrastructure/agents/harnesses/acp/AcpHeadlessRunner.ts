@@ -74,6 +74,7 @@ import {
 import {
   HeadlessRunError,
   type IHeadlessAgentRunner,
+  ResumeRefusedError,
   type RunFailure,
   type RunParams,
   type RunResult,
@@ -628,7 +629,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
       }
       ended = { ...ended, stopReason: 'error', costUsd: acc.costUsd };
       this.logRunError(error, params, route, sessionId, runLog);
-      if (error instanceof HeadlessRunError) throw error;
+      if (error instanceof HeadlessRunError || error instanceof ResumeRefusedError) throw error;
       if (error instanceof DomainError) throw withRunPartial(error, await partialOf(false));
       // What went wrong, as a class (subscription-fallback D6): the gate in
       // front of a subscription harness moves on, or cools down, on it.
@@ -740,7 +741,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
     const open =
       params.resume === undefined
         ? await client.newSession(params.cwd, mountsOf(hosted))
-        : await client.resumeSession(params.resume, params.cwd, mountsOf(hosted));
+        : await resumed(client, params.resume, params.cwd, mountsOf(hosted), params.signal);
     opened(open.sessionId);
     await client.applyConfigOptions(open, run);
     if (params.resume !== undefined) {
@@ -2053,4 +2054,19 @@ function exitLevel(
 ): 'debug' | 'info' | 'warn' {
   if (expected) return 'debug';
   return code !== 0 || midPrompt ? 'warn' : 'info';
+}
+
+async function resumed(
+  client: AcpClient,
+  sessionId: string,
+  cwd: string,
+  mounts: Parameters<AcpClient['resumeSession']>[2],
+  signal: AbortSignal | undefined,
+): ReturnType<AcpClient['resumeSession']> {
+  try {
+    return await client.resumeSession(sessionId, cwd, mounts);
+  } catch (error) {
+    if (signal?.aborted === true) throw error;
+    throw new ResumeRefusedError(sessionId, { cause: error });
+  }
 }

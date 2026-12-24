@@ -125,7 +125,7 @@ export const PARK_CATALOG: ActionCatalog<ParkState> = {
       const issue = park.finding;
       return issue === undefined
         ? 'Resolve only this finding.'
-        : `${issue.obligationId}: ${issue.problem} Required: ${issue.toHold} Doer (${issue.status}): ${issue.response} Reviewer: ${issue.reviewerReason}`;
+        : `${issue.obligationId ?? 'Defect in this change'}: ${issue.problem} Required: ${issue.toHold} Doer (${issue.status}): ${issue.response} Reviewer: ${issue.reviewerReason}`;
     },
     args: {
       form: 'decide_finding',

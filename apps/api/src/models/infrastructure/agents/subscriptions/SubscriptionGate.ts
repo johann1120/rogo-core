@@ -249,8 +249,12 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
     }
     let outcome: Outcome;
     try {
-      // A look-only copy is never a resumed session's home (01-session-resume, Decision 5).
-      const inCopy = inCopyParams(withoutResume(link.params), copy);
+      // A look-only copy is a resumed session's home only when it is kept at one path
+      // (01-session-resume, Decision 5).
+      const inCopy = inCopyParams(
+        access.kept === true ? link.params : withoutResume(link.params),
+        copy,
+      );
       outcome = { ok: true, result: await runner.run(inCopy) };
     } catch (error) {
       outcome = { ok: false, error };
@@ -436,7 +440,7 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
           ...(link.taskBudgetTokens !== undefined && { taskBudgetTokens: link.taskBudgetTokens }),
           ...(scaled !== undefined && { softMaxTurns: scaled }),
           ...(link.contextWindow !== undefined && { contextWindow: link.contextWindow }),
-          ...(link.prompt !== undefined && { prompt: link.prompt }),
+          ...(link.prompt !== undefined && { prompt: link.prompt, freshPrompt: link.prompt }),
         },
       };
     });
@@ -709,9 +713,13 @@ function withoutResume(params: RunParams): RunParams {
     return params;
   }
   const fresh: RunParams = { ...params };
+  if (fresh.resume !== undefined && fresh.freshPrompt !== undefined) {
+    fresh.prompt = fresh.freshPrompt;
+  }
   delete fresh.resume;
   delete fresh.forkSession;
   delete fresh.sessionId;
+  delete fresh.freshPrompt;
   return fresh;
 }
 

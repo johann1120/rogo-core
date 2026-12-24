@@ -2077,6 +2077,7 @@ export class SimpleGitService implements IGitService {
     const copyPath = lookOnlyCopyPath(this.sourceRoot, root, await this.resolveCrKey(crId), copyId);
     const bare = barePath(this.sourceRoot, root);
     const start = await this.snapshotWorktree(repoId, crId);
+    await rm(copyPath, { recursive: true, force: true });
     await mkdir(path.dirname(copyPath), { recursive: true });
     try {
       await this.execution

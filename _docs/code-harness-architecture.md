@@ -386,14 +386,15 @@ restart or a person's Resume.
 - **The key.** A CR ticket's is its ticket id, a feature's `<feature>:<id>`, a headless step's
   `step:<hash>` of its seat — the change request, the run's step id (`runStepId`: phase, activity
   type and panel member in it) and the gate cycle (`session-key.ts`, `session-anchor.ts`). A revise
-  runs under the next cycle, so it never finds the doer's session: a revise round stays a new
-  session. A run with no workflow step id has no seat and never resumes.
+  runs under the next cycle, so by its own key it never finds the doer's session: a revise round is
+  a new session unless the role is set to carry its session on (**From round to round**, below). A
+  run with no workflow step id has no seat and never resumes.
 - **The anchor** (`hosted_sessions`): the provider's session id and the tuple it ran on — agent,
   harness, REQUESTED model, cwd, look-only — written fenced before the first prompt
   (`onSessionStarted`), and how the drive ended (`end_reason`). A drive resumes only when the tuple
   matches (the same worktree: dsh refuses `resume` at another cwd, spike check 14) and a look-only
-  `checked` copy is never anchored as resumable; else it starts fresh and logs
-  `session.resume_skipped {reason}`.
+  `checked` copy is never anchored as resumable — but for the copy a role keeps from round to round
+  (below); else it starts fresh and logs `session.resume_skipped {reason}`.
 - **One driver at a time: the lease and the leash.** `agent_execution.session_leases` holds one
   fenced lease per key (TTL 60 s, renewed every 15 s; fails closed — a busy key waits, then
   `SessionBusyError`, a 409). Every anchor write is lease-guarded, and the submit tool's handler
@@ -409,7 +410,45 @@ restart or a person's Resume.
   a continuation prompt ("interrupted … carry on"; "submit the same deliverable again" when Rogo's
   tools had accepted the submission). After a failure, a cap, a delivery, a Cancel or a Redo the
   next drive starts fresh (the anchor is cleared; a Redo clears every anchor of the change request
-  under its own lease).
+  under its own lease). A delivery of a role that carries its session on keeps the provider's id,
+  for the next round only: a retry of that delivered attempt still starts fresh.
+- **From round to round — a review pair's role set to Resume.** Each declared level has two
+  settings, `review-and-ship.sessions.<level>.doer` and `.reviewer` (`fresh` | `resume`, default
+  `fresh`; global, customer or repository; frozen when the change request starts —
+  `platform/core/domain/settings/review-and-ship.ts`, read by level and role in
+  `change-requests/core/levels/session-continuity.ts`). The two roles are set apart and never share
+  a session: a seat holds the role's own step id. For a role frozen `resume` the executor hands the
+  driver the same seat at the earlier rounds and an accepted check (`RoundSessions`,
+  `execution/round-sessions.ts`), and the driver (`HeadlessSessionDriver.nextRoundOf`):
+  - runs round 1 fresh, and on a `delivered` end keeps the provider's session and how full it was
+    (`baseline.contextTokens`, the last request's input and output);
+  - in a later round resumes the last earlier round the role delivered in, when that record closed
+    `success` — a round the role did not run in (a check-only round re-runs the developer alone)
+    has no anchor and changes nothing. `decideResume` takes one `NextRound` input for this, the
+    only way a `delivered` anchor resumes;
+  - writes the round's anchor under the round's own key and only reads the accepted one, so a
+    failed attempt leaves it usable for the attempt after it; where the harness declares `forks`
+    (Claude Code) the resume is a fork, so the accepted session itself never grows;
+  - opens with the round's whole brief after one paragraph saying the brief wins over what the
+    session remembers (`nextRoundPrompt`); system prompt, tools and limits are the run's own;
+  - starts fresh on the full brief, with the reason on `session.resume_skipped`
+    (`trigger: 'next_round'`): `no_anchor`, `not_accepted`, `tuple_mismatch` (another agent, model
+    or worktree), `harness_cannot_resume` (Grok — the only case Resume is refused for a tool),
+    `context_window` (the session is at the model's window) and `resume_refused`;
+  - leaves a person's carry-on or answer and an interruption of the round to their own rules, which
+    come first.
+  A look-only role on a harness that checks instead of holding (Codex) works in a copy of the
+  worktree with one id per change request, step and run (`keptCopyIdOf`): the same path every
+  round, made new before each run and removed after it, as every copy is. Its session resumes there
+  (`LookOnlyCopyAccess.kept`), and what it changed in the copy is still read after every run.
+  `session.resumed` carries `trigger: 'next_round'` and `fromCycle`.
+- **A resume the provider refuses.** A runner that cannot open the session it is asked to resume
+  throws `ResumeRefusedError` before any session starts (ACP: `session/resume` or `session/load`
+  fails; Claude Code: the transcript is not on disk) — the port's contract,
+  `test/port-contracts/HeadlessAgentRunner.contract.ts`. The driver then runs once more, fresh, on
+  the full brief (`RunParams.freshPrompt`, `freshOf`), logged `resume_refused`; the subscription
+  gate neither fails over nor cools the link down for it. A refusal after a session started is the
+  run's error, never a second run.
 - **A worker restart.** The worker's `shutdownGraceTime` (2 s) cancels each running step with
   `workerShutdown`; the step returns `failed` marked `interrupted` and parks with
   `cause: 'interrupted'` (a heartbeat timeout too). A gate parked that way re-enters at the
@@ -426,7 +465,8 @@ restart or a person's Resume.
   cumulative on a resume; `maxBudgetUsd` caps the drive's own spend). The anchor keeps Claude's
   cumulative total for `budgetFor`.
 - **Fallback links.** `resume`, `sessionId` and `forkSession` reach only the anchor's link, which
-  the subscription gate tries first; a fallback starts fresh (`link_unavailable`). dsh's in-run
+  the subscription gate tries first; a fallback starts fresh (`link_unavailable`), on the full
+  brief the drive carries beside its resumed prompt (`freshPrompt`). dsh's in-run
   failover is unchanged.
 
 - **A step-in and its carry-on**. The run a person

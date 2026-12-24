@@ -656,7 +656,9 @@ and the reviewers still attest.
   about, as before. The answer is a resubmission carrying `readyCheck`, one `{ ref, outcome,
   proof }` per item, bounded by `READY_CHECK_MAX_ITEMS` (1000, `@rogo/api-schemas`
   `review-protocol.ts`) — room for every `must` a step can be delivered (40 documents × 20 items,
-  plus the 30).
+  plus the 30). The developer is the exception: it is asked one self-review of its own changes
+  instead, and no `readyCheck` (`completion/self-review.ts`; the field stays readable on stored
+  reports).
 - **The obligation judge — retired** (`_plans/design-review-rework/verified-review-cycle.md` 11.4).
   It read each `must` answered `holds` against an excerpt of its locator, in a model of another
   family, and called it `supports`, `contradicts` or `unsupported`. It is gone: its check, port,
@@ -681,6 +683,12 @@ against the phase base. For a repair regression also compare with the previously
 delivery. Explain a missed original defect separately. A changed file or a possible exception
 alone does not establish impact. Unrelated existing concerns go to follow-up. Mandatory
 safety obligations still apply even on rare paths. Independent verification is unchanged.
+
+A code review may also block on a material defect in the change that no obligation describes:
+a blocking finding with no `obligationId`, a `requirement` or `regression` basis and evidence
+from code inspection or a reproduced failure. It reaches the developer as its own failed entry
+and is answered and closed like any other; an approval over an open one is refused
+(`verdict_with_open_defect`). Design and plan reviews do not take one.
 
 Separate findings can share a target and one finding can span files. Each reaches the doer
 under the original review record and local ID. A reviewer decides each fix or dispute;

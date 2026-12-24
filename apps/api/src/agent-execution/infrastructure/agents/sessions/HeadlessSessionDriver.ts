@@ -43,6 +43,9 @@ import { type HarnessId, harnessCapabilities } from '../../../core/domain/execut
 import {
   continuationPrompt,
   decideResume,
+  nextRoundPrompt,
+  type ResumeSkipReason,
+  type RoundSessions,
   resumableAfter,
   type SessionBaseline,
   type SessionEndReason,
@@ -53,12 +56,14 @@ import {
   SESSION_LEASE_TIMINGS,
   type SessionLeaseTimings,
 } from '../../../core/domain/session-lease.js';
-import type {
-  IHeadlessAgentRunner,
-  RunParams,
-  RunResult,
-  RunSessionStarted,
-  SessionToolServer,
+import {
+  freshOf,
+  type IHeadlessAgentRunner,
+  ResumeRefusedError,
+  type RunParams,
+  type RunResult,
+  type RunSessionStarted,
+  type SessionToolServer,
 } from '../../../core/ports/HeadlessAgentRunner.port.js';
 import type {
   AnchorWrite,
@@ -122,6 +127,7 @@ export interface HeadlessDrive {
   // of the interruption's continuation; a drive 01's rules start fresh gets `freshSection` added
   // to its prompt. Either way `onResumeDecided` is told which.
   readonly continuation?: RunContinuation;
+  readonly rounds?: RoundSessions;
 }
 
 // The links a run may land on, for the tuple check: its main, then its subscription fallbacks.
@@ -257,11 +263,18 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     const dead = hardDeathOf(key, drive, anchor, lease);
     // The last drive here delivered but its end was never written (1b.3): nothing to resume from.
     const unwritten = this.unsaved.delete(key);
-    const resumed = this.resumeOf(key, drive, params, anchor, lease, unwritten);
+    let resumed: { params: Partial<RunParams> };
+    try {
+      resumed = await this.resumeOrNextRound(key, drive, params, anchor, lease, unwritten);
+    } catch (error) {
+      await lease.release();
+      throw error;
+    }
     const accepted = { submit: false };
     // The provider's id this drive runs on, once it started one.
-    const started: { providerSessionId: string | null } = {
+    const started: { providerSessionId: string | null; opened: boolean } = {
       providerSessionId: resumed.params.resume ?? null,
+      opened: false,
     };
     const signal = combined(params.signal, lease.lost);
     const driven: RunParams = {
@@ -273,6 +286,7 @@ export class HeadlessSessionDriver implements ISessionAnchors {
         sessionTools: leaseCheckedTools(params.sessionTools, params.submitTool, lease, accepted),
       }),
       onSessionStarted: async (session) => {
+        started.opened = true;
         await this.writeOrFail(key, lease, startedWrite(drive, session));
         started.providerSessionId = session.providerSessionId;
         if (dead !== null) await this.fileDeadSpend(key, dead, session);
@@ -283,7 +297,7 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     // The run's result once it returned: a later step that throws still carries what it did (1.3).
     let returned: RunResult | null = null;
     try {
-      const result = await inner.run(driven);
+      const result = await this.runOrFresh(inner, driven, at, params);
       returned = result;
       const ordinary = endOfResult(result, params.asked?.() === true);
       const endReason =
@@ -299,6 +313,155 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     }
   }
 
+  private async runOrFresh(
+    inner: IHeadlessAgentRunner,
+    driven: RunParams,
+    at: DriveAt,
+    params: RunParams,
+  ): Promise<RunResult> {
+    try {
+      return await inner.run(driven);
+    } catch (error) {
+      if (
+        !(error instanceof ResumeRefusedError) ||
+        driven.resume === undefined ||
+        at.started.opened ||
+        at.accepted.submit
+      )
+        throw error;
+      this.deps.logger.info(
+        {
+          key: at.key,
+          reason: 'resume_refused',
+          requested: 'resume',
+          seat: at.drive.seat,
+          record: at.drive.activityRecordId,
+          providerSessionId: driven.resume,
+          err: error,
+        },
+        'session.resume_skipped',
+      );
+      at.started.providerSessionId = null;
+      (params.continuationBrief ?? at.drive.continuation)?.onResumeDecided?.(false);
+      return await inner.run(freshOf(driven));
+    }
+  }
+
+  private async resumeOrNextRound(
+    key: string,
+    drive: HeadlessDrive,
+    params: RunParams,
+    anchor: HostedSessionRow | null,
+    lease: SessionLeaseHolder,
+    unwritten: boolean,
+  ): Promise<{ params: Partial<RunParams> }> {
+    const continuation = params.continuationBrief ?? drive.continuation;
+    const own = anchor?.providerSessionId != null && anchor.endReason !== 'delivered';
+    if (
+      drive.rounds === undefined ||
+      drive.rounds.earlier.length === 0 ||
+      continuation !== undefined ||
+      unwritten ||
+      anchor?.endReason === 'delivered' ||
+      (own && resumableAfter(anchor.endReason))
+    )
+      return this.resumeOf(key, drive, params, anchor, lease, unwritten);
+    return await this.nextRoundOf(key, drive, params);
+  }
+
+  private async nextRoundOf(
+    key: string,
+    drive: HeadlessDrive,
+    params: RunParams,
+  ): Promise<{ params: Partial<RunParams> }> {
+    const source = await this.lastDelivered(drive);
+    const skipped = (reason: ResumeSkipReason): { params: Partial<RunParams> } => {
+      this.deps.logger.info(
+        {
+          key,
+          reason,
+          requested: 'resume',
+          trigger: 'next_round',
+          seat: drive.seat,
+          record: drive.activityRecordId,
+          ...(source !== null && { fromCycle: source.seat?.cycle ?? null }),
+        },
+        'session.resume_skipped',
+      );
+      return { params: {} };
+    };
+    if (source === null) return skipped('no_anchor');
+    if (
+      source.activityRecordId === null ||
+      !(await drive.rounds?.accepted(source.activityRecordId))
+    )
+      return skipped('not_accepted');
+    const links = linksOf(drive, params);
+    const link =
+      links.find((l) => l.harness === source.tuple.harness && l.model === source.tuple.model) ??
+      links[0];
+    const wanted = {
+      agentId: drive.agentId,
+      harness: link?.harness ?? drive.harness,
+      model: link?.model ?? params.model,
+      cwd: params.cwd,
+      lookOnly: false,
+    };
+    const capabilities = harnessCapabilities(wanted.harness);
+    const decision = decideResume(source, wanted, capabilities.resumes, {
+      contextWindow: params.contextWindow ?? null,
+      contextTokens: source.baseline?.contextTokens ?? null,
+      lookOnlyCopyKept: params.subscription?.lookOnlyCopy?.kept === true,
+    });
+    if (!decision.resume) return skipped(decision.reason);
+    const fork = capabilities.forks;
+    this.deps.logger.info(
+      {
+        key,
+        seat: drive.seat,
+        trigger: 'next_round',
+        fromCycle: source.seat?.cycle ?? null,
+        providerSessionId: decision.providerSessionId,
+        previousRecord: source.activityRecordId,
+        record: drive.activityRecordId,
+        harness: wanted.harness,
+        model: wanted.model,
+        endReason: decision.endReason,
+        fork,
+      },
+      'session.resumed',
+    );
+    emitSessionResumed(stepSubject(drive.seat, drive.activityRecordId), {
+      key,
+      seat: drive.seat,
+      providerSessionId: decision.providerSessionId,
+      previousActivityRecordId: source.activityRecordId,
+      harness: wanted.harness,
+      model: wanted.model,
+      fork,
+      endReason: decision.endReason,
+      trigger: 'next_round',
+      fromCycle: source.seat?.cycle ?? null,
+    });
+    return {
+      params: {
+        resume: decision.providerSessionId,
+        resumeLink: { harness: wanted.harness, model: wanted.model },
+        ...(fork && { forkSession: true }),
+        prompt: nextRoundPrompt(params.prompt),
+        freshPrompt: params.prompt,
+      },
+    };
+  }
+
+  private async lastDelivered(drive: HeadlessDrive): Promise<HostedSessionRow | null> {
+    for (const seat of drive.rounds?.earlier ?? []) {
+      const row = await this.deps.anchors().get(seatSessionKey(seat));
+      if (row?.providerSessionId != null && row.endReason === 'delivered') return row;
+    }
+    return null;
+  }
+
   // `end()`, with a save failure a delivered run survived noted for the step's record (1b.3).
   private async endNoted(
     at: DriveAt,
@@ -312,6 +475,7 @@ export class HeadlessSessionDriver implements ISessionAnchors {
       result,
       at.accepted.submit,
       at.drive.activityRecordId,
+      at.drive.rounds !== undefined,
     );
     if (unsaved !== null) noteSessionSaveFailure(at.drive.activityRecordId, unsaved);
   }
@@ -417,7 +581,7 @@ export class HeadlessSessionDriver implements ISessionAnchors {
       continuation?.onResumeDecided?.(false);
       return continuation === undefined
         ? { params: {} }
-        : { params: { prompt: `${params.prompt}\n\n${continuation.freshSection}` } };
+        : { params: { prompt: freshPromptOf(params, continuation) } };
     }
     continuation?.onResumeDecided?.(true);
     const fork = lease.takeover === 'expired' && harnessCapabilities(wanted.harness).forks;
@@ -451,6 +615,7 @@ export class HeadlessSessionDriver implements ISessionAnchors {
         resumeLink: { harness: wanted.harness, model: wanted.model },
         ...(fork && { forkSession: true }),
         prompt: continuation?.message ?? continuationPrompt(decision.endReason),
+        freshPrompt: freshPromptOf(params, continuation),
       },
     };
   }
@@ -540,9 +705,10 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     result: RunResult | null,
     submitted: boolean,
     activityRecordId: string,
+    keepDelivered = false,
   ): Promise<SessionAnchorWriteError | null> {
     if (endReason !== 'budget_continuation') {
-      await this.writeEnd(key, lease, endReason, result);
+      await this.writeEnd(key, lease, endReason, result, keepDelivered);
       return null;
     }
     try {
@@ -570,9 +736,14 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     lease: SessionLeaseHolder,
     endReason: SessionEndReason,
     result: RunResult | null,
+    keepDelivered = false,
   ): Promise<boolean> {
     try {
-      const landed = await this.writeWithRetry(key, lease, endWrite(endReason, result));
+      const landed = await this.writeWithRetry(
+        key,
+        lease,
+        endWrite(endReason, result, keepDelivered),
+      );
       if (!landed)
         this.deps.logger.warn({ key, endReason, epoch: lease.epoch }, 'session.write_fenced');
       return landed;
@@ -633,17 +804,41 @@ export class HeadlessSessionDriver implements ISessionAnchors {
 }
 
 // The anchor write of a drive's end: kept for the next drive (`parked`) or cleared (`ended`).
-function endWrite(endReason: SessionEndReason, result: RunResult | null): AnchorWrite {
+function endWrite(
+  endReason: SessionEndReason,
+  result: RunResult | null,
+  keepDelivered = false,
+): AnchorWrite {
   const keep = resumableAfter(endReason);
+  const forNextRound = keepDelivered && endReason === 'delivered';
   return {
     endReason,
     status: keep ? 'parked' : 'ended',
-    ...(!keep && { providerSessionId: null }),
+    ...(!keep && !forNextRound && { providerSessionId: null }),
     ...(result !== null && {
       costUsd: result.sessionCostUsd ?? result.totalCostUsd,
-      baseline: result.baseline ?? null,
+      baseline: forNextRound ? withContextTokens(result) : (result.baseline ?? null),
     }),
   };
+}
+
+function withContextTokens(result: RunResult): SessionBaseline {
+  const last = result.requests?.at(-1);
+  return {
+    usage: result.baseline?.usage ?? null,
+    maxRequestIndex: result.baseline?.maxRequestIndex ?? null,
+    costUsd: result.baseline?.costUsd ?? null,
+    contextTokens:
+      last === undefined
+        ? null
+        : last.uncachedInputTokens + last.cachedInputTokens + last.outputTokens,
+  };
+}
+
+function freshPromptOf(params: RunParams, continuation: RunContinuation | undefined): string {
+  return continuation === undefined
+    ? params.prompt
+    : `${params.prompt}\n\n${continuation.freshSection}`;
 }
 
 // What a drive's end needs of the drive: its seat key and lease, the drive, whether its submit
@@ -653,7 +848,7 @@ interface DriveAt {
   readonly lease: SessionLeaseHolder;
   readonly drive: HeadlessDrive;
   readonly accepted: { readonly submit: boolean };
-  readonly started: { readonly providerSessionId: string | null };
+  readonly started: { providerSessionId: string | null; readonly opened: boolean };
 }
 
 // The anchor a started drive writes before its first prompt: the link that ran it, the seat and

@@ -47,6 +47,7 @@ import type { SessionTranscriptEntry } from '../../../../core/domain/session-tra
 import {
   HeadlessRunError,
   type IHeadlessAgentRunner,
+  ResumeRefusedError,
   type RunFailure,
   type RunParams,
   type RunResult,
@@ -56,7 +57,7 @@ import {
 import { headlessOwnerAnswerRejector } from '../../../../core/ports/session-tools.js';
 import { inputBytesOf, logSubmit, logToolEnded, runFrameOf } from '../run-lines.js';
 import { StderrTail } from '../stderr-tail.js';
-import { claudeSavedCost } from './cost-state.js';
+import { claudeSavedCost, claudeTranscriptSaved } from './cost-state.js';
 import { claudeFailure } from './error-class.js';
 import { FollowUpConversation, wantsFollowUps } from './follow-up-conversation.js';
 import { leashedClaudeSpawn } from './leashed-spawn.js';
@@ -167,6 +168,10 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
       cwd: string,
       sessionId: string,
     ) => Promise<number | null> = claudeSavedCost,
+    private readonly transcriptSaved: (
+      cwd: string,
+      sessionId: string,
+    ) => Promise<boolean> = claudeTranscriptSaved,
   ) {}
 
   // Every failure leaves as a `HeadlessRunError` carrying its class and what
@@ -211,7 +216,11 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
       this.logger.info({ ...ended, stopReason: 'cancelled' }, 'harness.run.cancelled');
       return error;
     }
-    if (error instanceof DomainError || error instanceof HeadlessRunError) {
+    if (
+      error instanceof DomainError ||
+      error instanceof HeadlessRunError ||
+      error instanceof ResumeRefusedError
+    ) {
       this.logger.warn({ ...ended, err: error }, 'harness.run.error');
       return error;
     }
@@ -504,6 +513,9 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
         baselineUnread: false,
         options: { sessionId: fresh },
       };
+    }
+    if (!(await this.transcriptSaved(params.cwd, params.resume))) {
+      throw new ResumeRefusedError(params.resume);
     }
     const saved = await this.savedCost(params.cwd, params.resume);
     const baseline = { baselineCostUsd: saved ?? 0, baselineUnread: saved === null };

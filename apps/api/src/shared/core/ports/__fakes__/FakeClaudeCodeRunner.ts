@@ -11,10 +11,11 @@
 // wire contract (`mcp__<server>__<tool>` names, gate-before-handler ordering)
 // the real adapter uses (LSP).
 
-import type {
-  IHeadlessAgentRunner,
-  RunParams,
-  RunResult,
+import {
+  type IHeadlessAgentRunner,
+  ResumeRefusedError,
+  type RunParams,
+  type RunResult,
 } from '../../../../agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import { headlessOwnerAnswerRejector } from '../../../../agent-execution/core/ports/session-tools.js';
 import type { FakeToolInvocation } from './session-tool-invocation.js';
@@ -41,6 +42,7 @@ export type FakeRunHandler = (
 export class FakeClaudeCodeRunner implements IHeadlessAgentRunner {
   public readonly calls: RunParams[] = [];
   private handler: FakeRunHandler;
+  private readonly gone = new Set<string>();
 
   constructor(handler?: FakeRunHandler) {
     this.handler = handler ?? (() => ({ finalText: 'ok' }));
@@ -50,8 +52,15 @@ export class FakeClaudeCodeRunner implements IHeadlessAgentRunner {
     this.handler = handler;
   }
 
+  forget(providerSessionId: string): void {
+    this.gone.add(providerSessionId);
+  }
+
   async run(params: RunParams): Promise<RunResult> {
     this.calls.push(params);
+    if (params.resume !== undefined && this.gone.has(params.resume)) {
+      throw new ResumeRefusedError(params.resume);
+    }
     // The session a real runner names before its first prompt (01-session-resume, Decision 2):
     // a fork's new id, the resumed one, a pre-chosen one, else the fake's own.
     const session =

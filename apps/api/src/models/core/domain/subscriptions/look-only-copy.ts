@@ -39,6 +39,7 @@ export interface LookOnlyCopyAccess {
   open(): Promise<LookOnlyCopy>;
   changes(copy: LookOnlyCopy): Promise<LookOnlyChanges>;
   remove(copy: LookOnlyCopy): Promise<void>;
+  readonly kept?: boolean;
 }
 
 // The line added to a checked run's instructions: the step is look-only, and

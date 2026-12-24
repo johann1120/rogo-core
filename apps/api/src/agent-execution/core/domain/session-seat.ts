@@ -14,3 +14,8 @@ export interface SessionSeat {
   // session key as it was before run history (`stepSessionKey`).
   readonly run?: number | null;
 }
+
+export interface RoundSessions {
+  readonly earlier: readonly SessionSeat[];
+  readonly accepted: (activityRecordId: string) => Promise<boolean>;
+}

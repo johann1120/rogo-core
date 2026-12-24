@@ -304,7 +304,11 @@ export function carryCandidatesOf(input: CarryInput): CarryCandidate[] {
     }
   }
   for (const finding of outstanding)
-    if (finding.source === 'reviewer' && finding.reviewer === input.activityType)
+    if (
+      finding.source === 'reviewer' &&
+      finding.reviewer === input.activityType &&
+      finding.obligationId !== null
+    )
       latest.delete(keyOf(finding.producer, finding.obligationId));
   return [...latest.values()].filter((entry): entry is CarryCandidate => entry !== null);
 }

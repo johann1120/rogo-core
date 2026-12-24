@@ -1057,7 +1057,8 @@ export interface ReviewerFailedEntry {
   readonly reviewer: string;
   // The attested producer key: an activity type, `<type>@phase-<n>` in a phase.
   readonly producer: string;
-  readonly obligationId: string;
+  readonly obligationId: string | null;
+  readonly basis?: 'requirement' | 'regression';
   readonly ledgerDigest: string | null;
   readonly deliveryRecordId: string | null;
   readonly reason: string;
@@ -1130,6 +1131,7 @@ function failedEntryView(entry: FailedEntryRecord): FailedEntry {
         ...(entry.origin !== undefined && { origin: entry.origin }),
         ...(entry.files !== undefined && { files: entry.files }),
         ...(entry.problem !== undefined && { problem: entry.problem }),
+        ...(entry.basis !== undefined && { basis: entry.basis }),
       };
     }
     case 'verifier': {

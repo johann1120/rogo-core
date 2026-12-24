@@ -123,7 +123,7 @@ each under `src/events/` and one member of `auditEventSchema` in `src/index.ts` 
 `AUDIT_EVENT_TYPES`):
 
 - the step: `activity.started`, `activity.finished`, `step.attempt_started`, `agent.trace`,
-  `harness.error`, `run.failed_over`, `session.resumed`, `session.interrupted`;
+  `harness.error`, `run.failed_over`, `session.resumed` (with `trigger: 'next_round'` and `fromCycle` when a review pair's role carries its session into the next round), `session.interrupted`;
 - the person: `ticket.opened`, `ticket.resolved`, `ticket.cancelled`, `ask.judged`,
   `cr.stepped_in`;
 - the gates: `documents.delivered`, `gate.decided`, `submit.rejected`, `review.decided`,

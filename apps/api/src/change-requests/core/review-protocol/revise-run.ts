@@ -219,14 +219,16 @@ export function failedBoundsOf<TPayload>(
         return [...entry.files, ...(adapter.plannedStepParts?.(entry.stepId, base) ?? [])];
       }
       case 'reviewer': {
-        obligations.add(entry.obligationId);
+        if (entry.obligationId !== null) obligations.add(entry.obligationId);
         // The part its finding targets (verified-review-cycle 5.2) is already in the doer's part
         // vocabulary; the anchor and the answer's locator are read through `partsAt`.
         return [
           ...(entry.target === undefined ? [] : [entry.target]),
           ...at(entry.anchor),
           ...(entry.origin?.protocol === 2 ? (entry.files ?? []).flatMap((file) => at(file)) : []),
-          ...at(answerLocatorOf(baseAnswers, entry.obligationId)),
+          ...(entry.obligationId === null
+            ? []
+            : at(answerLocatorOf(baseAnswers, entry.obligationId))),
         ];
       }
       case 'verifier': {
@@ -291,6 +293,7 @@ export interface ReviseBriefInput<TPayload> {
     | 'plannedStepParts'
     | 'claimsOf'
     | 'reviseDirection'
+    | 'workFromTree'
   >;
   // The submit tool by the name the model calls it.
   submitTool: string;
@@ -337,6 +340,10 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
     );
   }
   if (!answersFindings) lines.push('', `Failed entry ids, in the list's order: ${codes(ids)}.`);
+  if (adapter.workFromTree === true) {
+    lines.push(...treeReviseLines(input, answersFindings, inBounds));
+    return lines.join('\n');
+  }
   if (answersFindings) {
     lines.push(
       '',
@@ -395,6 +402,43 @@ export function renderReviseBrief<TPayload>(input: ReviseBriefInput<TPayload>): 
   );
   if (values.length > 0) lines.push('', '### The parts in bounds, as they are now', '', ...values);
   return lines.join('\n');
+}
+
+function treeReviseLines<TPayload>(
+  input: ReviseBriefInput<TPayload>,
+  answersFindings: boolean,
+  inBounds: readonly string[],
+): string[] {
+  const { revise, adapter } = input;
+  const lines: string[] = [];
+  if (answersFindings) {
+    lines.push(
+      '',
+      'Answer every open reviewer finding exactly once in `responses` using its exact id: `fixed` with proof — what you changed and how it resolves the finding — `disputed` with counterevidence, or `blocked` with the specific missing decision, dependency or access. One fix may answer several findings. Only the reviewer can close findings. Do not invent a change.',
+    );
+  }
+  if (revise.failedList.some((entry) => entry.source === 'plan'))
+    lines.push(
+      '',
+      'Complete the blocked planned steps within their declared files. Send `steps` only for a step whose status changes; the statuses you delivered carry over.',
+    );
+  lines.push(
+    '',
+    `Fix the code in the work tree, then submit \`${input.submitTool}\` with:`,
+    `- \`base\`: \`${JSON.stringify({ recordId: revise.baseRecordId, digest: revise.baseDigest })}\` — exactly this; a stale base is refused.`,
+    ...(answersFindings ? ['- `responses`: one answer per open finding.'] : []),
+    '- your report: only what changes — a step whose status changes, the answer rows you change, `summary` when what the phase does changed.',
+    'Your changes are read from the work tree against this delivery: send no file list and no per-file reasons. Every submit in this run is merged onto this same base, never onto your last submit.',
+  );
+  if (inBounds.length > 0) {
+    lines.push(
+      '',
+      `Locations the failed entries cite: ${codes(inBounds)}. ${adapter.reviseDirection?.citedLocations ?? ''} ` +
+        'A file you change outside them is shown to your reviewer as changed, and the obligations citing it are owed again.',
+    );
+  }
+  lines.push(...claimVerdictLines(adapter, revise));
+  return lines;
 }
 
 // What a revise is asked to do with its base: the doer's own direction where it declares one.

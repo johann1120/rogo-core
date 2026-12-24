@@ -269,6 +269,7 @@ export interface RunParams {
   // and `resume`, `forkSession` and `sessionId` reach that link only — never a fallback, never a
   // look-only copy (Decision 5).
   resumeLink?: { readonly harness: HarnessId; readonly model: string };
+  freshPrompt?: string;
   // Called once the provider's session id is known and BEFORE the first prompt, with the link
   // that is running it: the caller writes the anchor here, fenced by its lease. Awaited; a throw
   // fails the run before any model call (Decision 2).
@@ -593,6 +594,29 @@ export interface RunFailure {
   readonly errorClass: ErrorClass;
   readonly resetsAt?: Date;
   readonly model?: string;
+}
+
+export class ResumeRefusedError extends Error {
+  readonly providerSessionId: string;
+
+  constructor(providerSessionId: string, options?: ErrorOptions) {
+    super(`The provider did not open session ${providerSessionId} to resume`, options);
+    this.name = 'ResumeRefusedError';
+    this.providerSessionId = providerSessionId;
+  }
+}
+
+export function freshOf(params: RunParams): RunParams {
+  const fresh: RunParams = { ...params };
+  if (fresh.resume !== undefined && fresh.freshPrompt !== undefined) {
+    fresh.prompt = fresh.freshPrompt;
+  }
+  delete fresh.resume;
+  delete fresh.forkSession;
+  delete fresh.sessionId;
+  delete fresh.resumeLink;
+  delete fresh.freshPrompt;
+  return fresh;
 }
 
 export class HeadlessRunError extends Error {

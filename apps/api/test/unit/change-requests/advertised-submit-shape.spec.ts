@@ -202,11 +202,10 @@ describe('caps are visible where the model reads the schema', () => {
     });
   }
 
-  it('developer@1: each file summary states its 1000-character total', () => {
-    const note = 'At most 1000 characters across all entries together.';
-    const fileChanges = propertiesNamed(publishedFor('developer@1'), 'fileChanges');
-    const perFile = fileChanges.flatMap((node) => propertiesNamed(node, 'summary'));
-    expect(descriptions(perFile).some((d) => d.includes(note))).toBe(true);
+  it('developer@1: publishes no file list — the files are read from the work tree', () => {
+    expect(propertiesNamed(publishedFor('developer@1'), 'fileChanges')).toEqual([]);
+    expect(propertiesNamed(publishedFor('developer@1'), 'reportVersion')).toEqual([]);
+    expect(propertiesNamed(publishedFor('developer@1'), 'revisedPaths')).toEqual([]);
   });
 
   // The structural caps — fields a gate or a later step reads — keep refusing,

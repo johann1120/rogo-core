@@ -258,6 +258,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
       harness: this.config.harness,
       activityRecordId: context.activityRecordId,
       ...(context.continuation !== undefined && { continuation: context.continuation }),
+      ...(context.rounds !== undefined && { rounds: context.rounds }),
     });
   }
 

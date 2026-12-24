@@ -30,7 +30,8 @@ function entryKey(entry: FailedEntry): string {
     }
     case 'reviewer': {
       return (
-        entry.origin?.id ?? `reviewer|${entry.reviewer}|${entry.producer}|${entry.obligationId}`
+        entry.origin?.id ??
+        `reviewer|${entry.reviewer}|${entry.producer}|${entry.obligationId ?? 'defect'}`
       );
     }
     case 'verifier': {
@@ -165,7 +166,9 @@ export function FailedEntryBody({
         <ReviewerFailure
           entry={entry}
           labelOf={labelOf}
-          title={obligationTitles?.get(entry.obligationId) ?? null}
+          title={
+            entry.obligationId === null ? null : (obligationTitles?.get(entry.obligationId) ?? null)
+          }
         />
       );
     }
@@ -220,7 +223,15 @@ function ReviewerFailure({
       <div className="flex flex-wrap items-baseline gap-x-1.5">
         <div className="text-muted-foreground" data-testid="failed-obligation">
           {producerName(entry.producer, labelOf)} ·{' '}
-          <code className="break-all font-mono text-foreground">{entry.obligationId}</code>
+          {entry.obligationId === null ? (
+            <span className="text-foreground" data-testid="failed-defect">
+              {entry.basis === undefined
+                ? 'defect in this change'
+                : `defect in this change (${entry.basis})`}
+            </span>
+          ) : (
+            <code className="break-all font-mono text-foreground">{entry.obligationId}</code>
+          )}
         </div>
         {title !== null && (
           <span className="text-foreground" data-testid="failed-obligation-title">

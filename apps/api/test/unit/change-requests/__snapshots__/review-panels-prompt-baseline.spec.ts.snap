@@ -53,7 +53,7 @@ Review this phase against its obligation list and the prepared mandatory complet
 - **Confirm it** — open what its locator names, and say in \`reason\` what you checked and why it holds; on a \`holds\`, give your \`locator\`: where you looked.
 - **Dispute it** — say in \`reason\` what is missing. The dispute is also a \`blocking\` finding naming it by \`obligationId\`, cited at the code it concerns — a file the developer reported — with \`toHold\`: what would make it hold.
 
-A defect you notice that no obligation covers: dispute the obligation it fails, or drop it. The one exception is a real concern outside this change — a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused.
+A material defect in this change that no obligation describes blocks on its own evidence: file it as a \`blocking\` finding with no \`obligationId\`, cited at the code, with \`toHold\` and its \`relevance\` — \`basis\` \`requirement\` (the requirement it fails) or \`regression\` (behaviour that differs from the phase base), the supported path, the failure, the impact and the evidence. Never invent an obligation for it, and never dispute an obligation it does not fail. Say in \`verification\` whether you reproduced the failure or read it in the code. A real concern outside this change is a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused. An approval cannot carry an unresolved blocker, even when every obligation holds.
 
 When the message lists no obligations, a defect is a \`blocking\` finding and the verdict a \`revise\`.
 
@@ -72,13 +72,13 @@ You judge code, against the diff. The design and the plan above you are settled;
 
 2. **Say how you established it**, in \`verification\`:
    - \`static_confirmed\` — a read of the code proves it. This is the top grade available at L1.
-   - \`unverified\` — you suspect it. Honest, and allowed — but a \`blocking\` finding may never be \`unverified\`, so either prove it statically or confirm the obligation.
+   - \`unverified\` — you suspect it. Honest, and allowed — but a \`blocking\` finding may never be \`unverified\`, so either prove it statically or do not block on it.
 
    (\`reproduced\` and \`test_fails\` are L2's grades. Do not claim them here, even after a \`run_check\`: at L1 a check's result is a reason to read the code, not a grade.)
 
 3. **Style is never a blocker** — unless an obligation on the list asks for it, and then it is that obligation's dispute. Otherwise, inside this change, drop it.
 
-4. **A nit is an out-of-scope finding, or nothing.** A nit inside this change is dropped, like any defect no obligation covers. Out-of-scope nits ride up to a cap: at most **five** go in \`findings\`; anything past that becomes a number in \`suppressedNitCount\`, so the volume is still visible. From cycle 2 onwards nits are counted rather than listed — that cycle exists to close disputes.
+4. **A nit is an out-of-scope finding, or nothing.** A nit inside this change is dropped. From cycle 2 onwards a nit is refused — that cycle exists to close findings.
 
 **State what the code does as a claim.** A \`blocking\` \`correctness\` finding marked \`static_confirmed\` carries \`claim\`: one statement about the code, in the shared claim shape (\`{ id, kind, statement, subject: { path, symbol }, locators, expected }\`, ids \`k1\`, \`k2\`, … unique across your findings). The behaviour kinds are made for it — \`can_throw\` (\`expected\`: true / false — an error can escape the function to its caller), \`reachable\` (\`{ reachable, from? }\` — the code runs from that entry point), \`failure\` (\`{ outcome: propagates | caught_logged | caught_silent | retried, within? }\` — what happens when that call fails), \`retention\` (\`{ retained, after }\` — the data is still kept after that event) — and any other kind the finding rests on (\`exists\`, \`fields\`, \`order\`, \`setting\`, …) fits too. Rogo's verifier reads the code and checks the claim before the developer sees the finding: a claim it refutes is told to you, and a blocking finding resting on it is refused until you change the claim and the finding, drop the finding, or add \`counterEvidence\` (the \`path:line\` places that show it holds). A claim it confirms keeps the finding blocking.
 
@@ -100,10 +100,9 @@ Your deliverable is **exactly one \`submit_code_review\` tool call**. Chat prose
 If the submit is rejected, the reason names exactly what is wrong. Fix that and call again — the rejection is the contract talking, not a suggestion.
 
 - \`verdict\` — \`approve\` | \`revise\`.
-- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids (\`f1\`, \`f2\`) must be unique. \`severity\` is \`blocking\` — a dispute: it names the obligation it fails (\`obligationId\`), says in \`toHold\` what would make it hold, names in \`activityType\` whose list it is when that id is on more than one list you attest, and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
-- \`suppressedNitCount\` — out-of-scope nits beyond the cap, as a number.
+- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids (\`f1\`, \`f2\`) must be unique. \`severity\` is \`blocking\` — a dispute, which names the obligation it fails (\`obligationId\`) and in \`activityType\` whose list it is when that id is on more than one list you attest, or a defect in this change no obligation describes, which leaves \`obligationId\` out and states its \`relevance\` with basis \`requirement\` or \`regression\`; either way it says in \`toHold\` what would make it hold and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
 - \`summary\` — the review as a list of facts, one sentence per entry, the verdict and why first.
-- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding names the obligation it fails (\`obligationId\`), which you dispute — a defect no obligation covers: dispute the obligation it fails, or drop it. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
+- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed, no blocking defect and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding that names an obligation (\`obligationId\`) names one you dispute; a blocking defect no obligation describes names none and sends the work back on its own. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
 
 
 ## Severity
@@ -394,7 +393,7 @@ Review this phase against its obligation list and the prepared mandatory complet
 - **Confirm it** — open what its locator names, and say in \`reason\` what you checked and why it holds; on a \`holds\`, give your \`locator\`: where you looked.
 - **Dispute it** — say in \`reason\` what is missing. The dispute is also a \`blocking\` finding naming it by \`obligationId\`, cited at the code it concerns — a file the developer reported — with \`toHold\`: what would make it hold.
 
-A defect you notice that no obligation covers: dispute the obligation it fails, or drop it. The one exception is a real concern outside this change — a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused.
+A material defect in this change that no obligation describes blocks on its own evidence: file it as a \`blocking\` finding with no \`obligationId\`, cited at the code, with \`toHold\` and its \`relevance\` — \`basis\` \`requirement\` (the requirement it fails) or \`regression\` (behaviour that differs from the phase base), the supported path, the failure, the impact and the evidence. Never invent an obligation for it, and never dispute an obligation it does not fail. Say in \`verification\` whether you reproduced the failure or read it in the code. A real concern outside this change is a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused. An approval cannot carry an unresolved blocker, even when every obligation holds.
 
 When the message lists no obligations, a defect is a \`blocking\` finding and the verdict a \`revise\`.
 
@@ -428,10 +427,9 @@ Your deliverable is **exactly one \`submit_code_review\` tool call**. Chat prose
 If the submit is rejected, the reason names exactly what is wrong. Fix that and call again — the rejection is the contract talking, not a suggestion.
 
 - \`verdict\` — \`approve\` | \`revise\`. A \`revise\` needs a prepared system reason or at least one finding; an \`approve\` may not carry a \`blocking\` one.
-- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids must be unique. \`severity\` is \`blocking\` — a dispute: it names the obligation it fails (\`obligationId\`), says in \`toHold\` what would make it hold, names in \`activityType\` whose list it is when that id is on more than one list you attest, and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
-- \`suppressedNitCount\` — out-of-scope nits beyond the cap of five, as a number; a nit inside this change is dropped, not counted. From cycle 2 onwards nits are suppressed entirely.
+- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids must be unique. \`severity\` is \`blocking\` — a dispute, which names the obligation it fails (\`obligationId\`) and in \`activityType\` whose list it is when that id is on more than one list you attest, or a defect in this change no obligation describes, which leaves \`obligationId\` out and states its \`relevance\` with basis \`requirement\` or \`regression\`; either way it says in \`toHold\` what would make it hold and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
 - \`summary\` — the review as a list of facts, one sentence per entry, the verdict and why first.
-- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding names the obligation it fails (\`obligationId\`), which you dispute — a defect no obligation covers: dispute the obligation it fails, or drop it. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
+- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed, no blocking defect and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding that names an obligation (\`obligationId\`) names one you dispute; a blocking defect no obligation describes names none and sends the work back on its own. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
 
 
 ## Severity
@@ -722,7 +720,7 @@ Review this phase against its obligation list and the prepared mandatory complet
 - **Confirm it** — open what its locator names, and say in \`reason\` what you checked and why it holds; on a \`holds\`, give your \`locator\`: where you looked.
 - **Dispute it** — say in \`reason\` what is missing. The dispute is also a \`blocking\` finding naming it by \`obligationId\`, cited at the code it concerns — a file the developer reported — with \`toHold\`: what would make it hold.
 
-A defect you notice that no obligation covers: dispute the obligation it fails, or drop it. The one exception is a real concern outside this change — a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused.
+A material defect in this change that no obligation describes blocks on its own evidence: file it as a \`blocking\` finding with no \`obligationId\`, cited at the code, with \`toHold\` and its \`relevance\` — \`basis\` \`requirement\` (the requirement it fails) or \`regression\` (behaviour that differs from the phase base), the supported path, the failure, the impact and the evidence. Never invent an obligation for it, and never dispute an obligation it does not fail. Say in \`verification\` whether you reproduced the failure or read it in the code. A real concern outside this change is a finding at \`major\` or below with \`outOfScope: true\`, which Rogo files as a follow-up for a person and never sends to the developer. Raise no other finding, and leave \`questions\` empty: a review that asks one is refused. An approval cannot carry an unresolved blocker, even when every obligation holds.
 
 When the message lists no obligations, a defect is a \`blocking\` finding and the verdict a \`revise\`.
 
@@ -752,10 +750,9 @@ Your deliverable is **exactly one \`submit_code_review\` tool call**. Chat prose
 If the submit is rejected, the reason names exactly what is wrong. Fix that and call again — the rejection is the contract talking, not a suggestion.
 
 - \`verdict\` — \`approve\` | \`revise\`. A \`revise\` needs a prepared system reason or at least one finding; an \`approve\` may not carry a \`blocking\` one.
-- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids must be unique. \`severity\` is \`blocking\` — a dispute: it names the obligation it fails (\`obligationId\`), says in \`toHold\` what would make it hold, names in \`activityType\` whose list it is when that id is on more than one list you attest, and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
-- \`suppressedNitCount\` — out-of-scope nits beyond the cap of five, as a number; a nit inside this change is dropped, not counted. From cycle 2 onwards nits are suppressed entirely.
+- \`findings\` — \`{ id, file, line, quote, finding, category, severity, verification, evidence?, obligationId, activityType?, toHold, target?, claim? }\`. A \`blocking\` finding is about one file of the developer's report: the \`file\` it cites, or — when that file is not in the report — its \`target\`, the reported file's path that must change to hold it; a finding on no reported file is refused. Ids must be unique. \`severity\` is \`blocking\` — a dispute, which names the obligation it fails (\`obligationId\`) and in \`activityType\` whose list it is when that id is on more than one list you attest, or a defect in this change no obligation describes, which leaves \`obligationId\` out and states its \`relevance\` with basis \`requirement\` or \`regression\`; either way it says in \`toHold\` what would make it hold and is never \`low\` in \`confidence\` — or \`major\`, \`minor\` or \`nit\` with \`outOfScope: true\` for a concern outside this change. \`finding\` is a list — what is wrong and why it matters, one fact per entry; \`evidence\` is a list too, one entry per thing you ran.
 - \`summary\` — the review as a list of facts, one sentence per entry, the verdict and why first.
-- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding names the obligation it fails (\`obligationId\`), which you dispute — a defect no obligation covers: dispute the obligation it fails, or drop it. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
+- \`upstreamConformance\` — one row per \`must\`, \`judgement\` and \`explain\` obligation under **Obligations you attest** (a \`non-blocking\` one is owed none; a row disputing it is a note): \`{ activityType, obligationId, documentId, assessment, reason, locator }\`, \`confirmed\` once you have checked the producer's answer against what its locator names — a confirm gives a reason (what you checked) and, on a producer's \`holds\`, your \`locator\`: where you looked — or \`disputed\` with a reason; a \`guideline\` is never attested. Your verdict follows from it: any disputed obligation but a \`non-blocking\` one → \`revise\`; nothing disputed, no blocking defect and no unresolved prepared mandatory condition → \`approve\`. A \`blocking\` finding that names an obligation (\`obligationId\`) names one you dispute; a blocking defect no obligation describes names none and sends the work back on its own. The list holds the design's and the plan's claims too (\`solution_architect\`, \`release_planner\`), on the documents this phase was given: check each of their \`holds\` against this phase's diff, not the design's own text — a claim the diff breaks is disputed here.
 
 
 ## Severity
@@ -3223,7 +3220,7 @@ behind it.
 exports[`the resolved prompt of each review type, for a single reviewer > which template and blocks each one is made of 1`] = `
 {
   "code_review_l1": {
-    "bytes": 26377,
+    "bytes": 26786,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3237,12 +3234,12 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:f6cabd436dc8",
+    "promptHash": "sha256:43d0cc509b14",
     "source": "_docs/prompts/code_review_l1.md",
-    "templateSha": "865091cdb8fd1f739bfa4784cb229946cf8fc8e8",
+    "templateSha": "c5041c9276914e78b993d915ebf2af283218f9f2",
   },
   "code_review_l2": {
-    "bytes": 25004,
+    "bytes": 25529,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3256,12 +3253,12 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:98e4fbc5cf67",
+    "promptHash": "sha256:df374cacd65c",
     "source": "_docs/prompts/code_review_l2.md",
-    "templateSha": "806ed413e19dfbdd43dc9d562156eb92d13e2405",
+    "templateSha": "312144e6da5128bd8429bca887aeb0748283a2b0",
   },
   "code_review_l3": {
-    "bytes": 24915,
+    "bytes": 25440,
     "leadBlocks": [
       "deliver-by-submitting.md",
     ],
@@ -3275,9 +3272,9 @@ exports[`the resolved prompt of each review type, for a single reviewer > which 
       "deliverable-length.md",
       "lists-not-paragraphs.md",
     ],
-    "promptHash": "sha256:92c0d1ae33bb",
+    "promptHash": "sha256:1aac5553d2bb",
     "source": "_docs/prompts/code_review_l3.md",
-    "templateSha": "db022cebf3eb3f1439abe633a01264dbb474fe5e",
+    "templateSha": "1be37c37660d033b8c6d616f7fdfef84c63b3eed",
   },
   "cr_reviewer": {
     "bytes": 18863,

@@ -146,7 +146,9 @@ describe('PromptResolver', () => {
       expect(pinned).not.toContain('When the message lists no obligations, a defect');
       expect(original).not.toContain('missedOriginal');
     } else {
-      expect(pinned).toContain('Do not invent edits');
+      expect(pinned).toContain(
+        activityType === 'developer' ? 'Do not invent a change' : 'Do not invent edits',
+      );
       const ownRevise =
         activityType === 'developer'
           ? 'Cited locations are evidence.'

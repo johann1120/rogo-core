@@ -25,6 +25,7 @@ import {
 import {
   reviseScopeFindings,
   reviseScopeOf,
+  TREE_REASON,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import { payloadDigest } from '../../../src/shared/core/domain/content-digest.js';
 
@@ -277,9 +278,9 @@ describe('blocked steps of the exact revise base', () => {
       'src/lint.ts',
       'step S2',
     ]);
-    expect(reviseScopeOf(developerContract, revised(), ctx(next))?.unjustified).toEqual([
-      'src/payment.ts',
-    ]);
+    const scope = reviseScopeOf(developerContract, revised(), ctx(next));
+    expect(scope?.outside).toEqual(['src/payment.ts']);
+    expect(scope?.unjustified).toEqual([]);
   });
 
   it('recovers exact phase and record provenance when building the revise base from deliveries', () => {
@@ -329,26 +330,29 @@ describe('a lint revise that also finishes blocked planned work', () => {
       ],
     };
     expect(reviseScopeFindings(developerContract, named, context)).toEqual([]);
-    expect(reviseScopeFindings(developerContract, revised(), context)[0]?.reason).toContain(
-      '`src/lint.ts`, `src/payment.ts` with no `fixes` row',
-    );
+    expect(reviseScopeFindings(developerContract, revised(), context)).toEqual([]);
     expect(
       developerGateReason({ ...revised(), steps: [{ step: 'S1', status: 'done' }] }, ctx()),
     ).toContain('S2');
   });
 
-  it('still refuses an undeclared report or unreported tree edit', () => {
+  it('shows the reviewer an undeclared report or unreported tree edit, and refuses neither', () => {
     const revise = prepare();
+    const outside = (payload: ReturnType<typeof revised>, context: ReturnType<typeof ctx>) => {
+      const scope = reviseScopeOf(developerContract, payload, context);
+      expect(scope?.unjustified).toEqual([]);
+      expect(scope?.unnamed).toEqual([]);
+      return scope?.accepted.map((part) => [part.part, part.reason]);
+    };
+    expect(outside(revised('src/unrelated.ts'), ctx(revise))).toEqual([
+      ['src/unrelated.ts', TREE_REASON],
+    ]);
     expect(
-      reviseScopeOf(developerContract, revised('src/unrelated.ts'), ctx(revise))?.unjustified,
-    ).toEqual(['src/unrelated.ts']);
-    expect(
-      reviseScopeOf(
-        developerContract,
+      outside(
         revised(),
         ctx(revise, { treeChanges: [{ path: 'src/unreported.ts', status: 'added' }] }),
-      )?.unjustified,
-    ).toEqual(['src/unreported.ts']);
+      ),
+    ).toEqual([['src/unreported.ts', TREE_REASON]]);
     const altered = {
       ...revised(),
       steps: [
@@ -356,9 +360,7 @@ describe('a lint revise that also finishes blocked planned work', () => {
         { step: 'S2', status: 'done' as const },
       ],
     };
-    expect(reviseScopeOf(developerContract, altered, ctx(revise))?.unjustified).toEqual([
-      'step S1',
-    ]);
+    expect(outside(altered, ctx(revise))).toEqual([['step S1', TREE_REASON]]);
   });
 
   it('shows the exact entry, provenance, files and final-status bound in the prompt and reads it after persistence', () => {

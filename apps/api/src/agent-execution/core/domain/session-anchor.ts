@@ -14,7 +14,7 @@ import type { TokenUsage } from './agent.js';
 import { stepSessionKey } from './session-key.js';
 import type { SessionSeat } from './session-seat.js';
 
-export type { SessionSeat } from './session-seat.js';
+export type { RoundSessions, SessionSeat } from './session-seat.js';
 
 // The seat of a run, or null when the run has no workflow step id — `runStepId` would then fall
 // back to the per-attempt record id, which no later attempt shares, so such a run never resumes.
@@ -137,6 +137,7 @@ export interface SessionBaseline {
   readonly maxRequestIndex: number | null;
   // Claude Code: the transcript's saved total (`cost-state.totalCostUSD`). Null: none, or unknown.
   readonly costUsd: number | null;
+  readonly contextTokens?: number | null;
 }
 
 // Why a drive starts fresh instead of resuming — logged as `session.resume_skipped {reason}`.
@@ -146,7 +147,51 @@ export type ResumeSkipReason =
   | 'tuple_mismatch'
   | 'look_only'
   | 'harness_cannot_resume'
-  | 'link_unavailable';
+  | 'link_unavailable'
+  | 'not_accepted'
+  | 'context_window'
+  | 'resume_refused';
+
+export interface NextRound {
+  readonly contextWindow: number | null;
+  readonly contextTokens: number | null;
+  readonly lookOnlyCopyKept: boolean;
+}
+
+function nextRoundTuple(
+  anchored: SessionTuple,
+  wanted: Omit<SessionTuple, 'lookOnly'>,
+  lookOnlyCopyKept: boolean,
+): TupleCheck {
+  if (!anchored.lookOnly) return matchesTuple(anchored, wanted);
+  const same =
+    lookOnlyCopyKept &&
+    anchored.agentId === wanted.agentId &&
+    anchored.harness === wanted.harness &&
+    anchored.model === wanted.model;
+  return same ? { matches: true } : { matches: false, reason: 'tuple_mismatch' };
+}
+
+function decideNextRound(
+  anchor: {
+    readonly providerSessionId: string;
+    readonly endReason: SessionEndReason | null;
+    readonly tuple: SessionTuple;
+  },
+  wanted: Omit<SessionTuple, 'lookOnly'>,
+  round: NextRound,
+): ResumeDecision {
+  if (anchor.endReason !== 'delivered') return { resume: false, reason: 'not_resumable' };
+  const tuple = nextRoundTuple(anchor.tuple, wanted, round.lookOnlyCopyKept);
+  if (!tuple.matches) return { resume: false, reason: tuple.reason };
+  if (
+    round.contextWindow !== null &&
+    round.contextTokens !== null &&
+    round.contextTokens >= round.contextWindow
+  )
+    return { resume: false, reason: 'context_window' };
+  return { resume: true, providerSessionId: anchor.providerSessionId, endReason: anchor.endReason };
+}
 
 export type ResumeDecision =
   | {
@@ -166,9 +211,16 @@ export function decideResume(
   } | null,
   wanted: Omit<SessionTuple, 'lookOnly'> & { readonly lookOnly: boolean },
   harnessResumes: boolean,
+  nextRound?: NextRound,
 ): ResumeDecision {
   if (anchor?.providerSessionId == null) return { resume: false, reason: 'no_anchor' };
   if (!harnessResumes) return { resume: false, reason: 'harness_cannot_resume' };
+  if (nextRound !== undefined)
+    return decideNextRound(
+      { ...anchor, providerSessionId: anchor.providerSessionId },
+      wanted,
+      nextRound,
+    );
   if (wanted.lookOnly) return { resume: false, reason: 'look_only' };
   if (!resumableAfter(anchor.endReason)) return { resume: false, reason: 'not_resumable' };
   const tuple = matchesTuple(anchor.tuple, wanted);
@@ -190,6 +242,15 @@ export function continuationPrompt(endReason: SessionEndReason | null): string {
   return (
     `${resumed} You submitted your deliverable before the interruption, and that submission ` +
     'was not kept: submit the same deliverable again, unchanged.'
+  );
+}
+
+export function nextRoundPrompt(brief: string): string {
+  return (
+    'This is the next round of the same task, in the session you delivered the last round from. ' +
+    'What follows is the current brief: the findings, the answers, the changed work, your ' +
+    'instructions and your tools as they are now. Where it differs from what you remember, the ' +
+    `brief is right — read the work again before you rely on memory.\n\n${brief}`
   );
 }
 

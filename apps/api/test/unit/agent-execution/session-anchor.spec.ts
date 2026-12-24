@@ -217,6 +217,98 @@ describe('decideResume', () => {
   });
 });
 
+describe('decideResume for the next round of a review pair', () => {
+  const wanted = { ...WANTED, lookOnly: false };
+  const open = { contextWindow: null, contextTokens: null, lookOnlyCopyKept: false };
+
+  it('resumes a delivered session, which no other drive may', () => {
+    expect(decideResume(anchor('delivered'), wanted, true)).toEqual({
+      resume: false,
+      reason: 'not_resumable',
+    });
+    expect(decideResume(anchor('delivered'), wanted, true, open)).toEqual({
+      resume: true,
+      providerSessionId: 'p-1',
+      endReason: 'delivered',
+    });
+  });
+
+  it.each([
+    ['no provider id', anchor('delivered', null), wanted, true, open, 'no_anchor'],
+    [
+      'a harness that cannot resume',
+      anchor('delivered'),
+      wanted,
+      false,
+      open,
+      'harness_cannot_resume',
+    ],
+    ['a session that did not deliver', anchor('interrupted'), wanted, true, open, 'not_resumable'],
+    ['a failed session', anchor('failed'), wanted, true, open, 'not_resumable'],
+    [
+      'another model',
+      anchor('delivered'),
+      { ...wanted, model: 'other' },
+      true,
+      open,
+      'tuple_mismatch',
+    ],
+    [
+      'another agent',
+      anchor('delivered'),
+      { ...wanted, agentId: 'a-2' },
+      true,
+      open,
+      'tuple_mismatch',
+    ],
+    [
+      'another worktree',
+      anchor('delivered'),
+      { ...wanted, cwd: '/elsewhere' },
+      true,
+      open,
+      'tuple_mismatch',
+    ],
+    [
+      'a session at the model’s window',
+      anchor('delivered'),
+      wanted,
+      true,
+      { ...open, contextWindow: 1000, contextTokens: 1000 },
+      'context_window',
+    ],
+  ] as const)('starts fresh on %s', (_label, a, w, resumes, round, reason) => {
+    expect(decideResume(a, w, resumes, round)).toEqual({ resume: false, reason });
+  });
+
+  it('a session under the window, or of unknown size, is resumed', () => {
+    for (const round of [
+      { ...open, contextWindow: 1000, contextTokens: 999 },
+      { ...open, contextWindow: 1000 },
+      { ...open, contextTokens: 5000 },
+    ]) {
+      expect(decideResume(anchor('delivered'), wanted, true, round).resume).toBe(true);
+    }
+  });
+
+  it('a look-only session resumes only in a copy kept at one path, whatever the worktree', () => {
+    const lookOnly = { ...anchor('delivered'), tuple: { ...TUPLE, lookOnly: true, cwd: '/copy' } };
+    expect(decideResume(lookOnly, wanted, true, open)).toEqual({
+      resume: false,
+      reason: 'tuple_mismatch',
+    });
+    expect(decideResume(lookOnly, wanted, true, { ...open, lookOnlyCopyKept: true }).resume).toBe(
+      true,
+    );
+    expect(
+      decideResume(lookOnly, { ...wanted, model: 'other' }, true, {
+        ...open,
+        lookOnlyCopyKept: true,
+      }),
+    ).toEqual({ resume: false, reason: 'tuple_mismatch' });
+  });
+});
+
 function stores() {
   let now = 1_000_000;
   const leases = new InMemorySessionLeaseStore(() => now);

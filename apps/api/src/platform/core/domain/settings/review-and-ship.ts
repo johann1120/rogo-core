@@ -179,6 +179,105 @@ export const REVIEW_INDEPENDENCE_L3 = defineSetting({
   effect: 'change_request',
 });
 
+const SESSION_OPTIONS = ['fresh', 'resume'];
+
+const sessionDescription = (pair: string, role: 'doer' | 'reviewer'): string =>
+  `How the ${role} of the ${pair} pair starts a later round of its gate: fresh (the default) — ` +
+  'a new session with the full brief, every round; resume — it carries on its own last accepted ' +
+  'session of this change request, gate and phase, told what changed. The two roles never share ' +
+  'a session, and the first round is always fresh. Resume applies only where the tool that runs ' +
+  'the role declares it can resume a session; a missing, expired or incompatible session, a ' +
+  "changed agent or model, a redo and a session grown past the model's window start fresh with " +
+  'the full brief. Frozen when a change request starts.';
+
+export const SESSION_ARCHITECT_DOER = defineSetting({
+  key: 'review-and-ship.sessions.architect.doer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('solution design', 'doer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_ARCHITECT_REVIEWER = defineSetting({
+  key: 'review-and-ship.sessions.architect.reviewer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('solution design', 'reviewer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_DETAILED_DESIGN_DOER = defineSetting({
+  key: 'review-and-ship.sessions.detailed_design.doer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('detailed design', 'doer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_DETAILED_DESIGN_REVIEWER = defineSetting({
+  key: 'review-and-ship.sessions.detailed_design.reviewer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('detailed design', 'reviewer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_PLANNER_DOER = defineSetting({
+  key: 'review-and-ship.sessions.planner.doer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('plan', 'doer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_PLANNER_REVIEWER = defineSetting({
+  key: 'review-and-ship.sessions.planner.reviewer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('plan', 'reviewer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_DEVELOPER_DOER = defineSetting({
+  key: 'review-and-ship.sessions.developer.doer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('code', 'doer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
+export const SESSION_DEVELOPER_REVIEWER = defineSetting({
+  key: 'review-and-ship.sessions.developer.reviewer',
+  owner: 'review-and-ship',
+  kind: 'enum',
+  description: sessionDescription('code', 'reviewer'),
+  default: 'fresh',
+  options: SESSION_OPTIONS,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});
+
 // Execution bounds are captured when a change request starts; feature runs resolve them at launch.
 
 export const GIT_PUSH_MAX_RETRIES = defineSetting({

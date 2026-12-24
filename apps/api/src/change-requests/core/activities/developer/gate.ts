@@ -61,7 +61,6 @@ import { CHECKS_THE_ENGINE_RUNS, checkOf } from '../../levels/checks.js';
 import { LEVEL_REGISTRY } from '../../levels/registry.js';
 import type { ReviewProtocolGateContext } from '../../review-protocol/adapter.js';
 import type { ReviseBase } from '../../review-protocol/revise-base.js';
-import type { PhaseWork } from '../../scope/phase-work.js';
 import type { ScopePreparationInput } from '../../scope/prepare-scope.js';
 import type {
   RequirementSpecsContext,
@@ -140,8 +139,6 @@ export interface DeveloperGateContext {
   finalFix?: boolean;
   // The worktree, for `prepareGate`'s read of the delivered diff (5.4).
   worktreePath?: string;
-  crDocsDir?: string;
-  phaseWork?: PhaseWork | null;
   // The repository's spec patterns (`settings.verification.specPatterns`, `spec-patterns.ts`), read
   // by `prepareGate` when the payload defers specs. Absent: the defaults.
   specPatterns?: readonly string[];
@@ -185,7 +182,6 @@ export type DeveloperGateFinding =
   | { rule: 'step_listed_twice'; stepIds: string[] }
   | { rule: 'step_blocked_without_reason'; stepIds: string[] }
   | { rule: 'steps_unreported'; stepIds: string[] }
-  | { rule: 'no_changes'; read: boolean }
   | { rule: 'functional_area_reach_unlisted'; entries: string[] }
   | { rule: 'planned_functional_area_missing'; entries: string[] }
   | { rule: 'deferred_spec_not_a_spec'; paths: string[]; patterns: readonly string[] }
@@ -317,19 +313,6 @@ const stepsSettledRule: Rule = (payload, ctx) => {
   const settled = new Set((payload.steps ?? []).map((step) => step.step));
   const unreported = ctx.plannedStepIds.filter((id) => !settled.has(id));
   return unreported.length > 0 ? { rule: 'steps_unreported', stepIds: unreported } : null;
-};
-
-function noChangesReason(read: boolean): string {
-  return read
-    ? 'The work tree shows no change in this phase. Make the change and submit again, or report the step you cannot do as `blocked` with the reason in its note.'
-    : "Rogo could not read this phase's changes from the work tree. List each file you changed in `fileChanges` — `filePath`, `operation` (create, modify or delete) and `isTest` — and submit again.";
-}
-
-const workReportedRule: Rule = (payload, ctx) => {
-  if (payload.fileChanges.length > 0 || ctx.revise !== undefined) return null;
-  if (payload.needsDesignChange !== undefined) return null;
-  if ((payload.steps ?? []).some((step) => step.status === 'blocked')) return null;
-  return { rule: 'no_changes', read: ctx.phaseWork != null };
 };
 
 // D6 (15-functional-domain-gates, decision 5) — every code file the run changed lands in a
@@ -546,7 +529,6 @@ const GATE_STEPS: readonly GateStep<
     ruleStep(changedPathExistsRule),
     ruleStep(submittedStepsRule),
     ruleStep(stepsSettledRule),
-    ruleStep(workReportedRule),
     ruleStep(reachListedRule),
     ruleStep(plannedCreatedRule),
     ruleStep(deferredSpecIsSpecRule),
@@ -645,9 +627,6 @@ export function renderDeveloperGateFinding(finding: DeveloperGateFinding): strin
     case 'trace_missing': {
       // Advisory: never a refusal, so never rendered as one.
       return '';
-    }
-    case 'no_changes': {
-      return noChangesReason(finding.read);
     }
     case 'steps_unreported': {
       return `Step(s) ${finding.stepIds.join(', ')} of this phase have not been reported. Give each one its final status in steps — { step, status: 'done' } when its doneMeans hold, or 'blocked' with the reason in note — then re-submit.`;

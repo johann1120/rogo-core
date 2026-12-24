@@ -46,7 +46,7 @@ export interface OwedClosedRow {
   // The failed entry's id, as the doer's `fixes` named it.
   entryId: string;
   producer: string;
-  obligationId: string | null;
+  obligationId: string;
   // The part of the reviewed delivery its finding targets; else the file a per-file entry is for.
   target: string | null;
   toHold: string | null;
@@ -212,7 +212,7 @@ export function cannedClosedRowsOf(protocol: { owedRows?: readonly OwedClosedRow
     closedRows: owed.map((row) => ({
       id: row.id,
       status: 'closed' as const,
-      evidence: [row.target ?? row.anchor ?? `${row.producer}:${row.obligationId ?? row.id}`],
+      evidence: [row.target ?? row.anchor ?? `${row.producer}:${row.obligationId}`],
     })),
   };
 }

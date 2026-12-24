@@ -73,7 +73,7 @@ export interface ReviewProtocolRuleInput {
 // An owed finding the submit left without a row.
 export interface ClosedRowMissing {
   id: string;
-  obligationId: string | null;
+  obligationId: string;
   target: string | null;
 }
 
@@ -288,10 +288,9 @@ function blank(value: string | undefined): boolean {
 }
 
 function missingRow(row: ClosedRowMissing): string {
-  const about = row.obligationId === null ? 'a defect in this change' : `\`${row.obligationId}\``;
   return row.target === null
-    ? `\`${row.id}\` (${about})`
-    : `\`${row.id}\` (${about} on \`${row.target}\`)`;
+    ? `\`${row.id}\` (\`${row.obligationId}\`)`
+    : `\`${row.id}\` (\`${row.obligationId}\` on \`${row.target}\`)`;
 }
 
 function idList(ids: readonly string[]): string {

@@ -56,7 +56,7 @@ export function concernKeyOfEntry(entry: FailedEntry, normalisedToHold?: string)
   if (entry.source !== 'reviewer') return null;
   if (entry.origin !== undefined) return entry.origin.id;
   return concernKey(
-    { producer: entry.producer, obligationId: entry.obligationId ?? 'defect' },
+    { producer: entry.producer, obligationId: entry.obligationId },
     entry.target ?? entry.file ?? null,
     normalisedToHold,
   );

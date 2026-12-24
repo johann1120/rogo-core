@@ -145,7 +145,6 @@ export function DeveloperPanel({
   const byPath = new Map(code.map((f) => [f.filePath, f]));
   const deferred = payload.deferredSpecs ?? [];
   const deviations = payload.deviations ?? [];
-  const unresolved = payload.unresolved ?? [];
 
   // A phase closed before `phase_changes` capture shipped (activity-cards-
   // rework Phase 3, out of scope: back-filling it) has no rows here at all —
@@ -253,17 +252,6 @@ export function DeveloperPanel({
                 <div className="text-foreground">Instead: {deviation.instead}</div>
                 <div className="text-muted-foreground">Why: {deviation.why}</div>
               </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {unresolved.length > 0 && (
-        <div className="space-y-1 rounded-md border p-3" data-testid="developer-unresolved">
-          <div className="text-xs font-medium text-foreground">Left open</div>
-          <ul className="list-disc space-y-1 pl-4 text-xs text-foreground">
-            {unresolved.map((line) => (
-              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>

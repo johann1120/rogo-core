@@ -116,9 +116,8 @@ export type ObligationLedger = z.infer<typeof obligationLedgerSchema>;
 // producer's list it is about. A finding its contract counts as blocking (a design or plan
 // review's `must_fix`, a code review's `blocking`, a final review's `blocker`) must name one the
 // reviewer disputed; a defect no obligation covers is not a finding — the reviewer disputes the
-// obligation it fails, or drops it (obligation-list-review 1.3) — except a code review, whose
-// contract takes a defect with no obligation on its own evidence (`VerdictPolicy.defects`).
-// Optional so findings stored before the ledger still parse.
+// obligation it fails, or drops it (obligation-list-review 1.3). Optional so findings stored
+// before the ledger still parse.
 export function findingObligationIdSchema() {
   return z
     .string()

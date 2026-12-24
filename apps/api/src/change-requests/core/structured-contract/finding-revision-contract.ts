@@ -1,11 +1,7 @@
-import {
-  type FindingResponse,
-  findingRevisionShape,
-  treeFindingResponsesField,
-} from '@rogo/api-schemas';
+import { type FindingResponse, findingRevisionShape } from '@rogo/api-schemas';
 import { z } from 'zod';
 import { reviseOf } from '../review-protocol/revise-base.js';
-import type { ContractScenario, StructuredContract } from './contract.js';
+import type { StructuredContract } from './contract.js';
 import { reviseVariantOf } from './revise-merge.js';
 
 function cannedAnswers(ctx: unknown, envelope: Record<string, unknown> | null) {
@@ -48,21 +44,13 @@ export function findingRevisionContract(contract: StructuredContract): Structure
   const legacy = contract.advertisedSchema;
   if (!(legacy instanceof z.ZodObject))
     throw new Error('Finding revision requires an edit envelope');
-  const answering = {
-    ...contract,
-    nullRevise: (scenario: ContractScenario, ctx: unknown) =>
-      cannedAnswers(ctx, contract.nullRevise?.(scenario, ctx) ?? null),
-  };
-  const adapter = contract.reviewProtocol;
-  return adapter?.side === 'doer' && adapter.workFromTree === true
-    ? reviseVariantOf(
-        answering,
-        legacy.extend({ responses: treeFindingResponsesField }),
-        'Answer every open finding in `responses`: fixed, disputed or blocked. Your work is read from the work tree — send no file list.',
-      )
-    : reviseVariantOf(
-        answering,
-        legacy.extend(findingRevisionShape),
-        'Answer every open finding in responses. A dispute or blocker can have no edits.',
-      );
+  return reviseVariantOf(
+    {
+      ...contract,
+      nullRevise: (scenario, ctx) =>
+        cannedAnswers(ctx, contract.nullRevise?.(scenario, ctx) ?? null),
+    },
+    legacy.extend(findingRevisionShape),
+    'Answer every open finding in responses. A dispute or blocker can have no edits.',
+  );
 }

@@ -77,8 +77,7 @@ export function failedEntryId(entry: FailedEntry, index: number): string {
     return `plan:${encodeURIComponent(entry.phaseId)}:${encodeURIComponent(entry.stepId)}`;
   if (entry.source !== 'reviewer') return `${entry.source}:${entry.reviewer}:${String(index + 1)}`;
   if (entry.origin?.protocol === 2) return entry.origin.id;
-  const about = entry.obligationId ?? `defect:${entry.findingId ?? String(index + 1)}`;
-  const id = `reviewer:${entry.producer}:${about}`;
+  const id = `reviewer:${entry.producer}:${entry.obligationId}`;
   return entry.file === undefined ? id : `${id}@${entry.file}`;
 }
 
@@ -468,8 +467,7 @@ function isReviewerEntry(entry: unknown): entry is Extract<FailedEntry, { source
     fields !== null &&
     fields['source'] === 'reviewer' &&
     typeof fields['producer'] === 'string' &&
-    (typeof fields['obligationId'] === 'string' ||
-      (fields['obligationId'] === null && recordOf(fields['origin']) !== null))
+    typeof fields['obligationId'] === 'string'
   );
 }
 
@@ -542,9 +540,7 @@ function renderEntry(entry: FailedEntry, n: number): string {
       // Its id, the part its finding targets and what makes it hold (verified-review-cycle 5.3):
       // the edit that fixes it names the id, on that part, to that test.
       return [
-        entry.obligationId === null
-          ? `${String(n)}. \`${failedEntryId(entry, n - 1)}\` — a defect in this change (${entry.producer}), found by ${entry.reviewer}: ${entry.reason}`
-          : `${String(n)}. \`${failedEntryId(entry, n - 1)}\` — \`${entry.obligationId}\` (${entry.producer}), disputed by ${entry.reviewer}: ${entry.reason}`,
+        `${String(n)}. \`${failedEntryId(entry, n - 1)}\` — \`${entry.obligationId}\` (${entry.producer}), disputed by ${entry.reviewer}: ${entry.reason}`,
         ...findingDetail(entry),
         entry.target === undefined
           ? '   Target: none named — the finding was bound to no one part'

@@ -187,14 +187,12 @@ function placeFailures(
   const byRow = new Map<string, ReviewerFailedEntry[]>();
   const own: FailedEntry[] = [];
   for (const entry of failed) {
-    const rowId = entry.source === 'reviewer' ? entry.obligationId : null;
     if (
       entry.source === 'reviewer' &&
-      rowId !== null &&
       onListOf(entry.producer, doerActivityType) &&
-      rowIds.has(rowId)
+      rowIds.has(entry.obligationId)
     ) {
-      byRow.set(rowId, [...(byRow.get(rowId) ?? []), entry]);
+      byRow.set(entry.obligationId, [...(byRow.get(entry.obligationId) ?? []), entry]);
     } else {
       own.push(entry);
     }

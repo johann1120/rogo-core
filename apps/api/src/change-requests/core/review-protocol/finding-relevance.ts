@@ -6,7 +6,7 @@ import type { GateDelivery, ProtocolFinding } from './deliveries.js';
 import { settlesFinding } from './finding-decisions.js';
 
 interface Evidence {
-  obligationId: string | null;
+  obligationId: string;
   evidence: readonly string[];
 }
 export function settledEvidence(deliveries: readonly GateDelivery[], reviewer: string) {
@@ -57,11 +57,7 @@ export function relevanceProblem(
     return 'an original miss needs a previous review';
   if (finding.reopens !== undefined) {
     const settled = context.settledFindings?.get(finding.reopens);
-    if (
-      finding.predecessor ||
-      !settled ||
-      (settled.obligationId ?? undefined) !== finding.obligationId
-    )
+    if (finding.predecessor || settled?.obligationId !== finding.obligationId || !settled)
       return 'reopen only a settled finding on this obligation';
     if (!proof.evidence.some((place) => !settled.evidence.includes(place)))
       return 'reopening requires new evidence, not new wording';

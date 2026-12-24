@@ -39,7 +39,6 @@ import { obligationLevelOn } from '../../../governance/core/obligation-ledger/le
 import type {
   LedgerGateFields,
   ObligationGateContext,
-  VerdictPolicy,
 } from '../../../governance/core/obligation-ledger/obligation-ledger-rule.js';
 import {
   doerLedgerOf,
@@ -51,7 +50,6 @@ import { blockingFindings, type CheckResult, withCheckWaiver } from '../doer-rev
 import { amendDelivery, inDeliveryLayout } from '../doer-reviewer/delivery.js';
 import { type RecordedCheck, recordedChecksOf } from '../doer-reviewer/recorded-checks.js';
 import type { StructuredOutput } from '../domain/activity-output.js';
-import { priorOutputTypeOf } from '../domain/prior-output.js';
 import type { ReviewProtocolAdapter } from '../review-protocol/adapter.js';
 import type { ProtocolContractLookup } from '../review-protocol/deliveries.js';
 import {
@@ -842,18 +840,6 @@ export function findingHandoffRefusal<P, C>(
   }
 }
 
-function defectProducerOf(
-  policy: VerdictPolicy,
-  producers: readonly { activityType: string }[],
-): { defectProducer?: string } {
-  const type = policy.defects?.producer;
-  if (type === undefined) return {};
-  const keys = producers
-    .map((producer) => producer.activityType)
-    .filter((key) => priorOutputTypeOf(key) === type);
-  return { defectProducer: keys.length === 1 ? (keys[0] ?? type) : type };
-}
-
 // A reviewer's own failed list: its disputes on a send-back, `[]` on any other verdict.
 function failedListOf<TPayload, TGateCtx>(
   contract: LedgerCapable<TPayload, TGateCtx> & { activityType?: string },
@@ -879,7 +865,6 @@ function failedListOf<TPayload, TGateCtx>(
   return reviewerFailedEntries({
     reviewer: run?.activityType ?? contract.activityType ?? '',
     ...(run?.findingReviewId !== undefined && { findingReviewId: run.findingReviewId }),
-    ...defectProducerOf(reviewer.verdictPolicy, producers),
     ...(owedRows !== undefined && { owedRows }),
     // A dispute of a `non-blocking` item is a note (verified-review-cycle 4.5): never on the list
     // the doer fixes.

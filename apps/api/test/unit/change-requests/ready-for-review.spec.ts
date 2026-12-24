@@ -886,69 +886,6 @@ function questionsOf(message: string): { ref: string; text: string }[] {
   });
 }
 
-function pinned(round = 1) {
-  return {
-    reviewProtocol: {
-      submittedBy: 'agent',
-      run: { activityType: 'x', memberKey: null },
-      round,
-      findingProtocol: 2,
-    },
-  };
-}
-
-describe('a code review may block on a defect no obligation describes', () => {
-  const DEFECT_QUESTION =
-    'It names no obligation, so it blocks as a defect in this change on its own evidence — does its relevance state the requirement it fails or the regression against the phase base, and does `verification` say whether you reproduced the failure or read it in the code?';
-  const LIST_QUESTION =
-    'It names no obligation — which one on the list does it break? Dispute the obligation it fails, or drop it.';
-  const codeFinding = {
-    id: 'd1',
-    file: 'src/retry.ts',
-    line: 14,
-    finding: ['Retries are unbounded'],
-    severity: 'blocking',
-  };
-
-  it.each([
-    'code_review_l1',
-    'code_review_l2',
-    'code_review_l3',
-  ])('%s is asked about the defect’s own basis', (type) => {
-    const check = readyForReviewCheckOf(contractFor(type));
-    const message =
-      check?.check(ctx(type, { findings: [codeFinding] }, { gateContext: pinned() }))?.message ??
-      '';
-    expect(message).toContain(DEFECT_QUESTION);
-    expect(message).not.toContain(LIST_QUESTION);
-    expect(message).toContain('show a defect in this change');
-    expect(message).toContain(
-      'one that neither fails an obligation nor shows a defect in this change dropped',
-    );
-  });
-
-  it('a code review on a change request pinned before the finding protocol is asked as before', () => {
-    const check = readyForReviewCheckOf(contractFor('code_review_l2'));
-    const message =
-      check?.check(
-        ctx('code_review_l2', { findings: [codeFinding] }, { gateContext: protocolContext() }),
-      )?.message ?? '';
-    expect(message).toContain(LIST_QUESTION);
-    expect(message).not.toContain(DEFECT_QUESTION);
-  });
-
-  it.each([
-    ['design_review_l2', { id: 'c1', sectionId: 'design#ops', comment: ['x'], kind: 'must_fix' }],
-    ['plan_review_l2', { id: 'c1', phaseId: 'P1', comment: ['x'], kind: 'must_fix' }],
-  ] as const)('%s keeps its wording', (type, comment) => {
-    const check = readyForReviewCheckOf(contractFor(type));
-    const message =
-      check?.check(ctx(type, { comments: [comment] }, { gateContext: pinned() }))?.message ?? '';
-    expect(message).toContain(LIST_QUESTION);
-    expect(message).not.toContain('defect in this change');
-  });
-});
-
 describe('the turn asks structural questions only — truth is answered apart (4.4)', () => {
   // CR-14's recorded detail, given claims and answers of every kind: its own claim, an upstream
   // claim, existing code, a named test, not applicable, not followed — over a list of its own.

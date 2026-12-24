@@ -224,12 +224,7 @@ export interface EscapeRuleInput {
   reviewed?: ReviewedDelivery;
   basis?: EscapeBasis;
   // The concern keys of the rows it owes (5.5): repeats, never escapes.
-  owed?: readonly {
-    id?: string;
-    producer: string;
-    obligationId: string | null;
-    target: string | null;
-  }[];
+  owed?: readonly { id?: string; producer: string; obligationId: string; target: string | null }[];
 }
 
 function mayBlockUnchanged(
@@ -244,7 +239,7 @@ function mayBlockUnchanged(
       const previous = open.get(finding.predecessor);
       return (
         previous?.producer === (finding.activityType ?? reviewed.activityType) &&
-        (previous.obligationId ?? undefined) === finding.obligationId
+        previous.obligationId === finding.obligationId
       );
     };
   }
@@ -300,10 +295,7 @@ function findingsOf(
 function owedConcernsOf(owed: EscapeRuleInput['owed']): Set<string> {
   return new Set(
     (owed ?? []).map((row) =>
-      concernKey(
-        { producer: row.producer, obligationId: row.obligationId ?? 'defect' },
-        row.target,
-      ),
+      concernKey({ producer: row.producer, obligationId: row.obligationId }, row.target),
     ),
   );
 }

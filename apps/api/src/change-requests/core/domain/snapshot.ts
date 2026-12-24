@@ -452,7 +452,7 @@ export interface SnapshotCheckpointFinding {
   // `concernKeyOfEntry`: producer + obligation + target — what a later round reads it by.
   key: string;
   producer: string;
-  obligationId: string | null;
+  obligationId: string;
   // The one part it targets, else the file a per-file entry is for; null when bound to none.
   target: string | null;
   // The reviewers that raised it this round, and their records.
@@ -490,7 +490,7 @@ export interface SnapshotFindingClosure {
 /** A ledger row as the checkpoint shows it: the round's standing on one obligation. */
 export interface SnapshotLedgerRow {
   producer: string;
-  obligationId: string | null;
+  obligationId: string;
   standing: 'confirmed' | 'disputed' | 'split';
 }
 

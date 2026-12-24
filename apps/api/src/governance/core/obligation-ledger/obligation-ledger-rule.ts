@@ -77,7 +77,6 @@ export interface VerdictPolicy {
   // Verdicts the rule does not constrain (a plan review's defer / hold / kill, the
   // split_required a code review stored before the size limit was removed may carry).
   exempt?: readonly string[];
-  defects?: { producer: string };
 }
 
 // One finding of a review, as its contract adapts it (`findingsOf`).
@@ -99,17 +98,6 @@ export interface ReviewFindingRef {
   // them (a final review's issue — final-review-sends-fixes-to-developer 1.2): each one bounds the
   // doer's fix. The rule reads none of it; the failed list does.
   files?: readonly string[];
-  relevance?: { basis: 'obligation' | 'requirement' | 'regression' };
-}
-
-export function isDefectFinding(
-  finding: Pick<ReviewFindingRef, 'blocking' | 'obligationId' | 'relevance'>,
-): boolean {
-  return (
-    finding.blocking &&
-    finding.obligationId === undefined &&
-    (finding.relevance?.basis === 'requirement' || finding.relevance?.basis === 'regression')
-  );
 }
 
 // A reason to send the work back that is no dispute of a producer's obligation
@@ -190,7 +178,6 @@ export interface ReviewerSubmission {
   // Its claim challenges (verified-review-cycle 3.5), where its contract takes them — `[]` for
   // none filed. Absent: it cannot challenge, and the claim rules are not its.
   claimChallenges?: readonly ClaimChallenge[];
-  defectsBlock?: boolean;
 }
 
 export interface ObligationLedgerRuleInput {
@@ -209,11 +196,10 @@ export type VerdictFinding =
       judgementIds?: string[];
     }
   | { rule: 'verdict_needs_condition'; verdict: string; ids: string[]; allowed: string[] }
-  | { rule: 'verdict_without_dispute'; verdict: string; allowed: string[]; defectsBlock?: true }
+  | { rule: 'verdict_without_dispute'; verdict: string; allowed: string[] }
   | { rule: 'verdict_non_blocking_only'; verdict: string; ids: string[]; allowed: string[] }
   | { rule: 'condition_names_no_obligation'; ids: string[]; conditional: string }
-  | { rule: 'verdict_with_open_defect'; verdict: string; findingIds: string[]; allowed: string[] }
-  | { rule: 'blocking_finding_off_list'; findingIds: string[]; defectsBlock?: true }
+  | { rule: 'blocking_finding_off_list'; findingIds: string[] }
   | { rule: 'blocking_finding_not_disputed'; findings: { id: string; obligationId: string }[] }
   | { rule: 'dispute_without_blocking_finding'; disputes: DisputeWithoutFinding[] };
 
@@ -336,8 +322,6 @@ function verdictRule(
           ...(judgementIds.length > 0 && { judgementIds }),
         };
   }
-  const defects = defectsOf(reviewer);
-  if (defects.length > 0) return openDefectRule(reviewer, defects);
   const explains = disputed
     .filter((obligation) => obligation.level === 'explain')
     .map((obligation) => obligation.id);
@@ -360,27 +344,7 @@ function verdictRule(
     .map((obligation) => obligation.id);
   return notes.length > 0
     ? { rule: 'verdict_non_blocking_only', verdict, ids: notes, allowed }
-    : {
-        rule: 'verdict_without_dispute',
-        verdict,
-        allowed,
-        ...(reviewer.defectsBlock === true && { defectsBlock: true as const }),
-      };
-}
-
-function openDefectRule(
-  reviewer: ReviewerSubmission,
-  defects: readonly ReviewFindingRef[],
-): VerdictFinding | null {
-  const { policy, verdict } = reviewer;
-  return policy.sendBack.includes(verdict)
-    ? null
-    : {
-        rule: 'verdict_with_open_defect',
-        verdict,
-        findingIds: defects.map((finding) => finding.id),
-        allowed: [...policy.sendBack],
-      };
+    : { rule: 'verdict_without_dispute', verdict, allowed };
 }
 
 // A conditional verdict on a disputed `explain` names it on a condition — where the contract's
@@ -402,25 +366,10 @@ function conditionRule(
 
 // A blocking finding names an obligation …
 function offListRule(reviewer: ReviewerSubmission): VerdictFinding | null {
-  const defects = new Set(defectsOf(reviewer).map((finding) => finding.id));
   const ids = reviewer.findings
-    .filter(
-      (finding) =>
-        finding.blocking && finding.obligationId === undefined && !defects.has(finding.id),
-    )
+    .filter((finding) => finding.blocking && finding.obligationId === undefined)
     .map((finding) => finding.id);
-  if (ids.length === 0) return null;
-  return {
-    rule: 'blocking_finding_off_list',
-    findingIds: ids,
-    ...(reviewer.defectsBlock === true && { defectsBlock: true as const }),
-  };
-}
-
-function defectsOf(reviewer: ReviewerSubmission): ReviewFindingRef[] {
-  return reviewer.defectsBlock === true
-    ? reviewer.findings.filter((finding) => isDefectFinding(finding))
-    : [];
+  return ids.length > 0 ? { rule: 'blocking_finding_off_list', findingIds: ids } : null;
 }
 
 // … that this reviewer disputed — of the producer it names, when it names one — or that is one of
@@ -534,8 +483,6 @@ export function renderObligationLedgerFinding(finding: ObligationLedgerFinding):
       return `You disputed explain obligation(s) ${finding.ids.join(', ')} and no must obligation, so the verdict is ${quoted(finding.allowed)}, not \`${finding.verdict}\`. Or withdraw the dispute, then re-submit.`;
     }
     case 'verdict_without_dispute': {
-      if (finding.defectsBlock === true)
-        return `You disputed no obligation and reported no blocking defect, so the verdict is one of ${quoted(finding.allowed)}, not \`${finding.verdict}\`. To send the work back, dispute — with a reason — the obligation it fails, or file a blocking finding for a defect in this change with its relevance (basis \`requirement\` or \`regression\`) and evidence. Then re-submit.`;
       return `You disputed no obligation, so the verdict is one of ${quoted(finding.allowed)}, not \`${finding.verdict}\`. To send the work back, dispute — with a reason — the obligation it fails; a concern no obligation covers is dropped. Then re-submit.`;
     }
     case 'verdict_non_blocking_only': {
@@ -544,12 +491,7 @@ export function renderObligationLedgerFinding(finding: ObligationLedgerFinding):
     case 'condition_names_no_obligation': {
       return `Your \`${finding.conditional}\` verdict disputes explain obligation(s) ${finding.ids.join(', ')}, but no condition names them. Give each one a condition with its obligationId, then re-submit.`;
     }
-    case 'verdict_with_open_defect': {
-      return `Blocking finding(s) ${finding.findingIds.join(', ')} report a defect in this change, so the work goes back: the verdict is one of ${quoted(finding.allowed)}, not \`${finding.verdict}\`. Or lower the finding's severity if the defect does not block, then re-submit.`;
-    }
     case 'blocking_finding_off_list': {
-      if (finding.defectsBlock === true)
-        return `Blocking finding(s) ${finding.findingIds.join(', ')} name no obligation and no basis. A blocking finding either names the obligation it fails (obligationId, disputed in upstreamConformance) or, for a defect in this change that no obligation describes, states its relevance with basis \`requirement\` or \`regression\` and its own evidence. Add one of the two, or lower its severity, then re-submit.`;
       return `Blocking finding(s) ${finding.findingIds.join(', ')} name no obligation. A blocking finding names the obligation it fails (obligationId) and you dispute that obligation in upstreamConformance; a defect no obligation on the list covers is dropped. Name the obligation it fails, or drop the finding, then re-submit.`;
     }
     case 'blocking_finding_not_disputed': {

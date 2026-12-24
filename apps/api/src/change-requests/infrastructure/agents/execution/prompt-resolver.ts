@@ -81,14 +81,13 @@ export class EmptyPromptError extends Error {
   }
 }
 
-export type FindingSide = 'doer' | 'tree_doer' | 'reviewer' | undefined;
+type FindingSide = 'doer' | 'reviewer' | undefined;
 
 function findingSide(context: AgentContext): FindingSide {
   if (context.structuredContract === null || context.stepParameters['findingProtocol'] !== 2)
     return undefined;
   const adapter = getStructuredContract(context.structuredContract).reviewProtocol;
-  if (adapter?.side === 'doer') return adapter.workFromTree === true ? 'tree_doer' : 'doer';
-  return adapter?.findingTargets === true ? adapter.side : undefined;
+  return adapter?.side === 'doer' || adapter?.findingTargets === true ? adapter.side : undefined;
 }
 
 function findingTemplate(template: string, side: FindingSide): string {
@@ -114,7 +113,6 @@ function findingTemplate(template: string, side: FindingSide): string {
 
 export function findingBlock(block: string, side: FindingSide): string {
   if (side === 'doer' && block === 'review-handover.md') return 'finding-handover.md';
-  if (side === 'tree_doer' && block === 'review-handover.md') return 'finding-handover-tree.md';
   if (side === 'reviewer' && block === 'review-findings.md') return 'finding-review.md';
   return block;
 }

@@ -57,14 +57,14 @@ export const fileChangeSchema = z.object({
   // What changed and why — lines a reviewer can hold against the diff. A
   // string until 2026-09-25; `storedFileChangesSchema` still reads one.
   // `max: 4` is the three facts it shipped with plus the summary in front.
-  summary: z
-    .array(z.string().min(1).max(SUBMIT_FILE_CHANGES_GATE_CAPS.fileSummary))
-    .max(4)
-    .default([])
-    .describe(
-      'What changed in this file and why, one fact per entry. Optional: Rogo reads the file, its ' +
-        'operation and whether it is a test from the work tree.',
-    ),
+  summary: facts({
+    max: 4,
+    entry: SUBMIT_FILE_CHANGES_GATE_CAPS.fileSummary,
+    total: SUBMIT_FILE_CHANGES_GATE_CAPS.fileSummary,
+    describe:
+      'What changed in this file and why, one fact per entry — a line a reviewer can ' +
+      'hold against the diff. Never facts joined with semicolons into one entry.',
+  }),
 });
 export type SubmittedFileChange = z.infer<typeof fileChangeSchema>;
 
@@ -141,17 +141,6 @@ const needsDesignChangeField = z
       'nothing else in this submit is applied. Omit it whenever the fix can be made in the code.',
   );
 
-export const DERIVED_REPORT_VERSION = 2;
-export const DEVELOPER_UNRESOLVED_MAX = 20;
-const unresolvedField = z
-  .array(z.string().trim().min(1).max(600))
-  .max(DEVELOPER_UNRESOLVED_MAX)
-  .optional()
-  .describe(
-    'Work this phase leaves open that a reviewer should know about: a known gap, a follow-up, a ' +
-      'risk you could not remove. One line each. Omit when nothing is open.',
-  );
-
 export const submitFileChangesSchema = z.object({
   // What this phase now does that it did not before. It is the step's
   // `summary` everywhere the record is rendered.
@@ -162,10 +151,7 @@ export const submitFileChangesSchema = z.object({
       'What this phase now does that it did not before, one fact per entry — the first ' +
       'thing a reviewer reads. One sentence each; never a paragraph.',
   }),
-  fileChanges: z.array(fileChangeSchema).max(2000).default([]),
-  reportVersion: z.literal(DERIVED_REPORT_VERSION).optional(),
-  revisedPaths: z.array(z.string().min(1).max(300)).max(2000).optional(),
-  unresolved: unresolvedField,
+  fileChanges: z.array(fileChangeSchema).min(1).max(200),
   // Every planned step's final status (pipeline-efficiency #17). Optional, and
   // added without a contract bump: a payload stored before it parses, and a
   // phase with no planned steps has nothing to say here. The gate holds a
@@ -217,10 +203,6 @@ export type SubmitFileChangesInput = z.infer<typeof submitFileChangesSchema>;
 // The whole report as the developer is asked for it — the submit without a revise's `fixes`:
 // the submit tool's published shape, and the schema a prompt and a `result.json` author are shown.
 export const advertisedFileChangesSchema = submitFileChangesSchema.omit({
-  fileChanges: true,
-  reportVersion: true,
-  revisedPaths: true,
-  readyCheck: true,
   fixes: true,
   responses: true,
   responseBase: true,
@@ -292,10 +274,6 @@ export const reviseFileChangesSchema = z.object({
       'the previous list stands. Spec files your sandbox cannot run, each in your diff and a spec ' +
       "file by the repository's spec patterns.",
   ),
-  unresolved: unresolvedField.describe(
-    "Only when the list changes — it replaces your previous work's unresolved list whole; absent, " +
-      'the previous list stands.',
-  ),
   deviations: deviationsField.describe(
     "Only when the list changes — it replaces your previous work's deviations whole; absent, the " +
       'previous list stands. Design or plan guidance your code departs from, each with what it does ' +
@@ -312,9 +290,3 @@ export const reviseFileChangesSchema = z.object({
   ...doerProtocolShape,
 });
 export type ReviseFileChangesInput = z.infer<typeof reviseFileChangesSchema>;
-
-export const advertisedReviseFileChangesSchema = reviseFileChangesSchema.omit({
-  edits: true,
-  fixes: true,
-  readyCheck: true,
-});

@@ -70,10 +70,6 @@ import {
   pinDeliveredTree,
 } from '../../../src/change-requests/core/review-protocol/delivered-tree.js';
 import { failedListOfRound } from '../../../src/change-requests/core/review-protocol/failed-list.js';
-import {
-  outOfBoundsOf,
-  TREE_REASON,
-} from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import { evaluateSubmission } from '../../../src/change-requests/core/structured-contract/build-config.js';
 import { completeAcceptedSubmission } from '../../../src/change-requests/core/structured-contract/completion/revalidate-submission.js';
 import type { GateContextInput } from '../../../src/change-requests/core/structured-contract/contract.js';
@@ -1199,7 +1195,7 @@ describe('one-line circumstances through actual completion contracts', () => {
     ]);
   });
 
-  it('the actual revise gate shows the reviewer an unreported authored policy edit outside README bounds while generated exports grant no files', async () => {
+  it('the actual revise gate refuses an unreported authored policy edit outside README bounds while generated exports grant no files', async () => {
     await runDeveloper();
     const saved = readDelivery(world.record('developer-1').outputData);
     world.put({
@@ -1251,12 +1247,18 @@ describe('one-line circumstances through actual completion contracts', () => {
       worktreeRoot: world.worktree,
     });
     expect(result).toMatchObject({
+      kind: 'gate',
+      refusal: {
+        reason: expect.stringContaining(policy),
+        codes: expect.arrayContaining(['revise_out_of_bounds']),
+      },
+    });
+    expect(result).toMatchObject({
       context: { reviseWork: { treeChanges: [{ path: policy, status: 'added' }] } },
     });
-    if (result.kind !== 'accepted') throw new Error(JSON.stringify(result));
-    expect(outOfBoundsOf(developerContract, result.payload, result.context)).toEqual([
-      { part: policy, entries: [], reason: TREE_REASON, reowes: [] },
-    ]);
-    expect(result.payload.revisedPaths).toEqual([policy]);
+    const { review, closed } = await reviewAndClose();
+    expect(review.delivered).toBe(false);
+    expect(closed.status).toBe('blocked');
+    expect(trace.filter((entry) => entry.startsWith('run:'))).toEqual([`run:${QUICK}`]);
   });
 });

@@ -79,7 +79,7 @@ function execute(call: ExecuteActivityFnInput, world: CorrectionWorld) {
       payload: {
         verdict: 'revise',
         closedRows: closed.map((entry) => ({
-          id: `${encodeURIComponent(entry.producer)}:${encodeURIComponent(entry.obligationId ?? '')}@${encodeURIComponent(entry.target ?? '-')}`,
+          id: `${encodeURIComponent(entry.producer)}:${encodeURIComponent(entry.obligationId)}@${encodeURIComponent(entry.target ?? '-')}`,
           status: 'closed',
           evidence: [entry.target],
         })),

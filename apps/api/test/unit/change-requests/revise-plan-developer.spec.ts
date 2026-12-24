@@ -7,7 +7,6 @@
 
 import type { ReviseEdit } from '@rogo/api-schemas';
 import {
-  advertisedReviseFileChangesSchema,
   reviseFileChangesSchema,
   reviseReleasePlanSchema,
   storedFileChangesSchema,
@@ -477,11 +476,9 @@ describe('one reading of the bounds (`failedBoundsOf`)', () => {
       documents: [],
     });
     expect(text).toContain(DEVELOPER_REVISE_DIRECTION.direction);
-    expect(text).toContain('Locations the failed entries cite: `src/a.ts`');
-    expect(text).toContain('Your changes are read from the work tree against this delivery');
-    expect(text).not.toContain('`edits`');
-    expect(text).not.toContain('`fixes`');
-    expect(text).not.toContain('Parts of your previous work');
+    expect(text).toContain('Parts the failed entries cite: `src/a.ts`');
+    expect(text).toContain('Parts of your previous work: `src/a.ts`, `src/a.spec.ts`');
+    expect(text).toContain('"filePath": "src/a.ts"');
   });
 });
 
@@ -509,7 +506,7 @@ function toolOf(contract: Awaited<ReturnType<typeof contractForRun>>) {
 describe('the revise variant (`contractForRun` with the run facts)', () => {
   for (const [id, envelope] of [
     [RELEASE_PLAN_CONTRACT_ID, reviseReleasePlanSchema],
-    [DEVELOPER_CONTRACT_ID, advertisedReviseFileChangesSchema],
+    [DEVELOPER_CONTRACT_ID, reviseFileChangesSchema],
   ] as const) {
     it(`${id}: a revise advertises the envelope; the whole payload is still judged and stored`, async () => {
       const whole = await contractForRun(id, 'cr', noFrozen);
@@ -524,16 +521,8 @@ describe('the revise variant (`contractForRun` with the run facts)', () => {
       }
       // Built once.
       expect(await contractForRun(id, 'cr', noFrozen, { revise: true })).toBe(variant);
-      const fromTree = id === DEVELOPER_CONTRACT_ID;
-      expect(toolOf(variant)).toEqual(
-        expect.arrayContaining(fromTree ? ['base', 'steps'] : ['base', 'edits', 'fixes']),
-      );
-      if (fromTree) {
-        expect(toolOf(variant)).not.toEqual(expect.arrayContaining(['edits']));
-        expect(toolOf(variant)).not.toEqual(expect.arrayContaining(['fixes']));
-        expect(toolOf(variant)).not.toEqual(expect.arrayContaining(['fileChanges']));
-      }
-      expect(outputSchemaSection(variant)).toContain(fromTree ? '"base"' : '"edits"');
+      expect(toolOf(variant)).toEqual(expect.arrayContaining(['base', 'edits', 'fixes']));
+      expect(outputSchemaSection(variant)).toContain('"edits"');
       expect(outputSchemaSection(variant)).toContain('The whole payload — the shape of each part');
     });
 

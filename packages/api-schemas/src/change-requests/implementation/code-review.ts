@@ -112,17 +112,16 @@ export const codeReviewSeveritySchema = z
       'ambiguous contract, an unhandled failure mode.\n' +
       'minor: real but small — naming, a clearer structure, a redundant branch.\n' +
       'nit: preference. Style is never a blocker: inside this change it is dropped, ' +
-      "unless an obligation asks for it — then it is that obligation's dispute. From " +
+      "unless an obligation asks for it — then it is that obligation's dispute. At most " +
+      'five nits ride in findings and the rest is a number in suppressedNitCount; from ' +
       'the second cycle onwards a nit is refused outright — by then the only findings ' +
       'worth a cycle are ones that earn it.\n' +
-      'Only blocking is about this change. It is either a dispute of the obligation it ' +
-      'fails, or a material defect in this change that no obligation describes, which ' +
-      'blocks on its own evidence: leave obligationId out and state its relevance with ' +
-      'basis requirement or regression. Never invent an obligation for it and never ' +
-      'dispute one it does not fail. major, minor and nit are for a real concern outside ' +
-      'this change (outOfScope: true), which Rogo files as a follow-up for a person — ' +
-      'never rank a defect inside this change down to keep it. Inflating severity ' +
-      'teaches the pipeline to discount you.',
+      'Only blocking is about this change: a dispute of the obligation it fails (any ' +
+      'defect, when no obligation list is shown). major, ' +
+      'minor and nit are for a real concern outside this change (outOfScope: true), which ' +
+      'Rogo files as a follow-up for a person. A defect inside this change that no ' +
+      'obligation covers: dispute the obligation it fails, or drop it — never rank it ' +
+      'down to keep it. Inflating severity teaches the pipeline to discount you.',
   );
 export type CodeReviewSeverity = z.infer<typeof codeReviewSeveritySchema>;
 
@@ -172,13 +171,7 @@ export const codeReviewFindingSchema = z.object({
   }),
   // The obligation it is about (design-review-convergence 7.4): a `blocking` finding names one
   // disputed.
-  obligationId: findingObligationIdSchema().describe(
-    'The obligation this is about, `<documentId>#<n>` from the list you attest, when the ' +
-      'finding is a dispute of one: you dispute that obligation in upstreamConformance, and ' +
-      'every obligation you dispute on a send-back has one finding. Leave it out for a ' +
-      'material defect in this change that no obligation describes: that finding blocks on ' +
-      'its own evidence and states its relevance with basis requirement or regression.',
-  ),
+  obligationId: findingObligationIdSchema(),
   // The review protocol's per-finding fields (design-review-convergence 8.2).
   ...reviewFindingProtocolShape,
   // The one part of the developer's report it is about (verified-review-cycle 5.2): a reported
@@ -219,6 +212,9 @@ export function findingClaimOwed(finding: {
 }
 export type CodeReviewFinding = z.infer<typeof codeReviewFindingSchema>;
 
+// At most five nits ride in `findings`; the rest is a count.
+export const CODE_REVIEW_NIT_CAP = 5;
+
 // The verdicts a reviewer submits.
 export const CODE_REVIEW_VERDICTS = ['approve', 'revise'] as const;
 
@@ -230,6 +226,9 @@ export const STORED_CODE_REVIEW_VERDICTS = [...CODE_REVIEW_VERDICTS, 'split_requ
 // Everything but the verdict — the same for the submit and for a stored record.
 const codeReviewBodyShape = {
   findings: z.array(codeReviewFindingSchema).default([]),
+  // Out-of-scope nits beyond the cap (a nit inside the change is dropped, never counted): a
+  // number, never a list. Zero when nits are suppressed entirely (every cycle after the first).
+  suppressedNitCount: z.number().int().min(0).max(10_000).default(0),
   // What the gate, the event log and the CR history all render; its first
   // fact is the hoisted one-line `summary` — the list's summary under the
   // shared rule (`SUMMARY`, which `facts()` appends). Per-entry cap here, the
@@ -343,7 +342,6 @@ export const storedCodeReviewSchema = z.preprocess(
     .object({
       verdict: z.enum(STORED_CODE_REVIEW_VERDICTS),
       changedLoc: z.number().int().min(0).max(1_000_000).optional(),
-      suppressedNitCount: z.number().int().min(0).max(10_000).optional(),
       ...codeReviewBodyShape,
     })
     .refine(approveCarriesNoBlocking, APPROVE_CARRIES_NO_BLOCKING)
@@ -392,9 +390,8 @@ export function renderCodeReviewSummary(
         `(${finding.verification}) ${finding.id}: ${finding.finding.join(' ')}`,
     );
   }
-  const suppressed = payload.suppressedNitCount ?? 0;
-  if (suppressed > 0) {
-    lines.push(`+${String(suppressed)} nit(s) suppressed by the cap.`);
+  if (payload.suppressedNitCount > 0) {
+    lines.push(`+${String(payload.suppressedNitCount)} nit(s) suppressed by the cap.`);
   }
   return lines.join('\n');
 }

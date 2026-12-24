@@ -106,18 +106,6 @@ function obligationItems(
   });
 }
 
-function defectsBlockOn<TPayload, TGateCtx>(
-  contract: LedgerCapable<TPayload, TGateCtx>,
-  ctx: TGateCtx,
-): boolean {
-  const adapter = contract.reviewProtocol;
-  return (
-    contract.attestsObligations?.verdictPolicy.defects !== undefined &&
-    adapter?.side === 'reviewer' &&
-    adapter.contextOf(ctx)?.findingProtocol === 2
-  );
-}
-
 /** The ledger rule's findings on a payload, as gate findings; `[]` for a contract without it. */
 export function obligationGateFindings<TPayload, TGateCtx>(
   contract: LedgerCapable<TPayload, TGateCtx>,
@@ -144,7 +132,6 @@ export function obligationGateFindings<TPayload, TGateCtx>(
         findings: reviewer.findingsOf(payload),
         verdict: reviewer.verdictOf(payload),
         policy: reviewer.verdictPolicy,
-        ...(defectsBlockOn(contract, ctx) && { defectsBlock: true }),
         ...(reviewer.conditionsOf !== undefined && {
           conditions: reviewer.conditionsOf(payload),
         }),
@@ -256,7 +243,6 @@ function idsNamedBy(finding: ObligationLedgerFinding): string[] {
     case 'obligation_unknown_item':
     case 'attestation_ledger_mismatch':
     case 'verdict_without_dispute':
-    case 'verdict_with_open_defect':
     case 'blocking_finding_off_list': {
       return [];
     }

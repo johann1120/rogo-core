@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEVELOPER_SELF_REVIEW } from '../../../src/change-requests/core/activities/developer/self-review.js';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import { NO_SUBMITS } from '../../../src/change-requests/core/domain/submit-evidence.js';
-import { findingOrigin } from '../../../src/change-requests/core/review-protocol/finding-projection.js';
 import {
   outOfBoundsOf,
+  REVISE_EDIT_WITHOUT_FIXES,
+  REVISE_OUT_OF_BOUNDS,
   reviseScopeFindings,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import {
@@ -35,7 +36,6 @@ import {
   EXCHANGE_FAILED_LIST,
   EXCHANGE_FILES,
   EXCHANGE_FINDING,
-  EXCHANGE_REVIEW_RECORD,
   EXCHANGE_TODAY,
   REVIEWER_ROUND_1,
   REVIEWER_ROUND_2,
@@ -151,14 +151,12 @@ describe('safety outcomes', () => {
     expect(codesOf({ ...DEVELOPER_ROUND_2, responses: [] })).toContain('invalid_finding_response');
   });
 
-  it('shows the reviewer an edit to a tree file the report leaves out', () => {
+  it('refuses an edit to a tree file the report leaves out', () => {
     const ctx = reviseCtx({
       baseTree: 'tree-1',
       reviseWork: { treeChanges: [{ path: EXCHANGE_FILES.unrelated, status: 'modified' }] },
     });
-    expect(codesOf(DEVELOPER_ROUND_2, ctx)).toEqual([]);
-    const parts = outOfBoundsOf(revise, merged(DEVELOPER_ROUND_2, ctx), ctx) ?? [];
-    expect(parts.map((part) => part.part)).toContain(EXCHANGE_FILES.unrelated);
+    expect(codesOf(DEVELOPER_ROUND_2, ctx)).toContain(REVISE_OUT_OF_BOUNDS);
   });
 
   it('keeps an unrelated change visible to the reviewer', () => {
@@ -213,82 +211,17 @@ describe('safety outcomes', () => {
 });
 
 describe("today's reporting burden", () => {
-  it('takes a changed part with no fixes row', () => {
+  it('refuses a changed part with no fixes row', () => {
     const fixes = DEVELOPER_ROUND_2.fixes.filter((row) => row.part !== EXCHANGE_FILES.clear);
-    expect(codesOf({ ...DEVELOPER_ROUND_2, fixes })).toEqual([]);
-    expect(codesOf({ ...DEVELOPER_ROUND_2, fixes: [] })).toEqual([]);
-  });
-
-  it('takes one fix as the answer to a finding with no file list and no edits', () => {
-    const envelope = {
-      base: DEVELOPER_ROUND_2.base,
-      steps: DEVELOPER_ROUND_2.steps,
-      responses: [
-        { id: EXCHANGE_FINDING.id, status: 'fixed', proof: 'Both paths share one helper.' },
-      ],
-    };
-    const ctx = reviseCtx({
-      baseTree: 'tree-1',
-      reviseWork: { treeChanges: [{ path: EXCHANGE_FILES.scroll, status: 'modified' }] },
-    });
-    expect(codesOf(envelope, ctx)).toEqual([]);
-  });
-
-  it('takes one shared fix, outside every cited file, as the answer to two findings', () => {
-    const [first] = EXCHANGE_FAILED_LIST;
-    if (first === undefined) throw new Error('fixture has no finding');
-    const second = findingOrigin(EXCHANGE_REVIEW_RECORD, 'f2');
-    const ctx = reviseCtx({
-      baseTree: 'tree-1',
-      reviseWork: { treeChanges: [{ path: EXCHANGE_FILES.scroll, status: 'added' }] },
-    });
-    Object.assign(ctx['revise'] as object, {
-      failedList: [
-        first,
-        { ...first, findingId: 'f2', origin: second, anchor: `${EXCHANGE_FILES.change}:9` },
-      ],
-    });
-    const envelope = {
-      base: DEVELOPER_ROUND_2.base,
-      responses: [
-        { id: EXCHANGE_FINDING.id, status: 'fixed', proof: 'Clear calls the shared helper.' },
-        { id: second.id, status: 'fixed', proof: 'A question change calls the same helper.' },
-      ],
-    };
-    expect(codesOf(envelope, ctx)).toEqual([]);
-    const payload = merged(envelope, ctx) as { fixes?: unknown[]; steps?: unknown[] };
-    expect(payload.fixes ?? []).toEqual([]);
-    expect(outOfBoundsOf(revise, payload, ctx)?.map((part) => part.part)).toEqual([
-      EXCHANGE_FILES.scroll,
-    ]);
-    expect(codesOf({ ...envelope, responses: envelope.responses.slice(0, 1) }, ctx)).toContain(
-      'invalid_finding_response',
+    const responses = [
+      {
+        ...DEVELOPER_ROUND_2.responses[0],
+        parts: fixes.map((row) => row.part),
+      },
+    ];
+    expect(codesOf({ ...DEVELOPER_ROUND_2, fixes, responses })).toContain(
+      REVISE_EDIT_WITHOUT_FIXES,
     );
-  });
-
-  it('takes a broader dependency reported as blocked, with no change', () => {
-    const envelope = {
-      base: DEVELOPER_ROUND_2.base,
-      responses: [
-        {
-          id: EXCHANGE_FINDING.id,
-          status: 'blocked',
-          proof: 'Resetting on every change needs the list component to expose its scroll owner.',
-        },
-      ],
-    };
-    const ctx = reviseCtx({ baseTree: 'tree-1', reviseWork: { treeChanges: [] } });
-    expect(codesOf(envelope, ctx)).toEqual([]);
-  });
-
-  it('refuses a finding called fixed when the tree did not change', () => {
-    const envelope = {
-      base: DEVELOPER_ROUND_2.base,
-      steps: DEVELOPER_ROUND_2.steps,
-      responses: [{ id: EXCHANGE_FINDING.id, status: 'fixed', proof: 'It is fixed.' }],
-    };
-    const ctx = reviseCtx({ baseTree: 'tree-1', reviseWork: { treeChanges: [] } });
-    expect(codesOf(envelope, ctx)).toContain('invalid_finding_response');
   });
 
   it('asks the developer one self-review after an accepted submit, and no ready turn', () => {
@@ -313,9 +246,9 @@ describe("today's reporting burden", () => {
           "repeated": 73,
         },
         "reviewer": {
-          "fields": 38,
+          "fields": 40,
           "handoffs": 2,
-          "repeated": 3,
+          "repeated": 4,
         },
       }
     `);

@@ -18,7 +18,7 @@ import type {
   CompletionAssessment,
   CompletionReviewReason,
 } from '@rogo/api-schemas';
-import { admissibleFindings } from '@rogo/api-schemas';
+import { admissibleFindings, CODE_REVIEW_NIT_CAP } from '@rogo/api-schemas';
 import type { AttestationGateContext } from '../../../../governance/core/obligation-ledger/attestation-rule.js';
 import type { DocumentConformanceGateContext } from '../../../../governance/core/obligation-ledger/conformance-rule.js';
 import { QUOTE_LINE_WINDOW } from '../../../../governance/core/obligation-ledger/evidence-checks.js';
@@ -98,6 +98,7 @@ export type { SavedRequirementSpecs } from '../requirement-proof.js';
 export type CodeReviewGateFinding =
   | { rule: 'completion_not_eligible'; assessment: CompletionAssessment }
   | { rule: 'revise_reason_missing' }
+  | { rule: 'nit_cap'; count: number; cap: number }
   | { rule: 'nits_suppressed'; cycle: number; ids: string[] }
   | { rule: 'unverified_blocking'; ids: string[] }
   | { rule: 'evidence_missing'; ids: string[] }
@@ -148,6 +149,16 @@ const uniqueIdRule: Rule = (payload) => {
     seen.add(finding.id);
   }
   return dupes.size > 0 ? { rule: 'duplicate_finding_id', ids: [...dupes] } : null;
+};
+
+// C2 — the nit cap. At most five ride in `findings`; the remainder is a
+// count. Structural, because comprehensiveness-seeking critiques carry more
+// hallucinations and more nitpicks than they carry defects.
+const nitCapRule: Rule = (payload) => {
+  const nits = payload.findings.filter((f) => f.severity === 'nit');
+  return nits.length > CODE_REVIEW_NIT_CAP
+    ? { rule: 'nit_cap', count: nits.length, cap: CODE_REVIEW_NIT_CAP }
+    : null;
 };
 
 // C3 — after the first cycle nits are suppressed ENTIRELY. Cycle 2 exists to
@@ -250,6 +261,7 @@ const GATE_RULES: Rule[] = [
       ? { rule: 'revise_reason_missing' }
       : null,
   uniqueIdRule,
+  nitCapRule,
   nitSuppressionRule,
   blockingEvidenceRule,
   evidenceRule,
@@ -291,8 +303,11 @@ export function renderCodeReviewGateFinding(finding: CodeReviewGateFinding): str
     case 'duplicate_finding_id': {
       return `Duplicate finding id(s): ${finding.ids.join(', ')}. Every finding needs its own id so it can be tracked to resolution, then re-submit.`;
     }
+    case 'nit_cap': {
+      return `${String(finding.count)} nits, cap is ${String(finding.cap)}. Keep the ${String(finding.cap)} that matter most, put the rest in suppressedNitCount as a number, then re-submit.`;
+    }
     case 'nits_suppressed': {
-      return `Nits are suppressed from cycle ${String(NIT_SUPPRESSION_AFTER_CYCLE + 1)} onwards; this is cycle ${String(finding.cycle)}. Drop ${finding.ids.join(', ')} — a defect inside this change is a blocking finding, never a raised nit — then re-submit.`;
+      return `Nits are suppressed from cycle ${String(NIT_SUPPRESSION_AFTER_CYCLE + 1)} onwards; this is cycle ${String(finding.cycle)}. Drop ${finding.ids.join(', ')} — a defect inside this change is a dispute of the obligation it fails, never a raised nit — then re-submit.`;
     }
     case 'unverified_blocking': {
       return `Blocking finding(s) ${finding.ids.join(', ')} are marked verification 'unverified'. Blocking stops the pipeline, so it needs proof: have Rogo run the check that shows it (run_check), or confirm it statically — or lower the severity. Then re-submit.`;

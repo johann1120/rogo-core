@@ -137,12 +137,28 @@ describe("the developer's one revise direction", () => {
     expect(list).not.toContain(DEVELOPER_REVISE_DIRECTION.direction);
   });
 
-  it('never refuses a developer for a change no row names', () => {
+  it('never tells a refused developer to take a fix back', () => {
     const withoutRow = DEVELOPER_ROUND_2.fixes.filter((row) => row.part !== EXCHANGE_FILES.scroll);
-    const outside = { ...DEVELOPER_ROUND_2, fixes: withoutRow };
-    expect(refusalOf(outside, REVISE_OUT_OF_BOUNDS)).toBe('');
+    const responses = [
+      { ...DEVELOPER_ROUND_2.responses[0], parts: withoutRow.map((row) => row.part) },
+    ];
+    const outside = refusalOf(
+      { ...DEVELOPER_ROUND_2, fixes: withoutRow, responses },
+      REVISE_OUT_OF_BOUNDS,
+    );
+    expect(outside).toContain(DEVELOPER_REVISE_DIRECTION.citedLocations);
+    expect(outside).toContain('Take back only a change that is not part of any fix.');
+    expect(outside).not.toContain('do not redesign');
+
     const inside = DEVELOPER_ROUND_2.fixes.filter((row) => row.part !== EXCHANGE_FILES.clear);
-    expect(refusalOf({ ...DEVELOPER_ROUND_2, fixes: inside }, REVISE_EDIT_WITHOUT_FIXES)).toBe('');
-    expect(refusalOf({ ...DEVELOPER_ROUND_2, fixes: [] }, 'invalid_finding_response')).toBe('');
+    const unnamed = refusalOf(
+      {
+        ...DEVELOPER_ROUND_2,
+        fixes: inside,
+        responses: [{ ...DEVELOPER_ROUND_2.responses[0], parts: inside.map((row) => row.part) }],
+      },
+      REVISE_EDIT_WITHOUT_FIXES,
+    );
+    expect(unnamed).toContain('Take back only a change that is not part of any fix.');
   });
 });

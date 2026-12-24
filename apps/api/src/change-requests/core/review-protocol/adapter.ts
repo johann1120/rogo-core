@@ -59,10 +59,7 @@ export type AnchorKind =
 export interface ReviewProtocolGateContext {
   findingProtocol?: 2;
   findingReviewId?: string;
-  settledFindings?: ReadonlyMap<
-    string,
-    { obligationId: string | null; evidence: readonly string[] }
-  >;
+  settledFindings?: ReadonlyMap<string, { obligationId: string; evidence: readonly string[] }>;
   submittedBy: SubmittedBy;
   // This run.
   run: ReviewerRef;
@@ -141,9 +138,6 @@ export interface DoerAdapter<TPayload, TGateCtx>
 
 // A doer revised by edits: its parts, what an anchor names among them, and how an edit applies.
 export interface RevisableDoer<TPayload> {
-  // Declared by a doer whose work is read from the work tree: a revise answers each open finding
-  // and sends no `edits` or `fixes`; what it changed is the tree's own difference.
-  workFromTree?: boolean;
   // Declared by a doer whose revise resolves causes with its own judgement. Absent: the failed
   // list bounds the fix, and the revise is told to change what it names and nothing else.
   reviseDirection?: ReviseDirection;

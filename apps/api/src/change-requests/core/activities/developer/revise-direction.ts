@@ -12,6 +12,6 @@ export const DEVELOPER_REVISE_DIRECTION: ReviseDirection = {
 export const DEVELOPER_REVISE_TOOL_NOTE = [
   `THIS RUN IS A REVISE. ${DEVELOPER_REVISE_DIRECTION.direction}`,
   `${DEVELOPER_REVISE_DIRECTION.answers} ${DEVELOPER_REVISE_DIRECTION.citedLocations}`,
-  'Fix the code in the work tree, then submit `base` exactly as "Your previous work" names it and what changed in your report: the step statuses that change, the answer rows you change, and `summary` only when what the phase does changed.',
-  'Rogo reads the files you changed from the work tree and carries the rest of your previous report over. Send no file list.',
+  'Submit your edits to your previous report, not the whole report — `base` exactly as "Your previous work" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.',
+  'Rogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.',
 ].join('\n');

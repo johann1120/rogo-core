@@ -121,7 +121,6 @@ export const codeReviewContract: StructuredContract<CodeReviewPayload, CodeRevie
       // No submit can carry it; a stored review finalized after the size limit went
       // (cr-throughput-review-and-verification Phase 1) still may, and is not refused for it.
       exempt: ['split_required'],
-      defects: { producer: developerLevel.doer },
     },
     contextOf: ledgerContextOf,
   },

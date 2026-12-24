@@ -93,12 +93,10 @@ describe('submitFileChangesSchema', () => {
     });
   });
 
-  it('takes an empty change list — the gate, which knows the tree, refuses a phase that changed nothing', () => {
-    const parsed = submitFileChangesSchema.parse({ summary: ['s'] });
-    expect(parsed.fileChanges).toEqual([]);
-    expect(
-      developerGateFindings(parsed, ctx({ phaseWork: null })).map((finding) => finding.code),
-    ).toContain('no_changes');
+  it('refuses an empty change list — a phase that changed nothing is a failed phase', () => {
+    expect(submitFileChangesSchema.safeParse({ summary: ['s'], fileChanges: [] }).success).toBe(
+      false,
+    );
   });
 
   it('refuses an operation the parser never had a meaning for', () => {

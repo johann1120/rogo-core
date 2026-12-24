@@ -336,10 +336,7 @@ export const failedEntrySchema = z.discriminatedUnion('source', [
     problem: z.string().optional(),
     reviewer: z.string(),
     producer: z.string(),
-    // Null: a defect the reviewer established on its own evidence, with no written obligation
-    // behind it; `basis` then says what it rests on.
-    obligationId: z.string().nullable(),
-    basis: z.enum(['requirement', 'regression']).optional(),
+    obligationId: z.string(),
     ledgerDigest: z.string().nullable(),
     deliveryRecordId: z.string().nullable(),
     reason: z.string(),

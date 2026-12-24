@@ -70,7 +70,7 @@
                     "default": "major",
                     "type": "string",
                     "enum": ["blocking", "major", "minor", "nit"],
-                    "description": "How much this finding matters. These are the words THIS tool accepts — the same ladder the severity guidance teaches, whose top and bottom rungs it names 'blocker' and 'note'.\nblocking: shipping this causes a defect, a regression, or a security or data problem. It stops the pipeline, so it must be established — a blocking finding marked unverified is refused, and an approve cannot carry one at all.\nmajor: correct but materially deficient — untested behaviour that can break, an ambiguous contract, an unhandled failure mode.\nminor: real but small — naming, a clearer structure, a redundant branch.\nnit: preference. Style is never a blocker: inside this change it is dropped, unless an obligation asks for it — then it is that obligation's dispute. From the second cycle onwards a nit is refused outright — by then the only findings worth a cycle are ones that earn it.\nOnly blocking is about this change. It is either a dispute of the obligation it fails, or a material defect in this change that no obligation describes, which blocks on its own evidence: leave obligationId out and state its relevance with basis requirement or regression. Never invent an obligation for it and never dispute one it does not fail. major, minor and nit are for a real concern outside this change (outOfScope: true), which Rogo files as a follow-up for a person — never rank a defect inside this change down to keep it. Inflating severity teaches the pipeline to discount you."
+                    "description": "How much this finding matters. These are the words THIS tool accepts — the same ladder the severity guidance teaches, whose top and bottom rungs it names 'blocker' and 'note'.\nblocking: shipping this causes a defect, a regression, or a security or data problem. It stops the pipeline, so it must be established — a blocking finding marked unverified is refused, and an approve cannot carry one at all.\nmajor: correct but materially deficient — untested behaviour that can break, an ambiguous contract, an unhandled failure mode.\nminor: real but small — naming, a clearer structure, a redundant branch.\nnit: preference. Style is never a blocker: inside this change it is dropped, unless an obligation asks for it — then it is that obligation's dispute. At most five nits ride in findings and the rest is a number in suppressedNitCount; from the second cycle onwards a nit is refused outright — by then the only findings worth a cycle are ones that earn it.\nOnly blocking is about this change: a dispute of the obligation it fails (any defect, when no obligation list is shown). major, minor and nit are for a real concern outside this change (outOfScope: true), which Rogo files as a follow-up for a person. A defect inside this change that no obligation covers: dispute the obligation it fails, or drop it — never rank it down to keep it. Inflating severity teaches the pipeline to discount you."
                   },
                   "verification": {
                     "default": "unverified",
@@ -90,7 +90,7 @@
                     "description": "The check Rogo ran for you and what it showed, one entry per check — its kind and files, the failing test, the typecheck error. The first entry is the summary: the one sentence a reader who reads nothing else must take away. Before writing it, weigh every fact you are about to list and decide which matters most to that reader — what happened and, if it stops the work, what they must do or decide. Make it as short as it can be while still saying that. It is not the first fact, a label, or the field's name restated. When there is only one fact, that fact is the summary. The entries after it are the facts behind it. At most 1000 characters across all entries together."
                   },
                   "obligationId": {
-                    "description": "The obligation this is about, `<documentId>#<n>` from the list you attest, when the finding is a dispute of one: you dispute that obligation in upstreamConformance, and every obligation you dispute on a send-back has one finding. Leave it out for a material defect in this change that no obligation describes: that finding blocks on its own evidence and states its relevance with basis requirement or regression.",
+                    "description": "The obligation this is about, `<documentId>#<n>` from the list you attest. A blocking finding must name an obligation you disputed in upstreamConformance, and every obligation you dispute on a send-back has one. A defect no obligation covers is no finding: dispute the obligation it fails, or drop it.",
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 90
@@ -1021,6 +1021,12 @@
                 },
                 "required": ["id", "file", "line", "quote", "finding", "category"]
               }
+            },
+            "suppressedNitCount": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
             },
             "summary": {
               "minItems": 1,

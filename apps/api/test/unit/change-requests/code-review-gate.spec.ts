@@ -73,8 +73,17 @@ describe('codeReviewGateReason', () => {
     expect(reason).toMatch(/Duplicate finding id/);
   });
 
-  it('takes any number of nits in the first cycle', () => {
+  it('caps nits at five and asks for the remainder as a count', () => {
     const nits = Array.from({ length: 6 }, (_, i) =>
+      finding({ id: `n${String(i)}`, severity: 'nit' }),
+    );
+    expect(codeReviewGateReason(payload({ verdict: 'revise', findings: nits }), ctx())).toMatch(
+      /cap is 5/,
+    );
+  });
+
+  it('allows exactly five nits', () => {
+    const nits = Array.from({ length: 5 }, (_, i) =>
       finding({ id: `n${String(i)}`, severity: 'nit' }),
     );
     expect(codeReviewGateReason(payload({ verdict: 'revise', findings: nits }), ctx())).toBeNull();

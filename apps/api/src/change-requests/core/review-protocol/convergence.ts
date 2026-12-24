@@ -56,7 +56,7 @@ export interface RoundConcern {
   entryId: string;
   reviewer: string;
   producer: string;
-  obligationId: string | null;
+  obligationId: string;
   target: string | null;
   toHold: string | null;
   reason: string;

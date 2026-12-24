@@ -387,7 +387,9 @@ namespace and build SHA. It creates a temporary client and a private file-backed
 files a request, waits for intake, approves one draft and checks its target before starting it.
 Null agents scoped to the intake and CR provide deterministic responses. System agents, the
 worker, workflow, verification and Git merge run normally. This check uses no GitHub repository.
-The watcher fails on a pending ticket, a blocked run, 45 seconds without progress or a two-minute
+At a repository policy stop, the watcher requests release once for its own sample CR through
+the normal release API. Any other pause fails the check. The watcher also fails on a pending
+ticket, a blocked run, 45 seconds without progress or a two-minute
 run limit. It expects completed phases, one squash commit for that CR, the new functional area
 and no remaining feature branch. Cleanup uses only IDs and directories created by this attempt.
 A failed check or failed cleanup stops the design run and fails the build's post-deploy check.

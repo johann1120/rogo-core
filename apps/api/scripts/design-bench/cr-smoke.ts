@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { CrState } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import {
   CATALOG_AGENT_IDS,
@@ -17,6 +18,7 @@ interface Fixture {
 }
 
 interface Snapshot {
+  projection?: { state: Pick<CrState, 'control' | 'park'> };
   changeRequest: {
     status: string;
     repositoryId: string;
@@ -75,7 +77,31 @@ async function waitForIntake(api: Api, intakeId: string, customerId: string, sig
   }
 }
 
-async function waitForCr(snapshot: () => Promise<Snapshot>, signal: AbortSignal) {
+function completed(state: Snapshot) {
+  if (state.changeRequest.status !== 'completed') return false;
+  if (state.phases.length === 0 || state.phases.some((p) => p.phase.status !== 'completed'))
+    throw new Error('Incomplete phases');
+  return true;
+}
+
+function repositoryStop(snapshot: Snapshot) {
+  const state = snapshot.projection?.state;
+  const park = state?.park;
+  return (
+    snapshot.changeRequest.status === 'paused' &&
+    state?.control.paused === false &&
+    park?.kind === 'stop_point' &&
+    park.cause.kind === 'system' &&
+    park.cause.code === 'repository_stop_policy'
+  );
+}
+
+async function waitForCr(
+  snapshot: () => Promise<Snapshot>,
+  signal: AbortSignal,
+  release: () => Promise<unknown>,
+) {
+  let requested = false;
   let progress = '';
   let lastChange = Date.now();
   for (;;) {
@@ -92,12 +118,11 @@ async function waitForCr(snapshot: () => Promise<Snapshot>, signal: AbortSignal)
       lastChange = Date.now();
     } else if (Date.now() - lastChange >= 45_000)
       throw new Error(`No CR progress in 45 seconds at ${status}`);
-    if (status === 'completed') {
-      if (state.phases.length === 0 || state.phases.some((p) => p.phase.status !== 'completed'))
-        throw new Error('Incomplete phases');
-      break;
-    }
-    if (['blocked', 'cancelled', 'failed', 'paused'].includes(status))
+    if (completed(state)) break;
+    if (repositoryStop(state)) {
+      if (!requested) await release();
+      requested = true;
+    } else if (['blocked', 'cancelled', 'failed', 'paused'].includes(status))
       throw new Error(`CR ended ${status}`);
     const ticket = state.openTickets.find((t) => t.status === 'pending');
     if (ticket) throw new Error(`Unexpected ticket for ${ticket.activityType}`);
@@ -209,7 +234,7 @@ export async function runCrSmoke(
     stage = 'workflow';
     signal.throwIfAborted();
     await api(`${route}/start`, { method: 'POST', signal });
-    await waitForCr(snapshot, signal);
+    await waitForCr(snapshot, signal, () => api(`${route}/release`, { method: 'POST', signal }));
     stage = 'merge';
     landed = await fixture.verify(cr.crNumber);
   } catch (error) {
